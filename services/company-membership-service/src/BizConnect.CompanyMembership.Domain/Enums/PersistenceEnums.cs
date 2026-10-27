@@ -103,3 +103,32 @@ public enum VerificationSeverity
     NOTICE,
     SUSPEND
 }
+
+/// <summary>A purchased package term: PENDING until its invoice is paid, PAID once it counts, VOID when it never will.</summary>
+public enum PackageSubscriptionStatus
+{
+    PENDING,
+    PAID,
+    VOID
+}
+
+public enum PackagePurchaseKind
+{
+    NEW_PURCHASE,
+    RENEWAL
+}
+
+public enum KnowledgeDocumentStatus
+{
+    PROCESSING,
+    ACTIVE,
+    INACTIVE,
+    FAILED
+}
+
+/// <summary>Who changed a company value: the owner (free values) or the platform's approval of a verification case.</summary>
+public enum ProfileChangeSource
+{
+    OWNER_EDIT,
+    CASE_APPROVED
+}

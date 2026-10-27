@@ -75,7 +75,7 @@ public sealed class PrivateAuthorityClient(HttpClient http, IConfiguration confi
                 if (buffer.Length + read > 1048576) throw Unavailable();
                 buffer.Write(block, 0, read);
             }
-            return JsonSerializer.Deserialize<T>(buffer.ToArray(), new JsonSerializerOptions(JsonSerializerDefaults.Web) { MaxDepth = 32 }) ?? throw Unavailable();
+            return JsonSerializer.Deserialize<T>(buffer.ToArray(), new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, MaxDepth = 32 }) ?? throw Unavailable();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
         catch (Exception error) when (error is HttpRequestException or JsonException or CryptographicException or ArgumentException) { throw Unavailable(); }

@@ -18,7 +18,7 @@ public sealed class PostgresRecommendationTests(PostgresFixture fixture)
         var tenantA = Guid.NewGuid(); var tenantB = Guid.NewGuid();
         var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm", "BUY"),
             [tenantA, tenantB], Now);
-        need.Activate(0, Now, 30);
+        need.Activate(0, Now);
         await using (var db = database.Context())
         {
             foreach (var id in new[] { owner, partner, other })

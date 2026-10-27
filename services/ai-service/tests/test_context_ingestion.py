@@ -36,7 +36,7 @@ async def test_context_ingestion_version_and_retention_workflow():
         normalized = normalize_content(content, settings)
         chunks = chunk_content(normalized, settings)
         assert chunks == chunk_content(normalized, settings) and len(chunks) > 1
-        assert all(0 < chunk.character_count <= 120 and chunk.token_estimate == (chunk.character_count+3)//4 for chunk in chunks)
+        assert all(0 < len(chunk.content) <= 120 and chunk.content_sha256 == sha256(chunk.content.encode()).hexdigest() for chunk in chunks)
         assert all(left.content[-20:] == right.content[:20] for left, right in zip(chunks, chunks[1:]))
         result = await ingestion.ingest(request)
         assert result.chunk_count == len(chunks) and result.content_sha256 == sha256(normalized.encode()).hexdigest()

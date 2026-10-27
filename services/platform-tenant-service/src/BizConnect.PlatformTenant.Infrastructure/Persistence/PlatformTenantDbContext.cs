@@ -79,6 +79,7 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
         base.OnModelCreating(modelBuilder);
         if (Database.IsNpgsql()) modelBuilder.HasSequence<long>("platform_ai_entitlement_revision_seq");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PlatformTenantDbContext).Assembly);
+        BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
     }
 }
 

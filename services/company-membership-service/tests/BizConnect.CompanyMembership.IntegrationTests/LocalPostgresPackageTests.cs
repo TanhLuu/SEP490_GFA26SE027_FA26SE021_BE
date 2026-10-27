@@ -128,8 +128,12 @@ public sealed class LocalPostgresPackageTests
         var bought = await f.Packages.PurchaseAsync(f.Company, member.MembershipId, Request(offer), default);
         f.Billing.Status = "PAID"; await f.EventAsync(bought, "PAID");
         var other = await f.Catalog.WritePackageAsync(f.Tenant, null, Input(240000), default);
-        Assert.Equal("PACKAGE_CHANGE_REQUIRES_TERM_END", (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.PurchaseAsync(f.Company, member.MembershipId, Request(other), default))).Code);
-        Assert.Equal(1, await f.Db.MembershipPackageSubscriptions.CountAsync(x => x.MembershipId == member.MembershipId));
+        var before=await f.ReloadAsync(member);var oldPackage=before.PackageId;var oldEnd=before.EndsAt;
+        var queued=await f.Packages.PurchaseAsync(f.Company,member.MembershipId,Request(other),default);
+        Assert.Equal(PackageSubscriptionStatus.PENDING,queued.Purchase.Subscription.Status);
+        var unchanged=await f.ReloadAsync(member);Assert.Equal(oldPackage,unchanged.PackageId);Assert.Equal(oldEnd,unchanged.EndsAt);
+        Assert.Equal("PENDING_PACKAGE_PURCHASE_EXISTS",(await Assert.ThrowsAsync<BusinessException>(()=>f.Packages.PurchaseAsync(f.Company,member.MembershipId,Request(offer),default))).Code);
+        Assert.Equal(2,await f.Db.MembershipPackageSubscriptions.CountAsync(x=>x.MembershipId==member.MembershipId));
     }
 
     private static PackageInput Input(decimal price, string cycle = "MONTHLY") => new() { Code = "ROLLBACK_" + Guid.NewGuid().ToString("N"), Name = "Rollback package", Price = price, BillingCycle = cycle, Description = "Original description" };
@@ -165,7 +169,7 @@ public sealed class LocalPostgresPackageTests
             var raw = Environment.GetEnvironmentVariable("BIZCONNECT_LOCAL_PACKAGE_TEST_CONNECTION");
             if (string.IsNullOrWhiteSpace(raw)) throw new InvalidOperationException("Explicit opt-in BIZCONNECT_LOCAL_PACKAGE_TEST_CONNECTION is required for local rollback tests.");
             var config = new NpgsqlConnectionStringBuilder(raw);
-            if (config.Host is not ("localhost" or "127.0.0.1") || config.Port != 5432 || config.Database != "company_membership_db" || config.SearchPath != "public")
+            if (config.Host is not ("localhost" or "127.0.0.1") || (config.Port != 5432 && !(Environment.GetEnvironmentVariable("BIZCONNECT_TEST_ISOLATED") == "true" && config.Username == "company_test_user")) || config.Database != "company_membership_db" || config.SearchPath != "public")
                 throw new InvalidOperationException("Only existing localhost:5432/company_membership_db/public is allowed.");
             config.IncludeErrorDetail = false; config.Pooling = false; config.CommandTimeout = 15;
             var db = new CompanyMembershipDbContext(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(config.ConnectionString).Options);

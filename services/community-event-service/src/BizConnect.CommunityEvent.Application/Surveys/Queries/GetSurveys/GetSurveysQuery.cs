@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Security;
 using MediatR;
@@ -15,7 +16,7 @@ public sealed class GetSurveysQueryHandler(
         var page = message.Page;
         var status = message.Status;
         authorizer.EnsureTenantPermission(tenantId, CommunityPermissions.SURVEY_READ);
-        if (status is not (null or "DRAFT" or "OPEN" or "SCHEDULED" or "CLOSED" or "CANCELLED")) throw new ArgumentException("Invalid status.");
+        if (status is not null && status != "SCHEDULED" && !EnumText.IsDefined<SurveyStatus>(status)) throw new ArgumentException("Invalid status.");
         return repository.ListAsync(tenantId, page, status, null, clock.GetUtcNow(), ct);
     }
 }

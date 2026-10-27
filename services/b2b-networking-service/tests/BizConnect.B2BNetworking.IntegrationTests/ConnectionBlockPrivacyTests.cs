@@ -47,8 +47,8 @@ public sealed class ConnectionBlockPrivacyTests
             db.Conversations.Add(conversation);
             db.Messages.Add(Message.Send(conversation.ConversationId, accountA, a, "TEXT", "Existing private message", 0, 4000, clock.UtcNow));
             db.ConnectionContexts.Add(ConnectionContext.Create(connection.ConnectionId, tenant, "DIRECT", null, clock.UtcNow));
-            db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, null, "PENDING", accountA, "An invitation", clock.UtcNow));
-            db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, "PENDING", "CONNECTED", accountB, null, clock.UtcNow));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, null, ConnectionStatus.PENDING, accountA, "An invitation", clock.UtcNow));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, ConnectionStatus.PENDING, ConnectionStatus.CONNECTED, accountB, null, clock.UtcNow));
             await db.SaveChangesAsync();
         });
         return new(a, b, accountA, accountB, tenant, connection.ConnectionId);
@@ -158,7 +158,7 @@ public sealed class ConnectionBlockPrivacyTests
         using var a = Client(f, pair.A, pair.AccountA);
         var response = await a.PostAsJsonAsync($"{Root(pair.A)}/{pair.Connection}/unblock", new { expectedVersion = 2 });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        await f.InspectAsync(async db => Assert.Equal("CLOSED", (await db.Connections.SingleAsync()).Status));
+        await f.InspectAsync(async db => Assert.Equal(ConnectionStatus.CLOSED, (await db.Connections.SingleAsync()).Status));
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class ConnectionBlockPrivacyTests
         var denied = await a.PostAsJsonAsync(Root(pair.A), new { targetCompanyId = pair.B, tenantId = pair.Tenant, sourceType = "DIRECT" });
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         Assert.Contains("MEMBERSHIP_BENEFIT_LIMIT_REACHED", await denied.Content.ReadAsStringAsync());
-        await f.InspectAsync(async db => Assert.Equal("CLOSED", (await db.Connections.SingleAsync()).Status));
+        await f.InspectAsync(async db => Assert.Equal(ConnectionStatus.CLOSED, (await db.Connections.SingleAsync()).Status));
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class ConnectionBlockPrivacyTests
         clock.UtcNow = clock.UtcNow.AddMinutes(1);
         Assert.Equal(HttpStatusCode.OK, (await a.PostAsJsonAsync($"{Root(pair.A)}/{pair.Connection}/unblock", new { expectedVersion = 2 })).StatusCode);
         await f.InspectAsync(async db => {
-            var old = await db.ConnectionHistories.SingleAsync(h => h.FromStatus == "BLOCKED" && h.ToStatus == "CLOSED");
+            var old = await db.ConnectionHistories.SingleAsync(h => h.FromStatus == ConnectionStatus.BLOCKED && h.ToStatus == ConnectionStatus.CLOSED);
             db.Entry(old).Property(h => h.OccurredAt).CurrentValue = old.OccurredAt.AddMilliseconds(8);
             await db.SaveChangesAsync();
         });
@@ -268,19 +268,19 @@ public sealed class ConnectionBlockPrivacyTests
         await f.InspectAsync(async db => {
             var connection = await db.Connections.SingleAsync();
             connection.Transition(pair.A, "BLOCKED", 1, clock.UtcNow);
-            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "CONNECTED", "BLOCKED", pair.AccountA, null, clock.UtcNow));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, ConnectionStatus.CONNECTED, ConnectionStatus.BLOCKED, pair.AccountA, null, clock.UtcNow));
             clock.UtcNow = clock.UtcNow.AddMinutes(1);
             // Model the retired BLOCKED -> CONNECTED behavior without reintroducing it in the domain.
-            db.Entry(connection).Property(c => c.Status).CurrentValue = "CONNECTED";
+            db.Entry(connection).Property(c => c.Status).CurrentValue = ConnectionStatus.CONNECTED;
             db.Entry(connection).Property(c => c.BlockedByCompanyId).CurrentValue = null;
             db.Entry(connection).Property(c => c.ClosedAt).CurrentValue = null;
             db.Entry(connection).Property(c => c.Version).CurrentValue = 3;
-            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "BLOCKED", "CONNECTED", pair.AccountA, null, clock.UtcNow));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, ConnectionStatus.BLOCKED, ConnectionStatus.CONNECTED, pair.AccountA, null, clock.UtcNow));
             var chat = await db.Conversations.SingleAsync();
             if (sentAfterOldUnblock) db.Messages.Add(Message.Send(chat.ConversationId, pair.AccountB, pair.B, "TEXT", "New activity", 0, 4000, clock.UtcNow));
             clock.UtcNow = clock.UtcNow.AddSeconds(27);
             connection.Transition(pair.B, "CLOSED", 3, clock.UtcNow); chat.Close();
-            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "CONNECTED", "CLOSED", pair.AccountB, null, clock.UtcNow.AddMilliseconds(8)));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, ConnectionStatus.CONNECTED, ConnectionStatus.CLOSED, pair.AccountB, null, clock.UtcNow.AddMilliseconds(8)));
             await db.SaveChangesAsync();
         });
         clock.UtcNow = clock.UtcNow.AddSeconds(1);
@@ -315,7 +315,7 @@ public sealed class ConnectionBlockPrivacyTests
             await dispatcher.DeliverAsync(Fact(pair, "Requested", clock.UtcNow), default);
             await dispatcher.DeliverAsync(Fact(pair, "Connected", clock.UtcNow), default);
             connection.Unblock(pair.A, 2, clock.UtcNow);
-            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "BLOCKED", "CLOSED", pair.AccountA, null, clock.UtcNow));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, ConnectionStatus.BLOCKED, ConnectionStatus.CLOSED, pair.AccountA, null, clock.UtcNow));
             await db.SaveChangesAsync();
             await dispatcher.DeliverAsync(Fact(pair, "Closed", clock.UtcNow), default);
             Assert.Equal(0, capture.Calls);
@@ -323,7 +323,7 @@ public sealed class ConnectionBlockPrivacyTests
             connection.RequestAgain(pair.A, clock.UtcNow, TimeSpan.Zero);
             connection.Transition(pair.B, "CONNECTED", 4, clock.UtcNow);
             connection.Transition(pair.A, "CLOSED", 5, clock.UtcNow);
-            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, "CONNECTED", "CLOSED", pair.AccountA, null, clock.UtcNow));
+            db.ConnectionHistories.Add(ConnectionHistory.Create(pair.Connection, ConnectionStatus.CONNECTED, ConnectionStatus.CLOSED, pair.AccountA, null, clock.UtcNow));
             await db.SaveChangesAsync();
             await dispatcher.DeliverAsync(Fact(pair, "Closed", clock.UtcNow), default);
             Assert.Equal(1, capture.Calls);

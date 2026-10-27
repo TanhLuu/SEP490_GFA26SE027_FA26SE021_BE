@@ -4,9 +4,9 @@ public sealed class AuditEvent
 {
     public Guid AuditEventId { get; set; }
     public Guid? TenantId { get; set; }
-    public string Category { get; set; } = "";
+    public AuditCategory Category { get; set; }
     public string Action { get; set; } = "";
-    public string ActorType { get; set; } = "";
+    public AuditActorType ActorType { get; set; }
     public Guid? ActorId { get; set; }
     public string ResourceType { get; set; } = "";
     public Guid? ResourceId { get; set; }
@@ -30,7 +30,7 @@ public sealed class MetricSnapshot
     public Guid MetricSnapshotId { get; set; }
     public Guid MetricDefinitionId { get; set; }
     public Guid TenantId { get; set; }
-    public string DimensionType { get; set; } = "";
+    public MetricDimensionType DimensionType { get; set; }
     public Guid? DimensionId { get; set; }
     public string? DimensionLabel { get; set; }
     public DateTimeOffset PeriodStart { get; set; }
@@ -57,7 +57,7 @@ public sealed class ReportExportJob
     public string ReportCode { get; set; } = "";
     public string FilterJson { get; set; } = "";
     public string Format { get; set; } = "";
-    public string Status { get; set; } = "";
+    public ExportJobStatus Status { get; set; }
     public string? ObjectKey { get; set; }
     public string? ChecksumSha256 { get; set; }
     public DateTimeOffset RequestedAt { get; set; }
@@ -71,7 +71,7 @@ public sealed class AuditExportJob
     public Guid? TenantId { get; set; }
     public Guid RequestedByAccountId { get; set; }
     public string FilterJson { get; set; } = "";
-    public string Status { get; set; } = "";
+    public ExportJobStatus Status { get; set; }
     public string? ObjectKey { get; set; }
     public DateTimeOffset RequestedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
@@ -90,5 +90,5 @@ public sealed class InboxMessage
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
-    public string Status { get; set; } = "";
+    public InboxStatus Status { get; set; }
 }

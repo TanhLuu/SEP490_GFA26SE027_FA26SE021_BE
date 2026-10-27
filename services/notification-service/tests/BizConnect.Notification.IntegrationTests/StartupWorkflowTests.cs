@@ -49,10 +49,9 @@ public sealed class StartupWorkflowTests
             var missing = await client.GetAsync("/api/email-configurations"); Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
             var problem = JsonDocument.Parse(await missing.Content.ReadAsStringAsync()); Assert.Equal(404, problem.RootElement.GetProperty("status").GetInt32());
             await using var db = fixture.Context();
-            Assert.Equal(ReferenceCatalog.Topics, await db.NotificationTopics.CountAsync()); Assert.Equal(ReferenceCatalog.TemplateCount, await db.NotificationTemplates.CountAsync());
-            Assert.Equal(ReferenceCatalog.Versions, await db.NotificationTemplateVersions.CountAsync()); Assert.Single(await db.NotificationProviders.ToListAsync());
+            Assert.Equal(ReferenceCatalog.TemplateCount, await db.NotificationTemplates.CountAsync());
+            Assert.Equal(ReferenceCatalog.Versions, await db.NotificationTemplateVersions.CountAsync());
             Assert.Empty(await db.EmailConfigurations.ToListAsync()); Assert.Empty(await db.DeliveryAttempts.ToListAsync());
-            Assert.All(await db.NotificationProviders.ToListAsync(), p => Assert.Equal(CatalogStatus.INACTIVE, p.Status));
             // Activated version content is immutable (edits create a new version); a renamed template is an admin edit the seed must keep.
             var template = await db.NotificationTemplates.OrderBy(t => t.Code).FirstAsync();
             if (start == 0) { template.Name = "Administrator edit survives host restart"; await db.SaveChangesAsync(); }

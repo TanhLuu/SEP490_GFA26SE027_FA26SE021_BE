@@ -133,12 +133,12 @@ public sealed class MemberProfileAndIndustryTests
         var offer = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), Name = "Purchased name" };
         var invoice = Guid.NewGuid();
         store.Rows.AddRange([member, offer,
-            new MembershipPackageSubscription { MembershipId = member.MembershipId, PackageVersionId = offer.PackageVersionId, BillingInvoiceId = invoice, Status = "PAID" },
-            new MembershipPackageSubscription { MembershipId = Guid.NewGuid(), PackageVersionId = offer.PackageVersionId, Status = "PENDING" }]);
+            new MembershipPackageSubscription { MembershipId = member.MembershipId, PackageVersionId = offer.PackageVersionId, BillingInvoiceId = invoice, Status = PackageSubscriptionStatus.PAID },
+            new MembershipPackageSubscription { MembershipId = Guid.NewGuid(), PackageVersionId = offer.PackageVersionId, Status = PackageSubscriptionStatus.PENDING }]);
         var service = new MemberProfileService(store, actor, new Owners(Guid.NewGuid()), new Files());
         var term = Assert.Single(await service.PackageHistoryAsync(actor.Tenant, member.MembershipId, default));
         Assert.Equal("Purchased name", term.PackageName); Assert.Equal(invoice, term.BillingInvoiceId);
-        Assert.Equal("PAID", term.Status);
+        Assert.Equal(PackageSubscriptionStatus.PAID, term.Status);
     }
     private sealed class Actor : IBusinessActor
     {

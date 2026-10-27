@@ -22,15 +22,15 @@ public sealed class MeetingRepository(B2BNetworkingDbContext db, ICompanyReprese
     public void Add(MeetingParticipant participant) => db.MeetingParticipants.Add(participant);
     public void Add(MeetingHistory history) => db.MeetingHistories.Add(history);
     private static readonly Expression<Func<Meeting, MeetingView>> Projection =
-        x => new(x.MeetingId, x.ConnectionId, x.Title, x.Description, x.MeetingType, x.LocationText, x.MeetingUrl,
-            x.StartsAt, x.EndsAt, x.Status, x.CreatedByAccountId, x.CreatedAt, x.Version);
+        x => new(x.MeetingId, x.ConnectionId, x.Title, x.Description, x.MeetingType.ToString(), x.LocationText, x.MeetingUrl,
+            x.StartsAt, x.EndsAt, x.Status.ToString(), x.CreatedByAccountId, x.CreatedAt, x.Version);
     public async Task<MeetingDetailView?> DetailAsync(Guid company, Guid id, CancellationToken ct)
     {
         var meeting = await Own(company).AsNoTracking().Where(x => x.MeetingId == id).Select(Projection).SingleOrDefaultAsync(ct);
         if (meeting is null) return null;
         var participants = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == id)
             .OrderBy(x => x.MeetingParticipantId).Select(x => new MeetingParticipantView(x.MeetingParticipantId, x.MeetingId,
-                x.CompanyId, x.AccountId, x.ResponseStatus, x.RespondedAt,
+                x.CompanyId, x.AccountId, x.ResponseStatus.ToString(), x.RespondedAt,
                 null,
                 db.Companies.Where(c => c.CompanyId == x.CompanyId).Select(c => c.DisplayName).FirstOrDefault())).ToListAsync(ct);
         if (representatives is not null)
@@ -49,7 +49,11 @@ public sealed class MeetingRepository(B2BNetworkingDbContext db, ICompanyReprese
     public Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct)
     {
         var query = Own(company).AsNoTracking();
-        if (status is not null) query = query.Where(x => x.Status == status);
+        if (status is not null)
+        {
+            var exact = DomainEnum.TryParse<MeetingStatus>(status, out var parsed) ? parsed : throw new ArgumentException("Unvalidated filter.", nameof(status));
+            query = query.Where(x => x.Status == exact);
+        }
         if (from is not null) query = query.Where(x => x.StartsAt >= from);
         if (to is not null) query = query.Where(x => x.StartsAt <= to);
         return PageAsync(query.OrderBy(x => x.StartsAt).ThenBy(x => x.MeetingId).Select(Projection), page, size, ct);

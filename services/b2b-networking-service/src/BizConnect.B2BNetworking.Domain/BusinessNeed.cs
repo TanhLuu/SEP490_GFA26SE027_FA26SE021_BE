@@ -10,15 +10,10 @@ public sealed record BusinessNeedDetails(string Title, string Description, strin
 
 public static class BusinessNeedPolicy
 {
-    public static readonly IReadOnlySet<string> NeedTypes = new HashSet<string>(StringComparer.Ordinal)
-        { "BUY", "SELL" };
-    public static readonly IReadOnlySet<string> Statuses = new HashSet<string>(StringComparer.Ordinal)
-        { "DRAFT", "ACTIVE", "PAUSED", "CLOSED" };
-
     public static Guid[] Validate(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes)
     {
         if (string.IsNullOrWhiteSpace(details.Title) || details.Title.Trim().Length > 250 ||
-            string.IsNullOrWhiteSpace(details.Description) || details.Description.Trim().Length > 4000 || details.Title.Any(char.IsControl) || details.Description.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || !NeedTypes.Contains(details.NeedType))
+            string.IsNullOrWhiteSpace(details.Description) || details.Description.Trim().Length > 4000 || details.Title.Any(char.IsControl) || details.Description.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || !DomainEnum.TryParse<NeedType>(details.NeedType, out _))
             throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
         details.Trade?.Normalize();
         var normalized = scopes.Distinct().Order().ToArray();
@@ -29,13 +24,13 @@ public static class BusinessNeedPolicy
     }
 
     // Only active posts shared by active members of an explicit association can be discovered.
-    public static bool IsDisplayEnded(string status, DateTimeOffset? expiresAt, DateTimeOffset now) =>
-        status is "ACTIVE" or "PAUSED" && expiresAt.HasValue && expiresAt <= now;
-    public static string EffectiveStatus(string status, DateTimeOffset? expiresAt, DateTimeOffset now) =>
-        IsDisplayEnded(status, expiresAt, now) ? "CLOSED" : status;
-    public static bool CanDiscover(string status, bool companyActive, bool matchingScope,
+    public static bool IsDisplayEnded(BusinessNeedStatus status, DateTimeOffset? expiresAt, DateTimeOffset now) =>
+        status is BusinessNeedStatus.ACTIVE or BusinessNeedStatus.PAUSED && expiresAt.HasValue && expiresAt <= now;
+    public static BusinessNeedStatus EffectiveStatus(BusinessNeedStatus status, DateTimeOffset? expiresAt, DateTimeOffset now) =>
+        IsDisplayEnded(status, expiresAt, now) ? BusinessNeedStatus.CLOSED : status;
+    public static bool CanDiscover(BusinessNeedStatus status, bool companyActive, bool matchingScope,
         bool callerMember, bool ownerMember) =>
-        status == "ACTIVE" && companyActive && matchingScope && callerMember && ownerMember;
+        status == BusinessNeedStatus.ACTIVE && companyActive && matchingScope && callerMember && ownerMember;
 
 }
 
@@ -47,8 +42,8 @@ public sealed class BusinessNeed
     public Guid CreatedByAccountId { get; private set; }
     public string Title { get; private set; } = "";
     public string Description { get; private set; } = "";
-    public string NeedType { get; private set; } = "";
-    public string Status { get; private set; } = "DRAFT";
+    public NeedType NeedType { get; private set; }
+    public BusinessNeedStatus Status { get; private set; } = BusinessNeedStatus.DRAFT;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
     public DateTimeOffset? ExpiresAt { get; private set; }
@@ -87,13 +82,13 @@ public sealed class BusinessNeed
     }
 
     public void Update(BusinessNeedDetails details, IReadOnlyCollection<Guid> scopes, long expectedVersion, DateTimeOffset now,
-        DateTimeOffset? expiresAt = null, bool changeExpiry = false, int defaultLifetimeDays = 0)
+        DateTimeOffset? expiresAt = null, bool changeExpiry = false)
     {
         CheckVersion(expectedVersion);
         RequireEditable();
         RequireDisplayNotEnded(now);
-        if (Status == "ACTIVE") ValidateDeliveryForPublication(details.Trade ?? Trade, now);
-        if (changeExpiry) SetExpiry(expiresAt, now, defaultLifetimeDays);
+        if (Status == BusinessNeedStatus.ACTIVE) ValidateDeliveryForPublication(details.Trade ?? Trade, now);
+        if (changeExpiry) SetExpiry(expiresAt, now);
         var normalized = BusinessNeedPolicy.Validate(details, scopes);
         SetDetails(details with { Trade = details.Trade ?? Trade });
         ReplaceScopes(normalized, now);
@@ -101,16 +96,16 @@ public sealed class BusinessNeed
         Touch(now);
     }
 
-    public void Activate(long expectedVersion, DateTimeOffset now, int defaultLifetimeDays)
+    public void Activate(long expectedVersion, DateTimeOffset now)
     {
         CheckVersion(expectedVersion);
-        if (Status is not ("DRAFT" or "PAUSED")) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
+        if (Status is not (BusinessNeedStatus.DRAFT or BusinessNeedStatus.PAUSED)) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
         RequireDisplayNotEnded(now);
         ValidateDeliveryForPublication(Trade, now);
         ValidateExpiry(ExpiresAt, now);
-        ExpiresAt ??= DefaultExpiry(now, defaultLifetimeDays);
+        ExpiresAt ??= DefaultExpiry(now);
         BusinessNeedPolicy.Validate(Details, Scopes.Select(x => x.TenantId).ToArray());
-        Status = "ACTIVE";
+        Status = BusinessNeedStatus.ACTIVE;
         RecordFirstActivation(now);
         Touch(now);
     }
@@ -123,51 +118,49 @@ public sealed class BusinessNeed
     {
         CheckVersion(expectedVersion);
         RequireDisplayNotEnded(now);
-        if (Status != "ACTIVE") throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
-        Status = "PAUSED";
+        if (Status != BusinessNeedStatus.ACTIVE) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
+        Status = BusinessNeedStatus.PAUSED;
         Touch(now);
     }
     public void Close(long expectedVersion, DateTimeOffset now)
     {
         CheckVersion(expectedVersion);
         RequireEditable();
-        Status = "CLOSED";
+        Status = BusinessNeedStatus.CLOSED;
         Touch(now);
     }
-    public void ChangeExpiry(long expectedVersion, DateTimeOffset? expiresAt, DateTimeOffset now, int defaultLifetimeDays)
+    public void ChangeExpiry(long expectedVersion, DateTimeOffset? expiresAt, DateTimeOffset now)
     {
         CheckVersion(expectedVersion); RequireEditable(); RequireDisplayNotEnded(now);
-        if (expiresAt is null && Status != "DRAFT" && ExpiresAt >= DefaultExpiry(now, defaultLifetimeDays))
+        if (expiresAt is null && Status != BusinessNeedStatus.DRAFT && ExpiresAt >= DefaultExpiry(now))
             throw new BusinessNeedRuleViolation("NEED_DISPLAY_EXTENSION_NOT_NEEDED", true);
-        SetExpiry(expiresAt, now, defaultLifetimeDays); Touch(now);
+        SetExpiry(expiresAt, now); Touch(now);
     }
     public void CloseAutomatically(DateTimeOffset now)
     {
         if (!BusinessNeedPolicy.IsDisplayEnded(Status, ExpiresAt, now)) throw new BusinessNeedRuleViolation("NEED_DISPLAY_NOT_ENDED");
-        Status = "CLOSED"; Touch(now);
+        Status = BusinessNeedStatus.CLOSED; Touch(now);
     }
-    private void SetExpiry(DateTimeOffset? expiresAt, DateTimeOffset now, int defaultLifetimeDays)
+    private void SetExpiry(DateTimeOffset? expiresAt, DateTimeOffset now)
     {
         ValidateExpiry(expiresAt, now);
-        ExpiresAt = expiresAt?.ToUniversalTime() ?? (Status == "DRAFT" ? null : DefaultExpiry(now, defaultLifetimeDays));
+        ExpiresAt = expiresAt?.ToUniversalTime() ?? (Status == BusinessNeedStatus.DRAFT ? null : DefaultExpiry(now));
     }
     private void ValidateExpiry(DateTimeOffset? expiresAt, DateTimeOffset now)
     {
         if (expiresAt.HasValue && expiresAt <= now) throw new BusinessNeedRuleViolation("INVALID_NEED_EXPIRY");
     }
-    private static DateTimeOffset DefaultExpiry(DateTimeOffset now, int days)
-    {
-        if (days is < 1 or > 365) throw new BusinessNeedRuleViolation("INVALID_POST_POLICY");
-        return now.ToUniversalTime().AddDays(days);
-    }
+    /// <summary>A published post without a chosen end date is shown for this many days.</summary>
+    public const int DefaultLifetimeDays = 30;
+    private static DateTimeOffset DefaultExpiry(DateTimeOffset now) => now.ToUniversalTime().AddDays(DefaultLifetimeDays);
     private void RequireDisplayNotEnded(DateTimeOffset now)
     {
         if (BusinessNeedPolicy.IsDisplayEnded(Status, ExpiresAt, now)) throw new BusinessNeedRuleViolation("NEED_DISPLAY_ENDED", true);
     }
-    public BusinessNeedDetails Details => new(Title, Description, NeedType, Trade);
+    public BusinessNeedDetails Details => new(Title, Description, NeedType.ToString(), Trade);
     private void RequireEditable()
     {
-        if (Status is not ("DRAFT" or "ACTIVE" or "PAUSED"))
+        if (Status is not (BusinessNeedStatus.DRAFT or BusinessNeedStatus.ACTIVE or BusinessNeedStatus.PAUSED))
             throw new BusinessNeedRuleViolation("NEED_TERMINAL_STATE");
     }
     public void CheckVersion(long expectedVersion)
@@ -180,7 +173,7 @@ public sealed class BusinessNeed
     {
         Title = details.Title.Trim();
         Description = details.Description.Trim();
-        NeedType = details.NeedType;
+        NeedType = DomainEnum.TryParse<NeedType>(details.NeedType, out var needType) ? needType : throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
         var trade = (details.Trade ?? new()).Normalize();
         PriceBasis = trade.PriceBasis; Price = trade.Price;
         Quantity = trade.Quantity; UnitId = trade.UnitId; Location = trade.Location;
@@ -195,7 +188,7 @@ public sealed class BusinessNeed
     }
     private void RecordFirstActivation(DateTimeOffset now)
     {
-        if (Status == "ACTIVE")
+        if (Status == BusinessNeedStatus.ACTIVE)
             PublishedAt ??= now.ToUniversalTime();
     }
     private void Touch(DateTimeOffset now) { UpdatedAt = now.ToUniversalTime(); Version++; }

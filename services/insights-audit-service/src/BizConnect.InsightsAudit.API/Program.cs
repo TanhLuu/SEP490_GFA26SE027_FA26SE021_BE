@@ -13,7 +13,7 @@ builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "insights-audit-service");
 builder.Services.AddAuditForwarding(builder.Configuration);
 builder.WebHost.ConfigureKestrel(k=>k.Limits.MaxRequestBodySize=65536);
-builder.Services.AddControllers().AddJsonOptions(o=>o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{
+builder.Services.AddControllers().AddJsonOptions(o=>{o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false));});builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{
     o.AddSecurityDefinition("Bearer",new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Type=Microsoft.OpenApi.Models.SecuritySchemeType.Http,Scheme="bearer",BearerFormat="JWT"});
     o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id="Bearer"}},Array.Empty<string>()}});
 });builder.Services.AddProblemDetails();

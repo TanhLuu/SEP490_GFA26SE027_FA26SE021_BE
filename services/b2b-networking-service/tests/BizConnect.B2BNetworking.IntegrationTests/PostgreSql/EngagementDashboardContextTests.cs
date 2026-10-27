@@ -17,7 +17,7 @@ public sealed class EngagementDashboardContextTests(PostgresFixture fixture)
         BusinessNeed Post(string kind,Guid scope,int days=1,bool paused=false)
         {
             var at=now.AddDays(-days);var item=BusinessNeed.Create(company,Guid.NewGuid(),new("Nhu cầu kiểm thử","Nội dung kiểm thử",kind),[scope],at);
-            item.Activate(item.Version,at,30);if(paused)item.Pause(item.Version,now);return item;
+            item.Activate(item.Version,at);if(paused)item.Pause(item.Version,now);return item;
         }
         db.BusinessNeeds.AddRange(Post("SELL",tenant),Post("SELL",Guid.NewGuid()),Post("BUY",tenant),Post("SELL",tenant,40),Post("SELL",tenant,paused:true));
         await db.SaveChangesAsync();

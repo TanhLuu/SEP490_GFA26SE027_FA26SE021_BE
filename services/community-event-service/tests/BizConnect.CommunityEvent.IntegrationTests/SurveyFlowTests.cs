@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -12,10 +13,10 @@ public sealed class SurveyFlowTests
 {
     private static string Route(ContentTestHost host) => $"/api/tenants/{host.Tenant}/surveys";
     private static SurveyWriteRequest Write(bool anonymous = false, SurveyAudienceInput[]? audiences = null) =>
-        new("Member feedback", AnonymousResponse: anonymous, Audiences: audiences ?? [new("ALL_MEMBERS")],
-            Questions: [new("Text", "TEXT", true, 0), new("Number", "NUMBER", true, 1), new("Rating", "RATING", true, 2),
-                new("Single", "SINGLE_CHOICE", true, 3, [new("A", 0), new("B", 1)]),
-                new("Multiple", "MULTIPLE_CHOICE", true, 4, [new("A", 0), new("B", 1)]), new("Optional", "TEXT", false, 5)]);
+        new("Member feedback", AnonymousResponse: anonymous, Audiences: audiences ?? [new(SurveyAudienceType.ALL_MEMBERS)],
+            Questions: [new("Text", SurveyQuestionType.TEXT, true, 0), new("Number", SurveyQuestionType.NUMBER, true, 1), new("Rating", SurveyQuestionType.RATING, true, 2),
+                new("Single", SurveyQuestionType.SINGLE_CHOICE, true, 3, [new("A", 0), new("B", 1)]),
+                new("Multiple", SurveyQuestionType.MULTIPLE_CHOICE, true, 4, [new("A", 0), new("B", 1)]), new("Optional", SurveyQuestionType.TEXT, false, 5)]);
     private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {
         var json = await response.Content.ReadAsStringAsync();

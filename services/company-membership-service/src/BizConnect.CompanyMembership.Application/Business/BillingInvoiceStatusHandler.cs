@@ -85,7 +85,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         if (member is null || member.CompanyId != payload.PayerId || member.TenantId != payload.PayeeId || term.BillingInvoiceId != payload.InvoiceId)
             return "BILLING_EVENT_CORRELATION_MISMATCH";
         if (payload.OccurredAt < term.CreatedAt || payload.OccurredAt > clock.GetUtcNow().AddSeconds(30)) return "BILLING_EVENT_STALE_OR_FUTURE";
-        if (term.Status != "PENDING") return null; // Another PAID event cannot append a second period.
+        if (term.Status != PackageSubscriptionStatus.PENDING) return null; // Another PAID event cannot append a second period.
         BillingInvoiceReference? current;
         try { current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct); }
         catch (BusinessException failure) { return failure.Code; }
@@ -110,7 +110,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
                 ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
             var term = await store.LockPackageSubscriptionAsync(subscriptionId, ct)
                 ?? throw new BusinessException(404, "PACKAGE_SUBSCRIPTION_NOT_FOUND");
-            if (term.Status != "PENDING" || term.BillingInvoiceId is null) return false;
+            if (term.Status != PackageSubscriptionStatus.PENDING || term.BillingInvoiceId is null) return false;
             var current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct)
                 ?? throw new BusinessException(503, "BILLING_INVOICE_NOT_FOUND");
             Rules.Require(current.InvoiceId == term.BillingInvoiceId && current.TenantId == member.TenantId &&
@@ -158,13 +158,13 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
     {
         var members = (await store.ListAsync<Membership>(x => x.CompanyId == companyId, ct)).ToDictionary(x => x.MembershipId);
         var ids = members.Keys.ToArray();
-        var pending = await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId) && x.Status == "PENDING" && x.BillingInvoiceId != null, ct);
+        var pending = await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId) && x.Status == PackageSubscriptionStatus.PENDING && x.BillingInvoiceId != null, ct);
         var activated = 0;
         foreach (var candidate in pending.OrderBy(x => x.CreatedAt).ThenBy(x => x.SubscriptionId))
         {
             var member = await store.LockMembershipAsync(candidate.MembershipId, members[candidate.MembershipId].TenantId, ct);
             var term = await store.LockPackageSubscriptionAsync(candidate.SubscriptionId, ct) ?? candidate;
-            if (member is null || term.Status != "PENDING" || member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) continue;
+            if (member is null || term.Status != PackageSubscriptionStatus.PENDING || member.Status is MembershipStatus.CANCELLED or MembershipStatus.SUSPENDED) continue;
             var current = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct);
             if (current is null || current.InvoiceId != term.BillingInvoiceId || current.SourceType != "MEMBERSHIP_FEE"
                 || current.PayerType != "COMPANY" || current.PayerId != member.CompanyId || current.PayeeId != member.TenantId) continue;
@@ -179,7 +179,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
     public async Task<IReadOnlyList<MembershipPackageSubscription>> PaidPendingAsync(Membership member, CancellationToken ct)
     {
         var pending = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId
-            && x.Status == "PENDING" && x.BillingInvoiceId != null, ct);
+            && x.Status == PackageSubscriptionStatus.PENDING && x.BillingInvoiceId != null, ct);
         var paid = new List<MembershipPackageSubscription>();
         foreach (var term in pending.OrderBy(x => x.CreatedAt).ThenBy(x => x.SubscriptionId))
         {
@@ -200,7 +200,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         foreach (var candidate in paid)
         {
             var term = await store.LockPackageSubscriptionAsync(candidate.SubscriptionId, ct) ?? candidate;
-            if (term.Status != "PENDING" || term.BillingInvoiceId is not { } invoice) continue;
+            if (term.Status != PackageSubscriptionStatus.PENDING || term.BillingInvoiceId is not { } invoice) continue;
             if (await ActivateAsync(member, term, invoice, "DEFERRED_BILLING_PAID", ct) is null) activated++;
         }
         return activated;
@@ -208,8 +208,8 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
 
     private void Void(Membership member, MembershipPackageSubscription term, Guid invoiceId)
     {
-        var wasPending = term.Status == "PENDING";
-        term.Status = "VOID";
+        var wasPending = term.Status == PackageSubscriptionStatus.PENDING;
+        term.Status = PackageSubscriptionStatus.VOID;
         if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == invoiceId)
         { member.BillingInvoiceId = null; member.UpdatedAt = clock.GetUtcNow(); store.Touch(member); }
         if (wasPending)
@@ -222,7 +222,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         if (offer is null) return "PACKAGE_VERSION_MISSING";
         var now = clock.GetUtcNow();
         var start = member.EndsAt is { } end && end > now ? end : now;
-        term.StartsAt = start; term.EndsAt = PackageTermRules.End(start, offer.BillingCycle); term.Status = "PAID";
+        term.StartsAt = start; term.EndsAt = PackageTermRules.End(start, offer.BillingCycle); term.Status = PackageSubscriptionStatus.PAID;
         var from = member.Status;
         if (start > now && member.Status == MembershipStatus.ACTIVE)
         {
@@ -250,7 +250,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             if (member?.Status != MembershipStatus.ACTIVE) return false;
             var now = clock.GetUtcNow();
             var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == membershipId
-                && x.Status == "PAID" && x.StartsAt <= now && x.EndsAt > now && x.BillingInvoiceId != null, ct);
+                && x.Status == PackageSubscriptionStatus.PAID && x.StartsAt <= now && x.EndsAt > now && x.BillingInvoiceId != null, ct);
             var term = terms.OrderByDescending(x => x.StartsAt).ThenBy(x => x.SubscriptionId).FirstOrDefault();
             if (term is null || member.BillingInvoiceId == term.BillingInvoiceId) return false;
             var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct)

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
@@ -14,7 +15,7 @@ public sealed class GetEventsQueryHandler(
         var tenant = message.Tenant;
         var page = message.Page;
         access.Manage(tenant, true);
-        if (message.Status is not (null or "DRAFT" or "PUBLISHED" or "OPEN" or "CLOSED" or "CANCELLED" or "COMPLETED")) throw new ArgumentException("Invalid event status.");
+        if ((message.Status is not null && !EnumText.IsDefined<EventStatus>(message.Status))) throw new ArgumentException("Invalid event status.");
         return repository.ListAsync(tenant, page, null, ct, status: message.Status);
     }
 }

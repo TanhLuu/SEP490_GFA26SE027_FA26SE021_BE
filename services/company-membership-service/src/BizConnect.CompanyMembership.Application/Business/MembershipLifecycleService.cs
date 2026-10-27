@@ -21,7 +21,7 @@ public sealed class MembershipLeaveService(ICompanyStore store, MembershipLifecy
         var version = member.Version;
         if (input.CancelPendingPurchase)
         {
-            var pending = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PENDING", ct);
+            var pending = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == PackageSubscriptionStatus.PENDING, ct);
             foreach (var term in pending) await packages.CancelAsync(company, id, term.SubscriptionId, ct);
             // The cancellation itself advanced the version the owner confirmed.
             if (pending.Count > 0) version = (await lifecycle.OwnerGetAsync(company, id, ct)).Version;
@@ -80,7 +80,7 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
             var received = await deferred.PaidPendingAsync(member, ct);
             await NoPendingPaymentAsync(id, ct, received.Select(x => x.SubscriptionId).ToArray());
             var now = clock.GetUtcNow();
-            var paid = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PAID"
+            var paid = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == PackageSubscriptionStatus.PAID
                 && x.BillingInvoiceId != null && x.StartsAt <= now && x.EndsAt > now, ct);
             Rules.Require(member.EndsAt <= now || member.EndsAt is null || paid.Count > 0 || received.Count > 0, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
             // Unfreezing an expired term permits buying again, never grants unpaid access.
@@ -110,7 +110,7 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
         Rules.Version(member.Version, input.Version); return member;
     }
     private async Task NoPendingPaymentAsync(Guid id, CancellationToken ct, IReadOnlyCollection<Guid>? paid = null) => Rules.Require(
-        (await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == "PENDING", ct))
+        (await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == PackageSubscriptionStatus.PENDING, ct))
             .All(x => paid?.Contains(x.SubscriptionId) == true), 409, "MEMBERSHIP_PAYMENT_IN_PROGRESS");
     private async Task<Membership> ApplyAsync(Membership member, MembershipStatus target, string action, string? reason, CancellationToken ct)
     {

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.Domain.Voting;
@@ -9,7 +10,7 @@ public sealed class VotingAndEventLifecycleTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 16, 5, 0, 0, TimeSpan.Zero);
     private static VotingSession Session(decimal? minimum = 50m) => VotingSession.Create(Guid.NewGuid(), Guid.NewGuid(),
-        new("Vote", null, Now.AddMinutes(-1), Now.AddHours(1), "PUBLISHED_AFTER_CLOSE", "SIMPLE_MAJORITY", null,
+        new("Vote", null, Now.AddMinutes(-1), Now.AddHours(1), VotingResultVisibility.PUBLISHED_AFTER_CLOSE, "SIMPLE_MAJORITY", null,
             [new("Yes"), new("No")], minimum), Now);
 
     [Fact]
@@ -34,7 +35,7 @@ public sealed class VotingAndEventLifecycleTests
     public void EmptySnapshotAndZeroVotesAreNeverRecognized_AndOpenedConfigurationIsFrozen()
     {
         var session = Session(); session.Open([], Now);
-        Assert.Throws<VotingStateException>(() => session.Update(new("Other", null, Now, Now.AddDays(1), "INTERNAL_ONLY", "NONE", null, [])));
+        Assert.Throws<VotingStateException>(() => session.Update(new("Other", null, Now, Now.AddDays(1), VotingResultVisibility.INTERNAL_ONLY, "NONE", null, [])));
         session.Close(Now);
         var result = VotingResultCalculator.Calculate(session, 0, new Dictionary<Guid, long>());
         Assert.False(result.QuorumReached); Assert.False(result.Recognized);
@@ -56,15 +57,15 @@ public sealed class VotingAndEventLifecycleTests
             PaymentRequired: true, Capacity: 1, RegistrationClosesAt: Now.AddMinutes(10), VenueName: "Test venue"), Now);
         e.Transition("publish", Now); e.Transition("open", Now);
         var r = EventRegistration.Create(e, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Now);
-        Assert.Equal(Now.AddMinutes(10), r.HoldExpiresAt); Assert.Equal("PENDING_PAYMENT", r.Status);
+        Assert.Equal(Now.AddMinutes(10), r.HoldExpiresAt); Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
         var waiting = EventRegistration.Create(e, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, Now);
-        Assert.Equal("WAITLISTED", waiting.Status); Assert.Null(waiting.HoldExpiresAt);
+        Assert.Equal(EventRegistrationStatus.WAITLISTED, waiting.Status); Assert.Null(waiting.HoldExpiresAt);
         Assert.Throws<EventStateException>(() => waiting.Promote(e, 1, Now));
         r.CancelFailedPayment(Now.AddMinutes(2));
         waiting.Promote(e, 0, Now.AddMinutes(2));
-        Assert.Equal("PENDING_PAYMENT", waiting.Status); Assert.Equal(Now.AddMinutes(10), waiting.HoldExpiresAt);
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, waiting.Status); Assert.Equal(Now.AddMinutes(10), waiting.HoldExpiresAt);
         var replacement = EventRegistration.Create(e, r.AccountId, r.CompanyId, r.MembershipId, 1, Now.AddMinutes(3));
-        Assert.NotEqual(r.RegistrationId, replacement.RegistrationId); Assert.Equal("CANCELLED", r.Status);
+        Assert.NotEqual(r.RegistrationId, replacement.RegistrationId); Assert.Equal(EventRegistrationStatus.CANCELLED, r.Status);
     }
 
     [Fact]
@@ -74,8 +75,8 @@ public sealed class VotingAndEventLifecycleTests
             RegistrationClosesAt: Now.AddMinutes(5), VenueName: "Test venue"), Now);
         e.Transition("publish", Now); e.Transition("open", Now);
         Assert.Throws<EventStateException>(() => EventRegistration.Create(e, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Now.AddMinutes(5)));
-        e.Transition("close", Now.AddMinutes(5)); Assert.Equal("CLOSED", e.Status);
+        e.Transition("close", Now.AddMinutes(5)); Assert.Equal(EventStatus.CLOSED, e.Status);
         Assert.Throws<EventStateException>(() => e.Transition("complete", Now.AddMinutes(6)));
-        e.Transition("complete", Now.AddHours(2)); Assert.Equal("COMPLETED", e.Status);
+        e.Transition("complete", Now.AddHours(2)); Assert.Equal(EventStatus.COMPLETED, e.Status);
     }
 }

@@ -13,7 +13,7 @@ public sealed class OutboxMessage
     public DateTimeOffset OccurredAt { get; private set; }
     // OccurredAt determines pending ordering.
     public DateTimeOffset? PublishedAt { get; private set; }
-    public string Status { get; private set; } = "PENDING";
+    public OutboxStatus Status { get; private set; } = OutboxStatus.PENDING;
     public int RetryCount { get; private set; }
     public string? LastError { get; private set; }
     public DateTimeOffset? NextAttemptAt { get; private set; }
@@ -37,9 +37,9 @@ public sealed class OutboxMessage
 
     public void MarkPublished(DateTimeOffset at)
     {
-        if (Status == "PUBLISHED") return;
+        if (Status == OutboxStatus.PUBLISHED) return;
         if (at < OccurredAt) throw new ArgumentException("Completion precedes message creation.");
-        Status = "PUBLISHED";
+        Status = OutboxStatus.PUBLISHED;
         PublishedAt = at.ToUniversalTime();
         LastError = null;
         NextAttemptAt = null;
@@ -48,9 +48,9 @@ public sealed class OutboxMessage
     // Pass a sanitized diagnostic code, never a payload, credential or raw exception.
     public void MarkFailed(string error)
     {
-        if (Status == "PUBLISHED") throw new InvalidOperationException("Completed messages are terminal.");
+        if (Status == OutboxStatus.PUBLISHED) throw new InvalidOperationException("Completed messages are terminal.");
         MessageData.Text(error, 2000);
-        Status = "FAILED";
+        Status = OutboxStatus.FAILED;
         RetryCount++;
         LastError = error;
     }

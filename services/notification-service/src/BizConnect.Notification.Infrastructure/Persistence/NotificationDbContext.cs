@@ -13,21 +13,19 @@ public class NotificationDbContext : DbContext
     /// association (platform e-mail, platform announcements) stay in public.</summary>
     public static readonly Type[] SharedEntities =
     [
-        typeof(NotificationTopic), typeof(NotificationTemplate), typeof(NotificationTemplateVersion), typeof(NotificationPreference),
-        typeof(DeviceToken), typeof(NotificationProvider), typeof(EmailConfiguration), typeof(FcmConfiguration), typeof(OutboxMessage)
+        typeof(NotificationTemplate), typeof(NotificationTemplateVersion), typeof(NotificationPreference),
+        typeof(DeviceToken), typeof(EmailConfiguration), typeof(FcmConfiguration), typeof(OutboxMessage)
     ];
 
     public NotificationDbContext(DbContextOptions<NotificationDbContext> options) : base(options) { }
     protected NotificationDbContext(DbContextOptions options) : base(options) { }
 
-    public DbSet<NotificationTopic> NotificationTopics => Set<NotificationTopic>();
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
     public DbSet<NotificationTemplateVersion> NotificationTemplateVersions => Set<NotificationTemplateVersion>();
     public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
     public DbSet<NotificationRecipient> NotificationRecipients => Set<NotificationRecipient>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
-    public DbSet<NotificationProvider> NotificationProviders => Set<NotificationProvider>();
     public DbSet<EmailConfiguration> EmailConfigurations => Set<EmailConfiguration>();
     public DbSet<DeliveryAttempt> DeliveryAttempts => Set<DeliveryAttempt>();
     public DbSet<FcmConfiguration> FcmConfigurations => Set<FcmConfiguration>();
@@ -69,13 +67,6 @@ public class NotificationDbContext : DbContext
             if (entry is { Entity: EmailConfiguration email, State: EntityState.Modified })
                 email.Version = checked((long)entry.OriginalValues[nameof(EmailConfiguration.Version)]! + 1);
             NotificationRules.Validate(entry.Entity);
-            if (entry.Entity is EmailConfiguration config)
-            {
-                var provider = NotificationProviders.Local.FirstOrDefault(p => p.NotificationProviderId == config.NotificationProviderId)
-                    ?? NotificationProviders.AsNoTracking().SingleOrDefault(p => p.NotificationProviderId == config.NotificationProviderId);
-                if (provider is not null && provider.Channel != NotificationChannel.EMAIL)
-                    throw new ArgumentException("Email configuration requires EMAIL provider metadata.");
-            }
         }
     }
 }

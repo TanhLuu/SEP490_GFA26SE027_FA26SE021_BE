@@ -33,7 +33,7 @@ def snapshot(tenant, revision=1, entitled=True, **changes):
     return EntitlementSnapshot(tenant_id=tenant, capability_code="AI_ACCESS", is_entitled=entitled,
         source_revision=revision, effective_from=at, effective_until=at+timedelta(minutes=2),
         source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_evaluated_at=at, **{
-            "ai_models": [dict(provider_code="local", model_code="controlled")], "ai_usage_limits": {}, **changes})
+            "ai_models": [dict(provider_code="local", model_code="controlled")], "ai_usage_limits": None, **changes})
 
 
 def setup(tmp_path, workflow):

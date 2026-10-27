@@ -18,7 +18,7 @@ public sealed class ArticleUploadCleanupWorker(IServiceScopeFactory scopes, Time
                     using var scope = scopes.CreateScope();
                     var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
                     var cutoff = clock.GetUtcNow().AddDays(-1);
-                    await db.ArticleFiles.Where(x=>!x.Retained && x.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
+                    await scope.ServiceProvider.GetRequiredService<BizConnect.CommunityEvent.Application.Content.IArticleWorkspaceStore>().CleanupFilesAsync(cutoff,ct);
                 }, () => log.LogWarning("Unused article upload cleanup failed for one association; it will retry on the next cycle."), ct);
             }
             catch (OperationCanceledException) when(ct.IsCancellationRequested) { return; }

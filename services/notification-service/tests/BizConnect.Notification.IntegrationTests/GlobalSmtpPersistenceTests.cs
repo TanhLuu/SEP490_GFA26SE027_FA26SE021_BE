@@ -46,32 +46,21 @@ public sealed class GlobalSmtpPersistenceTests
     }
 
     [Fact]
-    public async Task Demo_provider_cannot_be_saved_activated_verified_or_used_for_delivery()
+    public async Task Only_the_platform_smtp_provider_is_accepted()
     {
+        // The platform SMTP sender is the only provider; any other id in the request is refused.
         await using var fixture = new PostgresFixture(); await fixture.InitializeAsync(); await Seed(fixture);
         var cipher = new CredentialCipher(new Keys());
-        await using var db = fixture.Context();
-        var demo = await db.NotificationProviders.SingleOrDefaultAsync(x => x.ProviderCode == "DEMO_SMTP") ?? new NotificationProvider { NotificationProviderId = Guid.NewGuid(), ProviderCode = "DEMO_SMTP",
-            Name = "Obsolete demonstration", Channel = NotificationChannel.EMAIL, Status = CatalogStatus.ACTIVE };
-        if (db.Entry(demo).State == EntityState.Detached) db.NotificationProviders.Add(demo);
-        demo.Status = CatalogStatus.ACTIVE; await db.SaveChangesAsync();
         var current = await Run(fixture, cipher, s => s.GetConfiguration(default));
-        var request = new SaveEmailConfiguration(demo.NotificationProviderId, current.Configuration?.Version, "smtp.example.test", 25,
+        var request = new SaveEmailConfiguration(Guid.NewGuid(), current.Configuration?.Version, "smtp.example.test", 25,
             SmtpSecurityMode.NONE, EmailAuthType.NONE, null, null, "sender@example.test", "Sender", null);
         var error = await Assert.ThrowsAsync<AdminFault>(() => Run(fixture, cipher, s => s.SaveConfiguration(request, Actor, default)));
         Assert.Equal(400, error.Status); Assert.Equal("EMAIL_PROVIDER_INVALID", error.Code);
         var saved = await Run(fixture, cipher, s => s.SaveConfiguration(request with { NotificationProviderId = null }, Actor, default));
-        // Simulate an existing legacy ACTIVE demo config: even this persisted state cannot reach the SMTP transport.
-        var config = await db.EmailConfigurations.SingleAsync(x => x.EmailConfigurationId == saved.EmailConfigurationId);
-        config.NotificationProviderId = demo.NotificationProviderId; config.Status = CatalogStatus.ACTIVE; config.IsDefault = true;
-        await db.SaveChangesAsync();
-        error = await Assert.ThrowsAsync<AdminFault>(() => Run(fixture, cipher, s => s.SetConfigurationActive(new(config.Version), Actor, true, default)));
-        Assert.Equal("EMAIL_PROVIDER_INVALID", error.Code);
-        var validation = await Run(fixture, cipher, s => s.ValidateConfiguration(default)); Assert.False(validation.ConnectionVerified);
-        Assert.Contains("EMAIL_PROVIDER_INVALID", validation.Errors);
+        Assert.Equal((GlobalSmtp.ProviderId, GlobalSmtp.ProviderCode), (saved.NotificationProviderId, saved.ProviderCode));
+        // Until the configuration is activated, nothing reaches the SMTP transport.
+        await using var db = fixture.Context();
         error = await Assert.ThrowsAsync<AdminFault>(() => new PostgresEmailDeliveryStore(db, TimeProvider.System).GetActiveConfigurationAsync(default));
-        Assert.Equal("EMAIL_PROVIDER_INACTIVE", error.Code);
-        // Operators can deactivate the old row and recover it through the single global Save API.
-        await Run(fixture, cipher, s => s.SetConfigurationActive(new(config.Version), Actor, false, default));
+        Assert.Equal("EMAIL_CONFIGURATION_NOT_ACTIVE", error.Code);
     }
 }

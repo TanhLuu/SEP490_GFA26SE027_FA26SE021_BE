@@ -17,7 +17,7 @@ public sealed class InsightsReadController(ISender mediator):ControllerBase {
   try {
    if(membershipPeriods?.Length>16384)return BadRequest();
    periods=membershipPeriods is null?[]:JsonSerializer.Deserialize<EngagementMembershipPeriod[]>(membershipPeriods,
-    new JsonSerializerOptions(JsonSerializerDefaults.Web){UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,MaxDepth=4})??[];
+    new JsonSerializerOptions(JsonSerializerDefaults.Web){ Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) },UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,MaxDepth=4})??[];
   } catch(JsonException){return BadRequest();}
   if(periods.Length>64||periods.Any(p=>p is null||p.PackageId==Guid.Empty||p.Start.Offset!=TimeSpan.Zero||p.End.Offset!=TimeSpan.Zero||
    p.Start<start||p.End>end||p.Start>=p.End))return BadRequest();

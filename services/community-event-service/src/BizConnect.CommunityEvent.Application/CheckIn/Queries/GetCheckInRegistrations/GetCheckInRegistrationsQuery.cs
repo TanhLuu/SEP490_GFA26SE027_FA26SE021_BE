@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using MediatR;
@@ -22,7 +23,7 @@ public sealed class GetCheckInRegistrationsQueryHandler(
         var company = message.Company;
         access.Staff(tenant, true);
         if (await events.FindAsync(tenant, eventId, ct) is null) throw new NotFoundException();
-        if (status is not null and not ("CONFIRMED" or "PENDING_PAYMENT" or "WAITLISTED" or "CANCELLED")) throw new ArgumentException("Invalid registration status.");
+        if ((status is not null && !EnumText.IsDefined<EventRegistrationStatus>(status))) throw new ArgumentException("Invalid registration status.");
         return await repository.RegistrationsAsync(eventId, page, status, checkedIn, account, company, ct);
     }
 }

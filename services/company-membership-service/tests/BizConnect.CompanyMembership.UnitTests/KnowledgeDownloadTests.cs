@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using System.Text;
 using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Business;
@@ -63,7 +64,7 @@ public sealed class KnowledgeDownloadTests
     public async Task LegacyAndForeignDocumentsDoNotReturnInventedOrOtherTenantFiles()
     {
         var store = new MembershipBenefitTests.Store(); var service = Service(store, new()); var tenant = Guid.NewGuid();
-        var legacy = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, OriginalFileName = "legacy.docx", Status = "ACTIVE" };
+        var legacy = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, OriginalFileName = "legacy.docx", Status = KnowledgeDocumentStatus.ACTIVE };
         store.Rows.Add(legacy);
         Assert.False(Assert.Single(await service.DocumentsAsync(tenant, default)).HasOriginalFile);
         Assert.Equal("KNOWLEDGE_DOCUMENT_ORIGINAL_UNAVAILABLE", (await Assert.ThrowsAsync<BusinessException>(() => service.DownloadAsync(tenant, legacy.DocumentId, default))).Code);
@@ -89,6 +90,6 @@ public sealed class KnowledgeDownloadTests
         byte[] bytes = [1, 2, 3]; using var stream = new MemoryStream(bytes);
         await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Demo", "file.txt", "text/plain", bytes.Length, stream, default));
         var row = Assert.Single(store.Rows.OfType<AssociationKnowledgeDocument>());
-        Assert.Equal("FAILED", row.Status); Assert.Equal(bytes, (await service.DownloadAsync(tenant, row.DocumentId, default)).Content);
+        Assert.Equal(KnowledgeDocumentStatus.FAILED, row.Status); Assert.Equal(bytes, (await service.DownloadAsync(tenant, row.DocumentId, default)).Content);
     }
 }

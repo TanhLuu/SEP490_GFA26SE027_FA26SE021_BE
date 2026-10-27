@@ -25,7 +25,7 @@ public sealed class AiAssistantAccountReader(ICompanyStore store, TimeProvider c
             && (x.EndsAt == null || x.EndsAt > now), ct)
             ?? throw new BusinessException(403, "ACTIVE_MEMBERSHIP_REQUIRED");
         var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId, ct);
-        var active = terms.Where(x => x.Status == "PAID" && x.StartsAt <= now && x.EndsAt > now)
+        var active = terms.Where(x => x.Status == PackageSubscriptionStatus.PAID && x.StartsAt <= now && x.EndsAt > now)
             .OrderByDescending(x => x.StartsAt).ThenBy(x => x.SubscriptionId).FirstOrDefault();
         var version = active is null ? null : await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == active.PackageVersionId, ct);
         var latest = terms.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.SubscriptionId).FirstOrDefault();

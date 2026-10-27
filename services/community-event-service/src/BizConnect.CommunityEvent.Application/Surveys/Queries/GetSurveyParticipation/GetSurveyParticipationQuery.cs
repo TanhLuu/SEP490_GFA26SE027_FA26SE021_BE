@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
@@ -14,7 +15,7 @@ public sealed class GetSurveyParticipationQueryHandler(
         var id = message.Id;
         participantAccess.EnsureParticipant(tenantId);
         var survey = await repository.FindAsync(tenantId, id, ct) ?? throw new NotFoundException();
-        if (survey.Status is "DRAFT" or "CANCELLED") throw new NotFoundException();
+        if (survey.Status is SurveyStatus.DRAFT or SurveyStatus.CANCELLED) throw new NotFoundException();
         var reader = await participantAccess.ResolveAsync(tenantId, ct);
         if (!SurveyAccess.Matches(survey, reader)) throw new ForbiddenException();
         var submitted = await repository.HasParticipatedAsync(id, reader.CompanyId!.Value, ct);

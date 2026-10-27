@@ -50,6 +50,6 @@ public sealed class CompanyDirectoryRepository(B2BNetworkingDbContext db) : ICom
         return companies.Select(x => new CompanyView(x.CompanyId, x.DisplayName, x.Description, x.LogoObjectKey,
             industries.Where(i => i.CompanyId == x.CompanyId).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),
             connections.Where(c => c.CompanyAId == x.CompanyId || c.CompanyBId == x.CompanyId)
-                .Select(c => new CompanyConnectionView(c.ConnectionId, ConnectionPrivacy.Status(c.Status, c.BlockedByCompanyId, access.CompanyId!.Value), c.RequestedByCompanyId != access.CompanyId)).SingleOrDefault())).ToArray();
+                .Select(c => new CompanyConnectionView(c.ConnectionId, ConnectionPrivacy.Status(c.Status.ToString(), c.BlockedByCompanyId, access.CompanyId!.Value), c.RequestedByCompanyId != access.CompanyId)).SingleOrDefault())).ToArray();
     }
 }

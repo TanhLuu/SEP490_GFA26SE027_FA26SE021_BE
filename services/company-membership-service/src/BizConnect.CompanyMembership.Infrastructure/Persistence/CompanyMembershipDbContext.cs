@@ -57,6 +57,7 @@ public class CompanyMembershipDbContext : DbContext
             var entity = modelBuilder.Entity(type);
             entity.ToTable(entity.Metadata.GetTableName()!, "public");
         }
+        BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

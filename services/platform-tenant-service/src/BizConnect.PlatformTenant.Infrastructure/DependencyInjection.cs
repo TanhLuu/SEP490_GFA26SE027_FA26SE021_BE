@@ -1,3 +1,5 @@
+using BizConnect.Persistence;
+using BizConnect.Storage;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.PlatformTenant.Application.Abstractions;
@@ -17,6 +19,9 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddPrivateFileStorage();
+        services.AddScoped(sp => new PrivateFileCutover<PlatformTenantDbContext>(sp.GetRequiredService<PlatformTenantDbContext>(), sp.GetRequiredService<IPrivateFileStorage>(), new[] { new PrivateFileTable("tenant_change_attachments","attachment_id","request_id","tenant-change"), new PrivateFileTable("support_attachments","attachment_id","support_request_id","support") }));
+        services.AddIntegrationRetention<PlatformTenantDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (phone, contact e-mail); Production refuses to start without them.

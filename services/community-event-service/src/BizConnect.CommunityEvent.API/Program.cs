@@ -16,7 +16,7 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestLineSize = 
 // Framework exception logging includes raw exception messages; our handler logs only status/trace.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", LogLevel.None);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -46,6 +46,23 @@ builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.Communit
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
 builder.Services.AddPlatformStorageAuthentication("community-event-service", "community.tenant-storage.manage");
 var app = builder.Build();
+
+// Explicit cutover only; normal startup never copies files or applies schema changes.
+if (args.Length == 2 && args[0] == "private-files" && args[1] is "copy" or "verify")
+{
+    async Task RunFileCutover(CancellationToken ct)
+    {
+        await using var scope=app.Services.CreateAsyncScope();
+        var cutover=scope.ServiceProvider.GetRequiredService<BizConnect.Storage.PrivateFileCutover<BizConnect.CommunityEvent.Infrastructure.Persistence.CommunityEventDbContext>>();
+        var count=args[1]=="copy"?await cutover.CopyAsync(ct):await cutover.VerifyAsync(ct);
+        Console.WriteLine($"Private files {args[1]}: {count} verified objects.");
+    }
+    using (BizConnect.Tenancy.TenantData.ForSystem()) await RunFileCutover(CancellationToken.None);
+    await app.Services.GetRequiredService<BizConnect.Tenancy.TenantWorkScopes>().ForEachAsync(RunFileCutover,
+        () => throw new InvalidOperationException("Private file tenant cutover failed; final migration must not run."), CancellationToken.None);
+    return;
+}
+
 
 if (args is ["tenant-schemas", ..])
 {

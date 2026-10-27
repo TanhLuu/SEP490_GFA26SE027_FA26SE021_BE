@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -29,7 +30,7 @@ public sealed class SurveyAudienceDirectoryTests
         using var http = new HttpClient(handler);
         var directory = Directory(http);
         var survey = Survey.Create(tenant, Guid.NewGuid(), "Feedback", null, false, null, null,
-            [new("MEMBERSHIP_PACKAGE", package)], [], DateTimeOffset.UtcNow);
+            [new(SurveyAudienceType.MEMBERSHIP_PACKAGE, package)], [], DateTimeOffset.UtcNow);
         Assert.Equal(company, Assert.Single(await directory.CompaniesAsync(survey, default)));
     }
 
@@ -39,7 +40,7 @@ public sealed class SurveyAudienceDirectoryTests
         using var handler = new Handler(_ => new {tenantId = Guid.NewGuid(), page = 1, companyIds = new[] {Guid.NewGuid()}, accountIds = new[] {Guid.NewGuid()}, hasMore = false});
         using var http = new HttpClient(handler);
         var survey = Survey.Create(Guid.NewGuid(), Guid.NewGuid(), "Feedback", null, false, null, null,
-            [new("ALL_MEMBERS")], [], DateTimeOffset.UtcNow);
+            [new(SurveyAudienceType.ALL_MEMBERS)], [], DateTimeOffset.UtcNow);
         await Assert.ThrowsAsync<ExternalDependencyUnavailableException>(() => Directory(http).CompaniesAsync(survey, default));
     }
 

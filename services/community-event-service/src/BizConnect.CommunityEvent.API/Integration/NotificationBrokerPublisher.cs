@@ -24,8 +24,7 @@ public sealed class NotificationBrokerPublisher(IConfiguration config, IHostEnvi
             throw new InvalidOperationException("NOTIFICATION_BROKER_TENANT_MISMATCH");
         if (eventId == Guid.Empty || tenantId == Guid.Empty || kind is not ("IN_APP" or "COMPANY_EMAIL"))
             throw new InvalidOperationException("NOTIFICATION_BROKER_INVALID_MESSAGE");
-        var body = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, producer = Producer, eventId, tenantId, kind, payload },
-            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var body = SerializeEnvelope(eventId, tenantId, kind, payload);
         if (body.Length > 65536) throw new InvalidOperationException("NOTIFICATION_BROKER_INVALID_MESSAGE");
         await gate.WaitAsync(ct);
         try
@@ -50,6 +49,11 @@ public sealed class NotificationBrokerPublisher(IConfiguration config, IHostEnvi
         catch { throw new NotificationBrokerUnavailableException(); }
         finally { gate.Release(); }
     }
+
+    // Kept as a pure serializer so the exact broker contract can be tested without a live broker.
+    public static byte[] SerializeEnvelope(Guid eventId, Guid? tenantId, string kind, object payload) =>
+        JsonSerializer.SerializeToUtf8Bytes(new { version = 1, producer = Producer, eventId, tenantId, kind, payload },
+            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) } });
 
     public static ConnectionFactory Factory(IConfiguration config, IHostEnvironment environment, string name)
     {

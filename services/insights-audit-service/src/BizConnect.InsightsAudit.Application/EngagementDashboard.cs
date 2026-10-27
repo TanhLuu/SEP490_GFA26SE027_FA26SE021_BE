@@ -11,7 +11,7 @@ public sealed record EngagementDashboardPage(IReadOnlyList<EngagementDashboardRo
 /// <summary>Only evidence-grounded observations and support suggestions populate the current page.</summary>
 public static class EngagementDashboard
 {
-    private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) } };
     public static EngagementDashboardRow Row(EngagementRiskProjection member,bool financialRead=false,
         StoredMemberAssessment? result=null,EngagementNarrativeJob? job=null)
     {
@@ -20,7 +20,7 @@ public static class EngagementDashboard
             || result.Facts.FinancialRead!=financialRead || result.Facts.MembershipId!=member.MembershipId))result=null;
         var assessment=result?.Assessment;var facts=result?.Facts;
         var recommendation=assessment is null||job is null?null:new EngagementNarrativeView(job.AnalysisId!.Value,
-            "UNKNOWN",string.Join("\n",assessment.SuggestedActions),true,"AI",assessment,facts);
+            "UNKNOWN",string.Join("\n",assessment.SuggestedActions),true,BizConnect.InsightsAudit.Domain.RationaleSource.AI,assessment,facts);
         return new(member.CompanyId,member.MembershipId,facts?.CompanyName??context?.CompanyName,facts?.Industries??context?.Industries??[],
             assessment is null?null:job?.CompletedAt, assessment?.Observations??[],assessment is null?null:job?.SubjectVersion,
             recommendation,member.MembershipId is {} id&&id!=Guid.Empty,assessment,facts);

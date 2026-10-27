@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Security.Claims;
 using BizConnect.CommunityEvent.API.Integration;
 using BizConnect.CommunityEvent.Application.Common;
@@ -27,13 +28,13 @@ public sealed class ImmediateEventFeeInvoiceTests
             Assert.Equal(store.Event.TenantId, tenant);
             Assert.Equal(Assert.Single(store.Messages).EventId, request);
             Assert.Null(dto.BillingInvoiceId);
-            Assert.Equal("PENDING_PAYMENT", dto.Status);
+            Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, dto.Status);
             return dto with { BillingInvoiceId = invoice };
         });
         var result = await Handler(store, provisioner).Handle(new(store.Event.TenantId, store.Event.EventId), default);
         Assert.Equal(invoice, result.BillingInvoiceId);
         Assert.Equal(1, provisioner.Calls);
-        Assert.Equal("PENDING", Assert.Single(store.Messages).Status);
+        Assert.Equal(OutboxStatus.PENDING, Assert.Single(store.Messages).Status);
     }
 
     [Theory]
@@ -44,7 +45,7 @@ public sealed class ImmediateEventFeeInvoiceTests
         var store = new Store(paid) { Occupied = occupied };
         var provisioner = new Provisioner((_, _, _) => throw new InvalidOperationException());
         var result = await Handler(store, provisioner).Handle(new(store.Event.TenantId, store.Event.EventId), default);
-        Assert.Equal(expected, result.Status);
+        Assert.Equal(expected, result.Status.ToString());
         Assert.Null(result.BillingInvoiceId);
         Assert.Empty(store.Messages);
         Assert.Equal(0, provisioner.Calls);
@@ -59,9 +60,9 @@ public sealed class ImmediateEventFeeInvoiceTests
         var result = await Handler(store, provisioner).Handle(new(store.Event.TenantId, store.Event.EventId), default);
         Assert.True(store.Committed);
         Assert.Equal(store.Registration!.RegistrationId, result.RegistrationId);
-        Assert.Equal("PENDING_PAYMENT", result.Status);
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, result.Status);
         Assert.Null(result.BillingInvoiceId);
-        Assert.Equal("PENDING", Assert.Single(store.Messages).Status);
+        Assert.Equal(OutboxStatus.PENDING, Assert.Single(store.Messages).Status);
     }
 
     [Fact]

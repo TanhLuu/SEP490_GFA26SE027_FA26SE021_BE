@@ -11,7 +11,7 @@ public sealed class CompanyCatalogStore(B2BNetworkingDbContext db) : ICompanyCat
     public async Task<PagedResult<CatalogItemView>> ListAsync(Guid companyId, bool includeHidden, Pagination page, CancellationToken ct)
     {
         var query = db.Set<CompanyCatalogItem>().AsNoTracking().Where(x => x.CompanyId == companyId);
-        if (!includeHidden) query = query.Where(x => x.Status == "ACTIVE");
+        if (!includeHidden) query = query.Where(x => x.Status == CatalogItemStatus.ACTIVE);
         var total = await query.CountAsync(ct);
         var rows = await query.Include(x => x.Unit).OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.CatalogItemId)
             .Skip(page.Offset).Take(page.PageSize).ToArrayAsync(ct);

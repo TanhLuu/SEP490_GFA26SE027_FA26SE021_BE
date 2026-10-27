@@ -7,7 +7,6 @@ namespace BizConnect.Notification.Domain.Entities;
 public sealed class EmailConfiguration
 {
     public Guid EmailConfigurationId { get; set; }
-    public Guid NotificationProviderId { get; set; }
     public string SmtpHost { get; set; } = "";
     public int SmtpPort { get; set; }
     public SmtpSecurityMode SecurityMode { get; set; }

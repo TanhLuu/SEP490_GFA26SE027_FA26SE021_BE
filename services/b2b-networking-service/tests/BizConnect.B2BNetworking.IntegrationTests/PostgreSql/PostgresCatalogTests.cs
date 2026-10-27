@@ -43,8 +43,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             "NeedRecommendationFeedback.RecommendedCompanyId>CompanySearchProjection.CompanyId",
             "NeedRecommendationItem.BusinessNeedId>NeedRecommendationSet.BusinessNeedId", "NeedRecommendationItem.TenantId>NeedRecommendationSet.TenantId",
             "NeedRecommendationItem.CompanyId>CompanySearchProjection.CompanyId",
-            "NeedRecommendationSet.BusinessNeedId>BusinessNeedScope.BusinessNeedId", "NeedRecommendationSet.TenantId>BusinessNeedScope.TenantId",
-            "SavedPost.BusinessNeedId>BusinessNeed.BusinessNeedId" };
+            "NeedRecommendationSet.BusinessNeedId>BusinessNeedScope.BusinessNeedId", "NeedRecommendationSet.TenantId>BusinessNeedScope.TenantId" };
         Assert.Equal(expected.Order(), fks.Select(x => x[0] + "." + x[1] + ">" + x[3] + "." + x[4]).Order());
         // Business data is RESTRICT; derived recommendation data deliberately CASCADEs with its subject/company.
         Assert.All(fks, x => { Assert.Equal("public", x[2]); Assert.Equal(DerivedTables.Contains(x[0]) ? "c" : "r", x[5]); Assert.Contains(x[3], Tables); });
@@ -88,7 +87,7 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             WHERE n.nspname='public' GROUP BY t.relname,ic.relname,i.indisunique,i.indisprimary ORDER BY t.relname,ic.relname
             """);
         void Index(string table, string cols, bool unique = false) => Assert.Contains(indexes, x => x[0] == table && x[4] == cols && x[2] == unique.ToString().ToLowerInvariant());
-        foreach (var (table, cols) in new[] { ("SavedPost","AccountId,CompanyId,BusinessNeedId"),
+        foreach (var (table, cols) in new[] {
             ("Connection","CompanyAId,CompanyBId"), ("Conversation","ConnectionId"), ("MessageReceipt","MessageId,RecipientAccountId"),
             ("MeetingParticipant","MeetingId,AccountId") })
             Index(table, cols, true);
@@ -102,20 +101,20 @@ public sealed class PostgresCatalogTests(PostgresFixture fixture)
             JsonSerializer.Serialize(new { columns, indexes }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    internal static readonly string[] Tables = ["AiCandidateSync", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope", "BusinessPostPolicy",
+    internal static readonly string[] Tables = ["AiCandidateSync", "BusinessIntroduction", "BusinessNeed", "BusinessNeedScope",
         "CompanyCatalogItem", "CompanyIndustryProjection", "CompanyMembershipProjection", "CompanySearchProjection",
         "Connection", "ConnectionContext", "ConnectionHistory", "Conversation", "ConversationHistoryClear", "InboxMessage", "MeasurementUnit", "Meeting",
         "MeetingHistory", "MeetingParticipant", "Message", "MessageAttachment", "MessageReceipt",
         "NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet",
-        "OutboxMessage", "SavedPost"];
-    internal static readonly string[] DerivedTables = ["NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet", "SavedPost"];
+        "OutboxMessage"];
+    internal static readonly string[] DerivedTables = ["NeedRecommendationFeedback", "NeedRecommendationItem", "NeedRecommendationSet"];
     internal static readonly string[] Migrations = ["20261007071147_InitialB2BNetworkingFoundation", "20261007073454_AddBusinessNeeds",
         "20261007075901_AddTradeOpportunities", "20261007082539_AddIntroductionsAndConnections", "20261007085428_AddB2BMessaging",
         "20261007092037_AddB2BMeetings", "20261007101307_AddOutcomesAndBusinessCards", "20261012143805_AddPartnerRecommendations", "20261012150105_AddRecommendationSeenAt", "20261012173929_AddRecommendationScoreKind", "20261013020501_MembershipPackagesCompatibility", "20261014184121_UnifyBusinessB2BPosts", "20261015030120_TrackBusinessNeedFirstPublication", "20261015032719_ExcludePrivateBusinessNeedPublication", "20261016053926_RemoveCompanyCapabilitiesAndPrimaryIndustry", "20261016075053_RemoveCompanyProfileVisibility", "20261017074438_AssociationOnlyBusinessPostsAndDelivery",
         "20261018085808_RemoveConnectionOutcomes", "20261018164845_AddBusinessNeedTradeDetailsAndMeasurementUnits",
         "20261019005338_SimplifyBusinessNeedForm", "20261019013601_AddBusinessPostExpiryPolicy",
         "20261020042857_PersistMatchedPostEvidence", "20261021110000_EnableTenantRowSecurity", "20261022041330_AddCompanyCatalog",
-        "20261025171700_DropUnusedInboxDiagnostics", "20261026080148_RemoveUnusedBusinessCardPositionTitle", "20261026083609_RetireMessagePlaceholdersAndAddPersonalHistoryClear", "20261026135329_RetireIssuedBusinessCardsForFixedCompanyQr"];
+        "20261025171700_DropUnusedInboxDiagnostics", "20261026080148_RemoveUnusedBusinessCardPositionTitle", "20261026083609_RetireMessagePlaceholdersAndAddPersonalHistoryClear", "20261026135329_RetireIssuedBusinessCardsForFixedCompanyQr", "20261027012901_AddEnumCheckConstraints", "20261027051419_RemoveSavedPostsAndPostPolicy"];
     internal static async Task<List<string[]>> Query(PostgresDatabase database, string sql)
     {
         await using var c = await database.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c);

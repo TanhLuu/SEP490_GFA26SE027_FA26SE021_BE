@@ -16,29 +16,29 @@ public sealed class MessagingTests
             c.Transition(b, "CONNECTED", 0, Now);
             var conversation = Conversation.Open(c, a, Now);
             Assert.Equal(c.CompanyAId, conversation.CompanyAId); Assert.Equal(c.CompanyBId, conversation.CompanyBId);
-            Assert.Equal("ACTIVE", conversation.Status);
+            Assert.Equal(ConversationStatus.ACTIVE, conversation.Status);
             Assert.Throws<MessagingRuleViolation>(() => Conversation.Open(c, Guid.NewGuid(), Now));
             c.Transition(a, "CLOSED", 1, Now);
             Assert.Throws<MessagingRuleViolation>(() => Conversation.Open(c, a, Now));
         }
         // Send: Live Relationship Requires Both States And Close Keeps Historical Identity
         {
-            MessagingPolicy.RequireLive("ACTIVE", "CONNECTED");
+            MessagingPolicy.RequireLive(ConversationStatus.ACTIVE, ConnectionStatus.CONNECTED);
             foreach (var state in new[] { "PENDING", "CLOSED", "BLOCKED", "DECLINED" })
-                Assert.True(Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.RequireLive("ACTIVE", state)).Conflict);
-            Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.RequireLive("CLOSED", "CONNECTED"));
-            Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.RequireLive("ARCHIVED", "CONNECTED"));
+                Assert.True(Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.RequireLive(ConversationStatus.ACTIVE, Enum.Parse<ConnectionStatus>(state))).Conflict);
+            Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.RequireLive(ConversationStatus.CLOSED, ConnectionStatus.CONNECTED));
+            Assert.Throws<MessagingRuleViolation>(() => MessagingPolicy.RequireLive(ConversationStatus.ARCHIVED, ConnectionStatus.CONNECTED));
             var a = Guid.NewGuid(); var b = Guid.NewGuid(); var connection = Connection.Request(a, b, Now);
             connection.Transition(b, "CONNECTED", 0, Now);
             var c = Conversation.Open(connection, a, Now); var id = c.ConversationId; c.Close();
-            Assert.Equal(id, c.ConversationId); Assert.Equal("CLOSED", c.Status);
+            Assert.Equal(id, c.ConversationId); Assert.Equal(ConversationStatus.CLOSED, c.Status);
         }
         // Message Types: Client Cannot Send System Empty Text Or Unattached File
         {
             var c = Guid.NewGuid(); var a = Guid.NewGuid(); var company = Guid.NewGuid();
             var text = Message.Send(c, a, company, "TEXT", "Private text", 0, 20, Now);
             Assert.Equal(a, text.SenderAccountId);
-            Assert.Equal("FILE", Message.Send(c, a, company, "FILE", null, 1, 20, Now).MessageType);
+            Assert.Equal(MessageType.FILE, Message.Send(c, a, company, "FILE", null, 1, 20, Now).MessageType);
             foreach (var type in new[] { "SYSTEM", "UNKNOWN" })
                 Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, type, "text", 0, 20, Now));
             Assert.Throws<MessagingRuleViolation>(() => Message.Send(c, a, company, "TEXT", " ", 0, 20, Now));

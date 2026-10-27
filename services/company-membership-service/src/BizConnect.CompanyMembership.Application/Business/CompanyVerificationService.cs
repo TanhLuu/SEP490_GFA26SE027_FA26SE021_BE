@@ -433,7 +433,7 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
     private void ApplyApproved(CompanyVerificationCase item, Company company, DateTimeOffset now)
     {
         void Change(string field, string? oldValue, string? newValue) =>
-            ProfileHistory.Record(store, company.CompanyId, field, oldValue, newValue, "CASE_APPROVED", item.CaseId, actor.AccountId, now);
+            ProfileHistory.Record(store, company.CompanyId, field, oldValue, newValue, ProfileChangeSource.CASE_APPROVED, item.CaseId, actor.AccountId, now);
         if (item.ProposedLegalName is { } legal) { Change("LEGAL_NAME", company.LegalName, legal); company.LegalName = legal; }
         if (item.ProposedTaxId is { } tax) { Change("TAX_ID", company.TaxId, tax); company.TaxId = tax; }
         if (item.ProposedDisplayName is { } display) { Change("DISPLAY_NAME", company.DisplayName, display); company.DisplayName = display; }
@@ -504,7 +504,7 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
 /// <summary>Writes the append-only profile history (one row per changed value).</summary>
 public static class ProfileHistory
 {
-    public static void Record(ICompanyStore store, Guid companyId, string field, string? oldValue, string? newValue, string source, Guid? caseId,
+    public static void Record(ICompanyStore store, Guid companyId, string field, string? oldValue, string? newValue, ProfileChangeSource source, Guid? caseId,
         Guid actorId, DateTimeOffset at)
     {
         if (oldValue == newValue) return;

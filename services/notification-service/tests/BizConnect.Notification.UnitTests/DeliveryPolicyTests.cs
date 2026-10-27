@@ -14,7 +14,7 @@ public sealed class DeliveryPolicyTests
         var request = new EmailDeliveryRequest(Guid.NewGuid(), "ASSOCIATION_ADMIN_WELCOME",  Guid.NewGuid(),
             "admin@example.test", "Administrator", [new("displayName", "Administrator"), new("temporaryPassword", password), new("actionUrl", "https://app.example.test/login")]);
         DeliveryPolicy.ValidateRequest(request);
-        var template = new ActiveEmailTemplate(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_ADMIN_WELCOME_EMAIL",
+        var template = new ActiveEmailTemplate("EMAIL_TOPIC", Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_ADMIN_WELCOME_EMAIL",
             "Association account", "<p>{{displayName}} {{temporaryPassword}}</p><a href=\"{{actionUrl}}\">Sign in</a>");
         var rendered = Renderer.Render(template, request);
         Assert.Contains("&lt;welcome-secret&gt;", rendered.HtmlBody);
@@ -28,7 +28,7 @@ public sealed class DeliveryPolicyTests
     private static EmailDeliveryRequest Request() => new(Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME",  Guid.NewGuid(),
         "recipient@example.test", "Recipient", [new("displayName", "<script>alert(1)</script>"), new("inviterDisplayName", "<img src=x onerror=alert(1)>"),
         new("roleName", "<b>Staff</b>"), new("actionUrl", "https://app.example.test/action?token=transient&kind=welcome"), new("temporaryPassword", "2030-01-01T00:00:00Z")]);
-    private static ActiveEmailTemplate Template() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME_EMAIL",
+    private static ActiveEmailTemplate Template() => new("EMAIL_TOPIC", Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME_EMAIL",
         "Account for {{displayName}}", "<p>{{displayName}} {{inviterDisplayName}} {{roleName}}</p><a href=\"{{actionUrl}}\">Sign in</a> {{temporaryPassword}}");
     [Fact]
     public void Rendering_encodes_untrusted_text_and_url_attributes_and_rejects_unsafe_or_incomplete_templates()
@@ -99,7 +99,7 @@ public sealed class DeliveryPolicyTests
             "owner@example.test", "Owner", [new("displayName", "Owner"), new("companyName", "<script>company</script>"),
             new("actionUrl", "https://app.example.test/business/membership-invitations")]);
         DeliveryPolicy.ValidateRequest(request);
-        var template = new ActiveEmailTemplate(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "MEMBERSHIP_INVITATION_EMAIL",
+        var template = new ActiveEmailTemplate("EMAIL_TOPIC", Guid.NewGuid(), Guid.NewGuid(), "MEMBERSHIP_INVITATION_EMAIL",
             "Membership invitation", "<p>{{displayName}} {{companyName}}</p><a href=\"{{actionUrl}}\">Review</a>");
         var rendered = Renderer.Render(template, request);
         Assert.DoesNotContain("<script>", rendered.HtmlBody); Assert.Contains("&lt;script&gt;", rendered.HtmlBody);

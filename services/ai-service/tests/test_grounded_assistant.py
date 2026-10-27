@@ -86,7 +86,7 @@ async def test_grounded_assistant_context_boundary_and_idempotency_workflow(capl
             for bad in (" ", "bad\x00text", "x"*101):
                 with pytest.raises(ExecutionError) as failed:
                     await service.answer(request.model_copy(update={"user_message":bad}))
-                assert failed.value.code == ErrorCode.ASSISTANT_INVALID_INPUT and len(server.calls) == previous
+                assert failed.value.code == (ErrorCode.QUESTION_TOO_LONG if len(bad)>100 else ErrorCode.ASSISTANT_INVALID_INPUT) and len(server.calls) == previous
             assert message not in caplog.text and answer not in caplog.text and other_marker not in caplog.text
     finally:
         await database.close()

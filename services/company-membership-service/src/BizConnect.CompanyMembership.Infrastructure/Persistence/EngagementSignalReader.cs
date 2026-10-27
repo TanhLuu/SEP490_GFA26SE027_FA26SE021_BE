@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 ﻿using System.Data;
 using BizConnect.CompanyMembership.Application.Insights;
 using BizConnect.Tenancy;
@@ -12,7 +13,7 @@ public sealed class EngagementSignalReader(CompanyMembershipDbContext db,TenantF
   var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
   var member=await db.Memberships.AsNoTracking().SingleOrDefaultAsync(x=>x.TenantId==r.Tenant&&x.CompanyId==r.Company,ct);
   var memberId=member?.MembershipId;
-  var terms=await db.MembershipPackageSubscriptions.AsNoTracking().Where(x=>x.MembershipId==memberId&&x.Status=="PAID").ToArrayAsync(ct);
+  var terms=await db.MembershipPackageSubscriptions.AsNoTracking().Where(x=>x.MembershipId==memberId&&x.Status==PackageSubscriptionStatus.PAID).ToArrayAsync(ct);
   // Preserve eligibility that existed in the assessment window even after the term has expired.
   var overlapping=terms.Where(x=>EngagementMembershipFacts.Overlaps(x,r.Start,r.End)).ToArray();
   if(overlapping.Length>64)throw new BizConnect.CompanyMembership.Application.Business.BusinessException(503,"ENGAGEMENT_MEMBERSHIP_PERIOD_LIMIT");
@@ -44,7 +45,7 @@ public sealed class EngagementSignalReader(CompanyMembershipDbContext db,TenantF
   var now=DateTimeOffset.UtcNow;
   var rows=await db.Memberships.AsNoTracking().Where(EngagementMembershipFacts.AssessmentCandidate)
    .Where(x=>(tenant==null||x.TenantId==tenant)&&(after==null||x.MembershipId.CompareTo(after.Value)>0)&&
-    db.MembershipPackageSubscriptions.Any(term=>term.MembershipId==x.MembershipId&&term.Status=="PAID"&&term.StartsAt<=now&&term.EndsAt!=null))
+    db.MembershipPackageSubscriptions.Any(term=>term.MembershipId==x.MembershipId&&term.Status==PackageSubscriptionStatus.PAID&&term.StartsAt<=now&&term.EndsAt!=null))
    .OrderBy(x=>x.MembershipId).Take(size+1).Select(x=>new EngagementMember(x.TenantId,x.CompanyId,x.MembershipId)).ToListAsync(ct);
   return new(rows.Take(size).ToArray(),rows.Count>size?rows[size-1].MembershipId:null);
  }

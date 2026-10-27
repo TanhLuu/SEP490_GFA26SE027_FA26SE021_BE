@@ -92,12 +92,12 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
     {
         var needs = await (from need in db.BusinessNeeds.AsNoTracking()
                            join scope in db.BusinessNeedScopes.AsNoTracking() on need.BusinessNeedId equals scope.BusinessNeedId
-                           where need.Status == "ACTIVE" &&
+                           where need.Status == BusinessNeedStatus.ACTIVE &&
                                  !db.NeedRecommendationSets.Any(s => s.BusinessNeedId == scope.BusinessNeedId && s.TenantId == scope.TenantId)
                            select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.Version, need.NeedType, need.ExpiresAt })
             .ToListAsync(ct);
         return needs.Select(x => new RecommendationSubjectCandidate(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId),
-                new(x.CompanyId, x.Status, x.Version, x.NeedType, x.ExpiresAt)))
+                new(x.CompanyId, x.Status.ToString(), x.Version, x.NeedType.ToString(), x.ExpiresAt)))
             .ToArray();
     }
 
@@ -137,7 +137,7 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
                            }).ToListAsync(ct);
         return needs.Select(x => new RecommendationSetVersions(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId), x.DirtySince is not null,
                 x.SubjectVersion, x.CandidateSetVersion, x.GeneratedAt,
-                new(x.CompanyId, x.Status, x.Version, x.NeedType, x.ExpiresAt)))
+                new(x.CompanyId, x.Status.ToString(), x.Version, x.NeedType.ToString(), x.ExpiresAt)))
             .ToArray();
     }
 
@@ -197,7 +197,7 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
     public async Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        var query = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == company && x.Status == "ACTIVE" && x.ExpiresAt > now &&
+        var query = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == company && x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now &&
             x.Scopes.Any(s => s.TenantId == tenant));
         var total = await query.CountAsync(ct);
         var items = await query.Include(x => x.Scopes).OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.BusinessNeedId)

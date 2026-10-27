@@ -7,7 +7,6 @@ public sealed class DeliveryAttempt
     public Guid DeliveryAttemptId { get; set; }
     public Guid NotificationRecipientId { get; set; }
     public NotificationChannel Channel { get; set; }
-    public Guid? NotificationProviderId { get; set; }
     public int AttemptNo { get; set; }
     public DeliveryStatus Status { get; set; } = DeliveryStatus.PENDING;
     public string? ErrorCode { get; set; }

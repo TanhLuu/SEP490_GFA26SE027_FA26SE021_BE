@@ -8,7 +8,7 @@ public static class ConnectionPrivacy
 {
     public const string Unavailable = "UNAVAILABLE";
     public static readonly IReadOnlySet<string> ReadStatuses =
-        NetworkingPolicy.ConnectionStatuses.Append(Unavailable).ToHashSet(StringComparer.Ordinal);
+        Enum.GetNames<ConnectionStatus>().Append(Unavailable).ToHashSet(StringComparer.Ordinal);
 
     public static string Status(string status, Guid? blockedByCompany, Guid viewer) =>
         status == "BLOCKED" && blockedByCompany != viewer ? Unavailable : status;
@@ -28,7 +28,7 @@ public static class ConnectionPrivacy
 
     public static void RequireAvailableTo(Connection value, Guid viewer)
     {
-        if (value.Status == "BLOCKED" && value.BlockedByCompanyId != viewer)
+        if (value.Status == ConnectionStatus.BLOCKED && value.BlockedByCompanyId != viewer)
             throw new RequestFailure(409, "CONNECTION_UNAVAILABLE");
     }
 }

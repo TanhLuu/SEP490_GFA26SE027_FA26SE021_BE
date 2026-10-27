@@ -19,11 +19,11 @@ public sealed class EngagementSignalTests
         post.Update(post.Details with { Title = "Updated draft" }, [Tenant], 0, Start.AddHours(1));
         Assert.Null(post.PublishedAt);
         var first = Start.AddHours(2).ToOffset(TimeSpan.FromHours(7));
-        post.Activate(1, first, 30);
+        post.Activate(1, first);
         Assert.Equal(Start.AddHours(2), post.PublishedAt);
         Assert.Equal(TimeSpan.Zero, post.PublishedAt!.Value.Offset);
         post.Pause(2, Start.AddDays(1));
-        post.Activate(3, Start.AddDays(2), 30);
+        post.Activate(3, Start.AddDays(2));
         Assert.Equal(Start.AddHours(2), post.PublishedAt);
         Assert.Single(Posts([post, post]));
         Assert.Empty(EngagementSignalQueries.PublishedPosts(new[] { post }.AsQueryable(), Tenant, Company,
@@ -56,20 +56,19 @@ public sealed class EngagementSignalTests
     public void PublicationUsesFirstActivationNotDraftCreationAndHalfOpenWindow()
     {
         var publishedAtStart = Draft(created: Start.AddMonths(-2));
-        publishedAtStart.Activate(0, Start, 30);
+        publishedAtStart.Activate(0, Start);
         var publishedAtEnd = Published(at: End);
-        var tooOld = Draft(created: Start.AddDays(-2)); tooOld.Activate(0, Start.AddTicks(-1), 30);
+        var tooOld = Draft(created: Start.AddDays(-2)); tooOld.Activate(0, Start.AddTicks(-1));
         Assert.Equal(publishedAtStart.BusinessNeedId, Assert.Single(Posts([publishedAtStart, publishedAtEnd, tooOld])));
     }
 
     [Fact]
-    public void PublicationDoesNotExposeOtherCompanyDraftsOrLegacyDirections()
+    public void PublicationDoesNotExposeOtherCompanyDrafts()
     {
+        // Legacy directions can no longer exist: NeedType is an enum (BUY/SELL) with a matching database CHECK.
         var otherCompany = Published(company: Guid.NewGuid());
         var draft = Draft();
-        var legacy = Published();
-        typeof(BusinessNeed).GetProperty(nameof(BusinessNeed.NeedType))!.SetValue(legacy, "FIND_PARTNER");
-        Assert.Empty(Posts([otherCompany, draft, legacy]));
+        Assert.Empty(Posts([otherCompany, draft]));
         Assert.Equal(2, Posts([Published(type: "BUY"), Published(type: "SELL")]).Length);
     }
 
@@ -142,7 +141,7 @@ public sealed class EngagementSignalTests
         Guid? tenant = null, string type = "BUY", DateTimeOffset? at = null)
     {
         var post = Draft(company, tenant, type);
-        post.Activate(0, at ?? Start, 30);
+        post.Activate(0, at ?? Start);
         return post;
     }
 

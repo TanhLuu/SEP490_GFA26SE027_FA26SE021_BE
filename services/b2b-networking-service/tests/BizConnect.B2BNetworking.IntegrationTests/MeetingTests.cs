@@ -96,7 +96,7 @@ public sealed class MeetingTests
         Assert.Empty(benefits.Released);
         await f.InspectAsync(async db =>
         {
-            Assert.Equal("CONNECTED", (await db.Connections.SingleAsync()).Status);
+            Assert.Equal(ConnectionStatus.CONNECTED, (await db.Connections.SingleAsync()).Status);
             Assert.Equal(5, await db.Outbox.CountAsync());
         });
     }

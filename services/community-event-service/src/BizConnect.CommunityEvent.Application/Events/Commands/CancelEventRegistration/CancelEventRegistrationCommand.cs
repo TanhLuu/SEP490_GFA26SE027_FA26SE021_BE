@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
@@ -23,7 +24,7 @@ public sealed class CancelEventRegistrationCommandHandler(
             if (r.CompanyId != context.CompanyId) throw new NotFoundException();
             r.CheckVersion(request.Version);
             e.EnsureCanCancelRegistration(clock.GetUtcNow());
-            if (e.PaymentRequired && r.Status != "WAITLISTED") await payments.CancelUnpaidAsync(tenant, r.RegistrationId, [r.RegistrationId], ct);
+            if (e.PaymentRequired && r.Status != EventRegistrationStatus.WAITLISTED) await payments.CancelUnpaidAsync(tenant, r.RegistrationId, [r.RegistrationId], ct);
             r.Cancel(e, clock.GetUtcNow());
             return r;
         }, ct);

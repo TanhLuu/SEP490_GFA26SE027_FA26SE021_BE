@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.InsightsAudit.Application;
@@ -11,6 +12,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services,IConfiguration config)
     {
+        services.AddIntegrationRetention<InsightsAuditDbContext>(config, keepInbox: true);
         var connection=config.GetConnectionString("DefaultConnection")??throw new InvalidOperationException("Owned database connection must be configured.");
         if(new Npgsql.NpgsqlConnectionStringBuilder(connection).Database!="insights_audit_db")throw new InvalidOperationException("Insights must use its owned insights_audit_db.");
         services.AddTenantSession();

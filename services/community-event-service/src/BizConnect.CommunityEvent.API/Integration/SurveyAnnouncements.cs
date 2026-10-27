@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -20,9 +21,9 @@ public sealed class SurveyAudienceDirectory(IHttpClientFactory clients, Communit
     public async Task<SurveyMemberPage> PageAsync(Survey survey, int page, CancellationToken ct)
     {
         if (page is < 1 or > 10000) throw new ExternalDependencyUnavailableException();
-        var packages = survey.Audiences.Where(a => a.AudienceType == "MEMBERSHIP_PACKAGE").Select(a => a.AudienceId!.Value).ToArray();
+        var packages = survey.Audiences.Where(a => a.AudienceType == SurveyAudienceType.MEMBERSHIP_PACKAGE).Select(a => a.AudienceId!.Value).ToArray();
         // An empty or unsupported audience must never broaden to all members.
-        if (survey.Audiences.Count == 0 || survey.Audiences.Any(a => a.AudienceType is not ("ALL_MEMBERS" or "MEMBERSHIP_PACKAGE")))
+        if (survey.Audiences.Count == 0 || survey.Audiences.Any(a => a.AudienceType is not (SurveyAudienceType.ALL_MEMBERS or SurveyAudienceType.MEMBERSHIP_PACKAGE)))
             throw new ExternalDependencyUnavailableException();
         var filter = string.Concat(packages.Select(id => $"&packageIds={id:D}"));
         var endpoint = CommunityHttp.Endpoint(config, environment, "CompanyMembership");
@@ -77,8 +78,8 @@ public sealed class SurveyAnnouncementDispatcher(CommunityEventDbContext db, Sur
             SELECT o.* FROM outbox_messages o
             JOIN surveys s ON s.survey_id = o.aggregate_id
             WHERE o.event_type = 'CommunitySurveyOpened'
-              AND (s.status <> 'OPEN' OR s.opens_at IS NULL OR s.opens_at <= {now})
-              AND (o.status = 'PENDING' OR (o.status = 'FAILED' AND o.next_attempt_at <= {now}))
+              AND (s.status <> {SurveyStatus.OPEN.ToString()} OR s.opens_at IS NULL OR s.opens_at <= {now})
+              AND (o.status = {OutboxStatus.PENDING.ToString()} OR (o.status = {OutboxStatus.FAILED.ToString()} AND o.next_attempt_at <= {now}))
             ORDER BY o.occurred_at,o.event_id LIMIT 1 FOR UPDATE OF o SKIP LOCKED
             """).SingleOrDefaultAsync(ct);
         if (message is null) return false;
@@ -152,8 +153,8 @@ public sealed class SurveyLifecycleWorker(IServiceScopeFactory scopes, IConfigur
                     await using var scope = scopes.CreateAsyncScope();
                     var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
                     var now = clock.GetUtcNow();
-                    await db.Surveys.Where(s => s.Status == "OPEN" && s.ClosesAt <= now)
-                        .ExecuteUpdateAsync(update => update.SetProperty(s => s.Status, "CLOSED"), ct);
+                    await db.Surveys.Where(s => s.Status == SurveyStatus.OPEN && s.ClosesAt <= now)
+                        .ExecuteUpdateAsync(update => update.SetProperty(s => s.Status, SurveyStatus.CLOSED), ct);
                     if (!string.IsNullOrWhiteSpace(config["NotificationInApp:BaseUrl"]) || config.GetValue("NotificationBroker:Enabled",false))
                         for (var i = 0; i < 20; i++)
                         {

@@ -1,9 +1,9 @@
 namespace BizConnect.CommunityEvent.Domain.Surveys;
 
 public sealed class SurveyStateException : Exception;
-public sealed record SurveyAudienceInput(string AudienceType, Guid? AudienceId = null);
+public sealed record SurveyAudienceInput([property: System.Text.Json.Serialization.JsonRequired] SurveyAudienceType AudienceType, Guid? AudienceId = null);
 public sealed record SurveyOptionInput(string OptionText, int SortOrder = 0);
-public sealed record SurveyQuestionInput(string QuestionText, string QuestionType, bool IsRequired,
+public sealed record SurveyQuestionInput(string QuestionText, [property: System.Text.Json.Serialization.JsonRequired] SurveyQuestionType QuestionType, bool IsRequired,
     int SortOrder = 0, IReadOnlyList<SurveyOptionInput>? Options = null);
 
 internal static class SurveyRules
@@ -24,14 +24,14 @@ public sealed class SurveyAudience
     private SurveyAudience() { }
     public Guid SurveyAudienceId { get; private set; }
     public Guid SurveyId { get; private set; }
-    public string AudienceType { get; private set; } = null!;
+    public SurveyAudienceType AudienceType { get; private set; }
     public Guid? AudienceId { get; private set; }
     public static SurveyAudience Create(Guid surveyId, SurveyAudienceInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
         SurveyRules.Id(surveyId);
-        if (input.AudienceType is not ("ALL_MEMBERS" or "MEMBERSHIP_PACKAGE") ||
-            (input.AudienceType == "ALL_MEMBERS" ? input.AudienceId is not null : input.AudienceId is null || input.AudienceId == Guid.Empty))
+        if (input.AudienceType is not (SurveyAudienceType.ALL_MEMBERS or SurveyAudienceType.MEMBERSHIP_PACKAGE) ||
+            (input.AudienceType == SurveyAudienceType.ALL_MEMBERS ? input.AudienceId is not null : input.AudienceId is null || input.AudienceId == Guid.Empty))
             throw new ArgumentException("Invalid survey audience.");
         return new()
         {
@@ -50,7 +50,7 @@ public sealed class SurveyQuestion
     public Guid QuestionId { get; private set; }
     public Guid SurveyId { get; private set; }
     public string QuestionText { get; private set; } = null!;
-    public string QuestionType { get; private set; } = null!;
+    public SurveyQuestionType QuestionType { get; private set; }
     public bool IsRequired { get; private set; }
     public int SortOrder { get; private set; }
     public IReadOnlyCollection<SurveyOption> Options => _options.AsReadOnly();
@@ -58,9 +58,9 @@ public sealed class SurveyQuestion
     {
         ArgumentNullException.ThrowIfNull(input);
         SurveyRules.Id(surveyId);
-        if (input.QuestionType is not ("SINGLE_CHOICE" or "MULTIPLE_CHOICE" or "TEXT" or "RATING" or "NUMBER") ||
+        if (input.QuestionType is not (SurveyQuestionType.SINGLE_CHOICE or SurveyQuestionType.MULTIPLE_CHOICE or SurveyQuestionType.TEXT or SurveyQuestionType.RATING or SurveyQuestionType.NUMBER) ||
             input.SortOrder < 0 || input.Options?.Count > 100 ||
-            (input.QuestionType is "TEXT" or "RATING" or "NUMBER" && input.Options?.Count > 0))
+            (input.QuestionType is SurveyQuestionType.TEXT or SurveyQuestionType.RATING or SurveyQuestionType.NUMBER && input.Options?.Count > 0))
             throw new ArgumentException("Invalid questionnaire.");
         var question = new SurveyQuestion
         {

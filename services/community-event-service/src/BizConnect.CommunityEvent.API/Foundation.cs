@@ -32,6 +32,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         var storageUnavailable = BizConnect.Tenancy.TenantStorageUnavailableException.IsCause(exception);
         var (status, title) = storageUnavailable ? (503, "TENANT_STORAGE_UNAVAILABLE") : exception switch
         {
+            BizConnect.Storage.PrivateFileException file => (file.Status, file.Code),
             Domain.InputValidationException validation => (400, validation.Code),
             ArgumentException or System.Text.Json.JsonException => (400, "Invalid request"),
             UnauthenticatedException => (401, "Authentication required"),
@@ -58,6 +59,8 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
                     : exception is Application.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" }
                     ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : null,
                 Extensions = storageUnavailable ? new Dictionary<string, object?> { ["code"] = "TENANT_STORAGE_UNAVAILABLE" }
+                    : exception is BizConnect.Storage.PrivateFileException fileError
+                    ? new Dictionary<string, object?> { ["code"] = fileError.Code }
                     : exception is Domain.InputValidationException invalid
                     ? new Dictionary<string, object?> { ["code"] = invalid.Code, ["field"] = invalid.Field }
                     : exception is Application.Events.EventQuotaExceededException

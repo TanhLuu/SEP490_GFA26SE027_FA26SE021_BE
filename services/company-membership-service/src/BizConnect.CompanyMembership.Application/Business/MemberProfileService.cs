@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Domain.Entities;
 
 namespace BizConnect.CompanyMembership.Application.Business;
@@ -7,7 +8,7 @@ public sealed record MemberCompany(Guid CompanyId, string DisplayName, string Le
 public sealed record MemberAccount(string DisplayName, string Email, string? Phone);
 public sealed record MemberProfile(MemberCompany Company, IReadOnlyList<MemberAccount> Accounts, ApprovedBusinessRegistration? Registration);
 
-public sealed record MemberPackageTerm(string PackageName, string Status, DateTimeOffset CreatedAt, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, Guid? BillingInvoiceId);
+public sealed record MemberPackageTerm(string PackageName, PackageSubscriptionStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, Guid? BillingInvoiceId);
 
 public sealed class MemberProfileService(ICompanyStore store, IBusinessActor actor, ICompanyOwnerLookup owners, IDocumentStorage storage)
 {

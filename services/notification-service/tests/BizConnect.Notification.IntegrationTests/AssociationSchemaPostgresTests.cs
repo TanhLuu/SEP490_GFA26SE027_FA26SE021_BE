@@ -147,16 +147,9 @@ public sealed class AssociationSchemaPostgresTests : IAsyncLifetime
         var registry = Registry();
         var a = Guid.NewGuid();
         Assert.Equal("READY", (await Provisioner(registry).EnsureAsync(a, default)).Status);
-        await using (var db = Db(registry))
-        {
-            db.NotificationProviders.Add(new() { NotificationProviderId = GlobalSmtp.ProviderId, ProviderCode = GlobalSmtp.ProviderCode,
-                Name = "Platform SMTP", Channel = NotificationChannel.EMAIL });
-            await db.SaveChangesAsync();
-        }
-        // Staff-welcome topic/version are created by migration 20261015020523 in every environment.
-        var topic = Guid.Parse("62000000-0000-4000-8000-000000000011");
+        // The staff-welcome template/version are created by migration 20261015020523 in every environment.
         var version = Guid.Parse("64000000-0000-4000-8000-000000000011");
-        DeliveryClaim Claim() => new(Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME_EMAIL", topic, version, GlobalSmtp.ProviderId);
+        DeliveryClaim Claim() => new(Guid.NewGuid(), Guid.NewGuid(), "ASSOCIATION_STAFF_WELCOME_EMAIL", "ASSOCIATION_STAFF_WELCOME", version);
         var platform = Claim();
         var association = Claim();
         DeliveryIdentity Identity(DeliveryClaim claim) => new(claim.RequestId, claim.RecipientAccountId, claim.TemplateCode);

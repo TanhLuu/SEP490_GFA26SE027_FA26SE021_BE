@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.CheckIn;
 using BizConnect.CommunityEvent.Application.CheckIn.Commands.VenueCheckIn;
 using BizConnect.CommunityEvent.Application.Common;
@@ -23,7 +24,7 @@ public sealed class VenueCheckInTests
         Assert.True(second.Duplicate);
         Assert.Equal(first.CheckedInAt, second.CheckedInAt);
         Assert.Equal(s.Registration.RegistrationId, s.Recorded!.RegistrationId);
-        Assert.Equal("QR", s.Recorded.Method);
+        Assert.Equal(AttendanceMethod.QR, s.Recorded.Method);
         Assert.Null(s.Recorded.CheckedInByAccountId);
         Assert.Equal(1, s.Inserts);
     }

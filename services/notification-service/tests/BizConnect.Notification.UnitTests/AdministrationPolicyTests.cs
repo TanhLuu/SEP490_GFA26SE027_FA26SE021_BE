@@ -12,7 +12,7 @@ public sealed class AdministrationPolicyTests
     [Fact]
     public void Configuration_validation_rejects_injection_authentication_gaps_and_mask_passwords()
     {
-        var e = new EmailConfiguration { EmailConfigurationId = Guid.NewGuid(), NotificationProviderId = Guid.NewGuid(),
+        var e = new EmailConfiguration { EmailConfigurationId = Guid.NewGuid(),
             CreatedByAccountId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
             SmtpHost = "mail.example.test", SmtpPort = 1, FromEmail = "mailer@example.test", FromDisplayName = "BizConnect" };
         AdminValidation.Configuration(e); e.SmtpPort = 65535; AdminValidation.Configuration(e);
@@ -34,11 +34,11 @@ public sealed class AdministrationPolicyTests
         e.AuthType = EmailAuthType.OAUTH2; Assert.Throws<AdminFault>(() => AdminValidation.Configuration(e)); e.AuthType = EmailAuthType.USER_PASSWORD;
         foreach (var mask in new[] { " ", "********", "••••••••", new string('a', 4097) }) Assert.Throws<AdminFault>(() => AdminValidation.Replacement(mask));
         AdminValidation.Replacement(null); AdminValidation.Replacement(""); AdminValidation.Replacement("  preserved spaces  ");
-        Assert.Throws<AdminFault>(() => AdminValidation.RawConfiguration(new(e.NotificationProviderId, null, "mail.example.test\r\n", 25,
+        Assert.Throws<AdminFault>(() => AdminValidation.RawConfiguration(new(GlobalSmtp.ProviderId, null, "mail.example.test\r\n", 25,
             SmtpSecurityMode.NONE, EmailAuthType.NONE, null, null, e.FromEmail, e.FromDisplayName, null)));
         foreach (var newline in new[] { "\r", "\n", "\r\n" })
         {
-            var request = new SaveEmailConfiguration(e.NotificationProviderId, null, " mail.example.test ", 2525,
+            var request = new SaveEmailConfiguration(GlobalSmtp.ProviderId, null, " mail.example.test ", 2525,
                 SmtpSecurityMode.STARTTLS, EmailAuthType.USER_PASSWORD, e.Username, null, e.FromEmail, e.FromDisplayName, "reply@example.test");
             AdminValidation.RawConfiguration(request);
             foreach (var invalid in new[] { request with { FromEmail = e.FromEmail + newline },

@@ -18,6 +18,7 @@ public sealed class ApiExceptionHandler(
         var (status, title) = exception switch
         {
             BizConnect.PlatformTenant.Application.AiAdministration.AiAdministrationFailure failure => (failure.Status, "AI administration request failed"),
+            BizConnect.Storage.PrivateFileException file => (file.Status, "Private file unavailable"),
             DomainValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
             ApplicationValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Access denied"),
@@ -51,6 +52,8 @@ public sealed class ApiExceptionHandler(
 
         if (exception is ConflictException { Code: { } conflictCode })
             problem.Extensions["code"] = conflictCode;
+
+        if (exception is BizConnect.Storage.PrivateFileException fileError) problem.Extensions["code"] = fileError.Code;
 
         if (exception is DomainValidationException { Field: { } field })
         { problem.Extensions["code"] = "PROFILE_FIELD_INVALID"; problem.Extensions["field"] = field; }

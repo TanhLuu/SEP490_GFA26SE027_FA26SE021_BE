@@ -52,7 +52,7 @@ public sealed class MembershipLifecycleTests
     public async Task UnsettledPurchaseBlocksLifecycleChanges(string action)
     {
         var m = Member(action == "restore" ? MembershipStatus.SUSPENDED : MembershipStatus.ACTIVE);
-        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = "PENDING" });
+        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PENDING });
         var error = await Assert.ThrowsAsync<BusinessException>(() => action == "leave" ? Service.LeaveAsync(actor.Company, m.MembershipId, new() { Version = 4 }, default)
             : action == "restore" ? Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default)
             : Service.TransitionAsync(actor.Tenant, m.MembershipId, action == "cancel" ? MembershipStatus.CANCELLED : MembershipStatus.SUSPENDED, new() { Version = 4, Reason = "Reviewed" }, default));
@@ -63,7 +63,7 @@ public sealed class MembershipLifecycleTests
     public async Task RestoreRequiresPaidTermAndQuota(bool paid)
     {
         var m = Member(MembershipStatus.SUSPENDED);
-        if (paid) store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = "PAID", BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
+        if (paid) store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
         if (!paid)
         {
             Assert.Equal("PAID_MEMBERSHIP_TERM_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(() => Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default))).Code);
@@ -77,7 +77,7 @@ public sealed class MembershipLifecycleTests
     public async Task ExpiredPaidTermCanOnlyBeUnfrozenForRepurchase()
     {
         var m = Member(MembershipStatus.SUSPENDED); m.EndsAt = DateTimeOffset.UtcNow.AddMinutes(-1);
-        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = "PAID", BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
+        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
         await Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default);
         Assert.Equal(MembershipStatus.EXPIRED, m.Status);
     }
@@ -85,7 +85,7 @@ public sealed class MembershipLifecycleTests
     public async Task FullQuotaRejectsPaidReactivationBeforeMutation()
     {
         var m = Member(MembershipStatus.SUSPENDED); policy.Limit = 0;
-        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = "PAID", BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
+        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
         Assert.Equal("MEMBERSHIP_QUOTA_EXCEEDED", (await Assert.ThrowsAsync<BusinessException>(() => Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default))).Code);
         Assert.Equal(MembershipStatus.SUSPENDED, m.Status); Assert.Empty(store.Rows.OfType<OutboxMessage>());
     }

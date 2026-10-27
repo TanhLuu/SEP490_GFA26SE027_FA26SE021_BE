@@ -29,7 +29,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         ["platform-tenant-service"] = ["tenant-history"]
     };
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 16 };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 16 };
 
     internal Uri DestinationRoot(string producer)
     {

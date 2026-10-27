@@ -35,19 +35,11 @@ public static class BusinessNeedModel
         unit.ToTable("MeasurementUnit"); unit.HasKey(x => x.MeasurementUnitId);
         unit.Property(x => x.Code).HasMaxLength(40); unit.Property(x => x.Name).HasMaxLength(100);
         unit.HasIndex(x => x.Code).IsUnique(); unit.Property(x => x.Version).IsConcurrencyToken();
-        var policy = model.Entity<BusinessPostPolicy>();
-        policy.ToTable("BusinessPostPolicy", table => table.HasCheckConstraint("CK_BusinessPostPolicy_Value", "\"Id\" = 1 AND \"DefaultLifetimeDays\" BETWEEN 1 AND 365"));
-        policy.HasKey(x => x.Id); policy.Property(x => x.Id).ValueGeneratedNever();
-        policy.Property(x => x.Version).IsConcurrencyToken();
         var scope = model.Entity<BusinessNeedScope>();
         scope.ToTable("BusinessNeedScope");
         scope.HasKey(x => new { x.BusinessNeedId, x.TenantId });
         need.HasMany(x => x.Scopes).WithOne().HasForeignKey(x => x.BusinessNeedId).OnDelete(DeleteBehavior.Restrict);
-        var saved = model.Entity<SavedPost>();
-        saved.ToTable("SavedPost"); saved.HasKey(x => x.SavedPostId);
-        saved.HasIndex(x => new { x.AccountId, x.CompanyId, x.BusinessNeedId }).IsUnique();
-        saved.HasOne<BusinessNeed>().WithMany().HasForeignKey(x => x.BusinessNeedId).OnDelete(DeleteBehavior.Cascade);
-        foreach (var entity in new[] { need.Metadata, scope.Metadata, saved.Metadata, unit.Metadata, policy.Metadata })
+        foreach (var entity in new[] { need.Metadata, scope.Metadata, unit.Metadata })
             foreach (var property in entity.GetProperties())
             {
                 var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;

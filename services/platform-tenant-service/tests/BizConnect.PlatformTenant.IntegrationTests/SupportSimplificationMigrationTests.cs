@@ -50,6 +50,8 @@ public sealed class SupportSimplificationMigrationTests
             JsonSerializer.Serialize(new {MessageId=obsoleteMessage}),now));
         await db.SaveChangesAsync();
 
+        using var privateFiles=new BizConnect.Testing.TemporaryPrivateFiles();
+        await privateFiles.CopyLegacyAsync(db,new BizConnect.Storage.PrivateFileTable("tenant_change_attachments","attachment_id","request_id","tenant-change"),new BizConnect.Storage.PrivateFileTable("support_attachments","attachment_id","support_request_id","support"));
         await db.GetService<IMigrator>().MigrateAsync();
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         var rows=await db.SupportRequests.AsNoTracking().ToArrayAsync();
@@ -65,12 +67,8 @@ public sealed class SupportSimplificationMigrationTests
         Assert.Contains("hủy",rows.Single(r=>r.SupportRequestId==ids["CANCELLED"]).ResolutionText);
         Assert.Equal(6,await db.SupportMessages.CountAsync(m=>oldMessages.Contains(m.MessageId)&&m.Body=="Original message"));
         Assert.Equal(6,await db.SupportAttachments.CountAsync());
-        var notes=await db.SupportMessages.Where(m=>m.Kind=="LEGACY_METADATA").ToArrayAsync();
-        Assert.Equal(6,notes.Length);
-        Assert.All(notes,m=>{Assert.Contains("PLATFORM_OTHER",m.Body);Assert.Contains("/old-screen",m.Body);});
-        var grants=await db.SupportMessages.Where(m=>m.Kind=="LEGACY_ACCESS").ToListAsync();
-        Assert.True(grants.Count>=3); Assert.True(grants.Sum(m=>m.Body.Length)>longReason.Length);
-        Assert.All(grants,m=>Assert.InRange(m.Body.Length,1,8000));
+        // The user explicitly retired these archived kinds; ordinary replies and their images survive.
+        Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM support_messages WHERE kind IN ('LEGACY_ACCESS','LEGACY_METADATA')").SingleAsync());
         var outbox=await db.OutboxMessages.AsNoTracking().SingleAsync(e=>e.EventId==eventId);
         Assert.Equal(OutboxMessageStatus.PUBLISHED,outbox.Status);
 
@@ -82,6 +80,6 @@ public sealed class SupportSimplificationMigrationTests
         Assert.Equal(0L,(long)(await command.ExecuteScalarAsync())!);
         // Re-running the upgrader does not duplicate archived metadata.
         await db.Database.MigrateAsync();
-        Assert.Equal(6,await db.SupportMessages.CountAsync(m=>m.Kind=="LEGACY_METADATA"));
+        Assert.Equal(6,await db.SupportMessages.CountAsync(m=>oldMessages.Contains(m.MessageId)));
     }
 }

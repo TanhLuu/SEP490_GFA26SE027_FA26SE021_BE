@@ -58,10 +58,10 @@ public interface IEmailTransport
     Task<EmailTransportResult> SendAsync(EmailConnection configuration, TransientEmail message, CancellationToken ct);
 }
 
-public sealed record ActiveEmailTemplate(Guid TopicId, Guid TemplateId, Guid VersionId, string Code, string Subject, string Body);
+public sealed record ActiveEmailTemplate(string TopicCode, Guid TemplateId, Guid VersionId, string Code, string Subject, string Body);
 public sealed record DeliveryIdentity(Guid RequestId, Guid? RecipientAccountId, string TemplateCode);
 public sealed record DeliveryClaim(Guid RequestId, Guid? RecipientAccountId, string TemplateCode,
-    Guid TopicId, Guid TemplateVersionId, Guid ProviderId);
+    string TopicCode, Guid TemplateVersionId);
 
 /// <summary>Persistence accepts only safe logical metadata, never recipient address, variables, action URL or rendered content.</summary>
 public interface IEmailDeliveryStore

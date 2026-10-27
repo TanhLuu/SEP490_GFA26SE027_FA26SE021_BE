@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
 using Xunit;
@@ -29,17 +30,17 @@ public sealed class AssociationKnowledgeTests
         using var content = new MemoryStream([1]);
         var document = await service.UploadAsync(tenant, null, null, "Doc", "file.txt", "text/plain", 1, content, default);
         // While AI removes it, the document is no longer ACTIVE, so new questions cannot use it.
-        string? statusDuringPurge = null;
+        KnowledgeDocumentStatus? statusDuringPurge = null;
         client.DuringPurge = () => statusDuringPurge = document.Status;
         await Assert.ThrowsAsync<BusinessException>(() => service.DeleteAsync(Guid.NewGuid(), document.DocumentId, document.Version, default));
         Assert.Empty(client.Purges);
         await service.DeleteAsync(tenant, document.DocumentId, document.Version, default);
-        Assert.Equal("INACTIVE", statusDuringPurge);
+        Assert.Equal(KnowledgeDocumentStatus.INACTIVE, statusDuringPurge);
         Assert.Equal((tenant, document.DocumentId), Assert.Single(client.Purges));
         Assert.Empty(store.Rows.OfType<AssociationKnowledgeDocument>());
         // The limit is 1: deleting freed the place for a new document.
         content.Position = 0;
-        Assert.Equal("ACTIVE", (await service.UploadAsync(tenant, null, null, "Next", "file.txt", "text/plain", 1, content, default)).Status);
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, (await service.UploadAsync(tenant, null, null, "Next", "file.txt", "text/plain", 1, content, default)).Status);
     }
     private sealed class Clock : TimeProvider { public DateTimeOffset Now = DateTimeOffset.UtcNow; public override DateTimeOffset GetUtcNow() => Now; }
     /// <summary>AI with the purge tombstone rule: a document purged once can never be written again.</summary>
@@ -66,7 +67,7 @@ public sealed class AssociationKnowledgeTests
         var upload = service.UploadAsync(tenant, null, null, "Doc", "file.txt", "text/plain", 1, content, default);
         await ai.Started.Task;
         var row = Assert.Single(store.Rows.OfType<AssociationKnowledgeDocument>());
-        Assert.Equal("PROCESSING", row.Status);
+        Assert.Equal(KnowledgeDocumentStatus.PROCESSING, row.Status);
         // While the upload is within its processing lease, deletion waits for it.
         Assert.Equal("KNOWLEDGE_DOCUMENT_PROCESSING", (await Assert.ThrowsAsync<BusinessException>(() =>
             service.DeleteAsync(tenant, row.DocumentId, row.Version, default))).Code);
@@ -83,7 +84,7 @@ public sealed class AssociationKnowledgeTests
     [Fact] public async Task DeleteThatFailsToSaveAfterAiRemovalIsReportedIncomplete_AndRetryCompletes()
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client(); var tenant = Guid.NewGuid();
-        var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = "ACTIVE", SourceVersion = 1, CharacterCount = 20 };
+        var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = KnowledgeDocumentStatus.ACTIVE, SourceVersion = 1, CharacterCount = 20 };
         store.Rows.Add(doc);
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
             new(40, 1, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
@@ -92,7 +93,7 @@ public sealed class AssociationKnowledgeTests
         Assert.Equal(AssociationKnowledgeService.DeleteIncomplete, error.Code);
         // Never reported deleted: the row is still listed as pending deletion and out of the answer sources.
         Assert.Same(doc, Assert.Single(store.Rows.OfType<AssociationKnowledgeDocument>()));
-        Assert.Equal("INACTIVE", doc.Status); Assert.Equal(AssociationKnowledgeService.DeletePending, doc.FailureCode);
+        Assert.Equal(KnowledgeDocumentStatus.INACTIVE, doc.Status); Assert.Equal(AssociationKnowledgeService.DeletePending, doc.FailureCode);
         await service.DeleteAsync(tenant, doc.DocumentId, doc.Version, default);
         Assert.Empty(store.Rows.OfType<AssociationKnowledgeDocument>());
         Assert.Equal(2, client.Purges.Count);
@@ -100,14 +101,14 @@ public sealed class AssociationKnowledgeTests
     [Fact] public async Task FailedPermanentDeleteIsReportedIncomplete_BlocksOtherChanges_AndCanBeRetried()
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client { FailPurge = true }; var tenant = Guid.NewGuid();
-        var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = "ACTIVE", SourceVersion = 2, CharacterCount = 20, OriginalFileContent = [1] };
+        var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = KnowledgeDocumentStatus.ACTIVE, SourceVersion = 2, CharacterCount = 20, OriginalFileContent = [1] };
         store.Rows.Add(doc);
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
             new(40, 1, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
         var error = await Assert.ThrowsAsync<BusinessException>(() => service.DeleteAsync(tenant, doc.DocumentId, doc.Version, default));
         Assert.Equal(AssociationKnowledgeService.DeleteIncomplete, error.Code);
         Assert.Same(doc, Assert.Single(store.Rows.OfType<AssociationKnowledgeDocument>()));
-        Assert.Equal("INACTIVE", doc.Status); Assert.Equal(AssociationKnowledgeService.DeleteIncomplete, doc.FailureCode);
+        Assert.Equal(KnowledgeDocumentStatus.INACTIVE, doc.Status); Assert.Equal(AssociationKnowledgeService.DeleteIncomplete, doc.FailureCode);
         // Half-deleted documents cannot be reactivated or replaced; only the deletion can be retried.
         Assert.Equal("KNOWLEDGE_DOCUMENT_DELETING", (await Assert.ThrowsAsync<BusinessException>(() =>
             service.SetActiveAsync(tenant, doc.DocumentId, doc.Version, true, default))).Code);
@@ -128,7 +129,7 @@ public sealed class AssociationKnowledgeTests
         Assert.Throws<BusinessException>(() => service.ValidateUpload("Doc", "file.pdf", 10));
         using var content = new MemoryStream([1]);
         var document = await service.UploadAsync(tenant, null, null, "Original", "file.txt", "text/plain", 1, content, default);
-        Assert.Equal("ACTIVE", document.Status); Assert.Equal(1, document.SourceVersion);
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, document.Status); Assert.Equal(1, document.SourceVersion);
         content.Position = 0;
         await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Other", "file.txt", "text/plain", 1, content, default));
         content.Position = 0;
@@ -137,7 +138,7 @@ public sealed class AssociationKnowledgeTests
         await Assert.ThrowsAsync<BusinessException>(() => service.SetActiveAsync(Guid.NewGuid(), document.DocumentId, document.Version, false, default));
         await service.SetActiveAsync(tenant, document.DocumentId, document.Version, false, default);
         Assert.Equal((tenant, document.DocumentId, 2, false), Assert.Single(client.Activations));
-        Assert.Equal("INACTIVE", document.Status);
+        Assert.Equal(KnowledgeDocumentStatus.INACTIVE, document.Status);
     }
     [Fact] public async Task FailedUploadRetainsSafeMetadata_AndPolicyOverrideCanReturnToDatabaseDefault()
     {
@@ -148,7 +149,7 @@ public sealed class AssociationKnowledgeTests
         using var content = new MemoryStream([1]);
         await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Doc", "file.txt", "text/plain", 1, content, default));
         var document = Assert.Single(store.Rows.OfType<AssociationKnowledgeDocument>());
-        Assert.Equal("FAILED", document.Status); Assert.Equal("AI_DOCUMENT_TEXT_NOT_FOUND", document.FailureCode);
+        Assert.Equal(KnowledgeDocumentStatus.FAILED, document.Status); Assert.Equal("AI_DOCUMENT_TEXT_NOT_FOUND", document.FailureCode);
         Assert.True((await service.ResolvePolicyAsync(tenant, default)).Inherited);
         await service.SavePolicyAsync(tenant, new() { Disclaimer = "Tenant policy", NoEvidenceMessage = "Tenant missing evidence" }, default);
         Assert.Equal("Tenant policy", (await service.ResolvePolicyAsync(tenant, default)).Disclaimer);
@@ -158,21 +159,21 @@ public sealed class AssociationKnowledgeTests
     [Fact] public async Task DeactivatedDocumentCanBeReactivatedWithoutUploadingAnotherVersion()
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client(); var tenant = Guid.NewGuid();
-        var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = "ACTIVE", SourceVersion = 3, CharacterCount = 20 };
+        var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = KnowledgeDocumentStatus.ACTIVE, SourceVersion = 3, CharacterCount = 20 };
         store.Rows.Add(doc);
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
             new(40, 1, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
         await service.SetActiveAsync(tenant, doc.DocumentId, doc.Version, false, default);
-        Assert.Equal("INACTIVE", doc.Status);
+        Assert.Equal(KnowledgeDocumentStatus.INACTIVE, doc.Status);
         await service.SetActiveAsync(tenant, doc.DocumentId, doc.Version, true, default);
-        Assert.Equal("ACTIVE", doc.Status); Assert.Equal(3, doc.SourceVersion); Assert.Null(doc.FailureCode);
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, doc.Status); Assert.Equal(3, doc.SourceVersion); Assert.Null(doc.FailureCode);
         Assert.Equal(new[] { false, true }, client.Activations.Select(x => x.Active));
     }
     [Theory] [InlineData(false)] [InlineData(true)]
     public async Task FailedActivationKeepsLastConfirmedStateAndCanBeRetried(bool active)
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client { FailActivation = true }; var tenant = Guid.NewGuid();
-        var previous = active ? "INACTIVE" : "ACTIVE";
+        var previous = active ? KnowledgeDocumentStatus.INACTIVE : KnowledgeDocumentStatus.ACTIVE;
         var doc = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = previous, SourceVersion = 2, CharacterCount = 20 };
         store.Rows.Add(doc);
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
@@ -181,17 +182,17 @@ public sealed class AssociationKnowledgeTests
         Assert.Equal(previous, doc.Status); Assert.Equal("AI_DOCUMENT_SYNC_UNAVAILABLE", doc.FailureCode);
         client.FailActivation = false;
         await service.SetActiveAsync(tenant, doc.DocumentId, doc.Version, active, default);
-        Assert.Equal(active ? "ACTIVE" : "INACTIVE", doc.Status); Assert.Null(doc.FailureCode);
+        Assert.Equal(active ? KnowledgeDocumentStatus.ACTIVE : KnowledgeDocumentStatus.INACTIVE, doc.Status); Assert.Null(doc.FailureCode);
     }
     [Fact] public async Task ReactivationDoesNotConsumeAnotherStoredDocumentSlot()
     {
         var store = new MembershipBenefitTests.Store(); var client = new Client(); var tenant = Guid.NewGuid();
-        var inactive = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = "INACTIVE", SourceVersion = 1 };
-        store.Rows.AddRange([inactive, new AssociationKnowledgeDocument { TenantId = tenant, Status = "ACTIVE" }]);
+        var inactive = new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, Status = KnowledgeDocumentStatus.INACTIVE, SourceVersion = 1 };
+        store.Rows.AddRange([inactive, new AssociationKnowledgeDocument { TenantId = tenant, Status = KnowledgeDocumentStatus.ACTIVE }]);
         var service = new AssociationKnowledgeService(store, new MembershipBenefitTests.Actor(), client,
             new(40, 1, [".txt"], 100, TimeSpan.FromMinutes(3), 15), TimeProvider.System);
         await service.SetActiveAsync(tenant, inactive.DocumentId, 0, true, default);
-        Assert.Equal("ACTIVE", inactive.Status); Assert.Single(client.Activations); Assert.Equal(2, store.Rows.Count);
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, inactive.Status); Assert.Single(client.Activations); Assert.Equal(2, store.Rows.Count);
     }
     [Fact] public async Task AssociationPolicyChangesDoNotChangeSystemDefaultsOrOtherTenants()
     {
@@ -225,7 +226,7 @@ public sealed class AssociationKnowledgeTests
         Assert.Equal(50, store.Rows.OfType<AssociationKnowledgeDocument>().Count(x => x.TenantId == tenant));
         extra.Position = 0;
         await service.UploadAsync(Guid.NewGuid(), null, null, "Other tenant", "file.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1, extra, default);
-        first.Status = "FAILED"; extra.Position = 0;
+        first.Status = KnowledgeDocumentStatus.FAILED; extra.Position = 0;
         await Assert.ThrowsAsync<BusinessException>(() => service.UploadAsync(tenant, null, null, "Still full", "file.txt", "text/plain", 1, extra, default));
     }
     private sealed class NonAssociationActor : IBusinessActor

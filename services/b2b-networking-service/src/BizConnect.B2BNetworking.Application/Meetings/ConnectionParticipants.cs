@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Domain;
 using MediatR;
 using BizConnect.B2BNetworking.Application.Networking;
 
@@ -17,7 +18,7 @@ public sealed class ConnectionParticipantsHandler(INetworkingRepository connecti
         NetworkingExecution.Owner(actor, request.CompanyId);
         var connection = await connections.GetConnectionAsync(request.CompanyId, request.ConnectionId, ct)
             ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
-        if (connection.Status != "CONNECTED") throw new RequestFailure(409, "CONNECTION_NOT_CONNECTED");
+        if (connection.Status != ConnectionStatus.CONNECTED) throw new RequestFailure(409, "CONNECTION_NOT_CONNECTED");
         var counterpart = connection.CompanyAId == request.CompanyId ? connection.CompanyBId : connection.CompanyAId;
         return await representatives.GetAsync(counterpart, ct);
     }

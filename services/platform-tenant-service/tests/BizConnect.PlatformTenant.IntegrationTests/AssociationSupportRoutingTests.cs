@@ -29,8 +29,9 @@ public sealed class AssociationSupportRoutingTests
             db.TenantProfiles.Add(TenantProfile.CreateInitial(id, "Association "+id.ToString("N"), null, null, null, null, now));
         }
         await db.SaveChangesAsync();
-        var repository = new SupportRepository(db);
-        var inbox = new AssociationSupportInbox(db); var conversation = new SupportConversationRepository(db);
+        using var files=new BizConnect.Testing.TemporaryPrivateFiles();
+        var repository = new SupportRepository(db,files.Storage);
+        var inbox = new AssociationSupportInbox(db); var conversation = new SupportConversationRepository(db,files.Storage);
         var request = await repository.CreateForCompanyAsync(company,owner,new("Question","Details",receiver),now,default);
         Assert.Null(await repository.GetByIdAsync(request.SupportRequestId,default));
         Assert.Null(await repository.GetTenantRequestAsync(receiver,request.SupportRequestId,default));

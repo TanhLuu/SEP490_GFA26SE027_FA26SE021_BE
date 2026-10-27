@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Security;
@@ -32,8 +33,8 @@ public sealed class SurveyAccess(ICurrentActor actor, IContentMembershipBoundary
         survey.TenantId == reader.TenantId && reader.CompanyId is not null && reader.CompanyUsable && reader.ActiveMembership &&
         survey.Audiences.Any(a => a.AudienceType switch
         {
-            "ALL_MEMBERS" => true,
-            "MEMBERSHIP_PACKAGE" => reader.MembershipPackageIds.Contains(a.AudienceId!.Value),
+            SurveyAudienceType.ALL_MEMBERS => true,
+            SurveyAudienceType.MEMBERSHIP_PACKAGE => reader.MembershipPackageIds.Contains(a.AudienceId!.Value),
             _ => false
         });
 }

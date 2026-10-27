@@ -33,7 +33,7 @@ public sealed class ConnectionContextValidator(IBusinessNeedRepository needs,
         else if (source == "INTRODUCTION")
         {
             var introduction = await networking.GetIntroductionAsync(reference!.Value, ct);
-            if (introduction is null || introduction.Status != "ACCEPTED" ||
+            if (introduction is null || introduction.Status != IntroductionStatus.ACCEPTED ||
                 CompanyPair.Create(introduction.FromCompanyId, introduction.ToCompanyId) != pair)
                 throw new RequestFailure(404, "CONNECTION_CONTEXT_NOT_VISIBLE");
             // Revalidate any related provenance; a referral never grants hidden-object access.

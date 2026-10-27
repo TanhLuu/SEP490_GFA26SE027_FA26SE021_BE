@@ -22,11 +22,6 @@ Tất cả đi qua Gateway, prefix `/b2b-networking`. Các đường dẫn sau n
 | GET `/api/tenants/{tenantId}/b2b/needs` và `/needs/{id}` | Khám phá bài được phép thấy | Business |
 | GET/POST `/api/companies/{companyId}/b2b/needs/{id}/recommendations` | Đọc / làm mới gợi ý | Chủ bài |
 | GET `/api/companies/{companyId}/b2b/recommended-posts?tenantId=...` | Bài đăng của doanh nghiệp khác phù hợp với mình | Business được matching chọn |
-| GET/POST `/api/companies/{companyId}/b2b/saved-posts` | Xem / lưu bài | Business Owner |
-| DELETE `/api/companies/{companyId}/b2b/saved-posts/{savedPostId}` | Bỏ lưu | Chủ bookmark |
-
-Bookmark gửi `{businessNeedId}`, nhận `{savedPostId,businessNeedId,savedAt,title}`. Không còn `objectType/objectId` đa loại.
-
 `recommended-posts` đọc kết quả matching đã lưu, trả tên doanh nghiệp và BUY/SELL. Backend kiểm tra lại phạm vi bài, thời hạn, hội viên ACTIVE, cặp bị chặn và gợi ý đã bị ẩn. API chỉ đọc, không tạo quan hệ và không gọi provider AI.
 
 Tên kỹ thuật `BusinessNeed`, `/needs` giữ nguyên để dùng một nguồn bài đăng. Web/Mobile hiển thị “Bài đăng B2B”. Các API cơ hội, lời mời tham gia cơ hội và giới thiệu do AA đã được gỡ. Giới thiệu giữa Business với Business vẫn giữ; không tạo quan hệ kết nối tự động.
@@ -36,6 +31,7 @@ Phạm vi hiển thị, trạng thái doanh nghiệp/hội viên, gói B2B và h
 ## Database và migration
 
 - **B2B — `20261014184121_UnifyBusinessB2BPosts`:** gỡ `TradeOpportunity`, `TradeOpportunityRequirement`, `OpportunityInvitation`, `OpportunityRecommendationSet`, `OpportunityRecommendationItem`, `SavedOpportunity`; tạo `SavedPost`; gỡ `BusinessIntroduction.TradeOpportunityId`.
+- **B2B — `20261027051419_RemoveSavedPostsAndPostPolicy`:** bỏ chức năng lưu bài và cấu hình thời hạn: xóa bảng `SavedPost`, `BusinessPostPolicy`; thời hạn mặc định là hằng số 30 ngày (`BusinessNeed.DefaultLifetimeDays`).
 - Giữ bài `BusinessNeed`; chuyển `FIND_SUPPLIER` thành `BUY`. Phân loại cũ không suy ra được BUY/SELL sẽ làm migration dừng để xử lý có chủ đích.
 - Giữ bookmark của bài Business; bỏ bookmark của cơ hội đã gỡ. Migration chỉ tự gỡ cơ hội/giới thiệu AA được xác định bằng marker demo. Gặp dữ liệu thật hoặc kết nối phụ thuộc cơ hội/giới thiệu AA sẽ dừng.
 - **IAM — `20261014190500_RetireAssociationB2BPermissions`:** gỡ hai permission AA cũ và các role/scope mapping tương ứng.
@@ -43,11 +39,11 @@ Phạm vi hiển thị, trạng thái doanh nghiệp/hội viên, gói B2B và h
 - **AI — `d6f204b981a7`:** chỉ nhận subject `NEED`; gỡ kết quả/gợi ý phái sinh `OPPORTUNITY`. Giữ lịch sử execution và token.
 - Không đổi bảng connection, conversation, message, meeting hoặc dữ liệu thanh toán.
 
-Seed mới: `tools/development/seed_local_complete.py`, có bài BUY/SELL và SavedPost. Không chạy lại toàn bộ seed chỉ để cập nhật schema.
+Seed mới: `tools/development/seed_local_complete.py`, có bài BUY/SELL. Không chạy lại toàn bộ seed chỉ để cập nhật schema.
 
 Sau migration, restart B2B, IAM, Insights và AI để các process nạp code mới. Integration suite có tạo DB/container không được chạy trong đợt refactor này.
 
-Kiểm tra local bằng EF trong transaction READ ONLY đã chạy thành công các truy vấn recommended-posts, enrichment và saved-posts cho hai cặp company/tenant hiện có; model không có thay đổi schema chưa được migration.
+Kiểm tra local bằng EF trong transaction READ ONLY đã chạy thành công các truy vấn recommended-posts và enrichment cho hai cặp company/tenant hiện có; model không có thay đổi schema chưa được migration.
 
 ## Kết quả đợt cập nhật
 

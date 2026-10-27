@@ -11,6 +11,16 @@
   <ItemGroup Condition="'$(RedisApplicationProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisContracts.cs" Link="Caching/RedisContracts.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Application' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Application'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileContracts.cs" Link="Storage/PrivateFileContracts.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileStorage.cs" Link="Storage/PrivateFileStorage.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileCutover.cs" Link="Storage/PrivateFileCutover.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.IntegrationTests' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.IntegrationTests'">
+    <Compile Include="$(MSBuildThisFileDirectory)tests/shared/TemporaryPrivateFiles.cs" Link="Storage/TemporaryPrivateFiles.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisRuntime.cs" Link="Caching/RedisRuntime.cs" />
     <PackageReference Include="StackExchange.Redis" Version="2.9.25" />
@@ -30,6 +40,11 @@
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantData.cs" Link="Tenancy/TenantData.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemas.cs" Link="Tenancy/TenantSchemas.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemaCutover.cs" Link="Tenancy/TenantSchemaCutover.cs" />
+  </ItemGroup>
+  <!-- Database CHECK constraints derived from enum columns stored by name. -->
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/EnumCheckConstraints.cs" Link="Persistence/EnumCheckConstraints.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/IntegrationRetention.cs" Link="Persistence/IntegrationRetention.cs" />
   </ItemGroup>
   <!-- Field encryption of personal data (phone, contact e-mail, tax id) with blind indexes. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">

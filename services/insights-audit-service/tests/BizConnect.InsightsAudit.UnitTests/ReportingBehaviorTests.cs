@@ -26,7 +26,7 @@ public sealed class ReportingBehaviorTests
             { OnSearch?.Invoke(); return Task.FromResult(new PageResult<AuditEvent>([], 1, 50, 0)); }
             if (method.Name == nameof(IReportingStore.PrivilegedAsync)) { Writes++; return Task.CompletedTask; }
             if (method.Name == nameof(IReportingStore.StatusAsync))
-                return Task.FromResult<ExportStatus?>(new(Guid.NewGuid(), "ENGAGEMENT", "READY", "CSV", DateTimeOffset.UtcNow, null, null, null));
+                return Task.FromResult<ExportStatus?>(new(Guid.NewGuid(), "ENGAGEMENT", BizConnect.InsightsAudit.Domain.ExportJobStatus.READY, "CSV", DateTimeOffset.UtcNow, null, null, null));
             throw new InvalidOperationException("Unexpected store call: " + method.Name);
         }
     }

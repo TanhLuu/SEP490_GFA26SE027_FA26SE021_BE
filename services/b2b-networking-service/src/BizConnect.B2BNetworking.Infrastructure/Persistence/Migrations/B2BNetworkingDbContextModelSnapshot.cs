@@ -60,7 +60,12 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BusinessNeedId");
 
-                    b.ToTable("BusinessIntroduction", (string)null);
+                    b.ToTable("BusinessIntroduction", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_businessintroduction_introducertype_enum", "\"IntroducerType\" IN ('BUSINESS')");
+
+                            t.HasCheckConstraint("ck_businessintroduction_status_enum", "\"Status\" IN ('PROPOSED', 'SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeed", b =>
@@ -161,6 +166,8 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_BusinessNeed_TradePrice", "\"PriceBasis\" IN ('TOTAL','PER_UNIT') AND (\"Price\" IS NOT NULL OR \"PriceBasis\" = 'TOTAL')");
 
                             t.HasCheckConstraint("CK_BusinessNeed_TradeUnit", "(\"Quantity\" IS NULL AND NOT (\"PriceBasis\" = 'PER_UNIT' AND \"Price\" IS NOT NULL)) OR \"UnitId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_businessneed_needtype_enum", "\"NeedType\" IN ('BUY', 'SELL')");
                         });
                 });
 
@@ -178,32 +185,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasKey("BusinessNeedId", "TenantId");
 
                     b.ToTable("BusinessNeedScope", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessPostPolicy", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("DefaultLifetimeDays")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("UpdatedByAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("BusinessPostPolicy", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_BusinessPostPolicy_Value", "\"Id\" = 1 AND \"DefaultLifetimeDays\" BETWEEN 1 AND 365");
-                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyCatalogItem", b =>
@@ -403,7 +384,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyAId", "CompanyBId")
                         .IsUnique();
 
-                    b.ToTable("Connection", (string)null);
+                    b.ToTable("Connection", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_connection_status_enum", "\"Status\" IN ('PENDING', 'CONNECTED', 'DECLINED', 'BLOCKED', 'CLOSED', 'CANCELLED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionContext", b =>
@@ -433,7 +417,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConnectionId");
 
-                    b.ToTable("ConnectionContext", (string)null);
+                    b.ToTable("ConnectionContext", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_connectioncontext_sourcetype_enum", "\"SourceType\" IN ('BUSINESS_NEED', 'INTRODUCTION', 'EVENT', 'DIRECT')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionHistory", b =>
@@ -467,7 +454,12 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConnectionId", "OccurredAt");
 
-                    b.ToTable("ConnectionHistory", (string)null);
+                    b.ToTable("ConnectionHistory", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_connectionhistory_fromstatus_enum", "\"FromStatus\" IN ('PENDING', 'CONNECTED', 'DECLINED', 'BLOCKED', 'CLOSED', 'CANCELLED')");
+
+                            t.HasCheckConstraint("ck_connectionhistory_tostatus_enum", "\"ToStatus\" IN ('PENDING', 'CONNECTED', 'DECLINED', 'BLOCKED', 'CLOSED', 'CANCELLED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Conversation", b =>
@@ -498,7 +490,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasIndex("ConnectionId")
                         .IsUnique();
 
-                    b.ToTable("Conversation", (string)null);
+                    b.ToTable("Conversation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_conversation_status_enum", "\"Status\" IN ('ACTIVE', 'ARCHIVED', 'CLOSED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConversationHistoryClear", b =>
@@ -578,7 +573,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status");
 
-                    b.ToTable("InboxMessage", (string)null);
+                    b.ToTable("InboxMessage", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_inboxmessage_status_enum", "\"Status\" IN ('PENDING', 'PROCESSED', 'FAILED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeasurementUnit", b =>
@@ -674,7 +672,12 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConnectionId");
 
-                    b.ToTable("Meeting", (string)null);
+                    b.ToTable("Meeting", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_meetingtype_enum", "\"MeetingType\" IN ('ONLINE', 'OFFLINE')");
+
+                            t.HasCheckConstraint("ck_meeting_status_enum", "\"Status\" IN ('PROPOSED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeetingHistory", b =>
@@ -735,7 +738,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasIndex("MeetingId", "AccountId")
                         .IsUnique();
 
-                    b.ToTable("MeetingParticipant", (string)null);
+                    b.ToTable("MeetingParticipant", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_meetingparticipant_responsestatus_enum", "\"ResponseStatus\" IN ('PENDING', 'ACCEPTED', 'DECLINED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Message", b =>
@@ -776,7 +782,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConversationId", "Sequence");
 
-                    b.ToTable("Message", (string)null);
+                    b.ToTable("Message", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_message_messagetype_enum", "\"MessageType\" IN ('TEXT', 'SYSTEM', 'FILE')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MessageAttachment", b =>
@@ -1012,35 +1021,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status");
 
-                    b.ToTable("OutboxMessage", (string)null);
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.SavedPost", b =>
-                {
-                    b.Property<Guid>("SavedPostId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("AccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("BusinessNeedId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("SavedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("SavedPostId");
-
-                    b.HasIndex("BusinessNeedId");
-
-                    b.HasIndex("AccountId", "CompanyId", "BusinessNeedId")
-                        .IsUnique();
-
-                    b.ToTable("SavedPost", (string)null);
+                    b.ToTable("OutboxMessage", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_outboxmessage_status_enum", "\"Status\" IN ('PENDING', 'PROCESSING', 'PUBLISHED', 'FAILED')");
+                        });
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Infrastructure.Persistence.AiCandidateSync", b =>
@@ -1226,15 +1210,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeedScope", null)
                         .WithMany()
                         .HasForeignKey("BusinessNeedId", "TenantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.SavedPost", b =>
-                {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
-                        .WithMany()
-                        .HasForeignKey("BusinessNeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

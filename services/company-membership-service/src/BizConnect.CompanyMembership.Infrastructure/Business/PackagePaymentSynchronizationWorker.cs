@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ public sealed class PackagePaymentSynchronizationWorker(IServiceScopeFactory sco
                     await using (var scope = scopes.CreateAsyncScope())
                         pending = await scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>()
                             .MembershipPackageSubscriptions.AsNoTracking()
-                            .Where(x => x.Status == "PENDING" && x.BillingInvoiceId != null)
+                            .Where(x => x.Status == PackageSubscriptionStatus.PENDING && x.BillingInvoiceId != null)
                             .OrderBy(x => x.CreatedAt).ThenBy(x => x.SubscriptionId)
                             .Skip(offset).Take(50).Select(x => x.SubscriptionId).ToArrayAsync(stoppingToken);
                     // Rotate past unpaid/deferred rows so they cannot starve later paid purchases.

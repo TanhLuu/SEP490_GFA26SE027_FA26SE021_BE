@@ -48,12 +48,12 @@ public sealed class MembershipPackageSubscriptionConfiguration : IEntityTypeConf
         b.Property(x => x.PackageVersionId).HasColumnName("package_version_id");
         b.Property(x => x.ClientRequestId).HasColumnName("client_request_id");
         b.Property(x => x.BillingInvoiceId).HasColumnName("billing_invoice_id");
-        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+        b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.DueAt).HasColumnName("due_at");
         b.Property(x => x.StartsAt).HasColumnName("starts_at");
         b.Property(x => x.EndsAt).HasColumnName("ends_at");
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
-        b.Property(x => x.PurchaseKind).HasColumnName("purchase_kind").HasMaxLength(20);
+        b.Property(x => x.PurchaseKind).HasColumnName("purchase_kind").HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.PromotionId).HasColumnName("promotion_id");
         b.Property(x => x.PromotionName).HasColumnName("promotion_name").HasMaxLength(150);
         b.Property(x => x.DiscountAmount).HasColumnName("discount_amount").HasPrecision(18, 2).HasDefaultValue(0m);

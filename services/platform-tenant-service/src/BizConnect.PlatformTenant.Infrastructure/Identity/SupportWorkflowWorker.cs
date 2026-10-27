@@ -101,7 +101,7 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
                 if (ids.Length is < 1 or > 1000) throw new InvalidOperationException();
                 var activity = await db.SupportMessages.AsNoTracking().SingleAsync(x => x.MessageId == fact.MessageId && x.SupportRequestId == fact.RequestId,ct);
                 payload = new { EventId=notice.EventId,TopicCode="SUPPORT_UPDATED",TenantId=fact.RecipientTenantId ?? fact.TenantId,
-                    Title=activity.Kind switch { "CREATED"=>"Có yêu cầu hỗ trợ mới", "RESOLVE"=>"Yêu cầu hỗ trợ đã được giải quyết", _=>"Yêu cầu hỗ trợ có cập nhật" },
+                    Title=activity.Kind switch { BizConnect.PlatformTenant.Domain.Enums.SupportMessageKind.CREATED=>"Có yêu cầu hỗ trợ mới", BizConnect.PlatformTenant.Domain.Enums.SupportMessageKind.RESOLVE=>"Yêu cầu hỗ trợ đã được giải quyết", _=>"Yêu cầu hỗ trợ có cập nhật" },
                     Body="Mở yêu cầu hỗ trợ để xem nội dung và phản hồi.",ObjectType=fact.Side == "AA_RECEIVER" ? "ASSOCIATION_SUPPORT_REQUEST" : "SUPPORT_REQUEST",ObjectId=fact.RequestId,RecipientAccountIds=ids };
             }
             if (payload is not null)

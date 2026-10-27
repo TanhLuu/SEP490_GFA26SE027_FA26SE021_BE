@@ -18,7 +18,7 @@ public sealed class MemberBenefitReleaseQueue(IServiceScopeFactory scopes) : IMe
         using var scope = scopes.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
         db.Outbox.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = EventType,
             AggregateType = "MembershipBenefit", AggregateId = request.CompanyId, PayloadVersion = 1,
-            Payload = JsonSerializer.Serialize(request), OccurredAt = DateTimeOffset.UtcNow, Status = "PENDING" });
+            Payload = JsonSerializer.Serialize(request), OccurredAt = DateTimeOffset.UtcNow, Status = OutboxStatus.PENDING });
         await db.SaveChangesAsync(ct);
     }
 }
@@ -39,13 +39,13 @@ public sealed class MemberBenefitReleaseWorker(IServiceScopeFactory scopes, ICon
                 {
                     using var scope = scopes.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
                     var client = scope.ServiceProvider.GetRequiredService<IMemberBenefitBoundary>();
-                    var rows = await db.Outbox.Where(x => x.EventType == MemberBenefitReleaseQueue.EventType && x.Status == "PENDING")
+                    var rows = await db.Outbox.Where(x => x.EventType == MemberBenefitReleaseQueue.EventType && x.Status == OutboxStatus.PENDING)
                         .OrderBy(x => x.OccurredAt).Take(batch).ToArrayAsync(stoppingToken);
                     foreach (var row in rows)
                     {
                         var request = JsonSerializer.Deserialize<MemberBenefitRequest>(row.Payload)
                             ?? throw new InvalidOperationException("Invalid benefit release envelope.");
-                        await client.ReleaseAsync(request, stoppingToken); row.Status = "PUBLISHED"; row.PublishedAt = DateTimeOffset.UtcNow;
+                        await client.ReleaseAsync(request, stoppingToken); row.Status = OutboxStatus.PUBLISHED; row.PublishedAt = DateTimeOffset.UtcNow;
                         await db.SaveChangesAsync(stoppingToken);
                     }
                 }

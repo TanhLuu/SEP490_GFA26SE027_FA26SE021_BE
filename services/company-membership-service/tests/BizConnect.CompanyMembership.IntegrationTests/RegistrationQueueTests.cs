@@ -14,7 +14,7 @@ public sealed class RegistrationQueueTests
     public async Task PendingQueueFiltersBeforeCountingAndPagingAndRemovesApprovedRegistrations()
     {
         var config = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("BIZCONNECT_LOCAL_PACKAGE_TEST_CONNECTION"));
-        if (config.Host is not ("localhost" or "127.0.0.1") || config.Port != 5432
+        if (config.Host is not ("localhost" or "127.0.0.1") || (config.Port != 5432 && !(Environment.GetEnvironmentVariable("BIZCONNECT_TEST_ISOLATED") == "true" && config.Username == "company_test_user"))
             || config.Database != "company_membership_db" || config.SearchPath != "public")
             throw new InvalidOperationException("Only the existing local Company database is allowed for rollback tests.");
         config.IncludeErrorDetail = false;

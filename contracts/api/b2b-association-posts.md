@@ -8,8 +8,8 @@ Luồng chính: Business đăng bài **Muốn Mua / Muốn Bán** → nhận g�
 - Tạo/sửa bài: `/api/companies/{companyId}/b2b/needs`. Payload gồm `title`, `description`, `needType` (`BUY`/`SELL`), `associationScopeTenantIds`, thông tin giao dịch `trade` tùy chọn. Sửa phải gửi `expectedVersion`.
 - Bắt buộc chọn ít nhất một hiệp hội mà doanh nghiệp là hội viên ACTIVE. Bài đăng không có lựa chọn công khai, liên hiệp hội hoặc riêng tư; trường `visibility` đã bị loại bỏ và bị từ chối nếu vẫn gửi.
 - Danh sách/chi tiết để khám phá: `/api/tenants/{tenantId}/b2b/needs[/{businessNeedId}]`. BE kiểm tra bài ACTIVE, có scope đúng hiệp hội, cả tác giả và người xem đều là doanh nghiệp ACTIVE với tư cách hội viên ACTIVE trong hiệp hội đó. Không biết ID là có quyền đọc.
-- Chủ bài xem được bản nháp và quản lý bài qua đường dẫn company của chính mình. Bài đã lưu trên Web/Mobile gửi thêm `tenantId` khi đọc `/saved-posts`, để danh sách khớp hiệp hội đang chọn. Lưu/bỏ lưu chỉ thuộc tài khoản hiện tại; mọi lần đọc kiểm tra lại quyền thấy bài.
-- Bài có bốn trạng thái DRAFT, ACTIVE, PAUSED, CLOSED. Không hẹn giờ hoặc tự hết hạn; chủ bài công bố, tạm ẩn hoặc đóng. Thời gian giao hàng chỉ là thông tin giao dịch; không quyết định hiển thị bài. Tạm ẩn/đóng vẫn trả hạn mức qua cơ chế hiện tại.
+- Chủ bài xem được bản nháp và quản lý bài qua đường dẫn company của chính mình.
+- Bài có bốn trạng thái DRAFT, ACTIVE, PAUSED, CLOSED. Chủ bài công bố, tạm ẩn hoặc đóng. Bài ACTIVE/PAUSED tự đóng khi hết hạn hiển thị: chủ bài chọn ngày kết thúc, không chọn thì mặc định 30 ngày kể từ lúc công bố (hằng số `BusinessNeed.DefaultLifetimeDays`); chủ bài có thể gia hạn. Thời gian giao hàng chỉ là thông tin giao dịch; không quyết định hiển thị bài. Tạm ẩn/đóng vẫn trả hạn mức qua cơ chế hiện tại.
 
 ## Gợi ý
 

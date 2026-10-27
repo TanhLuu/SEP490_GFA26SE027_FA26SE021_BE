@@ -39,7 +39,7 @@ public sealed class MembershipAllowanceService(ICompanyStore store, IBusinessAct
             && x.Status == MembershipStatus.ACTIVE && (x.StartsAt == null || x.StartsAt <= now)
             && (x.EndsAt == null || x.EndsAt > now), ct) ?? throw new BusinessException(403, "MEMBERSHIP_NOT_ACTIVE");
         var term = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId
-            && x.Status == "PAID" && x.StartsAt <= now && x.EndsAt > now, ct)
+            && x.Status == PackageSubscriptionStatus.PAID && x.StartsAt <= now && x.EndsAt > now, ct)
             ?? throw new BusinessException(403, "MEMBERSHIP_NOT_ACTIVE");
         return (member, term);
     }
@@ -165,7 +165,7 @@ public sealed class MembershipAllowanceService(ICompanyStore store, IBusinessAct
                 if (!rule.IsConcurrent) return new(true, null, 0, null, null);
                 var member = await store.FindAsync<Membership>(x => x.TenantId == input.TenantId && x.CompanyId == input.CompanyId, ct);
                 var terms = member is null ? [] : await store.ListAsync<MembershipPackageSubscription>(x =>
-                    x.MembershipId == member.MembershipId && x.Status == "PAID", ct);
+                    x.MembershipId == member.MembershipId && x.Status == PackageSubscriptionStatus.PAID, ct);
                 var term = terms.OrderByDescending(x => x.StartsAt).FirstOrDefault();
                 if (member is null || term is null) return new(true, null, 0, null, null);
                 // A resource closed before initial reconciliation cannot be resurrected by a stale source snapshot.

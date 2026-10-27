@@ -1,3 +1,4 @@
+using BizConnect.InsightsAudit.Domain;
 using BizConnect.InsightsAudit.Application;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -59,7 +60,7 @@ public sealed class EngagementController(ISender mediator) : ControllerBase
     public async Task<ActionResult<EngagementNarrativeJobView>> Narrative(Guid tenantId, Guid companyId, NarrativeInput input, CancellationToken ct)
     {
         var job = await mediator.Send(new QueueEngagementNarrative(tenantId, companyId, input.ClientRequestId), ct);
-        if (job.Status is "SUCCEEDED" or "FAILED") return Ok(job);
+        if (job.Status is EngagementJobStatus.SUCCEEDED or EngagementJobStatus.FAILED) return Ok(job);
         Response.Headers.RetryAfter = job.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return AcceptedAtAction(nameof(NarrativeStatus), new { tenantId, jobId = job.JobId }, job);
     }

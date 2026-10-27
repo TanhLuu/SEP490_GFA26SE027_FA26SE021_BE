@@ -12,7 +12,7 @@ public sealed class InboxMessage
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
     public DateTimeOffset? ProcessedAt { get; set; }
-    public string Status { get; set; } = "PENDING";
+    public InboxStatus Status { get; set; } = InboxStatus.PENDING;
 }
 
 public sealed class OutboxMessage
@@ -25,7 +25,7 @@ public sealed class OutboxMessage
     public string Payload { get; set; } = "{}";
     public DateTimeOffset OccurredAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
-    public string Status { get; set; } = "PENDING";
+    public OutboxStatus Status { get; set; } = OutboxStatus.PENDING;
     public int RetryCount { get; set; }
     public string? LastError { get; set; }
     public Guid? DeliveryClaimId { get; set; }

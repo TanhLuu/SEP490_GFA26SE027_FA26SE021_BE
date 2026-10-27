@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,7 @@ public sealed class PackagePurchaseOverdueWorker(IServiceScopeFactory scopes, Te
                     Guid[] due;
                     using (var scope = scopes.CreateScope())
                         due = await scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>().MembershipPackageSubscriptions.AsNoTracking()
-                            .Where(x => x.Status == "PENDING" && x.DueAt <= now && !skip.Contains(x.SubscriptionId))
+                            .Where(x => x.Status == PackageSubscriptionStatus.PENDING && x.DueAt <= now && !skip.Contains(x.SubscriptionId))
                             .OrderBy(x => x.DueAt).Take(50).Select(x => x.SubscriptionId).ToArrayAsync(stoppingToken);
                     foreach (var id in due)
                     {

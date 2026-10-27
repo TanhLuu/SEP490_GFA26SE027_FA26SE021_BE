@@ -75,7 +75,7 @@ class AiContextEmbedding(Base):
     __tablename__ = "ai_context_embeddings"
     __table_args__ = (CheckConstraint("vector_dims(embedding) > 0", name="ck_ai_context_embeddings_dimension"),)
     chunk_id: Mapped[UUID] = mapped_column(ForeignKey("ai_context_chunks.id", ondelete="CASCADE"), primary_key=True)
-    model_id: Mapped[UUID] = mapped_column(ForeignKey("ai_models.id", ondelete="RESTRICT"), primary_key=True)
+    model_id: Mapped[UUID] = mapped_column(ForeignKey("ai_models.id", ondelete="RESTRICT"), primary_key=True, index=True)
     model_identity: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
     embedding: Mapped[list[float]] = mapped_column(ContextVectorType())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())

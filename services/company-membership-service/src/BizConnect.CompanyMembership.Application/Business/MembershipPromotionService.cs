@@ -22,12 +22,10 @@ public sealed class PromotionInput
 public sealed record PromotionView(MembershipPackagePromotion Promotion, string State, int Redemptions);
 public static class PurchaseKinds
 {
-    public const string NewPurchase = "NEW_PURCHASE";
-    public const string Renewal = "RENEWAL";
     /// <summary>Renewal: buying the same package again after at least one paid term; anything else (first package or a
     /// switch to another package) is a new purchase.</summary>
-    public static string Of(Membership member, Guid packageId) =>
-        member.EndsAt is not null && member.PackageId == packageId ? Renewal : NewPurchase;
+    public static PackagePurchaseKind Of(Membership member, Guid packageId) =>
+        member.EndsAt is not null && member.PackageId == packageId ? PackagePurchaseKind.RENEWAL : PackagePurchaseKind.NEW_PURCHASE;
 }
 
 public static class PromotionRules
@@ -47,8 +45,8 @@ public static class PromotionRules
         if (promotion.MaxDiscountAmount is { } cap) amount = Math.Min(amount, cap);
         return amount > 0 && amount < price ? amount : 0;
     }
-    public static bool AppliesTo(MembershipPackagePromotion promotion, string kind) =>
-        kind == PurchaseKinds.Renewal ? promotion.AppliesToRenewal : promotion.AppliesToNewPurchase;
+    public static bool AppliesTo(MembershipPackagePromotion promotion, PackagePurchaseKind kind) =>
+        kind == PackagePurchaseKind.RENEWAL ? promotion.AppliesToRenewal : promotion.AppliesToNewPurchase;
     public static DateTimeOffset EffectiveEnd(MembershipPackagePromotion promotion) =>
         promotion.EndedAt is { } ended && ended < promotion.EndsAt ? ended : promotion.EndsAt;
     public static bool Running(MembershipPackagePromotion promotion, DateTimeOffset now) =>
@@ -185,7 +183,7 @@ public sealed class MembershipPromotionService(ICompanyStore store, IBusinessAct
 
     /// <summary>The promotion a purchase of <paramref name="packageId"/> of the given kind receives now, if any.</summary>
     /// <remarks>Call inside the tenant serialization of the purchase so the redemption count is current.</remarks>
-    public async Task<MembershipPackagePromotion?> ApplicableAsync(Guid tenantId, Guid packageId, string kind, DateTimeOffset now, CancellationToken ct)
+    public async Task<MembershipPackagePromotion?> ApplicableAsync(Guid tenantId, Guid packageId, PackagePurchaseKind kind, DateTimeOffset now, CancellationToken ct)
     {
         var candidates = await store.ListAsync<MembershipPackagePromotion>(x => x.TenantId == tenantId && x.PackageId == packageId &&
             x.EndedAt == null && x.StartsAt <= now && now < x.EndsAt, ct);
@@ -218,7 +216,7 @@ public sealed class MembershipPromotionService(ICompanyStore store, IBusinessAct
     }
 
     private Task<long> CountAsync(Guid id, CancellationToken ct) =>
-        store.CountAsync<MembershipPackageSubscription>(x => x.PromotionId == id && x.Status != "VOID", ct);
+        store.CountAsync<MembershipPackageSubscription>(x => x.PromotionId == id && x.Status != PackageSubscriptionStatus.VOID, ct);
     private async Task<int> RedemptionsAsync(Guid id, CancellationToken ct) => (int)await CountAsync(id, ct);
     private async Task<MembershipPackage> PackageAsync(Guid tenantId, Guid packageId, CancellationToken ct)
     {

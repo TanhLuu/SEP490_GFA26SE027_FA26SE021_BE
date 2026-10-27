@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using BizConnect.CommunityEvent.Application.CheckIn;
@@ -36,7 +37,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         await using (var db = host.NewDb())
         {
             db.EventRegistrations.AddRange(confirmed, cancelled, pending, waitlisted);
-            db.Events.Add(Event.Create(host.Tenant, host.Account, new("Draft", Now.AddHours(1), Now.AddHours(2), "PUBLIC", false), Now));
+            db.Events.Add(Event.Create(host.Tenant, host.Account, new("Draft", Now.AddHours(1), Now.AddHours(2), ContentVisibility.PUBLIC, false), Now));
             await db.SaveChangesAsync();
         }
         await using var other = fixture.Host(new Clock()); await SeedEvent(other);
@@ -101,7 +102,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         await OneSuccessOneConflict(responses); Raced(gate);
         await using var db = fixture.NewDb();
         var session = await db.VotingSessions.SingleAsync(x => x.VotingSessionId == s.VotingSessionId);
-        Assert.Equal("OPEN", session.Status); Assert.Equal(Now, session.EligibilitySnapshottedAt);
+        Assert.Equal(VotingSessionStatus.OPEN, session.Status); Assert.Equal(Now, session.EligibilitySnapshottedAt);
         var ids = await db.VoteEligibilities.Where(x => x.VotingSessionId == s.VotingSessionId).Select(x => x.VoteEligibilityId).ToArrayAsync();
         Assert.Equal(2, ids.Length);
         Assert.Equal(2, await db.VoteParticipations.CountAsync(x => ids.Contains(x.VoteEligibilityId)));
@@ -167,7 +168,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         host.Sql.FailAfterOutboxInsert = false;
         var success = await Read<EventRegistrationDto>(await Register(host, owner, e));
         await using var verify = fixture.NewDb();
-        Assert.Equal("PENDING_PAYMENT", (await verify.EventRegistrations.SingleAsync(x => x.EventId == e.EventId)).Status);
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, (await verify.EventRegistrations.SingleAsync(x => x.EventId == e.EventId)).Status);
         Assert.Equal(1, await verify.OutboxMessages.CountAsync(x => x.AggregateId == success.RegistrationId));
     }
 
@@ -186,7 +187,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         await using (var db = fixture.NewDb())
         {
             var row = await db.EventRegistrations.SingleAsync(x => x.RegistrationId == registration.RegistrationId);
-            Assert.Equal("PENDING_PAYMENT", row.Status); Assert.Equal(registration.Version + 1, row.Version);
+            Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, row.Status); Assert.Equal(registration.Version + 1, row.Version);
             Assert.Equal(1, await db.InboxMessages.CountAsync(x => x.EventId == notice.IntegrationEventId));
         }
         var payment = notice with { IntegrationEventId = Guid.NewGuid(), Kind = "EventFeePaymentVerified" };
@@ -198,10 +199,10 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         await Task.WhenAll(Handle(host, other), Handle(host, third)); Raced(gate);
         await using var verify = fixture.NewDb();
         var final = await verify.EventRegistrations.SingleAsync(x => x.EventId == e.EventId);
-        Assert.Equal("CONFIRMED", final.Status); Assert.Equal(registration.Version + 2, final.Version);
+        Assert.Equal(EventRegistrationStatus.CONFIRMED, final.Status); Assert.Equal(registration.Version + 2, final.Version);
         Assert.Equal(4, await verify.InboxMessages.CountAsync(x => x.AggregateId == registration.RegistrationId));
         Assert.Equal(1, await verify.OutboxMessages.CountAsync(x => x.AggregateId == registration.RegistrationId));
-        Assert.Equal(1, await verify.EventRegistrations.CountAsync(x => x.EventId == e.EventId && (x.Status == "CONFIRMED" || x.Status == "PENDING_PAYMENT")));
+        Assert.Equal(1, await verify.EventRegistrations.CountAsync(x => x.EventId == e.EventId && (x.Status == EventRegistrationStatus.CONFIRMED || x.Status == EventRegistrationStatus.PENDING_PAYMENT)));
     }
 
     [PostgresFact]
@@ -219,7 +220,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         var receipts = await Task.WhenAll(results.Select(Read<CheckInReceipt>));
         Assert.Single(receipts, r => !r.Duplicate); Assert.Single(receipts, r => r.Duplicate); Raced(gate);
         Assert.Equal(receipts[0].CheckedInAt, receipts[1].CheckedInAt);
-        Assert.Equal("QR", (await AttendanceFor(seed.Event)).Method);
+        Assert.Equal(AttendanceMethod.QR, (await AttendanceFor(seed.Event)).Method);
     }
 
     private async Task QrManualRaceAndDatabaseUniqueGuardKeepOneAttendance()
@@ -233,7 +234,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         var results = await Task.WhenAll(Qr(host, owner, seed.Event, code), Manual(host, staff, seed));
         var receipts = await Task.WhenAll(results.Select(Read<CheckInReceipt>));
         Assert.Single(receipts, r => !r.Duplicate); Assert.Single(receipts, r => r.Duplicate); Raced(gate);
-        Assert.Equal(receipts[0].Duplicate ? "MANUAL" : "QR", (await AttendanceFor(seed.Event)).Method);
+        Assert.Equal(receipts[0].Duplicate ? AttendanceMethod.MANUAL : AttendanceMethod.QR, (await AttendanceFor(seed.Event)).Method);
 
         // Exercise the final DB uniqueness guard without the Event root lock/pre-check.
         var direct = await SeedCheckIn(host);
@@ -244,7 +245,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
             await using var db = fixture.NewDb(insertGate);
             await using var tx = await db.Database.BeginTransactionAsync();
             var result = await new CheckInRepository(db).InsertAttendanceAsync(Attendance.Create(direct.Event, direct.Registration,
-                Now, method, method == "MANUAL" ? host.Account : null), default);
+                Now, EnumText.Parse<AttendanceMethod>(method), method == "MANUAL" ? host.Account : null), default);
             await tx.CommitAsync();
             return result;
         }
@@ -305,18 +306,18 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         var e = await SeedEvent(host, capacity: 1);
         var original = await Read<EventRegistrationDto>(await Register(host, first, e));
         var queued = await Read<EventRegistrationDto>(await Register(host, waiting, e));
-        Assert.Equal("WAITLISTED", queued.Status);
+        Assert.Equal(EventRegistrationStatus.WAITLISTED, queued.Status);
         gate.Arm();
         var replies = await Task.WhenAll(first.PostAsJsonAsync(EventPath(host, e) + "/registrations/me/cancel", new EventVersionRequest(original.Version)),
             first.PostAsJsonAsync(EventPath(host, e) + "/registrations/me/cancel", new EventVersionRequest(original.Version)));
         await OneSuccessOneConflict(replies); Raced(gate);
         var replacement = await Read<EventRegistrationDto>(await Register(host, first, e));
-        Assert.NotEqual(original.RegistrationId, replacement.RegistrationId); Assert.Equal("WAITLISTED", replacement.Status);
+        Assert.NotEqual(original.RegistrationId, replacement.RegistrationId); Assert.Equal(EventRegistrationStatus.WAITLISTED, replacement.Status);
         await using var db = fixture.NewDb();
-        Assert.Equal("CONFIRMED", (await db.EventRegistrations.SingleAsync(r => r.RegistrationId == queued.RegistrationId)).Status);
-        Assert.Equal("CANCELLED", (await db.EventRegistrations.SingleAsync(r => r.RegistrationId == original.RegistrationId)).Status);
+        Assert.Equal(EventRegistrationStatus.CONFIRMED, (await db.EventRegistrations.SingleAsync(r => r.RegistrationId == queued.RegistrationId)).Status);
+        Assert.Equal(EventRegistrationStatus.CANCELLED, (await db.EventRegistrations.SingleAsync(r => r.RegistrationId == original.RegistrationId)).Status);
         Assert.Equal(3, await db.EventRegistrations.CountAsync(r => r.EventId == e.EventId));
-        Assert.Equal(1, await db.EventRegistrations.CountAsync(r => r.EventId == e.EventId && r.Status == "CONFIRMED"));
+        Assert.Equal(1, await db.EventRegistrations.CountAsync(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED));
     }
 
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 10, 0, 0, TimeSpan.Zero);
@@ -340,7 +341,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     private static async Task<Event> SeedEvent(ContentTestHost h, bool paid = false, int? capacity = null, bool started = false)
     {
         var start = started ? Now : Now.AddHours(1);
-        var e = Event.Create(h.Tenant, h.Account, new("PostgreSQL event", start, start.AddHours(2), "PUBLIC", paid, capacity, VenueName: "Test venue"), Now.AddDays(-1));
+        var e = Event.Create(h.Tenant, h.Account, new("PostgreSQL event", start, start.AddHours(2), ContentVisibility.PUBLIC, paid, capacity, VenueName: "Test venue"), Now.AddDays(-1));
         e.Transition("publish", Now.AddDays(-1)); e.Transition("open", Now.AddDays(-1));
         await using var db = h.NewDb(); db.Events.Add(e); await db.SaveChangesAsync(); return e;
     }
@@ -353,7 +354,7 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     private static async Task<VotingSession> SeedVoting(ContentTestHost h, bool open = true)
     {
         var s = VotingSession.Create(h.Tenant, h.Account, new("PostgreSQL vote", null, Now.AddHours(-1), Now.AddHours(1),
-            "INTERNAL_ONLY", "NONE", null, [new("A"), new("B")]), Now.AddDays(-1));
+            VotingResultVisibility.INTERNAL_ONLY, "NONE", null, [new("A"), new("B")]), Now.AddDays(-1));
         await using var db = h.NewDb(); db.VotingSessions.Add(s);
         if (open)
         {
@@ -387,11 +388,11 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         var e = await SeedEvent(host, paid, 1); gate.Arm();
         var responses = await Task.WhenAll(Register(host, a, e), Register(host, b, e));
         var registrations = await Task.WhenAll(responses.Select(Read<EventRegistrationDto>)); Raced(gate);
-        Assert.Single(registrations, x => x.Status == "WAITLISTED");
-        var occupied = Assert.Single(registrations, x => x.Status == (paid ? "PENDING_PAYMENT" : "CONFIRMED"));
+        Assert.Single(registrations, x => x.Status == EventRegistrationStatus.WAITLISTED);
+        var occupied = Assert.Single(registrations, x => x.Status == (paid ? EventRegistrationStatus.PENDING_PAYMENT : EventRegistrationStatus.CONFIRMED));
         await using var db = fixture.NewDb();
         Assert.Equal(2, await db.EventRegistrations.CountAsync(x => x.EventId == e.EventId));
-        Assert.Equal(1, await db.EventRegistrations.CountAsync(x => x.EventId == e.EventId && (x.Status == "PENDING_PAYMENT" || x.Status == "CONFIRMED")));
+        Assert.Equal(1, await db.EventRegistrations.CountAsync(x => x.EventId == e.EventId && (x.Status == EventRegistrationStatus.PENDING_PAYMENT || x.Status == EventRegistrationStatus.CONFIRMED)));
         var ids = registrations.Select(x => x.RegistrationId).ToArray();
         var messages = await db.OutboxMessages.Where(x => ids.Contains(x.AggregateId!.Value)).ToArrayAsync();
         if (paid) Assert.Equal(occupied.RegistrationId, Assert.Single(messages).AggregateId); else Assert.Empty(messages);

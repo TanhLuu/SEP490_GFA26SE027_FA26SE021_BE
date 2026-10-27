@@ -28,15 +28,16 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db, IClock clo
     }
     public void Add(BusinessNeed need) => db.BusinessNeeds.Add(need);
     public async Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>
-        await db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == "ACTIVE"
+        await db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == BusinessNeedStatus.ACTIVE
             && x.Scopes.Any(s => s.TenantId == tenantId)).Select(x => x.BusinessNeedId).ToArrayAsync(ct);
 
     public Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken ct)
     {
         var needs = db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == query.CompanyId);
         var now = clock.UtcNow;
-        if (query.Status == "CLOSED") needs = needs.Where(x => x.Status == "CLOSED" || (x.Status == "ACTIVE" || x.Status == "PAUSED") && x.ExpiresAt <= now);
-        else if (query.Status is not null) needs = needs.Where(x => x.Status == query.Status && (x.Status == "DRAFT" || x.ExpiresAt > now));
+        var status = Filtered<BusinessNeedStatus>(query.Status);
+        if (status == BusinessNeedStatus.CLOSED) needs = needs.Where(x => x.Status == BusinessNeedStatus.CLOSED || (x.Status == BusinessNeedStatus.ACTIVE || x.Status == BusinessNeedStatus.PAUSED) && x.ExpiresAt <= now);
+        else if (status is { } exact) needs = needs.Where(x => x.Status == exact && (x.Status == BusinessNeedStatus.DRAFT || x.ExpiresAt > now));
         needs = Filter(needs, query.Keyword, query.NeedType);
         return PageAsync(needs, query.Page, query.PageSize, ct);
     }
@@ -52,7 +53,7 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db, IClock clo
 
     internal static IQueryable<BusinessNeed> DiscoverableInScopes(B2BNetworkingDbContext db, Guid? tenantId,
         Guid callerCompanyId, DateTimeOffset now) =>
-        db.BusinessNeeds.AsNoTracking().Where(x => x.Status == "ACTIVE" && x.ExpiresAt > now &&
+        db.BusinessNeeds.AsNoTracking().Where(x => x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now &&
             db.Companies.Any(c => c.CompanyId == x.CompanyId && c.Status == "ACTIVE") &&
             db.Companies.Any(c => c.CompanyId == callerCompanyId && c.Status == "ACTIVE") &&
             x.Scopes.Any(s => (tenantId == null || s.TenantId == tenantId) &&
@@ -73,9 +74,12 @@ public sealed class BusinessNeedRepository(B2BNetworkingDbContext db, IClock clo
             .SingleOrDefaultAsync(x => x.BusinessNeedId == needId, ct);
         return need is null ? null : BusinessNeedView.From(need, clock.UtcNow);
     }
+    private static T? Filtered<T>(string? value) where T : struct, Enum =>
+        value is null ? null : DomainEnum.TryParse<T>(value, out var parsed) ? parsed : throw new ArgumentException("Unvalidated filter.", nameof(value));
+
     private static IQueryable<BusinessNeed> Filter(IQueryable<BusinessNeed> query, string? keyword, string? needType)
     {
-        if (needType is not null) query = query.Where(x => x.NeedType == needType);
+        if (Filtered<NeedType>(needType) is { } type) query = query.Where(x => x.NeedType == type);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var term = keyword.Trim().ToLowerInvariant();

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.Security;
@@ -23,7 +24,7 @@ public sealed class ManualCheckInCommandHandler(
         return events.WithLockedAsync(tenant, eventId, async e =>
         {
             var r = await events.RegistrationByIdAsync(eventId, registration, ct) ?? throw new NotFoundException();
-            return await recorder.RecordAsync(e, r, "MANUAL", actor.AccountId, clock.GetUtcNow(), ct);
+            return await recorder.RecordAsync(e, r, AttendanceMethod.MANUAL, actor.AccountId, clock.GetUtcNow(), ct);
         }, ct);
     }
 }

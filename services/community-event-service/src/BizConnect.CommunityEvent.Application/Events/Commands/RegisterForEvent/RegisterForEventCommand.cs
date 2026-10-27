@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -23,11 +24,11 @@ public sealed class RegisterForEventCommandHandler(
         var registration = await repository.WithLockedAsync(tenant, id, async e =>
         {
             EventAccess.EnsureEligible(e, context); e.EnsureRegistrationOpen(clock.GetUtcNow());
-            if (await repository.RegistrationAsync(id, context.AccountId, ct) is { Status: not "CANCELLED" }) throw new ConflictException();
+            if (await repository.RegistrationAsync(id, context.AccountId, ct) is { Status: not EventRegistrationStatus.CANCELLED }) throw new ConflictException();
             var r = EventRegistration.Create(e, context.AccountId, context.CompanyId, context.MembershipId,
                 await repository.OccupiedAsync(id, ct), clock.GetUtcNow());
             repository.AddRegistration(r);
-            if (r.Status == "PENDING_PAYMENT")
+            if (r.Status == EventRegistrationStatus.PENDING_PAYMENT)
             {
                 var request = EventFeeMessages.Request(e, r);
                 invoiceRequestId = request.EventId;

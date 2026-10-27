@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.Domain.Integration;
@@ -7,7 +8,7 @@ namespace BizConnect.CommunityEvent.Application.Events;
 public sealed record EventUpdateRequest(long Version, EventConfiguration Configuration);
 public sealed record EventVersionRequest(long Version);
 public sealed record EventScheduleDto(Guid ScheduleItemId, string Title, string? Description, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int SortOrder);
-public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string? Description, string Visibility, string Status,
+public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string? Description, ContentVisibility Visibility, EventStatus Status,
     string? VenueName, string? AddressText, string? OnlineUrl, int? Capacity, DateTimeOffset? RegistrationOpensAt,
     DateTimeOffset? RegistrationClosesAt, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired,
     Guid CreatedByAccountId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, IReadOnlyList<EventScheduleDto> Schedule)
@@ -18,9 +19,9 @@ public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string?
         e.Schedule.OrderBy(i => i.SortOrder).ThenBy(i => i.StartsAt).ThenBy(i => i.ScheduleItemId)
             .Select(i => new EventScheduleDto(i.ScheduleItemId, i.Title, i.Description, i.StartsAt, i.EndsAt, i.SortOrder)).ToArray());
 }
-public sealed record EventSummary(Guid EventId, string Title, string Visibility, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, string? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0);
+public sealed record EventSummary(Guid EventId, string Title, ContentVisibility Visibility, EventStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, EventRegistrationStatus? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0);
 public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId,
-    string Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null)
+    EventRegistrationStatus Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null)
 {
     public static EventRegistrationDto From(EventRegistration r) => new(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId,
         r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt);

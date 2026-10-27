@@ -199,7 +199,7 @@ public sealed class RecommendationTests
         await f.SendAsync(FoundationFactory.Membership(tenant, beta, betaMembership));
         var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Cần đối tác ERP", "Triển khai phần mềm kế toán", "BUY"),
             [tenant], clock.UtcNow);
-        need.Activate(0, clock.UtcNow, 30);
+        need.Activate(0, clock.UtcNow);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
         await Offer(f, tenant, alpha, clock);
         await Offer(f, tenant, beta, clock);
@@ -239,7 +239,7 @@ public sealed class RecommendationTests
     private static async Task Offer(FoundationFactory f, Guid tenant, Guid company, Clock clock)
     {
         var offer = BusinessNeed.Create(company, Guid.NewGuid(), new("Cung cấp ERP", "Phần mềm kế toán", "SELL"), [tenant], clock.UtcNow);
-        offer.Activate(0, clock.UtcNow, 30);
+        offer.Activate(0, clock.UtcNow);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(offer); await db.SaveChangesAsync(); });
     }
 

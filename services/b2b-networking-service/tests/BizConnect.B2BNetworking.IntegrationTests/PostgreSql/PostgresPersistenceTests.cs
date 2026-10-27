@@ -37,7 +37,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             await using (var read = database.Context())
             {
                 var company = await read.Companies.SingleAsync(); Assert.Equal(10, company.SourceVersion); Assert.Equal("Version ten", company.DisplayName);
-                Assert.Equal(3, await read.Inbox.CountAsync()); Assert.All(await read.Inbox.ToListAsync(), x => Assert.Equal("PROCESSED", x.Status));
+                Assert.Equal(3, await read.Inbox.CountAsync()); Assert.All(await read.Inbox.ToListAsync(), x => Assert.Equal(InboxStatus.PROCESSED, x.Status));
             }
             var failedId = Guid.NewGuid(); var failedEnvelope = FoundationFactory.Event();
             await using (var failed = database.Context())
@@ -94,7 +94,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             var path = $"{Root(w.A)}/needs/{w.Need.BusinessNeedId}";
             await Race(gate, c.PostAsJsonAsync(path + "/pause", new { expectedVersion = 1 }), c.PostAsJsonAsync(path + "/close", new { expectedVersion = 1 }));
             await using var db = database.Context(); var need = await db.BusinessNeeds.SingleAsync();
-            Assert.Equal(2, need.Version); Assert.Contains(need.Status, new[] { "PAUSED", "CLOSED" }); Assert.Single(await db.Outbox.ToListAsync());
+            Assert.Equal(2, need.Version); Assert.Contains(need.Status, new[] { BusinessNeedStatus.PAUSED, BusinessNeedStatus.CLOSED }); Assert.Single(await db.Outbox.ToListAsync());
         }
         // Business Need: Scopes And Outbox: Rollback After Physical Writes
         {
@@ -117,16 +117,8 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Postgres_SavedPostAndConnectionUniqueness_AreSafe()
+    public async Task Postgres_ConnectionUniqueness_IsSafe()
     {
-        // Saved business post: concurrent duplicate saves remain a single bookmark.
-        {
-            await using var database = await fixture.DatabaseAsync(); var w = await Seed(database); var gate = new SaveRaceGate();
-            await using var f = Factory(database, w, gate); using var c = Client(f, w.B, w.AccountB);
-            await Race(gate, c.PostAsJsonAsync(Root(w.B) + "/saved-posts", new { businessNeedId = w.Need.BusinessNeedId }),
-                c.PostAsJsonAsync(Root(w.B) + "/saved-posts", new { businessNeedId = w.Need.BusinessNeedId }), HttpStatusCode.Created);
-            await using var db = database.Context(); Assert.Single(await db.SavedPosts.ToListAsync());
-        }
         // Connection: Reversed Pair Race And Physical Write Rollback
         {
             await using var database = await fixture.DatabaseAsync(); var w = await Seed(database);
@@ -142,7 +134,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             {
                 var cn = Assert.Single(await db.Connections.ToListAsync()); Assert.Equal(CompanyPair.Create(w.A, w.B), cn.Pair);
                 Assert.Equal(cn.ConnectionId, Assert.Single(await db.ConnectionContexts.ToListAsync()).ConnectionId);
-                Assert.Equal("PENDING", Assert.Single(await db.ConnectionHistories.ToListAsync()).ToStatus); Assert.Single(await db.Outbox.ToListAsync());
+                Assert.Equal(ConnectionStatus.PENDING, Assert.Single(await db.ConnectionHistories.ToListAsync()).ToStatus); Assert.Single(await db.Outbox.ToListAsync());
             }
             await using (var f = Factory(database, w, new FailAfterSave()))
             {
@@ -166,7 +158,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                 var cn = await db.Connections.SingleAsync(); Assert.Equal(1, cn.Version);
                 Assert.Equal(cn.Status, Assert.Single(await db.ConnectionHistories.ToListAsync()).ToStatus); Assert.Single(await db.Outbox.ToListAsync());
                 // Separate setup database state to characterize context additions on CONNECTED.
-                db.Entry(cn).Property(x => x.Status).CurrentValue = "CONNECTED"; await db.SaveChangesAsync();
+                db.Entry(cn).Property(x => x.Status).CurrentValue = ConnectionStatus.CONNECTED; await db.SaveChangesAsync();
             }
             var contextGate = new SaveRaceGate(afterSave: true);
             await using (var first = database.Context(contextGate))
@@ -282,7 +274,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             }
             await using (var db = database.Context())
             {
-                Assert.Equal(4, await db.MeetingParticipants.CountAsync()); Assert.Equal("CONFIRMED", (await db.Meetings.SingleAsync()).Status);
+                Assert.Equal(4, await db.MeetingParticipants.CountAsync()); Assert.Equal(MeetingStatus.CONFIRMED, (await db.Meetings.SingleAsync()).Status);
                 Assert.Equal(1, (await db.Meetings.SingleAsync()).Version); Assert.Single(await db.MeetingHistories.Where(x => x.EventType == "CONFIRMED").ToListAsync());
             }
             var lifecycle = new SaveRaceGate();
@@ -326,7 +318,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
                     Assert.Equal(2, json.RootElement.GetProperty("values").GetArrayLength()); Assert.Equal(7.5, json.RootElement.GetProperty("number").GetDouble());
                 }
                 Assert.Equal(Now, (await db.Inbox.SingleAsync()).OccurredAt); Assert.Equal(Now, (await db.Outbox.SingleAsync()).OccurredAt);
-                Assert.Equal("PENDING", (await db.Outbox.SingleAsync()).Status); Assert.Null((await db.Outbox.SingleAsync()).PublishedAt);
+                Assert.Equal(OutboxStatus.PENDING, (await db.Outbox.SingleAsync()).Status); Assert.Null((await db.Outbox.SingleAsync()).PublishedAt);
             }
             await using (var f = Factory(database, w, new FailAfterSave()))
             {
@@ -346,7 +338,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture)
             await using (var db = database.Context())
             {
                 Assert.Empty(await db.Meetings.ToListAsync()); Assert.Empty(await db.MeetingParticipants.ToListAsync()); Assert.Empty(await db.MeetingHistories.ToListAsync());
-                Assert.Equal(1, await db.Outbox.CountAsync()); Assert.Equal(1, await db.Inbox.CountAsync()); Assert.Equal("PENDING", (await db.Outbox.SingleAsync()).Status);
+                Assert.Equal(1, await db.Outbox.CountAsync()); Assert.Equal(1, await db.Inbox.CountAsync()); Assert.Equal(OutboxStatus.PENDING, (await db.Outbox.SingleAsync()).Status);
             }
         }
     }

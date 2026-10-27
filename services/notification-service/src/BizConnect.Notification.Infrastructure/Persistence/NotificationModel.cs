@@ -6,21 +6,17 @@ using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
 namespace BizConnect.Notification.Infrastructure.Persistence;
 
-/// <summary>Notification delivery model: twelve tables; all foreign keys stay inside notification_db.</summary>
+/// <summary>Notification delivery model: ten tables; all foreign keys stay inside notification_db.</summary>
 internal static class NotificationModel
 {
     public static void Configure(ModelBuilder model)
     {
-        var topic = Table<NotificationTopic>(model, "notification_topic", nameof(NotificationTopic.NotificationTopicId));
-        Text(topic, "Code", 120); Text(topic, "Name", 150);
-        Enum<NotificationTopic, CatalogStatus>(topic, "Status", "status");
-        topic.HasIndex(e => e.Code).IsUnique();
-
         var template = Table<NotificationTemplate>(model, "notification_template", nameof(NotificationTemplate.NotificationTemplateId));
         Text(template, "Code", 120); Text(template, "Name", 150);
         Enum<NotificationTemplate, CatalogStatus>(template, "Status", "status");
         template.HasIndex(e => e.Code).IsUnique();
-        template.HasOne<NotificationTopic>().WithMany().HasForeignKey(e => e.NotificationTopicId).OnDelete(DeleteBehavior.Restrict);
+        // Topic codes come from the code catalog (InAppTopics and the e-mail templates); there is no topic table.
+        Text(template, "TopicCode", 120);
 
         var version = Table<NotificationTemplateVersion>(model, "notification_template_version", nameof(NotificationTemplateVersion.TemplateVersionId));
         version.Property(e => e.SubjectTemplate).HasColumnType("text");
@@ -42,7 +38,7 @@ internal static class NotificationModel
         notification.HasIndex(e => new { e.TenantId, e.CreatedAt });
         // One producer event creates at most one notification (in-app producer idempotency).
         notification.HasIndex(e => new { e.SourceService, e.SourceEventId }).IsUnique().HasFilter("source_event_id IS NOT NULL");
-        notification.HasOne<NotificationTopic>().WithMany().HasForeignKey(e => e.NotificationTopicId).OnDelete(DeleteBehavior.Restrict);
+        Text(notification, "TopicCode", 120);
 
         var recipient = Table<NotificationRecipient>(model, "notification_recipient", nameof(NotificationRecipient.NotificationRecipientId));
         Enum<NotificationRecipient, RecipientStatus>(recipient, "InAppStatus", "in_app_status");
@@ -54,8 +50,8 @@ internal static class NotificationModel
 
         var preference = Table<NotificationPreference>(model, "notification_preference", nameof(NotificationPreference.NotificationPreferenceId));
         Enum<NotificationPreference, NotificationChannel>(preference, "Channel", "channel");
-        preference.HasIndex(e => new { e.AccountId, e.NotificationTopicId, e.Channel }).IsUnique();
-        preference.HasOne<NotificationTopic>().WithMany().HasForeignKey(e => e.NotificationTopicId).OnDelete(DeleteBehavior.Restrict);
+        Text(preference, "TopicCode", 120);
+        preference.HasIndex(e => new { e.AccountId, e.TopicCode, e.Channel }).IsUnique();
 
         var device = Table<DeviceToken>(model, "device_token", nameof(DeviceToken.DeviceTokenId));
         Enum<DeviceToken, DevicePlatform>(device, "Platform", "platform");
@@ -65,14 +61,6 @@ internal static class NotificationModel
         Check(device, "secret_storage", "octet_length(token_hash) = 32 AND octet_length(token_ciphertext) >= 29");
         Check(device, "time", "last_seen_at >= created_at");
         device.HasIndex(e => e.TokenHash).IsUnique(); device.HasIndex(e => new { e.AccountId, e.Status });
-
-        var provider = Table<NotificationProvider>(model, "notification_provider", nameof(NotificationProvider.NotificationProviderId));
-        Text(provider, "ProviderCode", 80); Text(provider, "Name", 150);
-        Enum<NotificationProvider, NotificationChannel>(provider, "Channel", "channel");
-        Check(provider, "delivery_channel", "channel IN ('EMAIL','PUSH')");
-        Enum<NotificationProvider, CatalogStatus>(provider, "Status", "status");
-        provider.HasIndex(e => e.ProviderCode).IsUnique();
-        provider.ToTable(t => t.HasTrigger("tr_provider_email_channel"));
 
         var email = Table<EmailConfiguration>(model, "email_configuration", nameof(EmailConfiguration.EmailConfigurationId));
         Text(email, "SmtpHost", 255); Text(email, "Username", 320, false); Text(email, "CredentialKeyVersion", 50, false);
@@ -90,18 +78,14 @@ internal static class NotificationModel
         // A constant predicate on status reserves one Platform sender, without adding any Tenant config column.
         email.HasIndex(e => e.Status).IsUnique().HasFilter("status = 'ACTIVE'").HasDatabaseName("ux_email_configuration_one_active");
         email.HasIndex(e => new { e.Status, e.IsDefault });
-        email.HasOne<NotificationProvider>().WithMany().HasForeignKey(e => e.NotificationProviderId).OnDelete(DeleteBehavior.Restrict);
-        email.ToTable(t => t.HasTrigger("tr_email_provider_channel"));
 
         var attempt = Table<DeliveryAttempt>(model, "delivery_attempt", nameof(DeliveryAttempt.DeliveryAttemptId));
         Enum<DeliveryAttempt, NotificationChannel>(attempt, "Channel", "channel"); Enum<DeliveryAttempt, DeliveryStatus>(attempt, "Status", "status");
         Text(attempt, "ErrorCode", 100, false);
         Check(attempt, "sequence_time", "attempt_no > 0 AND (delivered_at IS NULL OR delivered_at >= attempted_at)");
-        Check(attempt, "provider", "(channel = 'IN_APP' AND notification_provider_id IS NULL) OR (channel IN ('EMAIL','PUSH') AND notification_provider_id IS NOT NULL)");
         attempt.HasIndex(e => new { e.NotificationRecipientId, e.Channel, e.AttemptNo }).IsUnique();
         attempt.HasIndex(e => new { e.Status, e.AttemptedAt });
         attempt.HasOne<NotificationRecipient>().WithMany().HasForeignKey(e => e.NotificationRecipientId).OnDelete(DeleteBehavior.Restrict);
-        attempt.HasOne<NotificationProvider>().WithMany().HasForeignKey(e => e.NotificationProviderId).OnDelete(DeleteBehavior.Restrict);
 
         var fcm = Table<FcmConfiguration>(model, "fcm_configuration", nameof(FcmConfiguration.FcmConfigurationId));
         Text(fcm, "ProjectId", 100); Text(fcm, "ClientEmail", 320);
@@ -121,7 +105,7 @@ internal static class NotificationModel
     private static EntityTypeBuilder<T> Table<T>(ModelBuilder model, string table, string key) where T : class
     { var builder = model.Entity<T>(); builder.ToTable(table); builder.HasKey(key); builder.Property<Guid>(key).ValueGeneratedNever(); return builder; }
     private static void Text<T>(EntityTypeBuilder<T> builder, string property, int max, bool required = true) where T : class
-    { builder.Property<string>(property).HasMaxLength(max).IsRequired(required); if (required) Check(builder, property.ToLowerInvariant() + "_text", $"length(btrim({Snake(property)})) > 0"); }
+    { builder.Property<string>(property).HasMaxLength(max).IsRequired(required); if (required) Check(builder, property.ToLowerInvariant() + "_text", property=="TopicCode" ? "topic_code IN ("+string.Join(",",BizConnect.Notification.Application.InApp.NotificationTopicCatalog.Codes.Order(StringComparer.Ordinal).Select(c=>"'"+c+"'"))+")" : $"length(btrim({Snake(property)})) > 0"); }
     private static void Enum<T, TEnum>(EntityTypeBuilder<T> builder, string property, string column, int max = 20) where T : class where TEnum : struct, Enum
     { builder.Property<TEnum>(property).HasConversion<string>().HasMaxLength(max); Check(builder, column, column + " IN (" + string.Join(',', System.Enum.GetNames<TEnum>().Select(v => "'" + v + "'")) + ")"); }
     private static void Check<T>(EntityTypeBuilder<T> builder, string suffix, string sql) where T : class

@@ -149,12 +149,6 @@ public sealed class InAppNotificationServiceTests
         await Assert.ThrowsAsync<AdminFault>(() => service.CreateAsync(Company, request, default));
     }
 
-    [Fact]
-    public void TopicIdsAreStablePerCode()
-    {
-        Assert.Equal(InAppTopics.TopicId(InAppTopics.EventPublished), InAppTopics.TopicId(InAppTopics.EventPublished));
-        Assert.NotEqual(InAppTopics.TopicId(InAppTopics.EventPublished), InAppTopics.TopicId(InAppTopics.MembershipExpired));
-    }
 
     private sealed class FakeStore : IInAppNotificationStore
     {

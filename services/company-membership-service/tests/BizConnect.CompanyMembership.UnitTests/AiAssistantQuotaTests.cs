@@ -29,7 +29,7 @@ public sealed class AiAssistantQuotaTests
         {
             var member = new Membership { MembershipId = Guid.NewGuid(), TenantId = Tenant, CompanyId = Company, Status = MembershipStatus.ACTIVE, CreatedAt = DateTimeOffset.UtcNow.AddDays(-2) };
             var term = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = member.MembershipId,
-                PackageVersionId = Guid.NewGuid(), Status = "PAID", StartsAt = DateTimeOffset.UtcNow.AddDays(-1), EndsAt = DateTimeOffset.UtcNow.AddMonths(1) };
+                PackageVersionId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PAID, StartsAt = DateTimeOffset.UtcNow.AddDays(-1), EndsAt = DateTimeOffset.UtcNow.AddMonths(1) };
             Store.Rows.AddRange([new Company { CompanyId = Company, Status = CompanyStatus.ACTIVE }, member, term,
                 new MembershipPackageVersion { PackageVersionId=term.PackageVersionId,AiQuestionsPerMonth=1 }]);
             var actor = new MembershipBenefitTests.Actor();

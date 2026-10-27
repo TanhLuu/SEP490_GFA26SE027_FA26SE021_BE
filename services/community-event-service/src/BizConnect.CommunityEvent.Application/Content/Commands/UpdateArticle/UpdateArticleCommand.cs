@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Application.Security;
@@ -20,7 +21,7 @@ public sealed class UpdateArticleCommandHandler(
         access.EnsureTenantPermission(tenantId, CommunityPermissions.CONTENT_MANAGE);
         var article = await repository.FindArticleAsync(tenantId, id, ct) ?? throw new NotFoundException();
         article.EnsureVersion(request.Version);
-        if (article.Status is not ("DRAFT" or "PUBLISHED")) throw new ContentStateException();
+        if (article.Status is not (ArticleStatus.DRAFT or ArticleStatus.PUBLISHED)) throw new ContentStateException();
         repository.ExpectVersion(article, request.Version);
         ArgumentNullException.ThrowIfNull(request.Content);
         var data = request.Content;

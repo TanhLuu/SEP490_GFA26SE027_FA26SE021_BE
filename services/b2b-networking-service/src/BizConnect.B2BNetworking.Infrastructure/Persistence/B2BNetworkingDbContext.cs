@@ -12,9 +12,7 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<MeasurementUnit> MeasurementUnits => Set<MeasurementUnit>();
     public DbSet<CompanyCatalogItem> CompanyCatalogItems => Set<CompanyCatalogItem>();
-    public DbSet<BusinessPostPolicy> BusinessPostPolicies => Set<BusinessPostPolicy>();
     public DbSet<BusinessNeed> BusinessNeeds => Set<BusinessNeed>();
-    public DbSet<SavedPost> SavedPosts => Set<SavedPost>();
     public DbSet<BusinessNeedScope> BusinessNeedScopes => Set<BusinessNeedScope>();
     public DbSet<BusinessIntroduction> BusinessIntroductions => Set<BusinessIntroduction>();
     public DbSet<Connection> Connections => Set<Connection>();
@@ -42,6 +40,14 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
         MessagingModel.Configure(modelBuilder);
         MeetingModel.Configure(modelBuilder);
         RecommendationModel.Configure(modelBuilder);
+        BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
+    }
+
+    /// <summary>Every domain enum is stored by its name, the values the existing text columns already hold.</summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        foreach (var type in typeof(ConnectionStatus).Assembly.GetTypes().Where(t => t.IsEnum && t.IsPublic && t.Namespace == typeof(ConnectionStatus).Namespace))
+            configurationBuilder.Properties(type).HaveConversion<string>();
     }
 }
 

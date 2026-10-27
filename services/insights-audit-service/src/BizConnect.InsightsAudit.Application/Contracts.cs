@@ -21,13 +21,13 @@ public interface IAuditRefresh
 }
 public sealed record PageResult<T>(IReadOnlyList<T> Items, int Page, int Size, int Total,
     AuditSynchronization? Synchronization = null);
-public sealed record MetricRow(string Code, string Unit, string Semantics, string DimensionType,
+public sealed record MetricRow(string Code, string Unit, string Semantics, MetricDimensionType DimensionType,
     Guid? DimensionId, string? DimensionLabel, decimal Value,
     DateTimeOffset Start, DateTimeOffset End, DateTimeOffset CapturedAt);
 public sealed record ReportResult(string Code, Guid TenantId, PeriodFilter Period,
     IReadOnlyList<MetricRow> Current, IReadOnlyList<MetricRow> Previous, string Availability);
 public sealed record ExportInput(string ReportCode, string Format, PeriodFilter Period);
-public sealed record ExportStatus(Guid Id, string Kind, string Status, string? Format,
+public sealed record ExportStatus(Guid Id, string Kind, ExportJobStatus Status, string? Format,
     DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt, DateTimeOffset? ExpiresAt, string? Checksum);
 public sealed record ExportDownload(byte[] Bytes, string ContentType, string FileName, string Checksum);
 // Authenticated owner adapters must construct this minimized envelope. Raw owner payloads

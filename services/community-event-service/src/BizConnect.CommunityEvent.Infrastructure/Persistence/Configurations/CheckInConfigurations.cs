@@ -10,7 +10,7 @@ public sealed class AttendanceConfiguration : IEntityTypeConfiguration<Attendanc
     public void Configure(EntityTypeBuilder<Attendance> b)
     {
         EventColumns.Map(b, "attendances", nameof(Attendance.AttendanceId));
-        b.Property(a => a.Method).HasMaxLength(20).IsRequired();
+        b.Property(a => a.Method).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.HasIndex(a => new { a.EventId, a.RegistrationId }).IsUnique().HasDatabaseName("ux_attendances_event_registration");
         b.HasOne<Event>().WithMany().HasForeignKey(a => a.EventId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<EventRegistration>().WithMany().HasForeignKey(a => a.RegistrationId).OnDelete(DeleteBehavior.Restrict);

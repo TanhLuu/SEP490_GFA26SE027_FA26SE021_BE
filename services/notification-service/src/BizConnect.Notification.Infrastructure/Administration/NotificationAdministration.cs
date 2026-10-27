@@ -23,12 +23,11 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         var current = await Current(ct);
         if (current is null && request.Version is not null || current is not null && current.Version != request.Version)
             throw new AdminFault(409, "CONCURRENCY_CONFLICT");
-        var provider = await Provider(request.NotificationProviderId ?? GlobalSmtp.ProviderId, ct);
+        RequirePlatformSmtp(request.NotificationProviderId ?? GlobalSmtp.ProviderId);
         AdminValidation.Replacement(request.Credential);
         var now = clock.GetUtcNow();
         var entity = current ?? new EmailConfiguration { EmailConfigurationId = Guid.NewGuid(), CreatedByAccountId = actor,
             CreatedAt = now, Status = CatalogStatus.INACTIVE, IsDefault = true };
-        entity.NotificationProviderId = provider.NotificationProviderId;
         entity.SmtpHost = request.SmtpHost?.Trim() ?? ""; entity.SmtpPort = request.SmtpPort;
         entity.SecurityMode = request.SecurityMode; entity.AuthType = request.AuthType;
         entity.Username = request.Username?.Trim(); entity.FromEmail = request.FromEmail?.Trim() ?? "";
@@ -44,8 +43,6 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
             entity.CredentialCiphertext = protectedValue.Ciphertext; entity.CredentialKeyVersion = protectedValue.KeyVersion;
         }
         AdminValidation.Configuration(entity);
-        if (entity.Status == CatalogStatus.ACTIVE && provider.Status != CatalogStatus.ACTIVE)
-            throw new AdminFault(400, "EMAIL_PROVIDER_INVALID");
         if (current is null) db.EmailConfigurations.Add(entity);
         await Save(ct); await tx.CommitAsync(ct);
         return await View(entity, ct);
@@ -55,15 +52,10 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         await using var tx = await Lock(ct);
         var entity = await Current(ct) ?? throw new AdminFault(404, "EMAIL_CONFIGURATION_NOT_FOUND");
         if (request.Version != entity.Version) throw new AdminFault(409, "CONCURRENCY_CONFLICT");
-        var provider = active ? await Provider(entity.NotificationProviderId, ct) : null;
         entity.Status = active ? CatalogStatus.ACTIVE : CatalogStatus.INACTIVE;
         entity.IsDefault = active; entity.UpdatedByAccountId = actor; entity.UpdatedAt = clock.GetUtcNow();
-        if (active)
-        {
-            AdminValidation.Configuration(entity);
-            // Activation enables only the global SMTP transport; connection testing remains explicit.
-            provider!.Status = CatalogStatus.ACTIVE;
-        }
+        // Activation enables only the global SMTP transport; connection testing remains explicit.
+        if (active) AdminValidation.Configuration(entity);
         await Save(ct); await tx.CommitAsync(ct);
         return await View(entity, ct);
     }
@@ -74,7 +66,7 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
         if (entity is null) errors.Add("EMAIL_CONFIGURATION_NOT_FOUND");
         else
         {
-            try { AdminValidation.Configuration(entity); await Provider(entity.NotificationProviderId, ct); }
+            try { AdminValidation.Configuration(entity); }
             catch (AdminFault error) { errors.Add(error.Code); }
         }
         if (errors.Count != 0) return new(false, false, "CONFIGURATION_INVALID", errors.ToArray());
@@ -137,22 +129,19 @@ public sealed class NotificationAdministration(NotificationDbContext db, ICreden
     }
     private Task<EmailConfiguration?> Current(CancellationToken ct) => db.EmailConfigurations.OrderByDescending(e => e.Status == CatalogStatus.ACTIVE)
         .ThenByDescending(e => e.UpdatedAt).ThenBy(e => e.EmailConfigurationId).FirstOrDefaultAsync(ct);
-    private async Task<NotificationProvider> Provider(Guid id, CancellationToken ct) =>
-        await db.NotificationProviders.SingleOrDefaultAsync(p => p.NotificationProviderId == id && p.NotificationProviderId == GlobalSmtp.ProviderId &&
-            p.Channel == NotificationChannel.EMAIL &&
-            (p.ProviderCode == GlobalSmtp.ProviderCode || p.ProviderCode == GlobalSmtp.LegacyProviderCode), ct)
-        ?? throw new AdminFault(400, "EMAIL_PROVIDER_INVALID");
+    /// <summary>The platform SMTP sender is the only e-mail provider; the id stays in the API for compatibility.</summary>
+    private static void RequirePlatformSmtp(Guid id)
+    {
+        if (id != GlobalSmtp.ProviderId) throw new AdminFault(400, "EMAIL_PROVIDER_INVALID");
+    }
     private async Task<NotificationTemplate> Template(Guid id, CancellationToken ct) =>
         await db.NotificationTemplates.SingleOrDefaultAsync(t => t.NotificationTemplateId == id && db.NotificationTemplateVersions.Any(v =>
             v.NotificationTemplateId == id && v.Channel == NotificationChannel.EMAIL), ct)
         ?? throw new AdminFault(404, "EMAIL_TEMPLATE_NOT_FOUND");
-    private async Task<EmailConfigurationView> View(EmailConfiguration e, CancellationToken ct)
-    {
-        var provider = await db.NotificationProviders.SingleAsync(p => p.NotificationProviderId == e.NotificationProviderId, ct);
-        return new(e.EmailConfigurationId, e.NotificationProviderId, e.NotificationProviderId == GlobalSmtp.ProviderId ? GlobalSmtp.ProviderCode : provider.ProviderCode, e.SmtpHost, e.SmtpPort, e.SecurityMode, e.AuthType,
+    private Task<EmailConfigurationView> View(EmailConfiguration e, CancellationToken ct) => Task.FromResult(
+        new EmailConfigurationView(e.EmailConfigurationId, GlobalSmtp.ProviderId, GlobalSmtp.ProviderCode, e.SmtpHost, e.SmtpPort, e.SecurityMode, e.AuthType,
             e.Username, e.CredentialCiphertext is not null, e.FromEmail, e.FromDisplayName, e.ReplyToEmail, e.Status, e.IsDefault,
-            e.Version, e.CreatedByAccountId, e.UpdatedByAccountId, e.CreatedAt, e.UpdatedAt);
-    }
+            e.Version, e.CreatedByAccountId, e.UpdatedByAccountId, e.CreatedAt, e.UpdatedAt));
     private static TemplateVersionView VersionView(NotificationTemplateVersion e) => new(e.TemplateVersionId, e.VersionNo, e.Channel,
         e.SubjectTemplate, e.BodyTemplate, e.IsActive, e.CreatedAt, e.ActivatedAt);
     private async Task<IDbContextTransaction> Lock(CancellationToken ct)

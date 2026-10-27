@@ -18,7 +18,7 @@ public sealed class MeetingSchemaFilter : ISchemaFilter
             if (schema.Properties.TryGetValue("invitedParticipants", out var participants)) { participants.MinItems = 1; participants.MaxItems = 99; }
         }
         if (context.Type.Name == "MeetingView" && schema.Properties.TryGetValue("status", out var status))
-            status.Enum = MeetingRules.Statuses.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+            status.Enum = Enum.GetNames<MeetingStatus>().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
         if (context.Type.Name == "MeetingParticipantView" && schema.Properties.TryGetValue("responseStatus", out var response))
             response.Enum = new[] { "PENDING", "ACCEPTED", "DECLINED" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
         if (context.Type.Name == "MeetingHistoryView" && schema.Properties.TryGetValue("eventType", out var history))

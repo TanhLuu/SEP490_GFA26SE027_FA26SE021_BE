@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,7 +14,7 @@ public sealed class VotingFlowTests
 {
     private static string Route(ContentTestHost h) => $"/api/tenants/{h.Tenant}/voting-sessions";
     private static VotingWriteRequest Request(string visibility = "PUBLISHED_AFTER_CLOSE", string rule = "HIGHEST_VOTES") =>
-        new("Election", DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), visibility, rule,
+        new("Election", DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), EnumText.Parse<VotingResultVisibility>(visibility), rule,
             Options: [new("A"), new("B", 1)]);
     private static async Task<T> Read<T>(HttpResponseMessage response)
     {

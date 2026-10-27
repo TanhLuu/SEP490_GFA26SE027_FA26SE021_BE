@@ -20,8 +20,8 @@ public static class MemberAssessmentContract
 {
     public const string Version = "member-support-v2";
     public static readonly string[] Codes = ["EVENTS_ATTENDED", "COMMUNITY_PARTICIPATIONS", "B2B_POSTS_PUBLISHED", "B2B_CONNECTIONS_MADE"];
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private static readonly JsonSerializerOptions Snake = new() {PropertyNamingPolicy=JsonNamingPolicy.SnakeCaseLower};
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) } };
+    private static readonly JsonSerializerOptions Snake = new() {Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, PropertyNamingPolicy=JsonNamingPolicy.SnakeCaseLower};
     public static EngagementNarrativePreparation Prepare(MemberAssessmentFacts facts)
     {
         ReportingRules.Require(facts.TenantId!=Guid.Empty && facts.CompanyId!=Guid.Empty && facts.MembershipId!=Guid.Empty

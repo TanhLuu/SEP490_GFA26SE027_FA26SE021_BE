@@ -42,13 +42,6 @@ public static class InAppTopics
             ["B2B_INTRODUCTION"] = ("Lời giới thiệu doanh nghiệp", "b2b-networking-service"),
         };
 
-    /// <summary>Stable topic row id derived from the code, so concurrent first use converges on one row.</summary>
-    public static Guid TopicId(string code)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes("bizconnect-in-app-topic:" + code));
-        hash[6] = (byte)((hash[6] & 0x0F) | 0x50); hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
-        return new Guid(hash.AsSpan(0, 16));
-    }
 }
 
 /// <summary>Producer request. EventId is the producer's idempotency key: a replay creates nothing new.</summary>

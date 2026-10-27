@@ -35,7 +35,7 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
                     throw new RequestFailure(401, "UNAUTHORIZED");
 
                 var claims = new List<Claim> { new("sub", account.ToString("D")) };
-                if ((path.StartsWithSegments("/api/admin/measurement-units") || path.StartsWithSegments("/api/admin/business-post-policy")))
+                if (path.StartsWithSegments("/api/admin/measurement-units"))
                 {
                     var platform = await iamClient.GetEffectivePermissionsAsync(new GetEffectivePermissionsRequest { ScopeType = "PLATFORM" }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
                     ProjectPlatform(platform.ScopeType, platform.ScopeId, platform.Roles.Select(x => (Code: (string?)x.Code, Kind: (string?)x.Type)).ToArray(), platform.MfaVerified, claims);
@@ -87,7 +87,7 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHt
             !restProfile.RootElement.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
             throw new RequestFailure(401, "UNAUTHORIZED");
         var restClaims = new List<Claim> { new("sub", account.ToString("D")) };
-        if ((path.StartsWithSegments("/api/admin/measurement-units") || path.StartsWithSegments("/api/admin/business-post-policy")))
+        if (path.StartsWithSegments("/api/admin/measurement-units"))
         {
             using var platform = await GetAsync(token, "api/accounts/me/permissions?scopeType=PLATFORM", ct) ?? throw Unavailable();
             var root = platform.RootElement;

@@ -46,7 +46,7 @@ public sealed class PersonalChatHistoryTests(PostgresFixture fixture)
             Assert.Null(await repository.GetAccessibleAttachmentAsync(w.A,w.AccountA,attachmentId,default));
             Assert.NotNull(await repository.GetAccessibleAttachmentAsync(w.B,w.AccountB,attachmentId,default));
             Assert.Equal(2,await db.Messages.CountAsync());Assert.Single(await db.Conversations.ToListAsync());
-            Assert.Equal("CONNECTED",(await db.Connections.SingleAsync()).Status);
+            Assert.Equal(ConnectionStatus.CONNECTED,(await db.Connections.SingleAsync()).Status);
             Assert.Equal(2,await db.Messages.Select(m=>m.Sequence).Distinct().CountAsync());
         }
         // The clock deliberately stays frozen: monotonic persisted message order, not timestamps,

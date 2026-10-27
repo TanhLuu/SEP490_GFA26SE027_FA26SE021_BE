@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Domain.CheckIn;
@@ -37,7 +38,7 @@ public sealed class SyncOfflineCheckInCommandHandler(
             var received = clock.GetUtcNow(); var result = "REJECTED";
             if (r is not null && !string.IsNullOrWhiteSpace(request.DeviceId) && CheckInPolicy.Accepts(e, r, received) && CheckInPolicy.InWindow(e, request.ClientCheckedInAt))
             {
-                var receipt = await recorder.RecordAsync(e, r, "OFFLINE_SYNC", null, request.ClientCheckedInAt, ct);
+                var receipt = await recorder.RecordAsync(e, r, AttendanceMethod.OFFLINE_SYNC, null, request.ClientCheckedInAt, ct);
                 result = receipt.Duplicate ? "DUPLICATE" : "ACCEPTED";
             }
             var operation = OfflineCheckInOperation.Create(request.ClientOperationId, eventId, request.RegistrationId,

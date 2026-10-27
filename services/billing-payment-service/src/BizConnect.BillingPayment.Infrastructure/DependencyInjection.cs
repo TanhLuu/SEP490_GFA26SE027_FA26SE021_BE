@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.BillingPayment.Application.Configuration;
@@ -16,6 +17,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services,IConfiguration configuration)
     {
+        services.AddIntegrationRetention<BillingPaymentDbContext>(configuration);
         var connectionString=configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddTenantSession();

@@ -22,7 +22,7 @@ public sealed class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMe
         builder.Property(x => x.OccurredAt).HasColumnName("occurred_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.ReceivedAt).HasColumnName("received_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.ProcessedAt).HasColumnName("processed_at").HasColumnType("timestamp with time zone");
-        builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(20).IsRequired();
         builder.Property(x => x.RetryCount).HasColumnName("retry_count").HasColumnType("integer").HasDefaultValue(0);
         builder.Property(x => x.LastError).HasColumnName("last_error").HasColumnType("text");
         builder.HasIndex(x => new { x.Status, x.ReceivedAt })

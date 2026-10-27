@@ -14,7 +14,7 @@ public static class NetworkingQueryPolicy
     {
         NetworkingExecution.Owner(actor, company);
         _ = new Pagination(page, size).Offset;
-        if (status is not null && !(introductions ? NetworkingPolicy.IntroductionStatuses : ConnectionPrivacy.ReadStatuses).Contains(status))
+        if (status is not null && !(introductions ? Enum.GetNames<IntroductionStatus>().ToHashSet(StringComparer.Ordinal) : ConnectionPrivacy.ReadStatuses).Contains(status))
             throw new RequestFailure(400, "INVALID_NETWORKING_FILTER");
     }
 }

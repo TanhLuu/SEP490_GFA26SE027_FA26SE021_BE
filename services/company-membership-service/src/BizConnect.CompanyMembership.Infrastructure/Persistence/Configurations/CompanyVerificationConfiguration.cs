@@ -113,7 +113,7 @@ public sealed class CompanyProfileChangeConfiguration : IEntityTypeConfiguration
         builder.Property(entity => entity.Field).HasColumnName("field").HasColumnType("varchar(40)").IsRequired().HasMaxLength(40);
         builder.Property(entity => entity.OldValue).HasColumnName("old_value").HasColumnType("text").IsPersonalData(ValuePurpose);
         builder.Property(entity => entity.NewValue).HasColumnName("new_value").HasColumnType("text").IsPersonalData(ValuePurpose);
-        builder.Property(entity => entity.Source).HasColumnName("source").HasColumnType("varchar(20)").IsRequired().HasMaxLength(20);
+        builder.Property(entity => entity.Source).HasColumnName("source").HasColumnType("varchar(20)").HasConversion<string>().IsRequired().HasMaxLength(20);
         builder.Property(entity => entity.CaseId).HasColumnName("case_id").HasColumnType("uuid");
         builder.Property(entity => entity.ChangedByAccountId).HasColumnName("changed_by_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.ChangedAt).HasColumnName("changed_at").HasColumnType("timestamptz").IsRequired();

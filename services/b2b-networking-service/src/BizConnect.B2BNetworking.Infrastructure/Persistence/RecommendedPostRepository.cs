@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.BusinessNeeds;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,7 @@ public sealed class RecommendedPostRepository(B2BNetworkingDbContext db, IClock 
                     where item.CompanyId == query.CompanyId && item.TenantId == query.TenantId && post.CompanyId != query.CompanyId &&
                         db.Memberships.Any(m => m.CompanyId == query.CompanyId && m.TenantId == query.TenantId && m.Status == "ACTIVE") &&
                         db.Memberships.Any(m => m.CompanyId == post.CompanyId && m.TenantId == query.TenantId && m.Status == "ACTIVE") &&
-                        !db.Connections.Any(c => c.Status == "BLOCKED" &&
+                        !db.Connections.Any(c => c.Status == ConnectionStatus.BLOCKED &&
                             (c.CompanyAId == post.CompanyId && c.CompanyBId == query.CompanyId || c.CompanyBId == post.CompanyId && c.CompanyAId == query.CompanyId)) &&
                         !db.NeedRecommendationFeedback.Any(f => f.BusinessNeedId == post.BusinessNeedId && f.RecommendedCompanyId == query.CompanyId && f.DismissedAt != null)
                     select new { Post = post, CompanyName = company.DisplayName, RecommendedAt = set.GeneratedAt };
@@ -25,7 +26,7 @@ public sealed class RecommendedPostRepository(B2BNetworkingDbContext db, IClock 
         var items = await posts.OrderByDescending(x => x.RecommendedAt).ThenBy(x => x.Post.BusinessNeedId)
             .Skip(new Pagination(query.Page, query.PageSize).Offset).Take(query.PageSize)
             .Select(x => new RecommendedPostView(x.Post.BusinessNeedId, x.Post.CompanyId, x.CompanyName,
-                x.Post.Title, x.Post.Description, x.Post.NeedType, x.RecommendedAt)).ToArrayAsync(ct);
+                x.Post.Title, x.Post.Description, x.Post.NeedType.ToString(), x.RecommendedAt)).ToArrayAsync(ct);
         return new(items, query.Page, query.PageSize, total);
     }
 }

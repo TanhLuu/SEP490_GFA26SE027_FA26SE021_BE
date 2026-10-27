@@ -6,7 +6,7 @@ namespace BizConnect.CommunityEvent.Application.CheckIn;
 // Shared insertion policy; callers hold the Event root lock for the complete use case.
 public sealed class AttendanceRecorder(ICheckInRepository repository)
 {
-    public async Task<CheckInReceipt> RecordAsync(Event e, EventRegistration r, string method, Guid? staff, DateTimeOffset at, CancellationToken ct)
+    public async Task<CheckInReceipt> RecordAsync(Event e, EventRegistration r, BizConnect.CommunityEvent.Domain.AttendanceMethod method, Guid? staff, DateTimeOffset at, CancellationToken ct)
     {
         var attendance = Attendance.Create(e, r, at, method, staff);
         var existing = await repository.AttendanceAsync(e.EventId, r.RegistrationId, ct);

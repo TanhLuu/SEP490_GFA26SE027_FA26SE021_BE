@@ -30,8 +30,8 @@ public sealed class AdministrationPersistenceTests
         var store = new PostgresEmailDeliveryStore(inspect, TimeProvider.System);
         Assert.Equal(next.TemplateVersionId, (await store.GetActiveTemplateAsync("EMAIL_VERIFICATION", default)).VersionId);
         var requestId = Guid.NewGuid(); var accountId = Guid.NewGuid();
-        var claim = await store.ClaimAsync(new(requestId, accountId, "EMAIL_VERIFICATION", template.NotificationTopicId,
-            next.TemplateVersionId, GlobalSmtp.ProviderId), default);
+        var claim = await store.ClaimAsync(new(requestId, accountId, "EMAIL_VERIFICATION", template.TopicCode,
+            next.TemplateVersionId), default);
         await store.CompleteAsync(claim.ClaimedAttemptId!.Value, new(TransportCategory.Success), default);
         Assert.True((await store.FindAsync(new(requestId, accountId, "EMAIL_VERIFICATION"), default))!.Accepted);
         Assert.Single(await inspect.DeliveryAttempts.ToArrayAsync());
@@ -48,9 +48,9 @@ public sealed class AdministrationPersistenceTests
     {
         await using var fixture=new PostgresFixture(); await fixture.InitializeAsync(); await Seed(fixture);
         var cipher=new CredentialCipher(new Keys());
-        await using var inspect=fixture.Context(); var provider=await inspect.NotificationProviders.FirstAsync(p=>p.ProviderCode=="SMTP");
+        await using var inspect=fixture.Context();
         var secret=Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
-        var request=new SaveEmailConfiguration(provider.NotificationProviderId,null,"mail.example.test",2525,SmtpSecurityMode.STARTTLS,
+        var request=new SaveEmailConfiguration(GlobalSmtp.ProviderId,null,"mail.example.test",2525,SmtpSecurityMode.STARTTLS,
             EmailAuthType.USER_PASSWORD,"mailer@example.test",secret,"mailer@example.test","BizConnect",null);
         Assert.False((await Run(fixture,cipher,s=>s.GetConfiguration(default))).Configured);
         var created=await Run(fixture,cipher,s=>s.SaveConfiguration(request,Actor,default));
@@ -73,7 +73,6 @@ public sealed class AdministrationPersistenceTests
         Assert.InRange((inactive.CreatedAt-restarted.Configuration.CreatedAt).Ticks,0,9);
         Assert.InRange((inactive.UpdatedAt-restarted.Configuration.UpdatedAt).Ticks,0,9);
         Assert.Equal(persisted.CredentialCiphertext,(await inspect.EmailConfigurations.AsNoTracking().SingleAsync()).CredentialCiphertext);
-        Assert.Equal(CatalogStatus.ACTIVE,(await inspect.NotificationProviders.AsNoTracking().SingleAsync(p=>p.NotificationProviderId==provider.NotificationProviderId)).Status);
         var reactivated=await Run(fixture,cipher,s=>s.SetConfigurationActive(new(inactive.Version),Actor,true,default));
         async Task<int> Race(string name)
         { try { await Run(fixture,cipher,s=>s.SaveConfiguration(request with {Version=reactivated.Version,Credential=null,FromDisplayName=name},Actor,default)); return 200; }

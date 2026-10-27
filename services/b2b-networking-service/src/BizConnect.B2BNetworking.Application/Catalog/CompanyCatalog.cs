@@ -9,7 +9,7 @@ public sealed record CatalogItemView(Guid CatalogItemId, Guid CompanyId, string 
     long Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)
 {
     public static CatalogItemView From(CompanyCatalogItem item) => new(item.CatalogItemId, item.CompanyId,
-        item.Kind, item.Name, item.Description, item.Price, item.UnitId, item.Unit?.Name, item.Status,
+        item.Kind.ToString(), item.Name, item.Description, item.Price, item.UnitId, item.Unit?.Name, item.Status.ToString(),
         item.Version, item.CreatedAt, item.UpdatedAt);
 }
 public sealed record CatalogDetails(string Kind, string Name, string? Description = null, decimal? Price = null, Guid? UnitId = null);

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Voting;
 using BizConnect.CommunityEvent.Domain.Voting;
@@ -40,7 +41,7 @@ public sealed class VotingRepository(CommunityEventDbContext db) : IVotingReposi
         var previousStatus = session.Status;
         var previousPublication = session.PublishedAt;
         var result = await action(session);
-        if (saveChanges && (previousStatus == "DRAFT" && session.Status == "OPEN" || previousPublication is null && session.PublishedAt is not null))
+        if (saveChanges && (previousStatus == VotingSessionStatus.DRAFT && session.Status == VotingSessionStatus.OPEN || previousPublication is null && session.PublishedAt is not null))
             db.OutboxMessages.Add(BizConnect.CommunityEvent.Application.Events.CommunityLifecycleMessages.Voting(session, session.PublishedAt is not null,
                 session.PublishedAt ?? session.EligibilitySnapshottedAt!.Value));
         if (saveChanges) await db.SaveChangesAsync(ct);
@@ -71,17 +72,17 @@ public sealed class VotingRepository(CommunityEventDbContext db) : IVotingReposi
     public async Task<PageResult<VotingSummary>> ListAsync(Guid tenantId, PageRequest page, Guid? membershipId, DateTimeOffset now, CancellationToken ct, string? view = null, string? status = null)
     {
         var query = db.VotingSessions.AsNoTracking().Where(s => s.TenantId == tenantId);
-        if (status is not null) query = query.Where(s => s.Status == status);
+        if (status is not null) { var parsed=EnumText.Parse<VotingSessionStatus>(status); query = query.Where(s => s.Status == parsed); }
         if (membershipId is not null)
-            query = query.Where(s => s.Status != "DRAFT" &&
+            query = query.Where(s => s.Status != VotingSessionStatus.DRAFT &&
                 db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId));
         if (membershipId is not null && view == "pending")
-            query = query.Where(s => s.Status == "OPEN" && s.OpensAt <= now && s.ClosesAt > now &&
+            query = query.Where(s => s.Status == VotingSessionStatus.OPEN && s.OpensAt <= now && s.ClosesAt > now &&
                 !db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId && db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && p.HasVoted)));
         if (membershipId is not null && view == "voted")
             query = query.Where(s => db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId && db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && p.HasVoted)));
         if (membershipId is not null && view == "closed")
-            query = query.Where(s => s.Status == "CLOSED" || s.Status == "CANCELLED" || s.Status == "OPEN" && s.ClosesAt <= now);
+            query = query.Where(s => s.Status == VotingSessionStatus.CLOSED || s.Status == VotingSessionStatus.CANCELLED || s.Status == VotingSessionStatus.OPEN && s.ClosesAt <= now);
         var total = await query.LongCountAsync(ct);
         var ordered = view == "pending"
             ? query.OrderBy(s => s.ClosesAt).ThenByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId)

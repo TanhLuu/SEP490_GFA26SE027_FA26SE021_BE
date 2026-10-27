@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -11,7 +12,7 @@ public sealed class ContentApiTests
 {
     private static ArticleWriteRequest Write(string visibility = "PUBLIC",
         IReadOnlyList<MediaMetadata>? media = null) =>
-        new("Article title", "Private full body", visibility, "Summary only", media);
+        new("Article title", "Private full body", EnumText.Parse<ContentVisibility>(visibility), "Summary only", media);
 
     private static async Task<T> Read<T>(HttpResponseMessage response, HttpStatusCode status = HttpStatusCode.OK)
     {
@@ -32,8 +33,8 @@ public sealed class ContentApiTests
         var draft = await Create(admin, host);
         var published = await Publish(admin, host, draft);
         var edited = await Read<ArticleResponse>(await admin.PutAsJsonAsync($"{host.Articles}/{draft.ArticleId}",
-            new ArticleUpdateRequest(published.Version, new("Updated title", "Updated body", "PUBLIC"))));
-        Assert.Equal("PUBLISHED", edited.Status);
+            new ArticleUpdateRequest(published.Version, new("Updated title", "Updated body", ContentVisibility.PUBLIC))));
+        Assert.Equal(ArticleStatus.PUBLISHED, edited.Status);
         using var reader = host.Client("BUSINESS_OWNER");
         var detail = await reader.GetAsync($"{host.Feed}/{draft.ArticleId}");
         var json = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
@@ -73,7 +74,7 @@ public sealed class ContentApiTests
         Assert.Equal(host.Account, article.AuthorAccountId);
         Assert.Equal(host.Tenant, article.TenantId);
         Assert.Equal(1, article.Version);
-        Assert.Equal("DRAFT", article.Status);
+        Assert.Equal(ArticleStatus.DRAFT, article.Status);
         Assert.Null(article.PublishedAt);
         var tenantB = Guid.NewGuid();
         using var other = host.Client(tenant: tenantB);

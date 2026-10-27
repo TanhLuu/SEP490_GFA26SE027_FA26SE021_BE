@@ -49,7 +49,7 @@ public sealed class TenantOperationsApiTests
 
         var entitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>(
             $"/api/tenants/{setup.TenantId}/entitlements", JsonOptions);
-        var effectiveFeature = Assert.Single(entitlements!.Features);
+        var effectiveFeature = Assert.Single(entitlements!.Features, f => f.Code == "VOTING");
         Assert.True(entitlements.TenantOperational);
         Assert.True(effectiveFeature.IsEnabled);
         Assert.Equal("PLAN", effectiveFeature.Source);
@@ -119,7 +119,7 @@ public sealed class TenantOperationsApiTests
         await db.SaveChangesAsync();
 
         var repository = scope.ServiceProvider.GetRequiredService<ITenantOperationsRepository>();
-        var feature = Assert.Single((await repository.GetEffectiveFeaturesAsync(setup.TenantId, Now, default)).Features);
+        var feature = Assert.Single((await repository.GetEffectiveFeaturesAsync(setup.TenantId, Now, default)).Features, f => f.Code == "VOTING");
         Assert.False(feature.PlatformEnabled);
         Assert.False(feature.OperationalEnabled);
         Assert.Equal("PLAN", feature.Source);
@@ -147,6 +147,8 @@ public sealed class TenantOperationsApiTests
             new CreateFeatureDefinitionRequest("VOTING", "Voting", null, CatalogStatus.ACTIVE));
         var quota = await PostCreatedAsync<QuotaDefinitionResponse>(admin, "/api/admin/platform/quotas",
             new CreateQuotaDefinitionRequest("ACTIVE_MEMBERS", "Members", "hội viên", null));
+        var membership = await PostCreatedAsync<FeatureDefinitionResponse>(admin, "/api/admin/platform/features",
+            new CreateFeatureDefinitionRequest("MEMBERSHIP_ACTIVATION", "Membership activation", null, CatalogStatus.ACTIVE));
         var plan = await PostCreatedAsync<PlatformPlanResponse>(admin, "/api/admin/platform/plans",
             new CreatePlatformPlanRequest("PHASE6_PLAN", "Phase 6 Plan", null, CatalogStatus.ACTIVE));
         var version = await PostCreatedAsync<PlanVersionResponse>(admin,
@@ -157,7 +159,7 @@ public sealed class TenantOperationsApiTests
                 PriceAmount = 10000m,
                 BillingPeriod = BillingPeriod.MONTHLY,
                 EffectiveFrom = Now.AddDays(-1),
-                Features = featureEnabled ? [new CreatePlanVersionFeatureRequest(feature.FeatureId)] : [],
+                Features = (withQuota ? new[] { new CreatePlanVersionFeatureRequest(membership.FeatureId) } : []).Concat(featureEnabled ? [new CreatePlanVersionFeatureRequest(feature.FeatureId)] : []).ToArray(),
                 Quotas = withQuota ? [new CreatePlanVersionQuotaRequest(quota.QuotaId, 100m)] : []
             });
         var approved = await EstablishedAssociationSeed.CreateAsync(factory, applicant, version.PlanVersionId, "Operations Association");

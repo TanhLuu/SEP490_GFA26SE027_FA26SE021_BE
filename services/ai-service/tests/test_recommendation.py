@@ -1,3 +1,4 @@
+from advisory_helpers import entitled_projection
 import asyncio
 import logging
 from dataclasses import replace
@@ -6,7 +7,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
-from usage_policy_helpers import PolicySettings as Settings
+from usage_policy_helpers import PolicySettings as Settings, policy
+from app.services.usage_policy import apply_configuration
 from app.db.session import Database
 from app.models import AiRecommendationResult, AiRecommendationRun
 from app.providers.openai_compatible import OpenAiCompatibleTransport
@@ -23,6 +25,7 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
     migrate(url)
     database = Database(url)
     settings = Settings(AI_ENVIRONMENT='Test', AI_MATCH_DEFAULT_TOP_K=2, AI_MATCH_MAX_TOP_K=3)
+    settings=apply_configuration(settings,policy(matching_requests_per_company_minute=100),1)
     projection, service = (CandidateProjectionService(database, settings), RecommendationService(database, settings))
     tenant, other_tenant = (uuid4(), uuid4())
     query_marker, profile_marker = ('querymarker' + uuid4().hex, 'profilemarker' + uuid4().hex)
@@ -39,6 +42,8 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
         for external, count in (('a', 3), ('b', 2), ('c', 1)):
             candidates.append(await projection.ingest(CandidateProjectionRequest(tenant_id=tenant, external_candidate_id=external, source_version='v1', display_name='Company ' + external, profile_text=('solar ' + query_marker + ' ') * count + profile_marker)))
         other = await projection.ingest(CandidateProjectionRequest(tenant_id=other_tenant, external_candidate_id='other', source_version='v1', profile_text='solar ' + query_marker))
+        async with database.sessions.begin() as session:
+            session.add_all(entitled_projection(t,capability="B2B_NETWORKING") for t in [tenant, other_tenant])
         result = await service.recommend(request)
         assert result.status == 'SUCCEEDED' and result.candidate_count == 2 and (not result.duplicate)
         assert [item.candidate_id for item in result.recommendations] == [item.candidate_id for item in candidates[:2]]
@@ -64,16 +69,20 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
             await service.recommend(request)
         assert changed_set.value.code == ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT
         concurrent_service = RecommendationService(database, settings)
-        original_rank = concurrent_service.matching.rank
+        matching_type = type(concurrent_service.matching)
+        original_rank = matching_type.rank
         barrier = asyncio.Barrier(6)
 
-        async def synchronized_rank(session, prepared):
-            ranked = await original_rank(session, prepared)
+        async def synchronized_rank(matching, session, prepared):
+            ranked = await original_rank(matching, session, prepared)
             await barrier.wait()
             return ranked
-        monkeypatch.setattr(concurrent_service.matching, 'rank', synchronized_rank)
         concurrent_request = request.model_copy(update={'idempotency_key': 'concurrent'})
-        concurrent = await asyncio.gather(*(concurrent_service.recommend(concurrent_request) for _ in range(6)))
+        # recommend refreshes MatchingService from the runtime policy on every call.
+        # Patch the class in this block so the barrier covers the actual six transactions.
+        with monkeypatch.context() as patch:
+            patch.setattr(matching_type, 'rank', synchronized_rank)
+            concurrent = await asyncio.gather(*(concurrent_service.recommend(concurrent_request) for _ in range(6)))
         assert len({item.recommendation_run_id for item in concurrent}) == 1
         assert sum((not item.duplicate for item in concurrent)) == 1 and sum((item.duplicate for item in concurrent)) == 5
         assert all((item.recommendations == concurrent[0].recommendations for item in concurrent))
@@ -89,14 +98,15 @@ async def test_recommendation_ranking_idempotency_and_concurrency_workflow(monke
                 await service.recommend(request.model_copy(update={**changes, 'idempotency_key': f'invalid-{index}'}))
             assert invalid.value.code == ErrorCode.MATCH_INVALID_INPUT
         broken = RecommendationService(database, settings)
-        rank = broken.matching.rank
+        rank = type(broken.matching).rank
 
-        async def duplicate_candidate(session, prepared):
-            rows = await rank(session, prepared)
-            return (rows[0], replace(rows[0], rank=2))
-        monkeypatch.setattr(broken.matching, 'rank', duplicate_candidate)
-        with pytest.raises(ExecutionError) as rolled_back:
-            await broken.recommend(request.model_copy(update={'idempotency_key': 'rollback'}))
+        async def duplicate_candidate(matching, session, prepared):
+            rows = await rank(matching, session, prepared)
+            return (rows[0], replace(rows[0], rank=rows[0].rank))
+        with monkeypatch.context() as patch:
+            patch.setattr(type(broken.matching), 'rank', duplicate_candidate)
+            with pytest.raises(ExecutionError) as rolled_back:
+                await broken.recommend(request.model_copy(update={'idempotency_key': 'rollback'}))
         assert str(rolled_back.value) == ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE.value
         async with database.sessions() as session:
             assert await session.scalar(select(func.count()).select_from(AiRecommendationRun).where(AiRecommendationRun.tenant_id == tenant, AiRecommendationRun.idempotency_key == 'rollback')) == 0

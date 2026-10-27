@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,7 +40,7 @@ public sealed class TenantChangeRequestApiTests
             new TenantChangeRequestInput("Đổi tên và email theo quyết định mới", LegalName: "Hiệp hội Mới", DisplayName: "Tên Mới",
                 ContactEmail: "lienhe.moi@example.test"), HttpStatusCode.Created);
         var requestId = created.Request.RequestId;
-        Assert.Equal("AWAITING_TENANT", created.Request.Status);
+        Assert.Equal(TenantChangeRequestStatus.AWAITING_TENANT, created.Request.Status);
         // A second open request is refused.
         await Send<object>(tenantAdmin, HttpMethod.Post, $"{route}/change-requests",
             new TenantChangeRequestInput("Một yêu cầu khác nữa", AddressText: "Địa chỉ khác"), HttpStatusCode.Conflict);
@@ -71,14 +72,14 @@ public sealed class TenantChangeRequestApiTests
         Assert.Contains(queue, x => x.Request.RequestId == requestId);
         var approved = await Send<TenantChangeRequestView>(admin, HttpMethod.Post, $"/api/admin/tenant-change-requests/{requestId}/approve",
             new TenantChangeDecision(submitted.Request.Version), HttpStatusCode.OK);
-        Assert.Equal("APPROVED", approved.Request.Status);
+        Assert.Equal(TenantChangeRequestStatus.APPROVED, approved.Request.Status);
 
         var after = await Profile(factory, setup.TenantId);
         Assert.Equal(("Hiệp hội Mới", "Tên Mới", "lienhe.moi@example.test"), (after.LegalName, after.DisplayName, after.ContactEmail));
         Assert.Equal("Hiệp hội Mới", (await tenantAdmin.GetFromJsonAsync<TenantProfileResponse>($"{route}/profile", Json))!.LegalName);
         var history = await Send<List<TenantProfileChangeView>>(tenantAdmin, HttpMethod.Get, $"{route}/profile-changes", null, HttpStatusCode.OK);
         Assert.Equal(new[] { "CONTACT_EMAIL", "DISPLAY_NAME", "LEGAL_NAME" }, history.Select(x => x.Field).Order());
-        Assert.All(history, x => Assert.Equal("REQUEST_APPROVED", x.Source));
+        Assert.All(history, x => Assert.Equal(TenantProfileChangeSource.REQUEST_APPROVED, x.Source));
     }
 
     [PostgreSqlFact]
@@ -121,7 +122,7 @@ public sealed class TenantChangeRequestApiTests
             new TenantChangeRequestUpdate(sent.Request.Version, "Đổi số điện thoại liên hệ", ContactPhone: "0987654321"), HttpStatusCode.Conflict);
         var recalled = await Send<TenantChangeRequestView>(tenantAdmin, HttpMethod.Post, $"{requestRoute}/recall",
             new TenantChangeVersion(sent.Request.Version), HttpStatusCode.OK);
-        Assert.Equal("AWAITING_TENANT", recalled.Request.Status);
+        Assert.Equal(TenantChangeRequestStatus.AWAITING_TENANT, recalled.Request.Status);
         var edited = await Send<TenantChangeRequestView>(tenantAdmin, HttpMethod.Put, requestRoute,
             new TenantChangeRequestUpdate(recalled.Request.Version, "Đổi số điện thoại liên hệ", ContactPhone: "0912345678"), HttpStatusCode.OK);
         var submitted = await Send<TenantChangeRequestView>(tenantAdmin, HttpMethod.Post, $"{requestRoute}/submit",
@@ -137,7 +138,7 @@ public sealed class TenantChangeRequestApiTests
             Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         var history = await Send<List<TenantProfileChangeView>>(tenantAdmin, HttpMethod.Get, $"{route}/profile-changes", null, HttpStatusCode.OK);
         var change = Assert.Single(history);
-        Assert.Equal(("DESCRIPTION", "TENANT_EDIT"), (change.Field, change.Source));
+        Assert.Equal(("DESCRIPTION", TenantProfileChangeSource.TENANT_EDIT), (change.Field, change.Source));
     }
 
     private sealed record ProfileValues(string LegalName, string DisplayName, string? ContactEmail, string? ContactPhone);

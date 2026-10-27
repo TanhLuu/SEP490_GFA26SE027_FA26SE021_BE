@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Domain;
 using BizConnect.B2BNetworking.Application;
 using BizConnect.B2BNetworking.Application.MembershipBenefits;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
@@ -28,12 +29,12 @@ public sealed class MemberBenefitBaselineWorker(IServiceScopeFactory scopes, ICo
                 {
                     using var scope = scopes.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
                     var boundary = scope.ServiceProvider.GetRequiredService<IMemberBenefitBoundary>();
-                    var pairs = await db.BusinessNeedScopes.Where(s => db.BusinessNeeds.Any(n => n.BusinessNeedId == s.BusinessNeedId && n.Status == "ACTIVE"))
+                    var pairs = await db.BusinessNeedScopes.Where(s => db.BusinessNeeds.Any(n => n.BusinessNeedId == s.BusinessNeedId && n.Status == BusinessNeedStatus.ACTIVE))
                         .Join(db.BusinessNeeds, s => s.BusinessNeedId, n => n.BusinessNeedId, (s, n) => new { s.TenantId, n.CompanyId })
                         .Distinct().OrderBy(x => x.TenantId).ThenBy(x => x.CompanyId).Skip(offset).Take(batch).ToArrayAsync(stoppingToken);
                     foreach (var pair in pairs)
                     {
-                        var ids = await db.BusinessNeeds.AsNoTracking().Where(n => n.Status == "ACTIVE" && n.CompanyId == pair.CompanyId
+                        var ids = await db.BusinessNeeds.AsNoTracking().Where(n => n.Status == BusinessNeedStatus.ACTIVE && n.CompanyId == pair.CompanyId
                             && n.Scopes.Any(s => s.TenantId == pair.TenantId)).Select(n => n.BusinessNeedId).ToArrayAsync(stoppingToken);
                         try
                         {

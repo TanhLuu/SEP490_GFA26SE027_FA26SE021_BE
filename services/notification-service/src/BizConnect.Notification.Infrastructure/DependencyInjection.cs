@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 ﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.Notification.Infrastructure.Persistence;
@@ -35,6 +36,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddIntegrationRetention<NotificationDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         var connection = new NpgsqlConnectionStringBuilder(connectionString);

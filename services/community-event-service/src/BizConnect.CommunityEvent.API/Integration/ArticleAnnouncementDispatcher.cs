@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -19,7 +20,7 @@ public sealed class ArticleAnnouncementDispatcher(CommunityEventDbContext db, Co
         var message = await db.OutboxMessages.FromSqlInterpolated($"""
             SELECT * FROM outbox_messages WHERE event_type = 'CommunityArticlePublished'
             AND payload->>'notifyReaders' = 'true'
-            AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at <= {now}))
+            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
             ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).SingleOrDefaultAsync(ct);
         if (message is null) return false;
@@ -34,7 +35,7 @@ public sealed class ArticleAnnouncementDispatcher(CommunityEventDbContext db, Co
             var page = payload.RootElement.TryGetProperty("page",out var cursor) ? cursor.GetInt32() : 1;
             if(page is < 1 or > 10000) throw new InvalidOperationException();
             // Withdrawn articles do not notify; old outbox documents lack the opt-in marker.
-            if (article is not null && article.Status == "PUBLISHED")
+            if (article is not null && article.Status == ArticleStatus.PUBLISHED)
             {
                 var company = CommunityHttp.Endpoint(config,environment,"CompanyMembership");
                 var notification = broker?.Enabled == true ? null : NotificationEndpoint();

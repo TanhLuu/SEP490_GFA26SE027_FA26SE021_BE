@@ -36,6 +36,14 @@ public sealed class HttpBoundaryTests(DatabaseFixture f)
         b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(settings));
         if(iam is not null)b.ConfigureServices(s=>s.AddTransient(sp=>new IamUserAuthority(new HttpClient(iam,false),sp.GetRequiredService<IConfiguration>())));
     });
+    [Fact] public async Task ApiRegistersStringEnumsWithoutChangingJsonNames()
+    {
+        await using var host=Factory("Testing");
+        var options=host.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>().Value.JsonSerializerOptions;
+        Assert.Contains(options.Converters,c=>c is System.Text.Json.Serialization.JsonStringEnumConverter);
+        var json=JsonSerializer.Serialize(new { Status=BizConnect.InsightsAudit.Domain.ExportJobStatus.READY },options);
+        Assert.Equal("{\"status\":\"READY\"}",json);
+    }
     [Fact] public async Task HealthDocsAndPublicBoundary_DoNotExposeInternalIngestOrTrustFakeHeaders()
     {
         await using var production=Factory("Production");using var client=production.CreateClient(new(){AllowAutoRedirect=false});

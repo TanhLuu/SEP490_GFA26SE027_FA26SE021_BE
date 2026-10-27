@@ -63,7 +63,7 @@ public sealed class MembershipBenefitTests
         {
             Code = concurrent ? PackageAllowances.OpenNeeds : PackageAllowances.Connections;
             Member = new() { MembershipId=Guid.NewGuid(), TenantId=Guid.NewGuid(),CompanyId=Guid.NewGuid(),Status=MembershipStatus.ACTIVE,CreatedAt=Clock.Now.AddDays(-5) };
-            Term = new() { SubscriptionId=Guid.NewGuid(),MembershipId=Member.MembershipId,PackageVersionId=Guid.NewGuid(),Status="PAID",StartsAt=Clock.Now.AddDays(-2),EndsAt=Clock.Now.AddYears(1) };
+            Term = new() { SubscriptionId=Guid.NewGuid(),MembershipId=Member.MembershipId,PackageVersionId=Guid.NewGuid(),Status=PackageSubscriptionStatus.PAID,StartsAt=Clock.Now.AddDays(-2),EndsAt=Clock.Now.AddYears(1) };
             Version = new() { PackageVersionId=Term.PackageVersionId,ConnectionRequestsPerMonth=limit,MaxOpenBusinessNeeds=limit };
             Store.Rows.AddRange([new Company { CompanyId=Member.CompanyId,Status=CompanyStatus.ACTIVE },Member,Term,Version]);
             Service=new(Store,new Actor(),Clock,Tenant,new AiUsageFixture());

@@ -37,7 +37,7 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
                 db.Inbox.Add(message);
                 await db.SaveChangesAsync(cancellationToken);
                 await mutation(cancellationToken);
-                message.Status = "PROCESSED";
+                message.Status = InboxStatus.PROCESSED;
                 message.ProcessedAt = clock.UtcNow;
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);

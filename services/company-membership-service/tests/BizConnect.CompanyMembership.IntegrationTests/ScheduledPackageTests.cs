@@ -31,7 +31,7 @@ public sealed class ScheduledPackageTests(PostgreSqlFixture fixture)
             ActivatedAt = now.AddDays(-10), CreatedAt = now, UpdatedAt = now };
         var term = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = memberId,
             PackageVersionId = offer.PackageVersionId, ClientRequestId = Guid.NewGuid(), BillingInvoiceId = Guid.NewGuid(),
-            Status = "PAID", StartsAt = starts, EndsAt = ends, DueAt = now.AddDays(7), CreatedAt = now };
+            Status = PackageSubscriptionStatus.PAID, StartsAt = starts, EndsAt = ends, DueAt = now.AddDays(7), CreatedAt = now };
         db.AddRange(new Company { CompanyId = company, TaxId = "9999700001", LegalName = "Doanh nghiệp test",
             DisplayName = "Doanh nghiệp test", Status = CompanyStatus.ACTIVE, CreatedAt = now, UpdatedAt = now },
             first, second, offer, member, term);

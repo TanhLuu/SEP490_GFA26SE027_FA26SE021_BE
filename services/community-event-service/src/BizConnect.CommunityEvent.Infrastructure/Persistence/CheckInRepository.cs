@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.CheckIn;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.CheckIn;
@@ -43,7 +44,7 @@ public sealed class CheckInRepository(CommunityEventDbContext db) : ICheckInRepo
     public async Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct)
     {
         var query = db.Attendances.AsNoTracking().Where(a => a.EventId == eventId);
-        if (method is not null) query = query.Where(a => a.Method == method);
+        if (method is not null) { var parsed=EnumText.Parse<AttendanceMethod>(method); query = query.Where(a => a.Method == parsed); }
         var count = await query.LongCountAsync(ct);
         var items = await query.OrderBy(a => a.CheckedInAt).ThenBy(a => a.AttendanceId).Skip(page.Offset).Take(page.PageSize)
             .Select(a => new AttendanceDto(a.AttendanceId, a.EventId, a.RegistrationId, a.CheckedInAt, a.Method, a.CheckedInByAccountId)).ToArrayAsync(ct);
@@ -55,7 +56,7 @@ public sealed class CheckInRepository(CommunityEventDbContext db) : ICheckInRepo
                     join a in db.Attendances on new { r.EventId, r.RegistrationId } equals new { a.EventId, a.RegistrationId } into records
                     from a in records.DefaultIfEmpty()
                     select new { Registration = r, Attendance = a };
-        if (status is not null) query = query.Where(x => x.Registration.Status == status);
+        if (status is not null) { var parsed=EnumText.Parse<EventRegistrationStatus>(status); query = query.Where(x => x.Registration.Status == parsed); }
         if (checkedIn is not null) query = query.Where(x => (x.Attendance != null) == checkedIn);
         if (account is not null) query = query.Where(x => x.Registration.AccountId == account);
         if (company is not null) query = query.Where(x => x.Registration.CompanyId == company);

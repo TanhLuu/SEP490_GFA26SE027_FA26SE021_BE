@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Application.Security;
@@ -5,7 +6,7 @@ using BizConnect.CommunityEvent.Domain.Content;
 
 namespace BizConnect.CommunityEvent.Application.Content;
 
-public sealed record ArticleFileView(Guid FileId, string FileName, string ContentType, int Size, string MediaType);
+public sealed record ArticleFileView(Guid FileId, string FileName, string ContentType, int Size, ArticleMediaType MediaType);
 public sealed record ArticleFileDownload(string FileName, string ContentType, byte[] Content);
 public sealed record ArticleRevisionView(Guid RevisionId, long Version, DateTimeOffset SavedAt, Guid EditedByAccountId, ArticleResponse Content);
 public sealed record ArticleRevisionSummary(Guid RevisionId, long Version, DateTimeOffset SavedAt, Guid EditedByAccountId);
@@ -13,7 +14,8 @@ public sealed record ArticleStatistics(long UniqueReaders, DateTimeOffset? LastR
 
 public interface IArticleWorkspaceStore
 {
-    void AddFile(ArticleFile file);
+    Task AddFileAsync(ArticleFile file, byte[] content, CancellationToken ct);
+    Task<int> CleanupFilesAsync(DateTimeOffset cutoff,CancellationToken ct);
     Task<int> PendingFilesAsync(Guid tenant, Guid actor, CancellationToken ct);
     Task ValidateFilesAsync(Guid tenant, Guid actor, IReadOnlyList<MediaMetadata> media, IReadOnlyList<string> existing, CancellationToken ct);
     Task<ArticleFileDownload?> FileAsync(Guid tenant, Guid file, CancellationToken ct);
@@ -39,7 +41,7 @@ public sealed class ArticleWorkspaceService(IArticleWorkspaceStore store, IConte
         if (management) return article;
         if (anonymous)
         {
-            if (article.Status != "PUBLISHED" || article.Visibility != "PUBLIC") throw new NotFoundException();
+            if (article.Status != ArticleStatus.PUBLISHED || article.Visibility != ContentVisibility.PUBLIC) throw new NotFoundException();
         }
         else
         {
@@ -71,9 +73,9 @@ public sealed class ArticleWorkspaceService(IArticleWorkspaceStore store, IConte
             throw new ArgumentException("Supported files: PNG, JPEG, WebP, PDF, DOCX, XLSX; images up to 8000 pixels per side and 32 megapixels.");
         if (await store.PendingFilesAsync(tenant, Account, ct) >= 50) throw new ArgumentException("Too many unused uploads; save your article before uploading more.");
         var file = new ArticleFile { FileId = Guid.NewGuid(), TenantId = tenant, UploadedByAccountId = Account,
-            FileName = name, ContentType = mediaType, Content = bytes, CreatedAt = clock.GetUtcNow() };
-        store.AddFile(file); await unit.SaveChangesAsync(ct);
-        return new(file.FileId,name,mediaType,bytes.Length,mediaType.StartsWith("image/") ? "IMAGE" : "FILE");
+            FileName = name, ContentType = mediaType, CreatedAt = clock.GetUtcNow() };
+        await store.AddFileAsync(file,bytes,ct); await unit.SaveChangesAsync(ct);
+        return new(file.FileId,name,mediaType,bytes.Length,mediaType.StartsWith("image/") ? ArticleMediaType.IMAGE : ArticleMediaType.FILE);
     }
 
     public async Task<ArticleFileDownload> DraftFileAsync(Guid tenant, Guid file, CancellationToken ct)
@@ -85,7 +87,7 @@ public sealed class ArticleWorkspaceService(IArticleWorkspaceStore store, IConte
     public async Task<ArticleFileDownload> DownloadAsync(Guid tenant, Guid id, Guid file, bool management, bool anonymous, CancellationToken ct)
     {
         var article = await ReadableAsync(tenant,id,management,anonymous,ct);
-        if (!article.Media.Any(x => x.ObjectKey == file.ToString("D") && x.MediaType is "IMAGE" or "FILE")) throw new NotFoundException();
+        if (!article.Media.Any(x => x.ObjectKey == file.ToString("D") && x.MediaType is ArticleMediaType.IMAGE or ArticleMediaType.FILE)) throw new NotFoundException();
         return await store.FileAsync(tenant,file,ct) ?? throw new NotFoundException();
     }
     public async Task<ArticleResponse> RestoreAsync(Guid tenant, Guid id, long version, CancellationToken ct)
@@ -101,7 +103,7 @@ public sealed class ArticleWorkspaceService(IArticleWorkspaceStore store, IConte
         access.EnsureTenantPermission(tenant,CommunityPermissions.CONTENT_MANAGE);
         var article = await articles.FindArticleAsync(tenant,id,ct) ?? throw new NotFoundException();
         article.EnsureVersion(version);
-        if (article.Status != "DRAFT") throw new ContentStateException();
+        if (article.Status != ArticleStatus.DRAFT) throw new ContentStateException();
         articles.ExpectVersion(article,version); store.Delete(article); await unit.SaveChangesAsync(ct);
     }
     public async Task<IReadOnlyList<ArticleRevisionSummary>> RevisionsAsync(Guid tenant, Guid id, int page, CancellationToken ct)

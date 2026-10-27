@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
@@ -13,7 +14,7 @@ public sealed class HandleEventFeeInvoiceRejectedCommandHandler(EventFeeInboxPro
         var notice = message.Notice;
         return inbox.ProcessAsync(notice, "EventFeeInvoiceRejected", (e, registration) =>
         {
-            if (registration.BillingInvoiceId is not null || registration.Status is not ("PENDING_PAYMENT" or "CANCELLED")) throw new ConflictException();
+            if (registration.BillingInvoiceId is not null || registration.Status is not (EventRegistrationStatus.PENDING_PAYMENT or EventRegistrationStatus.CANCELLED)) throw new ConflictException();
             registration.CancelFailedPayment(clock.GetUtcNow());
             return Task.CompletedTask;
         }, ct);

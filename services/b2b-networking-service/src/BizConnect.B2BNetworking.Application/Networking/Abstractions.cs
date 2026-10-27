@@ -25,8 +25,8 @@ public sealed record IntroductionView(Guid IntroductionId, string IntroducerType
     Guid FromCompanyId, Guid ToCompanyId, Guid? BusinessNeedId,
     string? Message, string Status, DateTimeOffset CreatedAt, string? FromCompanyName = null, string? ToCompanyName = null)
 {
-    public static IntroductionView From(BusinessIntroduction x) => new(x.IntroductionId, x.IntroducerType,
-        x.IntroducerId, x.FromCompanyId, x.ToCompanyId, x.BusinessNeedId, x.Message, x.Status, x.CreatedAt);
+    public static IntroductionView From(BusinessIntroduction x) => new(x.IntroductionId, x.IntroducerType.ToString(),
+        x.IntroducerId, x.FromCompanyId, x.ToCompanyId, x.BusinessNeedId, x.Message, x.Status.ToString(), x.CreatedAt);
 }
 public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid CompanyBId,
     Guid RequestedByCompanyId, string Status, DateTimeOffset RequestedAt,
@@ -35,7 +35,7 @@ public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid Com
     IReadOnlyList<IndustryView>? PartnerIndustries = null, IReadOnlyList<Guid>? TenantIds = null, string? RequestMessage = null, DateTimeOffset? LastMessageAt = null)
 {
     public static ConnectionView From(Connection x, Guid viewer) => ConnectionPrivacy.ForViewer(new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
-        x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId), viewer);
+        x.RequestedByCompanyId, x.Status.ToString(), x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId), viewer);
 }
 public sealed record ConnectionContextView(Guid ConnectionContextId, Guid ConnectionId, Guid? TenantId,
     string SourceType, Guid? SourceRefId, DateTimeOffset CreatedAt);

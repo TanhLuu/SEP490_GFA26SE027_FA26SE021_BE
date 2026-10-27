@@ -82,7 +82,7 @@ async def test_structured_assessment_survives_database_replay_and_cache_without_
             from app.db.tenant_storage import TenantSchemaProvisioner
             from app.db.tenancy import TenantSchemas
             state=await TenantSchemaProvisioner(url,TenantSchemas('Isolated')).ensure(UUID(tenant))
-            assert state.status=='READY' and state.revision=='e2a6c0d4e818'
+            assert state.status=='READY' and state.revision=='b3d5f7a9c104'
     finally:await database.close()
 
 

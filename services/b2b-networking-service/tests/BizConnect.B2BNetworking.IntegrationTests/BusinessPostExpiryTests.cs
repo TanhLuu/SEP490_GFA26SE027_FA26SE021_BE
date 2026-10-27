@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Domain;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -26,20 +27,6 @@ public sealed class BusinessPostExpiryTests
     private static async Task<BusinessNeedView> Publish(HttpClient client, Guid company, Guid tenant, DateTimeOffset? end = null) {
         var post = await Read<BusinessNeedView>(await client.PostAsJsonAsync(Path(company), new {title="Mua hộp",description="Quy cách",needType="BUY",associationScopeTenantIds=new[]{tenant},expiresAt=end}), HttpStatusCode.Created);
         return await Read<BusinessNeedView>(await client.PostAsJsonAsync($"{Path(company)}/{post.BusinessNeedId}/activate",new {expectedVersion=post.Version}));
-    }
-    [Fact] public async Task LiveSaControlsDefaultWhileBusinessCanOnlyReadAndMfaIsRequired()
-    {
-        var clock=new Clock();await using var f=new FoundationFactory(clock,memberBenefits:new Benefits());await f.InitializeAsync();
-        var company=Guid.NewGuid();var tenant=Guid.NewGuid();await Seed(f,company,tenant);
-        using var sa=Client(f,company,"SUPER_ADMIN");using var owner=Client(f,company);using var aa=Client(f,company,"ASSOCIATION_ADMIN");
-        const string config="/api/admin/business-post-policy";
-        Assert.Equal(HttpStatusCode.Forbidden,(await owner.PutAsJsonAsync(config,new {defaultLifetimeDays=7,expectedVersion=0})).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,(await aa.GetAsync(config)).StatusCode);
-        await Read<object>(await sa.PutAsJsonAsync(config,new {defaultLifetimeDays=7,expectedVersion=0}));
-        Assert.Equal(HttpStatusCode.Conflict,(await sa.PutAsJsonAsync(config,new {defaultLifetimeDays=9,expectedVersion=0})).StatusCode);
-        var post=await Publish(owner,company,tenant);Assert.Equal(clock.UtcNow.AddDays(7),post.ExpiresAt);
-        Assert.Equal(7,(await Read<Policy>(await owner.GetAsync("/api/b2b/post-display-policy"))).DefaultLifetimeDays);
-        f.Iam.MfaVerified=false;Assert.Equal(HttpStatusCode.Forbidden,(await sa.GetAsync(config)).StatusCode);
     }
     [Fact] public async Task EditingKeepsDeadlineWhenOmittedAndExplicitChangeUsesConcurrencyAndOwnership()
     {
@@ -77,8 +64,8 @@ public sealed class BusinessPostExpiryTests
         }
         using(var scope=f.Services.CreateScope()) await scope.ServiceProvider.GetRequiredService<B2BLifecycleMaintenance>().RunAsync(default);
         await f.InspectAsync(async db=> {
-            Assert.Equal("CLOSED",(await db.BusinessNeeds.SingleAsync(x=>x.BusinessNeedId==post.BusinessNeedId)).Status);
-            Assert.Equal("CLOSED",(await db.BusinessNeeds.SingleAsync(x=>x.BusinessNeedId==paused.BusinessNeedId)).Status);
+            Assert.Equal(BusinessNeedStatus.CLOSED,(await db.BusinessNeeds.SingleAsync(x=>x.BusinessNeedId==post.BusinessNeedId)).Status);
+            Assert.Equal(BusinessNeedStatus.CLOSED,(await db.BusinessNeeds.SingleAsync(x=>x.BusinessNeedId==paused.BusinessNeedId)).Status);
             Assert.Equal(1,await db.Outbox.CountAsync(x=>x.AggregateId==post.BusinessNeedId && x.EventType=="BizConnect.B2BNetworking.BusinessNeedClosed.v1"));
             Assert.Equal(1,await db.Outbox.CountAsync(x=>x.EventType==MemberBenefitReleaseQueue.EventType));
         });
@@ -89,5 +76,4 @@ public sealed class BusinessPostExpiryTests
         public Task ReleaseAsync(BizConnect.B2BNetworking.Application.MembershipBenefits.MemberBenefitRequest request,CancellationToken ct) => Task.CompletedTask;
         public Task RegisterExistingAsync(Guid tenant,Guid company,string code,IReadOnlyList<string> references,CancellationToken ct) => Task.CompletedTask;
     }
-    private sealed record Policy(int DefaultLifetimeDays);
 }

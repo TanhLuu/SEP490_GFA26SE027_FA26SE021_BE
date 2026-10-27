@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Insights;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.Domain.Surveys;
@@ -14,7 +15,7 @@ public sealed class EngagementOpportunitiesTests
     private static readonly Guid Package=Guid.NewGuid();
     private static EngagementMembershipPeriod Period(int start,int end,Guid? package=null)=>new(Now.AddDays(start),Now.AddDays(end),package??Package);
     private static Event Event(int start,int end)=>BizConnect.CommunityEvent.Domain.Events.Event.Create(Guid.NewGuid(),Guid.NewGuid(),new("Event",Now.AddDays(start),Now.AddDays(end)),Now.AddDays(-30));
-    private static Survey Survey(int start,int end,Guid package)=>BizConnect.CommunityEvent.Domain.Surveys.Survey.Create(Guid.NewGuid(),Guid.NewGuid(),"Survey",null,false,Now.AddDays(start),Now.AddDays(end),[new("MEMBERSHIP_PACKAGE",package)],[],Now.AddDays(-30));
+    private static Survey Survey(int start,int end,Guid package)=>BizConnect.CommunityEvent.Domain.Surveys.Survey.Create(Guid.NewGuid(),Guid.NewGuid(),"Survey",null,false,Now.AddDays(start),Now.AddDays(end),[new(SurveyAudienceType.MEMBERSHIP_PACKAGE,package)],[],Now.AddDays(-30));
 
     [Fact]
     public void New_member_is_not_penalized_for_events_before_joining_or_in_unpaid_gaps()
@@ -39,7 +40,7 @@ public sealed class EngagementOpportunitiesTests
     [Fact]
     public void Voting_closed_before_joining_is_not_an_available_opportunity()
     {
-        var session=VotingSession.Create(Guid.NewGuid(),Guid.NewGuid(),new("Vote",null,Now.AddDays(-10),Now.AddDays(1),"INTERNAL_ONLY","NONE",null,[new("A"),new("B")]),Now.AddDays(-11));
+        var session=VotingSession.Create(Guid.NewGuid(),Guid.NewGuid(),new("Vote",null,Now.AddDays(-10),Now.AddDays(1),VotingResultVisibility.INTERNAL_ONLY,"NONE",null,[new("A"),new("B")]),Now.AddDays(-11));
         session.Open([Guid.NewGuid()],Now.AddDays(-10));session.Close(Now.AddDays(-5));
         Assert.False(EngagementOpportunities.Votes([Period(-2,0)]).Compile()(session));
         Assert.True(EngagementOpportunities.Votes([Period(-9,-6)]).Compile()(session));

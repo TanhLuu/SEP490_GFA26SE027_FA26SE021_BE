@@ -9,7 +9,7 @@ public sealed class EngagementMembershipFactsTests
 {
     private static readonly DateTimeOffset Now = new(2026,10,15,0,0,0,TimeSpan.Zero);
     private static MembershipPackageSubscription Term(int starts,int ends,string status="PAID") =>
-        new(){Status=status,StartsAt=Now.AddDays(starts),EndsAt=Now.AddDays(ends)};
+        new(){Status=Enum.Parse<PackageSubscriptionStatus>(status),StartsAt=Now.AddDays(starts),EndsAt=Now.AddDays(ends)};
 
     [Fact]
     public void Expired_paid_members_are_still_candidates_but_departed_and_pending_members_are_not()

@@ -14,6 +14,6 @@ public sealed class GetAvailableSurveysQueryHandler(
         var tenantId = message.TenantId;
         var page = message.Page;
         var reader = await participantAccess.ResolveAsync(tenantId, ct);
-        return await repository.ListAsync(tenantId, page, message.View == "submitted" ? null : "OPEN", reader, clock.GetUtcNow(), ct, message.View);
+        return await repository.ListAsync(tenantId, page, message.View == "submitted" ? null : nameof(BizConnect.CommunityEvent.Domain.SurveyStatus.OPEN), reader, clock.GetUtcNow(), ct, message.View);
     }
 }

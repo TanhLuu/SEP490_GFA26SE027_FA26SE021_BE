@@ -17,7 +17,7 @@ public sealed class TenantChangeRequestConfiguration : IEntityTypeConfiguration<
         b.HasKey(x => x.RequestId);
         b.Property(x => x.RequestId).HasColumnName("request_id").ValueGeneratedNever();
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
-        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).IsRequired();
+        b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30).IsRequired();
         b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(2000).IsRequired();
         b.Property(x => x.ProposedLegalName).HasColumnName("proposed_legal_name").HasMaxLength(255);
         b.Property(x => x.ProposedDisplayName).HasColumnName("proposed_display_name").HasMaxLength(255);
@@ -48,14 +48,16 @@ public sealed class TenantChangeAttachmentConfiguration : IEntityTypeConfigurati
     public void Configure(EntityTypeBuilder<TenantChangeAttachment> b)
     {
         b.ToTable("tenant_change_attachments", t => t.HasCheckConstraint("ck_tenant_change_attachment_size",
-            "octet_length(content) BETWEEN 12 AND 5242880"));
+            "size BETWEEN 12 AND 5242880 AND length(object_key) BETWEEN 1 AND 150 AND length(checksum_sha256) = 64 AND checksum_sha256 = lower(checksum_sha256)"));
         b.HasKey(x => x.AttachmentId);
         b.Property(x => x.AttachmentId).HasColumnName("attachment_id").ValueGeneratedNever();
         b.Property(x => x.RequestId).HasColumnName("request_id");
         b.Property(x => x.UploadedByAccountId).HasColumnName("uploaded_by_account_id");
         b.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(200).IsRequired();
         b.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(50).IsRequired();
-        b.Property(x => x.Content).HasColumnName("content").IsRequired();
+        b.Property(x => x.ObjectKey).HasColumnName("object_key").HasMaxLength(150).IsRequired();
+        b.Property(x => x.ChecksumSha256).HasColumnName("checksum_sha256").HasMaxLength(64).IsRequired();
+        b.Property(x => x.Size).HasColumnName("size");
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         b.HasOne<TenantChangeRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.RequestId, x.CreatedAt });
@@ -76,7 +78,7 @@ public sealed class TenantProfileChangeConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Field).HasColumnName("field").HasMaxLength(40).IsRequired();
         b.Property(x => x.OldValue).HasColumnName("old_value").IsPersonalData(ValuePurpose);
         b.Property(x => x.NewValue).HasColumnName("new_value").IsPersonalData(ValuePurpose);
-        b.Property(x => x.Source).HasColumnName("source").HasMaxLength(20).IsRequired();
+        b.Property(x => x.Source).HasColumnName("source").HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.RequestId).HasColumnName("request_id");
         b.Property(x => x.ChangedByAccountId).HasColumnName("changed_by_account_id");
         b.Property(x => x.ChangedAt).HasColumnName("changed_at").HasColumnType("timestamp with time zone");

@@ -1,10 +1,11 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Voting;
 
 namespace BizConnect.CommunityEvent.Application.Voting;
 
 public sealed record VotingWriteRequest(string Title, DateTimeOffset OpensAt, DateTimeOffset ClosesAt,
-    string ResultVisibility = "INTERNAL_ONLY", string DecisionRule = "NONE", decimal? ThresholdPercent = null,
+    VotingResultVisibility ResultVisibility = VotingResultVisibility.INTERNAL_ONLY, string DecisionRule = "NONE", decimal? ThresholdPercent = null,
     string? Description = null, IReadOnlyList<VotingOptionInput>? Options = null, decimal? MinimumTurnoutPercent = 50m)
 {
     public VotingConfiguration Configuration() => new(Title, Description, OpensAt, ClosesAt, ResultVisibility,
@@ -15,11 +16,11 @@ public sealed record VotingEligibilityRequest;
 public sealed record CastVoteRequest(Guid VotingOptionId);
 public sealed record VoteReceipt(bool Accepted, DateTimeOffset VotedAt);
 public sealed record VotingOptionDto(Guid VotingOptionId, string OptionText, int SortOrder);
-public sealed record VotingSummary(Guid VotingSessionId, string Title, string Status, DateTimeOffset OpensAt, DateTimeOffset ClosesAt, bool HasVoted = false);
-public sealed record VotingParticipationDto(Guid VotingSessionId, string Title, string Status, bool Eligible, bool HasVoted,
+public sealed record VotingSummary(Guid VotingSessionId, string Title, VotingSessionStatus Status, DateTimeOffset OpensAt, DateTimeOffset ClosesAt, bool HasVoted = false);
+public sealed record VotingParticipationDto(Guid VotingSessionId, string Title, VotingSessionStatus Status, bool Eligible, bool HasVoted,
     DateTimeOffset OpensAt, DateTimeOffset ClosesAt, IReadOnlyList<VotingOptionDto> Options, string? Description = null, string? DecisionRule = null, decimal? ThresholdPercent = null, decimal? MinimumTurnoutPercent = null);
-public sealed record VotingDto(Guid VotingSessionId, Guid TenantId, string Title, string? Description, string Status,
-    DateTimeOffset OpensAt, DateTimeOffset ClosesAt, string ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
+public sealed record VotingDto(Guid VotingSessionId, Guid TenantId, string Title, string? Description, VotingSessionStatus Status,
+    DateTimeOffset OpensAt, DateTimeOffset ClosesAt, VotingResultVisibility ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
     DateTimeOffset? EligibilitySnapshottedAt, DateTimeOffset? ClosedAt, DateTimeOffset? PublishedAt,
     Guid CreatedByAccountId, DateTimeOffset CreatedAt, IReadOnlyList<VotingOptionDto> Options, decimal? MinimumTurnoutPercent = null)
 {
@@ -57,7 +58,7 @@ public static class VotingResultCalculator
             })).Select(o => o.VotingOptionId).ToArray();
             decision = new(session.DecisionRule, qualifying, session.DecisionRule == "HIGHEST_VOTES" && qualifying.Length > 1);
         }
-        return new(session.VotingSessionId, eligible, total, eligible == 0 ? 0 : 100m * total / eligible, options, decision, session.MinimumTurnoutPercent, required, quorum, session.Status == "CLOSED" && quorum && total > 0);
+        return new(session.VotingSessionId, eligible, total, eligible == 0 ? 0 : 100m * total / eligible, options, decision, session.MinimumTurnoutPercent, required, quorum, session.Status == VotingSessionStatus.CLOSED && quorum && total > 0);
     }
 }
 

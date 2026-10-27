@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -45,7 +46,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 ? new { tenant_id = tenant, external_actor_id = actor.ToString("D"), conversation_id = conversation,
                     user_message = input!.Message, retrieval_query = input.Message[..Math.Min(input.Message.Length, 2048)],
                     source_types = sourceTypes, top_k = topK, no_evidence_message = policy.NoEvidenceMessage,
-                    association_document_ids = documents.Where(x => x.Status == "ACTIVE").Select(x => x.DocumentId.ToString("D")).ToArray(),
+                    association_document_ids = documents.Where(x => x.Status == KnowledgeDocumentStatus.ACTIVE).Select(x => x.DocumentId.ToString("D")).ToArray(),
                     owner_tool = account }
                 : new { tenant_id = tenant, external_actor_id = actor.ToString("D") };
             using var request = CompanyAiTransport.Request(config, environment, clock, tenant, path, JsonContent.Create(body, options: Json));
@@ -82,7 +83,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 {
                     if (citation.ExternalSourceId != tenant.ToString("D") || !Guid.TryParse(citation.ExternalDocumentId, out var documentId))
                         throw InvalidAnswer("EVIDENCE_SCOPE");
-                    var owned = documents.SingleOrDefault(x => x.DocumentId == documentId && x.Status == "ACTIVE")
+                    var owned = documents.SingleOrDefault(x => x.DocumentId == documentId && x.Status == KnowledgeDocumentStatus.ACTIVE)
                         ?? throw InvalidAnswer("DOCUMENT_NOT_ACTIVE_OR_OWNED");
                     // Replay retains the title actually retrieved, even after a later replacement.
                     mapped.Add(citation with { Title = citation.Title ?? owned.Title });

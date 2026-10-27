@@ -48,6 +48,7 @@ internal static class AdministrationTestSupport
             builder.UseEnvironment("Development"); builder.UseSetting("ConnectionStrings:DefaultConnection", fixture.ConnectionString);
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string,string?>
             { ["ConnectionStrings:DefaultConnection"]=fixture.ConnectionString, ["ReferenceSeed:Enabled"]="true",
+              ["IamIdentity:BaseUrl"]="http://iam.example.test/",
               ["CredentialEncryption:CurrentKeyVersion"]=configuredKey ? "test" : null, ["CredentialEncryption:Keys:test"]=configuredKey ? testKey : null }));
             builder.ConfigureServices(services =>
             {
@@ -55,9 +56,17 @@ internal static class AdministrationTestSupport
                 services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(fixture.ConnectionString,
                     postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory",fixture.Schema)));
                 if (verifiedIdentity) { services.RemoveAll<ITrustedNotificationIdentity>(); services.AddSingleton<ITrustedNotificationIdentity, VerifiedTestIdentity>(); }
+                else services.AddHttpClient<ITrustedNotificationIdentity, IamNotificationIdentity>()
+                    .ConfigurePrimaryHttpMessageHandler(() => new RejectingIam());
                 services.RemoveAll<IEmailTransport>(); services.AddSingleton<IEmailTransport>(transport ?? new ControlledTransport());
             });
         });
+    }
+    // Exercise the real IAM boundary without depending on an application IAM process.
+    private sealed class RejectingIam : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized));
     }
     public sealed class ControlledTransport : IEmailTransport
     {

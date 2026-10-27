@@ -9,7 +9,7 @@ public sealed class InputHardeningTests
         var now = DateTimeOffset.UtcNow;
         var post = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(),
             new("Buy paper", "Required paper supply", "BUY", new(RequiredUntil: now.AddDays(-1))), [Guid.NewGuid()], now);
-        var error = Assert.Throws<BusinessNeedRuleViolation>(() => post.Activate(post.Version, now, 30));
-        Assert.Equal("NEED_DELIVERY_WINDOW_ELAPSED", error.Message); Assert.Equal("DRAFT", post.Status);
+        var error = Assert.Throws<BusinessNeedRuleViolation>(() => post.Activate(post.Version, now));
+        Assert.Equal("NEED_DELIVERY_WINDOW_ELAPSED", error.Message); Assert.Equal(BusinessNeedStatus.DRAFT, post.Status);
     }
 }

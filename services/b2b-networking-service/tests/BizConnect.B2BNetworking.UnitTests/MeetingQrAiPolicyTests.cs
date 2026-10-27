@@ -61,8 +61,8 @@ internal sealed class MeetingPolicies
         // Responses: Only Own Account Pending Transition And No Invented History Enum
         {
             var account = Guid.NewGuid(); var p = MeetingParticipant.Invite(Guid.NewGuid(), Guid.NewGuid(), account);
-            Assert.Throws<MeetingRuleViolation>(() => p.Respond(Guid.NewGuid(), true, Now)); Assert.Equal("PENDING", p.ResponseStatus);
-            p.Respond(account, false, Now); Assert.Equal("DECLINED", p.ResponseStatus); Assert.Equal(Now, p.RespondedAt);
+            Assert.Throws<MeetingRuleViolation>(() => p.Respond(Guid.NewGuid(), true, Now)); Assert.Equal(MeetingResponseStatus.PENDING, p.ResponseStatus);
+            p.Respond(account, false, Now); Assert.Equal(MeetingResponseStatus.DECLINED, p.ResponseStatus); Assert.Equal(Now, p.RespondedAt);
             Assert.Throws<MeetingRuleViolation>(() => p.Respond(account, true, Now));
             foreach (var type in new[] { "NO_SHOW" })
                 Assert.Throws<MeetingRuleViolation>(() => MeetingHistory.Record(p.MeetingId, type, null, account, Now));
@@ -89,8 +89,8 @@ internal sealed class MeetingPolicies
             sameSide.Respond(sameSide.AccountId, false, Now); MeetingParticipant[] participants = [a, sameSide, b];
             Assert.True(meeting.ConfirmIfReady(participants, pair));
             meeting.Reschedule(meeting.CreatedByAccountId, 1, Now.AddHours(3), Now.AddHours(4), Now, participants);
-            Assert.Equal(2, meeting.Version); Assert.Equal("PROPOSED", meeting.Status); Assert.Equal("ACCEPTED", a.ResponseStatus);
-            Assert.All(new[] { sameSide, b }, p => { Assert.Equal("PENDING", p.ResponseStatus); Assert.Null(p.RespondedAt); });
+            Assert.Equal(2, meeting.Version); Assert.Equal(MeetingStatus.PROPOSED, meeting.Status); Assert.Equal(MeetingResponseStatus.ACCEPTED, a.ResponseStatus);
+            Assert.All(new[] { sameSide, b }, p => { Assert.Equal(MeetingResponseStatus.PENDING, p.ResponseStatus); Assert.Null(p.RespondedAt); });
             Assert.False(meeting.ConfirmIfReady(participants, pair)); b.Respond(b.AccountId, true, Now);
             Assert.True(meeting.ConfirmIfReady(participants, pair)); Assert.Equal(3, meeting.Version);
         }
@@ -102,9 +102,9 @@ internal sealed class MeetingPolicies
                 MeetingParticipant.Invite(meeting.MeetingId, pair.CompanyBId, Guid.NewGuid(), Now)];
             meeting.ConfirmIfReady(participants, pair);
             Assert.Throws<MeetingRuleViolation>(() => meeting.Complete(1, Now)); meeting.Complete(1, Now.AddHours(1));
-            Assert.Equal("COMPLETED", meeting.Status); Assert.Throws<MeetingRuleViolation>(() => meeting.Cancel(2));
+            Assert.Equal(MeetingStatus.COMPLETED, meeting.Status); Assert.Throws<MeetingRuleViolation>(() => meeting.Cancel(2));
             Assert.Throws<MeetingRuleViolation>(() => meeting.Reschedule(meeting.CreatedByAccountId, 2, Now.AddHours(3), Now.AddHours(4), Now, participants));
-            var cancelled = New(); cancelled.Cancel(0); Assert.Equal("CANCELLED", cancelled.Status);
+            var cancelled = New(); cancelled.Cancel(0); Assert.Equal(MeetingStatus.CANCELLED, cancelled.Status);
             Assert.Throws<MeetingRuleViolation>(() => cancelled.RequireActive());
         }
         // Stale Version: Does Not Overwrite Schedule Or Status
@@ -113,7 +113,7 @@ internal sealed class MeetingPolicies
             meeting.Reschedule(meeting.CreatedByAccountId, 0, Now.AddHours(3), Now.AddHours(4), Now, participants);
             Assert.Throws<MeetingRuleViolation>(() => meeting.Reschedule(meeting.CreatedByAccountId, 0, Now.AddHours(5), Now.AddHours(6), Now, participants));
             Assert.Throws<MeetingRuleViolation>(() => meeting.Cancel(0)); Assert.Equal(Now.AddHours(3), meeting.StartsAt);
-            Assert.Equal("PROPOSED", meeting.Status); Assert.Equal(1, meeting.Version);
+            Assert.Equal(MeetingStatus.PROPOSED, meeting.Status); Assert.Equal(1, meeting.Version);
         }
     }
 
@@ -141,7 +141,7 @@ internal sealed class BusinessCardPolicies
         Assert.Throws<NetworkingRuleViolation>(()=>CompanyPair.Create(company,company));
         NetworkingPolicy.Context(Guid.NewGuid(),"DIRECT",null);
         Assert.Throws<NetworkingRuleViolation>(()=>NetworkingPolicy.Context(Guid.NewGuid(),"QR",Guid.NewGuid()));
-        Assert.Equal("PENDING",Connection.Request(company,target,DateTimeOffset.UtcNow).Status);
+        Assert.Equal(ConnectionStatus.PENDING,Connection.Request(company,target,DateTimeOffset.UtcNow).Status);
         return Task.CompletedTask;
     }
 }
@@ -151,7 +151,7 @@ internal sealed class MatchingPolicies
     internal static async Task AssertMaintenanceAsync()
     {
         var owner = Guid.NewGuid(); var tenant = Guid.NewGuid();
-        var need = Need(owner, tenant); need.Activate(0, Now, 30);
+        var need = Need(owner, tenant); need.Activate(0, Now);
         var seller = Candidate(Guid.NewGuid()) with { Posts = [new(Guid.NewGuid(), "SELL", "Equipment", "Supply")] };
         var buyer = Candidate(Guid.NewGuid()) with { Posts = [new(Guid.NewGuid(), "BUY", "Equipment", "Demand")] };
         var repository = new Repository { Need = need, Candidates = [Candidate(owner), seller, buyer] };
@@ -171,7 +171,7 @@ internal sealed class MatchingPolicies
         {
             var company = Guid.NewGuid(); var tenant = Guid.NewGuid();
             {
-                var need = Need(company, tenant); need.Activate(0, Now, 30);
+                var need = Need(company, tenant); need.Activate(0, Now);
                 MatchingPolicy.Need(need, tenant, true, Now);
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, Guid.NewGuid(), true, Now));
                 Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, tenant, false, Now));
@@ -205,7 +205,7 @@ internal sealed class MatchingPolicies
         }
         // Recommendation Workflow: Single Attempt, Only A Validated Result Is Stored, Cancellation Preserved
         {
-            var company = Guid.NewGuid(); var tenant = Guid.NewGuid(); var need = Need(company, tenant); need.Activate(0, Now, 30);
+            var company = Guid.NewGuid(); var tenant = Guid.NewGuid(); var need = Need(company, tenant); need.Activate(0, Now);
             var repo = new Repository { Need = need }; var client = new Client(); var store = new Store();
             var workflow = new MatchingWorkflow(new(repo, new Actor(company), new(), new Clock()), client, new(),
                 store, new Clock(), Microsoft.Extensions.Logging.Abstractions.NullLogger<MatchingWorkflow>.Instance);
@@ -218,7 +218,7 @@ internal sealed class MatchingPolicies
             Assert.Equal(503, error.Status); Assert.Equal(2, client.Calls); Assert.DoesNotContain("secret", error.Code); Assert.Single(store.Saved);
             using var cancelled = new CancellationTokenSource(); cancelled.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workflow.NeedAsync(new(company, need.BusinessNeedId, tenant), cancelled.Token));
-            Assert.Equal(2, client.Calls); Assert.Equal("ACTIVE", need.Status);
+            Assert.Equal(2, client.Calls); Assert.Equal(BusinessNeedStatus.ACTIVE, need.Status);
         }
     }
 

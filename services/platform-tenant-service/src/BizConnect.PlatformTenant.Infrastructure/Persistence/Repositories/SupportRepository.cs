@@ -1,3 +1,4 @@
+using BizConnect.Storage;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Support;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class SupportRepository(PlatformTenantDbContext db) : ISupportRepository
+public sealed class SupportRepository(PlatformTenantDbContext db, IPrivateFileStorage storage) : ISupportRepository
 {
     public async Task<SupportRequestResponse> CreateAsync(Guid tenantId, Guid requesterId, CreateSupportRequest request, DateTimeOffset now, CancellationToken ct)
     {
@@ -17,7 +18,7 @@ public sealed class SupportRepository(PlatformTenantDbContext db) : ISupportRepo
         if (request.RecipientTenantId is not null) throw new ApplicationValidationException("Association requests are sent to BizConnect.");
         var entity = SupportRequest.Create(tenantId, requesterId, request.Subject, request.Description, now);
         db.SupportRequests.Add(entity);
-        AddInitialMessage(entity, requesterId, "AA", "Hiệp hội đã gửi yêu cầu hỗ trợ.", request.Files, now);
+        await AddInitialMessageAsync(entity, requesterId, "AA", "Hiệp hội đã gửi yêu cầu hỗ trợ.", request.Files, now, ct);
         await db.SaveChangesAsync(ct);
         return Map(entity);
     }
@@ -25,20 +26,24 @@ public sealed class SupportRepository(PlatformTenantDbContext db) : ISupportRepo
     {
         var entity = SupportRequest.CreateForCompany(companyId, requesterId, request.Subject, request.Description, now, request.RecipientTenantId);
         db.SupportRequests.Add(entity);
-        AddInitialMessage(entity, requesterId, "BUSINESS", "Doanh nghiệp đã gửi yêu cầu hỗ trợ.", request.Files, now);
+        await AddInitialMessageAsync(entity, requesterId, "BUSINESS", "Doanh nghiệp đã gửi yêu cầu hỗ trợ.", request.Files, now, ct);
         await db.SaveChangesAsync(ct);
         return await WithRecipientAsync(entity, ct);
     }
-    private void AddInitialMessage(SupportRequest entity, Guid actor, string role, string body,
-        IReadOnlyList<SupportAttachmentFile> files, DateTimeOffset now)
+    private async Task AddInitialMessageAsync(SupportRequest entity, Guid actor, string role, string body,
+        IReadOnlyList<SupportAttachmentFile> files, DateTimeOffset now, CancellationToken ct)
     {
         var validated = SupportFiles.NormalizeMany(files);
         var message = SupportConversationRepository.AddActivity(db, entity, actor, role, "CREATED", body, now);
         foreach (var file in validated)
+        {
+            var id=Guid.NewGuid();var stored=await storage.PutAsync("support",entity.SupportRequestId,id,file.Content,ct);
             db.SupportAttachments.Add(new SupportAttachment {
-                AttachmentId = Guid.NewGuid(), SupportRequestId = entity.SupportRequestId, MessageId = message.MessageId,
-                UploadedByAccountId = actor, FileName = file.FileName, ContentType = file.ContentType, Content = file.Content, CreatedAt = now
+                AttachmentId=id, SupportRequestId=entity.SupportRequestId, MessageId=message.MessageId,
+                UploadedByAccountId=actor, FileName=file.FileName, ContentType=file.ContentType,
+                ObjectKey=stored.ObjectKey, ChecksumSha256=stored.ChecksumSha256, Size=stored.Size, CreatedAt=now
             });
+        }
     }
 
     private async Task<SupportRequestResponse> WithRecipientAsync(SupportRequest entity, CancellationToken ct) => Map(entity) with {

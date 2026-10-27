@@ -56,7 +56,7 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 await call('PUT','/match-candidates',{**candidate,'source_version':'v2','profile_text':'solar solar solar updated profile','posts':[post]})
                 await call('PUT','/match-candidates',{**candidate,'tenant_id':str(other),'external_candidate_id':'other-company','profile_text':'solar solar solar solar tenant B profile',
                     'posts':[{**post,'external_post_id':str(uuid4()),'content':'solar solar solar solar tenant B profile'}]})
-                query={'tenant_id':str(tenant),'subject_type':'NEED','external_subject_id':'need-symbol','subject_version':'v1','query_text':'solar','subject_direction':'BUY'}
+                query={'owner_company_id':str(uuid4()),'tenant_id':str(tenant),'subject_type':'NEED','external_subject_id':'need-symbol','subject_version':'v1','query_text':'solar','subject_direction':'BUY'}
                 recommendation=await call('POST','/recommendations',query,'recommend')
                 selected=recommendation['recommendations'][0]
                 assert recommendation['candidate_count']==1 and selected['external_candidate_id']=='company-symbol' and selected['source_version']=='v2'
@@ -83,7 +83,7 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 replay=await call('POST','/assistant/answer',assistant,'assistant')
                 assert replay['duplicate'] and replay['content'] is None and len(provider.calls)==2
                 assert 'tenant B exclusive marker' not in json.dumps(provider.calls[-1]['payload'])
-                assert token not in json.dumps(provider.calls) and provider.calls[-1]['authorization']=='Bearer '+provider_secret
+                assert token not in json.dumps(provider.calls) and provider.calls[-1]['authorization'] is None
                 provider.output='{"engagement_level":"UNKNOWN","rationale":"Dữ liệu được cung cấp chưa đủ để đánh giá."}'
                 engagement={'tenant_id':str(tenant),'subject_type':'SYMBOLIC','external_subject_id':'symbol','subject_version':'v1','interaction_summary':'Limited interaction','retrieval_query':'solar'}
                 analysis=await call('POST','/engagement/analyze',engagement,'analysis')
@@ -91,7 +91,10 @@ async def test_authenticated_projection_and_ai_capability_integration_workflow(t
                 assert (await call('POST','/engagement/analyze',engagement,'analysis'))['duplicate'] and len(provider.calls)==3
                 async with database.sessions() as session:
                     rows=(await session.scalars(select(AiExecution))).all()
-                    assert len(rows)==3 and all(row.correlation_id=='integration-test' for row in rows)
+                    provider_rows=[row for row in rows if row.capability!='matching.request']
+                    assert len(provider_rows)==3 and all(row.correlation_id=='integration-test' for row in provider_rows)
+                    attempts=[row for row in rows if row.capability=='matching.request']
+                    assert len(attempts)==3 and all(row.status=='SUCCEEDED' for row in attempts)
                 for path,body,override in (('/match-candidates',candidate,{'candidate_type':'OTHER'}),
                     ('/recommendations',query,{'rank':1}),('/assistant/answer',assistant,{'system_prompt':'override'}),
                     ('/engagement/analyze',engagement,{'prompt_key':'override'})):

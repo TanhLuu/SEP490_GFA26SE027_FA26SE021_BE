@@ -113,7 +113,7 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
         // Use a read DTO here so external verification cannot leave a stale tracked meeting.
         var detail = await repository.DetailAsync(r.CompanyId, r.MeetingId, ct) ?? throw new RequestFailure(404, "MEETING_NOT_FOUND");
         if (detail.Meeting.CreatedByAccountId != account) throw new RequestFailure(403, "MEETING_CREATOR_REQUIRED");
-        RequireAddable(detail.Meeting.Status, detail.Meeting.StartsAt);
+        RequireAddable(Enum.Parse<MeetingStatus>(detail.Meeting.Status), detail.Meeting.StartsAt);
         var connection = await RequireConnectionAsync(r.CompanyId, detail.Meeting.ConnectionId, false, ct);
         await VerifyAsync(new(r.ParticipantCompanyId, r.AccountId), connection, ct);
         return await uow.ExecuteAsync(async token =>
@@ -130,9 +130,9 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
             return MeetingView.From(meeting);
         }, ct);
     });
-    private void RequireAddable(string status, DateTimeOffset start)
+    private void RequireAddable(MeetingStatus status, DateTimeOffset start)
     {
-        if (status != "PROPOSED" || start <= clock.UtcNow) throw new RequestFailure(409, "MEETING_PARTICIPANT_ADD_NOT_ALLOWED");
+        if (status != MeetingStatus.PROPOSED || start <= clock.UtcNow) throw new RequestFailure(409, "MEETING_PARTICIPANT_ADD_NOT_ALLOWED");
     }
     private async Task VerifyAsync(ParticipantIdentity identity, Connection connection, CancellationToken ct)
     {
@@ -167,7 +167,7 @@ public sealed class MeetingMutations(IMeetingRepository repository, IMeetingUnit
             AggregateType = "Meeting",
             AggregateId = meeting.MeetingId,
             PayloadVersion = 1,
-            Payload = JsonSerializer.Serialize(new MeetingChangedV1(meeting.MeetingId, meeting.ConnectionId, meeting.Status,
+            Payload = JsonSerializer.Serialize(new MeetingChangedV1(meeting.MeetingId, meeting.ConnectionId, meeting.Status.ToString(),
                 meeting.Version, meeting.StartsAt, meeting.EndsAt)),
             OccurredAt = now
         }, ct);

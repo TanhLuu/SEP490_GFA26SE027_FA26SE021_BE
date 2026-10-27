@@ -16,7 +16,7 @@ public sealed class ArticleMediaConfiguration : IEntityTypeConfiguration<Article
         builder.Property(x => x.ArticleMediaId).ValueGeneratedNever();
         builder.Property(x => x.ArticleMediaId).HasColumnName("article_media_id").HasColumnType("uuid");
         builder.Property(x => x.ArticleId).HasColumnName("article_id").HasColumnType("uuid");
-        builder.Property(x => x.MediaType).HasColumnName("media_type").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.MediaType).HasConversion<string>().HasColumnName("media_type").HasMaxLength(20).IsRequired();
         builder.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(255);
         builder.Property(x => x.ObjectKey).HasColumnName("object_key").HasMaxLength(500);
         builder.Property(x => x.ExternalUrl).HasColumnName("external_url").HasMaxLength(1000);

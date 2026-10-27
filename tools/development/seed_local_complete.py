@@ -320,7 +320,6 @@ async def networking(p,x,old,now):
         if any(c['column_name']=='ScoreKind' for c in p.schema['b2b_networking_db']['NeedRecommendationItem']['columns']):values['ScoreKind']='LEXICAL_FTS'
         a('b2b_networking_db','NeedRecommendationItem',**values)
         a('b2b_networking_db','NeedRecommendationFeedback',BusinessNeedId=need,RecommendedCompanyId=recommended,FirstRecommendedAt=now,SeenAt=now)
-    a('b2b_networking_db','SavedPost',SavedPostId=uid('saved-post'),AccountId=owners[0],CompanyId=co[0],BusinessNeedId=x['needs'][1],SavedAt=now)
     connection=uid('connection');conversation=uid('conversation');first,second=sorted(co[:2],key=lambda c:c.int)
     a('b2b_networking_db','Connection',ConnectionId=connection,CompanyAId=first,CompanyBId=second,RequestedByCompanyId=co[0],Status='CONNECTED',RequestedAt=old+timedelta(days=10),ConnectedAt=old+timedelta(days=11),Version=1)
     a('b2b_networking_db','ConnectionContext',ConnectionContextId=uid('connection-context'),ConnectionId=connection,TenantId=t,SourceType='DIRECT',CreatedAt=old+timedelta(days=10))

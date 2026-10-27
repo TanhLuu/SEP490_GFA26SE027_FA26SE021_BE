@@ -22,25 +22,21 @@ public static class NotificationRules
         }
         switch (entity)
         {
-            case NotificationTopic e: Code(e.Code, 120); Text(e.Name, 150); break;
-            case NotificationTemplate e: Code(e.Code, 120); Text(e.Name, 150); break;
+            case NotificationTemplate e: Code(e.Code, 120); Code(e.TopicCode, 120); Text(e.Name, 150); break;
             case NotificationTemplateVersion e:
                 if (e.VersionNo < 1) Invalid(nameof(e.VersionNo));
                 if (e.IsActive && e.ActivatedAt is null || e.ActivatedAt < e.CreatedAt) Invalid(nameof(e.ActivatedAt));
                 Text(e.BodyTemplate); Optional(e.SubjectTemplate); break;
             case NotificationRecord e:
-                Text(e.SourceService, 100); Optional(e.TemplateCode, 120); Optional(e.Title, 300);
+                Code(e.TopicCode, 120); Text(e.SourceService, 100); Optional(e.TemplateCode, 120); Optional(e.Title, 300);
                 Optional(e.SourceObjectType, 80); Optional(e.Body); break;
             case NotificationRecipient e:
                 if (e.ReadAt < e.CreatedAt || e.InAppStatus == RecipientStatus.UNREAD && e.ReadAt is not null) Invalid(nameof(e.ReadAt));
                 break;
-            case NotificationPreference: break;
+            case NotificationPreference e: Code(e.TopicCode, 120); break;
             case DeviceToken e:
                 if (e.TokenHash.Length != 32 || e.TokenCiphertext.Length < 29 || e.LastSeenAt < e.CreatedAt) Invalid("DeviceToken");
                 break;
-            case NotificationProvider e:
-                Code(e.ProviderCode, 80); Text(e.Name, 150);
-                if (e.Channel == NotificationChannel.IN_APP) Invalid(nameof(e.Channel)); break;
             case EmailConfiguration e:
                 ValidateEmail(e); break;
             case FcmConfiguration e:
@@ -50,7 +46,6 @@ public static class NotificationRules
                 break;
             case DeliveryAttempt e:
                 if (e.AttemptNo < 1 || e.DeliveredAt < e.AttemptedAt) Invalid("DeliveryAttempt");
-                if ((e.Channel == NotificationChannel.IN_APP) != (e.NotificationProviderId is null)) Invalid(nameof(e.NotificationProviderId));
                 Optional(e.ErrorCode, 100); break;
             case OutboxMessage e:
                 Text(e.EventType, 150); Optional(e.AggregateType, 100); Optional(e.LastError);

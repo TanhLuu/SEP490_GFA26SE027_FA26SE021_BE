@@ -24,6 +24,7 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 
 internal sealed class ContentTestHost : WebApplicationFactory<Program>
 {
+    public BizConnect.Testing.TemporaryPrivateFiles PrivateFiles { get; } = new();
     public IamFixture Iam { get; } = new();
     public Action<IWebHostBuilder>? IntegrationConfigure { get; set; }
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
@@ -166,6 +167,7 @@ internal sealed class ContentTestHost : WebApplicationFactory<Program>
     {
         await base.DisposeAsync();
         await _connection.DisposeAsync();
+        PrivateFiles.Dispose();
         if (_votingFile is not null) File.Delete(_votingFile);
     }
 }
@@ -200,7 +202,7 @@ internal sealed class SqliteContentModelCustomizer(ModelCustomizerDependencies d
         base.Customize(modelBuilder, context);
         // PostgreSQL octet_length(bytea) and SQLite length(blob) both count bytes. Keep the same size guard.
         modelBuilder.Entity<ArticleFile>().ToTable("article_files", table =>
-            table.HasCheckConstraint("ck_article_file_size", "length(content) BETWEEN 4 AND 10485760"));
+            table.HasCheckConstraint("ck_article_file_size", "size BETWEEN 4 AND 10485760 AND length(object_key) BETWEEN 1 AND 150 AND length(checksum_sha256) = 64 AND checksum_sha256 = lower(checksum_sha256)"));
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())
                 if (property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?))

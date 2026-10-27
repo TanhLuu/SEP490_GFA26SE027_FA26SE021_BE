@@ -17,49 +17,52 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
     public void Add(Connection connection) => db.Connections.Add(connection);
     public async Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct)
     {
-        if (connection.Status != "CLOSED" || connection.ClosedAt is null) return false;
+        if (connection.Status != ConnectionStatus.CLOSED || connection.ClosedAt is null) return false;
         // Use the persisted private transition and IAM-confirmed actor. A prior unblock must
         // never waive the waiting period for a later normal close, decline or withdrawal.
         var currentClose = db.ConnectionHistories.AsNoTracking().Where(h =>
-            h.ConnectionId == connection.ConnectionId && h.ToStatus == "CLOSED" && h.OccurredAt >= connection.ClosedAt);
+            h.ConnectionId == connection.ConnectionId && h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt >= connection.ClosedAt);
         var closes = await currentClose.Take(2).ToArrayAsync(ct);
         if (closes.Length != 1) return false;
         var close = closes[0];
-        if (close.FromStatus == "BLOCKED") return close.ChangedByAccountId == account;
-        if (close.FromStatus != "CONNECTED") return false;
+        if (close.FromStatus == ConnectionStatus.BLOCKED) return close.ChangedByAccountId == account;
+        if (close.FromStatus != ConnectionStatus.CONNECTED) return false;
         // Compatibility only: the retired implementation restored CONNECTED on unblock.
         // Its immediate successor close can still permit the actual unblocker to invite,
         // provided no new chat/meeting activity occurred in that obsolete restored state.
         var previous = await db.ConnectionHistories.AsNoTracking()
             .Where(h => h.ConnectionId == connection.ConnectionId && h.OccurredAt < close.OccurredAt)
             .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).FirstOrDefaultAsync(ct);
-        if (previous is null || previous.FromStatus != "BLOCKED" || previous.ToStatus != "CONNECTED"
+        if (previous is null || previous.FromStatus != ConnectionStatus.BLOCKED || previous.ToStatus != ConnectionStatus.CONNECTED
             || previous.ChangedByAccountId != account) return false;
         return !await db.Messages.AnyAsync(m => m.SentAt >= previous.OccurredAt &&
                 db.Conversations.Any(c => c.ConnectionId == connection.ConnectionId && c.ConversationId == m.ConversationId), ct)
             && !await db.Meetings.AnyAsync(m => m.ConnectionId == connection.ConnectionId && m.CreatedAt >= previous.OccurredAt, ct);
     }
-    public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct) =>
-        db.ConnectionContexts.AnyAsync(x => x.ConnectionId == connection && x.TenantId == tenant &&
-            x.SourceType == source && x.SourceRefId == reference, ct);
+    public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct)
+    {
+        var type = DomainEnum.TryParse<ConnectionSourceType>(source, out var parsed) ? parsed : throw new ArgumentException("Unknown source.", nameof(source));
+        return db.ConnectionContexts.AnyAsync(x => x.ConnectionId == connection && x.TenantId == tenant &&
+            x.SourceType == type && x.SourceRefId == reference, ct);
+    }
     public void Add(ConnectionContext context) => db.ConnectionContexts.Add(context);
     public void Add(ConnectionHistory history) => db.ConnectionHistories.Add(history);
     private IQueryable<BusinessIntroduction> OwnIntroductions(Guid company) =>
         db.BusinessIntroductions.AsNoTracking().Where(x => x.FromCompanyId == company || x.ToCompanyId == company ||
-            x.IntroducerType == "BUSINESS" && x.IntroducerId == company);
+            x.IntroducerType == IntroducerType.BUSINESS && x.IntroducerId == company);
     private IQueryable<Connection> OwnConnections(Guid company) =>
         db.Connections.AsNoTracking().Where(x => x.CompanyAId == company || x.CompanyBId == company);
     private Expression<Func<BusinessIntroduction, IntroductionView>> IntroductionProjection =>
-        x => new(x.IntroductionId, x.IntroducerType, x.IntroducerId, x.FromCompanyId, x.ToCompanyId,
-            x.BusinessNeedId, x.Message, x.Status, x.CreatedAt,
+        x => new(x.IntroductionId, x.IntroducerType.ToString(), x.IntroducerId, x.FromCompanyId, x.ToCompanyId,
+            x.BusinessNeedId, x.Message, x.Status.ToString(), x.CreatedAt,
             db.Companies.Where(c => c.CompanyId == x.FromCompanyId).Select(c => c.DisplayName).FirstOrDefault(),
             db.Companies.Where(c => c.CompanyId == x.ToCompanyId).Select(c => c.DisplayName).FirstOrDefault());
     private Expression<Func<Connection, ConnectionView>> ConnectionProjection =>
-        x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status, x.RequestedAt, x.ConnectedAt,
-            x.Status == "CLOSED" && db.ConnectionHistories.Any(h => h.ConnectionId == x.ConnectionId &&
-                h.FromStatus == "BLOCKED" && h.ToStatus == "CLOSED" && h.OccurredAt >= x.ClosedAt)
-                && !db.ConnectionHistories.Any(h => h.ConnectionId == x.ConnectionId && h.ToStatus == "CLOSED" &&
-                    h.FromStatus != "BLOCKED" && h.OccurredAt >= x.ClosedAt) ? null : x.ClosedAt,
+        x => new(x.ConnectionId, x.CompanyAId, x.CompanyBId, x.RequestedByCompanyId, x.Status.ToString(), x.RequestedAt, x.ConnectedAt,
+            x.Status == ConnectionStatus.CLOSED && db.ConnectionHistories.Any(h => h.ConnectionId == x.ConnectionId &&
+                h.FromStatus == ConnectionStatus.BLOCKED && h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt >= x.ClosedAt)
+                && !db.ConnectionHistories.Any(h => h.ConnectionId == x.ConnectionId && h.ToStatus == ConnectionStatus.CLOSED &&
+                    h.FromStatus != ConnectionStatus.BLOCKED && h.OccurredAt >= x.ClosedAt) ? null : x.ClosedAt,
             x.Version, x.BlockedByCompanyId,
             db.Companies.Where(c => c.CompanyId == x.CompanyAId).Select(c => c.DisplayName).FirstOrDefault(),
             db.Companies.Where(c => c.CompanyId == x.CompanyBId).Select(c => c.DisplayName).FirstOrDefault(), null, null, null,
@@ -70,7 +73,11 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
     public Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct)
     {
         var query = OwnIntroductions(company);
-        if (status is not null) query = query.Where(x => x.Status == status);
+        if (status is not null)
+        {
+            var exact = DomainEnum.TryParse<IntroductionStatus>(status, out var parsed) ? parsed : throw new ArgumentException("Unvalidated filter.", nameof(status));
+            query = query.Where(x => x.Status == exact);
+        }
         return PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.IntroductionId).Select(IntroductionProjection), page, size, ct);
     }
     public async Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false)
@@ -78,10 +85,14 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         var query = OwnConnections(company);
         if (direction == "INCOMING") query = query.Where(x => x.RequestedByCompanyId != company);
         if (direction == "OUTGOING") query = query.Where(x => x.RequestedByCompanyId == company);
-        if (status == ConnectionPrivacy.Unavailable) query = query.Where(x => x.Status == "BLOCKED" && x.BlockedByCompanyId != company);
-        else if (status == "BLOCKED") query = query.Where(x => x.Status == "BLOCKED" && x.BlockedByCompanyId == company);
-        else if (status is not null) query = query.Where(x => x.Status == status);
-        if (messaging) query = query.Where(x => x.Status == "CONNECTED" || x.Status == "BLOCKED" || db.Conversations.Any(c => c.ConnectionId == x.ConnectionId));
+        if (status == ConnectionPrivacy.Unavailable) query = query.Where(x => x.Status == ConnectionStatus.BLOCKED && x.BlockedByCompanyId != company);
+        else if (status == nameof(ConnectionStatus.BLOCKED)) query = query.Where(x => x.Status == ConnectionStatus.BLOCKED && x.BlockedByCompanyId == company);
+        else if (status is not null)
+        {
+            var exact = DomainEnum.TryParse<ConnectionStatus>(status, out var parsed) ? parsed : throw new ArgumentException("Unvalidated filter.", nameof(status));
+            query = query.Where(x => x.Status == exact);
+        }
+        if (messaging) query = query.Where(x => x.Status == ConnectionStatus.CONNECTED || x.Status == ConnectionStatus.BLOCKED || db.Conversations.Any(c => c.ConnectionId == x.ConnectionId));
         if (tenantId is { } tenant) query = query.Where(x => db.ConnectionContexts.Any(c => c.ConnectionId == x.ConnectionId && c.TenantId == tenant));
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -102,7 +113,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         var partners = rows.Select(x => x.CompanyAId == own ? x.CompanyBId : x.CompanyAId).ToArray();
         var industries = await db.Industries.AsNoTracking().Where(i => partners.Contains(i.CompanyId)).OrderBy(i => i.IndustryName).ToListAsync(ct);
         var contexts = await db.ConnectionContexts.AsNoTracking().Where(c => ids.Contains(c.ConnectionId) && c.TenantId != null).ToListAsync(ct);
-        var invitations = await db.ConnectionHistories.AsNoTracking().Where(h => ids.Contains(h.ConnectionId) && h.ToStatus == "PENDING")
+        var invitations = await db.ConnectionHistories.AsNoTracking().Where(h => ids.Contains(h.ConnectionId) && h.ToStatus == ConnectionStatus.PENDING)
             .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).ToListAsync(ct);
         return rows.Select(x => ConnectionPrivacy.ForViewer(x with
         {
@@ -117,7 +128,7 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
         if (connection is null) return null;
         var contexts = db.ConnectionContexts.AsNoTracking().Where(x => x.ConnectionId == id)
             .OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ConnectionContextId)
-            .Select(x => new ConnectionContextView(x.ConnectionContextId, x.ConnectionId, x.TenantId, x.SourceType, x.SourceRefId, x.CreatedAt));
+            .Select(x => new ConnectionContextView(x.ConnectionContextId, x.ConnectionId, x.TenantId, x.SourceType.ToString(), x.SourceRefId, x.CreatedAt));
         // Provenance metadata only, never the body of a currently hidden referenced object.
         return new((await EnrichConnectionsAsync([connection], company, ct))[0], await PageAsync(contexts, page, size, ct));
     }
@@ -130,7 +141,9 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
             Kind = "INTRODUCTION",
             ResourceId = x.IntroductionId,
             OccurredAt = x.CreatedAt,
-            Status = (string?)x.Status,
+            // Spelled as CASE so the UNION ALL stays in the database (enum ToString() would be evaluated on the client).
+            Status = (string?)(x.Status == IntroductionStatus.PROPOSED ? "PROPOSED" : x.Status == IntroductionStatus.SENT ? "SENT"
+                : x.Status == IntroductionStatus.ACCEPTED ? "ACCEPTED" : x.Status == IntroductionStatus.DECLINED ? "DECLINED" : "EXPIRED"),
             TenantId = (Guid?)null,
             SourceType = (string?)null,
             SourceRefId = (Guid?)null
@@ -155,17 +168,20 @@ public sealed class NetworkingRepository(B2BNetworkingDbContext db) : INetworkin
                 OccurredAt = x.CreatedAt,
                 Status = (string?)null,
                 x.TenantId,
-                SourceType = (string?)x.SourceType,
+                SourceType = (string?)(x.SourceType == ConnectionSourceType.BUSINESS_NEED ? "BUSINESS_NEED"
+                    : x.SourceType == ConnectionSourceType.INTRODUCTION ? "INTRODUCTION" : x.SourceType == ConnectionSourceType.EVENT ? "EVENT" : "DIRECT"),
                 x.SourceRefId
             });
-        var history = db.ConnectionHistories.AsNoTracking().Where(x => x.FromStatus != null && x.FromStatus != "BLOCKED" && x.ToStatus != "BLOCKED" && own.Any(c => c.ConnectionId == x.ConnectionId))
+        var history = db.ConnectionHistories.AsNoTracking().Where(x => x.FromStatus != null && x.FromStatus != ConnectionStatus.BLOCKED && x.ToStatus != ConnectionStatus.BLOCKED && own.Any(c => c.ConnectionId == x.ConnectionId))
             .Select(x => new
             {
                 EntryId = x.ConnectionHistoryId,
                 Kind = "CONNECTION_TRANSITION",
                 ResourceId = x.ConnectionId,
                 x.OccurredAt,
-                Status = (string?)x.ToStatus,
+                Status = (string?)(x.ToStatus == ConnectionStatus.PENDING ? "PENDING" : x.ToStatus == ConnectionStatus.CONNECTED ? "CONNECTED"
+                    : x.ToStatus == ConnectionStatus.DECLINED ? "DECLINED" : x.ToStatus == ConnectionStatus.BLOCKED ? "BLOCKED"
+                    : x.ToStatus == ConnectionStatus.CLOSED ? "CLOSED" : "CANCELLED"),
                 TenantId = (Guid?)null,
                 SourceType = (string?)null,
                 SourceRefId = (Guid?)null

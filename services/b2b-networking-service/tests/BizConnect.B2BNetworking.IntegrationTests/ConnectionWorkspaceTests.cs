@@ -87,7 +87,7 @@ public sealed class ConnectionWorkspaceTests
                 if (conversation is not null) { conversation.Close(); db.Conversations.Add(conversation); }
                 db.ConnectionContexts.Add(ConnectionContext.Create(connection.ConnectionId, name == "Gamma" ? anotherTenant : tenant, "DIRECT", null, now));
                 db.Industries.Add(new CompanyIndustryProjection { CompanyId = partner, IndustryId = industry, IndustryName = "Packaging" });
-                db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, null, "PENDING", Guid.NewGuid(), "A useful invitation", now));
+                db.ConnectionHistories.Add(ConnectionHistory.Create(connection.ConnectionId, null, ConnectionStatus.PENDING, Guid.NewGuid(), "A useful invitation", now));
                 await db.SaveChangesAsync();
             });
             connected.Add(connection);

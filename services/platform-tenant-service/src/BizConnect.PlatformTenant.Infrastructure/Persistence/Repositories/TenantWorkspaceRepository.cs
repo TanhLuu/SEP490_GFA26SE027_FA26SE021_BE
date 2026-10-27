@@ -101,7 +101,7 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
     {
         if (oldValue == newValue) return;
         dbContext.TenantProfileChanges.Add(new TenantProfileChange { ChangeId = Guid.NewGuid(), TenantId = tenantId, Field = field,
-            OldValue = oldValue, NewValue = newValue, Source = "TENANT_EDIT", ChangedByAccountId = actorId, ChangedAt = at });
+            OldValue = oldValue, NewValue = newValue, Source = TenantProfileChangeSource.TENANT_EDIT, ChangedByAccountId = actorId, ChangedAt = at });
     }
 
     private async Task<Tenant> GetTenantAsync(

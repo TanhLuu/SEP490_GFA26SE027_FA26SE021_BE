@@ -20,7 +20,7 @@ public sealed class GetMeetingsHandler(IMeetingRepository repository, ICurrentAc
     public Task<PagedResult<MeetingView>> Handle(GetMeetingsQuery r, CancellationToken ct)
     {
         NetworkingExecution.Owner(actor, r.CompanyId); _ = new Pagination(r.Page, r.PageSize);
-        if (r.Status is not null && !MeetingRules.Statuses.Contains(r.Status) || r.From > r.To)
+        if (r.Status is not null && !DomainEnum.TryParse<MeetingStatus>(r.Status, out _) || r.From > r.To)
             throw new RequestFailure(400, "INVALID_MEETING_FILTER");
         return repository.ListAsync(r.CompanyId, r.Status, r.From?.ToUniversalTime(), r.To?.ToUniversalTime(), r.Page, r.PageSize, ct);
     }

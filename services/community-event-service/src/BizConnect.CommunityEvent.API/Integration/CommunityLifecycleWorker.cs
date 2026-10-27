@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -19,7 +20,7 @@ public sealed class CommunityLifecycleDispatcher(CommunityEventDbContext db, Com
         var message = await db.OutboxMessages.FromSqlInterpolated($"""
             SELECT * FROM outbox_messages WHERE event_type = 'CommunityLifecycleNotice'
             AND (payload::jsonb ->> 'NotBefore')::timestamptz <= {now}
-            AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at <= {now}))
+            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
             ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).SingleOrDefaultAsync(ct);
         if (message is null) return false;
@@ -32,7 +33,7 @@ public sealed class CommunityLifecycleDispatcher(CommunityEventDbContext db, Com
             if (notice.ObjectType == "VOTING_SESSION")
             {
                 var session = await db.VotingSessions.AsNoTracking().SingleAsync(s => s.VotingSessionId == notice.ObjectId && s.TenantId == notice.TenantId, ct);
-                if (notice.TopicCode == "VOTING_OPENED" && (session.Status != "OPEN" || now >= session.ClosesAt))
+                if (notice.TopicCode == "VOTING_OPENED" && (session.Status != VotingSessionStatus.OPEN || now >= session.ClosesAt))
                 { message.MarkPublished(now); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return true; }
                 var members = await db.VoteEligibilities.Where(e => e.VotingSessionId == notice.ObjectId)
                     .OrderBy(e => e.MembershipId).Skip((notice.Page - 1) * 100).Take(101).Select(e => e.MembershipId).ToArrayAsync(ct);
@@ -94,16 +95,16 @@ public sealed class CommunityLifecycleWorker(IServiceScopeFactory scopes, IConfi
                     await using var scope = scopes.CreateAsyncScope();
                     var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
                     var now = clock.GetUtcNow();
-                    var voting = await db.VotingSessions.AsNoTracking().Where(s => s.Status == "OPEN" && s.ClosesAt <= now)
+                    var voting = await db.VotingSessions.AsNoTracking().Where(s => s.Status == VotingSessionStatus.OPEN && s.ClosesAt <= now)
                         .OrderBy(s => s.ClosesAt).Take(100).Select(s => new { s.TenantId, s.VotingSessionId }).ToArrayAsync(ct);
                     foreach (var s in voting)
                         await scope.ServiceProvider.GetRequiredService<IVotingRepository>().WithLockedAsync(s.TenantId, s.VotingSessionId, session =>
-                        { if (session.Status == "OPEN" && session.ClosesAt <= now) session.Close(now); return Task.FromResult(true); }, ct);
-                    var events = await db.Events.AsNoTracking().Where(e => e.Status == "OPEN" && (e.StartsAt <= now || e.RegistrationClosesAt <= now ||
-                        (e.Capacity == null || db.EventRegistrations.Count(r => r.EventId == e.EventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT")) < e.Capacity) &&
-                        db.EventRegistrations.Any(r => r.EventId == e.EventId && r.Status == "WAITLISTED")) ||
-                        e.Status != "CANCELLED" && e.Status != "COMPLETED" && db.EventRegistrations.Any(r => r.EventId == e.EventId &&
-                            r.Status == "PENDING_PAYMENT" && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+                        { if (session.Status == VotingSessionStatus.OPEN && session.ClosesAt <= now) session.Close(now); return Task.FromResult(true); }, ct);
+                    var events = await db.Events.AsNoTracking().Where(e => e.Status == EventStatus.OPEN && (e.StartsAt <= now || e.RegistrationClosesAt <= now ||
+                        (e.Capacity == null || db.EventRegistrations.Count(r => r.EventId == e.EventId && (r.Status == EventRegistrationStatus.CONFIRMED || r.Status == EventRegistrationStatus.PENDING_PAYMENT)) < e.Capacity) &&
+                        db.EventRegistrations.Any(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.WAITLISTED)) ||
+                        e.Status != EventStatus.CANCELLED && e.Status != EventStatus.COMPLETED && db.EventRegistrations.Any(r => r.EventId == e.EventId &&
+                            r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
                         .OrderBy(e => e.UpdatedAt).Take(100).Select(e => new { e.TenantId, e.EventId }).ToArrayAsync(ct);
                     foreach (var item in events)
                     {
@@ -115,10 +116,10 @@ public sealed class CommunityLifecycleWorker(IServiceScopeFactory scopes, IConfi
                             var billing = services.GetRequiredService<BillingEventFeeClient>();
                             await repository.WithLockedAsync(item.TenantId, item.EventId, async e =>
                             {
-                                if (e.Status == "OPEN" && (now >= e.StartsAt || e.RegistrationClosesAt <= now))
+                                if (e.Status == EventStatus.OPEN && (now >= e.StartsAt || e.RegistrationClosesAt <= now))
                                 { e.Transition("close", now); repository.MarkEventChanged(e); }
                                 foreach (var r in (await repository.LifecycleRegistrationsAsync(e.EventId, ct)).Where(r =>
-                                    r.Status == "PENDING_PAYMENT" && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+                                    r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
                                 {
                                     try
                                     {

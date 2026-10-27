@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
@@ -44,7 +45,7 @@ public sealed class EventQuotaClientTests
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync(path + "/quota-usage")).StatusCode);
         http.Mode = "outage";
         var now = DateTimeOffset.UtcNow;
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await admin.PostAsJsonAsync(path, new EventConfiguration("No bypass", now.AddDays(1), now.AddDays(1).AddHours(1), "PUBLIC"))).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await admin.PostAsJsonAsync(path, new EventConfiguration("No bypass", now.AddDays(1), now.AddDays(1).AddHours(1), ContentVisibility.PUBLIC))).StatusCode);
         await using var db = host.NewDb(); Assert.Empty(db.Events);
     }
     private sealed class PolicyResponse(Guid tenant, RSA rsa) : HttpMessageHandler

@@ -24,7 +24,7 @@ public static class PostgresCases
             db.Companies.Add(new() { CompanyId = id, DisplayName = "Verification Company", Description = "Directory context", Status = "ACTIVE", SourceVersion = 10, UpdatedAt = Now });
             db.Memberships.Add(new() { MembershipId = Guid.NewGuid(), CompanyId = id, TenantId = tenant, Status = "ACTIVE", SourceVersion = 10, UpdatedAt = Now });
         }
-        var need = BusinessNeed.Create(a, accountA, new("Verification Need", "Subject context", "BUY"), [tenant], Now); need.Activate(0, Now, 30);
+        var need = BusinessNeed.Create(a, accountA, new("Verification Need", "Subject context", "BUY"), [tenant], Now); need.Activate(0, Now);
         var cn = Connection.Request(a, b, Now); if (connected) cn.Transition(b, "CONNECTED", 0, Now);
         db.BusinessNeeds.Add(need); db.Connections.Add(cn);
         if (connected) db.ConnectionContexts.Add(ConnectionContext.Create(cn.ConnectionId, tenant, "DIRECT", null, Now));

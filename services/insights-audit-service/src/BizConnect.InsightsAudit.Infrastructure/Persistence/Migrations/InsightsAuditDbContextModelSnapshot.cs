@@ -287,6 +287,8 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_engagement_narrative_job_result", "status <> 'SUCCEEDED' OR (analysis_id IS NOT NULL AND engagement_level IS NOT NULL AND engagement_level IN ('LOW','MEDIUM','HIGH','UNKNOWN') AND rationale_text IS NOT NULL AND duplicate IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_engagement_narrative_job_status", "status IN ('QUEUED','RUNNING','SUCCEEDED','FAILED')");
+
+                            t.HasCheckConstraint("ck_engagement_narrative_rationale_source", "rationale_source IS NULL OR rationale_source IN ('AI','RULES')");
                         });
                 });
 

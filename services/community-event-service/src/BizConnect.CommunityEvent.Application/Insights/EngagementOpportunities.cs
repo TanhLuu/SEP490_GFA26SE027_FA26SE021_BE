@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Linq.Expressions;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.Domain.Surveys;
@@ -12,8 +13,8 @@ public static class EngagementOpportunities
 
     public static Expression<Func<Survey,bool>> Surveys(IReadOnlyList<EngagementMembershipPeriod> periods) =>
         Any<Survey>(periods,p=>s=>(s.OpensAt??s.CreatedAt)<p.End&&(s.ClosesAt==null||s.ClosesAt>p.Start)&&
-            s.Audiences.Any(a=>a.AudienceType=="ALL_MEMBERS"||
-                (a.AudienceType=="MEMBERSHIP_PACKAGE"&&a.AudienceId==p.PackageId)));
+            s.Audiences.Any(a=>a.AudienceType==SurveyAudienceType.ALL_MEMBERS||
+                (a.AudienceType==SurveyAudienceType.MEMBERSHIP_PACKAGE&&a.AudienceId==p.PackageId)));
 
     public static Expression<Func<VotingSession,bool>> Votes(IReadOnlyList<EngagementMembershipPeriod> periods) =>
         Any<VotingSession>(periods,p=>s=>s.OpensAt<p.End&&(s.ClosedAt??s.ClosesAt)>p.Start);

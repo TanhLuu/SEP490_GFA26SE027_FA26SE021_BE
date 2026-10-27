@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Domain.Integration;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ public sealed class IntegrationRepository(CommunityEventDbContext db) : IInboxRe
 
     public async Task<bool> ReceiveAsync(InboxMessage message, CancellationToken cancellationToken = default)
     {
-        if (message.Status != "PENDING") throw new ArgumentException("Only new messages can be received.");
+        if (message.Status != InboxStatus.PENDING) throw new ArgumentException("Only new messages can be received.");
         // Atomic conflict handling does not flush unrelated changes or abort the caller's transaction.
         if (db.Database.IsNpgsql())
             return await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -39,7 +40,7 @@ public sealed class IntegrationRepository(CommunityEventDbContext db) : IInboxRe
 
     public void Append(OutboxMessage message)
     {
-        if (message.Status != "PENDING") throw new ArgumentException("Only pending events can be appended.");
+        if (message.Status != OutboxStatus.PENDING) throw new ArgumentException("Only pending events can be appended.");
         db.OutboxMessages.Add(message);
     }
 
@@ -47,7 +48,7 @@ public sealed class IntegrationRepository(CommunityEventDbContext db) : IInboxRe
     public async Task<IReadOnlyList<OutboxMessage>> GetUnpublishedAsync(int limit, CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(limit));
-        return await db.OutboxMessages.Where(x => x.Status == "PENDING" || x.Status == "FAILED")
+        return await db.OutboxMessages.Where(x => x.Status == OutboxStatus.PENDING || x.Status == OutboxStatus.FAILED)
             .OrderBy(x => x.OccurredAt).ThenBy(x => x.EventId).Take(limit).ToListAsync(cancellationToken);
     }
 }

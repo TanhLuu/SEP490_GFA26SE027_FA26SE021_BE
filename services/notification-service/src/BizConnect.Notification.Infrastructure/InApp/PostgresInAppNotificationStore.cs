@@ -32,17 +32,9 @@ public sealed class PostgresInAppNotificationStore(NotificationDbContext db, IFc
             var existing = await FindAsync(producer, request.EventId, ct);
             if (existing is not null) return (existing, []);
 
-            var topicId = InAppTopics.TopicId(request.TopicCode);
-            var topicName = InAppTopics.Catalog[request.TopicCode].Name;
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO public.notification_topic (notification_topic_id, code, name, is_mandatory, status)
-                VALUES ({topicId}, {request.TopicCode}, {topicName}, FALSE, 'ACTIVE') ON CONFLICT DO NOTHING
-                """, ct);
-            var topic = await db.NotificationTopics.AsNoTracking().SingleAsync(x => x.Code == request.TopicCode, ct);
-
             var notification = new NotificationRecord
             {
-                NotificationId = Guid.NewGuid(), TenantId = request.TenantId, NotificationTopicId = topic.NotificationTopicId,
+                NotificationId = Guid.NewGuid(), TenantId = request.TenantId, TopicCode = request.TopicCode,
                 Title = request.Title.Trim(), Body = request.Body.Trim(), SourceService = producer, SourceEventId = request.EventId,
                 SourceObjectType = request.ObjectType, SourceObjectId = request.ObjectId, CreatedAt = now
             };
@@ -109,12 +101,11 @@ public sealed class PostgresInAppNotificationStore(NotificationDbContext db, IFc
     private IQueryable<InAppNotificationView> Inbox(Guid accountId, bool unreadOnly, Guid? recipientId = null, bool platformOnly = false) =>
         from recipient in db.NotificationRecipients.AsNoTracking()
         join notification in db.Notifications.AsNoTracking() on recipient.NotificationId equals notification.NotificationId
-        join topic in db.NotificationTopics.AsNoTracking() on notification.NotificationTopicId equals topic.NotificationTopicId
         where recipient.AccountId == accountId && (recipientId == null || recipient.NotificationRecipientId == recipientId) && recipient.InAppStatus != RecipientStatus.ARCHIVED &&
               (!platformOnly || notification.TenantId == null) &&
               notification.TemplateCode == null && (!unreadOnly || recipient.InAppStatus == RecipientStatus.UNREAD)
         orderby notification.CreatedAt descending, recipient.NotificationRecipientId
-        select new InAppNotificationView(recipient.NotificationRecipientId, topic.Code, notification.TenantId,
+        select new InAppNotificationView(recipient.NotificationRecipientId, notification.TopicCode, notification.TenantId,
             notification.Title!, notification.Body!, notification.SourceObjectType, notification.SourceObjectId,
             notification.CreatedAt, recipient.ReadAt);
 

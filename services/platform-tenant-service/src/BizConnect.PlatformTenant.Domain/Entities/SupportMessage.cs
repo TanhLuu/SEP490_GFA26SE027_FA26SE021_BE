@@ -5,8 +5,8 @@ public sealed class SupportMessage
     public Guid MessageId { get; set; }
     public Guid SupportRequestId { get; set; }
     public Guid? AuthorAccountId { get; set; }
-    public string AuthorRole { get; set; } = "SYSTEM";
-    public string Kind { get; set; } = "REPLY";
+    public BizConnect.PlatformTenant.Domain.Enums.SupportAuthorRole AuthorRole { get; set; } = BizConnect.PlatformTenant.Domain.Enums.SupportAuthorRole.SYSTEM;
+    public BizConnect.PlatformTenant.Domain.Enums.SupportMessageKind Kind { get; set; } = BizConnect.PlatformTenant.Domain.Enums.SupportMessageKind.REPLY;
     public string Body { get; set; } = "";
     public Guid? ClientRequestId { get; set; }
     public string? InputHash { get; set; }
@@ -21,6 +21,8 @@ public sealed class SupportAttachment
     public Guid UploadedByAccountId { get; set; }
     public string FileName { get; set; } = "";
     public string ContentType { get; set; } = "";
-    public byte[] Content { get; set; } = [];
+    public string ObjectKey { get; set; } = "";
+    public string ChecksumSha256 { get; set; } = "";
+    public int Size { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

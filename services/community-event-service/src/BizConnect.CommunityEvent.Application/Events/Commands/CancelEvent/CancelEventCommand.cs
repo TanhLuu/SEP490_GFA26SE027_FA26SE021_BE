@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Events.Commands.CancelEvent;
@@ -20,11 +21,11 @@ public sealed class CancelEventCommandHandler(
         var e = await repository.WithLockedAsync(tenant, id, async e =>
         {
             e.CheckVersion(request.Version);
-            if (e.Status is not ("DRAFT" or "PUBLISHED" or "OPEN" or "CLOSED")) throw new BizConnect.CommunityEvent.Domain.Events.EventStateException();
+            if (e.Status is not (EventStatus.DRAFT or EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED)) throw new BizConnect.CommunityEvent.Domain.Events.EventStateException();
             var registrations = await repository.LifecycleRegistrationsAsync(id, ct);
             if (e.PaymentRequired) await payments.CancelUnpaidAsync(tenant, id, registrations.Select(r => r.RegistrationId).ToArray(), ct);
             e.Transition("cancel", clock.GetUtcNow());
-            foreach (var r in registrations.Where(r => r.Status != "CANCELLED")) r.Cancel(e, clock.GetUtcNow());
+            foreach (var r in registrations.Where(r => r.Status != EventRegistrationStatus.CANCELLED)) r.Cancel(e, clock.GetUtcNow());
             repository.MarkEventChanged(e);
             return e;
         }, ct);

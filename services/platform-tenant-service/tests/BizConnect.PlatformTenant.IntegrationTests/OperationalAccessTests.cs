@@ -53,7 +53,7 @@ public sealed class OperationalAccessTests
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/subscriptions")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await tenant.GetAsync($"/api/tenants/{active.Tenant}/support-requests/page")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await tenant.PostAsync($"/api/tenants/{active.Tenant}/exports", null)).StatusCode);
-        var renewed = await tenant.PostAsJsonAsync($"/api/tenants/{active.Tenant}/subscriptions/renew", new { targetPlanVersionId = active.PlanVersion });
+        var renewed = await tenant.PostAsJsonAsync($"/api/tenants/{active.Tenant}/subscriptions/renew", new RenewSubscriptionRequest(active.PlanVersion,active.Subscription));
         Assert.True(renewed.StatusCode == HttpStatusCode.Created, await renewed.Content.ReadAsStringAsync());
         var term = (await renewed.Content.ReadFromJsonAsync<SubscriptionChangeResponse>(Json))!.Subscription;
         Assert.Equal(ends, term.StartsAt);

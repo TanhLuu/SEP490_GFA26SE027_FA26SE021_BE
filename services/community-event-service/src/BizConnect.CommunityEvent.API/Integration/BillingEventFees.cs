@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -129,7 +130,7 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
         var now = clock.GetUtcNow();
         return DispatchAsync($"""
             SELECT * FROM outbox_messages WHERE event_type = {Requested}
-            AND (status = 'PENDING' OR (status = 'FAILED' AND retry_count < {MaxAttempts}
+            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND retry_count < {MaxAttempts}
                  AND occurred_at + make_interval(secs => 15 * (power(2, retry_count) - 1)) <= {now}))
             ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, ct);
@@ -138,7 +139,7 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
     // Locks the same durable request as the worker. Concurrent delivery skips it; Billing also deduplicates by registration.
     public Task<bool> DispatchRequestAsync(Guid requestId, CancellationToken ct) => DispatchAsync($"""
         SELECT * FROM outbox_messages WHERE event_id = {requestId} AND event_type = {Requested}
-        AND status = 'PENDING' FOR UPDATE SKIP LOCKED
+        AND status = {OutboxStatus.PENDING.ToString()} FOR UPDATE SKIP LOCKED
         """, ct);
 
     private async Task<bool> DispatchAsync(FormattableString query, CancellationToken ct)
@@ -165,7 +166,7 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
         var e = await db.Events.FromSqlInterpolated($"SELECT * FROM events WHERE event_id = {fact.EventId} AND tenant_id = {fact.TenantId} FOR UPDATE")
             .SingleOrDefaultAsync(ct) ?? throw new ArgumentException("Unknown event.");
         var registration = await db.EventRegistrations.SingleOrDefaultAsync(r => r.EventId == fact.EventId && r.RegistrationId == fact.RegistrationId, ct);
-        if (registration is null || registration.Status != "PENDING_PAYMENT" || e.Status is "CANCELLED" or "COMPLETED") return;
+        if (registration is null || registration.Status != EventRegistrationStatus.PENDING_PAYMENT || e.Status is EventStatus.CANCELLED or EventStatus.COMPLETED) return;
         var now = clock.GetUtcNow();
         var due = registration.HoldExpiresAt ?? new[] { registration.RegisteredAt.AddMinutes(15), e.StartsAt }.Min();
         if (due <= now) return;
@@ -176,7 +177,7 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
         {
             registration.RecordInvoice(invoice.InvoiceId);
             if (invoice.Status == "PAID") registration.ConfirmVerifiedPayment(e, invoice.InvoiceId,
-                await db.EventRegistrations.LongCountAsync(r => r.EventId == e.EventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT"), ct));
+                await db.EventRegistrations.LongCountAsync(r => r.EventId == e.EventId && (r.Status == EventRegistrationStatus.CONFIRMED || r.Status == EventRegistrationStatus.PENDING_PAYMENT), ct));
         }
         if (previousStatus != registration.Status) db.OutboxMessages.Add(CommunityLifecycleMessages.Registration(e, registration, now));
     }
@@ -186,7 +187,7 @@ public sealed class EventFeeDispatcher(CommunityEventDbContext db, BillingEventF
     {
         var pending = await (from r in db.EventRegistrations.AsNoTracking()
                              join e in db.Events.AsNoTracking() on r.EventId equals e.EventId
-                             where r.Status == "PENDING_PAYMENT" && r.BillingInvoiceId != null && e.Status != "CANCELLED"
+                             where r.Status == EventRegistrationStatus.PENDING_PAYMENT && r.BillingInvoiceId != null && e.Status != EventStatus.CANCELLED
                              orderby r.RegisteredAt
                              select new { e.TenantId, r.EventId, r.RegistrationId, r.AccountId, r.CompanyId, r.BillingInvoiceId, r.RegisteredAt })
             .Take(batch).ToListAsync(ct);

@@ -30,7 +30,7 @@ public interface IMessagingUnitOfWork { Task<T> ExecuteAsync<T>(Func<Cancellatio
 public sealed record ConversationView(Guid ConversationId, Guid ConnectionId, Guid CompanyAId, Guid CompanyBId,
     string Status, DateTimeOffset CreatedAt)
 {
-    public static ConversationView From(Conversation c) => new(c.ConversationId, c.ConnectionId, c.CompanyAId, c.CompanyBId, c.Status, c.CreatedAt);
+    public static ConversationView From(Conversation c) => new(c.ConversationId, c.ConnectionId, c.CompanyAId, c.CompanyBId, c.Status.ToString(), c.CreatedAt);
 }
 public sealed record AttachmentView(Guid MessageAttachmentId, string FileName, string ContentType, long FileSizeBytes, string ChecksumSha256)
 {
@@ -41,12 +41,12 @@ public sealed record MessageView(Guid MessageId, Guid ConversationId, Guid Sende
     string MessageType, string? Content, DateTimeOffset SentAt, IReadOnlyList<AttachmentView> Attachments, ReceiptView? OwnReceipt, ReceiptView? PartnerReceipt = null, string? SenderName = null)
 {
     public static MessageView From(Message m, IReadOnlyList<AttachmentView> files, ReceiptView? receipt = null, ReceiptView? partnerReceipt = null) =>
-        new(m.MessageId, m.ConversationId, m.SenderAccountId, m.SenderCompanyId, m.MessageType,
+        new(m.MessageId, m.ConversationId, m.SenderAccountId, m.SenderCompanyId, m.MessageType.ToString(),
             m.Content, m.SentAt, files, receipt, partnerReceipt);
 }
 public sealed record UnreadCountView(int Count);
 public sealed record ConversationHistoryClearedView(Guid ConversationId, DateTimeOffset ClearedAt);
-public sealed record ConversationRelationship(Conversation Conversation, Guid ParentCompanyAId, Guid ParentCompanyBId, string ConnectionStatus);
+public sealed record ConversationRelationship(Conversation Conversation, Guid ParentCompanyAId, Guid ParentCompanyBId, ConnectionStatus ConnectionStatus);
 public interface IMessagingRepository
 {
     Task<Conversation?> GetConversationAsync(Guid company, Guid id, CancellationToken ct);
@@ -97,7 +97,7 @@ public sealed class RealtimeConversationAccess(IMessagingRepository repository, 
         var current = await repository.GetRelationshipAsync(company, conversation, ct) ?? throw new RequestFailure(404, "CONVERSATION_NOT_FOUND");
         var c = current.Conversation;
         if (c.CompanyAId != current.ParentCompanyAId || c.CompanyBId != current.ParentCompanyBId ||
-            c.Status != "ACTIVE" || current.ConnectionStatus != "CONNECTED") throw new RequestFailure(409, "MESSAGING_RELATIONSHIP_NOT_ACTIVE");
+            c.Status != ConversationStatus.ACTIVE || current.ConnectionStatus != ConnectionStatus.CONNECTED) throw new RequestFailure(409, "MESSAGING_RELATIONSHIP_NOT_ACTIVE");
     }
 }
 public sealed record MessageSentV1(Guid MessageId, Guid ConversationId, Guid SenderCompanyId, Guid RecipientCompanyId, DateTimeOffset SentAt);

@@ -14,8 +14,7 @@ public sealed class EmailDeliveryPersistenceTests
     internal static async Task<(EmailConfigurationView Configuration,Guid TemplateId,Guid VersionId)> Prepare(PostgresFixture fixture,ICredentialCipher cipher,string secret)
     {
         await Seed(fixture);await using var db=fixture.Context();
-        var provider=await db.NotificationProviders.SingleAsync(p=>p.ProviderCode=="SMTP");
-        var saved=await Run(fixture,cipher,s=>s.SaveConfiguration(new(provider.NotificationProviderId,null,"mail.example.test",2525,
+        var saved=await Run(fixture,cipher,s=>s.SaveConfiguration(new(GlobalSmtp.ProviderId,null,"mail.example.test",2525,
             SmtpSecurityMode.STARTTLS,EmailAuthType.USER_PASSWORD,"mailer@example.test",secret,"sender@example.test","Persisted sender","reply@example.test"),Actor,default));
         var active=await Run(fixture,cipher,s=>s.SetConfigurationActive(new(saved.Version),Actor,true,default));
         var template=await db.NotificationTemplates.SingleAsync(t=>t.Code=="EMAIL_VERIFICATION_EMAIL");
@@ -61,7 +60,7 @@ public sealed class EmailDeliveryPersistenceTests
         var mismatch=await Deliver(fixture,cipher,sessions,request with{RecipientAccountId=Guid.NewGuid()});Assert.Equal("EMAIL_REQUEST_CONFLICT",mismatch.Code);
         await using var inspect=fixture.Context();var notification=await inspect.Notifications.AsNoTracking().SingleAsync();
         Assert.Null(notification.Body);Assert.Null(notification.Title);Assert.Equal(request.RequestId,notification.SourceEventId);Assert.Equal(prepared.VersionId,notification.SourceObjectId);
-        var attempt=await inspect.DeliveryAttempts.AsNoTracking().SingleAsync();Assert.Equal(GlobalSmtp.ProviderId,attempt.NotificationProviderId);Assert.Equal(DeliveryStatus.SENT,attempt.Status);Assert.Equal(1,attempt.AttemptNo);
+        var attempt=await inspect.DeliveryAttempts.AsNoTracking().SingleAsync();Assert.Equal(NotificationChannel.EMAIL,attempt.Channel);Assert.Equal(DeliveryStatus.SENT,attempt.Status);Assert.Equal(1,attempt.AttemptNo);
         Assert.Null(attempt.ErrorCode);Assert.Null(attempt.DeliveredAt);
         Assert.Empty(await inspect.OutboxMessages.ToListAsync());
         await AssertNotInDatabase(fixture,token,request.TemplateVariables.Single(v=>v.Name=="actionUrl").Value!,session.Message.HtmlBody!,session.Message.Subject!,credential,request.RecipientEmail);
@@ -99,9 +98,6 @@ public sealed class EmailDeliveryPersistenceTests
         var cipher=new CredentialCipher(new Keys());var sessions=new ControlledSmtpSessions();var request=Request("failure-marker-"+Guid.NewGuid().ToString("N"));
         Assert.Equal("EMAIL_CONFIGURATION_NOT_ACTIVE",(await Deliver(fixture,cipher,sessions,request)).Code);Assert.Empty(sessions.Created);
         var prepared=await Prepare(fixture,cipher,"credential-marker-"+Guid.NewGuid().ToString("N"));
-        await fixture.SqlAsync("UPDATE notification_provider SET status='INACTIVE' WHERE notification_provider_id=$1",prepared.Configuration.NotificationProviderId);
-        Assert.Equal("EMAIL_PROVIDER_INACTIVE",(await Deliver(fixture,cipher,sessions,request)).Code);Assert.Empty(sessions.Created);
-        await fixture.SqlAsync("UPDATE notification_provider SET status='ACTIVE' WHERE notification_provider_id=$1",prepared.Configuration.NotificationProviderId);
         await fixture.SqlAsync("UPDATE notification_template SET status='INACTIVE' WHERE notification_template_id=$1",prepared.TemplateId);
         Assert.Equal("EMAIL_TEMPLATE_INACTIVE",(await Deliver(fixture,cipher,sessions,request)).Code);Assert.Empty(sessions.Created);
         await fixture.SqlAsync("UPDATE notification_template SET status='ACTIVE' WHERE notification_template_id=$1",prepared.TemplateId);

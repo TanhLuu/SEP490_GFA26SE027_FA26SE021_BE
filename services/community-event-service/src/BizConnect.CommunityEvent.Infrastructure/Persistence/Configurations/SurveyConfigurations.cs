@@ -18,7 +18,7 @@ public sealed class SurveyConfiguration : IEntityTypeConfiguration<Survey>
         builder.Property(x => x.TenantId).HasColumnName("tenant_id").HasColumnType("uuid");
         builder.Property(x => x.Title).HasColumnName("title").HasMaxLength(250).IsRequired();
         builder.Property(x => x.Description).HasColumnName("description").HasColumnType("text");
-        builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(20).IsRequired();
         builder.Property(x => x.AnonymousResponse).HasColumnName("anonymous_response").HasColumnType("boolean");
         builder.Property(x => x.OpensAt).HasColumnName("opens_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.ClosesAt).HasColumnName("closes_at").HasColumnType("timestamp with time zone");
@@ -42,7 +42,7 @@ public sealed class SurveyAudienceConfiguration : IEntityTypeConfiguration<Surve
         builder.Property(x => x.SurveyAudienceId).ValueGeneratedNever();
         builder.Property(x => x.SurveyAudienceId).HasColumnName("survey_audience_id").HasColumnType("uuid");
         builder.Property(x => x.SurveyId).HasColumnName("survey_id").HasColumnType("uuid");
-        builder.Property(x => x.AudienceType).HasColumnName("audience_type").HasMaxLength(30).IsRequired();
+        builder.Property(x => x.AudienceType).HasConversion<string>().HasColumnName("audience_type").HasMaxLength(30).IsRequired();
         builder.Property(x => x.AudienceId).HasColumnName("audience_id").HasColumnType("uuid");
         builder.ToTable("survey_audiences", t => t.HasCheckConstraint("ck_survey_audience",
             "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type = 'MEMBERSHIP_PACKAGE' AND audience_id IS NOT NULL)"));
@@ -59,7 +59,7 @@ public sealed class SurveyQuestionConfiguration : IEntityTypeConfiguration<Surve
         builder.Property(x => x.QuestionId).HasColumnName("question_id").HasColumnType("uuid");
         builder.Property(x => x.SurveyId).HasColumnName("survey_id").HasColumnType("uuid");
         builder.Property(x => x.QuestionText).HasColumnName("question_text").HasColumnType("text").IsRequired();
-        builder.Property(x => x.QuestionType).HasColumnName("question_type").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.QuestionType).HasConversion<string>().HasColumnName("question_type").HasMaxLength(20).IsRequired();
         builder.Property(x => x.IsRequired).HasColumnName("is_required").HasColumnType("boolean");
         builder.Property(x => x.SortOrder).HasColumnName("sort_order").HasColumnType("integer");
         builder.ToTable("survey_questions", t => t.HasCheckConstraint("ck_survey_question_type", "question_type IN ('SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TEXT', 'RATING', 'NUMBER')"));

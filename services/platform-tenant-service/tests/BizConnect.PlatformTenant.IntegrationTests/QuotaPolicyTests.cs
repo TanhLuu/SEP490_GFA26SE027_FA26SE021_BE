@@ -34,10 +34,10 @@ public sealed class QuotaPolicyTests
             var term = db.TenantSubscriptions.Single(s => s.TenantId == setup.TenantId);
             foreach (var code in new[] { ImplementedCatalog.MembershipActivation, ImplementedCatalog.EventCreation })
             {
-                var feature = FeatureDefinition.Create(code, code, null, BizConnect.PlatformTenant.Domain.Enums.CatalogStatus.ACTIVE);
-                db.FeatureDefinitions.Add(feature);
+                var feature = await db.FeatureDefinitions.SingleOrDefaultAsync(f=>f.Code==code) ?? FeatureDefinition.Create(code, code, null, BizConnect.PlatformTenant.Domain.Enums.CatalogStatus.ACTIVE);
+                if(db.Entry(feature).State==EntityState.Detached) db.FeatureDefinitions.Add(feature);
                 await db.SaveChangesAsync();
-                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO plan_version_features (plan_version_id, feature_id) VALUES ({term.PlanVersionId}, {feature.FeatureId})");
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO plan_version_features (plan_version_id, feature_id) VALUES ({term.PlanVersionId}, {feature.FeatureId}) ON CONFLICT DO NOTHING");
             }
             await db.SaveChangesAsync();
         }

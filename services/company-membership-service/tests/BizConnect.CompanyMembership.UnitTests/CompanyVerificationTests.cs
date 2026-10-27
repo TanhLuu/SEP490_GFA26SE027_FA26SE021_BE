@@ -91,7 +91,7 @@ public sealed class CompanyVerificationTests
         Assert.Equal("Địa chỉ trụ sở mới", s.Company.Address);
         var history = s.Store.Entities.OfType<CompanyProfileChange>().OrderBy(x => x.Field).ToArray();
         Assert.Equal(new[] { "ADDRESS", "DISPLAY_NAME" }, history.Select(x => x.Field));
-        Assert.All(history, x => { Assert.Equal("CASE_APPROVED", x.Source); Assert.Equal(id, x.CaseId); });
+        Assert.All(history, x => { Assert.Equal(ProfileChangeSource.CASE_APPROVED, x.Source); Assert.Equal(id, x.CaseId); });
         Assert.Equal("Business", history.Single(x => x.Field == "DISPLAY_NAME").OldValue);
         Assert.Contains(s.Store.Entities.OfType<OutboxMessage>(), x => x.EventType == MembershipNotifications.VerificationUpdated && x.Payload.Contains("APPROVED"));
     }
@@ -238,7 +238,7 @@ public sealed class CompanyVerificationTests
         Assert.Empty(s.Store.Entities.OfType<CompanyProfileChange>());
         await profiles.UpdateAsync(s.Company.CompanyId, new ProfileInput { Version = s.Company.Version, Description = "Mô tả mới của doanh nghiệp" }, default);
         var change = Assert.Single(s.Store.Entities.OfType<CompanyProfileChange>());
-        Assert.Equal(("DESCRIPTION", "OWNER_EDIT"), (change.Field, change.Source));
+        Assert.Equal(("DESCRIPTION", ProfileChangeSource.OWNER_EDIT), (change.Field, change.Source));
     }
 
     private sealed class Scenario

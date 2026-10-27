@@ -1,3 +1,4 @@
+using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 
@@ -6,7 +7,7 @@ namespace BizConnect.PlatformTenant.Application.Abstractions;
 public interface ITenantChangeRequestRepository
 {
     /// <summary>Newest first. No tenant: every association (platform queue).</summary>
-    Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, string? status, CancellationToken ct);
+    Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, TenantChangeRequestStatus? status, CancellationToken ct);
     Task<TenantChangeRequest?> FindAsync(Guid requestId, CancellationToken ct);
     Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct);
     Task<TenantChangeAttachment?> AttachmentAsync(Guid requestId, Guid attachmentId, CancellationToken ct);

@@ -1,18 +1,7 @@
 {
-  "providers": [
-    {
-      "id": "61000000-0000-4000-8000-000000000001",
-      "code": "SMTP",
-      "name": "Platform SMTP capability",
-      "channel": "EMAIL"
-    }
-  ],
   "templates": [
     {
-      "topicId": "62000000-0000-4000-8000-000000000001",
       "topicCode": "EMAIL_VERIFICATION",
-      "topicName": "Email verification",
-      "mandatory": true,
       "id": "63000000-0000-4000-8000-000000000001",
       "code": "EMAIL_VERIFICATION_EMAIL",
       "name": "Verify email",
@@ -27,10 +16,7 @@
       ]
     },
     {
-      "topicId": "62000000-0000-4000-8000-000000000002",
       "topicCode": "PASSWORD_RESET",
-      "topicName": "Password reset",
-      "mandatory": true,
       "id": "63000000-0000-4000-8000-000000000002",
       "code": "PASSWORD_RESET_EMAIL",
       "name": "Reset password",
@@ -45,10 +31,7 @@
       ]
     },
     {
-      "topicId": "62000000-0000-4000-8000-000000000004",
       "topicCode": "MEMBERSHIP_INVITATION",
-      "topicName": "Membership invitation",
-      "mandatory": true,
       "id": "63000000-0000-4000-8000-000000000004",
       "code": "MEMBERSHIP_INVITATION_EMAIL",
       "name": "Business membership invitation",
@@ -63,10 +46,7 @@
       ]
     },
     {
-      "topicId": "62000000-0000-4000-8000-000000000005",
       "topicCode": "ASSOCIATION_ADMIN_WELCOME",
-      "topicName": "Association administrator account",
-      "mandatory": true,
       "id": "63000000-0000-4000-8000-000000000005",
       "code": "ASSOCIATION_ADMIN_WELCOME_EMAIL",
       "name": "Association administrator welcome",
@@ -81,10 +61,7 @@
       ]
     },
     {
-      "topicId": "62000000-0000-4000-8000-000000000010",
       "topicCode": "MEMBERSHIP_RENEWAL_DUE",
-      "topicName": "Nhắc gia hạn gói hội viên",
-      "mandatory": false,
       "id": "63000000-0000-4000-8000-000000000010",
       "code": "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",
       "name": "Membership package renewal reminder",
@@ -99,10 +76,7 @@
       ]
     },
     {
-      "topicId": "62000000-0000-4000-8000-000000000011",
       "topicCode": "ASSOCIATION_STAFF_WELCOME",
-      "topicName": "Association Staff account",
-      "mandatory": true,
       "id": "63000000-0000-4000-8000-000000000011",
       "code": "ASSOCIATION_STAFF_WELCOME_EMAIL",
       "name": "Association Staff welcome",

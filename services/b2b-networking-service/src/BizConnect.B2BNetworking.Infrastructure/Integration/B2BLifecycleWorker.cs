@@ -17,11 +17,11 @@ public sealed class B2BLifecycleMaintenance(B2BNetworkingDbContext db, Applicati
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             var posts = await db.BusinessNeeds.Include(x => x.Scopes)
-                .Where(x => (x.Status == "ACTIVE" || x.Status == "PAUSED") && x.ExpiresAt <= now)
+                .Where(x => (x.Status == BusinessNeedStatus.ACTIVE || x.Status == BusinessNeedStatus.PAUSED) && x.ExpiresAt <= now)
                 .OrderBy(x => x.ExpiresAt).ThenBy(x => x.BusinessNeedId).Take(50).ToListAsync(ct);
             foreach (var post in posts)
             {
-                var releaseQuota = post.Status == "ACTIVE";
+                var releaseQuota = post.Status == BusinessNeedStatus.ACTIVE;
                 post.CloseAutomatically(now);
                 if (releaseQuota) foreach (var scope in post.Scopes)
                 {
@@ -34,9 +34,9 @@ public sealed class B2BLifecycleMaintenance(B2BNetworkingDbContext db, Applicati
                 db.Outbox.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = "BizConnect.B2BNetworking.BusinessNeedClosed.v1",
                     AggregateType = "BusinessNeed", AggregateId = post.BusinessNeedId, PayloadVersion = 1, OccurredAt = now,
                     Payload = JsonSerializer.Serialize(new Application.BusinessNeeds.BusinessNeedChangedV1(post.BusinessNeedId,
-                        post.CompanyId, post.Version, post.Status, post.UpdatedAt, "AUTO_EXPIRY")) });
+                        post.CompanyId, post.Version, post.Status.ToString(), post.UpdatedAt, "AUTO_EXPIRY")) });
             }
-            var meetings = await db.Meetings.Where(x => x.Status == "PROPOSED" && x.StartsAt <= now)
+            var meetings = await db.Meetings.Where(x => x.Status == MeetingStatus.PROPOSED && x.StartsAt <= now)
                 .OrderBy(x => x.MeetingId).Take(50).ToListAsync(ct);
             foreach (var meeting in meetings)
             {
@@ -47,7 +47,7 @@ public sealed class B2BLifecycleMaintenance(B2BNetworkingDbContext db, Applicati
                     EventId = Guid.NewGuid(), EventType = "BizConnect.B2BNetworking.MeetingCancelled.v1", AggregateType = "Meeting",
                     AggregateId = meeting.MeetingId, PayloadVersion = 1, OccurredAt = now,
                     Payload = JsonSerializer.Serialize(new Application.Meetings.MeetingChangedV1(meeting.MeetingId, meeting.ConnectionId,
-                        meeting.Status, meeting.Version, meeting.StartsAt, meeting.EndsAt))
+                        meeting.Status.ToString(), meeting.Version, meeting.StartsAt, meeting.EndsAt))
                 });
             }
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);

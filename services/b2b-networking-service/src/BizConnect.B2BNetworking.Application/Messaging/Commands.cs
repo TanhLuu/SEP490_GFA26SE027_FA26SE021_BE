@@ -23,7 +23,7 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
         {
             var parent = await networking.GetConnectionAsync(r.CompanyId, r.ConnectionId, token)
                 ?? throw new RequestFailure(404, "CONNECTION_NOT_FOUND");
-            if (parent.Status != "CONNECTED") throw new RequestFailure(409, "CONNECTION_NOT_CONNECTED");
+            if (parent.Status != ConnectionStatus.CONNECTED) throw new RequestFailure(409, "CONNECTION_NOT_CONNECTED");
             var existing = await repository.FindByConnectionAsync(r.CompanyId, parent.ConnectionId, token);
             if (existing is not null) { existing.Reopen(parent); return ConversationView.From(existing); }
             var c = Conversation.Open(parent, r.CompanyId, clock.UtcNow); repository.Add(c);
@@ -67,7 +67,7 @@ public sealed class MessagingMutations(ICurrentActor actor, IMessagingRepository
                     AggregateType = "Message",
                     AggregateId = message.MessageId,
                     PayloadVersion = 1,
-                    Status = "PENDING",
+                    Status = OutboxStatus.PENDING,
                     OccurredAt = message.SentAt,
                     Payload = JsonSerializer.Serialize(new MessageSentV1(message.MessageId,
                         message.ConversationId, message.SenderCompanyId,

@@ -45,7 +45,7 @@ public sealed class MobilePushDispatcher(NotificationDbContext db, PushTokenProt
             var recipient = await db.NotificationRecipients.AsNoTracking().SingleOrDefaultAsync(x => x.NotificationRecipientId == recipientId, ct);
             var notification = recipient is null ? null : await db.Notifications.AsNoTracking().SingleOrDefaultAsync(x => x.NotificationId == recipient.NotificationId, ct);
             var optedOut = recipient is not null && notification is not null && await db.NotificationPreferences.AnyAsync(x =>
-                x.AccountId == recipient.AccountId && x.NotificationTopicId == notification.NotificationTopicId && x.Channel == NotificationChannel.PUSH && !x.IsEnabled, ct);
+                x.AccountId == recipient.AccountId && x.TopicCode == notification.TopicCode && x.Channel == NotificationChannel.PUSH && !x.IsEnabled, ct);
             if (device is null || recipient is null || notification is null || !MobilePushRules.Eligible(device.AccountId, recipient.AccountId,
                     device.Platform == DevicePlatform.ANDROID && device.Status == DeviceTokenStatus.ACTIVE,
                     recipient.InAppStatus == RecipientStatus.UNREAD, optedOut, device.LastSeenAt, now))
@@ -55,9 +55,7 @@ public sealed class MobilePushDispatcher(NotificationDbContext db, PushTokenProt
             {
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 deadline.CancelAfter(TimeSpan.FromSeconds(15));
-                var topic = await db.NotificationTopics.AsNoTracking()
-                    .Where(x => x.NotificationTopicId == notification!.NotificationTopicId).Select(x => x.Code).SingleOrDefaultAsync(ct);
-                var content = MobilePushRules.Content(topic, notification!.Title, notification.Body);
+                var content = MobilePushRules.Content(notification!.TopicCode, notification.Title, notification.Body);
                 var result = await transport.SendAsync(protection.Unprotect(device!.TokenCiphertext), recipientId, content, job.OccurredAt + config.Value.Lifetime - now, deadline.Token);
                 if (result.Status == PushSendStatus.InvalidToken) device.Status = DeviceTokenStatus.INVALID;
                 if (result.Status is PushSendStatus.Sent or PushSendStatus.InvalidToken) Complete();

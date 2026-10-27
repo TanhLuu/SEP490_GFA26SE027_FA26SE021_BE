@@ -33,7 +33,8 @@ internal static class MigrationCatalog
 internal static class ReferenceCatalog
 {
     private static readonly System.Text.Json.JsonElement Templates = Load();
-    public static int Topics => Templates.EnumerateArray().Select(t => t.GetProperty("topicCode").GetString()).Distinct().Count();
+    /// <summary>Id of the first seeded template, used to collide a seed run.</summary>
+    public static Guid FirstTemplateId => Templates[0].GetProperty("id").GetGuid();
     public static int TemplateCount => Templates.GetArrayLength();
     public static int Versions => Templates.EnumerateArray().Sum(t => t.GetProperty("versions").GetArrayLength());
 

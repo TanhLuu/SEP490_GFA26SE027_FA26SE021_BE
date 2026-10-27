@@ -7,8 +7,8 @@ public static class EngagementSignalQueries
     // Historical first publication counts once even after pause/close; drafts and unrelated tenant posts never count.
     public static IQueryable<Guid> PublishedPosts(IQueryable<BusinessNeed> posts, Guid tenant, Guid company,
         DateTimeOffset start, DateTimeOffset end) =>
-        posts.Where(x => x.CompanyId == company && (x.NeedType == "BUY" || x.NeedType == "SELL") &&
-            x.PublishedAt >= start && x.PublishedAt < end && x.Status != "DRAFT" &&
+        posts.Where(x => x.CompanyId == company && (x.NeedType == NeedType.BUY || x.NeedType == NeedType.SELL) &&
+            x.PublishedAt >= start && x.PublishedAt < end && x.Status != BusinessNeedStatus.DRAFT &&
             x.Scopes.Any(s => s.TenantId == tenant && s.AddedAt <= x.PublishedAt))
             .Select(x => x.BusinessNeedId).Distinct();
 

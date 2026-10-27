@@ -10,9 +10,9 @@ public static class ReportingModel
         auditEvent.HasKey(x => x.AuditEventId);
         auditEvent.Property(x => x.AuditEventId).HasColumnName("audit_event_id");
         auditEvent.Property(x => x.TenantId).HasColumnName("tenant_id");
-        auditEvent.Property(x => x.Category).HasColumnName("category").HasMaxLength(200).IsRequired();
+        auditEvent.Property(x => x.Category).HasConversion<string>().HasColumnName("category").HasMaxLength(200).IsRequired();
         auditEvent.Property(x => x.Action).HasColumnName("action").HasMaxLength(200).IsRequired();
-        auditEvent.Property(x => x.ActorType).HasColumnName("actor_type").HasMaxLength(200).IsRequired();
+        auditEvent.Property(x => x.ActorType).HasConversion<string>().HasColumnName("actor_type").HasMaxLength(200).IsRequired();
         auditEvent.Property(x => x.ActorId).HasColumnName("actor_id");
         auditEvent.Property(x => x.ResourceType).HasColumnName("resource_type").HasMaxLength(200).IsRequired();
         auditEvent.Property(x => x.ResourceId).HasColumnName("resource_id");
@@ -34,7 +34,7 @@ public static class ReportingModel
         metricSnapshot.Property(x => x.MetricSnapshotId).HasColumnName("metric_snapshot_id");
         metricSnapshot.Property(x => x.MetricDefinitionId).HasColumnName("metric_definition_id");
         metricSnapshot.Property(x => x.TenantId).HasColumnName("tenant_id");
-        metricSnapshot.Property(x => x.DimensionType).HasColumnName("dimension_type").HasMaxLength(200).IsRequired();
+        metricSnapshot.Property(x => x.DimensionType).HasConversion<string>().HasColumnName("dimension_type").HasMaxLength(200).IsRequired();
         metricSnapshot.Property(x => x.DimensionId).HasColumnName("dimension_id");
         metricSnapshot.Property(x => x.DimensionLabel).HasColumnName("dimension_label").HasMaxLength(200);
         metricSnapshot.Property(x => x.PeriodStart).HasColumnName("period_start");
@@ -58,7 +58,7 @@ public static class ReportingModel
         reportExportJob.Property(x => x.ReportCode).HasColumnName("report_code").HasMaxLength(200).IsRequired();
         reportExportJob.Property(x => x.FilterJson).HasColumnName("filter_json").HasColumnType("jsonb").IsRequired();
         reportExportJob.Property(x => x.Format).HasColumnName("format").HasMaxLength(200).IsRequired();
-        reportExportJob.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
+        reportExportJob.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(200).IsRequired();
         reportExportJob.Property(x => x.ObjectKey).HasColumnName("object_key").HasMaxLength(512);
         reportExportJob.Property(x => x.ChecksumSha256).HasColumnName("checksum_sha256").HasMaxLength(200);
         reportExportJob.Property(x => x.RequestedAt).HasColumnName("requested_at");
@@ -71,7 +71,7 @@ public static class ReportingModel
         auditExportJob.Property(x => x.TenantId).HasColumnName("tenant_id");
         auditExportJob.Property(x => x.RequestedByAccountId).HasColumnName("requested_by_account_id");
         auditExportJob.Property(x => x.FilterJson).HasColumnName("filter_json").HasColumnType("jsonb").IsRequired();
-        auditExportJob.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
+        auditExportJob.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(200).IsRequired();
         auditExportJob.Property(x => x.ObjectKey).HasColumnName("object_key").HasMaxLength(512);
         auditExportJob.Property(x => x.RequestedAt).HasColumnName("requested_at");
         auditExportJob.Property(x => x.CompletedAt).HasColumnName("completed_at");
@@ -89,7 +89,7 @@ public static class ReportingModel
         inboxMessage.Property(x => x.OccurredAt).HasColumnName("occurred_at");
         inboxMessage.Property(x => x.ReceivedAt).HasColumnName("received_at");
         inboxMessage.Property(x => x.ProcessedAt).HasColumnName("processed_at");
-        inboxMessage.Property(x => x.Status).HasColumnName("status").HasMaxLength(200).IsRequired();
+        inboxMessage.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(200).IsRequired();
         auditEvent.HasIndex(x => new { x.TenantId, x.OccurredAt });
         auditEvent.HasIndex(x => new { x.Category, x.OccurredAt });
         auditEvent.HasIndex(x => x.CorrelationId);

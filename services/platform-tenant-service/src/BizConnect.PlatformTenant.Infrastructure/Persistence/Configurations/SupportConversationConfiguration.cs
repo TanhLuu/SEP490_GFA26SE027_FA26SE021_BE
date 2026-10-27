@@ -16,8 +16,8 @@ public sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Suppo
         b.Property(x => x.MessageId).HasColumnName("message_id").ValueGeneratedNever();
         b.Property(x => x.SupportRequestId).HasColumnName("support_request_id");
         b.Property(x => x.AuthorAccountId).HasColumnName("author_account_id");
-        b.Property(x => x.AuthorRole).HasColumnName("author_role").HasMaxLength(10);
-        b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(30);
+        b.Property(x => x.AuthorRole).HasConversion<string>().HasColumnName("author_role").HasMaxLength(10);
+        b.Property(x => x.Kind).HasConversion<string>().HasColumnName("kind").HasMaxLength(30);
         b.Property(x => x.Body).HasColumnName("body").HasMaxLength(8000);
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.ClientRequestId).HasColumnName("client_request_id");
@@ -31,7 +31,7 @@ public sealed class SupportAttachmentConfiguration : IEntityTypeConfiguration<Su
 {
     public void Configure(EntityTypeBuilder<SupportAttachment> b)
     {
-        b.ToTable("support_attachments", t => t.HasCheckConstraint("ck_support_attachment_size", "octet_length(content) BETWEEN 12 AND 2097152"));
+        b.ToTable("support_attachments", t => t.HasCheckConstraint("ck_support_attachment_size", "size BETWEEN 12 AND 2097152 AND length(object_key) BETWEEN 1 AND 150 AND length(checksum_sha256) = 64 AND checksum_sha256 = lower(checksum_sha256)"));
         b.HasKey(x => x.AttachmentId);
         b.Property(x => x.AttachmentId).HasColumnName("attachment_id").ValueGeneratedNever();
         b.Property(x => x.SupportRequestId).HasColumnName("support_request_id");
@@ -39,7 +39,9 @@ public sealed class SupportAttachmentConfiguration : IEntityTypeConfiguration<Su
         b.Property(x => x.UploadedByAccountId).HasColumnName("uploaded_by_account_id");
         b.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(200);
         b.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(50);
-        b.Property(x => x.Content).HasColumnName("content");
+        b.Property(x => x.ObjectKey).HasColumnName("object_key").HasMaxLength(150).IsRequired();
+        b.Property(x => x.ChecksumSha256).HasColumnName("checksum_sha256").HasMaxLength(64).IsRequired();
+        b.Property(x => x.Size).HasColumnName("size");
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.HasOne<SupportRequest>().WithMany().HasForeignKey(x => x.SupportRequestId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<SupportMessage>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);

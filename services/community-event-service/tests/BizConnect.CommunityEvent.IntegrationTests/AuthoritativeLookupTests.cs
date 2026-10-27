@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -66,7 +67,7 @@ public sealed class AuthoritativeLookupTests
     {
         await using var h=new ContentTestHost(useMembershipFake:false);using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;
         using var a=await h.InitializeAsync();a.DefaultRequestHeaders.Add("X-Correlation-Id","lookup-tests");
-        Task<HttpResponseMessage> Survey(Guid id)=>a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/surveys",new SurveyWriteRequest("Targeted",Audiences:[new(type,id)],Questions:[new("Text","TEXT",true,0)]));
+        Task<HttpResponseMessage> Survey(Guid id)=>a.PostAsJsonAsync($"/api/tenants/{h.Tenant}/surveys",new SurveyWriteRequest("Targeted",Audiences:[new(EnumText.Parse<SurveyAudienceType>(type),id)],Questions:[new("Text",SurveyQuestionType.TEXT,true,0)]));
         Assert.Equal(HttpStatusCode.Created,(await Survey(u.Valid)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,(await Survey(Guid.NewGuid())).StatusCode);
         u.Status=HttpStatusCode.ServiceUnavailable;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Survey(u.Valid)).StatusCode);
@@ -78,7 +79,7 @@ public sealed class AuthoritativeLookupTests
     {
         await using var h=new ContentTestHost();using var u=new Upstream(h);h.IntegrationConfigure=u.Configure;using var a=await h.InitializeAsync();a.DefaultRequestHeaders.Add("X-Correlation-Id","lookup-tests");
         var route=$"/api/tenants/{h.Tenant}/voting-sessions";
-        var input=new VotingWriteRequest("Election",DateTimeOffset.UtcNow.AddHours(-1),DateTimeOffset.UtcNow.AddHours(1),"PUBLISHED_AFTER_CLOSE","HIGHEST_VOTES",Options:[new("A"),new("B",1)]);
+        var input=new VotingWriteRequest("Election",DateTimeOffset.UtcNow.AddHours(-1),DateTimeOffset.UtcNow.AddHours(1),VotingResultVisibility.PUBLISHED_AFTER_CLOSE,"HIGHEST_VOTES",Options:[new("A"),new("B",1)]);
         Assert.Equal(HttpStatusCode.Created,(await a.PostAsJsonAsync(route,input)).StatusCode);
         u.Enabled=false;Assert.Equal(HttpStatusCode.Forbidden,(await a.PostAsJsonAsync(route,input)).StatusCode);
         u.Enabled=true;u.WrongTenant=true;Assert.Equal(HttpStatusCode.ServiceUnavailable,(await a.PostAsJsonAsync(route,input)).StatusCode);

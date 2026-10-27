@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Caching;
 using BizConnect.Tenancy;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
@@ -24,6 +25,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddIntegrationRetention<CompanyMembershipDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (tax id, contact e-mail, phone); Production refuses to start without them.

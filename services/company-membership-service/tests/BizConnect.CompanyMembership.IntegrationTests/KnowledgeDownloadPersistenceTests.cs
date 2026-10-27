@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.API.Controllers;
 using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
@@ -27,7 +28,7 @@ public sealed class KnowledgeDownloadPersistenceTests
             db.Add(new AssociationKnowledgeDocument
             {
                 DocumentId = id, TenantId = tenant, Title = "Original download rollback test", OriginalFileName = "Quy chế hiệp hội.docx",
-                OriginalFileContent = original, SourceVersion = 1, Status = "ACTIVE", UploadedBy = Guid.NewGuid(),
+                OriginalFileContent = original, SourceVersion = 1, Status = KnowledgeDocumentStatus.ACTIVE, UploadedBy = Guid.NewGuid(),
                 CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
             });
             await db.SaveChangesAsync(); db.ChangeTracker.Clear();

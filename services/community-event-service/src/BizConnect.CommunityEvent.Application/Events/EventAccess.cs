@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Security;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -53,6 +54,6 @@ public sealed class EventAccess(ICurrentActor actor, ICommunityAccessAuthorizer 
     public static void EnsureEligible(Event e, EventParticipantContext context)
     {
         if (e.TenantId != context.TenantId || !context.CompanyUsable ||
-            (e.Visibility == "MEMBERS_ONLY" && (!context.MembershipActive || context.MembershipId is null))) throw new ForbiddenException();
+            (e.Visibility == ContentVisibility.MEMBERS_ONLY && (!context.MembershipActive || context.MembershipId is null))) throw new ForbiddenException();
     }
 }

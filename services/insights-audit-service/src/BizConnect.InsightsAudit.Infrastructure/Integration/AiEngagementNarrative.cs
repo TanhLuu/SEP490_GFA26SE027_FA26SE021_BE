@@ -8,7 +8,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.Integration;
 
 public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync owners, IEngagementAssessmentFacts facts) : IEngagementNarrative
 {
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    private static readonly JsonSerializerOptions Json = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     public async Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
         => await AnalyzePreparedAsync(tenant, company, requestId, await PrepareAsync(tenant, company, requestId, ct), ct);
 

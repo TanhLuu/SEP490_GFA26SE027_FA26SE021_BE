@@ -22,8 +22,8 @@ public sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
         builder.Property(x => x.Body).HasColumnName("body").HasColumnType("text").IsRequired();
         builder.Property(x => x.BodyFormat).HasColumnName("body_format").HasMaxLength(20).HasDefaultValue("TEXT");
         builder.Property(x => x.CoverObjectKey).HasColumnName("cover_object_key").HasMaxLength(500);
-        builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
-        builder.Property(x => x.Visibility).HasColumnName("visibility").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Visibility).HasConversion<string>().HasColumnName("visibility").HasMaxLength(20).IsRequired();
         builder.Property(x => x.AuthorAccountId).HasColumnName("author_account_id").HasColumnType("uuid");
         builder.Property(x => x.PublishedAt).HasColumnName("published_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");

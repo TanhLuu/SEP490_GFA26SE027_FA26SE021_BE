@@ -17,8 +17,8 @@ public sealed class BusinessNeedSchemaFilter : ISchemaFilter
         }
         if (schema.Properties.TryGetValue("expiresAt", out var expiry))
             expiry.Description = "Display end in ISO 8601, strictly in the future. Creation: null selects the SA default from publication. Update: omitted preserves the deadline; null explicitly resets to the current default. Independent of delivery dates. At the deadline the post is CLOSED and must be reposted as a new draft.";
-        SetEnum(schema, "needType", BusinessNeedPolicy.NeedTypes);
-        SetEnum(schema, "status", BusinessNeedPolicy.Statuses);
+        SetEnum(schema, "needType", Enum.GetNames<NeedType>());
+        SetEnum(schema, "status", Enum.GetNames<BusinessNeedStatus>());
         if (schema.Properties.TryGetValue("expectedVersion", out var expected))
         {
             expected.Minimum = 0;
@@ -53,9 +53,9 @@ public sealed class PaginationOperationFilter : IOperationFilter
                 parameter.Description = "Page size from 1 to 100 (default 20).";
             }
             if (parameter.Name == "needType")
-                parameter.Schema.Enum = BusinessNeedPolicy.NeedTypes.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+                parameter.Schema.Enum = Enum.GetNames<NeedType>().Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
             if (parameter.Name == "status" && context.MethodInfo.DeclaringType?.Name == "BusinessNeedsController")
-                parameter.Schema.Enum = BusinessNeedPolicy.Statuses.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+                parameter.Schema.Enum = Enum.GetNames<BusinessNeedStatus>().Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
         }
     }
 }

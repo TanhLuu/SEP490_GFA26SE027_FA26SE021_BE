@@ -1,3 +1,4 @@
+using BizConnect.Storage;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,14 +11,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 
-public sealed class SupportConversationRepository(PlatformTenantDbContext db) : ISupportConversationRepository
+public sealed class SupportConversationRepository(PlatformTenantDbContext db, IPrivateFileStorage storage) : ISupportConversationRepository
 {
     public const string NoticeEvent = "platform.support.notification.v1";
     internal static SupportMessage AddActivity(PlatformTenantDbContext db, SupportRequest request, Guid? actor, string role,
         string kind, string body, DateTimeOffset now, Guid? clientId = null, string? hash = null)
     {
         var message = new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId,
-            AuthorAccountId = actor, AuthorRole = role, Kind = kind, Body = body, CreatedAt = now, ClientRequestId = clientId, InputHash = hash };
+            AuthorAccountId = actor, AuthorRole = Enum.Parse<SupportAuthorRole>(role), Kind = Enum.Parse<SupportMessageKind>(kind), Body = body, CreatedAt = now, ClientRequestId = clientId, InputHash = hash };
         db.SupportMessages.Add(message);
         db.OutboxMessages.Add(OutboxMessage.Create(message.MessageId, NoticeEvent, "SupportRequest", request.SupportRequestId, 1,
             JsonSerializer.Serialize(new { request.TenantId, RequestId = request.SupportRequestId, MessageId = message.MessageId,
@@ -80,7 +81,7 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
         var ids = messages.Select(x => x.MessageId).ToArray();
         var attachments = await db.SupportAttachments.AsNoTracking().Where(x => x.MessageId != null && ids.Contains(x.MessageId.Value))
             .Select(x => new { x.MessageId, x.AttachmentId, x.FileName, x.ContentType }).ToArrayAsync(ct);
-        return new(messages.Select(x => new SupportMessageView(x.MessageId, x.AuthorAccountId, x.AuthorRole, x.Kind, x.Body, x.CreatedAt,
+        return new(messages.Select(x => new SupportMessageView(x.MessageId, x.AuthorAccountId, x.AuthorRole.ToString(), x.Kind.ToString(), x.Body, x.CreatedAt,
             attachments.Where(a => a.MessageId == x.MessageId).Select(a => new SupportAttachmentView(a.AttachmentId,a.FileName,a.ContentType)).ToArray())).ToArray(), page, size, total);
     }
     public async Task<SupportAttachmentView> UploadAsync(Guid? tenant, Guid id, Guid actor, bool requester, string fileName, string mediaType, byte[] content, DateTimeOffset now, CancellationToken ct)
@@ -92,16 +93,25 @@ public sealed class SupportConversationRepository(PlatformTenantDbContext db) : 
         if (await db.SupportAttachments.CountAsync(x => x.SupportRequestId == id && x.UploadedByAccountId == actor && x.MessageId == null, ct) >= 6)
             throw new ApplicationValidationException("Too many pending images. Send the existing images first.");
         var attachment = new SupportAttachment { AttachmentId = Guid.NewGuid(), SupportRequestId = id, UploadedByAccountId = actor,
-            FileName = fileName, ContentType = mediaType, Content = content, CreatedAt = now };
+            FileName = fileName, ContentType = mediaType, CreatedAt = now };
+        var stored = await storage.PutAsync("support", id, attachment.AttachmentId, content, ct);
+        attachment.ObjectKey=stored.ObjectKey; attachment.ChecksumSha256=stored.ChecksumSha256; attachment.Size=stored.Size;
         db.SupportAttachments.Add(attachment); await db.SaveChangesAsync(ct); if (tx is not null) await tx.CommitAsync(ct);
         return new(attachment.AttachmentId,fileName,mediaType);
     }
     public async Task<SupportAttachmentFile> DownloadAsync(Guid id, Guid attachmentId, Guid actor, CancellationToken ct)
     {
         var result = await db.SupportAttachments.AsNoTracking().Where(x => x.SupportRequestId == id && x.AttachmentId == attachmentId
-            && (x.MessageId != null || x.UploadedByAccountId == actor)).Select(x => new SupportAttachmentFile(x.FileName,x.ContentType,x.Content)).SingleOrDefaultAsync(ct);
-        return result ?? throw new NotFoundException("Support image was not found.");
+            && (x.MessageId != null || x.UploadedByAccountId == actor)).SingleOrDefaultAsync(ct);
+        if (result is null) throw new NotFoundException("Support image was not found.");
+        return new(result.FileName,result.ContentType,await storage.ReadAsync("support",id,result.ObjectKey,result.ChecksumSha256,result.Size,ct));
     }
-    public Task<int> CleanupAttachmentsAsync(DateTimeOffset now, CancellationToken ct) =>
-        db.SupportAttachments.Where(x => x.MessageId == null && x.CreatedAt < now.AddDays(-1)).ExecuteDeleteAsync(ct);
+    public async Task<int> CleanupAttachmentsAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        await using var tx=await db.Database.BeginTransactionAsync(ct);var cutoff=now.AddDays(-1);
+        var expired=await db.SupportAttachments.FromSqlInterpolated($"SELECT * FROM support_attachments WHERE message_id IS NULL AND created_at < {cutoff} ORDER BY created_at LIMIT 500 FOR UPDATE SKIP LOCKED").ToArrayAsync(ct);
+        db.SupportAttachments.RemoveRange(expired); await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+        foreach(var file in expired) await storage.DeleteAsync("support",file.SupportRequestId,file.ObjectKey,ct);
+        return expired.Length;
+    }
 }

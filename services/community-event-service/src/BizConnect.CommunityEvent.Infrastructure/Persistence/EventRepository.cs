@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -76,16 +77,16 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
     private async Task PromoteWaitlistAsync(Event e, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (e.Status != "OPEN" || now >= e.StartsAt || e.RegistrationClosesAt <= now || e.RegistrationOpensAt > now) return;
+        if (e.Status != EventStatus.OPEN || now >= e.StartsAt || e.RegistrationClosesAt <= now || e.RegistrationOpensAt > now) return;
         var occupied = await OccupiedAsync(e.EventId, ct);
         var available = e.Capacity is { } capacity ? Math.Max(0, capacity - occupied) : 100;
         if (available == 0) return;
-        var waiting = await db.EventRegistrations.Where(r => r.EventId == e.EventId && r.Status == "WAITLISTED")
+        var waiting = await db.EventRegistrations.Where(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.WAITLISTED)
             .OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Take((int)Math.Min(available, 100)).ToArrayAsync(ct);
         foreach (var r in waiting)
         {
             r.Promote(e, occupied++, now);
-            if (r.Status == "PENDING_PAYMENT") db.OutboxMessages.Add(EventFeeMessages.Request(e, r));
+            if (r.Status == EventRegistrationStatus.PENDING_PAYMENT) db.OutboxMessages.Add(EventFeeMessages.Request(e, r));
         }
         AppendNotices(e);
         if (waiting.Length > 0) await db.SaveChangesAsync(ct);
@@ -93,37 +94,37 @@ public sealed class EventRepository(CommunityEventDbContext db, IEventQuotaPolic
     public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null)
     {
         var query = db.Events.AsNoTracking().Where(e => e.TenantId == tenant);
-        if (status is not null) query = query.Where(e => e.Status == status);
+        if (status is not null) { var parsed=EnumText.Parse<EventStatus>(status); query = query.Where(e => e.Status == parsed); }
         if (participant is not null)
-            query = query.Where(e => e.Status != "DRAFT" && (e.Visibility == "PUBLIC" ||
-                (e.Visibility == "MEMBERS_ONLY" && participant.MembershipActive && participant.MembershipId != null)));
+            query = query.Where(e => e.Status != EventStatus.DRAFT && (e.Visibility == ContentVisibility.PUBLIC ||
+                (e.Visibility == ContentVisibility.MEMBERS_ONLY && participant.MembershipActive && participant.MembershipId != null)));
         var now = clock.GetUtcNow();
         var accountId = participant?.AccountId;
-        if (participant is not null && view == "upcoming") query = query.Where(e => e.EndsAt > now && e.Status != "CANCELLED");
-        if (participant is not null && view == "past") query = query.Where(e => e.EndsAt <= now || e.Status == "CANCELLED");
-        if (participant is not null && view == "registered") query = query.Where(e => db.EventRegistrations.Any(r => r.EventId == e.EventId && r.AccountId == participant.AccountId && r.Status != "CANCELLED"));
+        if (participant is not null && view == "upcoming") query = query.Where(e => e.EndsAt > now && e.Status != EventStatus.CANCELLED);
+        if (participant is not null && view == "past") query = query.Where(e => e.EndsAt <= now || e.Status == EventStatus.CANCELLED);
+        if (participant is not null && view == "registered") query = query.Where(e => db.EventRegistrations.Any(r => r.EventId == e.EventId && r.AccountId == participant.AccountId && r.Status != EventRegistrationStatus.CANCELLED));
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderBy(e => e.StartsAt).ThenBy(e => e.EventId).Skip(page.Offset).Take(page.PageSize)
             .Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText,
                 accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId)
-                    .OrderBy(r => r.Status == "CANCELLED").ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId)
-                    .Select(r => r.Status).FirstOrDefault(), e.Capacity,
-                db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == "CONFIRMED"))).ToArrayAsync(ct);
+                    .OrderBy(r => r.Status == EventRegistrationStatus.CANCELLED).ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId)
+                    .Select(r => (EventRegistrationStatus?)r.Status).FirstOrDefault(), e.Capacity,
+                db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED))).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
     public Task<EventRegistration?> RegistrationAsync(Guid eventId, Guid account, CancellationToken ct) =>
-        db.EventRegistrations.Where(r => r.EventId == eventId && r.AccountId == account).OrderBy(r => r.Status == "CANCELLED").ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).FirstOrDefaultAsync(ct);
+        db.EventRegistrations.Where(r => r.EventId == eventId && r.AccountId == account).OrderBy(r => r.Status == EventRegistrationStatus.CANCELLED).ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).FirstOrDefaultAsync(ct);
     public Task<EventRegistration?> RegistrationByIdAsync(Guid eventId, Guid registration, CancellationToken ct) =>
         db.EventRegistrations.SingleOrDefaultAsync(r => r.EventId == eventId && r.RegistrationId == registration, ct);
     public async Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct) =>
         await db.EventRegistrations.Where(r => r.EventId == eventId).OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).ToArrayAsync(ct);
     public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) =>
-        db.EventRegistrations.LongCountAsync(r => r.EventId == eventId && (r.Status == "CONFIRMED" || r.Status == "PENDING_PAYMENT"), ct);
+        db.EventRegistrations.LongCountAsync(r => r.EventId == eventId && (r.Status == EventRegistrationStatus.CONFIRMED || r.Status == EventRegistrationStatus.PENDING_PAYMENT), ct);
     public void AddRegistration(EventRegistration registration) => db.EventRegistrations.Add(registration);
     public async Task<PageResult<EventRegistrationDto>> RegistrationsAsync(Guid eventId, PageRequest page, string? status, CancellationToken ct)
     {
         var query = db.EventRegistrations.AsNoTracking().Where(r => r.EventId == eventId);
-        if (status is not null) query = query.Where(r => r.Status == status);
+        if (status is not null) { var parsed=EnumText.Parse<EventRegistrationStatus>(status); query = query.Where(r => r.Status == parsed); }
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Skip(page.Offset).Take(page.PageSize)
             .Select(r => new EventRegistrationDto(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId,

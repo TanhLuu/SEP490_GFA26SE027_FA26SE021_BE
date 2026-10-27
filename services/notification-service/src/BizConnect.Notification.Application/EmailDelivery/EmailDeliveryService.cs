@@ -17,7 +17,7 @@ public sealed class EmailDeliveryService(IEmailDeliveryStore store, SafeTemplate
             var template = await store.GetActiveTemplateAsync(request.TemplateCode, ct);
             var message = renderer.Render(template, request);
             var claim = await store.ClaimAsync(new(request.RequestId, request.RecipientAccountId, request.TemplateCode,
-                template.TopicId, template.VersionId, configuration.ProviderId), ct);
+                template.TopicCode, template.VersionId), ct);
             if (claim.Existing is not null) return claim.Existing;
             var attemptId = claim.ClaimedAttemptId!.Value;
             EmailTransportResult result;

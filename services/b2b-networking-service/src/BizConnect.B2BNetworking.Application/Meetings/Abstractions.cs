@@ -10,7 +10,7 @@ public static class MeetingPolicy
         NetworkingExecution.Owner(actor, company);
         if (company != connection.CompanyAId && company != connection.CompanyBId)
             throw new RequestFailure(403, "MEETING_CONNECTION_PARTICIPANT_REQUIRED");
-        if (connection.Status != "CONNECTED") throw new RequestFailure(409, "MEETING_CONNECTED_CONNECTION_REQUIRED");
+        if (connection.Status != ConnectionStatus.CONNECTED) throw new RequestFailure(409, "MEETING_CONNECTED_CONNECTION_REQUIRED");
     }
     public static void RequireParticipantCompany(ParticipantIdentity identity, Connection connection)
     {
@@ -33,8 +33,8 @@ public sealed record MeetingView(Guid MeetingId, Guid ConnectionId, string Title
     string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Status,
     Guid CreatedByAccountId, DateTimeOffset CreatedAt, long Version)
 {
-    public static MeetingView From(Meeting x) => new(x.MeetingId, x.ConnectionId, x.Title, x.Description, x.MeetingType,
-        x.LocationText, x.MeetingUrl, x.StartsAt, x.EndsAt, x.Status, x.CreatedByAccountId, x.CreatedAt, x.Version);
+    public static MeetingView From(Meeting x) => new(x.MeetingId, x.ConnectionId, x.Title, x.Description, x.MeetingType.ToString(),
+        x.LocationText, x.MeetingUrl, x.StartsAt, x.EndsAt, x.Status.ToString(), x.CreatedByAccountId, x.CreatedAt, x.Version);
 }
 public sealed record MeetingParticipantView(Guid MeetingParticipantId, Guid MeetingId, Guid CompanyId, Guid AccountId,
     string ResponseStatus, DateTimeOffset? RespondedAt, string? AccountName = null, string? CompanyName = null);

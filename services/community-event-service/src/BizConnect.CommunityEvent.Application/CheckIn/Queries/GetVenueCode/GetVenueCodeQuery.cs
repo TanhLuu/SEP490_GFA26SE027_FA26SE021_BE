@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -20,7 +21,7 @@ public sealed class GetVenueCodeQueryHandler(
         var secret = key.Key ?? throw new EventStateException("Venue check-in is not configured.");
         var e = await events.FindAsync(message.Tenant, message.EventId, ct) ?? throw new NotFoundException();
         var now = clock.GetUtcNow();
-        if (e.Status is not ("PUBLISHED" or "OPEN" or "CLOSED") || now > e.EndsAt) throw new EventStateException("Check-in is unavailable.");
+        if (e.Status is not (EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED) || now > e.EndsAt) throw new EventStateException("Check-in is unavailable.");
         return VenueCodes.Issue(secret, message.Tenant, message.EventId, now);
     }
 }

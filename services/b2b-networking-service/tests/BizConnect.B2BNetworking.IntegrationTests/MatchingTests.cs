@@ -76,7 +76,7 @@ public sealed class MatchingTests
         var owner = Guid.NewGuid(); var tenant = Guid.NewGuid(); var candidate = Guid.NewGuid();
         await Company(f, tenant, owner); await Company(f, tenant, candidate);
         var need = BusinessNeed.Create(owner, Guid.NewGuid(), new("Buy equipment", "Allowed need context", "BUY"), [tenant], Now);
-        need.Activate(0, Now, 30);
+        need.Activate(0, Now);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); });
         return new(owner, tenant, candidate, need);
     }
@@ -85,7 +85,7 @@ public sealed class MatchingTests
         await f.SendAsync(FoundationFactory.Company(id, "Company " + id, status: status));
         await f.SendAsync(FoundationFactory.Membership(tenant, id, status: membership));
         var offer = BusinessNeed.Create(id, Guid.NewGuid(), new("Sell equipment", "Available equipment", "SELL"), [tenant], Now);
-        offer.Activate(0, Now, 30);
+        offer.Activate(0, Now);
         await f.InspectAsync(async db => { db.BusinessNeeds.Add(offer); await db.SaveChangesAsync(); });
     }
     private static HttpClient Client(FoundationFactory f, Guid company, Guid? tenant = null, string role = "BUSINESS_OWNER", bool permission = true)
@@ -119,7 +119,7 @@ public sealed class MatchingTests
         await f.InspectAsync(async db =>
         {
             int[] counts = [await db.Connections.CountAsync(), await db.ConnectionContexts.CountAsync(), await db.ConnectionHistories.CountAsync(),
-                await db.BusinessIntroductions.CountAsync(), await db.SavedPosts.CountAsync(),
+                await db.BusinessIntroductions.CountAsync(),
                 await db.Meetings.CountAsync(), await db.MeetingParticipants.CountAsync(), await db.MeetingHistories.CountAsync(),
                 await db.BusinessNeeds.CountAsync(), await db.Outbox.CountAsync(), await db.Inbox.CountAsync()];
             result = JsonSerializer.Serialize(new

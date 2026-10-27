@@ -106,7 +106,7 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
     pin_retrieval_text(monkeypatch, "solar")
     url = database_url("conversation_limits"); migrate(url,"downgrade","base"); migrate(url)
     keys = ServiceTokens(tmp_path/"public.pem")
-    settings = keys.settings(connection=url, AI_CONVERSATION_MESSAGE_MAX_CHARS=100,
+    settings = keys.settings(connection=url, AI_CONVERSATION_MESSAGE_MAX_CHARS=100, AI_ASSISTANT_MAX_INPUT_CHARS=100,
         AI_CONVERSATION_HISTORY_MAX_MESSAGES=5, AI_CONVERSATION_HISTORY_MAX_CHARS=60,
         AI_PROVIDER_TIMEOUT_SECONDS=.2)
     app = create_app(settings); tenant = uuid4()
@@ -138,7 +138,7 @@ async def test_conversation_history_limits_idempotency_and_concurrency_workflow(
             with pytest.raises(ExecutionError) as failure: await answer(request("key-1","different"))
             assert failure.value.code == ErrorCode.IDEMPOTENCY_CONFLICT
             with pytest.raises(ExecutionError) as failure: await answer(request(message="x"*101))
-            assert failure.value.code == ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE
+            assert failure.value.code == ErrorCode.QUESTION_TOO_LONG
             for text in ("còn 2", "còn 3", "còn 4"):
                 await answer(request(message=text))
             payload = provider.calls[-1]["payload"]["messages"]

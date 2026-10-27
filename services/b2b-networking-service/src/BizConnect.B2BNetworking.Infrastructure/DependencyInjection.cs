@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Caching;
 using BizConnect.Tenancy;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
@@ -14,6 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddIntegrationRetention<B2BNetworkingDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         if (new NpgsqlConnectionStringBuilder(connectionString).Database != "b2b_networking_db")
@@ -38,9 +40,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Catalog.ICompanyCatalogStore, CompanyCatalogStore>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedRepository, BusinessNeedRepository>();
         services.AddScoped<Application.BusinessNeeds.IMeasurementUnitRepository, MeasurementUnitRepository>();
-        services.AddScoped<Application.BusinessNeeds.IBusinessPostPolicyRepository, BusinessPostPolicyRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();
-        services.AddScoped<Application.BusinessNeeds.ISavedPostRepository, SavedPostRepository>();
         services.AddScoped<Application.BusinessNeeds.IRecommendedPostRepository, RecommendedPostRepository>();
         services.AddScoped<Application.Networking.INetworkingRepository, NetworkingRepository>();
         services.AddScoped<Application.Networking.INetworkingUnitOfWork, NetworkingUnitOfWork>();

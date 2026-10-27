@@ -3,7 +3,7 @@ namespace BizConnect.CommunityEvent.Domain.Voting;
 public sealed class VotingStateException(string message) : Exception(message);
 public sealed record VotingOptionInput(string OptionText, int SortOrder = 0);
 public sealed record VotingConfiguration(string Title, string? Description, DateTimeOffset OpensAt,
-    DateTimeOffset ClosesAt, string ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
+    DateTimeOffset ClosesAt, VotingResultVisibility ResultVisibility, string DecisionRule, decimal? ThresholdPercent,
     IReadOnlyList<VotingOptionInput>? Options, decimal? MinimumTurnoutPercent = 50m);
 
 public sealed class VotingSession
@@ -14,10 +14,10 @@ public sealed class VotingSession
     public Guid TenantId { get; private set; }
     public string Title { get; private set; } = null!;
     public string? Description { get; private set; }
-    public string Status { get; private set; } = "DRAFT";
+    public VotingSessionStatus Status { get; private set; } = VotingSessionStatus.DRAFT;
     public DateTimeOffset OpensAt { get; private set; }
     public DateTimeOffset ClosesAt { get; private set; }
-    public string ResultVisibility { get; private set; } = null!;
+    public VotingResultVisibility ResultVisibility { get; private set; }
     public string DecisionRule { get; private set; } = null!;
     public decimal? ThresholdPercent { get; private set; }
     public decimal? MinimumTurnoutPercent { get; private set; }
@@ -44,7 +44,7 @@ public sealed class VotingSession
 
     public void EnsureDraft()
     {
-        if (Status != "DRAFT") throw new VotingStateException("Voting configuration is frozen.");
+        if (Status != VotingSessionStatus.DRAFT) throw new VotingStateException("Voting configuration is frozen.");
     }
 
     public void Update(VotingConfiguration config)
@@ -55,7 +55,7 @@ public sealed class VotingSession
         if (string.IsNullOrWhiteSpace(config.Title) || config.Title.Trim().Length > 250)
             throw new InputValidationException("COMMUNITY_TEXT_INVALID", "title");
         if (config.OpensAt >= config.ClosesAt) throw new InputValidationException("VOTING_TIME_INVALID", "closesAt");
-        if (config.ResultVisibility is not ("INTERNAL_ONLY" or "PUBLISHED_AFTER_CLOSE"))
+        if (config.ResultVisibility is not (VotingResultVisibility.INTERNAL_ONLY or VotingResultVisibility.PUBLISHED_AFTER_CLOSE))
             throw new InputValidationException("VOTING_VISIBILITY_INVALID", "resultVisibility");
         InputValidation.Text(config.Description, 10000, "description", multiline: true);
         ValidateDecision(config.DecisionRule, config.ThresholdPercent);
@@ -94,29 +94,29 @@ public sealed class VotingSession
         EnsureCanOpen();
         if (now >= ClosesAt) throw new VotingStateException("Voting window has ended.");
         var snapshot = memberships.Distinct().Select(id => VoteEligibility.Create(VotingSessionId, id, now)).ToArray();
-        Status = "OPEN"; EligibilitySnapshottedAt = now.ToUniversalTime();
+        Status = VotingSessionStatus.OPEN; EligibilitySnapshottedAt = now.ToUniversalTime();
         return snapshot;
     }
 
     public void Close(DateTimeOffset now)
     {
-        if (Status != "OPEN") throw new VotingStateException("Only OPEN sessions may close.");
-        Status = "CLOSED"; ClosedAt = now.ToUniversalTime();
+        if (Status != VotingSessionStatus.OPEN) throw new VotingStateException("Only OPEN sessions may close.");
+        Status = VotingSessionStatus.CLOSED; ClosedAt = now.ToUniversalTime();
     }
     public void Cancel()
     {
-        if (Status is not ("DRAFT" or "OPEN")) throw new VotingStateException("Session cannot be cancelled.");
-        Status = "CANCELLED";
+        if (Status is not (VotingSessionStatus.DRAFT or VotingSessionStatus.OPEN)) throw new VotingStateException("Session cannot be cancelled.");
+        Status = VotingSessionStatus.CANCELLED;
     }
     public void Publish(DateTimeOffset now)
     {
-        if (Status != "CLOSED" || ResultVisibility != "PUBLISHED_AFTER_CLOSE" || PublishedAt is not null)
+        if (Status != VotingSessionStatus.CLOSED || ResultVisibility != VotingResultVisibility.PUBLISHED_AFTER_CLOSE || PublishedAt is not null)
             throw new VotingStateException("Results cannot be published.");
         PublishedAt = now.ToUniversalTime();
     }
     public void ValidateCast(Guid optionId, DateTimeOffset now)
     {
-        if (Status != "OPEN" || now < OpensAt || now >= ClosesAt)
+        if (Status != VotingSessionStatus.OPEN || now < OpensAt || now >= ClosesAt)
             throw new VotingStateException("Voting is not open at this time.");
         if (!_options.Any(o => o.VotingOptionId == optionId)) throw new ArgumentException("Invalid voting option.");
     }

@@ -28,7 +28,7 @@ public sealed class AiAssistantAccountReaderTests
         {
             Member = new() { MembershipId = Guid.NewGuid(), TenantId = Tenant, CompanyId = Company, Status = MembershipStatus.ACTIVE };
             Term = new() { SubscriptionId = Guid.NewGuid(), MembershipId = Member.MembershipId, PackageVersionId = Guid.NewGuid(),
-                BillingInvoiceId = Guid.NewGuid(), Status = "PAID", StartsAt = Clock.GetUtcNow().AddDays(-1), EndsAt = Clock.GetUtcNow().AddMonths(1), CreatedAt = Clock.GetUtcNow().AddDays(-1) };
+                BillingInvoiceId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PAID, StartsAt = Clock.GetUtcNow().AddDays(-1), EndsAt = Clock.GetUtcNow().AddMonths(1), CreatedAt = Clock.GetUtcNow().AddDays(-1) };
             Store.Rows.AddRange([new Company { CompanyId = Company, Status = CompanyStatus.ACTIVE }, Member, Term,
                 new MembershipPackageVersion { PackageVersionId = Term.PackageVersionId, Name = "Gói đang dùng" }]);
             Billing.Invoice = new(Term.BillingInvoiceId.Value, Tenant, "MEMBERSHIP_FEE", Term.SubscriptionId,
@@ -43,7 +43,7 @@ public sealed class AiAssistantAccountReaderTests
         var f = new Fixture();
         var other = new Membership { MembershipId = Guid.NewGuid(), CompanyId = Guid.NewGuid(), TenantId = f.Tenant, Status = MembershipStatus.ACTIVE };
         f.Store.Rows.AddRange([other, new MembershipPackageSubscription { MembershipId = other.MembershipId,
-            SubscriptionId = Guid.NewGuid(), CreatedAt = f.Clock.GetUtcNow().AddDays(1), Status = "PENDING" }]);
+            SubscriptionId = Guid.NewGuid(), CreatedAt = f.Clock.GetUtcNow().AddDays(1), Status = PackageSubscriptionStatus.PENDING }]);
         var result = await f.Read();
         Assert.Equal(f.Company, result.CompanyId); Assert.Equal(f.Actor.ToString("D"), result.ExternalActorId);
         Assert.Equal(f.Tenant, result.TenantId); Assert.Equal("PAID", result.MembershipFeeStatus);
@@ -69,7 +69,7 @@ public sealed class AiAssistantAccountReaderTests
     {
         var f = new Fixture(); f.Billing.Fail = true;
         Assert.Null((await f.Read()).MembershipFeeStatus);
-        Assert.Equal("PAID", f.Term.Status);
+        Assert.Equal(PackageSubscriptionStatus.PAID, f.Term.Status);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class AiAssistantAccountReaderTests
     {
         var f = new Fixture();
         var pending = new MembershipPackageSubscription { MembershipId = f.Member.MembershipId, SubscriptionId = Guid.NewGuid(),
-            BillingInvoiceId = Guid.NewGuid(), PackageVersionId = Guid.NewGuid(), Status = "PENDING", CreatedAt = f.Clock.GetUtcNow() };
+            BillingInvoiceId = Guid.NewGuid(), PackageVersionId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PENDING, CreatedAt = f.Clock.GetUtcNow() };
         f.Store.Rows.Add(pending);
         f.Billing.Invoice = new(pending.BillingInvoiceId.Value, f.Tenant, "MEMBERSHIP_FEE", pending.SubscriptionId,
             "COMPANY", f.Company, "TENANT", f.Tenant, null, "ISSUED");
@@ -101,7 +101,7 @@ public sealed class AiAssistantAccountReaderTests
         var f = new Fixture();
         f.Member.EndsAt = f.Clock.GetUtcNow().AddYears(2);
         f.Store.Rows.Add(new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(),
-            MembershipId = f.Member.MembershipId, PackageVersionId = Guid.NewGuid(), Status = "PAID",
+            MembershipId = f.Member.MembershipId, PackageVersionId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PAID,
             StartsAt = f.Term.EndsAt, EndsAt = f.Member.EndsAt, CreatedAt = f.Clock.GetUtcNow() });
         var result = await f.Read();
         Assert.Equal(f.Term.EndsAt, result.PackageEndsAt);
@@ -114,7 +114,7 @@ public sealed class AiAssistantAccountReaderTests
     {
         var f = new Fixture();
         f.Member.EndsAt = f.Clock.GetUtcNow().AddYears(1);
-        f.Term.Status = "PENDING";
+        f.Term.Status = PackageSubscriptionStatus.PENDING;
         var result = await f.Read();
         Assert.Null(result.PackageName);
         Assert.Null(result.PackageEndsAt);

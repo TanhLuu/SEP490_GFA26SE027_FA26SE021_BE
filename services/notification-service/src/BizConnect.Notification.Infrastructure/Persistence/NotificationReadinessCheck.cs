@@ -13,7 +13,7 @@ public sealed class NotificationReadinessCheck(NotificationDbContext db, TenantS
         {
             if (!await db.Database.CanConnectAsync(ct) || (await db.Database.GetPendingMigrationsAsync(ct)).Any())
                 return HealthCheckResult.Unhealthy("Notification database or baseline migration unavailable.");
-            await db.NotificationTopics.CountAsync(ct);
+            await db.NotificationTemplates.CountAsync(ct);
             await db.EmailConfigurations.CountAsync(ct);
             if (await TenantSchemaHealth.BehindAsync(storage, registry, provisioner, ct) is { } behind)
                 return HealthCheckResult.Unhealthy(behind);

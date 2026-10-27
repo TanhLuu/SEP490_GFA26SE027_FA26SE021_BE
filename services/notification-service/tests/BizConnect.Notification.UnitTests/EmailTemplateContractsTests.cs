@@ -86,7 +86,7 @@ public sealed class EmailTemplateContractsTests
                 "MEMBERSHIP_INVITATION" => "{{companyName}} {{actionUrl}}",
                 _ => "{{actionUrl}} {{expiresAt}}"
             };
-            return Task.FromResult(new ActiveEmailTemplate(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+            return Task.FromResult(new ActiveEmailTemplate("EMAIL_TOPIC", Guid.NewGuid(), Guid.NewGuid(),
                 DeliveryPolicy.PersistedCode(code), "System email", body));
         }
         public Task<(Guid? ClaimedAttemptId, EmailDeliveryResult? Existing)> ClaimAsync(DeliveryClaim claim, CancellationToken ct)

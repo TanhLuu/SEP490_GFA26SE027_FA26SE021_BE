@@ -45,7 +45,7 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
         {
             // NewCount covers the whole stored list, not only the top PerNeed shown in the overview.
             var full = await NeedViewAsync(need, q.TenantId, limits.MaxTopK, ct);
-            items.Add(new(need.BusinessNeedId, need.Title, need.NeedType, full.Items.Count(x => x.IsNew),
+            items.Add(new(need.BusinessNeedId, need.Title, need.NeedType.ToString(), full.Items.Count(x => x.IsNew),
                 full with { Items = full.Items.Take(q.PerNeed).ToArray() }));
         }
         return new(items, needs.Page, needs.PageSize, needs.TotalCount);
@@ -109,7 +109,7 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
         var subjectChanged = set.SubjectVersion is not null && set.SubjectVersion != need.Version;
         var validPosts = current.Values.ToDictionary(x => x.CompanyId, company => company.Posts ?? []);
         bool HasEvidence(RecommendedCompany x) => !subjectChanged && validPosts.TryGetValue(x.CompanyId, out var posts)
-            && MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType, posts) is not null;
+            && MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType.ToString(), posts) is not null;
         var stale = subjectChanged || set.Items.Any(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && !HasEvidence(x));
         if (stale) await store.MarkDirtyAsync([new(type, subject, tenant)], clock.UtcNow, ct);
         var items = set.Items.Where(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && HasEvidence(x))
@@ -118,11 +118,11 @@ public sealed class RecommendationReader(MatchingContextBuilder builder, IMatchi
             {
                 var company = current[x.CompanyId];
                 var state = feedback is not null && feedback.TryGetValue(x.CompanyId, out var found) ? found : null;
-                var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType, company.Posts);
+                var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType.ToString(), company.Posts);
                 return new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                     company.Industries, index + 1, x.LexicalScore,
                     state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind, MatchingEvidence.View(related),
-                    TradeConditions.Evaluate(need.NeedType, need.Trade, need.Unit?.Name, related));
+                    TradeConditions.Evaluate(need.NeedType.ToString(), need.Trade, need.Unit?.Name, related));
             }).ToArray();
         return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", set.GeneratedAt is null || stale && items.Length == 0 ? "PENDING" : "READY", set.GeneratedAt,
             set.DirtySince is not null || stale, set.LastErrorCode, items);

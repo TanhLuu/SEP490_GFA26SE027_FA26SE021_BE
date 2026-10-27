@@ -17,7 +17,7 @@ public sealed class MembershipPackageTests
         var purchase = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
         var invoice = purchase.Purchase.Subscription.BillingInvoiceId;
         var cancelled = await f.Packages.CancelAsync(f.Member.CompanyId, f.Member.MembershipId, purchase.Purchase.Subscription.SubscriptionId, default);
-        Assert.Equal("VOID", cancelled.Subscription.Status); Assert.Null(f.Member.BillingInvoiceId);
+        Assert.Equal(PackageSubscriptionStatus.VOID, cancelled.Subscription.Status); Assert.Null(f.Member.BillingInvoiceId);
         Assert.Equal(PackageVoidReasons.BuyerCancelled, Assert.Single(f.Data.OfType<MembershipHistory>()).Reason);
         Assert.Equal(MembershipStatus.PENDING_FEE, f.Member.Status); Assert.Equal(invoice, cancelled.Subscription.BillingInvoiceId);
         f.Billing.Status = "ISSUED";
@@ -31,8 +31,8 @@ public sealed class MembershipPackageTests
         var purchase = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
         f.Billing.Status = "PAID";
         await Assert.ThrowsAsync<BusinessException>(() => f.Packages.CancelAsync(f.Member.CompanyId, f.Member.MembershipId, purchase.Purchase.Subscription.SubscriptionId, default));
-        Assert.Equal("PENDING", purchase.Purchase.Subscription.Status); Assert.NotNull(f.Member.BillingInvoiceId);
-        purchase.Purchase.Subscription.Status = "PAID";
+        Assert.Equal(PackageSubscriptionStatus.PENDING, purchase.Purchase.Subscription.Status); Assert.NotNull(f.Member.BillingInvoiceId);
+        purchase.Purchase.Subscription.Status = PackageSubscriptionStatus.PAID;
         Assert.Equal("PACKAGE_PURCHASE_NOT_PENDING", (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.CancelAsync(f.Member.CompanyId, f.Member.MembershipId, purchase.Purchase.Subscription.SubscriptionId, default))).Code);
     }
     [Fact]
@@ -41,10 +41,10 @@ public sealed class MembershipPackageTests
         var f = new Fixture();
         var purchase = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
         await f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, purchase.Purchase.Subscription.SubscriptionId, default);
-        Assert.Equal("PENDING", purchase.Purchase.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, purchase.Purchase.Subscription.Status);
         f.Billing.Status = "VOID";
         var result = await f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, purchase.Purchase.Subscription.SubscriptionId, default);
-        Assert.Equal("VOID", result.Subscription.Status); Assert.Null(f.Member.BillingInvoiceId);
+        Assert.Equal(PackageSubscriptionStatus.VOID, result.Subscription.Status); Assert.Null(f.Member.BillingInvoiceId);
     }
     [Fact]
     public async Task ReconciliationActivatesPaidPurchaseWithoutBrokerAndLateDeliveryDoesNotExtendItAgain()
@@ -54,7 +54,7 @@ public sealed class MembershipPackageTests
         var term = purchase.Purchase.Subscription;
         f.Billing.Status = "PAID";
         await f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, term.SubscriptionId, default);
-        Assert.Equal("PAID", term.Status); Assert.Equal(MembershipStatus.ACTIVE, f.Member.Status);
+        Assert.Equal(PackageSubscriptionStatus.PAID, term.Status); Assert.Equal(MembershipStatus.ACTIVE, f.Member.Status);
         Assert.Equal(f.Now.AddMonths(1), f.Member.EndsAt);
         Assert.Single(f.Data.OfType<MembershipHistory>(), x => x.EventType == "PACKAGE_PAID");
         await f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, term.SubscriptionId, default);
@@ -74,7 +74,7 @@ public sealed class MembershipPackageTests
         f.Billing.Status = "PAID";
         for (var i = 0; i < 2; i++)
             await f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, purchase.Purchase.Subscription.SubscriptionId, default);
-        Assert.Equal("PENDING", purchase.Purchase.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, purchase.Purchase.Subscription.Status);
         Assert.Null(f.Member.EndsAt);
         Assert.Single(f.Data.OfType<MembershipHistory>(), x => x.EventType == "PACKAGE_PAID_ACTIVATION_DEFERRED");
     }
@@ -88,7 +88,7 @@ public sealed class MembershipPackageTests
         Assert.Equal("BILLING_CORRELATION_CONFLICT", (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, term.SubscriptionId, default))).Code);
         term.BillingInvoiceId = original; f.Billing.Unavailable = true;
         await Assert.ThrowsAsync<BusinessException>(() => f.Packages.ReconcileAsync(f.Member.CompanyId, f.Member.MembershipId, term.SubscriptionId, default));
-        Assert.Equal("PENDING", term.Status); Assert.Null(f.Member.EndsAt);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, term.Status); Assert.Null(f.Member.EndsAt);
         Assert.Empty(f.Data.OfType<MembershipHistory>());
     }
     [Theory]
@@ -172,7 +172,7 @@ public sealed class MembershipPackageTests
         f.Billing.Status = "VOID";
         Assert.True((await f.Pay(result.Purchase.Subscription, "VOID")).Processed);
         Assert.True((await f.Pay(result.Purchase.Subscription, "VOID")).Processed);
-        Assert.Equal("VOID", result.Purchase.Subscription.Status); Assert.Null(f.Member.BillingInvoiceId);
+        Assert.Equal(PackageSubscriptionStatus.VOID, result.Purchase.Subscription.Status); Assert.Null(f.Member.BillingInvoiceId);
         var history = Assert.Single(f.Data.OfType<MembershipHistory>());
         Assert.Equal(("PACKAGE_VOID", "Hóa đơn bị hủy tại hệ thống thanh toán"), (history.EventType, history.Reason));
     }
@@ -185,7 +185,7 @@ public sealed class MembershipPackageTests
         Assert.False(await f.Packages.ExpireOverdueAsync(term.SubscriptionId, default)); // not due yet
         f.Clock.Now = term.DueAt.AddMinutes(1);
         Assert.True(await f.Packages.ExpireOverdueAsync(term.SubscriptionId, default));
-        Assert.Equal("VOID", term.Status); Assert.Equal("VOID", f.Billing.Status); Assert.Null(f.Member.BillingInvoiceId);
+        Assert.Equal(PackageSubscriptionStatus.VOID, term.Status); Assert.Equal("VOID", f.Billing.Status); Assert.Null(f.Member.BillingInvoiceId);
         var history = Assert.Single(f.Data.OfType<MembershipHistory>());
         Assert.Equal(("PACKAGE_VOID", "Quá hạn thanh toán", (Guid?)null), (history.EventType, history.Reason, history.ChangedByAccountId));
         var notice = Assert.Single(f.Data.OfType<OutboxMessage>(), x => x.EventType == MembershipNotifications.StatusChanged);
@@ -202,7 +202,7 @@ public sealed class MembershipPackageTests
         var term = result.Purchase.Subscription; f.Clock.Now = term.DueAt.AddMinutes(1);
         f.Billing.Status = "PAID";
         Assert.False(await f.Packages.ExpireOverdueAsync(term.SubscriptionId, default));
-        Assert.Equal("PENDING", term.Status); Assert.Empty(f.Data.OfType<MembershipHistory>());
+        Assert.Equal(PackageSubscriptionStatus.PENDING, term.Status); Assert.Empty(f.Data.OfType<MembershipHistory>());
         Assert.True((await f.Pay(term, "PAID")).Processed);
         Assert.Equal(MembershipStatus.ACTIVE, f.Member.Status);
     }
@@ -216,10 +216,10 @@ public sealed class MembershipPackageTests
         Assert.Null(term.BillingInvoiceId);
         // Billing is still unreachable: nothing is decided.
         await Assert.ThrowsAsync<BusinessException>(() => f.Packages.ExpireOverdueAsync(term.SubscriptionId, default));
-        Assert.Equal("PENDING", term.Status);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, term.Status);
         f.Billing.Unavailable = false; f.Billing.RejectCreate = true;
         Assert.True(await f.Packages.ExpireOverdueAsync(term.SubscriptionId, default));
-        Assert.Equal("VOID", term.Status); Assert.Equal("Quá hạn thanh toán", Assert.Single(f.Data.OfType<MembershipHistory>()).Reason);
+        Assert.Equal(PackageSubscriptionStatus.VOID, term.Status); Assert.Equal("Quá hạn thanh toán", Assert.Single(f.Data.OfType<MembershipHistory>()).Reason);
     }
     [Fact]
     public async Task AssociationCancelsOnlyItsOwnMembersPendingPurchase()
@@ -234,7 +234,7 @@ public sealed class MembershipPackageTests
             f.Packages.AssociationCancelAsync(f.Member.TenantId, f.Member.MembershipId, term.SubscriptionId, default))).Code);
         f.Billing.Status = "ISSUED";
         var cancelled = await f.Packages.AssociationCancelAsync(f.Member.TenantId, f.Member.MembershipId, term.SubscriptionId, default);
-        Assert.Equal("VOID", cancelled.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.VOID, cancelled.Subscription.Status);
         Assert.Equal(PackageVoidReasons.AssociationCancelled, Assert.Single(f.Data.OfType<MembershipHistory>()).Reason);
         Assert.Single(f.Data.OfType<OutboxMessage>(), x => x.EventType == MembershipNotifications.StatusChanged);
     }
@@ -253,7 +253,7 @@ public sealed class MembershipPackageTests
         f.Billing.Status = "ISSUED";
         var left = await leave.LeaveAsync(f.Member.CompanyId, f.Member.MembershipId,
             new() { Version = f.Member.Version, CancelPendingPurchase = true }, default);
-        Assert.Equal(MembershipStatus.CANCELLED, left.Status); Assert.Equal("VOID", result.Purchase.Subscription.Status);
+        Assert.Equal(MembershipStatus.CANCELLED, left.Status); Assert.Equal(PackageSubscriptionStatus.VOID, result.Purchase.Subscription.Status);
         Assert.Equal(["PACKAGE_VOID", "LEFT"], f.Data.OfType<MembershipHistory>().Select(x => x.EventType));
     }
     [Fact]
@@ -264,12 +264,12 @@ public sealed class MembershipPackageTests
         f.Member.Status = MembershipStatus.SUSPENDED;
         f.Billing.Status = "PAID";
         Assert.True((await f.Pay(result.Purchase.Subscription, "PAID")).Processed);
-        Assert.Equal("PENDING", result.Purchase.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, result.Purchase.Subscription.Status);
         var deferred = Assert.Single(f.Data.OfType<MembershipHistory>());
         Assert.Equal(("PACKAGE_PAID_ACTIVATION_DEFERRED", "MEMBERSHIP_SUSPENDED"), (deferred.EventType, deferred.Reason));
         // The paid term does not block the restore, it starts with it.
         await f.Lifecycle.RestoreAsync(f.Member.TenantId, f.Member.MembershipId, new() { Version = f.Member.Version }, default);
-        Assert.Equal("PAID", result.Purchase.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.PAID, result.Purchase.Subscription.Status);
         Assert.Equal(MembershipStatus.ACTIVE, f.Member.Status); Assert.Equal(f.Now.AddMonths(1), f.Member.EndsAt);
         Assert.Contains(f.Data.OfType<MembershipHistory>(), x => x.EventType == "PACKAGE_PAID" && x.Reason == "DEFERRED_BILLING_PAID");
     }
@@ -300,7 +300,7 @@ public sealed class MembershipPackageTests
         Assert.Equal(result.Purchase.Subscription.SubscriptionId, again.Purchase.Subscription.SubscriptionId);
         Assert.Equal(1, f.Billing.Creates); Assert.Equal(f.Offer.Price, f.Billing.Last!.Amount);
         Assert.Equal(f.Offer.PackageVersionId, f.Billing.Last.PackageVersionId);
-        Assert.Equal("PENDING", result.Purchase.Subscription.Status); Assert.Equal(MembershipStatus.PENDING_FEE, f.Member.Status);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, result.Purchase.Subscription.Status); Assert.Equal(MembershipStatus.PENDING_FEE, f.Member.Status);
         Assert.Equal("PENDING_PACKAGE_PURCHASE_EXISTS", (await Assert.ThrowsAsync<BusinessException>(() => f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default))).Code);
     }
     [Fact]
@@ -360,7 +360,7 @@ public sealed class MembershipPackageTests
         f.Billing.Status = "PAID";
         Assert.True((await f.Pay(result.Purchase.Subscription, "PAID")).Processed);
         Assert.True((await f.Pay(result.Purchase.Subscription, "PAID")).Processed);
-        Assert.Equal("PENDING", result.Purchase.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, result.Purchase.Subscription.Status);
         Assert.Equal(MembershipStatus.PENDING_FEE, f.Member.Status);
         Assert.Equal("PACKAGE_PAID_ACTIVATION_DEFERRED", Assert.Single(f.Data.OfType<MembershipHistory>()).EventType);
         // New purchases and renewals are refused while suspended.
@@ -372,7 +372,7 @@ public sealed class MembershipPackageTests
         // Owners are told about both platform decisions, with the reason.
         Assert.Equal(["SUSPENDED", "ACTIVE"], f.Data.OfType<OutboxMessage>().Where(x => x.EventType == MembershipNotifications.CompanyStatusChanged)
             .Select(x => System.Text.Json.JsonDocument.Parse(x.Payload).RootElement.GetProperty("status").GetString()));
-        Assert.Equal("PAID", result.Purchase.Subscription.Status);
+        Assert.Equal(PackageSubscriptionStatus.PAID, result.Purchase.Subscription.Status);
         Assert.Equal(MembershipStatus.ACTIVE, f.Member.Status); Assert.Equal(f.Now.AddMonths(1), f.Member.EndsAt);
         Assert.Contains(f.Data.OfType<MembershipHistory>(), x => x.EventType == "PACKAGE_PAID" && x.Reason == "DEFERRED_BILLING_PAID");
     }
@@ -387,7 +387,7 @@ public sealed class MembershipPackageTests
         f.Member.Status = MembershipStatus.SUSPENDED;
         await companies.RestoreAsync(company.CompanyId, Status(company, "Đã khắc phục"), default);
         Assert.Equal(CompanyStatus.ACTIVE, company.Status);
-        Assert.Equal(MembershipStatus.SUSPENDED, f.Member.Status); Assert.Equal("PENDING", result.Purchase.Subscription.Status);
+        Assert.Equal(MembershipStatus.SUSPENDED, f.Member.Status); Assert.Equal(PackageSubscriptionStatus.PENDING, result.Purchase.Subscription.Status);
     }
     [Fact]
     public async Task SuspensionRequiresAReasonTheCurrentVersionAndAnActiveCompany()
@@ -592,7 +592,7 @@ public sealed class MembershipPackageTests
         Assert.Equal((20m, (decimal?)2000m, (decimal?)2000m), (listed.DiscountValue, listed.NewPurchaseDiscount, listed.RenewalDiscount));
         var result = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
         var term = result.Purchase.Subscription;
-        Assert.Equal((PurchaseKinds.NewPurchase, (Guid?)created.Promotion.PromotionId, "Khuyến mãi tháng 11", 2000m),
+        Assert.Equal((PackagePurchaseKind.NEW_PURCHASE, (Guid?)created.Promotion.PromotionId, "Khuyến mãi tháng 11", 2000m),
             (term.PurchaseKind, term.PromotionId, term.PromotionName, term.DiscountAmount));
         Assert.Equal((10000m, 2000m, "Khuyến mãi tháng 11", (Guid?)created.Promotion.PromotionId),
             (f.Billing.Last!.Amount, f.Billing.Last.DiscountAmount, f.Billing.Last.DiscountDescription, f.Billing.Last.PromotionId));
@@ -605,12 +605,12 @@ public sealed class MembershipPackageTests
         var f = new Fixture();
         await f.Promotions.CreateAsync(f.Member.TenantId, Promotion(f, newPurchase: false), default);
         var first = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
-        Assert.Equal((PurchaseKinds.NewPurchase, 0m, (decimal?)null), (first.Purchase.Subscription.PurchaseKind,
+        Assert.Equal((PackagePurchaseKind.NEW_PURCHASE, 0m, (decimal?)null), (first.Purchase.Subscription.PurchaseKind,
             first.Purchase.Subscription.DiscountAmount, f.Billing.Last!.DiscountAmount));
-        first.Purchase.Subscription.Status = "VOID";
+        first.Purchase.Subscription.Status = PackageSubscriptionStatus.VOID;
         f.Member.Status = MembershipStatus.EXPIRED; f.Member.PackageId = f.Package.PackageId; f.Member.EndsAt = f.Now.AddDays(-1);
         var renewal = await f.Packages.PurchaseAsync(f.Member.CompanyId, f.Member.MembershipId, f.Request(), default);
-        Assert.Equal((PurchaseKinds.Renewal, 2000m), (renewal.Purchase.Subscription.PurchaseKind, renewal.Purchase.Subscription.DiscountAmount));
+        Assert.Equal((PackagePurchaseKind.RENEWAL, 2000m), (renewal.Purchase.Subscription.PurchaseKind, renewal.Purchase.Subscription.DiscountAmount));
     }
 
     [Fact]
@@ -618,14 +618,14 @@ public sealed class MembershipPackageTests
     {
         var f = new Fixture();
         var promotion = (await f.Promotions.CreateAsync(f.Member.TenantId, Promotion(f, limit: 1), default)).Promotion;
-        var taken = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = Guid.NewGuid(), Status = "PAID",
+        var taken = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PAID,
             PromotionId = promotion.PromotionId, PromotionName = promotion.Name, DiscountAmount = 20 };
         f.Data.Add(taken);
-        Assert.Null(await f.Promotions.ApplicableAsync(f.Member.TenantId, f.Package.PackageId, PurchaseKinds.NewPurchase, f.Now, default));
+        Assert.Null(await f.Promotions.ApplicableAsync(f.Member.TenantId, f.Package.PackageId, PackagePurchaseKind.NEW_PURCHASE, f.Now, default));
         Assert.Equal("FULL", (await f.Promotions.ListAsync(f.Member.TenantId, null, default)).Single().State);
         Assert.Null((await f.Catalog.GetPackageAsync(f.Member.TenantId, f.Package.PackageId, default)).Promotion);
-        taken.Status = "VOID";
-        Assert.NotNull(await f.Promotions.ApplicableAsync(f.Member.TenantId, f.Package.PackageId, PurchaseKinds.NewPurchase, f.Now, default));
+        taken.Status = PackageSubscriptionStatus.VOID;
+        Assert.NotNull(await f.Promotions.ApplicableAsync(f.Member.TenantId, f.Package.PackageId, PackagePurchaseKind.NEW_PURCHASE, f.Now, default));
     }
 
     [Fact]
@@ -713,7 +713,7 @@ public sealed class MembershipPackageTests
         if (state == "scheduled") promotion.StartsAt = f.Now.AddDays(1);
         if (state == "expired") promotion.EndsAt = f.Now;
         if (state == "ended") promotion.EndedAt = f.Now;
-        if (state == "full") f.Data.Add(new MembershipPackageSubscription { PromotionId = promotion.PromotionId, Status = "PENDING" });
+        if (state == "full") f.Data.Add(new MembershipPackageSubscription { PromotionId = promotion.PromotionId, Status = PackageSubscriptionStatus.PENDING });
         await f.Promotions.HydrateAsync([f.Package], default);
         Assert.Null(f.Package.Promotion);
         Assert.Equal(10000m, f.Package.Price);

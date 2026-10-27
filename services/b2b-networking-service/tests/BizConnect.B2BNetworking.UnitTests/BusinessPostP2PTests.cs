@@ -17,11 +17,11 @@ public sealed class BusinessPostP2PTests
         Assert.Equal(account, BusinessNeedAuthorization.RequireCompanyOwner(actor, a));
         Assert.Throws<RequestFailure>(() => BusinessNeedAuthorization.RequireCompanyOwner(actor, b));
         var post = BusinessNeed.Create(a, account, new("Offer", "Public business description", direction), [tenant], DateTimeOffset.UtcNow);
-        Assert.Equal("DRAFT", post.Status); post.Activate(0, DateTimeOffset.UtcNow, 30); Assert.Equal("ACTIVE", post.Status);
+        Assert.Equal(BusinessNeedStatus.DRAFT, post.Status); post.Activate(0, DateTimeOffset.UtcNow); Assert.Equal(BusinessNeedStatus.ACTIVE, post.Status);
         var connection = Connection.Request(b, a, DateTimeOffset.UtcNow);
-        Assert.Equal("PENDING", connection.Status);
+        Assert.Equal(ConnectionStatus.PENDING, connection.Status);
         Assert.Equal("CONNECTION_RECIPIENT_REQUIRED", Assert.Throws<NetworkingRuleViolation>(() => connection.Transition(b, "CONNECTED", 0, DateTimeOffset.UtcNow)).Message);
-        connection.Transition(a, "CONNECTED", 0, DateTimeOffset.UtcNow); Assert.Equal("CONNECTED", connection.Status);
+        connection.Transition(a, ConnectionStatus.CONNECTED, 0, DateTimeOffset.UtcNow); Assert.Equal(ConnectionStatus.CONNECTED, connection.Status);
         Assert.Throws<NetworkingRuleViolation>(() => connection.Transition(Guid.NewGuid(), "CLOSED", 1, DateTimeOffset.UtcNow));
     }
     [Theory]

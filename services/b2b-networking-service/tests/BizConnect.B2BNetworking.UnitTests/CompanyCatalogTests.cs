@@ -22,7 +22,7 @@ public sealed class CompanyCatalogTests
         var company = Guid.NewGuid();
         var item = CompanyCatalogItem.Create(company, "PRODUCT", "  Túi giấy  ", null, null, null, Now);
         Assert.Equal("Túi giấy", item.Name);
-        Assert.Equal("ACTIVE", item.Status);
+        Assert.Equal(CatalogItemStatus.ACTIVE, item.Status);
         item.Update("SERVICE", "In túi", "Theo mẫu", 12000m, null, "HIDDEN", 1, Now.AddMinutes(1));
         Assert.Equal(company, item.CompanyId);
         Assert.Equal(2, item.Version);

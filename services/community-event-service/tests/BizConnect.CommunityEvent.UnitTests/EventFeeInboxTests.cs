@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Application.Events.Commands.HandleEventFeeInvoiceRejected;
@@ -28,7 +29,7 @@ public sealed class EventFeeInboxTests
         await Apply(notice);
         var cancelledAt = store.Registration.CancelledAt;
         await Apply(notice);
-        Assert.Equal("CANCELLED", store.Registration.Status);
+        Assert.Equal(EventRegistrationStatus.CANCELLED, store.Registration.Status);
         Assert.Equal(cancelledAt, store.Registration.CancelledAt);
         Assert.Equal(0, await store.OccupiedAsync(store.Event.EventId, default));
         Assert.Equal(1, store.InboxWrites);
@@ -42,7 +43,7 @@ public sealed class EventFeeInboxTests
         var notice = new EventFeeNotice(Guid.NewGuid(), "EventFeePaymentFailed", 1, store.Event.TenantId, store.Event.EventId,
             store.Registration.RegistrationId, store.Registration.AccountId, store.Registration.CompanyId, Guid.NewGuid(), store.Registration.RegisteredAt);
         await Assert.ThrowsAsync<ConflictException>(() => new HandleEventFeePaymentFailedCommandHandler(new(store, TimeProvider.System), TimeProvider.System).Handle(new(notice), default));
-        Assert.Equal("PENDING_PAYMENT", store.Registration.Status);
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, store.Registration.Status);
         Assert.Equal(0, store.InboxWrites);
     }
     private sealed class Store : IEventRepository
@@ -63,7 +64,7 @@ public sealed class EventFeeInboxTests
         public Task<InboxMessage?> FindInboxAsync(Guid messageId, CancellationToken ct) => Task.FromResult(inbox);
         public void AddInbox(InboxMessage message) { inbox = message; InboxWrites++; }
         public Task<IReadOnlyList<EventRegistration>> LifecycleRegistrationsAsync(Guid eventId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Registration.Status is "PENDING_PAYMENT" or "CONFIRMED" ? 1L : 0L);
+        public Task<long> OccupiedAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Registration.Status is EventRegistrationStatus.PENDING_PAYMENT or EventRegistrationStatus.CONFIRMED ? 1L : 0L);
         public Task<Event> CreateDraftAsync(Guid tenant, Func<DateTimeOffset, Event> create, CancellationToken ct) => throw new NotImplementedException();
         public Task<EventQuotaUsage> QuotaUsageAsync(Guid tenant, CancellationToken ct) => throw new NotImplementedException();
         public void MarkEventChanged(Event e) => throw new NotImplementedException();

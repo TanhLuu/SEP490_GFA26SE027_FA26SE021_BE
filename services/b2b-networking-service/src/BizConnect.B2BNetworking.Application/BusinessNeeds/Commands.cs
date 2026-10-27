@@ -14,7 +14,7 @@ public sealed record PauseBusinessNeedCommand(Guid CompanyId, Guid BusinessNeedI
 public sealed record CloseBusinessNeedCommand(Guid CompanyId, Guid BusinessNeedId, long ExpectedVersion) : IRequest<BusinessNeedView>;
 
 public sealed class BusinessNeedMutations(ICurrentActor actor, IBusinessNeedRepository repository,
-    IBusinessNeedUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock, IBusinessPostPolicyRepository postPolicy,
+    IBusinessNeedUnitOfWork unitOfWork, IOutboxRepository outbox, IClock clock,
     MembershipBenefits.MemberBenefitGate? benefits = null)
 {
     public Task<BusinessNeedView> CreateAsync(CreateBusinessNeedCommand request, CancellationToken ct)
@@ -47,12 +47,10 @@ public sealed class BusinessNeedMutations(ICurrentActor actor, IBusinessNeedRepo
             var before = await repository.GetForMutationAsync(companyId, needId, ct)
                 ?? throw new RequestFailure(404, "BUSINESS_NEED_NOT_FOUND");
             before.CheckVersion(expectedVersion);
-            var lifetimeDays = action == "Activated" || action == "DisplayExpiryChanged" || changeExpiry
-                ? (await postPolicy.ReadAsync(ct)).DefaultLifetimeDays : 0;
-            var oldScopes = before.Status == "ACTIVE" ? before.Scopes.Select(x => x.TenantId).ToArray() : [];
+            var oldScopes = before.Status == BusinessNeedStatus.ACTIVE ? before.Scopes.Select(x => x.TenantId).ToArray() : [];
             var desired = action == "Updated" ? BusinessNeedPolicy.Validate(details!, scopes!)
                 : before.Scopes.Select(x => x.TenantId).ToArray();
-            var nextActive = action == "Activated" || before.Status == "ACTIVE" && action is "Updated" or "DisplayExpiryChanged";
+            var nextActive = action == "Activated" || before.Status == BusinessNeedStatus.ACTIVE && action is "Updated" or "DisplayExpiryChanged";
             if (nextActive && desired.Length == 0) throw new RequestFailure(400, "MEMBERSHIP_BENEFIT_TENANT_REQUIRED");
             var added = nextActive ? desired.Except(oldScopes).ToArray() : [];
             var removed = oldScopes.Except(nextActive ? desired : []).ToArray();
@@ -79,15 +77,15 @@ public sealed class BusinessNeedMutations(ICurrentActor actor, IBusinessNeedRepo
             {
                 var normalized = BusinessNeedPolicy.Validate(details!, scopes!);
                 await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, normalized, token);
-                need.Update(details!, normalized, expectedVersion, clock.UtcNow, expiresAt, changeExpiry, lifetimeDays);
+                need.Update(details!, normalized, expectedVersion, clock.UtcNow, expiresAt, changeExpiry);
             }
             else if (action == "Activated")
             {
                 var normalized = BusinessNeedPolicy.Validate(need.Details, need.Scopes.Select(x => x.TenantId).ToArray());
                 await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, normalized, token);
-                need.Activate(expectedVersion, clock.UtcNow, lifetimeDays);
+                need.Activate(expectedVersion, clock.UtcNow);
             }
-            else if (action == "DisplayExpiryChanged") { await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, need.Scopes.Select(x => x.TenantId).ToArray(), token); need.ChangeExpiry(expectedVersion, expiresAt, clock.UtcNow, lifetimeDays); }
+            else if (action == "DisplayExpiryChanged") { await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, need.Scopes.Select(x => x.TenantId).ToArray(), token); need.ChangeExpiry(expectedVersion, expiresAt, clock.UtcNow); }
             else if (action == "Paused") need.Pause(expectedVersion, clock.UtcNow);
             else if (action == "Closed") need.Close(expectedVersion, clock.UtcNow);
             else throw new RequestFailure(400, "INVALID_NEED_ACTION");
@@ -113,7 +111,7 @@ public sealed class BusinessNeedMutations(ICurrentActor actor, IBusinessNeedRepo
             AggregateId = need.BusinessNeedId,
             PayloadVersion = 1,
             Payload = JsonSerializer.Serialize(new BusinessNeedChangedV1(need.BusinessNeedId, need.CompanyId,
-                need.Version, need.Status, need.UpdatedAt)),
+                need.Version, need.Status.ToString(), need.UpdatedAt)),
             OccurredAt = need.UpdatedAt
         }, ct);
 }

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Events.Commands.CompleteEvent;
@@ -19,7 +20,7 @@ public sealed class CompleteEventCommandHandler(
         var e = await repository.WithLockedAsync(tenant, id, async e =>
         {
             e.CheckVersion(request.Version);
-            if ((await repository.LifecycleRegistrationsAsync(id, ct)).Any(r => r.Status == "PENDING_PAYMENT"))
+            if ((await repository.LifecycleRegistrationsAsync(id, ct)).Any(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT))
                 throw new BizConnect.CommunityEvent.Domain.Events.EventStateException("Resolve pending event payments before completion.");
             e.Transition("complete", clock.GetUtcNow());
             repository.MarkEventChanged(e);

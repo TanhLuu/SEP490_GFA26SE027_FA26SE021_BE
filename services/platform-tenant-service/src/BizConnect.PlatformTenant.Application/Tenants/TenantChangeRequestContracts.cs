@@ -1,4 +1,5 @@
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Application.Tenants;
 
@@ -42,13 +43,10 @@ public sealed record TenantChangeRequestView(TenantChangeRequest Request, Tenant
 
 public sealed record TenantChangeAttachmentFile(string FileName, string ContentType, byte[] Content);
 
-public sealed record TenantProfileChangeView(Guid ChangeId, string Field, string? OldValue, string? NewValue, string Source,
+public sealed record TenantProfileChangeView(Guid ChangeId, string Field, string? OldValue, string? NewValue, TenantProfileChangeSource Source,
     Guid? RequestId, DateTimeOffset ChangedAt);
 
 public static class TenantChangeStatuses
 {
-    public const string AwaitingTenant = "AWAITING_TENANT", Submitted = "SUBMITTED", Approved = "APPROVED",
-        Rejected = "REJECTED", Cancelled = "CANCELLED";
-    public static readonly string[] All = [AwaitingTenant, Submitted, Approved, Rejected, Cancelled];
-    public static readonly string[] Open = [AwaitingTenant, Submitted];
+    public static readonly TenantChangeRequestStatus[] Open = [TenantChangeRequestStatus.AWAITING_TENANT, TenantChangeRequestStatus.SUBMITTED];
 }

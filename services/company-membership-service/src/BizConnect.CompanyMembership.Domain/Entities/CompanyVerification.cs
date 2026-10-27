@@ -72,7 +72,7 @@ public sealed class CompanyProfileChange
     public string? OldValue { get; set; }
     public string? NewValue { get; set; }
     /// <summary>OWNER_EDIT (a freely editable value) or CASE_APPROVED (a value the platform approved).</summary>
-    public string Source { get; set; } = string.Empty;
+    public ProfileChangeSource Source { get; set; }
     public Guid? CaseId { get; set; }
     public Guid ChangedByAccountId { get; set; }
     public DateTimeOffset ChangedAt { get; set; }

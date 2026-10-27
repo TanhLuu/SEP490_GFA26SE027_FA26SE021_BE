@@ -12,7 +12,6 @@ public static class DependencyInjection
         services.AddScoped<BusinessNeeds.BusinessNeedMutations>();
         services.AddScoped<Catalog.CatalogMutations>();
         services.AddScoped<BusinessNeeds.MeasurementUnitCatalog>();
-        services.AddScoped<BusinessNeeds.BusinessPostPolicyService>();
         services.AddScoped<Networking.NetworkingMutations>();
         services.AddScoped<Networking.ConnectionContextValidator>();
         services.AddScoped<Networking.IMemberReferralFeatureGate, Networking.DeferredMemberReferralFeatureGate>();

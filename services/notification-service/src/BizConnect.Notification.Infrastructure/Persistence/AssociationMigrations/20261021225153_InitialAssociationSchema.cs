@@ -33,13 +33,8 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                 {
                     table.PrimaryKey("PK_notification", x => x.notification_id);
                     table.CheckConstraint("ck_notification_sourceservice_text", "length(btrim(source_service)) > 0");
-                    table.ForeignKey(
-                        name: "FK_notification_notification_topic_notification_topic_id",
-                        column: x => x.notification_topic_id,
-                        principalSchema: "public",
-                        principalTable: "notification_topic",
-                        principalColumn: "notification_topic_id",
-                        onDelete: ReferentialAction.Restrict);
+                    // The foreign key to public.notification_topic was removed with that table (DropTopicAndProviderTables);
+                    // a schema built later must not depend on it.
                 });
 
             migrationBuilder.CreateTable(
@@ -87,13 +82,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                     table.CheckConstraint("ck_delivery_attempt_provider", "(channel = 'IN_APP' AND notification_provider_id IS NULL) OR (channel IN ('EMAIL','PUSH') AND notification_provider_id IS NOT NULL)");
                     table.CheckConstraint("ck_delivery_attempt_sequence_time", "attempt_no > 0 AND (delivered_at IS NULL OR delivered_at >= attempted_at)");
                     table.CheckConstraint("ck_delivery_attempt_status", "status IN ('PENDING','SENT','DELIVERED','FAILED','BOUNCED')");
-                    table.ForeignKey(
-                        name: "FK_delivery_attempt_notification_provider_notification_provide~",
-                        column: x => x.notification_provider_id,
-                        principalSchema: "public",
-                        principalTable: "notification_provider",
-                        principalColumn: "notification_provider_id",
-                        onDelete: ReferentialAction.Restrict);
+                    // The foreign key to public.notification_provider was removed with that table (DropTopicAndProviderTables).
                     table.ForeignKey(
                         name: "FK_delivery_attempt_notification_recipient_notification_recipi~",
                         column: x => x.notification_recipient_id,

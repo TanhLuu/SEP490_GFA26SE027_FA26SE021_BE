@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Domain.Surveys;
@@ -9,7 +10,7 @@ public sealed record SurveyWriteRequest(string Title, string? Description = null
     IReadOnlyList<SurveyAudienceInput>? Audiences = null, IReadOnlyList<SurveyQuestionInput>? Questions = null);
 public sealed record SurveySubmitRequest(IReadOnlyList<SurveyAnswerInput> Answers);
 public sealed record SurveyOptionDto(Guid OptionId, string OptionText, int SortOrder);
-public sealed record SurveyQuestionDto(Guid QuestionId, string QuestionText, string QuestionType, bool IsRequired,
+public sealed record SurveyQuestionDto(Guid QuestionId, string QuestionText, SurveyQuestionType QuestionType, bool IsRequired,
     int SortOrder, IReadOnlyList<SurveyOptionDto> Options);
 public sealed record SurveyDto(Guid SurveyId, Guid TenantId, string Title, string? Description, string Status,
     bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, Guid CreatedByAccountId,
@@ -30,7 +31,7 @@ public sealed record SurveySummary(Guid SurveyId, Guid TenantId, string Title, s
     DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, bool AlreadySubmitted = false, int QuestionCount = 0);
 public sealed record SurveySubmissionReceipt(Guid? ResponseId, DateTimeOffset? SubmittedAt, bool AlreadySubmitted = false);
 public sealed record SurveyOptionResult(Guid OptionId, string OptionText, long Count, decimal? Percentage);
-public sealed record SurveyQuestionResult(Guid QuestionId, string QuestionText, string QuestionType,
+public sealed record SurveyQuestionResult(Guid QuestionId, string QuestionText, SurveyQuestionType QuestionType,
     long AnsweredCount, long NumericCount, double? Average, IReadOnlyList<SurveyOptionResult> Options);
 public sealed record SurveyResults(Guid SurveyId, long TotalResponses, IReadOnlyList<SurveyQuestionResult> Questions, long? ParticipatingCompanies = null,
     long? EligibleCompanies = null, long? EligibleParticipatingCompanies = null, decimal? ParticipationRate = null);

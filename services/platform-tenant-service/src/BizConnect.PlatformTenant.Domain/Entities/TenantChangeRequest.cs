@@ -1,3 +1,5 @@
+using BizConnect.PlatformTenant.Domain.Enums;
+
 namespace BizConnect.PlatformTenant.Domain.Entities;
 
 /// <summary>
@@ -9,7 +11,7 @@ public sealed class TenantChangeRequest
 {
     public Guid RequestId { get; set; }
     public Guid TenantId { get; set; }
-    public string Status { get; set; } = "";
+    public TenantChangeRequestStatus Status { get; set; }
     public string Reason { get; set; } = "";
     public string? ProposedLegalName { get; set; }
     public string? ProposedDisplayName { get; set; }
@@ -37,7 +39,9 @@ public sealed class TenantChangeAttachment
     public Guid UploadedByAccountId { get; set; }
     public string FileName { get; set; } = "";
     public string ContentType { get; set; } = "";
-    public byte[] Content { get; set; } = [];
+    public string ObjectKey { get; set; } = "";
+    public string ChecksumSha256 { get; set; } = "";
+    public int Size { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -50,7 +54,7 @@ public sealed class TenantProfileChange
     public string? OldValue { get; set; }
     public string? NewValue { get; set; }
     /// <summary>TENANT_EDIT (a freely editable value) or REQUEST_APPROVED (a value the platform approved).</summary>
-    public string Source { get; set; } = "";
+    public TenantProfileChangeSource Source { get; set; }
     public Guid? RequestId { get; set; }
     public Guid ChangedByAccountId { get; set; }
     public DateTimeOffset ChangedAt { get; set; }

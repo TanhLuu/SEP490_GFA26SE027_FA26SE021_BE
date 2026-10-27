@@ -62,7 +62,7 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
                 ORDER BY "OccurredAt", "EventId" LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).SingleOrDefaultAsync(ct);
             if (message is null) return false;
-            message.Status = "PROCESSING";
+            message.Status = OutboxStatus.PROCESSING;
             message.DeliveryClaimId = Guid.NewGuid(); message.DeliveryLeaseUntil = now.AddMinutes(2);
             await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         }
@@ -72,14 +72,14 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         catch { /* Persist a safe error code; no payload, credential or provider message in logs. */ }
         var target = db.Outbox.Where(x => x.EventId == message.EventId && x.DeliveryClaimId == message.DeliveryClaimId);
         if (delivered)
-            await target.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, "PUBLISHED")
+            await target.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, OutboxStatus.PUBLISHED)
                 .SetProperty(x => x.PublishedAt, DateTimeOffset.UtcNow).SetProperty(x => x.LastError, (string?)null)
                 .SetProperty(x => x.DeliveryClaimId, (Guid?)null).SetProperty(x => x.DeliveryLeaseUntil, (DateTimeOffset?)null)
                 .SetProperty(x => x.NextDeliveryAttemptAt, (DateTimeOffset?)null), ct);
         else
         {
             DateTimeOffset? retry = message.RetryCount >= 9 ? null : DateTimeOffset.UtcNow.AddSeconds(Math.Min(900, 5 * Math.Pow(2, message.RetryCount)));
-            await target.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, "FAILED").SetProperty(x => x.RetryCount, x => x.RetryCount + 1)
+            await target.ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, OutboxStatus.FAILED).SetProperty(x => x.RetryCount, x => x.RetryCount + 1)
                 .SetProperty(x => x.LastError, "B2B_NOTIFICATION_DELIVERY_FAILED").SetProperty(x => x.NextDeliveryAttemptAt, retry)
                 .SetProperty(x => x.DeliveryClaimId, (Guid?)null).SetProperty(x => x.DeliveryLeaseUntil, (DateTimeOffset?)null), ct);
         }
@@ -121,15 +121,15 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         {
             var connection = await db.Connections.AsNoTracking().SingleAsync(x => x.ConnectionId == id, ct);
             // An older invitation/connection notification must not announce a now-unavailable pair.
-            if (connection.Status == "BLOCKED") return;
+            if (connection.Status == ConnectionStatus.BLOCKED) return;
             if (message.EventType == "BizConnect.B2BNetworking.ConnectionClosed.v1")
             {
                 // Compatibility for queued events written before Unblocked had its own event type.
                 var previous = await db.ConnectionHistories.AsNoTracking()
-                    .Where(h => h.ConnectionId == id && h.ToStatus == "CLOSED" && h.OccurredAt <= message.OccurredAt)
+                    .Where(h => h.ConnectionId == id && h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt <= message.OccurredAt)
                     .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId)
                     .Select(h => h.FromStatus).FirstOrDefaultAsync(ct);
-                if (previous == "BLOCKED") return;
+                if (previous == ConnectionStatus.BLOCKED) return;
             }
             using var payload = JsonDocument.Parse(message.Payload);
             var requester = payload.RootElement.TryGetProperty("RequestedByCompanyId", out var property) ? property.GetGuid() : connection.RequestedByCompanyId;

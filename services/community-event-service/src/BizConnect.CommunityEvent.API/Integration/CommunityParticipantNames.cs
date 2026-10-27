@@ -17,7 +17,7 @@ public sealed class CommunityParticipantNames(IHttpClientFactory clients, Commun
         {
             using var json = await CommunityHttp.JsonAsync(clients.CreateClient(nameof(CommunityParticipantNames)), request, ct, maxBytes: 131072)
                 ?? throw new ExternalDependencyUnavailableException();
-            var result = System.Text.Json.JsonSerializer.Deserialize<ParticipantName[]>(json.RootElement.GetRawText(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
+            var result = System.Text.Json.JsonSerializer.Deserialize<ParticipantName[]>(json.RootElement.GetRawText(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) } })
                 ?? throw new ExternalDependencyUnavailableException();
             if (result.Length > 100 || result.Any(r => r.CompanyId == Guid.Empty ||
                 !companies.Contains(r.CompanyId) && !(r.MembershipId is { } id && memberships.Contains(id)))) throw new ExternalDependencyUnavailableException();

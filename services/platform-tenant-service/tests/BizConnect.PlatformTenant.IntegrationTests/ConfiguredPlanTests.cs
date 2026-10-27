@@ -35,7 +35,7 @@ public sealed class ConfiguredPlanTests
         var plan = (await create.Content.ReadFromJsonAsync<PlatformPlanResponse>(Json))!;
         Assert.StartsWith("PLAN_", plan.Code);
         Assert.Equal(120000, plan.Configuration!.PriceAmount);
-        Assert.Equal(3, Assert.Single(plan.Configuration.Quotas).LimitValue);
+        Assert.Equal(3, Assert.Single(plan.Configuration.Quotas,q=>q.Code=="ACTIVE_MEMBERS").LimitValue);
         Assert.Equal(2, plan.Configuration.Features.Count);
         var route = $"/api/admin/platform/plans/{plan.PlanId}";
         var wrongPeriod = config with { BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = null,
@@ -102,10 +102,10 @@ public sealed class ConfiguredPlanTests
             // Represent the data migration's retained implicit rights on this isolated fixture.
             foreach (var code in new[] { ImplementedCatalog.MembershipActivation, ImplementedCatalog.EventCreation })
             {
-                var feature = FeatureDefinition.Create(code, code, null, CatalogStatus.ACTIVE);
-                db.FeatureDefinitions.Add(feature);
+                var feature = await db.FeatureDefinitions.SingleOrDefaultAsync(f=>f.Code==code) ?? FeatureDefinition.Create(code, code, null, CatalogStatus.ACTIVE);
+                if(db.Entry(feature).State==EntityState.Detached) db.FeatureDefinitions.Add(feature);
                 await db.SaveChangesAsync();
-                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO plan_version_features (plan_version_id, feature_id) VALUES ({originalVersion}, {feature.FeatureId})");
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO plan_version_features (plan_version_id, feature_id) VALUES ({originalVersion}, {feature.FeatureId}) ON CONFLICT DO NOTHING");
             }
         }
         var config = Configuration(null) with { ExpectedPlanVersionId = originalVersion, PriceAmount = 99000 };
@@ -135,5 +135,5 @@ public sealed class ConfiguredPlanTests
 
     private static PlanConfigurationRequest Configuration(DateTimeOffset? from) =>
         new(120000, BillingPeriod.MONTHLY, from, null,
-            [new("MEMBERSHIP_ACTIVATION", [new("ACTIVE_MEMBERS", 3)]), new("AI_ACCESS", [])], AiModels: [new("local", "chat1")]);
+            [new("MEMBERSHIP_ACTIVATION", [new("ACTIVE_MEMBERS", 3)]), new("AI_ACCESS", [new("AI_QUESTIONS_PER_MEMBER_MONTH",100)])], AiModels: [new("local", "chat1")]);
 }

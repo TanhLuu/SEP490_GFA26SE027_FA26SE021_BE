@@ -2,7 +2,7 @@ namespace BizConnect.B2BNetworking.Application.Matching;
 public static class MatchingEvidence
 {
     public static MatchingSubject Subject(Domain.BusinessNeed need) => new("NEED", need.BusinessNeedId, need.Title,
-        MatchingText.Limit(need.Description, 4000), need.NeedType, need.Version, need.Trade, need.Unit?.Name);
+        MatchingText.Limit(need.Description, 4000), need.NeedType.ToString(), need.Version, need.Trade, need.Unit?.Name);
     public static MatchingPost? ExactPost(Guid? id, long? version, string direction, IReadOnlyList<MatchingPost>? posts) =>
         id is null || version is null ? null : posts?.FirstOrDefault(x => x.BusinessNeedId == id && x.SourceVersion == version
             && x.Direction == (direction == "BUY" ? "SELL" : "BUY"));

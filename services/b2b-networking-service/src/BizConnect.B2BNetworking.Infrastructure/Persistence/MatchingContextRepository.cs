@@ -33,12 +33,12 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db, Applica
                 (industries.TryGetValue(row.CompanyId, out var list) ? list : industries[row.CompanyId] = [])
                     .Add(new(row.IndustryId, limits.Text(row.IndustryName)));
             foreach (var row in await db.BusinessNeeds.AsNoTracking().Include(x => x.Unit).Where(x => batch.Contains(x.CompanyId) &&
-                    x.Status == "ACTIVE" && x.ExpiresAt > now && (x.NeedType == "BUY" || x.NeedType == "SELL") &&
+                    x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now && (x.NeedType == NeedType.BUY || x.NeedType == NeedType.SELL) &&
                             x.Scopes.Any(scope => scope.TenantId == tenant))
                 .OrderBy(x => x.BusinessNeedId)
                 .ToListAsync(ct))
                 (posts.TryGetValue(row.CompanyId, out var list) ? list : posts[row.CompanyId] = [])
-                    .Add(new(row.BusinessNeedId, row.NeedType, row.Title, MatchingText.Limit(row.Description, 4000), row.Trade, row.Unit?.Name, row.Version));
+                    .Add(new(row.BusinessNeedId, row.NeedType.ToString(), row.Title, MatchingText.Limit(row.Description, 4000), row.Trade, row.Unit?.Name, row.Version));
         }
         return companies.Select(x => new MatchingCompany(x.CompanyId, limits.Text(x.DisplayName), limits.Text(x.Description), x.SourceVersion,
             (industries.GetValueOrDefault(x.CompanyId) ?? []).OrderBy(i => i.IndustryId).Take(limits.MaxIndustriesPerCompany).ToArray(),
@@ -48,7 +48,7 @@ public sealed class MatchingContextRepository(B2BNetworkingDbContext db, Applica
 
     public async Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct)
     {
-        var blocked = await db.Connections.AsNoTracking().Where(c => c.Status == "BLOCKED" && (c.CompanyAId == owner || c.CompanyBId == owner))
+        var blocked = await db.Connections.AsNoTracking().Where(c => c.Status == ConnectionStatus.BLOCKED && (c.CompanyAId == owner || c.CompanyBId == owner))
             .Select(c => c.CompanyAId == owner ? c.CompanyBId : c.CompanyAId).ToListAsync(ct);
         var dismissed = await db.NeedRecommendationFeedback.AsNoTracking().Where(x => x.BusinessNeedId == need && x.DismissedAt != null)
             .Select(x => x.RecommendedCompanyId).ToListAsync(ct);

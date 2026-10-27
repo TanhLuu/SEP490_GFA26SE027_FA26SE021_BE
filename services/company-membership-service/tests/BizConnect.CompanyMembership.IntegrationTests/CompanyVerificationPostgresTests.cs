@@ -91,7 +91,7 @@ public sealed class CompanyVerificationPostgresTests(PostgreSqlFixture fixture)
         {
             db.Add(company);
             db.Add(new CompanyProfileChange { ChangeId = Guid.NewGuid(), CompanyId = company.CompanyId, Field = "DESCRIPTION", NewValue = "x",
-                Source = "OWNER_EDIT", ChangedByAccountId = Guid.NewGuid(), ChangedAt = DateTimeOffset.UtcNow });
+                Source = ProfileChangeSource.OWNER_EDIT, ChangedByAccountId = Guid.NewGuid(), ChangedAt = DateTimeOffset.UtcNow });
             db.Add(Case(company.CompanyId));
             await db.SaveChangesAsync();
         }

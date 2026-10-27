@@ -20,7 +20,7 @@ public sealed class EngagementNarrativeJobTests
         public EngagementNarrativePreparation? Prepared;
         public EngagementNarrativeJobView? Stored;
         public Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null)
-        { Prepared=preparation; Queues++; Tenant=tenant; Company=company; Actor=actor; RequestId=requestId; return Task.FromResult(Stored ?? new EngagementNarrativeJobView(Guid.NewGuid(),tenant,company,"QUEUED",DateTimeOffset.UtcNow,null,null,2,null,null)); }
+        { Prepared=preparation; Queues++; Tenant=tenant; Company=company; Actor=actor; RequestId=requestId; return Task.FromResult(Stored ?? new EngagementNarrativeJobView(Guid.NewGuid(),tenant,company,BizConnect.InsightsAudit.Domain.EngagementJobStatus.QUEUED,DateTimeOffset.UtcNow,null,null,2,null,null)); }
         public Task<EngagementNarrativeJobView?> GetAsync(Guid tenant, Guid actor, Guid jobId, CancellationToken ct)
         { Reads++; Tenant=tenant; Actor=actor; return Task.FromResult(Stored); }
         public Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct) => throw new NotSupportedException();
@@ -89,7 +89,7 @@ public sealed class EngagementNarrativeJobTests
         await handler.Handle(new QueueEngagementNarrative(job.TenantId,job.CompanyId,job.ClientRequestId),default);
         Assert.True(idle.IsCompleted);
         var next=wakeup.Next; Assert.False(next.IsCompleted);
-        store.Stored=new EngagementNarrativeJobView(job.JobId,job.TenantId,job.CompanyId,"FAILED",DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,null,"AI_PROVIDER_TIMEOUT");
+        store.Stored=new EngagementNarrativeJobView(job.JobId,job.TenantId,job.CompanyId,BizConnect.InsightsAudit.Domain.EngagementJobStatus.FAILED,DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,null,"AI_PROVIDER_TIMEOUT");
         await handler.Handle(new QueueEngagementNarrative(job.TenantId,job.CompanyId,job.ClientRequestId),default);
         Assert.False(next.IsCompleted);
     }
@@ -192,7 +192,7 @@ public sealed class EngagementNarrativeJobTests
     public async Task CompletedResultRechecksCurrentPackageOnBothQueueReplayAndRead(bool replay)
     {
         var job=Job(); var actor=new Actor(Guid.NewGuid(),job.TenantId,"ASSOCIATION_ADMIN",new HashSet<string>{"INSIGHTS_REPORT_READ"});
-        var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,"SUCCEEDED",DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,new(Guid.NewGuid(),"HIGH","Stored result",false),null)};
+        var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,BizConnect.InsightsAudit.Domain.EngagementJobStatus.SUCCEEDED,DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,new(Guid.NewGuid(),"HIGH","Stored result",false),null)};
         var policy=new Policy("ADVANCED_ANALYTICS"); var handler=new EngagementNarrativeJobHandler(actor,store,policy);
         var error=replay
             ? await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new QueueEngagementNarrative(job.TenantId,job.CompanyId,job.ClientRequestId),default))
@@ -202,10 +202,10 @@ public sealed class EngagementNarrativeJobTests
     }
 
     [Theory]
-    [InlineData("QUEUED")]
-    [InlineData("RUNNING")]
-    [InlineData("FAILED")]
-    public async Task NonResultStatusNeverWaitsForUnavailablePackageService(string status)
+    [InlineData(BizConnect.InsightsAudit.Domain.EngagementJobStatus.QUEUED)]
+    [InlineData(BizConnect.InsightsAudit.Domain.EngagementJobStatus.RUNNING)]
+    [InlineData(BizConnect.InsightsAudit.Domain.EngagementJobStatus.FAILED)]
+    public async Task NonResultStatusNeverWaitsForUnavailablePackageService(BizConnect.InsightsAudit.Domain.EngagementJobStatus status)
     {
         var job=Job(); var actor=new Actor(Guid.NewGuid(),job.TenantId,"ASSOCIATION_ADMIN",new HashSet<string>{"INSIGHTS_REPORT_READ"});
         var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,status,DateTimeOffset.UtcNow,null,null,2,null,null)};
@@ -218,7 +218,7 @@ public sealed class EngagementNarrativeJobTests
     public async Task RevokedFinancialPermissionBlocksReadingPreparedFinancialAdvice()
     {
         var job=Job();var actor=new Actor(Guid.NewGuid(),job.TenantId,"CUSTOM",new HashSet<string>{"INSIGHTS_REPORT_READ"});
-        var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,"SUCCEEDED",DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,new(Guid.NewGuid(),"HIGH","Private financial advice",false),null,true)};
+        var store=new Jobs{Stored=new(job.JobId,job.TenantId,job.CompanyId,BizConnect.InsightsAudit.Domain.EngagementJobStatus.SUCCEEDED,DateTimeOffset.UtcNow,null,DateTimeOffset.UtcNow,0,new(Guid.NewGuid(),"HIGH","Private financial advice",false),null,true)};
         var handler=new EngagementNarrativeJobHandler(actor,store,new Policy());
         Assert.Equal(403,(await Assert.ThrowsAsync<InsightsFailure>(()=>handler.Handle(new GetEngagementNarrativeJob(job.TenantId,job.JobId),default))).Status);
     }

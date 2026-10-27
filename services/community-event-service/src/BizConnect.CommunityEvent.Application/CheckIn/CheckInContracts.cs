@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.CheckIn;
 
@@ -6,12 +7,12 @@ namespace BizConnect.CommunityEvent.Application.CheckIn;
 public sealed record CheckInReceipt(bool Accepted, DateTimeOffset CheckedInAt, bool Duplicate);
 public sealed record OfflineRequest(Guid ClientOperationId, Guid RegistrationId, string DeviceId, DateTimeOffset ClientCheckedInAt);
 public sealed record OfflineReceipt(Guid ClientOperationId, string Result, DateTimeOffset ReceivedAt);
-public sealed record AttendanceDto(Guid AttendanceId, Guid EventId, Guid RegistrationId, DateTimeOffset CheckedInAt, string Method, Guid? CheckedInByAccountId)
+public sealed record AttendanceDto(Guid AttendanceId, Guid EventId, Guid RegistrationId, DateTimeOffset CheckedInAt, AttendanceMethod Method, Guid? CheckedInByAccountId)
 {
     public static AttendanceDto From(Attendance a) => new(a.AttendanceId, a.EventId, a.RegistrationId, a.CheckedInAt, a.Method, a.CheckedInByAccountId);
 }
-public sealed record RegistrationCheckInDto(Guid RegistrationId, Guid AccountId, Guid CompanyId, string RegistrationStatus,
-    bool CheckedIn, DateTimeOffset? CheckedInAt, string? Method, string? CompanyName = null, string? AccountName = null);
+public sealed record RegistrationCheckInDto(Guid RegistrationId, Guid AccountId, Guid CompanyId, EventRegistrationStatus RegistrationStatus,
+    bool CheckedIn, DateTimeOffset? CheckedInAt, AttendanceMethod? Method, string? CompanyName = null, string? AccountName = null);
 public interface ICheckInRepository
 {
     Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct);

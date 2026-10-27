@@ -13,13 +13,13 @@ public sealed class MessagingSchemaFilter(MessagingLimits limits) : ISchemaFilte
         if (context.Type.Name is "SendMessageInput" or "MessageView")
         {
             if (schema.Properties.TryGetValue("messageType", out var type))
-                type.Enum = (context.Type.Name == "SendMessageInput" ? (IEnumerable<string>)new[] { "TEXT" } : MessagingPolicy.MessageTypes)
+                type.Enum = (context.Type.Name == "SendMessageInput" ? (IEnumerable<string>)new[] { "TEXT" } : Enum.GetNames<MessageType>())
                     .Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
             if (schema.Properties.TryGetValue("content", out var content)) content.MaxLength = limits.MaxContentCharacters;
 
         }
         if (context.Type.Name == "ConversationView" && schema.Properties.TryGetValue("status", out var status))
-            status.Enum = MessagingPolicy.ConversationStatuses.Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+            status.Enum = Enum.GetNames<ConversationStatus>().Order().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
 
     }
 }

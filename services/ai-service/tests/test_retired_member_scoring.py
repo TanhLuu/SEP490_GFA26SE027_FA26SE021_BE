@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.models import AiEngagementAnalysis, AiExecution
 from app.main import create_app
 from usage_policy_helpers import PolicySettings as Settings
-from conftest import migrate, test_database_url as database_url
+from conftest import migrate, reset_schema, test_database_url as database_url
 
 RETIRED = {'membership_id', 'numeric_score', 'risk_level', 'available_points',
            'risk_probability', 'ml_model_version', 'ml_status'}
@@ -22,6 +22,7 @@ def test_retired_scoring_api_and_model_are_absent():
 async def test_upgrade_removes_scores_but_preserves_analysis_and_execution_history():
     from app.db.session import Database
     url = database_url('retiredscores')
+    await reset_schema(url)
     migrate(url, revision='e8a4c2b6d110')
     database = Database(url)
     tenant, execution, analysis = uuid4(), uuid4(), uuid4()

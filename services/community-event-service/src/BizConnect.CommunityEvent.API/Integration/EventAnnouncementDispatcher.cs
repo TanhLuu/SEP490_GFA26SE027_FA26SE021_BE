@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -29,7 +30,7 @@ public sealed class EventAnnouncementDispatcher(CommunityEventDbContext db, Comm
         // Cumulative backoff from creation: attempt n waits 10s * (2^n - 1). The row lock spans the delivery.
         var message = await db.OutboxMessages.FromSqlInterpolated($"""
             SELECT * FROM outbox_messages WHERE event_type = {EventAnnouncements.Published}
-            AND (status = 'PENDING' OR (status = 'FAILED' AND (
+            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND (
                  (last_error = 'NOTIFICATION_BROKER_UNAVAILABLE' AND next_attempt_at <= {now}) OR
                  (last_error IS DISTINCT FROM 'NOTIFICATION_BROKER_UNAVAILABLE' AND retry_count < {MaxAttempts}
                  AND occurred_at + make_interval(secs => 10 * (power(2, retry_count) - 1)) <= {now}))))

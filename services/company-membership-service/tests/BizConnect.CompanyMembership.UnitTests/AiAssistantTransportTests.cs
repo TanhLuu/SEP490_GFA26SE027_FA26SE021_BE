@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -30,7 +31,7 @@ public sealed class AiAssistantTransportTests
         var store = new MembershipBenefitTests.Store();
         store.Rows.Add(new AssociationAiPolicy { ScopeKey = "PLATFORM", Disclaimer = "Policy", NoEvidenceMessage = "No evidence" });
         var tenant = Guid.NewGuid(); var document = Guid.NewGuid();
-        store.Rows.Add(new AssociationKnowledgeDocument { TenantId = tenant, DocumentId = document, Status = "ACTIVE" });
+        store.Rows.Add(new AssociationKnowledgeDocument { TenantId = tenant, DocumentId = document, Status = KnowledgeDocumentStatus.ACTIVE });
         var transport = new Transport();
         using var client = new AiAssistantClient(new HttpClient(transport), config, new Environment(), TimeProvider.System, store);
         Guid? identity = durable ? Guid.NewGuid() : null;
@@ -109,9 +110,9 @@ public sealed class AiAssistantTransportTests
         store.Rows.Add(new BizConnect.CompanyMembership.Domain.Entities.AssociationAiPolicy { ScopeKey = "PLATFORM", Disclaimer = "policy from database", NoEvidenceMessage = "No evidence from database" });
         var activeDocument = Guid.NewGuid(); var inactiveDocument = Guid.NewGuid(); var foreignDocument = Guid.NewGuid();
         store.Rows.AddRange([
-            new AssociationKnowledgeDocument { DocumentId = activeDocument, TenantId = tenant, Status = "ACTIVE", Title = "Tenant rules" },
-            new AssociationKnowledgeDocument { DocumentId = inactiveDocument, TenantId = tenant, Status = "INACTIVE" },
-            new AssociationKnowledgeDocument { DocumentId = foreignDocument, TenantId = Guid.NewGuid(), Status = "ACTIVE" },
+            new AssociationKnowledgeDocument { DocumentId = activeDocument, TenantId = tenant, Status = KnowledgeDocumentStatus.ACTIVE, Title = "Tenant rules" },
+            new AssociationKnowledgeDocument { DocumentId = inactiveDocument, TenantId = tenant, Status = KnowledgeDocumentStatus.INACTIVE },
+            new AssociationKnowledgeDocument { DocumentId = foreignDocument, TenantId = Guid.NewGuid(), Status = KnowledgeDocumentStatus.ACTIVE },
         ]);
         using var client = new AiAssistantClient(new HttpClient(transport), config, new Environment(), TimeProvider.System, store);
         var response = Assert.IsType<AiAnswerView>(await client.SendAsync(AiAssistantOperation.Answer, tenant, actor, conversation, new("question",requestId),default));

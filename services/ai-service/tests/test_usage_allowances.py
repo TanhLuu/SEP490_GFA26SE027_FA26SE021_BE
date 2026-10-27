@@ -212,4 +212,4 @@ def test_main_migration_chain_has_one_head_after_registry_cleanup():
     from alembic.script import ScriptDirectory
     config=Config()
     config.set_main_option('script_location',str(Path(__file__).parents[1]/'app/migrations'))
-    assert ScriptDirectory.from_config(config).get_heads() == ['f2a6c0d4e818']
+    assert ScriptDirectory.from_config(config).get_heads() == ['a1c3e5f7b902']

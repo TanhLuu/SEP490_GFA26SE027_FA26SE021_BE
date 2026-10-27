@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Surveys;
@@ -64,19 +65,19 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
         ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct, string? view = null)
     {
         var query = db.Surveys.AsNoTracking().Where(s => s.TenantId == tenantId);
-        if (status == "SCHEDULED") query = query.Where(s => s.Status == "OPEN" && s.OpensAt > now && (s.ClosesAt == null || s.ClosesAt > now));
-        else if (status == "CLOSED") query = query.Where(s => s.Status == "CLOSED" || s.Status == "OPEN" && s.ClosesAt <= now);
-        else if (status == "OPEN") query = query.Where(s => s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || s.ClosesAt > now));
-        else if (status is not null) query = query.Where(s => s.Status == status);
+        if (status == "SCHEDULED") query = query.Where(s => s.Status == SurveyStatus.OPEN && s.OpensAt > now && (s.ClosesAt == null || s.ClosesAt > now));
+        else if (status == nameof(SurveyStatus.CLOSED)) query = query.Where(s => s.Status == SurveyStatus.CLOSED || s.Status == SurveyStatus.OPEN && s.ClosesAt <= now);
+        else if (status == nameof(SurveyStatus.OPEN)) query = query.Where(s => s.Status == SurveyStatus.OPEN && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || s.ClosesAt > now));
+        else if (status is not null) { var parsed=EnumText.Parse<SurveyStatus>(status); query = query.Where(s => s.Status == parsed); }
         if (reader is not null)
         {
             var packages = reader.MembershipPackageIds.ToArray();
             query = query.Where(s => (view == "submitted"
-                    ? (s.Status == "OPEN" || s.Status == "CLOSED") && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == reader.CompanyId)
-                    : s.Status == "OPEN" && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || now < s.ClosesAt)) && s.TenantId == reader.TenantId &&
+                    ? (s.Status == SurveyStatus.OPEN || s.Status == SurveyStatus.CLOSED) && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == reader.CompanyId)
+                    : s.Status == SurveyStatus.OPEN && (s.OpensAt == null || s.OpensAt <= now) && (s.ClosesAt == null || now < s.ClosesAt)) && s.TenantId == reader.TenantId &&
                 reader.ActiveMembership && reader.CompanyUsable && reader.CompanyId != null &&
-                s.Audiences.Any(a => a.AudienceType == "ALL_MEMBERS" ||
-                    (a.AudienceType == "MEMBERSHIP_PACKAGE" && packages.Contains(a.AudienceId!.Value))));
+                s.Audiences.Any(a => a.AudienceType == SurveyAudienceType.ALL_MEMBERS ||
+                    (a.AudienceType == SurveyAudienceType.MEMBERSHIP_PACKAGE && packages.Contains(a.AudienceId!.Value))));
         }
         if (reader is not null && view == "pending")
             query = query.Where(s => !db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == reader.CompanyId));
@@ -87,14 +88,14 @@ public sealed class SurveyRepository(CommunityEventDbContext db) : ISurveyReposi
             : query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.SurveyId);
         var items = await ordered.Skip(page.Offset).Take(page.PageSize)
             .Select(s => new SurveySummary(s.SurveyId, s.TenantId, s.Title,
-                s.Status == "OPEN" ? (s.ClosesAt <= now ? "CLOSED" : s.OpensAt > now ? "SCHEDULED" : "OPEN") : s.Status, s.AnonymousResponse,
+                s.Status == SurveyStatus.OPEN ? (s.ClosesAt <= now ? nameof(SurveyStatus.CLOSED) : s.OpensAt > now ? "SCHEDULED" : nameof(SurveyStatus.OPEN)) : s.Status.ToString(), s.AnonymousResponse,
                 s.OpensAt, s.ClosesAt, s.CreatedAt, participantCompany != null && db.SurveyParticipations.Any(p => p.SurveyId == s.SurveyId && p.CompanyId == participantCompany), s.Questions.Count)).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 
     public async Task<PageResult<SurveyTextAnswer>> TextAnswersAsync(Survey survey, Guid questionId, PageRequest page, CancellationToken ct)
     {
-        if (!survey.Questions.Any(q => q.QuestionId == questionId && q.QuestionType == "TEXT")) throw new NotFoundException();
+        if (!survey.Questions.Any(q => q.QuestionId == questionId && q.QuestionType == SurveyQuestionType.TEXT)) throw new NotFoundException();
         var query = db.SurveyAnswers.AsNoTracking().Where(a => a.QuestionId == questionId && a.TextValue != null &&
             db.SurveyResponses.Any(r => r.SurveyId == survey.SurveyId && r.ResponseId == a.ResponseId));
         var total = await query.LongCountAsync(ct);

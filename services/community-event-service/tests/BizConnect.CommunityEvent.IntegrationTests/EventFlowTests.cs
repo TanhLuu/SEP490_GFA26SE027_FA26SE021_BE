@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
@@ -12,7 +13,7 @@ public sealed class EventFlowTests
 {
     private static string Route(ContentTestHost h) => $"/api/tenants/{h.Tenant}/events";
     private static EventConfiguration Config(bool paid = false, int? capacity = null, string visibility = "PUBLIC") =>
-        new("Conference", DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(1).AddHours(2), visibility, paid, capacity, VenueName: "Test venue");
+        new("Conference", DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(1).AddHours(2), EnumText.Parse<ContentVisibility>(visibility), paid, capacity, VenueName: "Test venue");
     private static async Task<T> Read<T>(HttpResponseMessage response)
     {
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
@@ -38,7 +39,7 @@ public sealed class EventFlowTests
         Assert.Empty((await Read<PageResult<EventSummary>>(await owner.GetAsync(Route(h) + "/available"))).Items);
         h.EventBoundary.MemberActive = true;
         var r = await Read<EventRegistrationDto>(await Register(h, owner, e)); Assert.Equal(h.EventBoundary.Membership, r.MembershipId);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(h), Config(visibility: "TARGETED"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(Route(h), new {title="Conference",startsAt=DateTimeOffset.UtcNow.AddDays(1),endsAt=DateTimeOffset.UtcNow.AddDays(2),visibility="TARGETED"})).StatusCode);
         await using var production = new ContentTestHost();
         production.IntegrationConfigure = builder => builder.ConfigureServices(services =>
             services.AddHttpClient<BizConnect.CommunityEvent.API.Integration.CompanyMembershipClient>()

@@ -6,11 +6,10 @@ public sealed class MessagingRuleViolation(string code, bool conflict = false) :
 }
 public static class MessagingPolicy
 {
-    public static readonly IReadOnlySet<string> MessageTypes = new HashSet<string> { "TEXT", "SYSTEM", "FILE" };
-    public static readonly IReadOnlySet<string> ConversationStatuses = new HashSet<string> { "ACTIVE", "ARCHIVED", "CLOSED" };
-    public static void RequireLive(string conversation, string connection)
+    public static void RequireLive(ConversationStatus conversation, ConnectionStatus connection)
     {
-        if (conversation != "ACTIVE" || connection != "CONNECTED") throw new MessagingRuleViolation("MESSAGING_RELATIONSHIP_NOT_ACTIVE", true);
+        if (conversation != ConversationStatus.ACTIVE || connection != ConnectionStatus.CONNECTED)
+            throw new MessagingRuleViolation("MESSAGING_RELATIONSHIP_NOT_ACTIVE", true);
     }
     public static bool IsUnread(Guid callerCompany, Guid senderCompany, DateTimeOffset? readAt) =>
         callerCompany != senderCompany && readAt is null;
@@ -22,12 +21,12 @@ public sealed class Conversation
     public Guid ConnectionId { get; private set; }
     public Guid CompanyAId { get; private set; }
     public Guid CompanyBId { get; private set; }
-    public string Status { get; private set; } = "ACTIVE";
+    public ConversationStatus Status { get; private set; } = ConversationStatus.ACTIVE;
     public DateTimeOffset CreatedAt { get; private set; }
     public static Conversation Open(Connection connection, Guid company, DateTimeOffset now)
     {
         if (!connection.Pair.Contains(company)) throw new MessagingRuleViolation("CONVERSATION_PARTICIPANT_REQUIRED");
-        if (connection.Status != "CONNECTED") throw new MessagingRuleViolation("CONNECTION_NOT_CONNECTED", true);
+        if (connection.Status != ConnectionStatus.CONNECTED) throw new MessagingRuleViolation("CONNECTION_NOT_CONNECTED", true);
         return new()
         {
             ConversationId = Guid.NewGuid(),
@@ -37,12 +36,12 @@ public sealed class Conversation
             CreatedAt = now.ToUniversalTime()
         };
     }
-    public void Close() => Status = "CLOSED";
+    public void Close() => Status = ConversationStatus.CLOSED;
     public void Reopen(Connection connection)
     {
-        if (connection.ConnectionId != ConnectionId || connection.CompanyAId != CompanyAId || connection.CompanyBId != CompanyBId || connection.Status != "CONNECTED")
+        if (connection.ConnectionId != ConnectionId || connection.CompanyAId != CompanyAId || connection.CompanyBId != CompanyBId || connection.Status != ConnectionStatus.CONNECTED)
             throw new MessagingRuleViolation("CONNECTION_NOT_CONNECTED", true);
-        Status = "ACTIVE";
+        Status = ConversationStatus.ACTIVE;
     }
 }
 public sealed class Message
@@ -53,16 +52,17 @@ public sealed class Message
     public Guid ConversationId { get; private set; }
     public Guid SenderAccountId { get; private set; }
     public Guid SenderCompanyId { get; private set; }
-    public string MessageType { get; private set; } = "";
+    public MessageType MessageType { get; private set; }
     public string? Content { get; private set; }
     public DateTimeOffset SentAt { get; private set; }
     public static Message Send(Guid conversation, Guid account, Guid company, string type, string? content,
         int verifiedAttachmentCount, int contentLimit, DateTimeOffset now)
     {
         if (conversation == Guid.Empty || account == Guid.Empty || company == Guid.Empty ||
-            type is not ("TEXT" or "FILE") || contentLimit < 1 || content?.Length > contentLimit ||
-            type == "TEXT" && (string.IsNullOrWhiteSpace(content) || verifiedAttachmentCount != 0) ||
-            type == "FILE" && verifiedAttachmentCount < 1 ||
+            !DomainEnum.TryParse<MessageType>(type, out var messageType) || messageType is not (MessageType.TEXT or MessageType.FILE) ||
+            contentLimit < 1 || content?.Length > contentLimit ||
+            messageType == MessageType.TEXT && (string.IsNullOrWhiteSpace(content) || verifiedAttachmentCount != 0) ||
+            messageType == MessageType.FILE && verifiedAttachmentCount < 1 ||
             content?.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) == true)
             throw new MessagingRuleViolation("INVALID_MESSAGE");
         return new()
@@ -71,7 +71,7 @@ public sealed class Message
             ConversationId = conversation,
             SenderAccountId = account,
             SenderCompanyId = company,
-            MessageType = type,
+            MessageType = messageType,
             Content = content,
             SentAt = now.ToUniversalTime()
         };

@@ -52,7 +52,7 @@ public sealed record VerificationCaseItem(Guid CaseId, Guid CompanyId, string Co
     DateTimeOffset? SubmittedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, IReadOnlyList<string> ProposedFields);
 public sealed record VerificationCasePage(IReadOnlyList<VerificationCaseItem> Items, int Page, int PageSize, int Total);
 public sealed record VerificationQueueCounts(int Submitted, int UnderReview, int AwaitingOwner, int Overdue);
-public sealed record ProfileChangeView(Guid ChangeId, string Field, string? OldValue, string? NewValue, string Source, Guid? CaseId,
+public sealed record ProfileChangeView(Guid ChangeId, string Field, string? OldValue, string? NewValue, ProfileChangeSource Source, Guid? CaseId,
     DateTimeOffset ChangedAt);
 
 public static class CompanyVerificationRules

@@ -25,13 +25,13 @@ public sealed class CatalogHardeningTests
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/admin/platform/catalog-capabilities")).StatusCode);
         var catalog = await sa.GetFromJsonAsync<ImplementedCatalogResponse>("/api/admin/platform/catalog-capabilities", Json);
         Assert.Equal(new[] { "ADVANCED_ANALYTICS", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "MEMBERSHIP_ACTIVATION", "REPORT_EXPORT", "SURVEYS", "VOTING" }, catalog!.Features.Select(x => x.Code).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "ACTIVE_MEMBERS", "EVENTS_PER_MONTH", "AI_QUESTIONS_PER_MEMBER_MONTH", "AI_ANALYSES_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
+        Assert.Equal(new[] { "ACTIVE_MEMBERS", "AI_QUESTIONS_PER_MEMBER_MONTH", "EVENTS_PER_MONTH", "AI_ANALYSES_PER_MONTH" }, catalog.Quotas.Select(x => x.Code));
         Assert.Equal(new[] { BillingPeriod.MONTHLY, BillingPeriod.YEARLY }, catalog.BillingPeriods.Select(period => period.Code));
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/features", new CreateFeatureDefinitionRequest("FAKE", "Fake", null, CatalogStatus.ACTIVE), Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await sa.PostAsJsonAsync("/api/admin/platform/quotas", new CreateQuotaDefinitionRequest("FAKE", "Fake", "x", null), Json)).StatusCode);
-        var feature = await Create<FeatureDefinitionResponse>(sa, "features", new CreateFeatureDefinitionRequest("AI_ACCESS", "AI", null, CatalogStatus.ACTIVE));
-        var quota = await Create<QuotaDefinitionResponse>(sa, "quotas", new CreateQuotaDefinitionRequest("ACTIVE_MEMBERS", "Members", "wrong", null));
-        Assert.Equal("hội viên", quota.Unit);
+        var feature = await Create<FeatureDefinitionResponse>(sa, "features", new CreateFeatureDefinitionRequest("EVENT_CREATION", "Events", null, CatalogStatus.ACTIVE));
+        var quota = await Create<QuotaDefinitionResponse>(sa, "quotas", new CreateQuotaDefinitionRequest("EVENTS_PER_MONTH", "Events", "wrong", null));
+        Assert.Equal(catalog.Quotas.Single(q=>q.Code=="EVENTS_PER_MONTH").Unit, quota.Unit);
         var plan = await Create<PlatformPlanResponse>(sa, "plans", new CreatePlatformPlanRequest("CATALOG_TEST", "Catalog", null, CatalogStatus.ACTIVE));
         var start = host.Clock.GetUtcNow().AddDays(-1);
         var route = $"/api/admin/platform/plans/{plan.PlanId}/versions";
@@ -75,7 +75,7 @@ public sealed class CatalogHardeningTests
     private static async Task<PlanVersionResponse> PostVersion(HttpClient client, string route, DateTimeOffset at,
         CreatePlanVersionFeatureRequest[] features, CreatePlanVersionQuotaRequest[] quotas)
     {
-        using var response = await client.PostAsJsonAsync(route, new CreatePlanVersionRequest { PriceAmount = 100000, BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = at, Features = features, Quotas = quotas, AiModels = features.Length > 0 ? [new("local", "chat1")] : [] }, Json);
+        using var response = await client.PostAsJsonAsync(route, new CreatePlanVersionRequest { PriceAmount = 100000, BillingPeriod = BillingPeriod.MONTHLY, EffectiveFrom = at, Features = features, Quotas = quotas }, Json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<PlanVersionResponse>(Json))!;
     }

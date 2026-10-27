@@ -67,7 +67,7 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
                 MemberAssessmentContract.Codes.Select(c=>new MemberActivity(c,0,null,true)).ToArray());
             var assessment=new MemberAssessment(["Yếu tố quan sát."],["Trao đổi nhu cầu doanh nghiệp."]);
             db.EngagementNarrativeJobs.Add(new(){JobId=Guid.NewGuid(),TenantId=tenant,CompanyId=company,RequestedByAccountId=Guid.NewGuid(),ClientRequestId=Guid.NewGuid(),RequestedAt=f.Clock.Current,
-                CompletedAt=f.Clock.Current,Status="SUCCEEDED",AnalysisId=Guid.NewGuid(),EngagementLevel="HIGH",RationaleSource="AI",RationaleText="Model advice",Duplicate=false,
+                CompletedAt=f.Clock.Current,Status=EngagementJobStatus.SUCCEEDED,AnalysisId=Guid.NewGuid(),EngagementLevel="HIGH",RationaleSource=RationaleSource.AI,RationaleText="Model advice",Duplicate=false,
                 AssessmentJson=System.Text.Json.JsonSerializer.Serialize(new StoredMemberAssessment(MemberAssessmentContract.Version,facts,assessment),MemberAssessmentContract.Json)});
         }
         await db.SaveChangesAsync();
@@ -75,8 +75,8 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         var current=await db.EngagementNarrativeJobs.FirstAsync(x=>x.TenantId==tenant);
         db.EngagementNarrativeJobs.Add(new(){JobId=Guid.NewGuid(),TenantId=tenant,CompanyId=current.CompanyId,
             RequestedByAccountId=Guid.NewGuid(),ClientRequestId=Guid.NewGuid(),RequestedAt=f.Clock.Current,
-            CompletedAt=f.Clock.Current.AddMinutes(1),Status="SUCCEEDED",AnalysisId=Guid.NewGuid(),EngagementLevel="HIGH",
-            RationaleSource="AI",RationaleText="Old scored advice",Duplicate=false,
+            CompletedAt=f.Clock.Current.AddMinutes(1),Status=EngagementJobStatus.SUCCEEDED,AnalysisId=Guid.NewGuid(),EngagementLevel="HIGH",
+            RationaleSource=RationaleSource.AI,RationaleText="Old scored advice",Duplicate=false,
             AssessmentJson=current.AssessmentJson!.Replace(MemberAssessmentContract.Version,"member-assessment-v1")});
         await db.SaveChangesAsync();
         var first=await store.RisksAsync(tenant,1,1,default);
@@ -111,8 +111,8 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         var queued=await jobs.QueueAsync(tenant,company,actor,Guid.NewGuid(),default,prep);
         var job=await db.EngagementNarrativeJobs.SingleAsync(x=>x.JobId==queued.JobId);
         Assert.Equal("UNKNOWN",job.ExpectedLevel);Assert.Equal(prep.InteractionSummaryJson,job.PreparedSummaryJson);
-        job.Status="RUNNING";job.LeaseToken=Guid.NewGuid();job.LeaseUntil=f.Clock.Current.AddMinutes(1);await db.SaveChangesAsync();
-        await jobs.CompleteAsync(job.JobId,job.LeaseToken.Value,new(Guid.NewGuid(),"LOW","Model advice",false,"AI",value,facts),null,default);
+        job.Status=EngagementJobStatus.RUNNING;job.LeaseToken=Guid.NewGuid();job.LeaseUntil=f.Clock.Current.AddMinutes(1);await db.SaveChangesAsync();
+        await jobs.CompleteAsync(job.JobId,job.LeaseToken.Value,new(Guid.NewGuid(),"LOW","Model advice",false,BizConnect.InsightsAudit.Domain.RationaleSource.AI,value,facts),null,default);
         var page=await f.Store(db).RisksAsync(tenant,1,50,default);Assert.Equal("Yếu tố quan sát.",Assert.Single(Assert.Single(page.Items).Observations));
         Assert.Empty((await f.Store(db).RisksAsync(Guid.NewGuid(),1,50,default)).Items);
         Assert.Null(await jobs.GetAsync(tenant,Guid.NewGuid(),job.JobId,default));
@@ -136,8 +136,8 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
     {
         var tenant=Guid.NewGuid();var actor=Guid.NewGuid();var m=f.Metric(tenant);var company=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);
         await store.CaptureAsync(m,default);
-        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal("QUEUED",queued.Status);
-        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal("READY",ready!.Status);
+        var queued=await store.QueueAsync(tenant,actor,new(reportCode,format,new(m.PeriodStart,m.PeriodEnd)),null,default);Assert.Equal(ExportJobStatus.QUEUED,queued.Status);
+        await store.ProcessExportsAsync(default);var ready=await store.StatusAsync(queued.Id,false,tenant,actor,default);Assert.Equal(ExportJobStatus.READY,ready!.Status);
         var file=await store.DownloadAsync(queued.Id,false,tenant,actor,default);Assert.NotEmpty(file.Bytes);Assert.Equal(ready.Checksum,Convert.ToHexString(SHA256.HashData(file.Bytes)).ToLowerInvariant());
         if(format=="CSV") {
             var text=Encoding.UTF8.GetString(file.Bytes);Assert.Contains("Metric",text);
@@ -147,7 +147,7 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
             var text=await reader.ReadToEndAsync();Assert.Contains("Metric",text);
         } else Assert.StartsWith("%PDF",Encoding.ASCII.GetString(file.Bytes));
         Assert.Null(await store.StatusAsync(queued.Id,false,Guid.NewGuid(),actor,default));Assert.Null(await store.StatusAsync(queued.Id,false,tenant,Guid.NewGuid(),default));
-        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal("EXPIRED",(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}
+        var original=f.Clock.Current;try{f.Clock.Current=ready.ExpiresAt!.Value;Assert.Equal(ExportJobStatus.EXPIRED,(await store.StatusAsync(queued.Id,false,tenant,actor,default))!.Status);await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(queued.Id,false,tenant,actor,default));await store.ProcessExportsAsync(default);Assert.False(File.Exists(Path.Combine(f.Root,file.FileName)));}finally{f.Clock.Current=original;}
     }
     private sealed class UnavailableFiles:IExportFiles
     {
@@ -160,19 +160,19 @@ public sealed class PersistenceWorkflows(DatabaseFixture f)
         var tenant=Guid.NewGuid();var actor=Guid.NewGuid();await using var db=f.Open();var store=f.Store(db);
         var e=f.Evidence(tenant);await store.IngestAsync(e,default);
         var queued=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1),CorrelationId:e.CorrelationId),default);
-        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status="PROCESSING";await db.SaveChangesAsync();
+        var job=await db.AuditExports.SingleAsync(x=>x.AuditExportJobId==queued.Id);job.Status=ExportJobStatus.PROCESSING;await db.SaveChangesAsync();
         var counts=await Task.WhenAll(Enumerable.Range(0,2).Select(async _=>{await using var worker=f.Open();return await f.Store(worker).ProcessExportsAsync(default);}));
         Assert.Equal(1,counts.Sum());var bytes=(await store.DownloadAsync(queued.Id,true,tenant,actor,default)).Bytes;Assert.Contains(e.ResourceId!.Value.ToString(),System.Text.Encoding.UTF8.GetString(bytes));
         var failed=await store.QueueAsync(tenant,actor,null,new(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1)),default);
         await using var brokenDb=f.Open();await f.Store(brokenDb,new UnavailableFiles()).ProcessExportsAsync(default);
-        Assert.Equal("FAILED",(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);
+        Assert.Equal(ExportJobStatus.FAILED,(await store.StatusAsync(failed.Id,true,tenant,actor,default))!.Status);
         var period=new PeriodFilter(f.Clock.Current.AddDays(-1),f.Clock.Current.AddDays(1));
         var absentTenant=Guid.NewGuid();var absent=await store.QueueAsync(absentTenant,actor,new("MEMBERSHIP","CSV",period),null,default);
-        await store.ProcessExportsAsync(default);Assert.Equal("FAILED",(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);
+        await store.ProcessExportsAsync(default);Assert.Equal(ExportJobStatus.FAILED,(await store.StatusAsync(absent.Id,false,absentTenant,actor,default))!.Status);
         await store.CaptureAsync(f.Metric(tenant),default);
         var storageFailure=await store.QueueAsync(tenant,actor,new("MEMBERSHIP","CSV",period),null,default);
         await using var failureDb=f.Open();await f.Store(failureDb,new UnavailableFiles()).ProcessExportsAsync(default);
-        Assert.Equal("FAILED",(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);
+        Assert.Equal(ExportJobStatus.FAILED,(await store.StatusAsync(storageFailure.Id,false,tenant,actor,default))!.Status);
         await Assert.ThrowsAsync<InsightsFailure>(()=>store.DownloadAsync(storageFailure.Id,false,tenant,actor,default));
     }
 }

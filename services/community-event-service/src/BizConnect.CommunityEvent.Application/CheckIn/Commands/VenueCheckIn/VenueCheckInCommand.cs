@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -33,7 +34,7 @@ public sealed class VenueCheckInCommandHandler(
             EventAccess.EnsureEligible(e, participant);
             var r = await events.RegistrationAsync(message.EventId, actor.AccountId!.Value, ct) ?? throw new NotFoundException();
             access.Own(r);
-            return await recorder.RecordAsync(e, r, "QR", null, clock.GetUtcNow(), ct);
+            return await recorder.RecordAsync(e, r, AttendanceMethod.QR, null, clock.GetUtcNow(), ct);
         }, ct);
     }
 }

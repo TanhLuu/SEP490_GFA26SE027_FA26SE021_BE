@@ -8,7 +8,7 @@ public sealed record AssociationKnowledgeOptions(long MaxFileBytes, int MaxDocum
     IReadOnlyList<string> AllowedFileTypes, long RequestOverheadBytes, TimeSpan ProcessingLease, int MaxPages, int CharactersPerPage = 3000);
 public sealed record KnowledgeIngestResult(int ExtractedCharacterCount, int? PageCount, string DetectedFileType);
 public sealed record KnowledgeDocumentView(Guid DocumentId, Guid TenantId, string Title, string OriginalFileName,
-    string? DetectedFileType, int CharacterCount, int? PageCount, int SourceVersion, string Status, string? FailureCode,
+    string? DetectedFileType, int CharacterCount, int? PageCount, int SourceVersion, KnowledgeDocumentStatus Status, string? FailureCode,
     Guid UploadedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, bool HasOriginalFile)
 {
     public static KnowledgeDocumentView From(AssociationKnowledgeDocument x) => new(x.DocumentId, x.TenantId,
@@ -139,12 +139,12 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
                 : new AssociationKnowledgeDocument { DocumentId = Guid.NewGuid(), TenantId = tenant, CreatedAt = clock.GetUtcNow() };
             if (document is not null) Rules.Version(row.Version, version);
             Rules.Require(!Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
-            Rules.Require(row.Status != "PROCESSING" || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(),
+            Rules.Require(row.Status != KnowledgeDocumentStatus.PROCESSING || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(),
                 409, "KNOWLEDGE_DOCUMENT_PROCESSING");
             if (document is null)
                 Rules.Require(await store.CountAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct) < options.MaxDocumentsPerTenant,
                     409, "KNOWLEDGE_DOCUMENT_LIMIT_REACHED");
-            row.Title = title.Trim(); row.OriginalFileName = filename; row.Status = "PROCESSING";
+            row.Title = title.Trim(); row.OriginalFileName = filename; row.Status = KnowledgeDocumentStatus.PROCESSING;
             row.OriginalFileContent = originalContent;
             row.SourceVersion = checked(row.SourceVersion + 1); row.FailureCode = null; row.UploadedBy = actor.AccountId;
             row.UpdatedAt = clock.GetUtcNow(); if (document is null) store.Add(row);
@@ -162,7 +162,7 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
                 Rules.Version(row.Version, pendingVersion);
                 Rules.Require(row.SourceVersion == sourceVersion, 409, "CONCURRENCY_CONFLICT");
                 row.CharacterCount = result.ExtractedCharacterCount; row.PageCount = result.PageCount;
-                row.DetectedFileType = result.DetectedFileType; row.Status = "ACTIVE"; row.FailureCode = null;
+                row.DetectedFileType = result.DetectedFileType; row.Status = KnowledgeDocumentStatus.ACTIVE; row.FailureCode = null;
                 row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(ct); return row;
             }, ct);
         }
@@ -181,23 +181,23 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
         store.SerializedAsync(tenant, async () =>
         {
             var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct);
-            if (row is not null && row.SourceVersion == sourceVersion && row.Status == "PROCESSING")
-            { row.Status = "FAILED"; row.FailureCode = code; row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(ct); }
+            if (row is not null && row.SourceVersion == sourceVersion && row.Status == KnowledgeDocumentStatus.PROCESSING)
+            { row.Status = KnowledgeDocumentStatus.FAILED; row.FailureCode = code; row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(ct); }
             return true;
         }, ct);
     public async Task<AssociationKnowledgeDocument> SetActiveAsync(Guid tenant, Guid document, long version, bool active, CancellationToken ct)
     {
         await actor.AssociationAsync(tenant, ct);
-        var previousStatus = "";
+        var previousStatus = KnowledgeDocumentStatus.PROCESSING;
         var pending = await store.SerializedAsync(tenant, async () =>
         {
             var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct)
                 ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
             Rules.Version(row.Version, version);
             Rules.Require(!Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
-            Rules.Require(row.Status is "ACTIVE" or "INACTIVE" || !active && row.Status == "FAILED", 409, "KNOWLEDGE_DOCUMENT_NOT_READY");
+            Rules.Require(row.Status is KnowledgeDocumentStatus.ACTIVE or KnowledgeDocumentStatus.INACTIVE || !active && row.Status == KnowledgeDocumentStatus.FAILED, 409, "KNOWLEDGE_DOCUMENT_NOT_READY");
             previousStatus = row.Status;
-            row.Status = "PROCESSING"; row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(ct); return row;
+            row.Status = KnowledgeDocumentStatus.PROCESSING; row.UpdatedAt = clock.GetUtcNow(); await store.SaveAsync(ct); return row;
         }, ct);
         var pendingVersion = pending.Version; var sourceVersion = pending.SourceVersion;
         try
@@ -209,7 +209,7 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
                     ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
                 Rules.Version(row.Version, pendingVersion);
                 Rules.Require(row.SourceVersion == sourceVersion, 409, "CONCURRENCY_CONFLICT");
-                row.Status = active ? "ACTIVE" : "INACTIVE"; row.FailureCode = null; row.UpdatedAt = clock.GetUtcNow();
+                row.Status = active ? KnowledgeDocumentStatus.ACTIVE : KnowledgeDocumentStatus.INACTIVE; row.FailureCode = null; row.UpdatedAt = clock.GetUtcNow();
                 await store.SaveAsync(ct); return row;
             }, ct);
         }
@@ -238,9 +238,9 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
             var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct)
                 ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
             Rules.Version(row.Version, version);
-            Rules.Require(row.Status != "PROCESSING" || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(),
+            Rules.Require(row.Status != KnowledgeDocumentStatus.PROCESSING || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(),
                 409, "KNOWLEDGE_DOCUMENT_PROCESSING");
-            row.Status = "INACTIVE"; row.FailureCode = DeletePending; row.UpdatedAt = clock.GetUtcNow();
+            row.Status = KnowledgeDocumentStatus.INACTIVE; row.FailureCode = DeletePending; row.UpdatedAt = clock.GetUtcNow();
             await store.SaveAsync(ct); return true;
         }, ct);
         try
@@ -279,10 +279,10 @@ public sealed class AssociationKnowledgeService(ICompanyStore store, IBusinessAc
     // An unsuccessful activation does not discard a previously indexed document. Keep the last
     // confirmed state so the administrator can reload and retry the same idempotent AI command.
     private Task<bool> RestoreActivationAsync(Guid tenant, Guid document, int sourceVersion, long pendingVersion,
-        string previousStatus, string failureCode) => store.SerializedAsync(tenant, async () =>
+        KnowledgeDocumentStatus previousStatus, string failureCode) => store.SerializedAsync(tenant, async () =>
         {
             var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, CancellationToken.None);
-            if (row is not null && row.SourceVersion == sourceVersion && row.Version == pendingVersion && row.Status == "PROCESSING")
+            if (row is not null && row.SourceVersion == sourceVersion && row.Version == pendingVersion && row.Status == KnowledgeDocumentStatus.PROCESSING)
             {
                 row.Status = previousStatus; row.FailureCode = failureCode; row.UpdatedAt = clock.GetUtcNow();
                 await store.SaveAsync(CancellationToken.None);

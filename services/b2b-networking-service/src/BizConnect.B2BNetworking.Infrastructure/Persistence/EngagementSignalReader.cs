@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Domain;
 using System.Data;
 using BizConnect.B2BNetworking.Application.Insights;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,7 @@ public sealed class EngagementSignalReader(B2BNetworkingDbContext db) : IEngagem
         var industries = await db.Industries.AsNoTracking().Where(x => x.CompanyId == request.Company)
             .Select(x => x.IndustryName).Distinct().OrderBy(x => x).Take(20).ToArrayAsync(ct);
         var activeSellPosts = await db.BusinessNeeds.AsNoTracking().CountAsync(x => x.CompanyId == request.Company
-            && x.NeedType == "SELL" && x.Status == "ACTIVE" && (x.ExpiresAt == null || x.ExpiresAt > captured)
+            && x.NeedType == NeedType.SELL && x.Status == BusinessNeedStatus.ACTIVE && (x.ExpiresAt == null || x.ExpiresAt > captured)
             && x.Scopes.Any(s => s.TenantId == request.Tenant), ct);
         await tx.CommitAsync(ct);
         // Membership benefits are authoritative in Company, never inferred from a zero count here.

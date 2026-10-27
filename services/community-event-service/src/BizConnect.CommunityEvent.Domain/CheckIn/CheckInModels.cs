@@ -4,7 +4,7 @@ namespace BizConnect.CommunityEvent.Domain.CheckIn;
 
 public static class CheckInPolicy
 {
-    public static bool Eligible(Event e, EventRegistration r) => r.EventId == e.EventId && r.Status == "CONFIRMED" && e.Status is "PUBLISHED" or "OPEN" or "CLOSED";
+    public static bool Eligible(Event e, EventRegistration r) => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED && e.Status is EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED;
     public static bool InWindow(Event e, DateTimeOffset time) => e.StartsAt <= time && time <= e.EndsAt;
     public static bool Accepts(Event e, EventRegistration r, DateTimeOffset time) => Eligible(e, r) && InWindow(e, time);
 }
@@ -16,13 +16,13 @@ public sealed class Attendance
     public Guid EventId { get; private set; }
     public Guid RegistrationId { get; private set; }
     public DateTimeOffset CheckedInAt { get; private set; }
-    public string Method { get; private set; } = null!;
+    public AttendanceMethod Method { get; private set; }
     public Guid? CheckedInByAccountId { get; private set; }
-    public static Attendance Create(Event e, EventRegistration r, DateTimeOffset at, string method, Guid? staff = null)
+    public static Attendance Create(Event e, EventRegistration r, DateTimeOffset at, AttendanceMethod method, Guid? staff = null)
     {
         if (!CheckInPolicy.Accepts(e, r, at)) throw new EventStateException("Check-in is unavailable.");
-        if (method is not ("QR" or "MANUAL" or "OFFLINE_SYNC") ||
-            (method == "MANUAL" ? staff is null || staff == Guid.Empty : staff is not null)) throw new ArgumentException("Invalid attendance method/actor.");
+        if (method is not (AttendanceMethod.QR or AttendanceMethod.MANUAL or AttendanceMethod.OFFLINE_SYNC) ||
+            (method == AttendanceMethod.MANUAL ? staff is null || staff == Guid.Empty : staff is not null)) throw new ArgumentException("Invalid attendance method/actor.");
         return new()
         {
             AttendanceId = Guid.NewGuid(),

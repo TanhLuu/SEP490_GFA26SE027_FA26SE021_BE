@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
@@ -15,7 +16,7 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandler(EventFeeInboxPro
         {
             // Late payment is retained for reconciliation, never revives a cancelled registration/event.
             if (registration.BillingInvoiceId != notice.BillingInvoiceId) throw new ConflictException();
-            if (registration.Status != "CANCELLED" && e.Status != "CANCELLED")
+            if (registration.Status != EventRegistrationStatus.CANCELLED && e.Status != EventStatus.CANCELLED)
                 registration.ConfirmVerifiedPayment(e, notice.BillingInvoiceId!.Value, await repository.OccupiedAsync(e.EventId, ct));
         }, ct);
     }

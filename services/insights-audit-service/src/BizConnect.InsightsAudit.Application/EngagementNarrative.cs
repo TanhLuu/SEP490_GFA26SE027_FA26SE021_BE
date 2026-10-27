@@ -5,7 +5,7 @@ using BizConnect.InsightsAudit.Domain.Entities;
 namespace BizConnect.InsightsAudit.Application;
 
 public sealed record EngagementNarrativeView(Guid AnalysisId, string EngagementLevel, string RationaleText, bool Duplicate,
-    string Source = "AI", MemberAssessment? Assessment = null, MemberAssessmentFacts? Facts = null);
+    RationaleSource Source = RationaleSource.AI, MemberAssessment? Assessment = null, MemberAssessmentFacts? Facts = null);
 public sealed record EngagementNarrativePreparation(string InteractionSummaryJson, string SubjectVersion, string ExpectedLevel);
 public interface IEngagementNarrative
 {
@@ -13,7 +13,7 @@ public interface IEngagementNarrative
     Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct);
     Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct);
 }
-public sealed record EngagementNarrativeJobView(Guid JobId, Guid TenantId, Guid CompanyId, string Status,
+public sealed record EngagementNarrativeJobView(Guid JobId, Guid TenantId, Guid CompanyId, EngagementJobStatus Status,
     DateTimeOffset RequestedAt, DateTimeOffset? StartedAt, DateTimeOffset? CompletedAt,
     int RetryAfterSeconds, EngagementNarrativeView? Result, string? ErrorCode, bool RequiresFinancialRead = false);
 public sealed record QueueEngagementNarrative(Guid TenantId, Guid CompanyId, Guid ClientRequestId) : IRequest<EngagementNarrativeJobView>;
@@ -48,7 +48,7 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
         var snapshot = facts is null ? null : await facts.ReadAsync(request.TenantId, request.CompanyId, financial, request.ClientRequestId, ct);
         var preparation = snapshot is null ? null : MemberAssessmentContract.Prepare(snapshot);
         var job = await jobs.QueueAsync(request.TenantId, request.CompanyId, account, request.ClientRequestId, ct, preparation);
-        if (job.Status == "QUEUED") wakeup?.Notify();
+        if (job.Status == EngagementJobStatus.QUEUED) wakeup?.Notify();
         return await ProtectResultAsync(job, ct);
     }
     public async Task<EngagementNarrativeJobView> Handle(GetEngagementNarrativeJob request, CancellationToken ct)
@@ -61,7 +61,7 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
     {
         ReportingRules.Require(!job.RequiresFinancialRead || actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ"), "FORBIDDEN", 403);
         // Queued status is local and fast. A completed result must still be covered by the current subscription.
-        if (job.Status == "SUCCEEDED")
+        if (job.Status == EngagementJobStatus.SUCCEEDED)
         {
             await policy.RequireAsync(job.TenantId, "ADVANCED_ANALYTICS", ct);
         }

@@ -89,8 +89,10 @@ async def test_security_reliability_and_maintenance_hardening_workflow(tmp_path,
                     provider.delay_seconds = 0.06
                     services = [create_execution_service(db, settings) for _ in range(5)]
                     request = ExecutionRequest(tenant_id=tenant, capability='hardening.capacity', correlation_id='hardening', messages=[Message(role='user', content='transient input')])
-                    results = await asyncio.gather(*(service.execute(request.model_copy(update={'idempotency_key': 'parallel-' + str(i)})) for i, service in enumerate(services)))
-                    assert all((r.status == 'SUCCEEDED' for r in results)) and provider.max_active == 2
+                    results = await asyncio.gather(*(service.execute(request.model_copy(update={'idempotency_key': 'parallel-' + str(i)})) for i, service in enumerate(services)),return_exceptions=True)
+                    assert provider.max_active == 2
+                    assert any(not isinstance(r,Exception) and r.status=='SUCCEEDED' for r in results)
+                    assert all((isinstance(r,ExecutionError) and r.code==ErrorCode.BUSY) or (not isinstance(r,Exception) and r.status=='SUCCEEDED') for r in results)
                     provider.mode = 'blocked'
                     provider.started.clear()
                     provider.release.clear()
@@ -102,7 +104,7 @@ async def test_security_reliability_and_maintenance_hardening_workflow(tmp_path,
                     assert provider.active == 2
                     body = {'tenant_id': str(tenant), 'user_message': 'Explain solar', 'retrieval_query': 'solar'}
                     capacity = await client.post('/internal/ai/assistant/answer', headers={**headers, 'Idempotency-Key': 'saturated'}, json=body)
-                    assert capacity.status_code == 503 and capacity.json()['code'] == 'AI_PROVIDER_CAPACITY_EXCEEDED'
+                    assert capacity.status_code == 503 and capacity.json()['code'] == 'AI_BUSY'
                     assert capacity.headers['Cache-Control'] == 'no-store'
                     occupied[0].cancel()
                     with pytest.raises(asyncio.CancelledError):
@@ -214,7 +216,9 @@ async def test_security_reliability_and_maintenance_hardening_workflow(tmp_path,
             assert 'maintenance_completed' in logs
             assert 'local_test_placeholder' not in logs and token not in logs
             assert all((s not in logs for s in ['transient input', 'controlled hardening response', 'oversized-sensitive-']))
-        for invalid in ({'AI_PROVIDER_MAX_CONCURRENCY': 0}, {'AI_PROVIDER_QUEUE_TIMEOUT_SECONDS': float('nan')}, {'AI_INTERNAL_MAX_BODY_BYTES': 0}, {'AI_EXECUTION_STALE_AFTER_SECONDS': 29}, {'AI_MAINTENANCE_INTERVAL_SECONDS': 0}, {'AI_PROJECTION_PURGE_AFTER_DAYS': -1}):
+        from usage_policy_helpers import policy
+        with pytest.raises(ValidationError): policy(model_max_concurrency=0)
+        for invalid in ({'AI_INTERNAL_MAX_BODY_BYTES': 0}, {'AI_EXECUTION_STALE_AFTER_SECONDS': 29}, {'AI_MAINTENANCE_INTERVAL_SECONDS': 0}, {'AI_PROJECTION_PURGE_AFTER_DAYS': -1}):
             with pytest.raises(ValidationError):
                 Settings(**invalid)
     finally:

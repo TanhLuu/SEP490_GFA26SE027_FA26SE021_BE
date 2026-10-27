@@ -20,7 +20,7 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
         builder.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb").IsRequired();
         builder.Property(x => x.OccurredAt).HasColumnName("occurred_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.PublishedAt).HasColumnName("published_at").HasColumnType("timestamp with time zone");
-        builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasColumnName("status").HasMaxLength(20).IsRequired();
         builder.Property(x => x.RetryCount).HasColumnName("retry_count").HasColumnType("integer").HasDefaultValue(0);
         builder.Property(x => x.LastError).HasColumnName("last_error").HasColumnType("text");
         builder.Property(x => x.NextAttemptAt).HasColumnName("next_attempt_at");

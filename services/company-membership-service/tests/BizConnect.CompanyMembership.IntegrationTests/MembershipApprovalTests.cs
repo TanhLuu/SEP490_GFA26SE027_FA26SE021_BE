@@ -61,7 +61,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         var result = await Approve(api, s, app.Application);
         Assert.Equal("AWAITING_PACKAGE_SELECTION", result.InvoiceProvisioningStatus);
         Assert.Equal(MembershipStatus.PENDING_FEE, result.Membership.Status); Assert.Null(result.Membership.PackageId); Assert.Null(result.Membership.BillingInvoiceId);
-        Assert.Empty(handler.Requests); Assert.Empty(handler.Calls);
+        Assert.Empty(handler.Requests); Assert.All(handler.Calls,c=>{Assert.StartsWith("/api/internal/billing/membership-fee-invoices/by-source",c.Path);Assert.Null(c.Json);});
         await api.SendAsync(HttpMethod.Post, s.Review(app.Application.ApplicationId) + "/approve", Input(app.Application), s.Admin, HttpStatusCode.Conflict);
         // A second application for a company that already holds a membership is refused at intake, before any review.
         Assert.Contains("MEMBERSHIP_ALREADY_EXISTS", await api.SendAsync(HttpMethod.Post, s.Intake, new { tenantId = s.Tenant }, s.Owner, HttpStatusCode.Conflict));
@@ -89,7 +89,7 @@ public sealed class MembershipApprovalTests(PostgreSqlFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync(); using var handler = new ControlledBilling { TimeoutAll = true }; using var billing = handler.Client();
         await using var api = new BusinessApi(db, billing: billing); var (s, package, app) = await Prepare(db, api);
         var approved = await Approve(api, s, app.Application);
-        Assert.Empty(handler.Calls);
+        Assert.Empty(handler.Requests); Assert.All(handler.Calls,c=>{Assert.StartsWith("/api/internal/billing/membership-fee-invoices/by-source",c.Path);Assert.Null(c.Json);});
         handler.TimeoutAll = false;
         var bought = await Purchase(api, s, package, approved);
         Assert.Equal("PROVISIONED", bought.InvoiceProvisioningStatus);

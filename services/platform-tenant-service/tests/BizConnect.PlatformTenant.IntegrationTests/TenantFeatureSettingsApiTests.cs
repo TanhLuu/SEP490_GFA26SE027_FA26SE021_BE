@@ -38,8 +38,8 @@ public sealed class TenantFeatureSettingsApiTests
             brandingStamp = await stampDb.TenantBranding.Where(p => p.TenantId == setup.TenantId).Select(p => (DateTimeOffset?)p.UpdatedAt).SingleOrDefaultAsync() ?? DateTimeOffset.MinValue;
         }
         var initial = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>($"{route}/feature-settings", JsonOptions);
-        Assert.True(Assert.Single(initial!.Features).OperationalEnabled);
-        Assert.True(Assert.Single(initial.Features).TenantEnabled);
+        Assert.True(Assert.Single(initial!.Features, f => f.Code == "VOTING").OperationalEnabled);
+        Assert.True(Assert.Single(initial.Features, f => f.Code == "VOTING").TenantEnabled);
         await using (var scope = factory.Services.CreateAsyncScope())
             Assert.Empty(await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().TenantSettings.ToArrayAsync());
 
@@ -53,7 +53,7 @@ public sealed class TenantFeatureSettingsApiTests
             Assert.Equal(enabled, feature.TenantEnabled);
             Assert.Equal(enabled, feature.OperationalEnabled);
             var read = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>($"{route}/entitlements", JsonOptions);
-            Assert.Equal(enabled, Assert.Single(read!.Features).OperationalEnabled);
+            Assert.Equal(enabled, Assert.Single(read!.Features, f => f.Code == "VOTING").OperationalEnabled);
         }
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -61,15 +61,15 @@ public sealed class TenantFeatureSettingsApiTests
             var setting = Assert.Single(await db.TenantSettings.ToArrayAsync());
             Assert.Equal($"feature.{Code}.enabled", setting.SettingKey);
             Assert.True(setting.IsEnabled);
-            Assert.Equal((await db.FeatureDefinitions.SingleAsync()).FeatureId,
-                (await db.PlanVersionFeatures.SingleAsync()).FeatureId);
+            Assert.Equal((await db.FeatureDefinitions.SingleAsync(f => f.Code == "VOTING")).FeatureId,
+                (await db.PlanVersionFeatures.SingleAsync(f => f.FeatureId == setup.FeatureId)).FeatureId);
             Assert.Single(await db.PlanVersions.ToArrayAsync());
         }
         using var closing = await admin.PostAsJsonAsync($"/api/admin/tenants/{setup.TenantId}/start-closing", new { });
         Assert.Equal(HttpStatusCode.OK, closing.StatusCode);
         var closingEntitlements = await tenantAdmin.GetFromJsonAsync<EffectiveEntitlementsResponse>($"{route}/feature-settings", JsonOptions);
-        Assert.False(Assert.Single(closingEntitlements!.Features).OperationalEnabled);
-        Assert.True(Assert.Single(closingEntitlements.Features).PlatformEnabled);
+        Assert.False(Assert.Single(closingEntitlements!.Features, f => f.Code == "VOTING").OperationalEnabled);
+        Assert.True(Assert.Single(closingEntitlements.Features, f => f.Code == "VOTING").PlatformEnabled);
         using var blocked = await tenantAdmin.PutAsJsonAsync($"{route}/feature-settings/{Code}", new { enabled = false });
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
     }

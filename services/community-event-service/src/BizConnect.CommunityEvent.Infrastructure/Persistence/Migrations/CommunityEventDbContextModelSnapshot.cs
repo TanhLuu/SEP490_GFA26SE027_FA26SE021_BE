@@ -203,10 +203,11 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
-                    b.Property<byte[]>("Content")
+                    b.Property<string>("ChecksumSha256")
                         .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("content");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("checksum_sha256");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
@@ -224,9 +225,19 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
 
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("object_key");
+
                     b.Property<bool>("Retained")
                         .HasColumnType("boolean")
                         .HasColumnName("retained");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer")
+                        .HasColumnName("size");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -242,7 +253,7 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                     b.ToTable("article_files", null, t =>
                         {
-                            t.HasCheckConstraint("ck_article_file_size", "octet_length(content) BETWEEN 4 AND 10485760");
+                            t.HasCheckConstraint("ck_article_file_size", "size BETWEEN 4 AND 10485760 AND length(object_key) BETWEEN 1 AND 150 AND length(checksum_sha256) = 64 AND checksum_sha256 = lower(checksum_sha256)");
                         });
                 });
 

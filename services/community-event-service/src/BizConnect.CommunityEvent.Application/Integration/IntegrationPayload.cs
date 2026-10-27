@@ -5,7 +5,7 @@ namespace BizConnect.CommunityEvent.Application.Integration;
 public static class IntegrationPayload
 {
     // Callers construct explicit versioned event documents; ORM entities/object graphs are not accepted.
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions Options = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, WriteIndented = false };
 
     public static string Serialize(JsonElement payload)
     {

@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Domain.Entities;
 
 public sealed class AssociationKnowledgeDocument : IVersionedEntity
@@ -14,7 +15,7 @@ public sealed class AssociationKnowledgeDocument : IVersionedEntity
     public int CharacterCount { get; set; }
     public int? PageCount { get; set; }
     public int SourceVersion { get; set; }
-    public string Status { get; set; } = "";
+    public KnowledgeDocumentStatus Status { get; set; }
     public string? FailureCode { get; set; }
     public Guid UploadedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

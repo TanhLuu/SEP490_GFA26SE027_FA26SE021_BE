@@ -27,9 +27,11 @@ public sealed class AiEntitlementTests
         PlatformTenantDbContext db, DateTimeOffset at, bool baseline)
     {
         var feature = FeatureDefinition.Create(AiEntitlementSync.FeatureCode, "Provider-backed AI access", null, CatalogStatus.ACTIVE);
+        var quota = await db.QuotaDefinitions.SingleOrDefaultAsync(q => q.Code == "AI_QUESTIONS_PER_MEMBER_MONTH") ?? QuotaDefinition.Create("AI_QUESTIONS_PER_MEMBER_MONTH", "Questions", "questions", null);
+        if(db.Entry(quota).State==EntityState.Detached) db.QuotaDefinitions.Add(quota);
         var plan = PlatformPlan.Create("EXPLICIT_" + Guid.NewGuid().ToString("N"), "Explicit test configuration", null, CatalogStatus.ACTIVE, at);
         var version = PlanVersion.Create(plan.PlanId, 1, 1, BillingPeriod.MONTHLY, at.AddDays(-1), null, at,
-            baseline ? [feature.FeatureId] : [], []);
+            baseline ? [feature.FeatureId] : [], baseline ? [(quota.QuotaId, 100m)] : []);
         var tenant = Tenant.CreatePending(Guid.NewGuid(), "AI_" + Guid.NewGuid().ToString("N"), "AI fixture", Guid.NewGuid(), at);
         tenant.StartProvisioning(at); tenant.Activate(at);
         var term = TenantSubscription.CreateInitial(tenant.TenantId, version.PlanVersionId, BillingPeriod.MONTHLY, at);
@@ -53,14 +55,15 @@ public sealed class AiEntitlementTests
         var one = await sa.PostAsync($"/api/admin/platform/ai/entitlements/sync?tenantId={setup.TenantId}", null);
         Assert.Equal(HttpStatusCode.OK, one.StatusCode);
         Assert.Equal(1, JsonDocument.Parse(await one.Content.ReadAsStringAsync()).RootElement.GetProperty("sent").GetInt32());
-        var snapshot = Assert.Single(recorder.Sent);
+        Assert.Equal(AiEntitlementSync.FeatureCodes.Count,recorder.Sent.Count);
+        var snapshot = Assert.Single(recorder.Sent,s=>s.CapabilityCode==AiEntitlementSync.FeatureCode);
         Assert.Equal(setup.TenantId, snapshot.TenantId);
         Assert.Equal(AiEntitlementSync.FeatureCode, snapshot.CapabilityCode);
 
         var all = await sa.PostAsync("/api/admin/platform/ai/entitlements/sync", null);
         Assert.Equal(HttpStatusCode.OK, all.StatusCode);
         Assert.True(JsonDocument.Parse(await all.Content.ReadAsStringAsync()).RootElement.GetProperty("sent").GetInt32() >= 1);
-        Assert.Contains(recorder.Sent.Skip(1), s => s.TenantId == setup.TenantId);
+        Assert.Contains(recorder.Sent.Skip(AiEntitlementSync.FeatureCodes.Count), s => s.TenantId == setup.TenantId);
     }
 
     [PostgreSqlFact]
@@ -92,7 +95,7 @@ public sealed class AiEntitlementTests
             await client.SendAsync(snapshot, default); // safe immutable transport replay
             var result = await new AiEntitlementSync(source, client).RunAsync(null, 1, 2, default);
             Assert.Equal(1, result.Sent); Assert.Null(result.NextTenant);
-            Assert.Equal(3, handler.Calls);
+            Assert.Equal(2 + AiEntitlementSync.FeatureCodes.Count, handler.Calls);
             // Migrations create exactly the tables the EF model maps (no hand-maintained count).
             var modelTables = db.Model.GetEntityTypes().Select(t => t.GetTableName()).Where(n => n is not null).Distinct().Count();
             Assert.Equal(modelTables, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE' AND table_name <> '__EFMigrationsHistory'").SingleAsync());
@@ -173,8 +176,9 @@ public sealed class AiEntitlementTests
             Assert.True(Guid.TryParse(jwt.Id, out _));
             Assert.True(Guid.TryParse(request.Headers.GetValues("X-Correlation-Id").Single(), out _));
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
-            Assert.Equal("AI_ACCESS", body.RootElement.GetProperty("capability_code").GetString());
-            Assert.True(body.RootElement.GetProperty("is_entitled").GetBoolean());
+            var capability=body.RootElement.GetProperty("capability_code").GetString();
+            Assert.Contains(capability,AiEntitlementSync.FeatureCodes);
+            Assert.Equal(capability==AiEntitlementSync.FeatureCode,body.RootElement.GetProperty("is_entitled").GetBoolean());
             Assert.Equal(at, body.RootElement.GetProperty("source_evaluated_at").GetDateTimeOffset());
             // Nine entitlement fields plus the package-owned model list and token policy.
             Assert.Equal(11, body.RootElement.EnumerateObject().Count());

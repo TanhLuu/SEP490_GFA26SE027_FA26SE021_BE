@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 import logging
 from uuid import UUID, uuid4
@@ -114,8 +115,8 @@ async def test_authenticated_document_upload_and_rag_workflow(tmp_path, monkeypa
             async with database.sessions() as session:
                 assert await session.scalar(select(func.count()).select_from(AiContextDocument)) == 3
                 chunks = (await session.scalars(select(AiContextChunk))).all()
-                assert all(chunk.search_vector and chunk.character_count <= 120 for chunk in chunks)
-                assert all(chunk.token_estimate == (chunk.character_count+3)//4 for chunk in chunks)
+                assert all(chunk.search_vector and len(chunk.content) <= 120 for chunk in chunks)
+                assert all(chunk.content_sha256 == sha256(chunk.content.encode()).hexdigest() for chunk in chunks)
             # Assistant answers are Vietnamese prose without numbers absent from the evidence.
             with controlled_provider("Tài liệu tinh vân nêu bằng chứng tham khảo.", "synthetic-only") as provider:
                 await configure_provider(database, provider, tenant, other)

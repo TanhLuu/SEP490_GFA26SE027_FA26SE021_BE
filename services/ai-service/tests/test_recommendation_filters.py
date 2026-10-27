@@ -1,3 +1,4 @@
+from advisory_helpers import entitled_projection
 from uuid import uuid4
 import pytest
 from pydantic import ValidationError
@@ -32,6 +33,8 @@ async def test_recommendation_keeps_only_prefixed_and_not_excluded_candidates():
         async with database.sessions.begin() as session:
             await session.execute(text("UPDATE ai_match_candidates SET external_candidate_id='cm:alpha' WHERE tenant_id=:tenant AND external_candidate_id='company:alpha'"), {'tenant': tenant})
         base = MatchRequest(tenant_id=tenant, subject_type='NEED', external_subject_id='need-1', subject_version='v1', query_text='solar ' + marker, top_k=10, owner_company_id=uuid4())
+        async with database.sessions.begin() as session:
+            session.add_all(entitled_projection(t,capability="B2B_NETWORKING") for t in [tenant])
         unfiltered = await service.recommend(base)
         assert {x.external_candidate_id for x in unfiltered.recommendations} == {'cm:alpha', 'b2b:alpha', 'b2b:owner', 'b2b:beta', 'b2b:blocked'}
         filtered = await service.recommend(base.model_copy(update={'candidate_id_prefix': 'b2b:', 'exclude_external_candidate_ids': ['b2b:owner', 'b2b:blocked']}))

@@ -1,3 +1,5 @@
+using BizConnect.Persistence;
+using BizConnect.Storage;
 using BizConnect.Caching;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using BizConnect.Tenancy;
@@ -16,7 +18,7 @@ public static class CommunityTenantCutover
     {
         using var db = new CommunityEventDbContext(new DbContextOptionsBuilder<CommunityEventDbContext>().UseNpgsql().Options);
         var tables = db.Model.GetEntityTypes().Select(e => e.GetTableName()!).Distinct().Where(t => !Messages.Contains(t)).ToArray();
-        return new(tables, [new("outbox_messages", "payload", "status = 'PENDING'"), new("inbox_messages", "payload")]);
+        return new(tables, [new("outbox_messages", "payload", $"status = '{BizConnect.CommunityEvent.Domain.OutboxStatus.PENDING}'"), new("inbox_messages", "payload")]);
     }
 }
 
@@ -25,6 +27,9 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddPrivateFileStorage();
+        services.AddScoped(sp => new PrivateFileCutover<CommunityEventDbContext>(sp.GetRequiredService<CommunityEventDbContext>(), sp.GetRequiredService<IPrivateFileStorage>(), new[] { new PrivateFileTable("article_files","file_id","tenant_id","article") }));
+        services.AddIntegrationRetention<CommunityEventDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));

@@ -149,6 +149,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("AssociationKnowledgeDocument", null, t =>
                         {
+                            t.HasCheckConstraint("CK_KnowledgeDocument_file_type", "detected_file_type IS NULL OR detected_file_type IN ('TXT','PDF','DOCX','DOC')");
+
                             t.HasCheckConstraint("CK_KnowledgeDocument_status", "status IN ('PROCESSING','ACTIVE','FAILED','INACTIVE')");
                         });
                 });

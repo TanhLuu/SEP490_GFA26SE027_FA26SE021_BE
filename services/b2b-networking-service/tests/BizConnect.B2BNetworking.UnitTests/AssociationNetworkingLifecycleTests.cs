@@ -20,7 +20,7 @@ public sealed class AssociationNetworkingLifecycleTests
         connection.RequestAgain(b, Now.AddDays(1), TimeSpan.FromDays(1));
         Assert.Equal(id, connection.ConnectionId);
         Assert.Equal(b, connection.RequestedByCompanyId);
-        Assert.Equal("PENDING", connection.Status);
+        Assert.Equal(ConnectionStatus.PENDING, connection.Status);
         Assert.Equal(2, connection.Version);
         Assert.Throws<NetworkingRuleViolation>(() => connection.Transition(b, "CONNECTED", 2, Now.AddDays(1)));
         connection.Transition(a, "CONNECTED", 2, Now.AddDays(1));
@@ -33,9 +33,9 @@ public sealed class AssociationNetworkingLifecycleTests
         Assert.Equal(b, connection.BlockedByCompanyId);
         Assert.Throws<NetworkingRuleViolation>(() => connection.RequestAgain(a, Now.AddDays(3), TimeSpan.FromDays(1)));
         Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(a, 1, Now));
-        Assert.Equal("BLOCKED", connection.Status);
+        Assert.Equal(ConnectionStatus.BLOCKED, connection.Status);
         connection.Unblock(b, 1, Now);
-        Assert.Equal("CLOSED", connection.Status);
+        Assert.Equal(ConnectionStatus.CLOSED, connection.Status);
         Assert.Null(connection.BlockedByCompanyId);
     }
     [Fact]
@@ -50,7 +50,7 @@ public sealed class AssociationNetworkingLifecycleTests
         connection.Transition(b, "CONNECTED", connection.Version, Now.AddDays(1));
         conversation.Reopen(connection);
         Assert.Equal(id, conversation.ConversationId);
-        Assert.Equal("ACTIVE", conversation.Status);
+        Assert.Equal(ConversationStatus.ACTIVE, conversation.Status);
         Assert.Equal(Now, connection.ConnectedAt);
     }
     [Fact]
@@ -64,7 +64,7 @@ public sealed class AssociationNetworkingLifecycleTests
         Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(a, 1, Now));
         connection.Unblock(a, 2, Now);
         Assert.Throws<MessagingRuleViolation>(() => chat.Reopen(connection));
-        Assert.Equal("CLOSED", connection.Status); Assert.Equal("CLOSED", chat.Status);
+        Assert.Equal(ConnectionStatus.CLOSED, connection.Status); Assert.Equal(ConversationStatus.CLOSED, chat.Status);
         Assert.Equal(id, chat.ConversationId); Assert.Equal(3, connection.Version);
         Assert.Equal(Now, connection.ClosedAt); Assert.Null(connection.BlockedByCompanyId);
     }
@@ -83,7 +83,7 @@ public sealed class AssociationNetworkingLifecycleTests
         var meeting = Meeting.Create(Guid.NewGuid(), Guid.NewGuid(), "Meeting", null, "OFFLINE", "Office", null, Now.AddHours(1), Now.AddHours(2), Now);
         Assert.Throws<MeetingRuleViolation>(() => meeting.ExpireProposal(Now));
         meeting.ExpireProposal(Now.AddHours(1));
-        Assert.Equal("CANCELLED", meeting.Status);
+        Assert.Equal(MeetingStatus.CANCELLED, meeting.Status);
         Assert.Throws<MeetingRuleViolation>(() => meeting.Complete(meeting.Version, Now.AddHours(3)));
     }
     [Fact]
@@ -91,9 +91,9 @@ public sealed class AssociationNetworkingLifecycleTests
     {
         var tenant = Guid.NewGuid();
         var post = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(), new("Offer", "Supply", "SELL"), [tenant], Now);
-        post.Activate(0, Now, 30);
+        post.Activate(0, Now);
         post.Close(1, Now.AddHours(1));
-        Assert.Equal("CLOSED", post.Status);
+        Assert.Equal(BusinessNeedStatus.CLOSED, post.Status);
         Assert.Equal(2, post.Version);
         Assert.Equal(Now, post.PublishedAt);
         Assert.Equal(tenant, Assert.Single(post.Scopes).TenantId);

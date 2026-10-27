@@ -105,7 +105,7 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
         company.PublicShowPhone = input.ShowPhone!.Value;
         company.PublicShowAddress = input.ShowAddress!.Value;
         company.PublicShowRepresentative = input.ShowRepresentative;
-        ProfileHistory.Record(store, id, "PUBLIC_SETTINGS", before, PublicSettings(company), "OWNER_EDIT", null, actor.AccountId, clock.GetUtcNow());
+        ProfileHistory.Record(store, id, "PUBLIC_SETTINGS", before, PublicSettings(company), ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, clock.GetUtcNow());
         return company;
     }, ct);
     /// <summary>Which public fields are shown, as one comparable history value.</summary>
@@ -120,8 +120,8 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
         var description = input.Description!.Trim();
         var logo = string.IsNullOrWhiteSpace(input.LogoObjectKey) ? null : input.LogoObjectKey.Trim();
         var now = clock.GetUtcNow();
-        ProfileHistory.Record(store, id, "DESCRIPTION", company.Description, description, "OWNER_EDIT", null, actor.AccountId, now);
-        ProfileHistory.Record(store, id, "LOGO", company.LogoObjectKey, logo, "OWNER_EDIT", null, actor.AccountId, now);
+        ProfileHistory.Record(store, id, "DESCRIPTION", company.Description, description, ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, now);
+        ProfileHistory.Record(store, id, "LOGO", company.LogoObjectKey, logo, ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, now);
         company.Description = description; company.LogoObjectKey = logo;
         return company;
     }, ct);
@@ -134,7 +134,7 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
             if (row is null)
             {
                 row = new CompanyIndustry { CompanyId = companyId, IndustryId = industryId }; store.Add(row);
-                ProfileHistory.Record(store, companyId, "INDUSTRY", null, industry.Name, "OWNER_EDIT", null, actor.AccountId, clock.GetUtcNow());
+                ProfileHistory.Record(store, companyId, "INDUSTRY", null, industry.Name, ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, clock.GetUtcNow());
             }
             return row;
         }, ct, industryCatalog: true);
@@ -143,7 +143,7 @@ public sealed class CompanyProfileService(ICompanyStore store, IBusinessActor ac
         {
             store.Remove(Found(await store.FindAsync<CompanyIndustry>(x => x.CompanyId == companyId && x.IndustryId == industryId, ct)));
             var industry = await store.FindAsync<Industry>(x => x.IndustryId == industryId, ct);
-            ProfileHistory.Record(store, companyId, "INDUSTRY", industry?.Name ?? industryId.ToString(), null, "OWNER_EDIT", null, actor.AccountId, clock.GetUtcNow());
+            ProfileHistory.Record(store, companyId, "INDUSTRY", industry?.Name ?? industryId.ToString(), null, ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, clock.GetUtcNow());
             return true;
         }, ct);
     public async Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct)

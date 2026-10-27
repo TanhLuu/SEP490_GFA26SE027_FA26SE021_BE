@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Integration;
@@ -29,7 +30,7 @@ public sealed class EventFeeInboxProcessor(IEventRepository repository, TimeProv
                 // Same delivery ID cannot be rebound to another payload/context.
                 if (prior.ProducerService != "billing-payment-service" || prior.EventType != notice.Kind ||
                     prior.AggregateId != notice.RegistrationId || prior.PayloadVersion != 1 ||
-                    JsonSerializer.Deserialize<EventFeeNotice>(prior.Payload) != notice || prior.Status != "PROCESSED")
+                    JsonSerializer.Deserialize<EventFeeNotice>(prior.Payload) != notice || prior.Status != InboxStatus.PROCESSED)
                     throw new ConflictException();
                 return true;
             }

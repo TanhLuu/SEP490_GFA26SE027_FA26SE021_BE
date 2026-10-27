@@ -7,7 +7,7 @@ public sealed class EngagementNarrativeJob
     public Guid CompanyId { get; set; }
     public Guid RequestedByAccountId { get; set; }
     public Guid ClientRequestId { get; set; }
-    public string Status { get; set; } = "QUEUED";
+    public EngagementJobStatus Status { get; set; } = EngagementJobStatus.QUEUED;
     public DateTimeOffset RequestedAt { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
@@ -23,6 +23,6 @@ public sealed class EngagementNarrativeJob
     public string? AssessmentJson { get; set; }
     public bool? Duplicate { get; set; }
     /// <summary>AI-authored result. Historical RULES values are retained only for audit.</summary>
-    public string? RationaleSource { get; set; }
+    public RationaleSource? RationaleSource { get; set; }
     public string? ErrorCode { get; set; }
 }

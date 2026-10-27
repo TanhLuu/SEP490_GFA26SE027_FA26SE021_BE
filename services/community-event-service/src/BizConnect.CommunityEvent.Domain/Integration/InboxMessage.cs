@@ -13,7 +13,7 @@ public sealed class InboxMessage
     public DateTimeOffset OccurredAt { get; private set; }
     public DateTimeOffset ReceivedAt { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
-    public string Status { get; private set; } = "PENDING";
+    public InboxStatus Status { get; private set; } = InboxStatus.PENDING;
     public int RetryCount { get; private set; }
     public string? LastError { get; private set; }
 
@@ -37,9 +37,9 @@ public sealed class InboxMessage
 
     public void MarkProcessed(DateTimeOffset at)
     {
-        if (Status == "PROCESSED") return;
+        if (Status == InboxStatus.PROCESSED) return;
         if (at < ReceivedAt) throw new ArgumentException("Completion precedes message creation.");
-        Status = "PROCESSED";
+        Status = InboxStatus.PROCESSED;
         ProcessedAt = at.ToUniversalTime();
         LastError = null;
     }
@@ -47,9 +47,9 @@ public sealed class InboxMessage
     // Pass a sanitized diagnostic code, never a payload, credential or raw exception.
     public void MarkFailed(string error)
     {
-        if (Status == "PROCESSED") throw new InvalidOperationException("Completed messages are terminal.");
+        if (Status == InboxStatus.PROCESSED) throw new InvalidOperationException("Completed messages are terminal.");
         MessageData.Text(error, 2000);
-        Status = "FAILED";
+        Status = InboxStatus.FAILED;
         RetryCount++;
         LastError = error;
     }

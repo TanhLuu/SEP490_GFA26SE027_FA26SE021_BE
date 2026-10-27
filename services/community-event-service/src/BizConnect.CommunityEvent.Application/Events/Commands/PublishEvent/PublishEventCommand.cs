@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Integration;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -23,7 +24,7 @@ public sealed class PublishEventCommandHandler(
 
         var draft = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
         draft.CheckVersion(request.Version);
-        if (draft.Status != "DRAFT") throw new EventStateException();
+        if (draft.Status != EventStatus.DRAFT) throw new EventStateException();
         if (draft.PaymentRequired && !await billing.HasValidConfigurationAsync(tenant, id, ct)) throw new EventStateException("Billing fee configuration required.");
         var e = await repository.WithLockedAsync(tenant, id, e =>
         {

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Infrastructure;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
@@ -14,7 +15,7 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
 {
     private static Article Draft(Guid tenant, string title) =>
-        Article.Create(tenant, Guid.NewGuid(), title, null, "Body", "PUBLIC", [], DateTimeOffset.UtcNow);
+        Article.Create(tenant, Guid.NewGuid(), title, null, "Body", ContentVisibility.PUBLIC, [], DateTimeOffset.UtcNow);
 
     private TenantSchemaRegistry Registry() => new(NpgsqlDataSource.Create(fixture.Connection), TimeProvider.System, "public.community_tenant_schemas");
 

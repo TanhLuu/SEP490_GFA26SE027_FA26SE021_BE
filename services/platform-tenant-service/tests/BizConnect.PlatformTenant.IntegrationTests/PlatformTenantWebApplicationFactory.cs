@@ -22,6 +22,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDatabase = false, IInterceptor? databaseInterceptor = null)
     : WebApplicationFactory<Program>
 {
+    public BizConnect.Testing.TemporaryPrivateFiles PrivateFiles { get; } = new();
     public const string Issuer = "BizConnect.IAM.Tests";
     public const string Audience = "BizConnect.PlatformTenant.Tests";
 
@@ -60,6 +61,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         ConfigureIntegration?.Invoke(builder);
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.UseEnvironment("Testing");
+        builder.UseSetting("PrivateFileStorage:RootPath",PrivateFiles.Root);
         builder.UseSetting(
             "ConnectionStrings:DefaultConnection",
             "Host=127.0.0.1;Port=1;Database=platform_tenant_db;Username=test;Password=test;Timeout=1");
@@ -124,6 +126,7 @@ public sealed class PlatformTenantWebApplicationFactory(bool useRelationalDataba
         if (disposing)
         {
             _postgreSqlDatabase?.Dispose();
+            PrivateFiles.Dispose();
         }
     }
 

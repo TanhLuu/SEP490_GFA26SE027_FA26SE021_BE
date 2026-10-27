@@ -33,8 +33,8 @@ public sealed class VotingSessionConfiguration : IEntityTypeConfiguration<Voting
         });
         b.Property(s => s.Title).HasMaxLength(250).IsRequired();
         b.Property(s => s.Description).HasColumnType("text");
-        b.Property(s => s.Status).HasMaxLength(20).IsRequired();
-        b.Property(s => s.ResultVisibility).HasMaxLength(30).IsRequired();
+        b.Property(s => s.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        b.Property(s => s.ResultVisibility).HasConversion<string>().HasMaxLength(30).IsRequired();
         b.Property(s => s.DecisionRule).HasMaxLength(30).IsRequired();
         b.Property(s => s.MinimumTurnoutPercent).HasColumnType("numeric(5,2)").HasPrecision(5, 2);
         b.Property(s => s.ThresholdPercent).HasColumnType("numeric(5,2)").HasPrecision(5, 2);

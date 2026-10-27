@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
@@ -14,7 +15,7 @@ public sealed class GetAvailableArticleQueryHandler(
         var id = message.Id;
         var accountId = preparation.ConsumerAccount();
         var article = await repository.FindArticleAsync(tenantId, id, ct) ?? throw new NotFoundException();
-        if (article.Status != "PUBLISHED") throw new NotFoundException();
+        if (article.Status != ArticleStatus.PUBLISHED) throw new NotFoundException();
         var context = ContentReadPolicy.NeedsVerification(article)
             ? await preparation.Reader(tenantId, accountId, ct) : ContentReaderContext.AccountOnly(tenantId, accountId);
         if (!ContentReadPolicy.CanRead(article, context)) throw new NotFoundException();

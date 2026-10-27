@@ -11,13 +11,13 @@ public sealed class NetworkingSchemaFilter : ISchemaFilter
     public void Apply(OpenApiSchema schema, SchemaFilterContext context)
     {
         if (context.Type.Name is "ConnectionRequestInput" or "ConnectionContextView")
-            Enum(schema, "sourceType", NetworkingPolicy.SourceTypes);
+            Enum(schema, "sourceType", System.Enum.GetNames<ConnectionSourceType>());
         if (context.Type.Name is "ConnectionView" or "CompanyConnectionView")
             Enum(schema, "status", ConnectionPrivacy.ReadStatuses);
         if (context.Type.Name == "IntroductionView")
         {
-            Enum(schema, "status", NetworkingPolicy.IntroductionStatuses);
-            Enum(schema, "introducerType", NetworkingPolicy.IntroducerTypes);
+            Enum(schema, "status", System.Enum.GetNames<IntroductionStatus>());
+            Enum(schema, "introducerType", System.Enum.GetNames<IntroducerType>());
         }
         foreach (var name in new[] { "message", "reason" })
             if (schema.Properties.TryGetValue(name, out var text))

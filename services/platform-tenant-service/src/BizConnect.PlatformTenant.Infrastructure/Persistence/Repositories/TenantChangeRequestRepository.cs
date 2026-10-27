@@ -2,6 +2,7 @@ using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Exceptions;
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,7 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
 public sealed class TenantChangeRequestRepository(PlatformTenantDbContext db, ITenantOperationalGate gate, TimeProvider clock)
     : ITenantChangeRequestRepository
 {
-    public async Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, string? status, CancellationToken ct)
+    public async Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, TenantChangeRequestStatus? status, CancellationToken ct)
     {
         var query = db.TenantChangeRequests.AsNoTracking();
         if (tenantId is not null) query = query.Where(x => x.TenantId == tenantId);
@@ -25,7 +26,7 @@ public sealed class TenantChangeRequestRepository(PlatformTenantDbContext db, IT
 
     public async Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct) =>
         (await db.TenantChangeAttachments.AsNoTracking().Where(x => x.RequestId == request.RequestId).OrderBy(x => x.CreatedAt)
-            .Select(x => new { x.AttachmentId, x.FileName, x.ContentType, Size = x.Content.Length, x.CreatedAt }).ToArrayAsync(ct))
+            .Select(x => new { x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt }).ToArrayAsync(ct))
         .Select(x => new TenantChangeAttachmentInfo(x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt,
             request.SubmittedAt is { } submitted && x.CreatedAt <= submitted)).ToArray();
 
@@ -86,7 +87,7 @@ public sealed class TenantChangeRequestRepository(PlatformTenantDbContext db, IT
         public Task<TenantChangeRequest?> RequestAsync(Guid requestId) =>
             db.TenantChangeRequests.SingleOrDefaultAsync(x => x.RequestId == requestId);
         public Task<bool> HasOpenRequestAsync() => db.TenantChangeRequests.AnyAsync(x => x.TenantId == tenant.TenantId
-            && (x.Status == TenantChangeStatuses.AwaitingTenant || x.Status == TenantChangeStatuses.Submitted));
+            && (x.Status == TenantChangeRequestStatus.AWAITING_TENANT || x.Status == TenantChangeRequestStatus.SUBMITTED));
         public Task<int> AttachmentCountAsync(Guid requestId) => db.TenantChangeAttachments.CountAsync(x => x.RequestId == requestId);
         public Task<TenantChangeAttachment?> AttachmentAsync(Guid requestId, Guid attachmentId) =>
             db.TenantChangeAttachments.SingleOrDefaultAsync(x => x.RequestId == requestId && x.AttachmentId == attachmentId);

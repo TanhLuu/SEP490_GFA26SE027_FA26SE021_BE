@@ -30,6 +30,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> TenantLocks = new();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
+        Converters = { new JsonStringEnumConverter(allowIntegerValues:false) },
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         MaxDepth = 32,

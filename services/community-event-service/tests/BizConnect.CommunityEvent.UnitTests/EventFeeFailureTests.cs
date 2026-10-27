@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Domain.Events;
 using Xunit;
 
@@ -17,7 +18,7 @@ public sealed class EventFeeFailureTests
         var registration = EventRegistration.Create(Open(true), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Now);
         registration.CancelFailedPayment(Now.AddHours(3));
         registration.CancelFailedPayment(Now.AddHours(4));
-        Assert.Equal("CANCELLED", registration.Status);
+        Assert.Equal(EventRegistrationStatus.CANCELLED, registration.Status);
         Assert.Equal(Now.AddHours(3), registration.CancelledAt);
     }
     [Fact]
@@ -25,6 +26,6 @@ public sealed class EventFeeFailureTests
     {
         var registration = EventRegistration.Create(Open(false), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Now);
         Assert.Throws<EventStateException>(() => registration.CancelFailedPayment(Now));
-        Assert.Equal("CONFIRMED", registration.Status);
+        Assert.Equal(EventRegistrationStatus.CONFIRMED, registration.Status);
     }
 }

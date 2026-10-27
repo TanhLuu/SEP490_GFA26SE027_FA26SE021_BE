@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,7 +23,7 @@ public sealed class InsightsReader(CommunityEventDbContext db):IInsightsReader {
   Add("EVENT_CREATED",await db.Events.CountAsync(x=>x.TenantId==tenant&&x.CreatedAt>=start&&x.CreatedAt<end,ct));
   Add("ATTENDANCE_RECORDED",await (from a in db.Attendances join e in db.Events on a.EventId equals e.EventId where e.TenantId==tenant&&a.CheckedInAt>=start&&a.CheckedInAt<end select a.AttendanceId).CountAsync(ct));
   Add("SURVEY_RESPONSES",await (from r in db.SurveyResponses join s in db.Surveys on r.SurveyId equals s.SurveyId where s.TenantId==tenant&&r.SubmittedAt>=start&&r.SubmittedAt<end select r.ResponseId).CountAsync(ct));
-  if(current){Add("EVENT_TOTAL",await db.Events.CountAsync(x=>x.TenantId==tenant,ct));Add("REGISTRATION_CONFIRMED",await (from r in db.EventRegistrations join e in db.Events on r.EventId equals e.EventId where e.TenantId==tenant&&r.Status=="CONFIRMED" select r.RegistrationId).CountAsync(ct));Add("CONTENT_PUBLISHED",await db.Articles.CountAsync(x=>x.TenantId==tenant&&x.Status=="PUBLISHED",ct));}
+  if(current){Add("EVENT_TOTAL",await db.Events.CountAsync(x=>x.TenantId==tenant,ct));Add("REGISTRATION_CONFIRMED",await (from r in db.EventRegistrations join e in db.Events on r.EventId equals e.EventId where e.TenantId==tenant&&r.Status==EventRegistrationStatus.CONFIRMED select r.RegistrationId).CountAsync(ct));Add("CONTENT_PUBLISHED",await db.Articles.CountAsync(x=>x.TenantId==tenant&&x.Status==ArticleStatus.PUBLISHED,ct));}
   await tx.CommitAsync(ct);return rows;
  }
  public async Task<InsightEvidencePage> EvidenceAsync(Guid? tenant,string channel,Guid? after,int size,CancellationToken ct){

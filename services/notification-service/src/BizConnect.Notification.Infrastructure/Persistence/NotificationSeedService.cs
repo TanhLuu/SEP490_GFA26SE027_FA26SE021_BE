@@ -29,23 +29,12 @@ public sealed class NotificationSeedService(NotificationDbContext db, IConfigura
         try
         {
             var now = clock.GetUtcNow();
-            foreach (var definition in catalog.Providers)
-                if (!await db.NotificationProviders.AnyAsync(p => p.ProviderCode == definition.Code, ct))
-                    db.NotificationProviders.Add(new() { NotificationProviderId = definition.Id, ProviderCode = definition.Code,
-                        Name = definition.Name, Channel = definition.Channel, Status = CatalogStatus.INACTIVE });
             foreach (var definition in catalog.Templates)
             {
-                var topic = await db.NotificationTopics.SingleOrDefaultAsync(t => t.Code == definition.TopicCode, ct);
-                if (topic is null)
-                {
-                    topic = new() { NotificationTopicId = definition.TopicId, Code = definition.TopicCode,
-                        Name = definition.TopicName, IsMandatory = definition.Mandatory, Status = CatalogStatus.ACTIVE };
-                    db.NotificationTopics.Add(topic);
-                }
                 var template = await db.NotificationTemplates.SingleOrDefaultAsync(t => t.Code == definition.Code, ct);
                 if (template is null)
                 {
-                    template = new() { NotificationTemplateId = definition.Id, NotificationTopicId = topic.NotificationTopicId,
+                    template = new() { NotificationTemplateId = definition.Id, TopicCode = definition.TopicCode,
                         Code = definition.Code, Name = definition.Name, Status = CatalogStatus.ACTIVE };
                     db.NotificationTemplates.Add(template);
                 }
@@ -62,9 +51,8 @@ public sealed class NotificationSeedService(NotificationDbContext db, IConfigura
         }
         finally { db.ChangeTracker.Clear(); }
     }
-    private sealed record SeedCatalog(ProviderData[] Providers, TemplateData[] Templates);
-    private sealed record ProviderData(Guid Id, string Code, string Name, NotificationChannel Channel);
-    private sealed record TemplateData(Guid TopicId, string TopicCode, string TopicName, bool Mandatory,
+    private sealed record SeedCatalog(TemplateData[] Templates);
+    private sealed record TemplateData(string TopicCode,
         Guid Id, string Code, string Name, VersionData[] Versions);
     private sealed record VersionData(Guid Id, int Number, NotificationChannel Channel, string? Subject, string Body);
 }

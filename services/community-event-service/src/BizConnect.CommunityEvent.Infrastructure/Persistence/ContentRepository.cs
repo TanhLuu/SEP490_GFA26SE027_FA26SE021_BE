@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Domain.Content;
@@ -25,15 +26,15 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var query = db.Articles.AsNoTracking().Where(x => x.TenantId == tenantId);
         if (!string.IsNullOrWhiteSpace(filter.Search))
             query = query.Where(x => x.Title.ToLower().Contains(filter.Search.Trim().ToLower()));
-        if (filter.Status is not null) query = query.Where(x => x.Status == filter.Status);
-        if (filter.Visibility is not null) query = query.Where(x => x.Visibility == filter.Visibility);
+        if (filter.Status is not null) { var parsed=EnumText.Parse<ArticleStatus>(filter.Status); query = query.Where(x => x.Status == parsed); }
+        if (filter.Visibility is not null) { var parsed=EnumText.Parse<ContentVisibility>(filter.Visibility); query = query.Where(x => x.Visibility == parsed); }
         if (filter.PublishedFrom is not null) query = query.Where(x => x.PublishedAt >= filter.PublishedFrom);
         if (filter.PublishedTo is not null) query = query.Where(x => x.PublishedAt <= filter.PublishedTo);
         return query;
     }
 
     public Task<bool> NeedsReaderVerificationAsync(Guid tenantId, ContentQuery filter, CancellationToken ct) =>
-        Filter(tenantId, filter).AnyAsync(x => x.Status == "PUBLISHED" && x.Visibility == "MEMBERS_ONLY", ct);
+        Filter(tenantId, filter).AnyAsync(x => x.Status == ArticleStatus.PUBLISHED && x.Visibility == ContentVisibility.MEMBERS_ONLY, ct);
 
     public async Task<PageResult<ArticleSummary>> ArticlesAsync(Guid tenantId, ContentQuery filter, PageRequest page,
         ContentReaderContext? reader, CancellationToken ct)
@@ -41,8 +42,8 @@ public sealed class ContentRepository(CommunityEventDbContext db) : IContentRepo
         var query = Filter(tenantId, filter);
         if (reader is not null)
         {
-            query = query.Where(x => x.Status == "PUBLISHED" && x.TenantId == reader.TenantId &&
-                (x.Visibility == "PUBLIC" || (x.Visibility == "MEMBERS_ONLY" && reader.ActiveMembership)));
+            query = query.Where(x => x.Status == ArticleStatus.PUBLISHED && x.TenantId == reader.TenantId &&
+                (x.Visibility == ContentVisibility.PUBLIC || (x.Visibility == ContentVisibility.MEMBERS_ONLY && reader.ActiveMembership)));
         }
         // Eligibility is part of the SQL predicate before COUNT/OFFSET/LIMIT, never post-page filtering.
         var count = await query.LongCountAsync(ct);

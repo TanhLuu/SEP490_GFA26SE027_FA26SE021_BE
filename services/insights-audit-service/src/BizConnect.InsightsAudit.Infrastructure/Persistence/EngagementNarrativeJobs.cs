@@ -24,7 +24,7 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
             ReportingRules.Require(existing.CompanyId == company, "AI_ANALYSIS_REQUEST_CONFLICT", 409);
             await tx.CommitAsync(ct); return View(existing);
         }
-        var pending = await db.EngagementNarrativeJobs.CountAsync(x => x.TenantId == tenant && x.RequestedByAccountId == actor && (x.Status == "QUEUED" || x.Status == "RUNNING"), ct);
+        var pending = await db.EngagementNarrativeJobs.CountAsync(x => x.TenantId == tenant && x.RequestedByAccountId == actor && (x.Status == EngagementJobStatus.QUEUED || x.Status == EngagementJobStatus.RUNNING), ct);
         ReportingRules.Require(pending < 3, "AI_ANALYSIS_QUEUE_LIMIT", 429);
         var job = new EngagementNarrativeJob { JobId = Guid.NewGuid(), TenantId = tenant, CompanyId = company,
             RequestedByAccountId = actor, ClientRequestId = requestId, RequestedAt = Now,
@@ -47,11 +47,11 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
         var rows = await db.EngagementNarrativeJobs.FromSqlInterpolated($"""
             WITH candidate AS (
                 SELECT job_id FROM "EngagementNarrativeJob"
-                WHERE status = 'QUEUED' OR (status = 'RUNNING' AND lease_until < {now})
+                WHERE status = {EngagementJobStatus.QUEUED.ToString()} OR (status = {EngagementJobStatus.RUNNING.ToString()} AND lease_until < {now})
                 ORDER BY requested_at LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             UPDATE "EngagementNarrativeJob" AS job
-            SET status='RUNNING', lease_token={leaseToken}, lease_until={until},
+            SET status={EngagementJobStatus.RUNNING.ToString()}, lease_token={leaseToken}, lease_until={until},
                 started_at=COALESCE(job.started_at,{now}), attempts=job.attempts+1
             FROM candidate WHERE job.job_id=candidate.job_id RETURNING job.*
             """).AsNoTracking().ToListAsync(ct);
@@ -61,7 +61,7 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
     public async Task<bool> RenewAsync(Guid jobId, Guid leaseToken, CancellationToken ct)
     {
         var now = Now; var until = now.AddSeconds(90);
-        return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == "RUNNING" && x.LeaseToken == leaseToken && x.LeaseUntil > now)
+        return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == EngagementJobStatus.RUNNING && x.LeaseToken == leaseToken && x.LeaseUntil > now)
             .ExecuteUpdateAsync(x => x.SetProperty(j => j.LeaseUntil, until), ct) == 1;
     }
 
@@ -69,7 +69,7 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
     {
         ReportingRules.Require(Encoding.UTF8.GetByteCount(preparation.InteractionSummaryJson) <= 16384 && preparation.SubjectVersion.Length == 64 && preparation.ExpectedLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN", "AI_CONTRACT_INVALID", 503);
         var now = Now;
-        return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == "RUNNING" && x.LeaseToken == leaseToken && x.LeaseUntil > now && x.PreparedSummaryJson == null)
+        return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == EngagementJobStatus.RUNNING && x.LeaseToken == leaseToken && x.LeaseUntil > now && x.PreparedSummaryJson == null)
             .ExecuteUpdateAsync(x => x.SetProperty(j => j.PreparedSummaryJson, preparation.InteractionSummaryJson)
                 .SetProperty(j => j.SubjectVersion, preparation.SubjectVersion).SetProperty(j => j.ExpectedLevel, preparation.ExpectedLevel), ct) == 1;
     }
@@ -79,8 +79,8 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
         var assessment=result?.Assessment is not null && result.Facts is not null
             ? System.Text.Json.JsonSerializer.Serialize(new StoredMemberAssessment(MemberAssessmentContract.Version,result.Facts,result.Assessment),MemberAssessmentContract.Json) : null;
         var now = Now;
-        await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == "RUNNING" && x.LeaseToken == leaseToken && x.LeaseUntil > now)
-            .ExecuteUpdateAsync(x => x.SetProperty(j => j.Status, result == null ? "FAILED" : "SUCCEEDED")
+        await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == EngagementJobStatus.RUNNING && x.LeaseToken == leaseToken && x.LeaseUntil > now)
+            .ExecuteUpdateAsync(x => x.SetProperty(j => j.Status, result == null ? EngagementJobStatus.FAILED : EngagementJobStatus.SUCCEEDED)
                 .SetProperty(j => j.CompletedAt, now).SetProperty(j => j.LeaseToken, (Guid?)null).SetProperty(j => j.LeaseUntil, (DateTimeOffset?)null)
                 .SetProperty(j => j.AnalysisId, result == null ? (Guid?)null : result.AnalysisId)
                 .SetProperty(j => j.EngagementLevel, result == null ? null : result.EngagementLevel)
@@ -94,8 +94,8 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
     {
         var stored=MemberAssessmentContract.Read(job.AssessmentJson);
         return new(job.JobId,job.TenantId,job.CompanyId,job.Status,job.RequestedAt,job.StartedAt,job.CompletedAt,
-            job.Status is "QUEUED" or "RUNNING"?1:0,
-            job.Status=="SUCCEEDED"?new(job.AnalysisId!.Value,job.EngagementLevel!,job.RationaleText!,job.Duplicate!.Value,job.RationaleSource??"AI",stored?.Assessment,stored?.Facts):null,
+            job.Status is EngagementJobStatus.QUEUED or EngagementJobStatus.RUNNING?1:0,
+            job.Status==EngagementJobStatus.SUCCEEDED?new(job.AnalysisId!.Value,job.EngagementLevel!,job.RationaleText!,job.Duplicate!.Value,job.RationaleSource??RationaleSource.AI,stored?.Assessment,stored?.Facts):null,
             job.ErrorCode,MemberAssessmentContract.Financial(job.PreparedSummaryJson));
     }
 }

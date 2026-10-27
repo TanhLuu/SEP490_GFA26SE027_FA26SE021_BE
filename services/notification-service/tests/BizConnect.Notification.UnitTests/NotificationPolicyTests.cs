@@ -41,8 +41,6 @@ public sealed class NotificationPolicyTests
         NotificationRules.Validate(version);
         version.VersionNo = 0; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
         version.VersionNo = 1; version.Channel = (NotificationChannel)99; Assert.Throws<ArgumentException>(() => NotificationRules.Validate(version));
-        var provider = new NotificationProvider { NotificationProviderId = Guid.NewGuid(), ProviderCode = "SMTP", Name = "Metadata", Channel = NotificationChannel.IN_APP };
-        Assert.Throws<ArgumentException>(() => NotificationRules.Validate(provider));
         var device = new DeviceToken { DeviceTokenId = Guid.NewGuid(), AccountId = Guid.NewGuid(), TokenCiphertext = new byte[29], TokenHash = new byte[32],
             CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1), LastSeenAt = DateTimeOffset.UtcNow };
         NotificationRules.Validate(device);
@@ -52,7 +50,7 @@ public sealed class NotificationPolicyTests
     }
     private static EmailConfiguration Email() => new()
     {
-        EmailConfigurationId = Guid.NewGuid(), NotificationProviderId = Guid.NewGuid(), SmtpHost = "mail.example.invalid", SmtpPort = 2526,
+        EmailConfigurationId = Guid.NewGuid(), SmtpHost = "mail.example.invalid", SmtpPort = 2526,
         FromEmail = "sender@example.invalid", FromDisplayName = "Test", CreatedByAccountId = Guid.NewGuid(),
         CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1), UpdatedAt = DateTimeOffset.UtcNow
     };

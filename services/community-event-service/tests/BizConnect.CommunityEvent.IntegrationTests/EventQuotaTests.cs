@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using BizConnect.CommunityEvent.Application.Events;
@@ -20,7 +21,7 @@ public sealed class EventQuotaTests
         Assert.Same(policy, host.Services.GetRequiredService<IEventQuotaPolicy>());
         using var admin = host.Client(eventPermissions: true);
         var path = $"/api/tenants/{host.Tenant}/events";
-        var config = new EventConfiguration("Quota", clock.Now.AddDays(2), clock.Now.AddDays(2).AddHours(1), "PUBLIC");
+        var config = new EventConfiguration("Quota", clock.Now.AddDays(2), clock.Now.AddDays(2).AddHours(1), ContentVisibility.PUBLIC);
         using var first = await admin.PostAsJsonAsync(path, config);
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
         var e = (await first.Content.ReadFromJsonAsync<EventDto>())!;

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Content;
 using BizConnect.CommunityEvent.Application.Security;
@@ -17,7 +18,7 @@ public sealed class SurveyHardeningTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 15, 0, 0, 0, TimeSpan.Zero);
     private static Survey Create(bool anonymous = false, string type = "RATING") => Survey.Create(Guid.NewGuid(), Guid.NewGuid(),
-        "Feedback", null, anonymous, Now.AddMinutes(-1), Now.AddDays(1), [new("ALL_MEMBERS")], [new("Question", type, true)], Now);
+        "Feedback", null, anonymous, Now.AddMinutes(-1), Now.AddDays(1), [new(SurveyAudienceType.ALL_MEMBERS)], [new("Question", EnumText.Parse<SurveyQuestionType>(type), true)], Now);
 
     [Theory]
     [InlineData(-1)]
@@ -45,13 +46,13 @@ public sealed class SurveyHardeningTests
     [Fact]
     public void Company_target_is_rejected_before_opening() =>
         Assert.Throws<ArgumentException>(() => Survey.Create(Guid.NewGuid(), Guid.NewGuid(), "Feedback", null, false,
-            null, null, [new("COMPANY", Guid.NewGuid())], [], Now));
+            null, null, [new((SurveyAudienceType)999, Guid.NewGuid())], [], Now));
 
     [Fact]
     public void Scheduled_and_expired_statuses_match_actual_answer_window()
     {
         var survey = Create();
-        survey.Update("Feedback", null, false, Now.AddHours(1), Now.AddHours(2), [new("ALL_MEMBERS")], [new("Q", "TEXT", true)]);
+        survey.Update("Feedback", null, false, Now.AddHours(1), Now.AddHours(2), [new(SurveyAudienceType.ALL_MEMBERS)], [new("Q", SurveyQuestionType.TEXT, true)]);
         survey.Open(Now);
         Assert.Equal("SCHEDULED", survey.DisplayStatus(Now));
         Assert.False(survey.AcceptsResponses(Now));

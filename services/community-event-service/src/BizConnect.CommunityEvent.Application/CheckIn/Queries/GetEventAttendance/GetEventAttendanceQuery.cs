@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Events;
 using MediatR;
@@ -19,7 +20,7 @@ public sealed class GetEventAttendanceQueryHandler(
         var method = message.Method;
         access.Staff(tenant, true);
         if (await events.FindAsync(tenant, eventId, ct) is null) throw new NotFoundException();
-        if (method is not null and not ("QR" or "MANUAL" or "OFFLINE_SYNC")) throw new ArgumentException("Invalid method.");
+        if ((method is not null && !EnumText.IsDefined<AttendanceMethod>(method))) throw new ArgumentException("Invalid method.");
         return await repository.ListAsync(eventId, page, method, ct);
     }
 }

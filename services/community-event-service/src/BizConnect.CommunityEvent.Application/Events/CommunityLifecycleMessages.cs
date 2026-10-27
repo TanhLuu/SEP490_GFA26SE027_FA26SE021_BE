@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.Domain.Voting;
@@ -21,11 +22,11 @@ public static class CommunityLifecycleMessages
     public static OutboxMessage Registration(Event e, EventRegistration registration, DateTimeOffset now)
     {
         var id = Guid.NewGuid();
-        var detail = e.Status == "CANCELLED" ? "Sự kiện đã được hủy." : registration.Status switch
+        var detail = e.Status == EventStatus.CANCELLED ? "Sự kiện đã được hủy." : registration.Status switch
         {
-            "PENDING_PAYMENT" => $"Đã có chỗ; vui lòng thanh toán trước {registration.HoldExpiresAt?.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy} (giờ Việt Nam).",
-            "CONFIRMED" => "Đăng ký tham dự đã được xác nhận.",
-            "CANCELLED" => "Đăng ký đã được hủy.",
+            EventRegistrationStatus.PENDING_PAYMENT => $"Đã có chỗ; vui lòng thanh toán trước {registration.HoldExpiresAt?.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy} (giờ Việt Nam).",
+            EventRegistrationStatus.CONFIRMED => "Đăng ký tham dự đã được xác nhận.",
+            EventRegistrationStatus.CANCELLED => "Đăng ký đã được hủy.",
             _ => "Trạng thái đăng ký đã được cập nhật."
         };
         return Create(id, new(e.TenantId, e.EventId, "EVENT", $"{e.Title}: {detail}", "EVENT_REGISTRATION_UPDATED",

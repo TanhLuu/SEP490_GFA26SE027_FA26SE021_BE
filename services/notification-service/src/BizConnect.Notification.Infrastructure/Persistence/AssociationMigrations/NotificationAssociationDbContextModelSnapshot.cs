@@ -52,10 +52,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("character varying(100)")
                         .HasColumnName("error_code");
 
-                    b.Property<Guid?>("NotificationProviderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_provider_id");
-
                     b.Property<Guid>("NotificationRecipientId")
                         .HasColumnType("uuid")
                         .HasColumnName("notification_recipient_id");
@@ -68,8 +64,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
 
                     b.HasKey("DeliveryAttemptId");
 
-                    b.HasIndex("NotificationProviderId");
-
                     b.HasIndex("Status", "AttemptedAt");
 
                     b.HasIndex("NotificationRecipientId", "Channel", "AttemptNo")
@@ -78,8 +72,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                     b.ToTable("delivery_attempt", null, t =>
                         {
                             t.HasCheckConstraint("ck_delivery_attempt_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
-
-                            t.HasCheckConstraint("ck_delivery_attempt_provider", "(channel = 'IN_APP' AND notification_provider_id IS NULL) OR (channel IN ('EMAIL','PUSH') AND notification_provider_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_delivery_attempt_sequence_time", "attempt_no > 0 AND (delivered_at IS NULL OR delivered_at >= attempted_at)");
 
@@ -193,10 +185,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("boolean")
                         .HasColumnName("is_default");
 
-                    b.Property<Guid>("NotificationProviderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_provider_id");
-
                     b.Property<string>("ReplyToEmail")
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)")
@@ -246,8 +234,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
 
                     b.HasKey("EmailConfigurationId");
 
-                    b.HasIndex("NotificationProviderId");
-
                     b.HasIndex("Status")
                         .IsUnique()
                         .HasDatabaseName("ux_email_configuration_one_active")
@@ -258,8 +244,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                     b.ToTable("email_configuration", "public", t =>
                         {
                             t.ExcludeFromMigrations();
-
-                            t.HasTrigger("tr_email_provider_channel");
 
                             t.HasCheckConstraint("ck_email_configuration_active", "status <> 'ACTIVE' OR (is_default AND (auth_type = 'NONE' OR (username IS NOT NULL AND credential_ciphertext IS NOT NULL)))");
 
@@ -367,10 +351,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("NotificationTopicId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_topic_id");
-
                     b.Property<Guid?>("SourceEventId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_event_id");
@@ -404,9 +384,13 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("character varying(300)")
                         .HasColumnName("title");
 
-                    b.HasKey("NotificationId");
+                    b.Property<string>("TopicCode")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("topic_code");
 
-                    b.HasIndex("NotificationTopicId");
+                    b.HasKey("NotificationId");
 
                     b.HasIndex("SourceService", "SourceEventId")
                         .IsUnique()
@@ -417,6 +401,8 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                     b.ToTable("notification", null, t =>
                         {
                             t.HasCheckConstraint("ck_notification_sourceservice_text", "length(btrim(source_service)) > 0");
+
+                            t.HasCheckConstraint("ck_notification_topiccode_text", "topic_code IN ('ARTICLE_PUBLISHED','ASSOCIATION_ADMIN_WELCOME','ASSOCIATION_STAFF_WELCOME','B2B_CONNECTION_UPDATED','B2B_INTRODUCTION','B2B_MEETING_UPDATED','B2B_MESSAGE','COMPANY_STATUS_CHANGED','COMPANY_VERIFICATION_UPDATED','EMAIL_VERIFICATION','EVENT_PUBLISHED','EVENT_REGISTRATION_UPDATED','MEMBERSHIP_ACTIVATED','MEMBERSHIP_EXPIRED','MEMBERSHIP_INVITATION','MEMBERSHIP_JOIN_DECISION','MEMBERSHIP_RENEWAL_DUE','MEMBERSHIP_STATUS_CHANGED','MEMBER_ENGAGEMENT_HIGH_RISK','PASSWORD_RESET','PLATFORM_SUBSCRIPTION_RENEWAL_DUE','SUPPORT_UPDATED','SURVEY_OPENED','TENANT_STATUS_CHANGED','VOTING_OPENED','VOTING_RESULTS_PUBLISHED')");
                         });
                 });
 
@@ -440,15 +426,15 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("boolean")
                         .HasColumnName("is_enabled");
 
-                    b.Property<Guid>("NotificationTopicId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_topic_id");
+                    b.Property<string>("TopicCode")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("topic_code");
 
                     b.HasKey("NotificationPreferenceId");
 
-                    b.HasIndex("NotificationTopicId");
-
-                    b.HasIndex("AccountId", "NotificationTopicId", "Channel")
+                    b.HasIndex("AccountId", "TopicCode", "Channel")
                         .IsUnique();
 
                     b.ToTable("notification_preference", "public", t =>
@@ -456,59 +442,8 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                             t.ExcludeFromMigrations();
 
                             t.HasCheckConstraint("ck_notification_preference_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
-                        });
-                });
 
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationProvider", b =>
-                {
-                    b.Property<Guid>("NotificationProviderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_provider_id");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("channel");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("name");
-
-                    b.Property<string>("ProviderCode")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("provider_code");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.HasKey("NotificationProviderId");
-
-                    b.HasIndex("ProviderCode")
-                        .IsUnique();
-
-                    b.ToTable("notification_provider", "public", t =>
-                        {
-                            t.ExcludeFromMigrations();
-
-                            t.HasTrigger("tr_provider_email_channel");
-
-                            t.HasCheckConstraint("ck_notification_provider_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
-
-                            t.HasCheckConstraint("ck_notification_provider_delivery_channel", "channel IN ('EMAIL','PUSH')");
-
-                            t.HasCheckConstraint("ck_notification_provider_name_text", "length(btrim(name)) > 0");
-
-                            t.HasCheckConstraint("ck_notification_provider_providercode_text", "length(btrim(provider_code)) > 0");
-
-                            t.HasCheckConstraint("ck_notification_provider_status", "status IN ('ACTIVE','INACTIVE')");
+                            t.HasCheckConstraint("ck_notification_preference_topiccode_text", "topic_code IN ('ARTICLE_PUBLISHED','ASSOCIATION_ADMIN_WELCOME','ASSOCIATION_STAFF_WELCOME','B2B_CONNECTION_UPDATED','B2B_INTRODUCTION','B2B_MEETING_UPDATED','B2B_MESSAGE','COMPANY_STATUS_CHANGED','COMPANY_VERIFICATION_UPDATED','EMAIL_VERIFICATION','EVENT_PUBLISHED','EVENT_REGISTRATION_UPDATED','MEMBERSHIP_ACTIVATED','MEMBERSHIP_EXPIRED','MEMBERSHIP_INVITATION','MEMBERSHIP_JOIN_DECISION','MEMBERSHIP_RENEWAL_DUE','MEMBERSHIP_STATUS_CHANGED','MEMBER_ENGAGEMENT_HIGH_RISK','PASSWORD_RESET','PLATFORM_SUBSCRIPTION_RENEWAL_DUE','SUPPORT_UPDATED','SURVEY_OPENED','TENANT_STATUS_CHANGED','VOTING_OPENED','VOTING_RESULTS_PUBLISHED')");
                         });
                 });
 
@@ -573,22 +508,22 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
-                    b.Property<Guid>("NotificationTopicId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_topic_id");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TopicCode")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("topic_code");
+
                     b.HasKey("NotificationTemplateId");
 
                     b.HasIndex("Code")
                         .IsUnique();
-
-                    b.HasIndex("NotificationTopicId");
 
                     b.ToTable("notification_template", "public", t =>
                         {
@@ -599,6 +534,8 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                             t.HasCheckConstraint("ck_notification_template_name_text", "length(btrim(name)) > 0");
 
                             t.HasCheckConstraint("ck_notification_template_status", "status IN ('ACTIVE','INACTIVE')");
+
+                            t.HasCheckConstraint("ck_notification_template_topiccode_text", "topic_code IN ('ARTICLE_PUBLISHED','ASSOCIATION_ADMIN_WELCOME','ASSOCIATION_STAFF_WELCOME','B2B_CONNECTION_UPDATED','B2B_INTRODUCTION','B2B_MEETING_UPDATED','B2B_MESSAGE','COMPANY_STATUS_CHANGED','COMPANY_VERIFICATION_UPDATED','EMAIL_VERIFICATION','EVENT_PUBLISHED','EVENT_REGISTRATION_UPDATED','MEMBERSHIP_ACTIVATED','MEMBERSHIP_EXPIRED','MEMBERSHIP_INVITATION','MEMBERSHIP_JOIN_DECISION','MEMBERSHIP_RENEWAL_DUE','MEMBERSHIP_STATUS_CHANGED','MEMBER_ENGAGEMENT_HIGH_RISK','PASSWORD_RESET','PLATFORM_SUBSCRIPTION_RENEWAL_DUE','SUPPORT_UPDATED','SURVEY_OPENED','TENANT_STATUS_CHANGED','VOTING_OPENED','VOTING_RESULTS_PUBLISHED')");
                         });
                 });
 
@@ -666,51 +603,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                             t.HasCheckConstraint("ck_notification_template_version_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
 
                             t.HasCheckConstraint("ck_notification_template_version_version", "version_no > 0");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationTopic", b =>
-                {
-                    b.Property<Guid>("NotificationTopicId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_topic_id");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("code");
-
-                    b.Property<bool>("IsMandatory")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_mandatory");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("name");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.HasKey("NotificationTopicId");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("notification_topic", "public", t =>
-                        {
-                            t.ExcludeFromMigrations();
-
-                            t.HasCheckConstraint("ck_notification_topic_code_text", "length(btrim(code)) > 0");
-
-                            t.HasCheckConstraint("ck_notification_topic_name_text", "length(btrim(name)) > 0");
-
-                            t.HasCheckConstraint("ck_notification_topic_status", "status IN ('ACTIVE','INACTIVE')");
                         });
                 });
 
@@ -786,41 +678,9 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
 
             modelBuilder.Entity("BizConnect.Notification.Domain.Entities.DeliveryAttempt", b =>
                 {
-                    b.HasOne("BizConnect.Notification.Domain.Entities.NotificationProvider", null)
-                        .WithMany()
-                        .HasForeignKey("NotificationProviderId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("BizConnect.Notification.Domain.Entities.NotificationRecipient", null)
                         .WithMany()
                         .HasForeignKey("NotificationRecipientId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.EmailConfiguration", b =>
-                {
-                    b.HasOne("BizConnect.Notification.Domain.Entities.NotificationProvider", null)
-                        .WithMany()
-                        .HasForeignKey("NotificationProviderId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.Notification", b =>
-                {
-                    b.HasOne("BizConnect.Notification.Domain.Entities.NotificationTopic", null)
-                        .WithMany()
-                        .HasForeignKey("NotificationTopicId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationPreference", b =>
-                {
-                    b.HasOne("BizConnect.Notification.Domain.Entities.NotificationTopic", null)
-                        .WithMany()
-                        .HasForeignKey("NotificationTopicId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -830,15 +690,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                     b.HasOne("BizConnect.Notification.Domain.Entities.Notification", null)
                         .WithMany()
                         .HasForeignKey("NotificationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationTemplate", b =>
-                {
-                    b.HasOne("BizConnect.Notification.Domain.Entities.NotificationTopic", null)
-                        .WithMany()
-                        .HasForeignKey("NotificationTopicId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

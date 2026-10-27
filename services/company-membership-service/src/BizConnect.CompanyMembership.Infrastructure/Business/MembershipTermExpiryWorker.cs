@@ -26,7 +26,7 @@ public sealed class MembershipTermExpiryWorker(IServiceScopeFactory scopes, Tena
                     var store = scope.ServiceProvider.GetRequiredService<ICompanyStore>();
                     var now = clock.GetUtcNow();
                     var scheduled = await db.MembershipPackageSubscriptions.AsNoTracking()
-                        .Where(term => term.Status == "PAID" && term.StartsAt <= now && term.EndsAt > now && term.BillingInvoiceId != null)
+                        .Where(term => term.Status == PackageSubscriptionStatus.PAID && term.StartsAt <= now && term.EndsAt > now && term.BillingInvoiceId != null)
                         .Join(db.Memberships.Where(member => member.Status == MembershipStatus.ACTIVE),
                             term => term.MembershipId, member => member.MembershipId,
                             (term, member) => new { term, member })
@@ -44,7 +44,7 @@ public sealed class MembershipTermExpiryWorker(IServiceScopeFactory scopes, Tena
                         {
                             var member = await store.LockMembershipAsync(row.MembershipId, row.TenantId, stoppingToken);
                             if (member?.Status != MembershipStatus.ACTIVE || member.EndsAt is null || member.EndsAt > clock.GetUtcNow()) return false;
-                            var pending = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId && x.Status == "PENDING", stoppingToken);
+                            var pending = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId && x.Status == PackageSubscriptionStatus.PENDING, stoppingToken);
                             // A renewal keeps its reserved quota slot, but no unpaid period grants active access.
                             member.Status = pending is null ? MembershipStatus.EXPIRED : MembershipStatus.PENDING_FEE;
                             if (pending is not null) member.BillingInvoiceId = pending.BillingInvoiceId;

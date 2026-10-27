@@ -3,7 +3,7 @@ namespace BizConnect.CommunityEvent.Domain.Events;
 public sealed class EventStateException(string message = "Event operation conflicts with current state.") : Exception(message);
 public sealed record EventScheduleInput(string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int SortOrder = 0, string? Description = null);
 public sealed record EventConfiguration(string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
-    string Visibility = "MEMBERS_ONLY", bool PaymentRequired = false, int? Capacity = null,
+    ContentVisibility Visibility = ContentVisibility.MEMBERS_ONLY, bool PaymentRequired = false, int? Capacity = null,
     DateTimeOffset? RegistrationOpensAt = null, DateTimeOffset? RegistrationClosesAt = null,
     string? Description = null, string? VenueName = null, string? AddressText = null, string? OnlineUrl = null,
     IReadOnlyList<EventScheduleInput>? Schedule = null);
@@ -16,8 +16,8 @@ public sealed class Event
     public Guid TenantId { get; private set; }
     public string Title { get; private set; } = null!;
     public string? Description { get; private set; }
-    public string Visibility { get; private set; } = null!;
-    public string Status { get; private set; } = "DRAFT";
+    public ContentVisibility Visibility { get; private set; }
+    public EventStatus Status { get; private set; } = EventStatus.DRAFT;
     public string? VenueName { get; private set; }
     public string? AddressText { get; private set; }
     public string? OnlineUrl { get; private set; }
@@ -47,7 +47,7 @@ public sealed class Event
     public void Update(EventConfiguration c, DateTimeOffset now)
     {
         // No approved safe post-publication structural edit policy exists yet.
-        if (Status != "DRAFT") throw new EventStateException("Published configuration is immutable.");
+        if (Status != EventStatus.DRAFT) throw new EventStateException("Published configuration is immutable.");
         ArgumentNullException.ThrowIfNull(c);
         InputValidation.Text(c.Title, 250, "title", required: true);
         InputValidation.Text(c.Description, 10000, "description", multiline: true);
@@ -58,7 +58,7 @@ public sealed class Event
             c.RegistrationClosesAt > c.StartsAt || c.RegistrationOpensAt >= c.StartsAt)
             throw new InputValidationException("EVENT_TIME_INVALID", "endsAt");
         if (c.Capacity is <= 0) throw new InputValidationException("EVENT_CAPACITY_INVALID", "capacity");
-        if (c.Visibility is not ("MEMBERS_ONLY" or "PUBLIC")) throw new InputValidationException("EVENT_VISIBILITY_INVALID", "visibility");
+        if (c.Visibility is not (ContentVisibility.MEMBERS_ONLY or ContentVisibility.PUBLIC)) throw new InputValidationException("EVENT_VISIBILITY_INVALID", "visibility");
         if (onlineUrl is not null && (!Uri.TryCreate(onlineUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http") || !string.IsNullOrEmpty(uri.UserInfo)))
             throw new InputValidationException("EVENT_URL_INVALID", "onlineUrl");
         if (c.Schedule?.Count > 200) throw new InputValidationException("EVENT_SCHEDULE_INVALID", "schedule");
@@ -71,7 +71,7 @@ public sealed class Event
     }
     public void Transition(string operation, DateTimeOffset now)
     {
-        if (Status == "DRAFT" && operation == "publish")
+        if (Status == EventStatus.DRAFT && operation == "publish")
         {
             InputValidation.Require(StartsAt > now, "EVENT_TIME_INVALID", "startsAt");
             InputValidation.Require(!string.IsNullOrWhiteSpace(VenueName) || !string.IsNullOrWhiteSpace(AddressText) || !string.IsNullOrWhiteSpace(OnlineUrl),
@@ -79,24 +79,24 @@ public sealed class Event
         }
         var next = (Status, operation) switch
         {
-            ("DRAFT", "publish") => "PUBLISHED",
-            ("PUBLISHED", "open") when now < StartsAt && (RegistrationClosesAt is null || now < RegistrationClosesAt) => "OPEN",
-            ("OPEN", "close") => "CLOSED",
-            ("CLOSED", "complete") when now >= EndsAt => "COMPLETED",
-            ("DRAFT" or "PUBLISHED" or "OPEN" or "CLOSED", "cancel") => "CANCELLED",
+            (EventStatus.DRAFT, "publish") => EventStatus.PUBLISHED,
+            (EventStatus.PUBLISHED, "open") when now < StartsAt && (RegistrationClosesAt is null || now < RegistrationClosesAt) => EventStatus.OPEN,
+            (EventStatus.OPEN, "close") => EventStatus.CLOSED,
+            (EventStatus.CLOSED, "complete") when now >= EndsAt => EventStatus.COMPLETED,
+            (EventStatus.DRAFT or EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED, "cancel") => EventStatus.CANCELLED,
             _ => throw new EventStateException()
         };
         Status = next; UpdatedAt = now.ToUniversalTime();
     }
     public void EnsureRegistrationOpen(DateTimeOffset now)
     {
-        if (Status != "OPEN" || now >= StartsAt ||
+        if (Status != EventStatus.OPEN || now >= StartsAt ||
             (RegistrationOpensAt is not null && now < RegistrationOpensAt) ||
             (RegistrationClosesAt is not null && now >= RegistrationClosesAt)) throw new EventStateException("Registration is closed.");
     }
     public void EnsureCanCancelRegistration(DateTimeOffset now)
     {
-        if (Status == "COMPLETED" || (Status != "CANCELLED" && now >= StartsAt)) throw new EventStateException("Cancellation is closed.");
+        if (Status == EventStatus.COMPLETED || (Status != EventStatus.CANCELLED && now >= StartsAt)) throw new EventStateException("Cancellation is closed.");
     }
 }
 
