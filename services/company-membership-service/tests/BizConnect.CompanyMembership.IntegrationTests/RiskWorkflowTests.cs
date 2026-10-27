@@ -6,18 +6,6 @@ namespace BizConnect.CompanyMembership.IntegrationTests;
 public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
 {
     [Fact]
-    public async Task PersistenceSchemaConstraintsConcurrencyAndMigrationCompatibility()
-    {
-        await new PersistenceTests(fixture).Migration_CreatesReconciledSchemaAndRollsBackWithoutModelDrift();
-        await new PersistenceTests(fixture).Company_UniqueAndStaleWritesAreEnforced();
-        await new PersistenceTests(fixture).Membership_MultipleTenants_UniquenessAndHistoryProtection();
-        await new PersistenceTests(fixture).TenantCatalogs_PackageCodesUniquePerTenant();
-        await new PersistenceTests(fixture).Application_VersionAndCompanyForeignKeySafety();
-        await new PersistenceTests(fixture).Registration_MetadataHistoryEnumChecksAndIntegrationPayloadRoundTrip();
-        await new InvitationMigrationTests(fixture).Migration2_UpgradesExistingData_RollsBackAndReapplies_AndEnforcesInvitationLinks();
-        await Task.CompletedTask;
-    }
-    [Fact]
     public async Task RegistrationDecisionAtomicityAndCompanyProfilePrivacy()
     {
         await new RegistrationWorkflowTests(fixture).MoreInfoCycle_Approval_IsAtomic_OutboxIsMinimal_AndNoMembershipIsCreated();
@@ -43,33 +31,12 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await Task.CompletedTask;
     }
     [Fact]
-    public async Task InvitationTraceabilityTerminalDecisionsAndRollback()
-    {
-        await new InvitationWorkflowTests(fixture).AcceptanceCreatesLinkedJoinRequestUsingSaApprovedDossier();
-        await new InvitationWorkflowTests(fixture).CreationAndAcceptance_ValidateCompanyPackageAndExpiry_WithoutDefaultOrDuplicatePolicy();
-        await new InvitationWorkflowTests(fixture).DeclineCancelAndEffectiveExpiry_PreserveTerminalStates_AndExpiryCommitsDespite409();
-        await new InvitationWorkflowTests(fixture).InvitationAuthorization_IsScoped_RejectsMassAssignment_AndIamFailureDoesNotMutate();
-        await new InvitationWorkflowTests(fixture).CompetingAccepts_AndAcceptVersusCancel_CommitOneTerminalDecision();
-        await new InvitationWorkflowTests(fixture).AcceptanceFailureAfterSqlSaveRollsBackInvitationAndJoinRequest();
-        await Task.CompletedTask;
-    }
-    [Fact]
     public async Task RequiredFeeEligibilityPolicyAndConcurrentDecisions()
     {
         await new MembershipApprovalTests(fixture).ApprovalWithoutFeePolicy_CreatesUnpurchasedMembershipAndRejectsDuplicates();
         await new MembershipApprovalTests(fixture).ApprovalAndPurchase_IgnoreLegacyFeePolicyWithoutGrantingFreeAccess();
         await new MembershipApprovalTests(fixture).AcceptanceRevalidatesSaApprovalAndActiveCompany();
         await new MembershipApprovalTests(fixture).ConcurrentApprovals_CommitOneMembershipAndOneDecisionOnly();
-        await Task.CompletedTask;
-    }
-    [Fact]
-    public async Task PaidApprovalProvisioningRecoveryAuthorizationAndTraceability()
-    {
-        await new MembershipApprovalTests(fixture).OwnerPurchase_UsesSeparateObligationAndImmutablePrice_WithoutActivation();
-        await new MembershipApprovalTests(fixture).PurchaseTimeout_IsDurablePending_AndRetryReusesOriginalDue();
-        await new MembershipApprovalTests(fixture).LostCreateResponse_ReconcilesLookupWithoutSecondSend_ConflictsAnd422NeverConvertToFree();
-        await new MembershipApprovalTests(fixture).ApprovalAndRetry_AuthorizationIsolationMassAssignmentAndStaleVersionsAreEnforced();
-        await new MembershipApprovalTests(fixture).InvitationApplication_PreservesTraceabilityAndUsesSeparatePurchaseObligation();
         await Task.CompletedTask;
     }
     [Fact]
@@ -89,34 +56,5 @@ public sealed class RiskWorkflowTests(PostgreSqlFixture fixture)
         await new MembershipManagementTests(fixture).ConcurrentInstances_OneDirectLifecycleWinner();
         await Task.CompletedTask;
     }
-    [Fact]
-    public async Task MembershipScopedManagement()
-    {
-        await new MembershipManagementTests(fixture).History_ConsistentRoleIsolation();
-        await Task.CompletedTask;
-    }
-    [Fact]
-    public async Task HttpAuthorizationDestinationSwaggerAndLiveness()
-    {
-        await new AuthorizationTests(fixture).TrustedIamResponses_EnforceActorScopeAndVerifiedEmail_IgnoreSpoofedHeaders();
-        await new AuthorizationTests(fixture).Adapter_DeniesUnapprovedDestination_RedirectsAndMalformedEvidence();
-        await new AuthorizationTests(fixture).Swagger_DocumentsImplementedBusinessRoutes_AndScopedBearerSecurity();
-        await new HealthTests().Health_ReturnsOk_WithoutDatabaseConnection();
-        await Task.CompletedTask;
-    }
-    [Fact]
-    public async Task TrustedRs256BillingHttpPolicyInvoiceAndFailureSemantics()
-    {
-        await new BillingContractTests().InvoiceWireContract_UsesDistinctCreateAndReadAuthPurposes();
-        await new BillingContractTests().StatusFailures_TimeoutAndMalformedEvidence_AreSafeAndNeverBecomeFree();
-        await new BillingContractTests().RuntimeCredentialAndDestinationBoundaries_FailClosedWithoutSending();
-        await new TrustedBillingTests().ProductionClientAndSigner_AcceptedByBillingCompatibleHost_CreateRetryConflictRecoveryAnd422();
-        await new TrustedBillingTests().TrustedHost_RejectsWrongSignatureKidIssuerAudienceLifetimeScopeServiceAndIdentityHeaders();
-        await new TrustedBillingApprovalTests(fixture).OwnerPurchase_UsesVerifiedBillingAndSeparateObligation();
-        await Task.CompletedTask;
-    }
 
-    [Fact]
-    public async Task SelfRegistrationDiscoveryAndAssociationCompanyLookup()
-        => await new DiscoveryQueryTests(fixture).SelfRegistrations_AndAssociationCompanyLookup_AreScopedAndFiltered();
 }

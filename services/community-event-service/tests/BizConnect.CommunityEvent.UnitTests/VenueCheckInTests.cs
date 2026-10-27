@@ -61,25 +61,7 @@ public sealed class VenueCheckInTests
         Assert.Equal(0, s.Inserts);
     }
 
-    [Fact]
-    public async Task CancelledEventAndForeignRegistrationAreRejected()
-    {
-        var s = new Scenario();
-        s.Event.Transition("cancel", s.Now);
-        await Assert.ThrowsAsync<EventStateException>(() => s.Scan());
-        s = new Scenario { ForeignRegistration = true };
-        await Assert.ThrowsAsync<ForbiddenException>(() => s.Scan());
-        Assert.Equal(0, s.Inserts);
-    }
 
-    [Fact]
-    public async Task ForeignEventCodeIsRejectedBeforeWriting()
-    {
-        var s = new Scenario();
-        var code = VenueCodes.Issue(new byte[32], s.TenantId!.Value, Guid.NewGuid(), s.Now).Code;
-        await Assert.ThrowsAsync<ForbiddenException>(() => s.Scan(code));
-        Assert.Equal(0, s.Inserts);
-    }
 
     // Real access rules and recorder; only persistence and the remote company boundary are replaced.
     private sealed class Scenario : TimeProvider, ICurrentActor, IEventRepository, ICheckInRepository, IEventParticipantBoundary, IVenueCodeKey

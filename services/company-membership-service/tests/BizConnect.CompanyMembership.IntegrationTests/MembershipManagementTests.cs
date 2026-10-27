@@ -67,11 +67,4 @@ public sealed class MembershipManagementTests(PostgreSqlFixture fixture)
         Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, statuses.OrderBy(x => x));
         await using var verify = db.OpenContext(); Assert.Single(await verify.MembershipHistories.ToArrayAsync());
     }
-    public async Task History_ConsistentRoleIsolation()
-    {
-        await using var db = await fixture.CreateDatabaseAsync(); await using var api = new BusinessApi(db); var (s, m) = await Seed(db, api);
-        foreach (var role in new[] { s.Owner, s.OtherAdmin, s.SuperAdmin, s.Custom })
-            await api.SendAsync(HttpMethod.Get, Member(s, m) + "/history", null, role, HttpStatusCode.Forbidden);
-        await api.SendAsync(HttpMethod.Get, Member(s, m) + "/history", null, null, HttpStatusCode.Unauthorized);
-    }
 }

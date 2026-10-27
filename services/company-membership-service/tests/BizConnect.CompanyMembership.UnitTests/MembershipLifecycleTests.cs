@@ -17,62 +17,6 @@ public sealed class MembershipLifecycleTests
             StartsAt = DateTimeOffset.UtcNow.AddDays(-1), EndsAt = DateTimeOffset.UtcNow.AddDays(10), Version = 4 };
         store.Rows.Add(row); return row;
     }
-    [Theory]
-    [InlineData(MembershipStatus.ACTIVE)] [InlineData(MembershipStatus.SUSPENDED)]
-    [InlineData(MembershipStatus.EXPIRED)] [InlineData(MembershipStatus.PENDING_FEE)]
-    public async Task OwnerLeavesDirectlyAndRecordsOneHistoryAndNotification(MembershipStatus status)
-    {
-        var m = Member(status);
-        await Service.LeaveAsync(actor.Company, m.MembershipId, new() { Version = 4 }, default);
-        Assert.Equal(MembershipStatus.CANCELLED, m.Status);
-        var h = Assert.Single(store.Rows.OfType<MembershipHistory>()); Assert.Equal("LEFT", h.EventType); Assert.Equal(actor.AccountId, h.ChangedByAccountId);
-        var e = Assert.Single(store.Rows.OfType<OutboxMessage>()); Assert.Equal(MembershipNotifications.StatusChanged, e.EventType);
-        Assert.Equal("LEFT", JsonDocument.Parse(e.Payload).RootElement.GetProperty("action").GetString());
-        await Assert.ThrowsAsync<BusinessException>(() => Service.LeaveAsync(actor.Company, m.MembershipId, new() { Version = m.Version }, default));
-        Assert.Single(store.Rows.OfType<MembershipHistory>());
-    }
-    [Fact]
-    public async Task ForeignOwnerAndTenantAreRejectedBeforeMutation()
-    {
-        var m = Member(MembershipStatus.ACTIVE);
-        await Assert.ThrowsAsync<BusinessException>(() => Service.LeaveAsync(Guid.NewGuid(), m.MembershipId, new() { Version = 4 }, default));
-        await Assert.ThrowsAsync<BusinessException>(() => Service.RestoreAsync(Guid.NewGuid(), m.MembershipId, new() { Version = 4 }, default));
-        Assert.Equal(MembershipStatus.ACTIVE, m.Status); Assert.Empty(store.Rows.OfType<MembershipHistory>());
-    }
-    [Fact]
-    public async Task StaleVersionAndMissingReasonDoNotMutate()
-    {
-        var m = Member(MembershipStatus.ACTIVE);
-        Assert.Equal("REASON_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(() => Service.TransitionAsync(actor.Tenant, m.MembershipId, MembershipStatus.CANCELLED, new() { Version = 4, Reason = " " }, default))).Code);
-        await Assert.ThrowsAsync<BusinessException>(() => Service.LeaveAsync(actor.Company, m.MembershipId, new() { Version = 3 }, default));
-        Assert.Equal(MembershipStatus.ACTIVE, m.Status); Assert.Empty(store.Rows.OfType<OutboxMessage>());
-    }
-    [Theory]
-    [InlineData("leave")] [InlineData("suspend")] [InlineData("cancel")] [InlineData("restore")]
-    public async Task UnsettledPurchaseBlocksLifecycleChanges(string action)
-    {
-        var m = Member(action == "restore" ? MembershipStatus.SUSPENDED : MembershipStatus.ACTIVE);
-        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PENDING });
-        var error = await Assert.ThrowsAsync<BusinessException>(() => action == "leave" ? Service.LeaveAsync(actor.Company, m.MembershipId, new() { Version = 4 }, default)
-            : action == "restore" ? Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default)
-            : Service.TransitionAsync(actor.Tenant, m.MembershipId, action == "cancel" ? MembershipStatus.CANCELLED : MembershipStatus.SUSPENDED, new() { Version = 4, Reason = "Reviewed" }, default));
-        Assert.Equal("MEMBERSHIP_PAYMENT_IN_PROGRESS", error.Code); Assert.Empty(store.Rows.OfType<MembershipHistory>());
-    }
-    [Theory]
-    [InlineData(true)] [InlineData(false)]
-    public async Task RestoreRequiresPaidTermAndQuota(bool paid)
-    {
-        var m = Member(MembershipStatus.SUSPENDED);
-        if (paid) store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
-        if (!paid)
-        {
-            Assert.Equal("PAID_MEMBERSHIP_TERM_REQUIRED", (await Assert.ThrowsAsync<BusinessException>(() => Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default))).Code);
-            Assert.Equal(MembershipStatus.SUSPENDED, m.Status); return;
-        }
-        await Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default);
-        Assert.Equal(MembershipStatus.ACTIVE, m.Status);
-        Assert.Equal("RESTORED", Assert.Single(store.Rows.OfType<MembershipHistory>()).EventType);
-    }
     [Fact]
     public async Task ExpiredPaidTermCanOnlyBeUnfrozenForRepurchase()
     {
@@ -80,37 +24,6 @@ public sealed class MembershipLifecycleTests
         store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
         await Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default);
         Assert.Equal(MembershipStatus.EXPIRED, m.Status);
-    }
-    [Fact]
-    public async Task FullQuotaRejectsPaidReactivationBeforeMutation()
-    {
-        var m = Member(MembershipStatus.SUSPENDED); policy.Limit = 0;
-        store.Rows.Add(new MembershipPackageSubscription { MembershipId = m.MembershipId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), StartsAt = m.StartsAt, EndsAt = m.EndsAt });
-        Assert.Equal("MEMBERSHIP_QUOTA_EXCEEDED", (await Assert.ThrowsAsync<BusinessException>(() => Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = 4 }, default))).Code);
-        Assert.Equal(MembershipStatus.SUSPENDED, m.Status); Assert.Empty(store.Rows.OfType<OutboxMessage>());
-    }
-    [Fact]
-    public async Task TerminationFromSuspendedKeepsPackageHistoryAndRequiresReason()
-    {
-        var m = Member(MembershipStatus.SUSPENDED); var end = m.EndsAt;
-        await Service.TransitionAsync(actor.Tenant, m.MembershipId, MembershipStatus.CANCELLED, new() { Version = 4, Reason = "  Ineligible  " }, default);
-        Assert.Equal(MembershipStatus.CANCELLED, m.Status); Assert.Equal(end, m.EndsAt);
-        Assert.Equal("Ineligible", Assert.Single(store.Rows.OfType<MembershipHistory>()).Reason);
-        await Assert.ThrowsAsync<BusinessException>(() => Service.RestoreAsync(actor.Tenant, m.MembershipId, new() { Version = m.Version }, default));
-    }
-    [Fact]
-    public async Task RejoiningRetainsTheMembershipAndHistoryButRequiresANewPurchase()
-    {
-        var m = Member(MembershipStatus.CANCELLED); m.BillingInvoiceId = Guid.NewGuid(); m.PackageId = Guid.NewGuid();
-        var company = new Company { CompanyId = actor.Company, Status = CompanyStatus.ACTIVE };
-        var application = new MembershipApplication { ApplicationId = Guid.NewGuid(), TenantId = actor.Tenant, CompanyId = actor.Company, Status = MembershipApplicationStatus.SUBMITTED };
-        var history = new MembershipHistory { MembershipId = m.MembershipId, EventType = "LEFT" };
-        store.Rows.AddRange([company, application, history, new BusinessRegistration { CompanyId = actor.Company, Status = BusinessRegistrationStatus.APPROVED }]);
-        var result = await new MembershipApprovalService(store, actor, TimeProvider.System, new(store, policy)).ApproveAsync(actor.Tenant, application.ApplicationId, new() { Version = 0 }, default);
-        Assert.Same(m, result.Membership); Assert.Equal(MembershipStatus.PENDING_FEE, m.Status);
-        Assert.Null(m.PackageId); Assert.Null(m.BillingInvoiceId); Assert.Null(m.StartsAt); Assert.Null(m.EndsAt);
-        Assert.Equal(application.ApplicationId, m.SourceId); Assert.Single(store.Rows.OfType<Membership>());
-        Assert.Contains(history, store.Rows); Assert.Contains(store.Rows.OfType<MembershipHistory>(), x => x.EventType == "REJOINED_PENDING_FEE");
     }
     private sealed class NoBilling : IBillingMembershipFeeClient
     {

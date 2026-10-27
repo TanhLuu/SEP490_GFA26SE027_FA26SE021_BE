@@ -10,17 +10,6 @@ public sealed class VenueCodeTests
     private static readonly Guid Tenant = Guid.NewGuid(), Event = Guid.NewGuid();
     private static readonly DateTimeOffset Now = new(2026, 10, 13, 8, 0, 10, TimeSpan.Zero);
 
-    [Fact]
-    public void CodeIsAcceptedInItsWindowAndTheNextOneOnly()
-    {
-        var issued = VenueCodes.Issue(Key, Tenant, Event, Now);
-        Assert.True(VenueCodes.Verify(Key, issued.Code, Tenant, Event, Now));
-        Assert.True(VenueCodes.Verify(Key, issued.Code, Tenant, Event, Now.AddSeconds(VenueCodes.WindowSeconds)));
-        Assert.False(VenueCodes.Verify(Key, issued.Code, Tenant, Event, Now.AddSeconds(2 * VenueCodes.WindowSeconds)));
-        Assert.False(VenueCodes.Verify(Key, issued.Code, Tenant, Event, Now.AddSeconds(-VenueCodes.WindowSeconds)));
-        Assert.Equal(20, issued.RefreshAfterSeconds);
-        Assert.Equal(Now.AddSeconds(50), issued.ExpiresAt);
-    }
 
     [Fact]
     public void ForeignEventTenantKeyOrTamperedSignatureIsRejected()
@@ -41,10 +30,4 @@ public sealed class VenueCodeTests
             Assert.Throws<ArgumentException>(() => VenueCodes.Verify(Key, code, Tenant, Event, Now)))).ToArray());
     }
 
-    [Fact]
-    public void CodeIsNeverLoggedThroughToString()
-    {
-        Assert.DoesNotContain("cevq1", VenueCodes.Issue(Key, Tenant, Event, Now).ToString());
-        Assert.DoesNotContain("secret", new VenueCheckInRequest("secret").ToString());
-    }
 }

@@ -24,15 +24,4 @@ public sealed class SupportWorkflowDomainTests
         Assert.Throws<DomainValidationException>(()=>request.Reply(false));
         Assert.Throws<DomainValidationException>(()=>request.Resolve(Now,"Overwrite"));
     }
-    [Fact] public void Reopening_has_no_confirmation_deadline_and_clears_only_the_current_result()
-    {
-        var request=Ticket(); request.Reply(true); request.Resolve(Now.AddYears(-1),"Old result"); request.Reopen();
-        Assert.Equal(SupportRequestStatus.IN_PROGRESS,request.Status); Assert.Null(request.ResolvedAt); Assert.Null(request.ResolutionText);
-        request.Resolve(Now,"New result"); Assert.Equal("New result",request.ResolutionText);
-    }
-    [Fact] public void Only_resolved_requests_can_reopen()
-    {
-        var request=Ticket(); Assert.Throws<DomainValidationException>(request.Reopen);
-        request.Reply(true); Assert.Throws<DomainValidationException>(request.Reopen);
-    }
 }

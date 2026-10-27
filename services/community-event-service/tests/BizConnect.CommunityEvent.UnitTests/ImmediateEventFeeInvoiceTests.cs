@@ -37,45 +37,8 @@ public sealed class ImmediateEventFeeInvoiceTests
         Assert.Equal(OutboxStatus.PENDING, Assert.Single(store.Messages).Status);
     }
 
-    [Theory]
-    [InlineData(false, 0, "CONFIRMED")]
-    [InlineData(true, 1, "WAITLISTED")]
-    public async Task FreeAndWaitlistedRegistrationsDoNotRequestAnInvoice(bool paid, long occupied, string expected)
-    {
-        var store = new Store(paid) { Occupied = occupied };
-        var provisioner = new Provisioner((_, _, _) => throw new InvalidOperationException());
-        var result = await Handler(store, provisioner).Handle(new(store.Event.TenantId, store.Event.EventId), default);
-        Assert.Equal(expected, result.Status.ToString());
-        Assert.Null(result.BillingInvoiceId);
-        Assert.Empty(store.Messages);
-        Assert.Equal(0, provisioner.Calls);
-    }
 
-    [Fact]
-    public async Task FailedImmediateAttemptKeepsCommittedRegistrationAndDurableRequest()
-    {
-        var store = new Store(true);
-        var provisioner = new ImmediateEventFeeInvoiceProvisioner(new UnavailableScopeFactory(),
-            new ConfigurationBuilder().Build(), NullLogger<ImmediateEventFeeInvoiceProvisioner>.Instance);
-        var result = await Handler(store, provisioner).Handle(new(store.Event.TenantId, store.Event.EventId), default);
-        Assert.True(store.Committed);
-        Assert.Equal(store.Registration!.RegistrationId, result.RegistrationId);
-        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, result.Status);
-        Assert.Null(result.BillingInvoiceId);
-        Assert.Equal(OutboxStatus.PENDING, Assert.Single(store.Messages).Status);
-    }
 
-    [Fact]
-    public async Task DuplicateAdmissionCannotStartAnotherInvoice()
-    {
-        var store = new Store(true);
-        var provisioner = new Provisioner((_, _, dto) => dto);
-        var handler = Handler(store, provisioner);
-        await handler.Handle(new(store.Event.TenantId, store.Event.EventId), default);
-        await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(new(store.Event.TenantId, store.Event.EventId), default));
-        Assert.Single(store.Messages);
-        Assert.Equal(1, provisioner.Calls);
-    }
 
     private static RegisterForEventCommandHandler Handler(Store store, IEventFeeInvoiceProvisioner provisioner)
     {

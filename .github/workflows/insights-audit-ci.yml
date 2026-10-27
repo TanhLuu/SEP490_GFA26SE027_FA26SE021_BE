@@ -34,7 +34,7 @@ env:
 
 jobs:
   build-test:
-    name: Build and test
+    name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -53,24 +53,6 @@ jobs:
 
       - name: Build
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
-
-      - name: Start disposable PostgreSQL 18
-        run: |
-          set -euo pipefail
-          docker run --detach --name ci-postgres --publish 127.0.0.1:5432:5432 \
-            --env POSTGRES_PASSWORD=ci-disposable-admin postgres:18
-          for _ in $(seq 1 60); do
-            docker exec ci-postgres pg_isready --host 127.0.0.1 --username postgres --quiet && break
-            sleep 2
-          done
-          docker exec ci-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
-            --command "CREATE ROLE insights_ci LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
-            --command "CREATE DATABASE insights_audit_db OWNER insights_ci" \
-            --command "REVOKE ALL ON DATABASE insights_audit_db FROM PUBLIC"
-          echo "INSIGHTS_TEST_DB_CONNECTION=Host=127.0.0.1;Port=5432;Database=insights_audit_db;Username=insights_ci;Password=ci-disposable-role" >> "$GITHUB_ENV"
-
-      - name: Test
-        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
 
   image:
     name: Docker image

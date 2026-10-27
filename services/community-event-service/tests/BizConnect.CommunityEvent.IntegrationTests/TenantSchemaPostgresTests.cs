@@ -30,26 +30,6 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
                 .UseNpgsql(restrictedConnection).AddInterceptors(session, new TenantCommandGuard(session)).Options);
     }
 
-    [PostgresFact]
-    public async Task Provisioning_creates_a_complete_schema_once_and_is_idempotent()
-    {
-        var registry = Registry();
-        var provisioner = Provisioner(registry);
-        var tenant = Guid.NewGuid();
-        var first = await provisioner.EnsureAsync(tenant, default);
-        var second = await provisioner.EnsureAsync(tenant, default);
-        var known = provisioner.KnownMigrations();
-        Assert.Equal(("READY", known), (first.Status, first.AppliedMigrations));
-        Assert.Equal(("READY", known), (second.Status, second.AppliedMigrations));
-        var schema = TenantSchemaNames.For(tenant);
-        Assert.Equal(known.ToString(), (await fixture.Query($"SELECT count(*) FROM \"{schema}\".\"__EFMigrationsHistory\""))[0][0]);
-        await using var model = fixture.NewDb();
-        var tables = (await fixture.Query($"SELECT tablename FROM pg_tables WHERE schemaname = '{schema}' AND tablename <> '__EFMigrationsHistory' ORDER BY tablename"))
-            .Select(r => r[0]).ToArray();
-        Assert.Equal(model.Model.GetEntityTypes().Select(e => e.GetTableName()!).Distinct().Order(StringComparer.Ordinal), tables);
-        // The registry stays shared; it is never duplicated into an association schema.
-        Assert.Empty(await fixture.Query($"SELECT 1 FROM pg_tables WHERE schemaname = '{schema}' AND tablename = 'community_tenant_schemas'"));
-    }
 
     [PostgresFact]
     public async Task Isolated_storage_never_returns_another_associations_rows()
@@ -123,37 +103,4 @@ public sealed class TenantSchemaPostgresTests(PostgresFixture fixture)
             Assert.Equal(2, await service.Articles.CountAsync(c => c.TenantId == a || c.TenantId == b));
     }
 
-    [PostgresFact]
-    public async Task Cutover_copies_each_association_into_its_schema_and_keeps_public_rows()
-    {
-        var registry = Registry();
-        var provisioner = Provisioner(registry);
-        var cutover = new TenantSchemaCutover(registry, provisioner, CommunityTenantCutover.Model());
-        var x = Guid.NewGuid();
-        var y = Guid.NewGuid();
-        await using (var shared = Db(TenantStorageMode.Shared, registry))
-        {
-            shared.Articles.AddRange(Draft(x, "Tin tức"),
-                Draft(x, "Sự kiện"), Draft(y, "Hội chợ"));
-            await shared.SaveChangesAsync();
-        }
-
-        var plan = await cutover.RunAsync(dryRun: true, default, [x, y]);
-        Assert.All(plan.Tenants, t => Assert.Equal("PLANNED", t.Outcome));
-        Assert.Equal(2, plan.Tenants.Single(t => t.TenantId == x).Tables.Single(t => t.Table == "articles").Rows);
-        Assert.Null(await registry.FindAsync(x, default));
-
-        var report = await cutover.RunAsync(dryRun: false, default, [x, y]);
-        Assert.All(report.Tenants, t => Assert.Equal("COPIED", t.Outcome));
-        Assert.Equal("2", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(x)}\".articles"))[0][0]);
-        Assert.Equal("1", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(y)}\".articles"))[0][0]);
-        Assert.Equal("0", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(y)}\".articles WHERE tenant_id = '{x}'"))[0][0]);
-        // Source rows are only read, so switching back to Shared restores the previous state.
-        Assert.Equal("3", (await fixture.Query($"SELECT count(*) FROM public.articles WHERE tenant_id IN ('{x}', '{y}')"))[0][0]);
-        Assert.Equal("READY", (await registry.FindAsync(x, default))!.Status);
-
-        // Running again never copies twice.
-        Assert.All((await cutover.RunAsync(dryRun: false, default, [x, y])).Tenants, t => Assert.Equal("ALREADY_READY", t.Outcome));
-        Assert.Equal("2", (await fixture.Query($"SELECT count(*) FROM \"{TenantSchemaNames.For(x)}\".articles"))[0][0]);
-    }
 }

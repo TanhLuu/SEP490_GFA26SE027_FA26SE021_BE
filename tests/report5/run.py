@@ -1,4 +1,4 @@
-"""Chạy bộ Report 5 đại diện và xuất dữ liệu điền ba mẫu, không sửa test gốc."""
+"""Chạy 66 ca Report 5 và xuất dữ liệu điền ba mẫu, không sửa test gốc."""
 from __future__ import annotations
 
 import argparse
@@ -20,28 +20,54 @@ BE = Path(__file__).resolve().parents[2]
 VN = timezone(timedelta(hours=7))
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 LABELS = {"Passed": "Đạt", "Failed": "Không đạt", "Pending": "Chưa chạy"}
+TEST_ATTRIBUTE = r"\[\w*(?:Fact|Theory)\w*(?P<options>\([^\]]*\))?\]"
 
 
-def source_path(item):
-    if item["repo"] != "be":
-        raise ValueError("Nguồn Report 5 phải thuộc repo BE.")
+def source_path(test):
     root = BE.resolve()
-    path = (root / item["source"]).resolve()
+    path = (root / test["source"]).resolve()
     if not path.is_relative_to(root):
         raise ValueError("Đường dẫn test vượt ra ngoài repo.")
     return path
 
 
-def method_name(item):
-    text = source_path(item).read_text(encoding="utf-8-sig")
+def method_name(test):
+    """Tên đầy đủ xUnit dùng trong --filter: namespace, lớp chứa method và tên method."""
+    text = source_path(test).read_text(encoding="utf-8-sig")
     namespace = re.search(r"namespace\s+([\w.]+)", text)
-    if not namespace:
-        raise ValueError("Không xác định được namespace test.")
-    return f"{namespace[1]}.{source_path(item).stem}.{item['selector']}"
+    found = re.search(TEST_ATTRIBUTE + r"(?:\s*(?:\[[^\]]+\]|//[^\n]*))*\s*public\s+(?:async\s+)?(?:void|[\w.]*Task)\s+"
+                      + re.escape(test["selector"]) + r"\(", text)
+    if not namespace or not found:
+        raise ValueError(f"Không tìm thấy test {test['selector']}.")
+    if found["options"] and "Skip" in found["options"]:
+        raise ValueError(f"Test {test['selector']} đang bị Skip.")
+    return f"{namespace[1]}.{enclosing_class(text, found.start())}.{test['selector']}"
 
 
-def dotnet_project(item):
-    for directory in source_path(item).parents:
+LITERALS = re.compile(r'@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def enclosing_class(text, position):
+    """Lớp trong cùng có thân chứa vị trí method; bỏ chuỗi và comment trước khi đếm ngoặc."""
+    code = LITERALS.sub(lambda m: " " * len(m.group()), text)
+    best = None
+    for declared in re.finditer(r"\bclass\s+(\w+)", code[:position]):
+        start = code.find("{", declared.end())
+        depth, index = 0, start
+        while index < len(code):
+            depth += {"{": 1, "}": -1}.get(code[index], 0)
+            if depth == 0:
+                break
+            index += 1
+        if start < position < index and (best is None or start > best[0]):
+            best = (start, declared.group(1))
+    if best is None:
+        raise ValueError("Không xác định được lớp chứa test.")
+    return best[1]
+
+
+def dotnet_project(test):
+    for directory in source_path(test).parents:
         if not directory.is_relative_to(BE):
             break
         projects = list(directory.glob("*.csproj"))
@@ -53,207 +79,135 @@ def dotnet_project(item):
 
 
 def validate(cases):
-    ids, selectors = set(), set()
-    required = {"id", "module", "level", "kind", "condition", "procedure", "expected", "target", "title", "report", "repo", "runner", "source", "selector"}
+    ids = set()
     for item in cases:
-        if not required <= item.keys() or item["id"] in ids:
-            raise ValueError("Ca thiếu trường hoặc trùng mã.")
+        if item["id"] in ids:
+            raise ValueError(f"Trùng mã {item['id']}.")
         ids.add(item["id"])
-        if item["runner"] not in {"dotnet", "pytest", "manual"} or item["repo"] != "be":
-            raise ValueError("Runner hoặc repo không hợp lệ.")
-        if not all(item[k].strip() for k in ["title", "condition", "procedure", "expected", "target"]):
-            raise ValueError("Ca thiếu điều kiện, thao tác hoặc kết quả.")
-        if item["kind"] not in {"N", "A", "B"}:
-            raise ValueError("Loại ca phải là N/A/B.")
-        if item["runner"] == "manual":
-            continue
-        path = source_path(item)
-        text = path.read_text(encoding="utf-8-sig")
-        key = (item["repo"], item["source"], item["selector"])
-        if not item["selector"] or key in selectors or item["selector"] not in text:
-            raise ValueError(f"{item['id']}: selector không tồn tại hoặc bị chọn trùng.")
-        selectors.add(key)
-        if item["runner"] == "dotnet":
-            # Chỉ dùng Fact, tránh một Theory sinh nhiều ca mà thống kê thành một.
-            pattern = r"\[Fact(?P<options>[^\]]*)\](?:\s*\[(?!Fact\b|Theory\b)[^\]]+\])*\s*public\s+(?:async\s+)?(?:void|Task)\s+" + re.escape(item["selector"]) + r"\("
-            fact = re.search(pattern, text)
-            if not fact or "Skip" in fact["options"]:
-                raise ValueError(f"{item['id']}: cần Fact không Skip, chạy đúng một ca.")
-            method_name(item)
+        if not all(item[k].strip() for k in ["title", "condition", "steps", "expected", "owner"]):
+            raise ValueError(f"{item['id']}: thiếu điều kiện, thao tác, kết quả hoặc người sở hữu.")
+        if not item["tests"] and not item["note"]:
+            raise ValueError(f"{item['id']}: cần test tự động hoặc ghi chú thực hiện tay.")
+        for test in item["tests"]:
+            method_name(test)
 
 
-
-def match_outcomes(items, observations, exit_code):
-    result = {}
-    for item in items:
-        observed = [status for code, status in observations if code == item["id"]]
-        if len(observed) != 1:
-            result[item["id"]] = ("Failed", "Thiếu hoặc trùng kết quả; không thể xác nhận ca đã chạy.")
-        elif observed[0] != "Passed":
-            result[item["id"]] = ("Failed", "Ca lỗi hoặc bị bỏ qua; xem log riêng.")
-        elif exit_code:
-            result[item["id"]] = ("Failed", "Runner kết thúc lỗi; không xác nhận đạt từ kết quả một phần.")
-        else:
-            result[item["id"]] = ("Passed", "")
-    return result
-
-
-def parse_trx(path, items):
+def parse_trx(path):
+    """Kết quả theo tên đầy đủ; một Theory sinh nhiều dòng và mọi dòng phải đạt."""
     root = ET.parse(path).getroot()
     definitions = {}
     for definition in root.findall(".//t:UnitTest", NS):
         method = definition.find("t:TestMethod", NS)
         if method is not None:
             definitions[definition.get("id")] = method.get("className", "").split(",")[0] + "." + method.get("name", "")
-    observations = []
-    by_name = {method_name(c): c["id"] for c in items}
+    outcomes = defaultdict(list)
     for row in root.findall(".//t:UnitTestResult", NS):
-        name = definitions.get(row.get("testId"), row.get("testName", ""))
-        if name in by_name:
-            observations.append((by_name[name], row.get("outcome")))
-        else:
-            raise ValueError("Runner thực thi ca ngoài danh sách đã chọn.")
-    return observations
+        outcomes[definitions.get(row.get("testId"), "")].append(row.get("outcome"))
+    return outcomes
 
 
-def parse_pytest(path, items):
-    root = ET.parse(path).getroot()
-    observations = []
-    for row in root.iter("testcase"):
-        matches = [c for c in items if c["selector"] == row.get("name") and Path(c["source"]).stem == row.get("classname", "").split(".")[-1]]
-        if len(matches) != 1:
-            raise ValueError("Không đối chiếu được kết quả pytest.")
-        outcome = "Failed" if any(row.find(tag) is not None for tag in ("failure", "error", "skipped")) else "Passed"
-        observations.append((matches[0]["id"], outcome))
-    return observations
-
-
-
-def command_for(runner, items, directory):
-    if runner == "dotnet":
-        project = dotnet_project(items[0])
-        names = "|".join("FullyQualifiedName=" + method_name(c) for c in items)
-        return ["dotnet", "test", str(project), "--configuration", "Release", "--filter", names,
-                "--logger", "trx;LogFileName=results.trx", "--results-directory", str(directory), "--verbosity", "quiet", "--nologo"], BE, directory / "results.trx", parse_trx
-    if runner == "pytest":
-        root = BE / "services/ai-service"
-        python = root / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
-        nodes = [str(source_path(c).relative_to(root)) + "::" + c["selector"] for c in items]
-        return [str(python), "-m", "pytest", *nodes, "-q", "--junitxml=" + str(directory / "results.xml")], root, directory / "results.xml", parse_pytest
-    raise ValueError("Report 5 chỉ chạy test BE bằng dotnet hoặc pytest.")
+def run_project(project, names, directory):
+    directory.mkdir()
+    command = ["dotnet", "test", str(project), "--configuration", "Release",
+               "--filter", "|".join("FullyQualifiedName=" + n for n in sorted(names)),
+               "--logger", "trx;LogFileName=results.trx", "--results-directory", str(directory),
+               "--verbosity", "quiet", "--nologo"]
+    env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1")
+    with (directory / "runner.private.log").open("w", encoding="utf-8") as log:
+        process = subprocess.run(command, cwd=BE, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                 encoding="utf-8", timeout=1200, check=False)
+    evidence = directory / "results.trx"
+    return (parse_trx(evidence) if evidence.is_file() else {}), process.returncode
 
 
 def execute(items, output):
-    groups = defaultdict(list)
+    """Chạy mỗi test một lần dù nhiều ca dùng chung, rồi suy kết quả từng ca."""
+    by_project = defaultdict(set)
     for item in items:
-        if item["runner"] == "manual":
-            continue
-        project = str(dotnet_project(item)) if item["runner"] == "dotnet" else ""
-        groups[(item["runner"], project)].append(item)
-    results = {}
-    for index, ((runner, _), group) in enumerate(groups.items(), 1):
-        directory = output / f"{index:02d}-{runner}"
-        directory.mkdir()
-        print(f"Đang chạy {runner}: {', '.join(c['id'] for c in group)}", flush=True)
+        for test in item["tests"]:
+            by_project[dotnet_project(test)].add(method_name(test))
+    observed = {}
+    for index, (project, names) in enumerate(sorted(by_project.items()), 1):
+        directory = output / f"{index:02d}-{project.stem}"
+        print(f"Đang chạy {project.stem}: {len(names)} test", flush=True)
         try:
-            command, cwd, evidence, parser = command_for(runner, group, directory)
-            env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", PYTHONIOENCODING="utf-8")
-            with (directory / "runner.private.log").open("w", encoding="utf-8") as log:
-                process = subprocess.run(command, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                         encoding="utf-8", timeout=600, check=False)
-            observations = parser(evidence, group) if evidence.is_file() else []
-            outcomes = match_outcomes(group, observations, process.returncode)
-        except (OSError, ValueError, ET.ParseError, subprocess.TimeoutExpired, StopIteration):
-            # Không in lỗi thô vì có thể chứa dữ liệu fixture hoặc cấu hình môi trường.
-            outcomes = {c["id"]: ("Failed", "Không thu được bằng chứng hợp lệ; xem log riêng của runner.") for c in group}
-        for code, (status, note) in outcomes.items():
-            results[code] = dict(status=status, note=note, evidence=str(directory.relative_to(output)))
-        print(f"Kết quả nhóm: {sum(v[0] == 'Passed' for v in outcomes.values())}/{len(group)} đạt.", flush=True)
+            outcomes, code = run_project(project, names, directory)
+        except (OSError, ET.ParseError, subprocess.TimeoutExpired):
+            outcomes, code = {}, 1
+        for name in names:
+            rows = outcomes.get(name, [])
+            ok = bool(rows) and all(r == "Passed" for r in rows) and code == 0
+            observed[name] = ("Passed" if ok else "Failed", str(directory.relative_to(output)))
+        print(f"Kết quả: {sum(observed[n][0] == 'Passed' for n in names)}/{len(names)} test đạt.", flush=True)
+    results = {}
+    for item in items:
+        tests = [observed[method_name(t)] for t in item["tests"]]
+        passed = sum(s == "Passed" for s, _ in tests)
+        evidence = ", ".join(sorted({e for _, e in tests}))
+        if item["note"]:
+            auto = f"Test tự động hỗ trợ: {passed}/{len(tests)} đạt. " if tests else ""
+            results[item["id"]] = dict(status="Pending", note=auto + item["note"], evidence=evidence)
+        else:
+            results[item["id"]] = dict(status="Passed" if passed == len(tests) else "Failed",
+                                       note="" if passed == len(tests) else f"{len(tests) - passed}/{len(tests)} test không đạt; xem log riêng.",
+                                       evidence=evidence)
     return results
 
 
-def export(output, cases, results, suite):
+def export(output, cases, results):
     now = datetime.now(VN).isoformat(timespec="seconds")
     rows = []
     for item in cases:
-        result = results.get(item["id"], dict(status="Pending", note="Cần thực hiện trên môi trường thật." if item["runner"] == "manual" else "Không thuộc lượt chạy này.", evidence=""))
+        result = results.get(item["id"], dict(status="Pending", note=item["note"] or "Không thuộc lượt chạy này.", evidence=""))
         rows.append(dict(item, **result, executed_at=now if item["id"] in results else ""))
     totals = Counter(r["status"] for r in rows)
-    summary = dict(suite=suite, executed_at=now, total=len(rows), passed=totals["Passed"], failed=totals["Failed"], pending=totals["Pending"],
-                   automated=sum(c["runner"] != "manual" for c in cases), manual=sum(c["runner"] == "manual" for c in cases))
+    summary = dict(executed_at=now, total=len(rows), passed=totals["Passed"], failed=totals["Failed"], pending=totals["Pending"],
+                   automated=sum(not c["note"] for c in cases), manual=sum(bool(c["note"]) for c in cases))
     (output / "results.json").write_text(json.dumps(dict(summary=summary, cases=rows), ensure_ascii=False, indent=2), encoding="utf-8")
-    # CSV là đầu ra của runner để sao chép vào mẫu, không ghi đè workbook người dùng.
-    columns = ["Mã ca", "Nhóm", "Cấp kiểm thử", "Hàm/đối tượng", "Tên ca", "N/A/B", "Tiền điều kiện và dữ liệu", "Thao tác", "Kết quả mong đợi", "Kết quả chạy", "Thời điểm", "Nguồn test", "Selector", "Bằng chứng", "Ghi chú"]
-    functions = {}
-    for item in cases:
-        if item["level"] == "Unit":
-            primary = item["target"].split(" / ")[0]
-            functions.setdefault(primary, f"UF{len(functions) + 1:02d}")
-    with (output / "Functions.csv").open("w", encoding="utf-8-sig", newline="") as stream:
+    # CSV là đầu ra để sao chép vào mẫu, không ghi đè workbook của người dùng.
+    with (output / "Test-Cases.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["Mã hàm và tên sheet", "Lớp hoặc module", "Hàm chính", "Mã ca", "Số ca"])
-        for primary, code in functions.items():
-            cls, _, function = primary.rpartition(".")
-            ids = [c["id"] for c in cases if c["level"] == "Unit" and c["target"].split(" / ")[0] == primary]
-            writer.writerow([code, cls, function or primary, ", ".join(ids), len(ids)])
-    for unit, name in [(True, "Unit-Test.csv"), (False, "Test-Report.csv")]:
-        with (output / name).open("w", encoding="utf-8-sig", newline="") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(columns + ["Mã hàm và tên sheet"])
-            for row in rows:
-                if (row["level"] == "Unit") != unit:
-                    continue
-                writer.writerow([row["id"], row["module"], row["level"], row["target"], row["title"], row["kind"], row["condition"], row["procedure"], row["expected"], LABELS[row["status"]], row["executed_at"], row["repo"] + "/" + row["source"] if row["source"] else "Thao tác thật", row["selector"], row["evidence"], row["note"], functions.get(row["target"].split(" / ")[0], "") if unit else ""])
-    lines = ["# Kết quả bộ test đại diện Report 5", "", f"Thời điểm: {now}", "",
-        f"Tổng {len(rows)} ca: **{summary['passed']} đạt, {summary['failed']} không đạt, {summary['pending']} chưa chạy**.", "",
-        "| Mã | Nhóm | Ca kiểm thử | Kết quả |", "|---|---|---|---|"]
-    lines.extend(f"| {r['id']} | {r['module']} | {r['title']} | {LABELS[r['status']]} |" for r in rows)
+        writer.writerow(["Mã Test", "Tên Test Case", "Feature / Workflow", "Tiền điều kiện & Dữ liệu test", "Các bước thực hiện",
+                         "Kết quả mong đợi", "Trạng thái thực thi", "Người sở hữu", "Kết quả chạy", "Thời điểm", "Ghi chú"])
+        for row in rows:
+            automation = "; ".join(f"{Path(t['source']).stem}.{t['selector']}" for t in row["tests"]) or "Manual"
+            if row["note"] and row["tests"]:
+                automation = "Manual; hỗ trợ: " + automation
+            writer.writerow([row["id"], row["title"], row["feature"], row["condition"], row["steps"], row["expected"],
+                             automation, row["owner"], LABELS[row["status"]], row["executed_at"], row["note"]])
+    lines = ["# Kết quả 66 ca Report 5", "", f"Thời điểm: {now}", "",
+             f"Tổng {len(rows)} ca: **{summary['passed']} đạt, {summary['failed']} không đạt, {summary['pending']} chưa chạy / làm tay**.", "",
+             "| Mã | Nhóm | Ca kiểm thử | Người sở hữu | Kết quả |", "|---|---|---|---|---|"]
+    lines.extend(f"| {r['id']} | {r['group']} | {r['title']} | {r['owner']} | {LABELS[r['status']]} |" for r in rows)
     (output / "ket-qua.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (output / "Test-Documentation.md").write_text("\n".join([
-        "# Nội dung dùng cho Report 5 Test Documentation", "",
-        "## 1. Phạm vi", "Chỉ kiểm thử Backend: 20 Unit, 8 tích hợp HTTP/API và 8 System/phi chức năng. Không đưa test Web/mobile vào ba mẫu Report 5. Đây là bộ ca đã tuyển chọn, không phải toàn bộ bộ hồi quy hay cam kết đã bao phủ mọi yêu cầu Report 2.",
-        "Cần đối chiếu mã yêu cầu chính thức của đồ án trước khi nộp; mã nhóm nghiệp vụ trong catalog không thay cho mã yêu cầu đó.", "",
-        "## 2. Chiến lược", "Dùng phân lớp tương đương, giá trị biên, chuyển trạng thái và kiểm tra quyền. Unit: hàm/quy tắc và mock có kiểm soát. Tích hợp: controller/MVC, HTTP API với SQLite hoặc PostgreSQL test; ghi rõ phần mediator, IAM, PayOS được kiểm soát ở từng ca. Không suy kết quả fixture thành RLS toàn hệ thống, model AI thật hay PayOS thật.",
-        "System/phi chức năng được ghi riêng ST-01 đến ST-08 và phải có bằng chứng môi trường thật trước khi ghi đạt. Dữ liệu mẫu AI không chứng minh độ chính xác vận hành.", "",
-        "## 3. Kế hoạch và môi trường", "Công cụ: dotnet test/xUnit, pytest; k6 và công cụ vận hành cho ca hệ thống. Điền phiên bản máy, phần mềm, người thực hiện và lịch chạy thực tế của nhóm. Không điền tên người hoặc ngày thực hiện giả.",
-        "IT-02 và IT-03 tạo/dọn container PostgreSQL và DB biệt lập bằng fixture đã được người dùng cho phép; cần Docker và image pgvector/pgvector:pg18. Các ca còn lại dùng test host, fixture/mocks hoặc SQLite bộ nhớ. Không thay cấu hình hay dữ liệu ứng dụng đang chạy. Ca hệ thống chỉ dùng môi trường test đã được cho phép.", "",
-        "## 4. Test cases", "Unit-Test.csv dùng cho Report5_Unit Test.xls; Test-Report.csv dùng cho Report5_Test Report.xlsx. Một ca nguồn được chọn đúng một lần. Các giá trị cùng quy tắc trong một Fact là bộ dữ liệu của ca, không cộng thành nhiều ca để tăng số lượng.", "",
-        "## 5. Kết quả", f"Lượt này: {summary['passed']} đạt; {summary['failed']} không đạt; {summary['pending']} chưa chạy; tổng {len(rows)} ca.",
-        "Thống kê thực hiện/đạt chỉ áp dụng bộ đại diện; không gọi đó là code coverage. Chỉ ghi các vòng thực sự chạy. Bộ hồi quy đầy đủ vẫn giữ riêng, không nhập nhầm tổng test của nó vào thống kê bộ đại diện.",
-        "Mẫu gốc cần sửa #REF!, công thức vòng 2/3 tham chiếu nhầm cột F, và công thức đếm có thể tính cả dòng nhóm. Không giữ số liệu ví dụ của mẫu. Mật độ 100 ca/KLOC là giá trị mẫu, cần đối chiếu quy định môn học thay vì xem là yêu cầu mặc định.", "",
-    ]), encoding="utf-8")
     return summary
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=["unit", "other", "all"], default="all")
+    parser.add_argument("--group", choices=["Tính năng", "E2E", "Chuyển trạng thái", "Phi chức năng", "all"], default="all")
     parser.add_argument("--list", action="store_true", help="Chỉ kiểm tra và xem danh sách, không chạy test.")
     parser.add_argument("--output", type=Path, help="Thư mục mới cho kết quả; không ghi đè lượt cũ.")
     args = parser.parse_args(argv)
     validate(CASES)
-    items = [c for c in CASES if args.suite == "all" or (c["level"] == "Unit") == (args.suite == "unit")]
+    items = [c for c in CASES if args.group in ("all", c["group"])]
     if args.list:
         for item in items:
-            print(f"{item['id']} | {item['module']} | {item['title']} | {item['level']}")
-        print(f"Tổng {len(items)} ca; {sum(c['runner'] == 'manual' for c in items)} ca thao tác thật.")
+            print(f"{item['id']} | {item['group']} | {item['title']} | {item['owner']} | {len(item['tests'])} test")
+        print(f"Tổng {len(items)} ca; {sum(bool(c['note']) for c in items)} ca làm tay hoặc đo riêng.")
         return 0
     output = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix="report5-", dir=ensure_artifacts()))
     if args.output:
         output.mkdir(parents=True, exist_ok=False)
-    results = execute(items, output)
-    summary = export(output, CASES, results, args.suite)
-    latest = ensure_artifacts() / "LATEST.md"
-    latest.write_text("\n".join([
+    summary = export(output, CASES, execute(items, output))
+    (ensure_artifacts() / "LATEST.md").write_text("\n".join([
         "# Kết quả Report 5 gần nhất", "",
-        f"Nhóm chạy: {args.suite}. {summary['passed']} đạt; {summary['failed']} không đạt; {summary['pending']} chưa chạy.", "",
+        f"Nhóm chạy: {args.group}. {summary['passed']} đạt; {summary['failed']} không đạt; {summary['pending']} chưa chạy hoặc làm tay.", "",
         f"- [Bảng kết quả]({(output / 'ket-qua.md').as_posix()})",
-        f"- [Dữ liệu Unit Test.xls]({(output / 'Unit-Test.csv').as_posix()})",
-        f"- [Dữ liệu Test Report.xlsx]({(output / 'Test-Report.csv').as_posix()})",
-        f"- [Nội dung Test Documentation.docx]({(output / 'Test-Documentation.md').as_posix()})", "",
+        f"- [Dữ liệu 8 cột cho Report 5]({(output / 'Test-Cases.csv').as_posix()})", "",
     ]), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
-    print(f"Kết quả và dữ liệu ba mẫu: {output}")
+    print(f"Kết quả: {output}")
     return 1 if summary["failed"] else 0
 
 
@@ -268,5 +222,5 @@ if __name__ == "__main__":
     sys.stderr.reconfigure(encoding="utf-8")
     try:
         raise SystemExit(main())
-    except (OSError, ValueError):
-        raise SystemExit("Không thể chạy bộ Report 5: kiểm tra catalog, đường dẫn hoặc thư mục kết quả. Không in cấu hình bí mật.") from None
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Không thể chạy bộ Report 5: {error}") from None

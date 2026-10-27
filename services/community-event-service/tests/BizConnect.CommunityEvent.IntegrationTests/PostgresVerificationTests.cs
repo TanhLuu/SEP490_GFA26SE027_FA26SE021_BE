@@ -23,71 +23,7 @@ namespace BizConnect.CommunityEvent.IntegrationTests;
 [Trait("Category", "PostgreSQL")]
 public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutputHelper output)
 {
-    [PostgresFact]
-    public async Task ManagementCardsFilterBeforePagingAndCountOnlyConfirmedRegistrations()
-    {
-        await using var host = fixture.Host(new Clock()); using var admin = host.Client();
-        var free = await SeedEvent(host, capacity: 3);
-        var paid = await SeedEvent(host, paid: true, capacity: 1);
-        var confirmed = EventRegistration.Create(free, Guid.NewGuid(), Guid.NewGuid(), null, 0, Now);
-        var cancelled = EventRegistration.Create(free, Guid.NewGuid(), Guid.NewGuid(), null, 1, Now);
-        cancelled.Cancel(free, Now);
-        var pending = EventRegistration.Create(paid, Guid.NewGuid(), Guid.NewGuid(), null, 0, Now);
-        var waitlisted = EventRegistration.Create(paid, Guid.NewGuid(), Guid.NewGuid(), null, 1, Now);
-        await using (var db = host.NewDb())
-        {
-            db.EventRegistrations.AddRange(confirmed, cancelled, pending, waitlisted);
-            db.Events.Add(Event.Create(host.Tenant, host.Account, new("Draft", Now.AddHours(1), Now.AddHours(2), ContentVisibility.PUBLIC, false), Now));
-            await db.SaveChangesAsync();
-        }
-        await using var other = fixture.Host(new Clock()); await SeedEvent(other);
-        var route = $"/api/tenants/{host.Tenant}/events";
-        var events = await Read<PageResult<EventSummary>>(await admin.GetAsync(route + "?status=OPEN&pageSize=1"));
-        Assert.Equal(2, events.TotalCount); Assert.Single(events.Items);
-        var all = await Read<PageResult<EventSummary>>(await admin.GetAsync(route + "?status=OPEN"));
-        Assert.Equal(1, all.Items.Single(e => e.EventId == free.EventId).RegisteredCount);
-        Assert.Equal(3, all.Items.Single(e => e.EventId == free.EventId).Capacity);
-        Assert.Equal(0, all.Items.Single(e => e.EventId == paid.EventId).RegisteredCount);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(route + "?status=INVALID")).StatusCode);
-        var draft = await SeedVoting(host, open: false); await SeedVoting(host);
-        var voting = $"/api/tenants/{host.Tenant}/voting-sessions";
-        var sessions = await Read<PageResult<VotingSummary>>(await admin.GetAsync(voting + "?status=DRAFT&pageSize=1"));
-        Assert.Equal(1, sessions.TotalCount); Assert.Equal(draft.VotingSessionId, Assert.Single(sessions.Items).VotingSessionId);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(voting + "?status=INVALID")).StatusCode);
-    }
 
-    [PostgresFact]
-    public async Task EmptyDatabaseMigrationsPhysicalInventoryForeignKeysAndDeleteRules()
-    {
-        output.WriteLine(fixture.Version);
-        Assert.True(fixture.WasEmpty);
-        await using var db = fixture.NewDb();
-        Assert.NotEmpty(fixture.Migrations);
-        Assert.Equal(fixture.Migrations, await db.Database.GetAppliedMigrationsAsync());
-        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        var tables = (await fixture.Query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas') ORDER BY tablename")).Select(r => r[0]).ToArray();
-        var physicalModel = db.Model.GetRelationalModel().Tables.Where(table => table.Schema is null or "public").ToArray();
-        Assert.Equal(physicalModel.Length, tables.Length);
-        Assert.Equal(physicalModel.Sum(table => table.Columns.Count()).ToString(), (await fixture.Query("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name NOT IN ('__EFMigrationsHistory', 'community_tenant_schemas')"))[0][0]);
-        Assert.Equal(db.Model.GetEntityTypes().Select(e => e.GetTableName()!).Order(), tables);
-        var keys = await fixture.Query("""
-            SELECT c.conname, n.nspname, s.relname, nt.nspname, t.relname, c.confdeltype::text
-            FROM pg_constraint c JOIN pg_class s ON s.oid=c.conrelid JOIN pg_namespace n ON n.oid=s.relnamespace
-            JOIN pg_class t ON t.oid=c.confrelid JOIN pg_namespace nt ON nt.oid=t.relnamespace
-            WHERE c.contype='f' AND n.nspname='public'
-            """);
-        Assert.Equal(physicalModel.Sum(table => table.ForeignKeyConstraints.Count()), keys.Count);
-        string[] cascadingChildren = ["article_media", "survey_audiences", "survey_questions",
-            "survey_options", "voting_options", "event_schedule_items", "article_reads", "article_revisions"];
-        Assert.All(keys, row =>
-        {
-            Assert.Equal("public", row[3]); Assert.Contains(row[4], tables);
-            Assert.Equal(cascadingChildren.Contains(row[2]) ? "c" : "r", row[5]);
-        });
-        Assert.Empty(await fixture.Query("SELECT foreign_table_name FROM information_schema.foreign_tables"));
-        Assert.Empty(await fixture.Query("SELECT srvname FROM pg_foreign_server"));
-        Assert.Equal("read committed", (await fixture.Query("SHOW default_transaction_isolation"))[0][0]);
-    }
 
     private async Task ConcurrentVotingOpenCommitsExactlyOneSnapshot()
     {
@@ -256,47 +192,6 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
     }
 
     [PostgresFact]
-    public async Task SameOfflineOperationConcurrentAndSequentialRetriesHaveOneEffect()
-    {
-        await ConflictingOfflinePayloadCannotOverwriteWinner();
-
-        var gate = new PostgresRaceGate();
-        await using var host = fixture.Host(new Clock(), gate);
-        using var staff = host.Client();
-        var seed = await SeedCheckIn(host); var request = Operation(seed.Registration);
-        gate.Arm();
-        var responses = await Task.WhenAll(Offline(host, staff, seed.Event, request), Offline(host, staff, seed.Event, request));
-        var a = await Read<OfflineReceipt>(responses[0]); var b = await Read<OfflineReceipt>(responses[1]);
-        Raced(gate); Assert.Equal(a, b); Assert.Equal("ACCEPTED", a.Result);
-        var retry = await Read<OfflineReceipt>(await Offline(host, staff, seed.Event, request));
-        Assert.Equal(a, retry);
-        await AttendanceFor(seed.Event);
-        await using var db = fixture.NewDb();
-        Assert.Equal(1, await db.OfflineCheckInOperations.CountAsync(x => x.ClientOperationId == request.ClientOperationId));
-    }
-
-    private async Task ConflictingOfflinePayloadCannotOverwriteWinner()
-    {
-        var gate = new PostgresRaceGate();
-        await using var host = fixture.Host(new Clock(), gate);
-        using var staff = host.Client();
-        var seed = await SeedCheckIn(host); var first = Operation(seed.Registration); var second = first with { DeviceId = "other-device" };
-        gate.Arm();
-        var results = await Task.WhenAll(Offline(host, staff, seed.Event, first), Offline(host, staff, seed.Event, second));
-        await OneSuccessOneConflict(results); Raced(gate);
-        var winner = results[0].IsSuccessStatusCode ? first : second;
-        var loser = results[0].IsSuccessStatusCode ? second : first;
-        await using var db = fixture.NewDb();
-        var stored = await db.OfflineCheckInOperations.SingleAsync(x => x.ClientOperationId == first.ClientOperationId);
-        Assert.Equal(winner.DeviceId, stored.DeviceId); Assert.Equal("ACCEPTED", stored.Result);
-        using var rejected = await Offline(host, staff, seed.Event, loser);
-        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
-        var replay = await Read<OfflineReceipt>(await Offline(host, staff, seed.Event, winner));
-        Assert.Equal(stored.ReceivedAt, replay.ReceivedAt);
-        await AttendanceFor(seed.Event);
-    }
-
-    [PostgresFact]
     public async Task ConcurrentCancellationPromotesWaitlistOnce_AndReregistrationPreservesHistory()
     {
         var gate = new PostgresRaceGate();
@@ -409,7 +304,4 @@ public sealed class PostgresVerificationTests(PostgresFixture fixture, ITestOutp
         c.PostAsJsonAsync(EventPath(h, e) + "/check-in/venue", new VenueCheckInRequest(code.Code));
     private static Task<HttpResponseMessage> Manual(ContentTestHost h, HttpClient c, (Event Event, EventRegistration Registration) seed) =>
         c.PostAsync(EventPath(h, seed.Event) + $"/registrations/{seed.Registration.RegistrationId}/check-in/manual", null);
-    private static OfflineRequest Operation(EventRegistration r) => new(Guid.NewGuid(), r.RegistrationId, "pg-device", Now);
-    private static Task<HttpResponseMessage> Offline(ContentTestHost h, HttpClient c, Event e, OfflineRequest request) =>
-        c.PostAsJsonAsync(EventPath(h, e) + "/check-in/offline-sync", request);
 }

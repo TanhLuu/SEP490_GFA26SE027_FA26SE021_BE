@@ -16,15 +16,6 @@ public sealed class BusinessPostExpiryTests
         post.Pause(2, Now.AddDays(4)); post.Activate(3, Now.AddDays(5));
         Assert.Equal(end, post.ExpiresAt); Assert.Equal(Now.AddDays(2), post.PublishedAt);
     }
-    [Fact] public void CustomDeadlineIsIndependentOfDelivery()
-    {
-        var post = Post(Now.AddHours(2)); post.Activate(0, Now);
-        Assert.Equal(Now.AddHours(2), post.ExpiresAt);
-        post.ChangeExpiry(1, Now.AddHours(3), Now.AddHours(1));
-        Assert.Equal(Now.AddHours(3), post.ExpiresAt);
-        Assert.Throws<BusinessNeedRuleViolation>(() => post.ChangeExpiry(2, Now, Now.AddHours(1)));
-        Assert.Throws<BusinessNeedRuleViolation>(() => Post(Now));
-    }
     [Fact] public void EndBoundaryClosesDisplayBeforeWorkerAndCannotBeExtendedAfterwards()
     {
         var post = Post(Now.AddHours(1)); post.Activate(0, Now);

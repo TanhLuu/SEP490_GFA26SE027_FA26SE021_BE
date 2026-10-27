@@ -1,132 +1,404 @@
-"""Các ca đại diện cho ba mẫu Report 5; tái sử dụng test nghiệp vụ hiện có."""
+"""66 ca Report 5. Sinh từ bảng plans/report5-66-test-cases.md; sửa cả hai nơi khi đổi ca."""
 CASES = []
 
 
-def case(code, module, runner, source, selector, target, title, kind, condition, procedure, expected, *, level="Unit", repo="be"):
-    CASES.append(dict(id=code, module=module, runner=runner, repo=repo, source=source,
-        selector=selector, target=target, title=title, kind=kind, condition=condition,
-        procedure=procedure, expected=expected, level=level,
-        report="Unit Test.xls" if level == "Unit" else "Test Report.xlsx"))
+def case(code, group, feature, title, condition, steps, expected, owner, tests=(), note=""):
+    CASES.append(dict(id=code, group=group, feature=feature, title=title, condition=condition, steps=steps,
+                      expected=expected, owner=owner, note=note,
+                      tests=[dict(source=s, selector=m) for s, m in tests]))
 
 
-def unit(code, service, area, cls, method, target, title, kind, condition, expected):
-    source = f"services/{service}/tests/BizConnect.{area}.UnitTests/{cls}.cs"
-    case(code, area, "dotnet", source, method, target, title, kind, condition,
-         f"Gọi {target} với các dữ liệu và trạng thái đã nêu; đối chiếu kết quả và thay đổi dữ liệu.", expected)
+# ── Tính năng ─────────────────────────────────────────────────────────────
+case('TC-F020-01', 'Tính năng', 'F-020 / WF-01', 'Đăng ký doanh nghiệp và được SA duyệt',
+     'Tài khoản B đã xác minh email, chưa có DN; tài khoản SA',
+     '1. B tạo hồ sơ (MST hợp lệ, giấy tờ) 2. Nộp 3. SA yêu cầu bổ sung 4. B bổ sung, nộp lại 5. SA duyệt',
+     '201 khi tạo; hồ sơ DRAFT, Company PENDING_VERIFICATION; sau duyệt hồ sơ APPROVED, Company ACTIVE; lịch sử đủ các bước; chưa tạo hội viên', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'RegistrationDecisionAtomicityAndCompanyProfilePrivacy')])
+case('TC-F020-02', 'Tính năng', 'F-020', 'Từ chối dữ liệu đăng ký không hợp lệ',
+     'Tài khoản B mới',
+     '1. Gửi hồ sơ thiếu/sai trường, quá độ dài 2. Gửi MST đã tồn tại (có khoảng trắng hai đầu)',
+     '400; không lưu Company; MST trùng bị từ chối', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/RegistrationResubmissionTests.cs', 'InvalidFieldsNeverPersistACompany'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/RegistrationResubmissionTests.cs', 'TaxIdentityCannotBeReusedWithOuterWhitespace')])
+case('TC-F020-03', 'Tính năng', 'F-020', 'Chặn người khác sửa hồ sơ và tạo DN thứ hai',
+     'Hồ sơ của tài khoản A; tài khoản B khác',
+     '1. B sửa hồ sơ của A 2. A tạo thêm một DN 3. Chuyển hồ sơ sang APPROVED khi chưa sửa',
+     '403 với B; A không tạo được DN thứ hai; chuyển trạng thái sai trả INVALID_REGISTRATION_TRANSITION', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/RegistrationResubmissionTests.cs', 'CorrectionDoesNotBypassOwnershipRequiredEvidenceReasonOrReview'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/RegistrationResubmissionTests.cs', 'AnAccountCannotCreateAnotherCompanyInAnyDossierState')])
+case('TC-F026-01', 'Tính năng', 'F-026 / WF-01', 'Gửi đơn gia nhập và AA duyệt',
+     'Company ACTIVE, hồ sơ đã được SA duyệt; hiệp hội có gói hội viên; tài khoản AA',
+     '1. B tạo đơn gia nhập (dùng hồ sơ đã duyệt) 2. Nộp 3. AA duyệt',
+     'Đơn không cần nộp lại hồ sơ; sau duyệt tạo Membership PENDING_FEE, chưa mua gói; duyệt trùng bị từ chối', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'SaApprovedDossierAllowsJoiningWithoutAnotherDossier'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'RequiredFeeEligibilityPolicyAndConcurrentDecisions')])
+case('TC-F026-02', 'Tính năng', 'F-026', 'Không cho tạo đơn trùng',
+     'DN đã có đơn đang mở hoặc đã là hội viên',
+     '1. Tạo đơn thứ hai cùng hiệp hội 2. Tạo đơn ở hiệp hội khác',
+     'Đơn trùng bị từ chối; hiệp hội khác vẫn tạo được', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'OpenJoinRequestPreventsAnotherDraftButAnotherAssociationIsIndependent'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'ExistingMembershipPreventsNewApplication')])
+case('TC-F026-03', 'Tính năng', 'F-026', 'Chặn DN chưa duyệt và AA hiệp hội khác',
+     'Company ACTIVE nhưng chưa có hồ sơ được SA duyệt; AA của tenant khác',
+     '1. DN gửi đơn 2. AA tenant khác đọc/duyệt đơn',
+     'DN chưa duyệt bị từ chối; AA tenant khác nhận 403/404; không có thay đổi dữ liệu', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'ActiveCompanyWithoutSaApprovedRegistrationCannotJoin'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'MembershipJoiningSaDossierAndTenantIsolation')])
+case('TC-F029-01', 'Tính năng', 'F-029 / WF-01', 'Mua và gia hạn gói hội viên',
+     'Membership PENDING_FEE; gói và ưu đãi đang mở',
+     '1. B chọn gói 2. Gửi lại yêu cầu mua 3. Sau khi thanh toán, mua gia hạn',
+     'Chỉ có 1 hóa đơn chờ, đúng giá ưu đãi; gia hạn có hóa đơn riêng, kỳ mới bắt đầu sau kỳ hiện tại', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'PurchaseIsIdempotentAndOnePendingInvoiceUsesOfferPrice'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'RenewalHasSeparateInvoiceAndStartsAfterExistingTerm')])
+case('TC-F029-02', 'Tính năng', 'F-029', 'Từ chối ưu đãi và số tiền không hợp lệ',
+     'Ưu đãi đã tắt hoặc thuộc hiệp hội khác; gói có số tiền PayOS không hỗ trợ',
+     '1. Mua với ưu đãi đó 2. Mua gói có số tiền không hỗ trợ',
+     'Bị từ chối; không lưu giao dịch mua đang chờ', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'DisabledOrForeignOfferCannotBePurchased'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'UnsupportedPayOsAmountDoesNotPersistAPendingPurchase')])
+case('TC-F029-03', 'Tính năng', 'F-029', 'Không kích hoạt khi chưa trả hoặc sai hóa đơn',
+     'Giao dịch mua đang chờ; hóa đơn khác/chưa PAID; AA tenant khác',
+     '1. Gửi sự kiện hóa đơn chưa PAID hoặc hóa đơn lạ 2. AA tenant khác hủy giao dịch mua',
+     'Membership không kích hoạt; AA chỉ hủy được giao dịch của hội viên mình', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'NonPaidOrWrongInvoiceCannotActivate'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'AssociationCancelsOnlyItsOwnMembersPendingPurchase')])
+case('TC-F034-01', 'Tính năng', 'F-034 / WF-02', 'Tạo, sửa và ẩn sản phẩm/dịch vụ',
+     'B là hội viên ACTIVE; có đơn vị đo',
+     '1. Tạo mục (giá, đơn vị) 2. Sửa 3. Ẩn',
+     'Nội dung được chuẩn hóa, giá hợp lệ; mục ẩn vẫn thuộc chủ cũ', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/CompanyCatalogTests.cs', 'Catalog_normalizes_content_checks_money_and_preserves_owner_when_hidden')])
+case('TC-F034-02', 'Tính năng', 'F-034', 'Kiểm tra đơn vị đo và cập nhật đồng thời',
+     'Đơn vị đo không tồn tại/đã tắt; hai lần sửa cùng phiên bản',
+     '1. Lưu mục với đơn vị sai 2. Hai yêu cầu sửa đồng thời',
+     'Đơn vị sai bị từ chối; bản cũ không ghi đè (409)', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/CompanyCatalogTests.cs', 'Store_checks_unit_references_and_concurrent_updates_without_losing_changes'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/CompanyCatalogTests.cs', 'Ownership_cannot_be_overridden_and_stale_updates_do_not_save')])
+case('TC-F034-03', 'Tính năng', 'F-034', 'Chặn DN khác và hiệp hội khác',
+     'Hai DN, hai hiệp hội',
+     '1. DN khác sửa mục 2. Người ngoài hiệp hội xem mục ẩn',
+     '403/404; mục ẩn không lộ ra', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/CompanyCatalogTests.cs', 'Catalog_http_ownership_hidden_visibility_and_tenant_membership_are_enforced')])
+case('TC-F035-01', 'Tính năng', 'F-035 / WF-02', 'Vòng đời bài BUY/SELL',
+     'B hội viên ACTIVE',
+     '1. Tạo nháp 2. Công bố 3. Tạm ẩn 4. Đóng',
+     'DRAFT→ACTIVE→PAUSED→CLOSED; giữ mốc công bố đầu; không chọn hạn thì hết hạn sau 30 ngày', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs', 'LifecyclePreservesFirstPublicationAndChecksVersion'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessPostExpiryTests.cs', 'DefaultStartsAtPublicationAndEditingOrResumingDoesNotExtendIt')])
+case('TC-F035-02', 'Tính năng', 'F-035', 'Từ chối phạm vi rỗng và trường đã bỏ',
+     'B hội viên ACTIVE',
+     '1. Gửi bài không chọn hiệp hội 2. Gửi trường hiển thị cũ',
+     '400; không lưu bài', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessNeedTests.cs', 'EmptyScopesAndRetiredVisibilityFieldsAreRejected'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/TradeCatalogTests.cs', 'MinimalPostAcceptsOptionalPriceAndDeliveryButRejectsRetiredInput')])
+case('TC-F035-03', 'Tính năng', 'F-035', 'Chỉ chủ DN được thao tác bài',
+     'Bài của DN A; tài khoản AA, DN B',
+     '1. DN B sửa/công bố bài 2. AA thao tác thay DN',
+     '403; bài không đổi', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/BusinessPostTests.cs', 'OnlyTheBusinessOwnerMayPublishAndChangeItsPost'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessPostP2PTests.cs', 'AdministratorsCannotActAsTheCompanyOwnerEvenWithFormerPermissions')])
+case('TC-F040-01', 'Tính năng', 'F-040 / WF-02', 'Gửi và chấp nhận lời mời kết nối',
+     'Hai DN cùng hiệp hội',
+     '1. DN A gửi lời mời 2. DN B chấp nhận',
+     'Connection PENDING→CONNECTED; hai bên thấy kết nối', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs', 'Introduction_AndConnection_FullFlow')])
+case('TC-F040-02', 'Tính năng', 'F-040', 'Không trùng cặp kết nối; rút và gửi lại',
+     'Đã có lời mời đang chờ',
+     '1. Gửi lời mời trùng (đồng thời) 2. Người gửi rút rồi gửi lại',
+     'Chỉ 1 kết nối/cặp; chỉ người gửi được rút', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/PostgreSql/PostgresPersistenceTests.cs', 'Postgres_ConnectionUniqueness_IsSafe'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/AssociationNetworkingLifecycleTests.cs', 'OnlyRequesterCanWithdrawAndResendingPreservesIdentityAndWaits')])
+case('TC-F040-03', 'Tính năng', 'F-040', 'Chặn/bỏ chặn giữ riêng tư',
+     'Kết nối CONNECTED',
+     '1. A chặn B 2. B thử thao tác để dò 3. B bỏ chặn',
+     'B không biết bị chặn; chỉ A được bỏ chặn', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/ConnectionBlockPrivacyTests.cs', 'OtherPartyCannotProbeBlockViaMutationsAndUnblockDoesNotRevealPrivateTimeline'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/AssociationNetworkingLifecycleTests.cs', 'OnlyBlockerCanUnblockAndPendingInvitationIsClosed')])
+case('TC-F049-01', 'Tính năng', 'F-049 / WF-03', 'Vòng đời sự kiện',
+     'Tài khoản AA',
+     '1. Tạo nháp 2. Công bố 3. Mở đăng ký 4. Đóng 5. Hoàn tất',
+     'DRAFT→PUBLISHED→OPEN→CLOSED→COMPLETED; COMPLETED/CANCELLED là trạng thái cuối', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/EventTests.cs', 'LifecycleIsExplicitAndCompletedOrCancelledAreTerminal')])
+case('TC-F049-02', 'Tính năng', 'F-049', 'Từ chối cấu hình sự kiện sai',
+     'Sự kiện nháp',
+     '1. Công bố sự kiện có thời gian đã qua 2. Công bố khi thiếu địa điểm 3. Mô tả > 10.000 ký tự',
+     'EVENT_TIME_INVALID, EVENT_LOCATION_REQUIRED; vẫn DRAFT', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/InputHardeningTests.cs', 'InvalidPublicationNeverChangesState'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/InputHardeningTests.cs', 'OversizedTextAndDuplicateChoicesAreRejected')])
+case('TC-F049-03', 'Tính năng', 'F-049', 'Giới hạn số sự kiện theo gói',
+     'Hiệp hội có hạn mức sự kiện/tháng',
+     '1. Tạo sự kiện đến hết hạn mức 2. Tạo thêm 3. Kiểm tra hiệp hội khác, tháng sau',
+     'Bị từ chối khi vượt; hạn mức tách theo hiệp hội, reset tháng mới', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/EventQuotaTests.cs', 'DraftAndCancelledEventsConsumeMonthlyQuota_IsolatedByTenant_AndNextMonthResets')])
+case('TC-F050-01', 'Tính năng', 'F-050 / WF-03', 'Đăng ký sự kiện có phí',
+     'Sự kiện OPEN, có phí, có sức chứa',
+     '1. B đăng ký 2. Nhiều B đăng ký chỗ cuối cùng lúc',
+     'PENDING_PAYMENT giữ 1 chỗ, phát hành 1 hóa đơn; không vượt sức chứa', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/PostgresVerificationTests.cs', 'PaidPendingPaymentHoldsOneSeatAndCreatesOneOutbox'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/ImmediateEventFeeInvoiceTests.cs', 'PaidRegistrationReturnsInvoiceImmediatelyAfterAdmissionCommits')])
+case('TC-F050-02', 'Tính năng', 'F-050', 'Hạn đăng ký và đăng ký trùng',
+     'Sự kiện OPEN',
+     '1. Đăng ký đúng thời điểm hết hạn 2. Một tài khoản đăng ký hai lần',
+     'Đúng mốc hạn bị từ chối; lần hai trả 409, không lộ chi tiết', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VotingAndEventLifecycleTests.cs', 'RegistrationDeadlineIsExclusive_AndClosingDoesNotCompleteEvent'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/PostgresVerificationTests.cs', 'DuplicateAccountRegistrationReturnsSanitizedConflict')])
+case('TC-F050-03', 'Tính năng', 'F-050', 'Sự kiện chỉ hội viên; hủy và đôn chỗ',
+     'Sự kiện chỉ dành cho hội viên; danh sách chờ',
+     '1. Người không phải hội viên đăng ký 2. Người đã xác nhận hủy',
+     'Người ngoài bị từ chối; người chờ đầu tiên được đôn đúng 1 lần', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/EventFlowTests.cs', 'MembersOnlyRequiresAuthoritativeMembershipAndUnsupportedVisibilityIsRejected'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/PostgresVerificationTests.cs', 'ConcurrentCancellationPromotesWaitlistOnce_AndReregistrationPreservesHistory')])
+case('TC-F051-01', 'Tính năng', 'F-051 / WF-03', 'Điểm danh bằng QR',
+     'Đăng ký CONFIRMED; đang trong khung giờ sự kiện',
+     '1. B quét mã QR tại chỗ 2. Quét lại (kể cả đồng thời)',
+     'Ghi 1 lượt điểm danh; quét lại trả cùng biên nhận', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VenueCheckInTests.cs', 'ScanRecordsOnlyTheCallersRegistrationAndRepeatedScanIsIdempotent'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/PostgresVerificationTests.cs', 'ConcurrentQrCreatesOneAttendanceAndStableDuplicateReceipt')])
+case('TC-F051-02', 'Tính năng', 'F-051', 'Từ chối mã sai, giả hoặc ngoài giờ',
+     'Mã QR sai định dạng, sửa chữ ký, của sự kiện khác; ngoài giờ',
+     '1. Quét từng loại mã',
+     '400/từ chối; không ghi điểm danh', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VenueCodeTests.cs', 'MalformedCodeIsABadRequest'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VenueCodeTests.cs', 'ForeignEventTenantKeyOrTamperedSignatureIsRejected'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VenueCheckInTests.cs', 'CurrentCodeDoesNotBypassTheEventTimeWindow')])
+case('TC-F051-03', 'Tính năng', 'F-051', 'Chỉ đăng ký hợp lệ được điểm danh',
+     'Đăng ký PENDING_PAYMENT; DN bị đình chỉ',
+     '1. Quét với từng trường hợp',
+     'Bị từ chối', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VenueCheckInTests.cs', 'OnlyConfirmedRegistrationsCanCheckIn'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VenueCheckInTests.cs', 'SuspendedCompanyOrInactiveMemberCannotCheckIn')])
+case('TC-F047-01', 'Tính năng', 'F-047 / WF-04', 'Tham gia khảo sát ẩn danh',
+     'Khảo sát đang mở; DN hội viên',
+     '1. DN gửi câu trả lời 2. Gửi lại',
+     'Ghi nhận 1 lượt/DN; câu trả lời không gắn với DN', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/SurveyFlowTests.cs', 'AnonymousResponsesDeduplicatePerCompanyWithoutLinkingAnswers')])
+case('TC-F047-02', 'Tính năng', 'F-047', 'Kiểm tra câu trả lời',
+     'Câu hỏi thang điểm',
+     '1. Gửi điểm ngoài thang 2. Gửi câu trả lời sai',
+     'Bị từ chối; không tính là đã tham gia', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/SurveyHardeningTests.cs', 'Rating_rejects_values_outside_integer_scale'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/SurveyHardeningTests.cs', 'Invalid_answers_do_not_consume_participation')])
+case('TC-F047-03', 'Tính năng', 'F-047', 'Chặn người ngoài đối tượng',
+     'DN không còn là hội viên; đối tượng thuộc hiệp hội khác',
+     '1. DN trả lời 2. AA chọn đối tượng lạ',
+     'Bị từ chối', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/SurveyHardeningTests.cs', 'Previous_participation_does_not_bypass_current_membership_checks'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/AuthoritativeLookupTests.cs', 'Survey_RejectsForeignUnknownAndUnavailableTargets')])
+case('TC-F048-01', 'Tính năng', 'F-048 / WF-04', 'Mở phiên biểu quyết và bỏ phiếu',
+     'Tài khoản AA; DN hội viên',
+     '1. Tạo phiên 2. Mở (chốt danh sách cử tri) 3. DN bỏ phiếu',
+     'Danh sách chốt 1 lần, không đổi theo dữ liệu sau; phiếu được nhận', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/VotingFlowTests.cs', 'SnapshotSurvivesUpstreamChangesAndMappingFailsClosedWithoutReevaluation')])
+case('TC-F048-02', 'Tính năng', 'F-048', 'Kiểm tra cấu hình và điều kiện công nhận',
+     'Phiên có lựa chọn trùng; phiên không có ai bỏ phiếu',
+     '1. Tạo phiên với lựa chọn trùng 2. Sửa cấu hình sau khi mở 3. Đóng phiên 0 phiếu',
+     'VOTING_OPTIONS_DUPLICATE; cấu hình bị khóa; kết quả không được công nhận', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/InputHardeningTests.cs', 'OversizedTextAndDuplicateChoicesAreRejected'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/VotingAndEventLifecycleTests.cs', 'EmptySnapshotAndZeroVotesAreNeverRecognized_AndOpenedConfigurationIsFrozen')])
+case('TC-F048-03', 'Tính năng', 'F-048', 'Một phiếu mỗi hội viên; chặn tenant sai',
+     'Một hội viên; tenant khác',
+     '1. Gửi 2 phiếu đồng thời 2. Bỏ phiếu khi tính năng tắt/tenant sai',
+     'Chỉ 1 phiếu được ghi; tenant sai bị từ chối', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/PostgresVerificationTests.cs', 'SameMembershipConcurrentVotesCommitOneBallotAndFailureRollsBackParticipation'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/AuthoritativeLookupTests.cs', 'Voting_RejectsDisabledWrongTenantAndUnavailablePlatform')])
+case('TC-F018-01', 'Tính năng', 'F-018 / WF-04', 'Gửi yêu cầu hỗ trợ theo 3 luồng',
+     'Tài khoản B, AA, SA',
+     '1. B gửi tới AA và tới SA, AA gửi tới SA, có kèm ảnh 2. B trả lời',
+     'Yêu cầu tạo đúng người nhận; ảnh riêng tư', 'Member 4',
+     tests=[('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/SupportImageCreationTests.cs', 'Creation_attaches_images_to_initial_message_for_all_three_channels_and_keeps_them_private'),
+            ('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/CompanySupportTests.cs', 'Owner_creates_and_replies_as_the_business_without_any_association_scope')])
+case('TC-F018-02', 'Tính năng', 'F-018', 'Từ chối ảnh và người nhận không hợp lệ',
+     'Ảnh sai định dạng; hiệp hội không liên quan đến DN',
+     '1. Gửi yêu cầu với ảnh lỗi 2. Gửi tới hiệp hội không có quan hệ',
+     'Không tạo yêu cầu, không để lại tệp mồ côi; người nhận lạ bị từ chối', 'Member 4',
+     tests=[('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/SupportImageCreationTests.cs', 'Invalid_images_are_rejected_without_creating_requests_or_orphan_attachments'),
+            ('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/CompanySupportTests.cs', 'Recipient_must_be_returned_by_the_server_relation_lookup')])
+case('TC-F018-03', 'Tính năng', 'F-018', 'Chỉ chủ DN và đúng người nhận thấy hội thoại',
+     'Người không phải chủ DN; AA hiệp hội khác',
+     '1. Người lạ dùng kênh của DN 2. Vai trò khác đọc hội thoại',
+     '403; hội thoại riêng của từng luồng', 'Member 4',
+     tests=[('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/CompanySupportTests.cs', 'Only_the_confirmed_owner_of_that_company_may_use_the_channel'),
+            ('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/SupportRoutingApiTests.cs', 'Three_roles_use_recipient_only_and_private_conversations_remain_isolated')])
+case('TC-F053-01', 'Tính năng', 'F-053 / WF-05', 'AA cấu hình tài khoản PayOS của hiệp hội',
+     'Tài khoản AA; bộ khóa PayOS test',
+     '1. Lưu merchant 2. Đổi merchant',
+     'Dùng merchant riêng; đổi thì tạo cấu hình mới, giữ cấu hình cũ; webhook đăng ký sau khi lưu', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/MerchantConfigurationTests.cs', 'AssociationPayOs_UsesOwnMerchant_ChangesCreateInactiveConfigAndPreserveOldConfig'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/MerchantConfigurationTests.cs', 'SavedMerchants_RegisterTheWebhookAfterCommit_AndResaveRetriesAfterFailure')])
+case('TC-F053-02', 'Tính năng', 'F-053', 'Thiếu khóa, merchant sai, phiên bản cũ',
+     'Bộ khóa thiếu; phiên bản cũ',
+     '1. Lưu với từng trường hợp',
+     '400/409; không lưu', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/MerchantConfigurationTests.cs', 'NewMerchant_RequiresAllKeys_RejectsInvalidMerchantAndStaleVersion')])
+case('TC-F053-03', 'Tính năng', 'F-053', 'Chặn tenant khác và dùng nhầm khóa nền tảng',
+     'AA tenant khác; hiệp hội chưa chọn merchant',
+     '1. AA khác đọc cấu hình 2. Thanh toán hóa đơn hiệp hội chưa có merchant',
+     'Từ chối trước khi đọc khóa; không dùng khóa nền tảng', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/MerchantConfigurationTests.cs', 'ForeignTenant_DeniedBeforeReadingCredentials'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayOsLaunchTests.cs', 'TenantWithoutSelectedMerchantDoesNotUsePlatformCredentials')])
+case('TC-F054-01', 'Tính năng', 'F-054 / WF-05', 'Tra cứu hóa đơn và lịch sử thu',
+     'DN có hóa đơn đã trả và chưa trả',
+     '1. DN xem lịch sử hóa đơn 2. AA xem màn hình hóa đơn',
+     'Đủ hóa đơn chưa trả; tổng tiền tách riêng; giữ mọi lượt thanh toán', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayerInvoiceHistoryTests.cs', 'CompanyHistoryForcesVerifiedPayerAndDoesNotRequireCurrentMembership'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/FinanceWorkspaceTests.cs', 'InvoiceWorkspaceIncludesUnpaidRowsKeepsTotalsSeparateAndPreservesEveryPaymentRecord')])
+case('TC-F054-02', 'Tính năng', 'F-054', 'Kiểm tra đầu vào và quá hạn',
+     'Định danh DN sai; hóa đơn quá hạn',
+     '1. Tra cứu với định danh sai 2. Đọc hóa đơn quá hạn',
+     'Từ chối trước khi đọc kho; quá hạn không sinh trạng thái nợ', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayerInvoiceHistoryTests.cs', 'InvalidBusinessIdentityDoesNotReachStore'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/InvoiceRulesTests.cs', 'PastDueTimestamp_DoesNotCreateDebtStatusOrAllowManualSettlement')])
+case('TC-F054-03', 'Tính năng', 'F-054', 'Chặn xem hóa đơn và biên nhận của người khác',
+     'DN khác; người dùng không có quyền',
+     '1. Yêu cầu hóa đơn của DN khác 2. Đọc lượt thanh toán và biên nhận',
+     '403; không đọc dữ liệu', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayerInvoiceHistoryTests.cs', 'CompanyCannotRequestAnotherPayerOrTenantPayer'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PaymentAttemptsTests.cs', 'InvoiceReadersSeeEveryAttempt_OthersAreRefusedBeforeAnyRead'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I8_ReceiptReadAndUserBoundary')])
+case('TC-F055-01', 'Tính năng', 'F-055 / WF-05', 'Thanh toán PayOS thành công',
+     'Hóa đơn ISSUED; merchant đang hoạt động',
+     '1. Mở checkout 2. Nhận webhook có chữ ký đúng',
+     'Tạo đúng 1 checkout; hóa đơn PAID, ghi 1 giao dịch; webhook lặp lại không ghi thêm', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I5_PaymentLaunchAndQuery'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I6_VerifiedFullSettlement')])
+case('TC-F055-02', 'Tính năng', 'F-055', 'Checkout lặp lại và hết hạn',
+     'Hóa đơn đang có checkout mở',
+     '1. Yêu cầu checkout lần nữa 2. Để hóa đơn hết hạn',
+     'Dùng lại checkout cũ; checkout hết hạn cùng hóa đơn', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayOsLaunchTests.cs', 'DifferentRequestForSameInvoiceReusesOpenCheckoutAndItsIdentity'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayOsLaunchTests.cs', 'EveryCheckoutExpiresWithItsInvoiceAndReturnsToTheRequestedPage')])
+case('TC-F055-03', 'Tính năng', 'F-055', 'Chặn thanh toán không hợp lệ',
+     'DN bị đình chỉ; hóa đơn của tenant khác hoặc đã đóng',
+     '1. Mở checkout với từng trường hợp',
+     'Bị từ chối, không gọi PayOS', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayOsLaunchTests.cs', 'SuspendedCompanyCannotStartAPaymentButAnEarlierRequestIsStillReturned'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I5_PaymentLaunchAndQuery')])
 
+# ── E2E ───────────────────────────────────────────────────────────────────
+case('TC-WF01-E2E', 'E2E', 'WF-01', 'Từ đăng ký DN đến trở thành hội viên',
+     'Toàn bộ service local; tài khoản B mới, SA, AA; hiệp hội có gói',
+     '1. B đăng ký DN 2. SA duyệt 3. B gửi đơn gia nhập 4. AA duyệt 5. B mua gói, thanh toán',
+     'Company ACTIVE; Membership PENDING_FEE → ACTIVE; B nhận thông báo', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'RegistrationDecisionAtomicityAndCompanyProfilePrivacy'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'MembershipJoiningSaDossierAndTenantIsolation'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'PaidInboxAtomicityCorrelationIdempotencyAndRecovery')],
+     note='Manual (web local). Tự động từng phần: RiskWorkflowTests.RegistrationDecisionAtomicityAndCompanyProfilePrivacy, RiskWorkflowTests.MembershipJoiningSaDossierAndTenantIsolation, RiskWorkflowTests.PaidInboxAtomicityCorrelationIdempotencyAndRecovery')
+case('TC-WF02-E2E', 'E2E', 'WF-02', 'Đăng bài, ghép đối tác, kết nối, nhắn tin',
+     'Hai DN hội viên cùng hiệp hội; AI service chạy',
+     '1. DN A đăng bài BUY 2. Xem gợi ý đối tác 3. Gửi kết nối, DN B chấp nhận 4. Nhắn tin 5. Xem danh mục SP của B',
+     'Bài ACTIVE; có gợi ý; Connection CONNECTED; tin nhắn đến realtime; xem được danh mục', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/MatchingTests.cs', 'AiMatchingBoundary_AuthorizationPrivacyRevalidationAndFailClosed'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/NetworkingTests.cs', 'Introduction_AndConnection_FullFlow'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.IntegrationTests/MessagingTests.cs', 'Messaging_FullFlow_PrivateChatReplyReceiptUnreadAndRealtime')],
+     note='Manual (web/mobile local). Tự động từng phần: MatchingTests.AiMatchingBoundary_AuthorizationPrivacyRevalidationAndFailClosed, NetworkingTests.Introduction_AndConnection_FullFlow, MessagingTests.Messaging_FullFlow_PrivateChatReplyReceiptUnreadAndRealtime')
+case('TC-WF03-E2E', 'E2E', 'WF-03', 'Tổ chức sự kiện đến điểm danh',
+     'AA, DN hội viên',
+     '1. AA tạo, công bố, mở đăng ký 2. DN đăng ký (có phí thì thanh toán) 3. DN quét QR tại sự kiện',
+     'Đăng ký CONFIRMED; có 1 lượt điểm danh', 'Member 3',
+     note='Manual (web + mobile local)')
+case('TC-WF04-E2E', 'E2E', 'WF-04', 'Biểu quyết kín từ mở đến công bố',
+     'AA, ít nhất 2 DN hội viên',
+     '1. AA mở phiên (chốt cử tri) 2. DN bỏ phiếu 3. AA đóng phiên 4. Công bố kết quả',
+     'OPEN→CLOSED; công bố ghi PublishedAt; không xem được ai bỏ phiếu gì', 'Member 4',
+     note='Manual (web local)')
+case('TC-WF05-E2E', 'E2E', 'WF-05', 'Hóa đơn đến biên nhận',
+     'Merchant PayOS test; URL webhook HTTPS công khai (PayOS không gọi được localhost)',
+     '1. Tạo hóa đơn 2. Mở checkout PayOS 3. Thanh toán thử 4. Nhận webhook',
+     'Hóa đơn PAID; sinh 1 biên nhận', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I5_PaymentLaunchAndQuery'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I6_VerifiedFullSettlement'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I8_ReceiptReadAndUserBoundary')],
+     note='Manual (cần URL webhook công khai). Tự động với webhook giả lập có chữ ký: RiskWorkflows.I5_PaymentLaunchAndQuery, RiskWorkflows.I6_VerifiedFullSettlement, RiskWorkflows.I8_ReceiptReadAndUserBoundary')
 
-# Một Fact là một ca đại diện. Một số Fact kiểm tra nhiều giá trị cùng quy tắc;
-# số phép khẳng định không được cộng thêm thành số ca báo cáo.
-unit("UT-01", "iam-service", "IAM", "SecurityPolicyTests", "Password_policy_accepts_valid_input_and_exact_length_boundaries",
-     "PasswordPolicy.Validate", "Mật khẩu hợp lệ và giới hạn độ dài", "B",
-     "Mật khẩu đủ thành phần; độ dài tại, dưới và trên giới hạn của chính sách.",
-     "Chấp nhận giá trị hợp lệ; từ chối giá trị ngoài giới hạn với đúng mã lỗi.")
-unit("UT-02", "iam-service", "IAM", "SecurityPolicyTests", "Invalid_password_composition_is_rejected",
-     "PasswordPolicy.Validate", "Từ chối mật khẩu thiếu thành phần", "A",
-     "Mật khẩu ngắn, thiếu chữ hoa/chữ thường/số/ký tự đặc biệt hoặc dùng ký tự không được phép.", "Mọi giá trị không hợp lệ bị từ chối.")
-unit("UT-03", "iam-service", "IAM", "SecurityPolicyTests", "System_roles_accept_only_their_scope",
-     "ScopeRules.SystemCompatible", "Vai trò đúng phạm vi", "A",
-     "Ba vai trò hệ thống được ghép với các loại phạm vi nền tảng, hiệp hội và doanh nghiệp.", "Chỉ cặp vai trò và phạm vi hợp lệ được chấp nhận.")
-unit("UT-04", "iam-service", "IAM", "SecurityPolicyTests", "Failed_login_lockout_expires_and_success_clears_failures",
-     "LoginSecurityPolicy.Fail / IsLocked / Succeed", "Khóa đăng nhập và hết thời gian khóa", "B",
-     "Đồng hồ cố định; số lần sai đạt ngưỡng rồi tới đúng thời điểm hết khóa.", "Khóa đúng ngưỡng; hết khóa đúng hạn; đăng nhập thành công xóa bộ đếm sai.")
-unit("UT-05", "company-membership-service", "CompanyMembership", "MembershipPackageTests", "PurchaseIsIdempotentAndOnePendingInvoiceUsesOfferPrice",
-     "MembershipPackageService.PurchaseAsync", "Mua gói không tạo trùng", "N",
-     "Hội viên đủ quyền; gói hợp lệ; gọi lại cùng yêu cầu mua.", "Giữ một đơn chờ và một hóa đơn; giá lấy từ phiên bản gói.")
-unit("UT-06", "company-membership-service", "CompanyMembership", "MembershipPackageTests", "DisabledOrForeignOfferCannotBePurchased",
-     "MembershipPackageService.PurchaseAsync", "Từ chối gói ngừng bán hoặc khác hiệp hội", "A",
-     "Gói không còn bán hoặc thuộc hiệp hội khác.", "Từ chối mua; không kích hoạt hội viên bằng gói không hợp lệ.")
-unit("UT-07", "company-membership-service", "CompanyMembership", "MembershipPackageTests", "PaidTermSurvivesCatalogChangesAndDuplicateDeliveryDoesNotExtend",
-     "BillingInvoiceStatusHandler.HandleVerifiedBillingAsync / MembershipPackageService.HistoryAsync", "Bảo toàn kỳ đã trả tiền", "N",
-     "Kỳ đã thanh toán; danh mục gói đổi; thông báo thanh toán được gửi lại.", "Kỳ đã mua giữ nguyên; sự kiện lặp không gia hạn thêm lần nữa.")
-unit("UT-08", "billing-payment-service", "BillingPayment", "PayOsProtocolTests", "ClientCreatesALinkVerifiesSignedDataAndReadsTheAuthoritativeState",
-     "PayOsClient.CreateAsync / QueryAsync", "Chỉ tin phản hồi thanh toán đã xác minh", "A",
-     "HTTP handler giả lập trả dữ liệu đã ký, sau đó sửa chữ ký.", "Đọc đúng link và trạng thái đã ký; phản hồi bị sửa bị từ chối.")
-unit("UT-09", "billing-payment-service", "BillingPayment", "PayOsProtocolTests", "CredentialsOfAnotherMerchantAreRefused",
-     "PayOsClient.CreateAsync", "Không dùng thông tin merchant khác", "A",
-     "Credential trả về thuộc merchant khác với đích thanh toán.", "Từ chối tạo thanh toán bằng thông tin không đúng merchant.")
-unit("UT-10", "billing-payment-service", "BillingPayment", "EventFeeInvoiceTests", "InvoicesTheRegistrationAtTheEventPriceOnceAndReturnsTheSnapshotOnRetry",
-     "EventFeeInvoiceService.CreateAsync", "Hóa đơn sự kiện dùng giá chuẩn và chống trùng", "N",
-     "Đăng ký sự kiện có phí; gửi lại yêu cầu lập hóa đơn.", "Chỉ lập một hóa đơn và trả lại snapshot giá của lần đầu.")
-unit("UT-11", "b2b-networking-service", "B2BNetworking", "BusinessPostExpiryTests", "EndBoundaryClosesDisplayBeforeWorkerAndCannotBeExtendedAfterwards",
-     "BusinessNeedPolicy.EffectiveStatus", "Bài hết hạn đúng thời điểm", "B",
-     "Đồng hồ chạm đúng hạn bài trước khi worker chạy.", "Bài không còn hiển thị đang mở và không kéo dài lại bài đã kết thúc.")
-unit("UT-12", "b2b-networking-service", "B2BNetworking", "TradeDetailsTests", "RejectsContradictoryPricesMissingUnitsAndInvalidPrecision",
-     "BusinessNeedTradeDetails.Normalize", "Giá, số lượng và đơn vị hợp lệ", "A",
-     "Giá/số lượng không hợp lệ, thiếu đơn vị, sai độ chính xác hoặc khoảng thời gian đảo ngược.", "Từ chối dữ liệu sai; vẫn cho phép thông tin giao dịch tùy chọn.")
-unit("UT-13", "community-event-service", "CommunityEvent", "SurveyHardeningTests", "Invalid_answers_do_not_consume_participation",
-     "SubmitSurveyResponseCommandHandler.Handle", "Trả lời sai không mất lượt khảo sát", "A",
-     "Câu trả lời khảo sát vi phạm quy tắc của câu hỏi.", "Từ chối câu trả lời sai mà không ghi nhận đã tham gia.")
-unit("UT-14", "community-event-service", "CommunityEvent", "VotingAndEventLifecycleTests", "QuorumRoundsUp_AndMajorityCannotOverrideMissingTurnout",
-     "VotingResultCalculator.Calculate", "Tính ngưỡng biểu quyết", "B",
-     "Ba doanh nghiệp đủ điều kiện, yêu cầu tối thiểu 50%; thử một rồi hai phiếu.", "Cần hai phiếu; đủ đa số nhưng thiếu lượt tham gia vẫn không công nhận.")
-unit("UT-15", "community-event-service", "CommunityEvent", "VotingAndEventLifecycleTests", "RegistrationDeadlineIsExclusive_AndClosingDoesNotCompleteEvent",
-     "EventRegistration.Create / Event.Transition", "Đăng ký tại hạn đóng sự kiện", "B",
-     "Đăng ký tại đúng thời điểm đóng; đóng đăng ký khi sự kiện chưa hoàn tất.", "Không nhận đăng ký tại hạn đóng; đóng đăng ký không đồng nghĩa hoàn tất sự kiện.")
-unit("UT-16", "notification-service", "Notification", "InAppNotificationServiceTests", "CreatedNotificationsArePublishedOnce_ReplaysAreNot",
-     "InAppNotificationService.CreateAsync", "Thông báo không gửi trùng", "N",
-     "Cùng sự kiện thông báo được xử lý lại.", "Chỉ thông báo mới được phát; bản gửi lặp không phát thêm.")
-unit("UT-17", "notification-service", "Notification", "InAppNotificationServiceTests", "APublishFailureNeverLosesTheStoredNotification",
-     "InAppNotificationService.CreateAsync", "Lỗi phát không làm mất thông báo", "A",
-     "Thông báo đã lưu nhưng bên phát realtime ném lỗi.", "Thông báo đã lưu vẫn còn; không mất dữ liệu do lỗi phát.")
-unit("UT-18", "insights-audit-service", "InsightsAudit", "PolicyEngagementAnalyzerTests", "UnknownWithoutNumericScoreIsPreserved",
-     "PolicyEngagementAnalyzer.AnalyzeAsync", "Không suy diễn điểm khi thiếu dữ liệu", "A",
-     "AI trả trạng thái chưa xác định và không có điểm số.", "Giữ trạng thái chưa xác định; không tự tạo điểm số.")
-for code, source, selector, target, title, kind, condition, expected in [
-    ("UT-19", "test_assistant_grounding.py", "test_conflicting_fees_are_not_resolved_by_rank", "assistant_grounding.factual_answer", "Không tự chọn mức phí khi tài liệu mâu thuẫn", "A", "Hai đoạn tài liệu có mức phí mâu thuẫn.", "Không chọn một mức phí chỉ vì đoạn đó có hạng tìm kiếm cao hơn."),
-    ("UT-20", "test_assistant_followup_subject.py", "test_omitted_subject_can_use_name_introduced_in_grounded_answer", "assistant_turn.planning_command / PlanValidator.validate", "Hiểu câu hỏi nối tiếp có căn cứ", "N", "Lượt trước có tên chương trình trong cả câu trả lời và nguồn; câu mới chỉ hỏi chi tiết.", "Giữ đúng chủ thể đã có bằng chứng; không mất ngữ cảnh."),
-]:
-    case(code, "AI", "pytest", "services/ai-service/tests/" + source, selector, target, title, kind,
-         condition, "Đưa câu hỏi và bằng chứng fixture vào hàm xử lý; không gọi model thật.", expected)
+# ── Chuyển trạng thái ─────────────────────────────────────────────────────
+case('TC-ST-01', 'Chuyển trạng thái', 'F-020', 'Company PENDING_VERIFICATION → ACTIVE',
+     'Hồ sơ đã nộp',
+     '1. SA duyệt hồ sơ 2. Hai SA duyệt cùng lúc',
+     'Company ACTIVE; chỉ 1 lần duyệt được ghi; lỗi giữa chừng thì hoàn tác toàn bộ', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'RegistrationDecisionAtomicityAndCompanyProfilePrivacy')])
+case('TC-ST-02', 'Chuyển trạng thái', 'F-020', 'Hồ sơ bị từ chối, Company không được kích hoạt',
+     'Hồ sơ REJECTED / NEED_MORE_INFO',
+     '1. Nộp lại không sửa 2. Chuyển thẳng sang APPROVED',
+     'REGISTRATION_SUPPLEMENT_REQUIRED; INVALID_REGISTRATION_TRANSITION; Company vẫn PENDING_VERIFICATION', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/RegistrationResubmissionTests.cs', 'ReturnedApplication_RequiresActualCorrection_ThenResubmitsSameCompany'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/RegistrationResubmissionTests.cs', 'RequestSupplement_PersistsVisibleReasonReviewerAndTime_WithoutActivatingCompany')])
+case('TC-ST-03', 'Chuyển trạng thái', 'F-029, F-055', 'Membership PENDING_FEE → ACTIVE khi hóa đơn PAID',
+     'Membership PENDING_FEE có hóa đơn',
+     '1. Gửi sự kiện PAID 2. Gửi lặp lại; gửi sai tương quan',
+     'ACTIVE đúng 1 lần; sự kiện sai/không PAID không kích hoạt', 'Member 5',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'PaidInboxAtomicityCorrelationIdempotencyAndRecovery'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipPackageTests.cs', 'ReconciliationActivatesPaidPurchaseWithoutBrokerAndLateDeliveryDoesNotExtendItAgain')])
+case('TC-ST-04', 'Chuyển trạng thái', 'F-029', 'Membership EXPIRED → gia hạn',
+     'Membership EXPIRED',
+     '1. AA khôi phục trực tiếp 2. B mua gói gia hạn',
+     'Không khôi phục được nếu chưa trả tiền; chỉ mở để mua lại', 'Member 1',
+     tests=[('services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/MembershipLifecycleTests.cs', 'ExpiredPaidTermCanOnlyBeUnfrozenForRepurchase'),
+            ('services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/RiskWorkflowTests.cs', 'DirectMembershipLifecycleAndFinancialBoundary')])
+case('TC-ST-05', 'Chuyển trạng thái', 'F-035', 'BusinessNeed DRAFT → ACTIVE',
+     'Bài nháp',
+     '1. Công bố 2. Công bố với phiên bản cũ',
+     'ACTIVE, ghi mốc công bố đầu; phiên bản cũ bị 409', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessNeedTests.cs', 'LifecyclePreservesFirstPublicationAndChecksVersion')])
+case('TC-ST-06', 'Chuyển trạng thái', 'F-035', 'BusinessNeed ACTIVE → PAUSED/CLOSED; không gia hạn sau khi hết hạn',
+     'Bài ACTIVE',
+     '1. Tạm ẩn, đóng 2. Để quá hạn hiển thị rồi gia hạn',
+     'Đóng giữ phạm vi và lịch sử; quá hạn thì ẩn ngay, không gia hạn được', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BusinessPostExpiryTests.cs', 'EndBoundaryClosesDisplayBeforeWorkerAndCannotBeExtendedAfterwards'),
+            ('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/AssociationNetworkingLifecycleTests.cs', 'ClosingPostRetainsScopesAndHistoricalFirstPublication')])
+case('TC-ST-07', 'Chuyển trạng thái', 'F-040', 'Connection PENDING → CONNECTED',
+     'Lời mời PENDING',
+     '1. Người nhận chấp nhận 2. Người gửi tự chấp nhận',
+     'CONNECTED; người gửi không tự chấp nhận được', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/NetworkingTests.cs', 'Connection_Pair_Lifecycle_And_ContextPolicies_AreEnforced')])
+case('TC-ST-08', 'Chuyển trạng thái', 'F-040, F-041', 'Connection BLOCKED không gửi được tin',
+     'Kết nối ở PENDING/CLOSED/BLOCKED/DECLINED',
+     '1. Gửi tin nhắn',
+     'Bị chặn (409); chỉ CONNECTED gửi được', 'Member 2',
+     tests=[('services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/MessagingTests.cs', 'Messaging_Privacy_And_ReceiptPolicies_AreEnforced')])
+case('TC-ST-09', 'Chuyển trạng thái', 'F-018', 'SupportRequest OPEN → IN_PROGRESS',
+     'Yêu cầu OPEN',
+     '1. Người gửi trả lời 2. Người nhận trả lời lần đầu',
+     'Người gửi trả lời: vẫn OPEN; người nhận trả lời: IN_PROGRESS', 'Member 4',
+     tests=[('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/SupportWorkflowDomainTests.cs', 'First_receiver_reply_starts_work_but_requester_reply_does_not')])
+case('TC-ST-10', 'Chuyển trạng thái', 'F-018', 'SupportRequest OPEN → RESOLVED bị chặn',
+     'Yêu cầu OPEN',
+     '1. Giải quyết khi chưa xử lý / không có kết quả',
+     'Bị từ chối; vẫn OPEN', 'Member 4',
+     tests=[('services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/SupportWorkflowDomainTests.cs', 'Resolution_requires_work_and_a_result')])
+case('TC-ST-11', 'Chuyển trạng thái', 'F-055', 'Invoice ISSUED → PAID qua webhook',
+     'Hóa đơn ISSUED có checkout',
+     '1. Webhook có chữ ký đúng 2. Webhook lặp lại, đồng thời',
+     'PAID; đúng 1 giao dịch và 1 lần phân bổ', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I6_VerifiedFullSettlement'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I7_PaymentRacesReplayRollback')])
+case('TC-ST-12', 'Chuyển trạng thái', 'F-048', 'VotingSession DRAFT → OPEN chốt cử tri; công bố khi CLOSED',
+     'Phiên DRAFT',
+     '1. Mở phiên 2. Đổi dữ liệu hội viên 3. Đóng và công bố',
+     'Danh sách cử tri chốt lúc mở; công bố chỉ khi CLOSED, ghi PublishedAt', 'Member 4',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/VotingFlowTests.cs', 'SnapshotSurvivesUpstreamChangesAndMappingFailsClosedWithoutReevaluation')],
+     note='Tự động phần chốt cử tri: VotingFlowTests.SnapshotSurvivesUpstreamChangesAndMappingFailsClosedWithoutReevaluation. Phần công bố: Manual (chưa có test tự động)')
 
+# ── Phi chức năng ─────────────────────────────────────────────────────────
+case('TC-NFR-01', 'Phi chức năng', 'NFR', 'p95 API B2B ≤ 500 ms',
+     'Gateway local; 27 DN, 20 bài BUY/SELL; k6 2.3.0 (Docker)',
+     '1. Chạy `tests/load/business.js` 1 VU và 5 VU, mỗi lượt 2 phút',
+     'p95 ≤ 500 ms', 'Member 3',
+     note='Đã đo 22/10 (tests/load/RESULTS-2026-10-22.json): B2B p95 374,5 ms (1 VU) và 367,68 ms (5 VU). Chưa đo thanh toán, AI, HTTPS')
+case('TC-NFR-02', 'Phi chức năng', 'NFR', 'Cô lập dữ liệu giữa các hiệp hội',
+     'Hai hiệp hội chế độ Isolated (schema riêng)',
+     '1. Đọc dữ liệu hiệp hội A bằng ngữ cảnh hiệp hội B 2. Truy vấn thiếu bộ lọc tenant',
+     'Không trả dòng của hiệp hội khác; row security vẫn chặn', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/TenantSchemaPostgresTests.cs', 'Isolated_storage_never_returns_another_associations_rows'),
+            ('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/TenantSchemaPostgresTests.cs', 'Row_security_confines_association_requests_even_without_a_tenant_filter')])
+case('TC-NFR-03', 'Phi chức năng', 'NFR / F-048', 'Phiếu bầu không lưu định danh cử tri',
+     'Phiên OPEN, đã có phiếu',
+     '1. Kiểm tra cấu trúc bảng Ballot và dữ liệu đã ghi',
+     'Ballot chỉ có phiên, lựa chọn, thời điểm; không có AccountId/MembershipId; lượt tham gia tách bảng riêng', 'Member 3',
+     tests=[('services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/VotingFlowTests.cs', 'BallotSchemaAndResponsesPreservePrivacyAndParticipationUniqueConstraints')])
+case('TC-NFR-04', 'Phi chức năng', 'NFR / F-055', 'Chặn webhook PayOS giả mạo',
+     'Hóa đơn ISSUED',
+     '1. Gửi webhook sai chữ ký, sai định dạng, đơn lạ, lệch số tiền',
+     'Không thay đổi tiền hay trạng thái hóa đơn', 'Member 5',
+     tests=[('services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/RiskWorkflows.cs', 'I6_VerifiedFullSettlement'),
+            ('services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/PayOsProtocolTests.cs', 'WebhookDataIsSortedByKeyAndNullsAreEmpty')])
 
-# Tích hợp BE: tái sử dụng test có sẵn, không cần Vitest hoặc Flutter.
-for code, service, area, filename, selector, title, condition, procedure, expected, level in [
-    ("IT-01", "iam-service", "IAM", "Administration/AccountStateContractTests.cs", "State_changes_are_never_anonymous",
-     "API quản trị từ chối người chưa đăng nhập", "MVC TestServer và mediator ghi nhận; không có danh tính đăng nhập.",
-     "Gửi các lệnh thay đổi trạng thái tài khoản qua HTTP.", "Trả 401; không chuyển lệnh trái quyền tới mediator.", "HTTP contract integration (controlled mediator)"),
-    ("IT-02", "company-membership-service", "CompanyMembership", "CommunityLookupTests.cs", "PrivateLookup_ValidatesTenantStatusUnknownTargets_AndFrozenMembershipIdentity",
-     "Tra cứu gói và tư cách hội viên đúng hiệp hội", "PostgreSQL trong container do fixture sở hữu; chữ ký service và IAM được kiểm soát.",
-     "Kiểm tra gói đang bán, ngừng bán, khác hiệp hội và không tồn tại; thay đổi trạng thái hội viên rồi đọc lại.",
-     "Nhận đúng đối tượng của hiệp hội; gói ngừng bán vẫn hợp lệ cho hội viên cũ; snapshot cũ giữ nguyên.", "API integration (isolated PostgreSQL)"),
-    ("IT-03", "billing-payment-service", "BillingPayment", "AssociationReconciliationTests.cs", "Aa_reconciles_only_own_payos_invoices_and_resynchronization_never_calls_provider_for_another_owner",
-     "AA chỉ đối soát hóa đơn thuộc hiệp hội mình", "PostgreSQL trong container fixture; bộ đồng bộ PayOS được kiểm soát, không gọi nhà cung cấp thật.",
-     "AA xem và đồng bộ lại giao dịch của mình; thử hóa đơn hiệp hội khác và hóa đơn nền tảng.",
-     "Đúng phạm vi và quyền; không gọi đồng bộ nhà cung cấp cho hóa đơn của bên khác.", "API integration (isolated PostgreSQL, controlled PayOS)"),
-    ("IT-04", "community-event-service", "CommunityEvent", "ContentApiTests.cs", "AuthorAndTenantCannotBeSpoofedAndIdsDoNotLeakAcrossRoutes",
-     "API bài viết không tin tác giả và hiệp hội từ client", "HTTP host test với dữ liệu SQLite bộ nhớ và danh tính được kiểm soát.",
-     "Tạo bài với trường giả mạo; dùng danh tính hiệp hội khác đọc lại theo các route.",
-     "BE gán tác giả, hiệp hội và trạng thái chuẩn; không lộ bài qua route khác hiệp hội.", "API integration (SQLite, controlled identity)"),
-    ("IT-05", "b2b-networking-service", "B2BNetworking", "TradeCatalogTests.cs", "ServerGeneratesDistinctCodesAndRejectsClientAssignedCodes",
-     "API tự sinh mã đơn vị", "WebApplicationFactory B2B; SQLite bộ nhớ; IAM được kiểm soát.",
-     "SA tạo hai đơn vị; gửi thêm yêu cầu tự gán mã.", "Mã do server sinh và khác nhau; từ chối mã tự gán.", "API integration (SQLite, controlled IAM)"),
-    ("IT-06", "b2b-networking-service", "B2BNetworking", "ConnectionBlockPrivacyTests.cs", "OnlyUnblockerCanInviteImmediatelyAndChatWaitsForNewAcceptance",
-     "API bỏ chặn và kết nối lại đúng quyền", "Hai doanh nghiệp trong fixture API; có lịch sử chặn.",
-     "Bên chặn bỏ chặn; hai bên thử mời lại; thử chat trước và sau chấp nhận.",
-     "Chỉ bên bỏ chặn được mời ngay; chỉ chat sau khi kết nối mới được chấp nhận.", "API integration (SQLite, controlled IAM)"),
-    ("IT-07", "platform-tenant-service", "PlatformTenant", "AuthenticationTests.cs", "ProtectedSystemEndpoint_RejectsUnauthenticatedRequest",
-     "API nền tảng yêu cầu xác thực", "WebApplicationFactory với cấu hình test; request không có phiên hợp lệ.",
-     "Gọi GET /api/system/info.", "Trả HTTP 401.", "API integration (test host)"),
-    ("IT-08", "notification-service", "Notification", "TemplateApiContractTests.cs", "Real_controller_accepts_content_without_locale_and_still_rejects_missing_subject",
-     "API mẫu thông báo kiểm tra nội dung bắt buộc", "MVC TestServer và mediator được kiểm soát; không gửi email thật và không đọc DB.",
-     "Tạo phiên bản với tiêu đề/nội dung hợp lệ; gửi lại thiếu tiêu đề.",
-     "Trả 201 cho dữ liệu hợp lệ, 400 khi thiếu tiêu đề; lệnh sai không được chuyển tiếp.", "HTTP contract integration (controlled mediator)"),
-]:
-    case(code, area, "dotnet", f"services/{service}/tests/BizConnect.{area}.IntegrationTests/{filename}",
-         selector, f"{area} HTTP API", title, "N", condition, procedure, expected, level=level)
-
-
-# Chỉ chạy người dùng xác nhận/môi trường thật: không tự đánh Passed từ test giả lập.
-for code, module, title, condition, procedure, expected in [
-    ("ST-01", "Backend end-to-end", "Luồng API đăng ký đến mua gói", "Tài khoản SA/AA có MFA, bộ gọi API và dữ liệu test; PayOS dev/sandbox được xác nhận.", "Đăng nhập SA/AA qua MFA; gọi API nộp hồ sơ, SA duyệt, xin gia nhập, AA duyệt, mua gói và xác nhận thanh toán; đọc lại trạng thái qua API.", "Chỉ có phiên quản trị sau khi đủ MFA; quyền và trạng thái BE chỉ đổi sau bằng chứng thanh toán hợp lệ; đọc lại cho cùng kết quả."),
-    ("ST-02", "Tenant isolation", "Cô lập API và schema hai hiệp hội", "Hai hiệp hội test riêng, role DB không đặc quyền; fixture được phép.", "Thử truy cập chéo tenant qua route/query/body/Host; đối chiếu dữ liệu schema và RLS.", "Từ chối truy cập trái phép; không lộ hoặc sửa dữ liệu hiệp hội khác."),
-    ("ST-03", "AI", "Đối chiếu câu trả lời từ model thật", "Tài liệu test có đáp án chuẩn; có câu hỏi thiếu thông tin và câu nối tiếp.", "Gọi API trợ lý AI đang chạy; lưu câu hỏi, đáp án nguồn, câu trả lời và thời gian; chấm từng câu.", "Đúng nguồn và điều kiện; thiếu thông tin phải nói rõ; không suy diễn dữ liệu cá nhân."),
-    ("ST-04", "Performance", "Đo tải nghiệp vụ và AI riêng", "Gateway và fixture test đã xác nhận; k6; ghi rõ VU, dữ liệu và máy chạy.", "Chạy tests/load/business.js với cấu hình được duyệt; tách chỉ số AI và nghiệp vụ.", "Báo số mẫu, lỗi, trung bình và P95; đối chiếu yêu cầu thời gian API trung bình dưới 500 ms; không kết luận từ dữ liệu thiếu."),
-    ("ST-05", "Backup", "Khôi phục riêng schema hiệp hội", "Archive đã kiểm tra; DB tạm trống được người dùng cho phép.", "Dump schema hiệp hội và restore vào DB tạm theo runbook; đối chiếu số dòng.", "Khôi phục đủ dữ liệu và ràng buộc; không ghi đè DB ứng dụng."),
-    ("ST-06", "Messaging infrastructure", "Broker ngừng và hoạt động lại", "Broker/DB test riêng; sự kiện thông báo có tenant và mã chống trùng.", "Ngừng broker test, phát sự kiện, bật lại rồi gửi lặp sự kiện.", "Outbox giữ để gửi lại; chỉ một thông báo đúng hiệp hội; không mất sự kiện."),
-    ("ST-07", "Redis", "Cache dùng chung và hết hiệu lực đúng phạm vi", "Redis test riêng; hai tenant; bật cache theo cấu hình test.", "Đọc lặp cùng dữ liệu; thay đổi nguồn; đọc lại và thử từ hiệp hội khác.", "Có cache hit khi hợp lệ; dữ liệu đổi làm mất hiệu lực; không dùng chéo tenant."),
-    ("ST-08", "Deployment", "Chuyển phiên bản và quay lui", "Traefik local, hai gateway khỏe; tải test đang chạy.", "Chuyển dần sang gateway mới rồi quay lui; lưu kết quả HTTP và số request mỗi bản.", "Chỉ chuyển khi health đạt; rollback hoạt động; báo tỷ lệ lỗi thực tế."),
-]:
-    case(code, module, "manual", "", "", "Backend và hạ tầng thật", title, "N", condition, procedure, expected, level="System / non-functional")
-
-assert len(CASES) == 36
+assert len(CASES) == 66

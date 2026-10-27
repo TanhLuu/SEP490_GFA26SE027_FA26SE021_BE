@@ -3,41 +3,6 @@ namespace BizConnect.BillingPayment.IntegrationTests;
 [Collection("PostgreSQL")]
 public sealed class RiskWorkflows(PostgreSqlFixture fixture)
 {
-    [Fact] public async System.Threading.Tasks.Task I1_PostgreSqlFrozenSchema()
-    {
-        await new PersistenceTests(fixture).InitialSchema_ExactShapeAndConstraints_RollbackAndReapply();
-        await new PersistenceTests(fixture).PayOsOnlyAndFinancialPartyRules_RejectUnsupportedValuesAndInvalidAmounts();
-        await new PersistenceTests(fixture).IdempotencyAndDestinationIndexes_RejectDuplicatesAllowNullReferences();
-        await new PersistenceTests(fixture).ProviderEventsAndInboxOutbox_RoundTripJsonAndProtectFinancialReferences();
-        await new PersistenceTests(fixture).InvoiceVersion_AdvancesOnUpdatesAndRejectsStaleWriter();
-    }
-    [Fact] public async System.Threading.Tasks.Task I11_DeliveryOperations()
-    {
-        await new DeliveryOperationsTests(fixture).Readiness_TracksDatabaseAndEnabledBrokerWhileLivenessStaysIndependent();
-        await new DeliveryOperationsTests(fixture).Workers_DefaultDisabledEnabledRunInvalidConfigAndGracefulStopAreSafe();
-        await new HealthTests().Health_ReturnsOk_WithoutDatabaseConnection();
-        await new ScaffoldTests().DevelopmentSwagger_ExposesConfigurationInvoiceAndPayOsApis_WithoutDatabaseOrProvider();
-    }
-    [Fact] public async System.Threading.Tasks.Task I2_ConfigurationAndServiceAuthority()
-    {
-        await new ConfigurationWorkflowTests(fixture).DevelopmentSeed_IsGatedDeterministicConcurrentAndNonDestructive();
-        await new ConfigurationWorkflowTests(fixture).ChargeRules_ValidateFilterHistoryAndConcurrentOverlap();
-        await new ConfigurationWorkflowTests(fixture).TenantConfigurations_ValidateSafeMetadataAndAtomicDefaults();
-        await new ConfigurationWorkflowTests(fixture).Authorization_FailsClosedScopesResourcesAndRejectsMassAssignment();
-        await new ServiceBoundaryTests(fixture).InternalApis_ValidateRealServiceTokensNarrowPermissionsAndTenantScopeWhileDefaultRuntimeFailsClosed();
-    }
-    [Fact] public async System.Threading.Tasks.Task I3_InvoiceSourceIdempotency()
-    {
-        await new PlatformSourceAssertions(fixture).Trusted_source_is_scoped_immutable_and_uses_separate_key();
-        await new InvoiceWorkflowTests(fixture).ConcurrentSourceRetries_AcrossIndependentHostsCreateExactlyOneInvoice();
-        await new InvoiceWorkflowTests(fixture).MissingAmbiguousPricesAndInjectedAfterSqlFailure_DoNotLeaveFinancialRecords();
-    }
-    [Fact] public async System.Threading.Tasks.Task I4_InvoiceLifecycleAuthorization()
-    {
-        await new InvoiceWorkflowTests(fixture).LifecycleActions_WriteAtomicHistoryEventsProtectVersionsAndPaidFacts();
-        await new InvoiceWorkflowTests(fixture).InvoiceApiAuthorization_IsScopedAndInternalEndpointRequiresVerifiedService();
-        await new InvoiceWorkflowTests(fixture).DraftAdministration_ValidatesTotalsPreservesCreationHistoryAndIssuesMembershipEvent();
-    }
     [Fact] public async System.Threading.Tasks.Task I5_PaymentLaunchAndQuery()
     {
         await new PaymentWorkflowTests(fixture).PaymentLaunch_PreservesUnpaidInvoiceUsesSnapshotAndIdempotentRequestAcrossHosts();

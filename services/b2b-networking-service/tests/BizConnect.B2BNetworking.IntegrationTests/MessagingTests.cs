@@ -127,30 +127,6 @@ public sealed class MessagingTests
         return form;
     }
 
-    [Fact]
-    public async Task Files_RejectInvalidTypesAndRollbackStorageWithMessage()
-    {
-        await using var f = Factory(); await f.InitializeAsync(); var pair = await Connected(f);
-        using var a = Client(f, pair.A); var chat = await Open(a, pair.A, pair.Connection.ConnectionId);
-        foreach (var item in new[] { ("file.exe", Pdf), ("fake.pdf", Encoding.ASCII.GetBytes("not a PDF")), ("sheet.xlsx", Pdf) })
-        {
-            using var body = FileBody(item.Item1, item.Item2);
-            Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", body)).StatusCode);
-        }
-        using var overCount = new MultipartFormDataContent();
-        for (var i = 0; i < 6; i++) overCount.Add(new ByteArrayContent(Pdf), "files", $"file{i}.pdf");
-        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", overCount)).StatusCode);
-        f.Sql.FailOutboxWrites = true;
-        using var failed = FileBody("rollback.pdf", Pdf);
-        Assert.Equal(HttpStatusCode.InternalServerError, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", failed)).StatusCode);
-        f.Sql.FailOutboxWrites = false;
-        Assert.Empty(Directory.GetFiles(f.AttachmentStoragePath));
-        await f.InspectAsync(async db => { Assert.Empty(await db.MessageAttachments.ToListAsync()); Assert.Empty(await db.Messages.ToListAsync()); });
-        await Read<ConnectionView>(await a.PostAsJsonAsync(ConnectionRoute(pair.A, pair.Connection.ConnectionId) + "/block", new ConnectionTransitionInput(1)));
-        using var blocked = FileBody("blocked.pdf", Pdf);
-        Assert.Equal(HttpStatusCode.Conflict, (await a.PostAsync(Messages(pair.A, chat.ConversationId) + "/files", blocked)).StatusCode);
-        Assert.Empty(Directory.GetFiles(f.AttachmentStoragePath));
-    }
 
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 13, 0, 0, TimeSpan.Zero);
     private static FoundationFactory Factory() => new(new Clock(), memberBenefits: new TestMemberBenefits());

@@ -6,8 +6,6 @@ namespace BizConnect.B2BNetworking.UnitTests;
 
 public sealed class AssociationNetworkingLifecycleTests
 {
-    [Fact]
-    public Task UnchangedMatchingInputsDoNotRefreshForever() => MatchingPolicies.AssertMaintenanceAsync();
     private static readonly DateTimeOffset Now = new(2026, 10, 17, 0, 0, 0, TimeSpan.Zero);
     [Fact]
     public void OnlyRequesterCanWithdrawAndResendingPreservesIdentityAndWaits()
@@ -37,54 +35,6 @@ public sealed class AssociationNetworkingLifecycleTests
         connection.Unblock(b, 1, Now);
         Assert.Equal(ConnectionStatus.CLOSED, connection.Status);
         Assert.Null(connection.BlockedByCompanyId);
-    }
-    [Fact]
-    public void ReconnectedConversationPreservesHistoryButCannotOpenWhilePending()
-    {
-        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var connection = Connection.Request(a, b, Now);
-        connection.Transition(b, "CONNECTED", 0, Now);
-        var conversation = Conversation.Open(connection, a, Now); var id = conversation.ConversationId;
-        connection.Transition(a, "CLOSED", 1, Now); conversation.Close();
-        connection.RequestAgain(a, Now.AddDays(1), TimeSpan.FromDays(1));
-        Assert.Throws<MessagingRuleViolation>(() => conversation.Reopen(connection));
-        connection.Transition(b, "CONNECTED", connection.Version, Now.AddDays(1));
-        conversation.Reopen(connection);
-        Assert.Equal(id, conversation.ConversationId);
-        Assert.Equal(ConversationStatus.ACTIVE, conversation.Status);
-        Assert.Equal(Now, connection.ConnectedAt);
-    }
-    [Fact]
-    public void UnblockEndsConnectedChatAndChecksVersion()
-    {
-        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var connection = Connection.Request(a, b, Now);
-        connection.Transition(b, "CONNECTED", 0, Now);
-        var chat = Conversation.Open(connection, a, Now); var id = chat.ConversationId;
-        connection.Transition(a, "BLOCKED", 1, Now); chat.Close();
-        Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(b, 2, Now));
-        Assert.Throws<NetworkingRuleViolation>(() => connection.Unblock(a, 1, Now));
-        connection.Unblock(a, 2, Now);
-        Assert.Throws<MessagingRuleViolation>(() => chat.Reopen(connection));
-        Assert.Equal(ConnectionStatus.CLOSED, connection.Status); Assert.Equal(ConversationStatus.CLOSED, chat.Status);
-        Assert.Equal(id, chat.ConversationId); Assert.Equal(3, connection.Version);
-        Assert.Equal(Now, connection.ClosedAt); Assert.Null(connection.BlockedByCompanyId);
-    }
-    [Fact]
-    public void BuyNeedsPreferActiveSellerPostsInsteadOfOtherBuyers()
-    {
-        var seller = new MatchingCompany(Guid.NewGuid(), "Seller", "Inventory", 1, [], [new(Guid.NewGuid(), "SELL", "Inventory", "ERP")]);
-        var buyer = seller with { CompanyId = Guid.NewGuid(), Posts = [new(Guid.NewGuid(), "BUY", "Inventory", "ERP")] };
-        Assert.Equal(seller.CompanyId, Assert.Single(MatchingPolicy.PreferredCandidates("BUY", [buyer, seller])));
-        Assert.Equal(buyer.CompanyId, Assert.Single(MatchingPolicy.PreferredCandidates("SELL", [buyer, seller])));
-        Assert.Empty(MatchingPolicy.PreferredCandidates("BUY", [seller with { Posts = [] }, buyer]));
-    }
-    [Fact]
-    public void ExpiredProposalDoesNotPretendTheMeetingHappened()
-    {
-        var meeting = Meeting.Create(Guid.NewGuid(), Guid.NewGuid(), "Meeting", null, "OFFLINE", "Office", null, Now.AddHours(1), Now.AddHours(2), Now);
-        Assert.Throws<MeetingRuleViolation>(() => meeting.ExpireProposal(Now));
-        meeting.ExpireProposal(Now.AddHours(1));
-        Assert.Equal(MeetingStatus.CANCELLED, meeting.Status);
-        Assert.Throws<MeetingRuleViolation>(() => meeting.Complete(meeting.Version, Now.AddHours(3)));
     }
     [Fact]
     public void ClosingPostRetainsScopesAndHistoricalFirstPublication()

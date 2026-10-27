@@ -286,7 +286,7 @@ services/ai-service/.venv/Scripts/python.exe -m pip install -e './services/ai-se
 services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generate_grpc.py
 ```
 
-- `[dev]`: pytest. `[ml]`: scikit-learn, chỉ cần khi huấn luyện lại model engagement.
+- `[ml]`: scikit-learn, chỉ cần khi huấn luyện lại model engagement.
 - Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
 
 **Giới hạn số trang tài liệu hiệp hội (bắt buộc).** Company và AI cùng kiểm tra số trang của tài liệu AA tải lên. Đoạn dưới lấy đúng giá trị `AssociationKnowledge:MaxPages` của Company ghi sang AI, để hai bên không lệch nhau. Chạy lại mỗi khi đổi giá trị này trong Company:

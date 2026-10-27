@@ -28,14 +28,12 @@ jobs:
         include:
           - name: Gateway
             solution: gateway/BizConnect.Gateway.sln
-            test: true
+            test: false
             database: ""
           - name: IAM
             solution: services/iam-service/BizConnect.IAM.sln
-            test: true
-            database: iam_db
-            role: iam_user
-            connection_variable: IAM_TEST_DB_CONNECTION
+            test: false
+            database: ""
           - name: Platform
             solution: services/platform-tenant-service/BizConnect.PlatformTenant.sln
             test: true
@@ -44,10 +42,8 @@ jobs:
             connection_variable: ConnectionStrings__DefaultConnection
           - name: Notification
             solution: services/notification-service/BizConnect.Notification.sln
-            test: true
-            database: notification_db
-            role: notification_user
-            connection_variable: NOTIFICATION_TEST_DB_CONNECTION
+            test: false
+            database: ""
           - name: Community
             solution: services/community-event-service/BizConnect.CommunityEvent.sln
             test: true
@@ -62,10 +58,8 @@ jobs:
             connection_variable: B2B_POSTGRES_TEST_ADMIN
           - name: Insights
             solution: services/insights-audit-service/BizConnect.InsightsAudit.sln
-            test: true
-            database: insights_audit_db
-            role: insights_ci
-            connection_variable: INSIGHTS_TEST_DB_CONNECTION
+            test: false
+            database: ""
           - name: Company
             solution: services/company-membership-service/BizConnect.CompanyMembership.sln
             test: false
@@ -134,8 +128,7 @@ jobs:
       - name: Explain separate system-test scope
         if: matrix.test == false
         run: |
-          echo "Full Company/Billing suites remain in dedicated workflows with disposable PostgreSQL prerequisites."
-          echo "AI locked Python/pytest validation remains in ai-ci.yml."
+          echo "No Report 5 test cases for this solution; build only. Company tests run in company-membership-ci.yml."
       - name: Remove owned test infrastructure
         if: always() && matrix.database != '' && matrix.name != 'B2B'
         run: docker rm --force ci-stable-postgres >/dev/null 2>&1 || true

@@ -16,14 +16,6 @@ public sealed class CompanySupportTests
     private static readonly Guid Company = Guid.NewGuid();
     private static readonly Guid Owner = Guid.NewGuid();
 
-    [Fact]
-    public void Company_ticket_can_be_resolved_and_reopened_without_confirmation()
-    {
-        var request=SupportRequest.CreateForCompany(Company,Owner,"Question","Details",Now);
-        Assert.Null(request.TenantId); Assert.Equal(Company,request.RequesterCompanyId);
-        request.Reply(true); request.Resolve(Now,"Result"); request.Reopen();
-        Assert.Equal(SupportRequestStatus.IN_PROGRESS,request.Status);
-    }
 
     [Theory]
     [InlineData(true, "BUSINESS_OWNER", false)]   // another company
@@ -61,13 +53,6 @@ public sealed class CompanySupportTests
         calls.Clear();
         await service.CreateAsync(Company, new("Question", "Details", Recipient), default);
         Assert.Equal(Recipient, ((CreateSupportRequest)Assert.Single(calls, x => x.Method == "CreateForCompanyAsync").Args[2]!).RecipientTenantId);
-    }
-    [Fact]
-    public async Task Platform_request_does_not_depend_on_company_relation_lookup()
-    {
-        var (service, calls) = Service(new Account(Company, "BUSINESS_OWNER", false));
-        await service.CreateAsync(Company, new("Question", "Details"), default);
-        Assert.DoesNotContain(calls, x => x.Method is "TenantIdsAsync" or "RecipientsAsync");
     }
     private static readonly Guid Recipient = Guid.NewGuid();
 

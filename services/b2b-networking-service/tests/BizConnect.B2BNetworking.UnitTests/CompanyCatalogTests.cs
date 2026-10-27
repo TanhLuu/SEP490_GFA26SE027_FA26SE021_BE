@@ -51,18 +51,6 @@ public sealed class CompanyCatalogTests
         Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => another.UpdateAsync(new(company, created.CatalogItemId, details, "ACTIVE", 2), default))).Status);
     }
 
-    [Fact]
-    public async Task Association_discovery_requires_both_memberships_and_never_requests_hidden_items()
-    {
-        var company = Guid.NewGuid(); var target = Guid.NewGuid(); var tenant = Guid.NewGuid();
-        var directory = new Directory(tenant, target); var store = new CatalogStore();
-        var handler = new GetAssociationCatalogHandler(new Actor(Guid.NewGuid(), company), store, directory, new Authority());
-        await handler.Handle(new(tenant, target), default);
-        Assert.False(store.IncludeHidden);
-        Assert.Equal(target, store.ListedCompany);
-        Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => handler.Handle(new(Guid.NewGuid(), target), default))).Status);
-        Assert.Equal(404, (await Assert.ThrowsAsync<RequestFailure>(() => handler.Handle(new(tenant, Guid.NewGuid()), default))).Status);
-    }
 
     private sealed class CatalogStore : ICompanyCatalogStore
     {

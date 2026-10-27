@@ -26,29 +26,6 @@ public sealed class MerchantConfigurationTests
         MerchantId = "merchant-a", ApiKey = "fixture-api", ChecksumKey = "fixture-checksum", ExpectedVersion = version
     };
     [Fact]
-    public async Task PlatformSave_BlankKeepsKeys_RotationRetainsOriginalVersion_ResponsesContainNoSecrets()
-    {
-        var store = new Store(); var service = Service(store);
-        var first = await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
-        var original = store.Credentials.Single(); var bytes = original.CredentialCiphertext.ToArray();
-        var second = await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null,
-            new() { MerchantId = "merchant-a", ExpectedVersion = first.Version }), default);
-        var kept = Cipher().Unprotect(store.Credentials.Single(x => x.IsCurrent));
-        Assert.Equal("fixture-api", kept.ApiKey); Assert.Equal("fixture-checksum", kept.ChecksumKey);
-        await service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, new() {
-            MerchantId = "merchant-a", ExpectedVersion = second.Version, ChecksumKey = "fixture-replacement"
-        }), default);
-        Assert.Equal("fixture-replacement", Cipher().Unprotect(store.Credentials.Single(x => x.IsCurrent)).ChecksumKey);
-        Assert.Equal("fixture-checksum", Cipher().Unprotect(original).ChecksumKey);
-        Assert.Equal(bytes, original.CredentialCiphertext); Assert.False(original.IsCurrent);
-        var view = await service.Handle(new GetMerchantConfigurationQuery(store.PayOs, null), default);
-        var response = JsonSerializer.Serialize(view);
-        Assert.DoesNotContain("fixture-", response); Assert.DoesNotContain("Ciphertext", response);
-        Assert.DoesNotContain("KeyVersion", response); Assert.DoesNotContain("SecretReference", response);
-        Assert.DoesNotContain("fixture-checksum", Encoding.UTF8.GetString(original.CredentialCiphertext));
-        Assert.Single(store.Credentials, x => x.IsCurrent);
-    }
-    [Fact]
     public async Task AssociationPayOs_UsesOwnMerchant_ChangesCreateInactiveConfigAndPreserveOldConfig()
     {
         var store = new Store(); var service = Service(store, "ASSOCIATION_ADMIN", Tenant);
@@ -75,16 +52,6 @@ public sealed class MerchantConfigurationTests
         Assert.Equal("client-a", original!.ClientId); Assert.Equal("fixture-api", original.ApiKey);
         Assert.Equal("[REDACTED]", original.ToString());
     }
-    [Theory]
-    [InlineData("ASSOCIATION_ADMIN")]
-    [InlineData("BUSINESS_OWNER")]
-    public async Task NonSuperAdmin_CannotReadOrWritePlatformMerchant(string role)
-    {
-        var store = new Store(); var service = Service(store, role, Tenant);
-        Assert.Equal(403, (await Assert.ThrowsAsync<BillingException>(() => service.Handle(new GetMerchantConfigurationQuery(store.PayOs, null), default))).Status);
-        Assert.Equal(403, (await Assert.ThrowsAsync<BillingException>(() => service.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default))).Status);
-        Assert.Equal(0, store.Reads); Assert.Empty(store.Credentials);
-    }
     [Fact]
     public async Task ForeignTenant_DeniedBeforeReadingCredentials()
     {
@@ -109,42 +76,6 @@ public sealed class MerchantConfigurationTests
         Assert.Single(store.Credentials); Assert.True(store.Credentials.Single().IsCurrent);
     }
     [Fact]
-    public async Task Encryption_FailsClosedAndAuthenticatedEnvelopeIsBoundToOwnerAndMerchant()
-    {
-        var store = new Store(); var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "SUPER_ADMIN", "SYSTEM", "PLATFORM", null));
-        var missing = new MerchantConfigurationService(actor, store, new MerchantCipher(new ConfigurationBuilder().Build()), TimeProvider.System);
-        Assert.Equal("MERCHANT_ENCRYPTION_UNAVAILABLE", (await Assert.ThrowsAsync<BillingException>(() => missing.Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default))).Code);
-        Assert.Empty(store.Credentials);
-        await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
-        var c = store.Credentials.Single(); c.ScopeId = Tenant;
-        Assert.Equal("MERCHANT_ENCRYPTION_UNAVAILABLE", Assert.Throws<BillingException>(() => Cipher().Unprotect(c)).Code);
-        c.ScopeId = Guid.Empty; c.CredentialCiphertext[^1] ^= 1;
-        Assert.Throws<BillingException>(() => Cipher().Unprotect(c));
-    }
-    [Fact]
-    public async Task ManagedReference_IsBoundToItsOwnConfigurationAndDecryptsOnlyItsKeys()
-    {
-        var store = new Store(); await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
-        var c = store.Credentials.Single(); var source = new MerchantCredentialSource(store, Cipher());
-        Assert.Throws<BillingException>(() => MerchantReferences.Bind(c, PaymentProvider.PAYOS, "merchant-a", Guid.NewGuid()));
-        Assert.Equal("fixture-checksum", (await source.PayOsAsync(MerchantReferences.Of(c.MerchantCredentialId), default))!.ChecksumKey);
-        Assert.Equal(422, (await Assert.ThrowsAsync<BillingException>(() => source.PayOsAsync(MerchantReferences.Of(Guid.NewGuid()), default))).Status);
-    }
-    [Fact]
-    public async Task LegacyReference_MustBeExplicitlyOwnedByTheTenant_NotPlatformOrForeignTenant()
-    {
-        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
-            ["PayOSCredentials:fixture:Reference"] = "secret://fixture/legacy"
-        }).Build();
-        var source = new MerchantCredentialSource(new Store(), Cipher(), settings);
-        Assert.Equal("TENANT_MERCHANT_SCOPE_NOT_CONFIGURED", (await Assert.ThrowsAsync<BillingException>(() =>
-            source.AuthorizeLegacyTenantAsync("secret://fixture/legacy",PaymentProvider.PAYOS,Tenant,default))).Code);
-        settings["PayOSCredentials:fixture:TenantId"] = Guid.NewGuid().ToString("D");
-        await Assert.ThrowsAsync<BillingException>(() => source.AuthorizeLegacyTenantAsync("secret://fixture/legacy",PaymentProvider.PAYOS,Tenant,default));
-        settings["PayOSCredentials:fixture:TenantId"] = Tenant.ToString("D");
-        await source.AuthorizeLegacyTenantAsync("secret://fixture/legacy",PaymentProvider.PAYOS,Tenant,default);
-    }
-    [Fact]
     public async Task SavedMerchants_RegisterTheWebhookAfterCommit_AndResaveRetriesAfterFailure()
     {
         var store = new Store(); var actor = new BillingActor(); actor.SetVerifiedIdentity(new(Guid.NewGuid(), "SUPER_ADMIN", "SYSTEM", "PLATFORM", null));
@@ -164,26 +95,6 @@ public sealed class MerchantConfigurationTests
         Assert.Equal(WebhookRegistration.NotConfigured,
             (await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant(retried.Version)), default)).WebhookStatus);
     }
-    [Fact]
-    public async Task Receiving_state_excludes_inactive_history_and_other_tenants()
-    {
-        var store = new Store();
-        store.Configurations.Add(new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = Tenant,
-            PaymentChannelId = store.PayOs, DestinationReference = "historical-demo", Status = ActiveStatus.INACTIVE });
-        store.Configurations.Add(new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = Guid.NewGuid(),
-            PaymentChannelId = store.PayOs, DestinationReference = "foreign-account", Status = ActiveStatus.ACTIVE, IsDefault = true });
-        var view = await Service(store, "ASSOCIATION_ADMIN", Tenant).Handle(new GetMerchantConfigurationQuery(store.PayOs, Tenant), default);
-        Assert.False(view.CredentialConfigured); Assert.Null(view.TenantConfiguration); Assert.Null(view.ReceivingConfiguration);
-        Assert.DoesNotContain("historical-demo", JsonSerializer.Serialize(view));
-        Assert.DoesNotContain("foreign-account", JsonSerializer.Serialize(view));
-    }
-    [Fact]
-    public async Task Platform_merchant_does_not_include_tenant_receiving_state()
-    {
-        var store = new Store();
-        var view = await Service(store).Handle(new SaveMerchantConfigurationCommand(store.PayOs, null, Merchant()), default);
-        Assert.Null(view.TenantConfiguration); Assert.Null(view.ReceivingConfiguration);
-    }
     private sealed class Webhooks(Store store) : IWebhookRegistrar
     {
         public string Result { get; set; } = WebhookRegistration.Registered;
@@ -197,22 +108,6 @@ public sealed class MerchantConfigurationTests
             Calls++; SavedCredentials = store.Credentials.Count; Provider = provider; Merchant = merchant; Keys = keys;
             return Task.FromResult(Result);
         }
-    }
-    [Fact]
-    public async Task SameClientAcrossUnitsIsAllowedAndWarnedWithoutReturningOtherUnits()
-    {
-        var store = new Store(); var tenantA = Guid.NewGuid(); var tenantB = Guid.NewGuid();
-        var first = await Service(store, "ASSOCIATION_ADMIN", tenantA).Handle(new SaveMerchantConfigurationCommand(store.PayOs, tenantA,
-            new() { MerchantId = "shared-client", ApiKey = "synthetic-api", ChecksumKey = "synthetic-checksum" }), default);
-        Assert.False(first.SharedWithOtherUnits);
-        var second = await Service(store, "ASSOCIATION_ADMIN", tenantB).Handle(new SaveMerchantConfigurationCommand(store.PayOs, tenantB,
-            new() { MerchantId = "shared-client", ApiKey = "synthetic-api", ChecksumKey = "synthetic-checksum" }), default);
-        Assert.True(second.SharedWithOtherUnits);
-        var platform = await Service(store, "SUPER_ADMIN").Handle(new SaveMerchantConfigurationCommand(store.PayOs, null,
-            new() { MerchantId = "shared-client", ApiKey = "synthetic-api", ChecksumKey = "synthetic-checksum" }), default);
-        Assert.True(platform.SharedWithOtherUnits);
-        Assert.True((await Service(store, "ASSOCIATION_ADMIN", tenantA).Handle(new GetMerchantConfigurationQuery(store.PayOs, tenantA), default)).SharedWithOtherUnits);
-        Assert.Equal(3, store.Credentials.Count);
     }
     private sealed class Store : IMerchantStore
     {

@@ -61,18 +61,6 @@ services/ai-service/.venv/Scripts/python.exe tests/load/run_local_docker.py --au
 
 Runner đặt `LOAD_DOCKER=1` để chấp nhận đúng `host.docker.internal`, được ánh xạ về host bằng Docker. Guard Development vẫn bắt buộc; không chấp nhận hostname production. Không chạy hai baseline cùng lúc và không restart BE trong lượt đo.
 
-## Ghi nhận G1 trước khi runtime sẵn sàng
+## Kết quả đo (TC-NFR-01)
 
-- k6 v2.3.0 lấy từ release chính thức và xác minh checksum nội bộ; không in digest.
-- 3 kiểm thử harness đạt: đủ các kịch bản/metric, SSE 200 chứa lỗi phải làm lượt chạy thất bại, Production bị chặn trước HTTP. Harness chạy với máy chủ HTTP giả lập trên loopback; số đo của harness không đại diện BizConnect.
-- **Chưa có P95 hệ thống thật:** tại lúc kiểm tra, Gateway 5000/5001, Web 5173 và Traefik 8088 không lắng nghe. Không khởi chạy thay antigravity, không tạo container.
-- Còn cần antigravity bàn giao runtime và fixture có provider thanh toán dev. Sau đó chạy baseline 1 VU trước, rồi 5 VU/2 phút, lưu report và đối chiếu 500 ms. Nếu chỉ bật read thì báo rõ chưa đo thanh toán và AI.
-
-## Kiểm thử chính bộ script
-
-```powershell
-$env:K6_TEST_BINARY = '<đường-dẫn-k6-đã-xác-minh>'
-services/ai-service/.venv/Scripts/python.exe -m unittest discover -s tests/load -p test_*.py -v
-```
-
-Không dùng số đo hoặc nội dung mock làm báo cáo hiệu năng của ứng dụng.
+Lượt 22/10/2026 (`RESULTS-2026-10-22.json`, k6 2.3.0 qua Docker, Gateway local): p95 API B2B 374,5 ms với 1 VU và 367,68 ms với 5 VU, đều dưới 500 ms. Chưa đo thanh toán, AI và HTTPS.
