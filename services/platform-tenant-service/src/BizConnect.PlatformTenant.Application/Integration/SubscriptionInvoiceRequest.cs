@@ -6,7 +6,7 @@ public sealed record PlatformSubscriptionInvoiceRequested(
     Guid EventId, Guid TenantId, Guid SubscriptionId, Guid PlanVersionId,
     decimal Amount, string BillingPeriod, string Operation,
     DateTimeOffset StartsAt, DateTimeOffset EndsAt, DateTimeOffset OccurredAt,
-    bool ActivateImmediately = false);
+    bool ActivateImmediately = false, DateTimeOffset? PaymentDueAt = null);
 
 public static class SubscriptionInvoiceRequest
 {
@@ -22,7 +22,7 @@ public static class SubscriptionInvoiceRequest
         var payload = new PlatformSubscriptionInvoiceRequested(eventId, subscription.TenantId,
             subscription.SubscriptionId, plan.PlanVersionId, plan.PriceAmount,
             plan.BillingPeriod.ToString(), subscription.Operation.ToString(), subscription.StartsAt,
-            subscription.EndsAt, now, activateImmediately);
+            subscription.EndsAt, now, activateImmediately, SubscriptionPaymentDeadline.DueAt(now));
         return OutboxMessage.Create(eventId, EventType, "TenantSubscription", subscription.SubscriptionId,
             1, System.Text.Json.JsonSerializer.Serialize(payload,
                 new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)), now);

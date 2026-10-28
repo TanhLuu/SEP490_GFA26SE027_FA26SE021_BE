@@ -81,7 +81,7 @@ public sealed class MembershipLifecycleService(ICompanyStore store, IBusinessAct
             await NoPendingPaymentAsync(id, ct, received.Select(x => x.SubscriptionId).ToArray());
             var now = clock.GetUtcNow();
             var paid = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id && x.Status == PackageSubscriptionStatus.PAID
-                && x.BillingInvoiceId != null && x.StartsAt <= now && x.EndsAt > now, ct);
+                && x.ReplacedAt == null && x.BillingInvoiceId != null && x.StartsAt <= now && x.EndsAt > now, ct);
             Rules.Require(member.EndsAt <= now || member.EndsAt is null || paid.Count > 0 || received.Count > 0, 409, "PAID_MEMBERSHIP_TERM_REQUIRED");
             // Unfreezing an expired term permits buying again, never grants unpaid access.
             var target = member.EndsAt > now && paid.Count > 0 ? MembershipStatus.ACTIVE

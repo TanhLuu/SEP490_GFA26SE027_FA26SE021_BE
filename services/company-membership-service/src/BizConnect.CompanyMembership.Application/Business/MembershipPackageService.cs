@@ -9,7 +9,8 @@ public sealed class PackagePurchaseInput
     public Guid ClientRequestId { get; init; }
 }
 public sealed record PackageSubscriptionView(MembershipPackageSubscription Subscription, MembershipPackageVersion PackageVersion);
-public sealed record PackagePurchaseResult(PackageSubscriptionView Purchase, string InvoiceProvisioningStatus);
+public sealed record PackageChangeWarning(string FieldName, string Name, long Used, long TargetLimit);
+public sealed record PackagePurchaseResult(PackageSubscriptionView Purchase, string InvoiceProvisioningStatus, IReadOnlyList<PackageChangeWarning>? Warnings = null);
 
 /// <summary>Reasons recorded by the system itself when a pending purchase ends without the business asking.</summary>
 public static class PackageVoidReasons
@@ -31,8 +32,9 @@ public static class PackageTermRules
     };
 }
 
-public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor actor, TimeProvider clock,
-    IBillingMembershipFeeClient billing, MembershipQuotaGuard quota, ITargetTenantValidation tenants, MembershipPromotionService promotions)
+public sealed partial class MembershipPackageService(ICompanyStore store, IBusinessActor actor, TimeProvider clock,
+    IBillingMembershipFeeClient billing, MembershipQuotaGuard quota, ITargetTenantValidation tenants, MembershipPromotionService promotions,
+    MembershipAllowanceService? allowances = null)
 {
     private async Task<Membership> OwnerAsync(Guid company, Guid memberId, CancellationToken ct)
     {
@@ -49,16 +51,21 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
         return terms.OrderByDescending(x => x.CreatedAt).Select(x => new PackageSubscriptionView(x, versions[x.PackageVersionId])).ToArray();
     }
     public async Task<PackagePurchaseResult> PurchaseAsync(Guid company, Guid memberId, PackagePurchaseInput input, CancellationToken ct)
+        => await PurchaseCoreAsync(company, memberId, input, MembershipPackageOperation.PURCHASE, null, ct);
+
+    private async Task<PackagePurchaseResult> PurchaseCoreAsync(Guid company, Guid memberId, PackagePurchaseInput input,
+        MembershipPackageOperation operation, Guid? expectedSubscriptionId, CancellationToken ct)
     {
         var original = await OwnerAsync(company, memberId, ct);
         Rules.Require(input.ClientRequestId != Guid.Empty && input.PackageVersionId != Guid.Empty, 400, "INVALID_PACKAGE_PURCHASE");
+        IReadOnlyList<PackageChangeWarning> warnings = [];
         var term = await store.SerializedAsync(original.TenantId, async () =>
         {
             var member = await store.LockMembershipAsync(memberId, original.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
             var existing = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.ClientRequestId == input.ClientRequestId, ct);
             if (existing is not null)
             {
-                Rules.Require(existing.PackageVersionId == input.PackageVersionId, 409, "PURCHASE_IDEMPOTENCY_CONFLICT");
+                Rules.Require(existing.PackageVersionId == input.PackageVersionId && existing.Operation == operation, 409, "PURCHASE_IDEMPOTENCY_CONFLICT");
                 return existing;
             }
             Rules.Require(member.Status is MembershipStatus.PENDING_FEE or MembershipStatus.ACTIVE or MembershipStatus.EXPIRED, 409, "MEMBERSHIP_PURCHASE_NOT_ALLOWED");
@@ -70,6 +77,16 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             var package = await store.FindAsync<MembershipPackage>(x => x.PackageId == offer.PackageId && x.TenantId == member.TenantId, ct)
                 ?? throw new BusinessException(404, "PACKAGE_NOT_FOUND");
             Rules.Require(package.Status == ActiveStatus.ACTIVE && package.CurrentVersionId == offer.PackageVersionId, 409, "PACKAGE_OFFER_NOT_AVAILABLE");
+            await ValidateOperationAsync(member, offer, operation, expectedSubscriptionId, ct);
+            if (operation == MembershipPackageOperation.CHANGE_PLAN && allowances is not null)
+            {
+                var usage = await allowances.ReadUsageAsync(member.TenantId, member.CompanyId, ct);
+                var limits = new Dictionary<string, long?> { ["aiQuestionsPerMonth"] = offer.AiQuestionsPerMonth,
+                    ["connectionRequestsPerMonth"] = offer.ConnectionRequestsPerMonth, ["meetingRequestsPerMonth"] = offer.MeetingRequestsPerMonth,
+                    ["maxOpenBusinessNeeds"] = offer.MaxOpenBusinessNeeds };
+                warnings = usage.Allowances.Where(x => limits.GetValueOrDefault(x.FieldName) is { } limit && x.Used > limit)
+                    .Select(x => new PackageChangeWarning(x.FieldName, x.Name, x.Used, limits[x.FieldName]!.Value)).ToArray();
+            }
             Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.Status == PackageSubscriptionStatus.PENDING, ct) is null, 409, "PENDING_PACKAGE_PURCHASE_EXISTS");
             Rules.Require(member.Status != MembershipStatus.PENDING_FEE || member.BillingInvoiceId is null ||
                 await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.BillingInvoiceId == member.BillingInvoiceId, ct) is not null,
@@ -91,7 +108,8 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             Rules.Require(payable == decimal.Truncate(payable) && payable is >= 1000 and <= 50_000_000,
                 422, "PACKAGE_PAYMENT_AMOUNT_UNSUPPORTED");
             var created = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = memberId,
-                PackageVersionId = offer.PackageVersionId, ClientRequestId = input.ClientRequestId, DueAt = now.AddDays(7), CreatedAt = now,
+                PackageVersionId = offer.PackageVersionId, ClientRequestId = input.ClientRequestId, DueAt = now.AddDays(1), CreatedAt = now,
+                Operation = operation,
                 PurchaseKind = kind, PromotionId = discount > 0 ? promotion!.PromotionId : null,
                 PromotionName = discount > 0 ? promotion!.Name : null, DiscountAmount = discount };
             store.Add(created);
@@ -100,7 +118,7 @@ public sealed class MembershipPackageService(ICompanyStore store, IBusinessActor
             await store.SaveAsync(ct);
             return created;
         }, ct);
-        return await ProvisionAsync(original, term, ct);
+        return (await ProvisionAsync(original, term, ct)) with { Warnings = warnings };
     }
     public async Task<PackagePurchaseResult> RetryAsync(Guid company, Guid memberId, Guid subscriptionId, CancellationToken ct)
     {

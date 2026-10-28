@@ -154,7 +154,15 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
             var term = tenant.Subscriptions.SingleOrDefault(s => s.SubscriptionId == subscriptionId)
                 ?? throw new NotFoundException("Subscription was not found in this Tenant.");
             // Recheck after locking: a sweep must not cancel a term whose payment just activated it.
-            if (overdueOnly && !SubscriptionPaymentDeadline.CanCancel(term, now)) return Map(term, now);
+            if (overdueOnly)
+            {
+                var originalRequest = await db.OutboxMessages.AsNoTracking().SingleOrDefaultAsync(m => m.AggregateId == subscriptionId && m.EventType == SubscriptionInvoiceRequest.EventType, ct)
+                    ?? throw new ConflictException("The original subscription invoice request is missing.");
+                var originalSource = System.Text.Json.JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(originalRequest.Payload,
+                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
+                    ?? throw new ConflictException("The original subscription invoice request is invalid.");
+                if (!SubscriptionPaymentDeadline.CanCancel(term, now, SubscriptionPaymentDeadline.DueAt(originalSource))) return Map(term, now);
+            }
             if (term.Status is not (TenantSubscriptionStatus.PENDING_PAYMENT or TenantSubscriptionStatus.CANCELLED) || term.BillingInvoiceId is not null)
                 throw new ConflictException("Chỉ hủy yêu cầu mua gói chưa xác nhận thanh toán. Gói đã thanh toán tiếp tục theo thời hạn đã mua.");
             if (term.Operation == SubscriptionOperation.INITIAL && tenant.Status != TenantStatus.PENDING)
@@ -232,7 +240,15 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
     private async Task<int> CancelOverdueAsync(DateTimeOffset now, int batchSize, CancellationToken ct)
     {
         var cutoff = now.AddDays(-SubscriptionPaymentDeadline.Days);
-        var rows = await db.TenantSubscriptions.AsNoTracking().Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId == null
+        IQueryable<TenantSubscription> candidates = db.TenantSubscriptions.AsNoTracking();
+        if (db.Database.IsNpgsql())
+            candidates = db.TenantSubscriptions.FromSqlInterpolated($"""
+                SELECT s.* FROM tenant_subscriptions s
+                JOIN outbox_messages o ON o.aggregate_id = s.subscription_id AND o.event_type = {SubscriptionInvoiceRequest.EventType}
+                WHERE s.status = 'PENDING_PAYMENT' AND s.billing_invoice_id IS NULL
+                  AND COALESCE((o.payload::jsonb ->> 'paymentDueAt')::timestamptz, s.created_at + interval '14 days') <= {now}
+                """).AsNoTracking();
+        var rows = await candidates.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId == null
             && s.CreatedAt <= cutoff && s.Tenant.Status != TenantStatus.CLOSED && s.Tenant.Status != TenantStatus.SUSPENDED)
             .OrderBy(s => s.CreatedAt).Take(batchSize).Select(s => new { s.TenantId, s.SubscriptionId }).ToArrayAsync(ct);
         var changed = 0;
@@ -240,7 +256,7 @@ public sealed class SubscriptionRepository(PlatformTenantDbContext db, ISubscrip
         {
             try
             {
-                var result = await CancelCoreAsync(term.TenantId, term.SubscriptionId, "Tự hủy kỳ chưa thanh toán sau 14 ngày.", now, true, ct);
+                var result = await CancelCoreAsync(term.TenantId, term.SubscriptionId, "Tự hủy yêu cầu quá hạn thanh toán.", now, true, ct);
                 if (result.Status == TenantSubscriptionStatus.CANCELLED) changed++;
             }
             catch (ConflictException) { logger?.LogWarning("Subscription {SubscriptionId} awaits payment reconciliation before expiry cancellation.", term.SubscriptionId); }

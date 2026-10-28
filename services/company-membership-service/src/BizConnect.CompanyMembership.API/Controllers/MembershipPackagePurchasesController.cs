@@ -8,6 +8,18 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class MembershipPackagePurchasesController(MembershipPackageService service) : ControllerBase
 {
+    [HttpGet("renewal-preview")]
+    public Task<MembershipRenewalPreview> RenewalPreview(Guid companyId, Guid membershipId, CancellationToken ct)
+        => service.RenewalPreviewAsync(companyId, membershipId, ct);
+    [HttpPost("renew")]
+    public Task<PackagePurchaseResult> Renew(Guid companyId, Guid membershipId, RenewMembershipPackageInput input, CancellationToken ct)
+        => service.RenewAsync(companyId, membershipId, input, ct);
+    [HttpPost("change-plan")]
+    public Task<PackagePurchaseResult> ChangePlan(Guid companyId, Guid membershipId, ChangeMembershipPackageInput input, CancellationToken ct)
+        => service.ChangePlanAsync(companyId, membershipId, input, ct);
+    [HttpPost("{subscriptionId:guid}/activate-now")]
+    public Task<PackageSubscriptionView> ActivateNow(Guid companyId, Guid membershipId, Guid subscriptionId, ApplyMembershipPackageInput input, CancellationToken ct)
+        => service.ActivateNowAsync(companyId, membershipId, subscriptionId, input, ct);
     [HttpPost("{subscriptionId:guid}/reconcile")]
     public Task<PackageSubscriptionView> Reconcile(Guid companyId, Guid membershipId, Guid subscriptionId, CancellationToken ct)
         => service.ReconcileAsync(companyId, membershipId, subscriptionId, ct);

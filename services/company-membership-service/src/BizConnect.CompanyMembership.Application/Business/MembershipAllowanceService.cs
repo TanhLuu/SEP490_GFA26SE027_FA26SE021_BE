@@ -39,7 +39,7 @@ public sealed class MembershipAllowanceService(ICompanyStore store, IBusinessAct
             && x.Status == MembershipStatus.ACTIVE && (x.StartsAt == null || x.StartsAt <= now)
             && (x.EndsAt == null || x.EndsAt > now), ct) ?? throw new BusinessException(403, "MEMBERSHIP_NOT_ACTIVE");
         var term = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == member.MembershipId
-            && x.Status == PackageSubscriptionStatus.PAID && x.StartsAt <= now && x.EndsAt > now, ct)
+            && x.Status == PackageSubscriptionStatus.PAID && x.ReplacedAt == null && x.StartsAt <= now && x.EndsAt > now, ct)
             ?? throw new BusinessException(403, "MEMBERSHIP_NOT_ACTIVE");
         return (member, term);
     }

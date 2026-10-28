@@ -13,6 +13,9 @@ public sealed class MembershipPackageSubscription
     public DateTimeOffset? StartsAt { get; set; }
     public DateTimeOffset? EndsAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public MembershipPackageOperation Operation { get; set; } = MembershipPackageOperation.PURCHASE;
+    /// <summary>Early end accepted by the buyer; the original paid dates and invoice remain unchanged.</summary>
+    public DateTimeOffset? ReplacedAt { get; set; }
     /// <summary>NEW_PURCHASE or RENEWAL; null on purchases made before promotions existed.</summary>
     public PackagePurchaseKind? PurchaseKind { get; set; }
     /// <summary>Promotion applied at purchase, its name and the money taken off the version price (0 when none).</summary>
@@ -20,3 +23,5 @@ public sealed class MembershipPackageSubscription
     public string? PromotionName { get; set; }
     public decimal DiscountAmount { get; set; }
 }
+
+public enum MembershipPackageOperation { PURCHASE, RENEW, CHANGE_PLAN }

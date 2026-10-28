@@ -221,7 +221,16 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
         var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct);
         if (offer is null) return "PACKAGE_VERSION_MISSING";
         var now = clock.GetUtcNow();
-        var start = member.EndsAt is { } end && end > now ? end : now;
+        if (term.Operation == MembershipPackageOperation.CHANGE_PLAN)
+        {
+            term.BillingInvoiceId = invoiceId;
+            await MembershipPackageTransitions.ApplyNowAsync(store, member, term, offer, now, source, ct);
+            return null;
+        }
+        // Explicit renewals keep the period agreed at purchase, like Platform subscriptions.
+        // Legacy generic purchases retain their original activation-on-payment behavior.
+        var referenceTime = term.Operation == MembershipPackageOperation.RENEW ? term.CreatedAt : now;
+        var start = member.EndsAt is { } end && end > referenceTime ? end : referenceTime;
         term.StartsAt = start; term.EndsAt = PackageTermRules.End(start, offer.BillingCycle); term.Status = PackageSubscriptionStatus.PAID;
         var from = member.Status;
         if (start > now && member.Status == MembershipStatus.ACTIVE)
@@ -250,7 +259,7 @@ public sealed class BillingInvoiceStatusHandler(ICompanyStore store, TimeProvide
             if (member?.Status != MembershipStatus.ACTIVE) return false;
             var now = clock.GetUtcNow();
             var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == membershipId
-                && x.Status == PackageSubscriptionStatus.PAID && x.StartsAt <= now && x.EndsAt > now && x.BillingInvoiceId != null, ct);
+                && x.Status == PackageSubscriptionStatus.PAID && x.ReplacedAt == null && x.StartsAt <= now && x.EndsAt > now && x.BillingInvoiceId != null, ct);
             var term = terms.OrderByDescending(x => x.StartsAt).ThenBy(x => x.SubscriptionId).FirstOrDefault();
             if (term is null || member.BillingInvoiceId == term.BillingInvoiceId) return false;
             var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct)

@@ -38,6 +38,8 @@ public sealed class MembershipPackageSubscriptionConfiguration : IEntityTypeConf
     {
         b.ToTable("MembershipPackageSubscription", t => {
             t.HasCheckConstraint("CK_PackageSubscription_status", "status IN ('PENDING','PAID','VOID')");
+            t.HasCheckConstraint("CK_PackageSubscription_operation", "operation IN ('PURCHASE','RENEW','CHANGE_PLAN')");
+            t.HasCheckConstraint("CK_PackageSubscription_replaced", "replaced_at IS NULL OR (status = 'PAID' AND replaced_at >= starts_at AND replaced_at <= ends_at)");
             t.HasCheckConstraint("CK_PackageSubscription_term", "(status = 'PAID' AND starts_at IS NOT NULL AND ends_at IS NOT NULL AND ends_at > starts_at) OR (status <> 'PAID' AND starts_at IS NULL AND ends_at IS NULL)");
             t.HasCheckConstraint("CK_PackageSubscription_kind", "purchase_kind IS NULL OR purchase_kind IN ('NEW_PURCHASE','RENEWAL')");
             t.HasCheckConstraint("CK_PackageSubscription_promotion", "discount_amount >= 0 AND ((promotion_id IS NULL AND promotion_name IS NULL AND discount_amount = 0) OR (promotion_id IS NOT NULL AND promotion_name IS NOT NULL AND discount_amount > 0))");
@@ -53,6 +55,8 @@ public sealed class MembershipPackageSubscriptionConfiguration : IEntityTypeConf
         b.Property(x => x.StartsAt).HasColumnName("starts_at");
         b.Property(x => x.EndsAt).HasColumnName("ends_at");
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.Operation).HasColumnName("operation").HasConversion<string>().HasMaxLength(20).HasDefaultValue(MembershipPackageOperation.PURCHASE);
+        b.Property(x => x.ReplacedAt).HasColumnName("replaced_at");
         b.Property(x => x.PurchaseKind).HasColumnName("purchase_kind").HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.PromotionId).HasColumnName("promotion_id");
         b.Property(x => x.PromotionName).HasColumnName("promotion_name").HasMaxLength(150);

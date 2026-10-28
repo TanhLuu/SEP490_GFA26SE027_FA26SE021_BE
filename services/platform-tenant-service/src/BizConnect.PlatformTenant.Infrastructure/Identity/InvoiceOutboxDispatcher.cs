@@ -26,7 +26,7 @@ public sealed class InvoiceOutboxDispatcher(OutboxMessageRepository repository, 
                     || source.TenantId == Guid.Empty || source.PlanVersionId == Guid.Empty) throw new InvalidOperationException("Invalid source.");
                 await billing.SendAsync("Billing", HttpMethod.Post, "api/internal/billing/platform-subscription-invoices", source.TenantId,
                     "billing.platform-subscription.create", new { source.SubscriptionId, source.TenantId, source.PlanVersionId,
-                        source.Amount, source.BillingPeriod, source.Operation, DueAt = SubscriptionPaymentDeadline.DueAt(source.OccurredAt) }, ct);
+                        source.Amount, source.BillingPeriod, source.Operation, DueAt = SubscriptionPaymentDeadline.DueAt(source) }, ct);
                 // Invoice creation is not payment proof: do not set Subscription.BillingInvoiceId here.
                 if (await repository.MarkPublishedAsync(row.EventId, token, clock.GetUtcNow(), ct)) count++;
             }

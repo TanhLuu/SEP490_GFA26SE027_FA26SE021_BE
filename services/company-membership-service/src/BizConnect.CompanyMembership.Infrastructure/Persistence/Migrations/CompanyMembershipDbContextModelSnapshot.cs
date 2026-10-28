@@ -1466,6 +1466,14 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("membership_id");
 
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("PURCHASE")
+                        .HasColumnName("operation");
+
                     b.Property<Guid>("PackageVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("package_version_id");
@@ -1483,6 +1491,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("purchase_kind");
+
+                    b.Property<DateTimeOffset?>("ReplacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("replaced_at");
 
                     b.Property<DateTimeOffset?>("StartsAt")
                         .HasColumnType("timestamp with time zone")
@@ -1514,7 +1526,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_PackageSubscription_kind", "purchase_kind IS NULL OR purchase_kind IN ('NEW_PURCHASE','RENEWAL')");
 
+                            t.HasCheckConstraint("CK_PackageSubscription_operation", "operation IN ('PURCHASE','RENEW','CHANGE_PLAN')");
+
                             t.HasCheckConstraint("CK_PackageSubscription_promotion", "discount_amount >= 0 AND ((promotion_id IS NULL AND promotion_name IS NULL AND discount_amount = 0) OR (promotion_id IS NOT NULL AND promotion_name IS NOT NULL AND discount_amount > 0))");
+
+                            t.HasCheckConstraint("CK_PackageSubscription_replaced", "replaced_at IS NULL OR (status = 'PAID' AND replaced_at >= starts_at AND replaced_at <= ends_at)");
 
                             t.HasCheckConstraint("CK_PackageSubscription_status", "status IN ('PENDING','PAID','VOID')");
 

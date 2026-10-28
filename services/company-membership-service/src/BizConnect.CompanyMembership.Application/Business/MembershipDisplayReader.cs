@@ -5,7 +5,7 @@ namespace BizConnect.CompanyMembership.Application.Business;
 
 /// <summary>UnderReverification: the platform asked the company for documents again (no reason or documents are exposed).</summary>
 public sealed record MembershipSummary([property: JsonIgnore] Membership Record, string? CompanyName, string? PackageName = null,
-    bool UnderReverification = false)
+    bool UnderReverification = false, DateTimeOffset? CurrentTermStartsAt = null, DateTimeOffset? CurrentTermEndsAt = null)
 {
     public Guid MembershipId => Record.MembershipId;
     public Guid TenantId => Record.TenantId;
@@ -41,7 +41,7 @@ public sealed record MembershipApplicationSummary([property: JsonIgnore] Members
 }
 
 /// <summary>Projects display identities only after the calling use case has authorized its records.</summary>
-public sealed class MembershipDisplayReader(ICompanyStore store)
+public sealed class MembershipDisplayReader(ICompanyStore store, TimeProvider? clock = null)
 {
     private async Task<(Dictionary<Guid, string> Companies, Dictionary<Guid, string> Packages)> NamesAsync(
         Guid[] companies, Guid[] packages, CancellationToken ct)
@@ -55,6 +55,11 @@ public sealed class MembershipDisplayReader(ICompanyStore store)
     public async Task<MembershipPage<MembershipSummary>> MembersAsync(MembershipPage<Membership> page, CancellationToken ct)
     {
         var companies = page.Items.Select(x => x.CompanyId).Distinct().ToArray();
+        var ids = page.Items.Select(x => x.MembershipId).ToArray();
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        var paid = ids.Length == 0 ? [] : await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId)
+            && x.Status == PackageSubscriptionStatus.PAID && x.ReplacedAt == null && x.StartsAt <= now && x.EndsAt > now, ct);
+        var periods = paid.GroupBy(x => x.MembershipId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.StartsAt).First());
         var names = await NamesAsync(companies,
             page.Items.Where(x => x.PackageId.HasValue).Select(x => x.PackageId!.Value).Distinct().ToArray(), ct);
         var reverifying = companies.Length == 0 ? [] : (await store.ListAsync<CompanyVerificationCase>(x => companies.Contains(x.CompanyId)
@@ -62,7 +67,8 @@ public sealed class MembershipDisplayReader(ICompanyStore store)
                     || x.Status == VerificationCaseStatus.SUBMITTED || x.Status == VerificationCaseStatus.UNDER_REVIEW), ct))
             .Select(x => x.CompanyId).ToHashSet();
         return new(page.Items.Select(x => new MembershipSummary(x, names.Companies.GetValueOrDefault(x.CompanyId),
-            x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null, reverifying.Contains(x.CompanyId))).ToArray(),
+            x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null, reverifying.Contains(x.CompanyId),
+            periods.GetValueOrDefault(x.MembershipId)?.StartsAt, periods.GetValueOrDefault(x.MembershipId)?.EndsAt)).ToArray(),
             page.Page, page.PageSize, page.Total);
     }
     public async Task<MembershipSummary> MemberAsync(Membership member, CancellationToken ct) =>

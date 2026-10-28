@@ -26,7 +26,7 @@ public sealed class MembershipTermExpiryWorker(IServiceScopeFactory scopes, Tena
                     var store = scope.ServiceProvider.GetRequiredService<ICompanyStore>();
                     var now = clock.GetUtcNow();
                     var scheduled = await db.MembershipPackageSubscriptions.AsNoTracking()
-                        .Where(term => term.Status == PackageSubscriptionStatus.PAID && term.StartsAt <= now && term.EndsAt > now && term.BillingInvoiceId != null)
+                        .Where(term => term.Status == PackageSubscriptionStatus.PAID && term.ReplacedAt == null && term.StartsAt <= now && term.EndsAt > now && term.BillingInvoiceId != null)
                         .Join(db.Memberships.Where(member => member.Status == MembershipStatus.ACTIVE),
                             term => term.MembershipId, member => member.MembershipId,
                             (term, member) => new { term, member })

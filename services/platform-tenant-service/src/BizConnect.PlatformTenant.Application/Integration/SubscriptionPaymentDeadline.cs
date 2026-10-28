@@ -5,8 +5,10 @@ namespace BizConnect.PlatformTenant.Application.Integration;
 
 public static class SubscriptionPaymentDeadline
 {
-    public const int Days = 14;
+    public const int Days = 1;
     public static DateTimeOffset DueAt(DateTimeOffset requestedAt) => requestedAt.AddDays(Days);
-    public static bool CanCancel(TenantSubscription term, DateTimeOffset now) =>
-        term.Status == TenantSubscriptionStatus.PENDING_PAYMENT && term.BillingInvoiceId is null && DueAt(term.CreatedAt) <= now;
+    // Old immutable outbox requests issued before this field existed retain their original 14-day deadline.
+    public static DateTimeOffset DueAt(PlatformSubscriptionInvoiceRequested source) => source.PaymentDueAt ?? source.OccurredAt.AddDays(14);
+    public static bool CanCancel(TenantSubscription term, DateTimeOffset now, DateTimeOffset? dueAt = null) =>
+        term.Status == TenantSubscriptionStatus.PENDING_PAYMENT && term.BillingInvoiceId is null && (dueAt ?? DueAt(term.CreatedAt)) <= now;
 }
