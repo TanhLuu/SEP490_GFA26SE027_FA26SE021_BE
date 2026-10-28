@@ -14,7 +14,7 @@ public class NotificationDbContext : DbContext
     public static readonly Type[] SharedEntities =
     [
         typeof(NotificationTemplate), typeof(NotificationTemplateVersion), typeof(NotificationPreference),
-        typeof(DeviceToken), typeof(EmailConfiguration), typeof(FcmConfiguration), typeof(OutboxMessage)
+        typeof(DeviceToken), typeof(EmailConfiguration), typeof(OutboxMessage)
     ];
 
     public NotificationDbContext(DbContextOptions<NotificationDbContext> options) : base(options) { }
@@ -28,7 +28,6 @@ public class NotificationDbContext : DbContext
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<EmailConfiguration> EmailConfigurations => Set<EmailConfiguration>();
     public DbSet<DeliveryAttempt> DeliveryAttempts => Set<DeliveryAttempt>();
-    public DbSet<FcmConfiguration> FcmConfigurations => Set<FcmConfiguration>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

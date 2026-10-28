@@ -318,6 +318,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
+      # Firebase is configured here only: put the service account JSON in FIREBASE_CREDENTIALS_DIR (never in Git).
+      Push__Fcm__Enabled: "${FCM_ENABLED:-false}"
+      Push__Fcm__ProjectId: "${FCM_PROJECT_ID:-}"
+      Push__Fcm__CredentialsPath: "/run/secrets/firebase/${FIREBASE_CREDENTIALS_FILE:-firebase-admin.json}"
+    volumes:
+      - "${FIREBASE_CREDENTIALS_DIR:-./firebase}:/run/secrets/firebase:ro"
     ports:
       - "5701:8080"
     healthcheck:

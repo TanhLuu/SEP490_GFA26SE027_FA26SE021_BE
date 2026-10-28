@@ -39,11 +39,6 @@ public static class NotificationRules
                 break;
             case EmailConfiguration e:
                 ValidateEmail(e); break;
-            case FcmConfiguration e:
-                Text(e.ProjectId, 100); Email(e.ClientEmail);
-                if (e.FcmConfigurationId != FcmConfiguration.SingletonId || e.CredentialCiphertext.Length < 29 ||
-                    e.Version < 0 || e.UpdatedAt < e.CreatedAt) Invalid("FcmConfiguration");
-                break;
             case DeliveryAttempt e:
                 if (e.AttemptNo < 1 || e.DeliveredAt < e.AttemptedAt) Invalid("DeliveryAttempt");
                 Optional(e.ErrorCode, 100); break;

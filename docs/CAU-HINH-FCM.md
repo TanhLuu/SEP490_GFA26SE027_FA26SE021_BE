@@ -2,21 +2,21 @@
 
 FCM dùng cho Business trên Mobile Android. Không cần thêm SHA để nhận thông báo. Web tiếp tục dùng chuông thông báo hiện có.
 
-## Cấu hình trên Web SA
+## Firebase chỉ cấu hình phía máy chủ
 
-Sau khi cập nhật code, áp migration `20261016112551_ManagedFirebaseConfiguration` rồi restart Notification một lần. DB local máy hiện tại đã được áp migration này.
+Không có màn hình SA để nhập khóa Firebase. Notification đọc cấu hình `Push:Fcm` khi khởi động:
 
-1. Đăng nhập SA → **Thông báo → Cấu hình Firebase** (`/admin/notifications/firebase`).
-2. Chọn **Nhập file JSON tài khoản dịch vụ** — file Firebase Admin SDK, không phải `google-services.json`.
-3. Project ID, email và khóa riêng được đọc tự động; khóa không hiện lại trên màn hình.
-4. Chọn bật/tắt gửi thông báo Android → **Lưu cấu hình**.
-5. Bấm **Kiểm tra kết nối**. Đây là FCM `validate_only`, không gửi thông báo thật.
+| Khóa | Ý nghĩa |
+|---|---|
+| `Push:Fcm:Enabled` | Bật/tắt gửi thông báo Android |
+| `Push:Fcm:ProjectId` | Firebase project, phải trùng `project_id` trong file khóa và `google-services.json` của Mobile |
+| `Push:Fcm:CredentialsPath` | Đường dẫn file JSON tài khoản dịch vụ (Firebase Admin SDK). Để trống thì dùng `GOOGLE_APPLICATION_CREDENTIALS` |
+| `Push:Fcm:DataProtectionKeysPath` | Key ring mã hóa token thiết bị, giữ cố định giữa các lần chạy |
 
-Cấu hình DB được ưu tiên hơn biến môi trường, kể cả khi tắt. Những lần lưu sau có hiệu lực với các lần gửi tiếp theo, không cần restart. Khi chưa lưu DB, cấu hình máy chủ bên dưới vẫn được dùng để tương thích.
+Đổi cấu hình thì restart Notification. Khóa không lưu trong DB; migration `DropFcmConfiguration` xóa bảng `fcm_configuration` cũ.
+Đổi Firebase project sẽ làm đăng ký thiết bị Android cũ hết tác dụng; cần thay `google-services.json`, build lại app và bật nhận thông báo lại.
 
-Khóa Firebase trong DB được mã hóa bằng Data Protection. Phải giữ key ring tại `Push:Fcm:DataProtectionKeysPath` bên ngoài DB/repo; sao chép đúng key ring khi chuyển máy/VPS. Không chia sẻ key ring hoặc service account JSON công khai. Đổi Firebase project sẽ thu hồi đăng ký thiết bị Android cũ; cần thay `google-services.json`, build lại app và bật nhận thông báo lại.
-
-## Cấu hình máy chủ dự phòng hiện có
+## Cấu hình hiện có trên máy local
 
 - Firebase project: `fir-prj-ee2cb`.
 - Mobile: `android/app/google-services.json` đã được đặt đúng chỗ.
@@ -55,6 +55,7 @@ $env:GOOGLE_APPLICATION_CREDENTIALS = $credentialPath
     'Push:Fcm:Enabled' = 'true'
     'Push:Fcm:ProjectId' = $firebaseProjectId
     'Push:Fcm:DataProtectionKeysPath' = $pushKeysPath
+    'Push:Fcm:CredentialsPath' = $credentialPath
 } | ConvertTo-Json -Compress | dotnet user-secrets set --project $notificationProject
 if ($LASTEXITCODE -ne 0) { throw 'Không lưu được cấu hình Notification.' }
 
@@ -85,7 +86,6 @@ Chỉ gửi push cho thông báo mới sau khi thiết bị đã đăng ký. Khi
 ## Lưu ý
 
 - Không đưa khóa Backend lên Git hoặc gửi nội dung khóa qua chat. JSON Mobile và khóa Backend có vai trò khác nhau.
-- Trang quản trị dùng bảng `fcm_configuration`, thêm bởi migration `ManagedFirebaseConfiguration`.
-- User-secrets chỉ dùng Development. Server/Docker dùng secret mount hoặc danh tính dịch vụ cùng các biến `Push__Fcm__Enabled`, `Push__Fcm__ProjectId`, `Push__Fcm__DataProtectionKeysPath`, `GOOGLE_APPLICATION_CREDENTIALS`.
+- User-secrets chỉ dùng Development. Docker: đặt file JSON vào `deploy/firebase/` (hoặc thư mục `FIREBASE_CREDENTIALS_DIR`), đặt `FCM_ENABLED=true`, `FCM_PROJECT_ID`, và `FIREBASE_CREDENTIALS_FILE` nếu tên file khác `firebase-admin.json`. Thư mục này đã nằm trong `.gitignore`.
 - Chưa có điện thoại/emulator kết nối nên chưa xác nhận nhận push thực tế trên thiết bị.
 - Nếu build gặp lỗi Kotlin incremental cache trên Windows, xem [hướng dẫn chi tiết](FCM-MOBILE-ANDROID.md).

@@ -8,6 +8,8 @@ public sealed class FcmOptions
     public const string EventType = "NotificationAndroidPushRequested";
     public bool Enabled { get; set; }
     public string? ProjectId { get; set; }
+    /// <summary>Service account JSON file; empty uses GOOGLE_APPLICATION_CREDENTIALS. Keep it outside the repository.</summary>
+    public string? CredentialsPath { get; set; }
     public int MessageLifetimeMinutes { get; set; } = 1440;
     public int MaxAttempts { get; set; } = 8;
     public TimeSpan Lifetime => TimeSpan.FromMinutes(Math.Clamp(MessageLifetimeMinutes, 1, 1440));

@@ -18,7 +18,7 @@ Không cần Firebase Authentication, APNs hoặc VAPID cho phạm vi Android n�
 
 ## 2. Cấu hình Notification BE
 
-Ưu tiên dùng Web SA → Thông báo → Cấu hình Firebase để import JSON tài khoản dịch vụ, lưu và kiểm tra kết nối. Xem [hướng dẫn ngắn](CAU-HINH-FCM.md). Trang này dùng bảng `fcm_configuration` (migration `20261016112551_ManagedFirebaseConfiguration`); khóa được mã hóa bằng Data Protection. Các biến bên dưới chỉ là cấu hình dự phòng khi chưa có bản ghi DB.
+Firebase chỉ cấu hình phía máy chủ bằng các biến bên dưới (hoặc `Push:Fcm:CredentialsPath` trỏ tới file JSON tài khoản dịch vụ); không có màn hình SA và không lưu khóa trong DB. Xem [hướng dẫn ngắn](CAU-HINH-FCM.md).
 
 Mở PowerShell tại thư mục gốc repo BE. Đường dẫn dưới đây là ví dụ, thay bằng file của bạn:
 

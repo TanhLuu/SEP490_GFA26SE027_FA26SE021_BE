@@ -395,7 +395,7 @@ EXCLUSIONS={
     'iam_db':{'account_action_token','device','session','refresh_token','mfa_factor','mfa_recovery_code'},
     'platform_tenant_db':{'tenant_settings'},
     'b2b_networking_db':{'AiCandidateSync','MessageAttachment'},
-    'notification_db':{'device_token','fcm_configuration'},
+    'notification_db':{'device_token'},
     'ai_db':{'ai_engagement_analyses'},
     'insights_audit_db':{'EngagementRiskProjection'},
 }

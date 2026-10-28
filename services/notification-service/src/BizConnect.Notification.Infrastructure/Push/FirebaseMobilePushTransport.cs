@@ -2,11 +2,10 @@ using BizConnect.Notification.Application.Push;
 using FirebaseAdmin;
 using FirebaseAdmin.Messaging;
 using Google.Apis.Auth.OAuth2;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace BizConnect.Notification.Infrastructure.Push;
 
-public sealed class FirebaseMobilePushTransport(IServiceScopeFactory scopes) : IMobilePushTransport, IFcmConnectionTester, IDisposable
+public sealed class FirebaseMobilePushTransport(IFcmRuntimeConfigurationSource source) : IMobilePushTransport, IDisposable
 {
     private readonly SemaphoreSlim gate = new(1);
     private FirebaseApp? app;
@@ -38,8 +37,7 @@ public sealed class FirebaseMobilePushTransport(IServiceScopeFactory scopes) : I
         await gate.WaitAsync(ct);
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var configuration = await scope.ServiceProvider.GetRequiredService<IFcmRuntimeConfigurationSource>().GetRuntimeAsync(ct);
+            var configuration = await source.GetRuntimeAsync(ct);
             if (!configuration.Enabled) return new(PushSendStatus.Retry, "FCM_DISABLED");
             var messaging = await Messaging(configuration, ct);
             await messaging.SendAsync(new Message {
@@ -65,26 +63,6 @@ public sealed class FirebaseMobilePushTransport(IServiceScopeFactory scopes) : I
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return new(PushSendStatus.Retry, "FCM_NOT_CONFIGURED_OR_UNAVAILABLE"); }
-        finally { gate.Release(); }
-    }
-    public async Task<FcmConnectionResult> TestAsync(FcmRuntimeConfiguration configuration, CancellationToken ct)
-    {
-        await gate.WaitAsync(ct);
-        try
-        {
-            var messaging = await Messaging(configuration, ct);
-            // validate_only checks permission without delivering to any device or topic.
-            await messaging.SendAsync(new Message {Topic = "bizconnect_configuration_validation",
-                Notification = new FirebaseAdmin.Messaging.Notification {Title = "BizConnect", Body = "Connection validation"}}, true, ct);
-            return new(true, "FCM_CONNECTION_VERIFIED");
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return new(false, "FCM_TEST_TIMEOUT"); }
-        catch (FirebaseMessagingException e)
-        {
-            return new(false, e.ErrorCode is ErrorCode.Unauthenticated or ErrorCode.PermissionDenied
-                ? "FCM_AUTHENTICATION_FAILED" : "FCM_TEST_REJECTED");
-        }
-        catch { return new(false, "FCM_NOT_CONFIGURED_OR_UNAVAILABLE"); }
         finally { gate.Release(); }
     }
     public void Dispose()

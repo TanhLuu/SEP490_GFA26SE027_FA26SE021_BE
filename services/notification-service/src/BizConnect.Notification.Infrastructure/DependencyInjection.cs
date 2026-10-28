@@ -66,13 +66,8 @@ public static class DependencyInjection
             pushKeys.PersistKeysToFileSystem(new DirectoryInfo(pushKeyPath));
         services.AddSingleton<PushTokenProtection>();
         services.AddScoped<IMobilePushDeviceStore, PostgresMobilePushDeviceStore>();
-        services.AddSingleton<FcmCredentialProtection>();
-        services.AddScoped<FcmConfigurationStore>();
-        services.AddScoped<IFcmAdministration>(sp => sp.GetRequiredService<FcmConfigurationStore>());
-        services.AddScoped<IFcmRuntimeConfigurationSource>(sp => sp.GetRequiredService<FcmConfigurationStore>());
-        services.AddSingleton<FirebaseMobilePushTransport>();
-        services.AddSingleton<IMobilePushTransport>(sp => sp.GetRequiredService<FirebaseMobilePushTransport>());
-        services.AddSingleton<IFcmConnectionTester>(sp => sp.GetRequiredService<FirebaseMobilePushTransport>());
+        services.AddSingleton<IFcmRuntimeConfigurationSource, ServerFcmConfiguration>();
+        services.AddSingleton<IMobilePushTransport, FirebaseMobilePushTransport>();
         services.AddScoped<MobilePushDispatcher>();
         services.AddHostedService<MobilePushWorker>();
         services.Replace(ServiceDescriptor.Singleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()

@@ -1,18 +1,12 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using BizConnect.Notification.Application.Administration;
 
 namespace BizConnect.Notification.Application.Push;
 
-public sealed record SaveFcmConfiguration(long? Version, string ProjectId, string ClientEmail,
-    string? PrivateKey, [property: System.Text.Json.Serialization.JsonRequired] bool Enabled)
-{
-    public override string ToString() => "SaveFcmConfiguration([REDACTED])";
-}
-public sealed record FcmConfigurationView(bool Configured, bool Enabled, string Source, string? ProjectId,
-    string? ClientEmail, bool CredentialConfigured, long? Version, DateTimeOffset? UpdatedAt);
-public sealed record FcmConnectionResult(bool ConnectionVerified, string Code);
+/// <summary>Firebase is configured only on the server (Push:Fcm and a service account file); it is not stored in the
+/// database or edited from the web.</summary>
+public sealed record FcmState(bool Enabled, string? ProjectId);
 
 public sealed record FcmCredentialMaterial(string ProjectId, string ClientEmail, string PrivateKey)
 {
@@ -24,18 +18,8 @@ public sealed record FcmRuntimeConfiguration(bool Enabled, string ProjectId, str
 }
 public interface IFcmRuntimeConfigurationSource
 {
-    Task<FcmConfigurationView> GetStateAsync(CancellationToken ct);
+    Task<FcmState> GetStateAsync(CancellationToken ct);
     Task<FcmRuntimeConfiguration> GetRuntimeAsync(CancellationToken ct);
-}
-public interface IFcmAdministration
-{
-    Task<FcmConfigurationView> GetAsync(CancellationToken ct);
-    Task<FcmConfigurationView> SaveAsync(SaveFcmConfiguration request, Guid actor, CancellationToken ct);
-    Task<FcmConnectionResult> TestAsync(long? version, CancellationToken ct);
-}
-public interface IFcmConnectionTester
-{
-    Task<FcmConnectionResult> TestAsync(FcmRuntimeConfiguration configuration, CancellationToken ct);
 }
 
 public static class FcmCredentialRules
@@ -44,9 +28,9 @@ public static class FcmCredentialRules
     {
         if (projectId is null || !Regex.IsMatch(projectId, "^[a-z][a-z0-9-]{4,28}[a-z0-9]$") ||
             clientEmail is null || clientEmail.Length > 320 || !Regex.IsMatch(clientEmail, "^[a-zA-Z0-9._-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$"))
-            throw new AdminFault(400, "FCM_SERVICE_ACCOUNT_INVALID");
+            throw new InvalidOperationException("FCM_SERVICE_ACCOUNT_INVALID");
         if (string.IsNullOrWhiteSpace(privateKey) || privateKey.Length > 16384)
-            throw new AdminFault(400, "FCM_PRIVATE_KEY_INVALID");
+            throw new InvalidOperationException("FCM_PRIVATE_KEY_INVALID");
         try
         {
             using var rsa = RSA.Create();
@@ -54,13 +38,13 @@ public static class FcmCredentialRules
             if (rsa.KeySize < 2048 || rsa.ExportParameters(true).D is null) throw new CryptographicException();
         }
         catch (Exception e) when (e is CryptographicException or ArgumentException)
-        { throw new AdminFault(400, "FCM_PRIVATE_KEY_INVALID"); }
+        { throw new InvalidOperationException("FCM_PRIVATE_KEY_INVALID"); }
         return new(projectId, clientEmail, privateKey);
     }
 
     public static FcmCredentialMaterial ReadServiceAccount(string json)
     {
-        if (json.Length > 65536) throw new AdminFault(400, "FCM_SERVICE_ACCOUNT_INVALID");
+        if (json.Length > 65536) throw new InvalidOperationException("FCM_SERVICE_ACCOUNT_INVALID");
         try
         {
             using var document = JsonDocument.Parse(json);
@@ -70,7 +54,8 @@ public static class FcmCredentialRules
             return Validate(root.GetProperty("project_id").GetString()!, root.GetProperty("client_email").GetString()!,
                 root.GetProperty("private_key").GetString()!);
         }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
-        { throw new AdminFault(400, "FCM_SERVICE_ACCOUNT_INVALID"); }
+        // Validate's own FCM_* codes pass through; malformed JSON (including GetString on a wrong kind) becomes one code.
+        catch (Exception e) when (e is JsonException or KeyNotFoundException || e is InvalidOperationException && !e.Message.StartsWith("FCM_"))
+        { throw new InvalidOperationException("FCM_SERVICE_ACCOUNT_INVALID"); }
     }
 }

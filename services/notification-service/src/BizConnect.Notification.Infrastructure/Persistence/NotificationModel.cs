@@ -87,13 +87,6 @@ internal static class NotificationModel
         attempt.HasIndex(e => new { e.Status, e.AttemptedAt });
         attempt.HasOne<NotificationRecipient>().WithMany().HasForeignKey(e => e.NotificationRecipientId).OnDelete(DeleteBehavior.Restrict);
 
-        var fcm = Table<FcmConfiguration>(model, "fcm_configuration", nameof(FcmConfiguration.FcmConfigurationId));
-        Text(fcm, "ProjectId", 100); Text(fcm, "ClientEmail", 320);
-        fcm.Property(e => e.CredentialCiphertext).HasColumnType("bytea").IsRequired();
-        fcm.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(0L);
-        Check(fcm, "singleton", "fcm_configuration_id = '00000000-0000-0000-0000-000000000001'::uuid");
-        Check(fcm, "credential", "octet_length(credential_ciphertext) >= 29");
-        Check(fcm, "time", "version >= 0 AND updated_at >= created_at");
 
         var outbox = Table<OutboxMessage>(model, "outbox_message", nameof(OutboxMessage.EventId));
         Text(outbox, "EventType", 150); Text(outbox, "AggregateType", 100, false);

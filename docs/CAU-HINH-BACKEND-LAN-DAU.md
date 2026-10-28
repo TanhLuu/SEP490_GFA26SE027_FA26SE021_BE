@@ -577,7 +577,7 @@ Tất cả phải trả **200**. Chỉ `/health` trả 200 thì chưa đủ đ�
       'Push:Fcm:DataProtectionKeysPath' = $pushKeysPath } | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api 'notification')
    ```
 
-   Sau đó restart Notification. SA vào Thông báo → Cấu hình Firebase để kiểm tra.
+   Sau đó restart Notification. Firebase không có màn hình SA; xem [CAU-HINH-FCM.md](CAU-HINH-FCM.md) nếu cần đổi project hoặc đường dẫn khóa.
 
 ---
 
