@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
 COPY Directory.Build.props Directory.Build.targets ./
 COPY building-blocks/ building-blocks/
+COPY contracts/grpc/ contracts/grpc/
 COPY services/billing-payment-service/ services/billing-payment-service/
 RUN dotnet restore services/billing-payment-service/BizConnect.BillingPayment.sln
 RUN dotnet publish services/billing-payment-service/src/BizConnect.BillingPayment.API/BizConnect.BillingPayment.API.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false

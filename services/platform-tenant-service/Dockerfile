@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
 COPY Directory.Build.props Directory.Build.targets ./
 COPY building-blocks/ building-blocks/
+COPY contracts/grpc/ contracts/grpc/
 COPY services/platform-tenant-service/ services/platform-tenant-service/
 COPY services/company-membership-service/contracts/package-capabilities.json services/company-membership-service/contracts/package-capabilities.json
 COPY services/community-event-service/contracts/package-capabilities.json services/community-event-service/contracts/package-capabilities.json
