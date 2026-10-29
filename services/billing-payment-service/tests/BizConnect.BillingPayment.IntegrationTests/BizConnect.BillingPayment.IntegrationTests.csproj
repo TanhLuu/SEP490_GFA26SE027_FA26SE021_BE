@@ -14,6 +14,12 @@
     <ProjectReference Include="../../src/BizConnect.BillingPayment.API/BizConnect.BillingPayment.API.csproj" />
     <ProjectReference Include="../../src/BizConnect.BillingPayment.Infrastructure/BizConnect.BillingPayment.Infrastructure.csproj" />
   </ItemGroup>
-  <ItemGroup><Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/shared/Report5Assembly.cs" Link="Report5/Report5Assembly.cs" />
+    <Compile Include="../../../../tests/shared/Report5Postgres.cs" Link="Report5/Report5Postgres.cs" />
+    <Compile Include="../../../../tests/shared/Report5Api.cs" Link="Report5/Report5Api.cs" />
+  </ItemGroup>
 </Project>
-

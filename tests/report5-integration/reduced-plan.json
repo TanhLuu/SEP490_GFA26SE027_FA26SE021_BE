@@ -1,0 +1,1938 @@
+{
+  "baselineCommit": "c9f3f9ca",
+  "originalCases": 195,
+  "plannedUnitCases": 295,
+  "reducedIntegrationGroups": 122,
+  "movedCases": 2,
+  "entireCasesDeletedAsUnitDuplicates": 0,
+  "unitOnlyVariantSetsRemoved": 2,
+  "distribution": {
+    "Platform-Tenant": 15,
+    "IAM": 16,
+    "Company-Membership": 23,
+    "Billing-Payment": 14,
+    "Community-Event": 12,
+    "B2B-Networking": 16,
+    "Notification": 8,
+    "Insights-Audit": 7,
+    "AI": 6,
+    "Gateway": 5
+  },
+  "coverage": {
+    "NOT_IMPLEMENTED": 95,
+    "PARTIAL": 12,
+    "COVERED": 15
+  },
+  "groups": [
+    {
+      "id": "RP-PT-01",
+      "sourceRows": [
+        1,
+        2,
+        3
+      ],
+      "service": "Platform-Tenant",
+      "title": "Cổng hiệp hội công khai: nội dung công bố, host sai và dữ liệu riêng",
+      "boundary": "HTTP → kho dữ liệu công bố; kiểm response thực tế và không rò dữ liệu riêng.",
+      "originalIds": [
+        "FN-011-02-TC01",
+        "FN-011-02-TC02",
+        "FN-011-02-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-02",
+      "sourceRows": [
+        21,
+        22
+      ],
+      "service": "Platform-Tenant",
+      "title": "Sức khỏe hệ thống: đọc nguồn thật và chặn actor không phải SA",
+      "boundary": "HTTP → adapter sức khỏe; nguồn hỏng phải là UNKNOWN, không là số 0.",
+      "originalIds": [
+        "FN-019-01-TC01",
+        "FN-019-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-03",
+      "sourceRows": [
+        38,
+        39
+      ],
+      "service": "Platform-Tenant",
+      "title": "Tạo hiệp hội: tranh subdomain chuẩn hóa và quyền SA",
+      "boundary": "HTTP → unique index PostgreSQL → bước bổ nhiệm; không cấp quyền cho tenant bị từ chối.",
+      "originalIds": [
+        "FN-012-01-TC01",
+        "FN-012-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-04",
+      "sourceRows": [
+        142,
+        143
+      ],
+      "service": "Platform-Tenant",
+      "title": "Provisioning: IAM lỗi và gửi lại bước đã xử lý",
+      "boundary": "Điều phối → IAM adapter → checkpoint DB; replay không tạo thêm schema/AA.",
+      "originalIds": [
+        "FN-012-01-TC03",
+        "FN-012-03-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-05",
+      "sourceRows": [
+        40,
+        41,
+        42
+      ],
+      "service": "Platform-Tenant",
+      "title": "Gói SaaS: phát hành phiên bản, giữ snapshot mua và quyền quản trị",
+      "boundary": "HTTP → phiên bản DB và snapshot đã mua; không kiểm lại phép tính giá thuần túy của Unit.",
+      "originalIds": [
+        "FN-015-01-TC01",
+        "FN-015-02-TC05",
+        "FN-015-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-06",
+      "sourceRows": [
+        43,
+        144
+      ],
+      "service": "Platform-Tenant",
+      "title": "Vòng đời hiệp hội: authority và cách ly dữ liệu tenant",
+      "boundary": "Middleware + truy vấn DB với actor và tenant khác; RLS phải dùng role không bypass.",
+      "originalIds": [
+        "FN-013-01-TC01",
+        "FN-013-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-07",
+      "sourceRows": [
+        44,
+        190
+      ],
+      "service": "Platform-Tenant",
+      "title": "Thông tin hiệp hội: đề xuất chưa duyệt và chống ghi đè phiên bản cũ",
+      "boundary": "Hai context DB + quy trình duyệt; giá trị hiện hành không đổi trước phê duyệt.",
+      "originalIds": [
+        "FN-014-02-TC01",
+        "FN-014-01-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-08",
+      "sourceRows": [
+        45,
+        46
+      ],
+      "service": "Platform-Tenant",
+      "title": "Cấu hình tính năng và kiểm lại quyền sau khi tắt",
+      "boundary": "Lưu cấu hình → gọi API bị bảo vệ; vượt qua việc FE chỉ ẩn nút.",
+      "originalIds": [
+        "FN-017-02-TC01",
+        "FN-017-02-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-09",
+      "sourceRows": [
+        47
+      ],
+      "service": "Platform-Tenant",
+      "title": "Gia hạn SaaS: phát hiện thay đổi phiên bản sau preview",
+      "boundary": "Đọc preview → thay phiên bản DB → xác nhận; không thu theo dữ liệu cũ.",
+      "originalIds": [
+        "FN-016-02-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-10",
+      "sourceRows": [
+        119,
+        120
+      ],
+      "service": "Platform-Tenant",
+      "title": "Thống kê sử dụng AI phân biệt thành công, lỗi và từ chối hạn mức",
+      "boundary": "Sự kiện/adapter AI → tổng hợp DB → response thống kê.",
+      "originalIds": [
+        "FN-064-02-TC01",
+        "FN-064-02-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-11",
+      "sourceRows": [
+        121,
+        122
+      ],
+      "service": "Platform-Tenant",
+      "title": "Policy AI: lưu phiên bản và chống cập nhật cũ",
+      "boundary": "HTTP/adapter → policy DB; bỏ ma trận kiểu dữ liệu/min-max đã thuộc Unit, giữ kiểm version và persistence.",
+      "originalIds": [
+        "FN-064-01-TC07",
+        "FN-064-01-TC08"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-12",
+      "sourceRows": [
+        123
+      ],
+      "service": "Platform-Tenant",
+      "title": "Quản trị provider/model và khả năng gắn vào gói",
+      "boundary": "HTTP → AI adapter → danh mục persisted; không gọi model thương mại.",
+      "originalIds": [
+        "FN-063-02-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-13",
+      "sourceRows": [
+        124,
+        125,
+        127
+      ],
+      "service": "Platform-Tenant",
+      "title": "Hỗ trợ: đúng người nhận, actor và quan hệ hiệp hội",
+      "boundary": "API → authority/quan hệ đã xác minh → ticket DB; kiểm B→AA, B→SA, AA→SA.",
+      "originalIds": [
+        "FN-018-02-TC01",
+        "FN-018-02-TC02",
+        "FN-018-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-14",
+      "sourceRows": [
+        126
+      ],
+      "service": "Platform-Tenant",
+      "title": "Hỗ trợ: không đọc ticket/ảnh của người khác qua ID",
+      "boundary": "HTTP → authorization tài nguyên → private storage; không chỉ thử DTO ID rỗng.",
+      "originalIds": [
+        "FN-018-05-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-PT-15",
+      "sourceRows": [
+        194
+      ],
+      "service": "Platform-Tenant",
+      "title": "Ticket đóng: chặn trả lời/tải ảnh trái luồng, mở lại đúng quy tắc",
+      "boundary": "Repository transaction → message/outbox/private-file metadata; kiểm trạng thái persisted.",
+      "originalIds": [
+        "FN-018-03-TC05"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-PLATFORM-006"
+      ]
+    },
+    {
+      "id": "RP-IAM-01",
+      "sourceRows": [
+        7
+      ],
+      "service": "IAM",
+      "title": "Đăng ký: client không tự cấp role/chủ challenge",
+      "boundary": "Controller → lifecycle store → grant/challenge DB; giữ actor do IAM quyết định.",
+      "originalIds": [
+        "FN-001-01-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-02",
+      "sourceRows": [
+        8,
+        9
+      ],
+      "service": "IAM",
+      "title": "Xác minh email: tiêu thụ challenge đúng chủ đúng một lần",
+      "boundary": "Token/challenge trong PostgreSQL, HTTP replay và sửa token; không lặp ma trận định dạng token của Unit.",
+      "originalIds": [
+        "FN-001-02-TC01",
+        "FN-001-02-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-03",
+      "sourceRows": [
+        10,
+        11,
+        12
+      ],
+      "service": "IAM",
+      "title": "Đăng nhập/MFA: phiên chỉ được cấp sau các bước xác minh",
+      "boundary": "HTTP thật → credential/session/challenge DB → JWT; không thay auth middleware bằng fake principal.",
+      "originalIds": [
+        "FN-002-01-TC10",
+        "FN-002-01-TC11",
+        "FN-002-01-TC12"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-IAM-004",
+        "IT-IAM-005"
+      ]
+    },
+    {
+      "id": "RP-IAM-04",
+      "sourceRows": [
+        13,
+        14,
+        15
+      ],
+      "service": "IAM",
+      "title": "Khôi phục mật khẩu: đổi mật khẩu, token một lần và thu hồi phiên",
+      "boundary": "HTTP → token store/credential/security stamp transaction; token cũ không đổi trạng thái lần nữa.",
+      "originalIds": [
+        "FN-003-01-TC01",
+        "FN-003-01-TC02",
+        "FN-003-01-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-05",
+      "sourceRows": [
+        16,
+        17
+      ],
+      "service": "IAM",
+      "title": "Hồ sơ cá nhân: đọc/sửa chính chủ và chặn thay account",
+      "boundary": "HTTP → current account từ phiên → hồ sơ DB.",
+      "originalIds": [
+        "FN-005-02-TC02",
+        "FN-005-02-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-06",
+      "sourceRows": [
+        18,
+        19
+      ],
+      "service": "IAM",
+      "title": "Mật khẩu/MFA cá nhân: thay đổi bảo mật đúng chủ",
+      "boundary": "API bảo mật → credential/factor/session store; giữ đường bảo vệ thật.",
+      "originalIds": [
+        "FN-003-02-TC01",
+        "FN-003-02-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-07",
+      "sourceRows": [
+        20
+      ],
+      "service": "IAM",
+      "title": "Xem/thu hồi phiên người khác bị từ chối",
+      "boundary": "HTTP → session ownership DB; kiểm dữ liệu không đổi sau denial.",
+      "originalIds": [
+        "FN-006-02-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-08",
+      "sourceRows": [
+        23,
+        24
+      ],
+      "service": "IAM",
+      "title": "SA quản trị trạng thái tài khoản; Business/AA bị chặn",
+      "boundary": "HTTP → grant/authority → lifecycle transaction.",
+      "originalIds": [
+        "FN-007-02-TC06",
+        "FN-007-02-TC07"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-09",
+      "sourceRows": [
+        25,
+        26
+      ],
+      "service": "IAM",
+      "title": "Danh mục quyền/vai trò chỉ được đọc theo authority quản trị",
+      "boundary": "HTTP + dữ liệu role/permission thật; không dựa FE ẩn nút.",
+      "originalIds": [
+        "FN-010-04-TC02",
+        "FN-010-04-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-10",
+      "sourceRows": [
+        27,
+        28
+      ],
+      "service": "IAM",
+      "title": "Bàn giao đại diện/quản trị và kiểm authority",
+      "boundary": "Handoff store → account/grants/session; adapter ngoài được cô lập.",
+      "originalIds": [
+        "FN-008-02-TC05",
+        "FN-008-02-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-11",
+      "sourceRows": [
+        48,
+        49
+      ],
+      "service": "IAM",
+      "title": "AA quản lý NS trong đúng hiệp hội",
+      "boundary": "HTTP → tenant-scoped account/grants; đối chiếu tenant thứ hai.",
+      "originalIds": [
+        "FN-009-02-TC01",
+        "FN-009-01-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-12",
+      "sourceRows": [
+        50,
+        51
+      ],
+      "service": "IAM",
+      "title": "Vai trò CUSTOM không vượt quyền SYSTEM hoặc tenant",
+      "boundary": "Lưu role/grant qua API và đọc access context; không chỉ gọi rule nhận chuỗi quyền.",
+      "originalIds": [
+        "FN-010-02-TC06",
+        "FN-010-02-TC07"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-IAM-13",
+      "sourceRows": [
+        138
+      ],
+      "service": "IAM",
+      "title": "Hai refresh đồng thời cùng token",
+      "boundary": "Hai request/connection thật tranh account row lock; kiểm chain và revocation sau commit.",
+      "originalIds": [
+        "FN-002-01-TC13"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-IAM-004"
+      ]
+    },
+    {
+      "id": "RP-IAM-14",
+      "sourceRows": [
+        139
+      ],
+      "service": "IAM",
+      "title": "JWT sai chữ ký/issuer/audience không qua middleware",
+      "boundary": "Signed JWT fixture → pipeline bearer thật → API; giữ kiểm wiring dù Unit có kiểm parser.",
+      "originalIds": [
+        "FN-002-01-TC14"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-IAM-005"
+      ]
+    },
+    {
+      "id": "RP-IAM-15",
+      "sourceRows": [
+        140
+      ],
+      "service": "IAM",
+      "title": "JWT còn hạn mất quyền sau thu hồi phiên",
+      "boundary": "Login thật → revoke DB/logout → gọi API bằng JWT cũ.",
+      "originalIds": [
+        "FN-006-02-TC02"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-IAM-004",
+        "IT-IAM-005"
+      ]
+    },
+    {
+      "id": "RP-IAM-16",
+      "sourceRows": [
+        141
+      ],
+      "service": "IAM",
+      "title": "Access context không hợp thức hóa grant sai scope hoặc tài khoản đình chỉ",
+      "boundary": "Grant/account persisted → resolver → response quyền, không fake quyền bằng input.",
+      "originalIds": [
+        "FN-008-02-TC07"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-01",
+      "sourceRows": [
+        4,
+        5,
+        6,
+        56
+      ],
+      "service": "Company-Membership",
+      "title": "Thiết lập công khai rồi đọc hồ sơ từ bên ngoài",
+      "boundary": "Lưu privacy settings → public HTTP projection → kiểm trường/tệp bị ẩn.",
+      "originalIds": [
+        "FN-021-03-TC02",
+        "FN-021-03-TC03",
+        "FN-021-03-TC04",
+        "FN-021-03-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-02",
+      "sourceRows": [
+        29,
+        30
+      ],
+      "service": "Company-Membership",
+      "title": "Danh mục ngành nghề: CRUD và trùng mã sau chuẩn hóa",
+      "boundary": "Application normalization → unique index thật; không chỉ unique exact-string.",
+      "originalIds": [
+        "FN-024-01-TC01",
+        "FN-024-01-TC02"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-COMPANY-001"
+      ]
+    },
+    {
+      "id": "RP-COMPANY-03",
+      "sourceRows": [
+        31
+      ],
+      "service": "Company-Membership",
+      "title": "Danh mục chứng từ và yêu cầu hồ sơ",
+      "boundary": "HTTP → danh mục DB → đăng ký sử dụng cấu hình vừa lưu.",
+      "originalIds": [
+        "FN-025-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-04",
+      "sourceRows": [
+        52
+      ],
+      "service": "Company-Membership",
+      "title": "MST chuẩn hóa không tạo doanh nghiệp trùng",
+      "boundary": "API/lifecycle normalization → unique index DB.",
+      "originalIds": [
+        "FN-020-01-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-05",
+      "sourceRows": [
+        53
+      ],
+      "service": "Company-Membership",
+      "title": "Tệp sai nội dung không thành chứng từ hợp lệ",
+      "boundary": "Upload parser + storage/metadata transaction; không lặp toàn bộ danh sách extension Unit.",
+      "originalIds": [
+        "FN-020-02-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-06",
+      "sourceRows": [
+        54
+      ],
+      "service": "Company-Membership",
+      "title": "Bổ sung và nộp lại hồ sơ theo yêu cầu",
+      "boundary": "Lifecycle → chứng từ/hồ sơ/lịch sử persisted.",
+      "originalIds": [
+        "FN-020-02-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-07",
+      "sourceRows": [
+        55
+      ],
+      "service": "Company-Membership",
+      "title": "Quyền xét duyệt đăng ký doanh nghiệp thuộc SA",
+      "boundary": "HTTP + authority thực, không chỉ gọi rule từ chối role.",
+      "originalIds": [
+        "FN-020-03-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-08",
+      "sourceRows": [
+        57
+      ],
+      "service": "Company-Membership",
+      "title": "Quản trị doanh nghiệp đã duyệt và chuyển trạng thái",
+      "boundary": "HTTP → version/state/history DB; kiểm lý do và phiên bị ảnh hưởng.",
+      "originalIds": [
+        "FN-022-01-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-09",
+      "sourceRows": [
+        58,
+        59
+      ],
+      "service": "Company-Membership",
+      "title": "Tra cứu quan hệ gia nhập bằng đúng Company authority",
+      "boundary": "HTTP → IAM-verified company → membership/application/invitation query.",
+      "originalIds": [
+        "FN-011-01-TC01",
+        "FN-011-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-10",
+      "sourceRows": [
+        60
+      ],
+      "service": "Company-Membership",
+      "title": "Duyệt lại đơn gia nhập không cấp hai tư cách",
+      "boundary": "Transaction + unique constraints + adapter cấp quyền; so sánh số lần cấp quyền.",
+      "originalIds": [
+        "FN-026-02-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-11",
+      "sourceRows": [
+        61,
+        62
+      ],
+      "service": "Company-Membership",
+      "title": "Danh sách/hồ sơ hội viên và tệp chỉ trong quan hệ được phép",
+      "boundary": "HTTP → membership ownership DB → private file authorization.",
+      "originalIds": [
+        "FN-031-01-TC01",
+        "FN-031-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-12",
+      "sourceRows": [
+        63
+      ],
+      "service": "Company-Membership",
+      "title": "Tạm ngưng/chấm dứt/khôi phục hội viên có lịch sử",
+      "boundary": "Lifecycle transaction → trạng thái, lịch sử và sự kiện.",
+      "originalIds": [
+        "FN-031-02-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-13",
+      "sourceRows": [
+        64
+      ],
+      "service": "Company-Membership",
+      "title": "Phiên bản gói hội viên giữ giá và bốn hạn mức",
+      "boundary": "Package/version DB → kỳ mua; không tạo CRUD danh mục quyền lợi đã bỏ.",
+      "originalIds": [
+        "FN-028-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-14",
+      "sourceRows": [
+        65,
+        66
+      ],
+      "service": "Company-Membership",
+      "title": "Ưu đãi gói: lưu và áp đúng kỳ/đúng hiệp hội",
+      "boundary": "Promotion DB → mua gói với scope/thời điểm cố định; kiểm giá persisted.",
+      "originalIds": [
+        "FN-030-01-TC04",
+        "FN-029-01-TC12"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-15",
+      "sourceRows": [
+        67,
+        68
+      ],
+      "service": "Company-Membership",
+      "title": "Rời và xin gia nhập lại không tạo quan hệ/đơn đang mở trùng",
+      "boundary": "Quy trình leave → application store + unique constraints.",
+      "originalIds": [
+        "FN-031-03-TC08",
+        "FN-031-03-TC09"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-16",
+      "sourceRows": [
+        69,
+        129
+      ],
+      "service": "Company-Membership",
+      "title": "Quyền lợi đúng tenant và tranh hạn mức cuối",
+      "boundary": "Đọc quan hệ/gói thật + concurrent admission dưới transaction; không dùng fake quota counter.",
+      "originalIds": [
+        "FN-031-03-TC10",
+        "FN-031-03-TC11"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-17",
+      "sourceRows": [
+        70
+      ],
+      "service": "Company-Membership",
+      "title": "Mua gói hội viên yêu cầu Company authority",
+      "boundary": "API mua gói → verified authority → obligation; không xem AA/SA mặc nhiên là chủ doanh nghiệp.",
+      "originalIds": [
+        "FN-029-01-TC13"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-18",
+      "sourceRows": [
+        110
+      ],
+      "service": "Company-Membership",
+      "title": "Trợ lý không truy xuất tài liệu/tài khoản ngoài tenant",
+      "boundary": "Company adapter → AI request/context allowlist; kiểm request thực gửi qua port và response.",
+      "originalIds": [
+        "FN-065-01-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-19",
+      "sourceRows": [
+        111,
+        112
+      ],
+      "service": "Company-Membership",
+      "title": "Tài liệu trợ lý: quyền, lỗi xử lý và trạng thái ACTIVE",
+      "boundary": "Upload → storage/metadata → AI ingestion; lỗi không tạo ACTIVE giả.",
+      "originalIds": [
+        "FN-032-01-TC01",
+        "FN-032-04-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-20",
+      "sourceRows": [
+        128
+      ],
+      "service": "Company-Membership",
+      "title": "Hai quyết định cùng phiên bản yêu cầu thay đổi",
+      "boundary": "Hai context tranh optimistic version của cùng yêu cầu; một quyết định có hiệu lực.",
+      "originalIds": [
+        "FN-023-04-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-21",
+      "sourceRows": [
+        145,
+        146,
+        149
+      ],
+      "service": "Company-Membership",
+      "title": "Consumer InvoicePaid: replay, sai đối tượng và thứ tự cũ",
+      "boundary": "Consumer thật → inbox/obligation/period/entitlement transaction; assert không áp kỳ/cấp quyền sai hoặc lặp.",
+      "originalIds": [
+        "FN-029-02-TC02",
+        "FN-029-02-TC03",
+        "FN-029-02-TC04"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-COMPANY-004",
+        "IT-COMPANY-005"
+      ]
+    },
+    {
+      "id": "RP-COMPANY-22",
+      "sourceRows": [
+        147
+      ],
+      "service": "Company-Membership",
+      "title": "Tạo khoản mua rồi Billing lỗi: khôi phục theo cùng khóa",
+      "boundary": "Persist intent → Billing stub lỗi → retry/reconcile; không tạo invoice tùy ý.",
+      "originalIds": [
+        "FN-029-03-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMPANY-23",
+      "sourceRows": [
+        148
+      ],
+      "service": "Company-Membership",
+      "title": "Thanh toán tranh hủy khoản mua",
+      "boundary": "Consumer và cancel song song → kết quả kỳ/giao dịch nhất quán sau commit.",
+      "originalIds": [
+        "FN-029-03-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-01",
+      "sourceRows": [
+        71,
+        72
+      ],
+      "service": "Billing-Payment",
+      "title": "Merchant hiệp hội: lưu khác với bật nhận tiền",
+      "boundary": "HTTP → secret store/merchant DB → checkout readiness; provider dùng local stub.",
+      "originalIds": [
+        "FN-053-01-TC03",
+        "FN-053-01-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-02",
+      "sourceRows": [
+        73,
+        74,
+        75
+      ],
+      "service": "Billing-Payment",
+      "title": "Merchant nền tảng: lưu khóa, che secret và authority SA",
+      "boundary": "HTTP serialization + cipher/store thật; Business/AA không truy cập cấu hình.",
+      "originalIds": [
+        "FN-052-01-TC07",
+        "FN-052-01-TC08",
+        "FN-052-01-TC09"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-BILL-006"
+      ]
+    },
+    {
+      "id": "RP-BILL-03",
+      "sourceRows": [
+        76,
+        77,
+        171
+      ],
+      "service": "Billing-Payment",
+      "title": "Checkout: payer/số tiền từ hóa đơn và kiểm hạn thanh toán",
+      "boundary": "API → verified invoice → PayOS stub; denial không tạo payment intent/order.",
+      "originalIds": [
+        "FN-055-01-TC06",
+        "FN-055-01-TC07",
+        "FN-055-01-TC09"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-04",
+      "sourceRows": [
+        78
+      ],
+      "service": "Billing-Payment",
+      "title": "Provider timeout khi đối soát không đổi PAID",
+      "boundary": "HTTP provider stub timeout → payment store; trạng thái tiền giữ an toàn.",
+      "originalIds": [
+        "FN-055-02-TC04"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-BILL-011"
+      ]
+    },
+    {
+      "id": "RP-BILL-05",
+      "sourceRows": [
+        79,
+        80
+      ],
+      "service": "Billing-Payment",
+      "title": "Khoản thu hiệp hội phân biệt payer/payee",
+      "boundary": "Query DB nhiều loại invoice → danh sách/tổng theo bên trả/nhận.",
+      "originalIds": [
+        "FN-054-01-TC01",
+        "FN-054-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-06",
+      "sourceRows": [
+        81,
+        82
+      ],
+      "service": "Billing-Payment",
+      "title": "Hủy khoản chưa thu; không hủy PAID hoặc lách đăng ký sự kiện",
+      "boundary": "Receiver authorization → payment cancellation → persisted invoice/history.",
+      "originalIds": [
+        "FN-056-01-TC04",
+        "FN-056-01-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-07",
+      "sourceRows": [
+        83,
+        84,
+        85
+      ],
+      "service": "Billing-Payment",
+      "title": "Hồ sơ tài chính hợp nhất không nhân bản invoice",
+      "boundary": "Invoice + nhiều attempts/transactions → workspace query và authority SA.",
+      "originalIds": [
+        "FN-054-02-TC02",
+        "FN-054-02-TC03",
+        "FN-054-02-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-08",
+      "sourceRows": [
+        116,
+        117,
+        118
+      ],
+      "service": "Billing-Payment",
+      "title": "Tổng thu và drilldown khớp các hóa đơn cấu thành",
+      "boundary": "SQL aggregate/join → drilldown + authority; không lặp phép cộng thuần Unit.",
+      "originalIds": [
+        "FN-054-01-TC03",
+        "FN-054-01-TC04",
+        "FN-054-01-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-09",
+      "sourceRows": [
+        163,
+        164
+      ],
+      "service": "Billing-Payment",
+      "title": "Webhook sai xác minh/đơn/số tiền không ghi nhận thu",
+      "boundary": "HTTP webhook → verifier → đối chiếu persisted intent/invoice; snapshot DB không đổi.",
+      "originalIds": [
+        "FN-055-02-TC05",
+        "FN-055-02-TC06"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-BILL-001",
+        "IT-BILL-008"
+      ]
+    },
+    {
+      "id": "RP-BILL-10",
+      "sourceRows": [
+        165,
+        166
+      ],
+      "service": "Billing-Payment",
+      "title": "Webhook replay tranh provider refresh chỉ quyết toán một lần",
+      "boundary": "Hai luồng xác nhận cùng invoice → transaction lock/unique event; đếm transaction và outbox.",
+      "originalIds": [
+        "FN-055-02-TC07",
+        "FN-055-02-TC08"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-BILL-007"
+      ]
+    },
+    {
+      "id": "RP-BILL-11",
+      "sourceRows": [
+        167
+      ],
+      "service": "Billing-Payment",
+      "title": "Lỗi outbox sau cập nhật tiền rollback toàn bộ",
+      "boundary": "Fault injection tại PostgreSQL trong đường quyết toán thật; DB primitive chỉ là kiểm tra nền, chưa đủ thay luồng này.",
+      "originalIds": [
+        "FN-055-01-TC08"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-BILL-003",
+        "IT-BILL-009"
+      ]
+    },
+    {
+      "id": "RP-BILL-12",
+      "sourceRows": [
+        168
+      ],
+      "service": "Billing-Payment",
+      "title": "Một provider transaction không được phân bổ hai invoice",
+      "boundary": "Hai invoice/transactions thật + unique financial identity; không chỉ xét số tiền.",
+      "originalIds": [
+        "FN-055-02-TC09"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-BILL-010"
+      ]
+    },
+    {
+      "id": "RP-BILL-13",
+      "sourceRows": [
+        170
+      ],
+      "service": "Billing-Payment",
+      "title": "Checkout chưa rõ kết quả phải đối soát khóa trước retry",
+      "boundary": "Intent DB → PayOS stub unknown result → retry; kiểm số đơn thực tạo.",
+      "originalIds": [
+        "FN-055-03-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-BILL-14",
+      "sourceRows": [
+        172
+      ],
+      "service": "Billing-Payment",
+      "title": "Biên nhận dùng chung giữa các workspace được phép",
+      "boundary": "Receipt store → các API view; một chứng từ persisted, không phát hành lại.",
+      "originalIds": [
+        "FN-054-03-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-01",
+      "sourceRows": [
+        86,
+        87
+      ],
+      "service": "Community-Event",
+      "title": "Vòng đời bài tin và chống ghi đè đồng thời",
+      "boundary": "Article/history DB + hai context phiên bản; không chỉ gọi Article.Update trong bộ nhớ.",
+      "originalIds": [
+        "FN-045-02-TC04",
+        "FN-045-02-TC05"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-COMMUNITY-001"
+      ]
+    },
+    {
+      "id": "RP-COMM-02",
+      "sourceRows": [
+        88,
+        89
+      ],
+      "service": "Community-Event",
+      "title": "Lịch sử/thống kê đọc tin theo tenant",
+      "boundary": "Version/read aggregate query → response; tenant khác không đọc được.",
+      "originalIds": [
+        "FN-045-03-TC01",
+        "FN-045-03-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-03",
+      "sourceRows": [
+        90,
+        91,
+        92
+      ],
+      "service": "Community-Event",
+      "title": "Bài/tệp công khai và MEMBERS_ONLY theo authority",
+      "boundary": "API article → membership/authority → private media; link trực tiếp không bỏ qua quyền.",
+      "originalIds": [
+        "FN-046-01-TC01",
+        "FN-046-02-TC01",
+        "FN-046-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-04",
+      "sourceRows": [
+        93,
+        94
+      ],
+      "service": "Community-Event",
+      "title": "Khảo sát ẩn danh và nộp lại không thêm participation",
+      "boundary": "Answer/participation transaction + unique index + result projection; không lặp ma trận điểm ngoài thang của Unit.",
+      "originalIds": [
+        "FN-047-04-TC01",
+        "FN-047-03-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-05",
+      "sourceRows": [
+        95,
+        153
+      ],
+      "service": "Community-Event",
+      "title": "Bỏ phiếu đồng thời, ballot tách định danh participation",
+      "boundary": "Voting repository + PostgreSQL race/unique; kiểm schema và dữ liệu sau bỏ phiếu.",
+      "originalIds": [
+        "FN-048-02-TC03",
+        "FN-048-02-TC04"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-COMMUNITY-002",
+        "IT-COMMUNITY-004"
+      ]
+    },
+    {
+      "id": "RP-COMM-06",
+      "sourceRows": [
+        96,
+        97
+      ],
+      "service": "Community-Event",
+      "title": "Điểm danh QR và offline/manual không ghi lặp",
+      "boundary": "HTTP → verify QR → attendance unique DB; không chạy lại toàn bộ biên cửa sổ/khác sự kiện đã có Unit.",
+      "originalIds": [
+        "FN-051-03-TC03",
+        "FN-051-02-TC08"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-07",
+      "sourceRows": [
+        98
+      ],
+      "service": "Community-Event",
+      "title": "Nhiều đăng ký tranh chỗ cuối",
+      "boundary": "Concurrent registration transactions và capacity counter; assert trạng thái giữ/chờ sau commit.",
+      "originalIds": [
+        "FN-050-01-TC08"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-08",
+      "sourceRows": [
+        99
+      ],
+      "service": "Community-Event",
+      "title": "Hủy đăng ký đã thu tiền không tự hoàn tiền/xóa giao dịch",
+      "boundary": "Registration cancellation → Billing adapter + persisted invoice/registration.",
+      "originalIds": [
+        "FN-050-02-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-09",
+      "sourceRows": [
+        150
+      ],
+      "service": "Community-Event",
+      "title": "InvoicePaid replay chỉ xác nhận một đăng ký",
+      "boundary": "Actual consumer/inbox → registration confirmation transaction.",
+      "originalIds": [
+        "FN-050-01-TC09"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-10",
+      "sourceRows": [
+        151
+      ],
+      "service": "Community-Event",
+      "title": "Billing lỗi khi đang giữ chỗ có trạng thái đối soát",
+      "boundary": "Reservation DB → invoice stub failure → reconcile/release; không để chỗ mồ côi.",
+      "originalIds": [
+        "FN-050-01-TC10"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-11",
+      "sourceRows": [
+        152
+      ],
+      "service": "Community-Event",
+      "title": "Hủy và đôn hàng chờ đồng thời",
+      "boundary": "Concurrent cancellation/promotion locks → chỉ một người nhận mỗi chỗ.",
+      "originalIds": [
+        "FN-050-01-TC11"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-COMM-12",
+      "sourceRows": [
+        154
+      ],
+      "service": "Community-Event",
+      "title": "Danh sách cử tri chốt không đổi theo cập nhật hội viên",
+      "boundary": "Mở phiên tạo snapshot DB → membership update → đối chiếu electorate.",
+      "originalIds": [
+        "FN-048-01-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-01",
+      "sourceRows": [
+        32,
+        33
+      ],
+      "service": "B2B-Networking",
+      "title": "Đơn vị đo: SA CRUD và chặn Business/AA",
+      "boundary": "HTTP → catalog DB; không khôi phục trang cấu hình thời hạn đã bỏ.",
+      "originalIds": [
+        "FN-044-01-TC01",
+        "FN-044-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-02",
+      "sourceRows": [
+        100,
+        101
+      ],
+      "service": "B2B-Networking",
+      "title": "Lịch sử tương tác chỉ của doanh nghiệp hiện tại",
+      "boundary": "API → verified company → interaction query; không có SavedPost.",
+      "originalIds": [
+        "FN-037-01-TC01",
+        "FN-037-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-03",
+      "sourceRows": [
+        102
+      ],
+      "service": "B2B-Networking",
+      "title": "Mở gợi ý AI phải kiểm lại quyền ứng viên",
+      "boundary": "Recommendation/cache result → live relation/status DB → projection.",
+      "originalIds": [
+        "FN-038-01-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-04",
+      "sourceRows": [
+        103,
+        104
+      ],
+      "service": "B2B-Networking",
+      "title": "Tìm doanh nghiệp/bài theo hiệp hội và quyền hiện tại",
+      "boundary": "SQL visibility/membership filters → response public/private.",
+      "originalIds": [
+        "FN-033-01-TC01",
+        "FN-033-01-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-05",
+      "sourceRows": [
+        105
+      ],
+      "service": "B2B-Networking",
+      "title": "Lời mời song song cùng cặp và quyền rút lời mời",
+      "boundary": "Concurrent requests → normalized pair unique + requester authorization.",
+      "originalIds": [
+        "FN-040-01-TC04"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-B2B-001"
+      ]
+    },
+    {
+      "id": "RP-B2B-06",
+      "sourceRows": [
+        106,
+        107
+      ],
+      "service": "B2B-Networking",
+      "title": "Quét QR danh thiếp cố định và Company authority",
+      "boundary": "QR resolver → verified company/visibility → card; không có mã nhập/đổi QR cũ.",
+      "originalIds": [
+        "FN-043-02-TC01",
+        "FN-043-02-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-07",
+      "sourceRows": [
+        108,
+        159
+      ],
+      "service": "B2B-Networking",
+      "title": "Chat/tệp riêng chỉ cho bên tham gia có authority",
+      "boundary": "HTTP → conversation membership → attachment storage; không chỉ gọi ID validator.",
+      "originalIds": [
+        "FN-041-04-TC01",
+        "FN-041-02-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-08",
+      "sourceRows": [
+        109
+      ],
+      "service": "B2B-Networking",
+      "title": "Chặn/bỏ chặn/kết thúc quan hệ giữ lịch sử đúng quy tắc",
+      "boundary": "Connection lifecycle/history transaction → chat read permission.",
+      "originalIds": [
+        "FN-040-04-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-09",
+      "sourceRows": [
+        155
+      ],
+      "service": "B2B-Networking",
+      "title": "Tạo kết nối gặp lỗi outbox phải rollback",
+      "boundary": "Fault injection ở outbox DB trong repository create thật; kiểm connection/history/event cùng rollback.",
+      "originalIds": [
+        "FN-040-01-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-10",
+      "sourceRows": [
+        156
+      ],
+      "service": "B2B-Networking",
+      "title": "Nhận giới thiệu không tự tạo connection/conversation",
+      "boundary": "Introduction workflow → ba bảng persisted; gửi kết nối là bước riêng.",
+      "originalIds": [
+        "FN-040-01-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-11",
+      "sourceRows": [
+        157,
+        158
+      ],
+      "service": "B2B-Networking",
+      "title": "Xóa lịch sử phía mình, bên kia giữ và tin mới xuất hiện",
+      "boundary": "Actual messaging repository → marker/sequence SQL; hai phía có kết quả khác nhau.",
+      "originalIds": [
+        "FN-041-04-TC02",
+        "FN-041-04-TC03"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-B2B-002"
+      ]
+    },
+    {
+      "id": "RP-B2B-12",
+      "sourceRows": [
+        160
+      ],
+      "service": "B2B-Networking",
+      "title": "Receipt replay không trùng và unread nhất quán",
+      "boundary": "Receipt store + unique index + unread projection, không chỉ factory tạo receipt.",
+      "originalIds": [
+        "FN-041-03-TC02"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-B2B-003"
+      ]
+    },
+    {
+      "id": "RP-B2B-13",
+      "sourceRows": [
+        161
+      ],
+      "service": "B2B-Networking",
+      "title": "Realtime đã mở phải kiểm lại sau chặn kết nối",
+      "boundary": "WebSocket thật → thay connection state DB → gửi/đọc tiếp; không thay bằng test REST.",
+      "originalIds": [
+        "FN-041-02-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-14",
+      "sourceRows": [
+        162
+      ],
+      "service": "B2B-Networking",
+      "title": "Route chỉnh sửa/xóa từng tin đã bỏ không tồn tại",
+      "boundary": "Kiểm bảng route/pipeline HTTP thực; chỉ còn xóa lịch sử phía người bấm.",
+      "originalIds": [
+        "FN-041-04-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-15",
+      "sourceRows": [
+        191
+      ],
+      "service": "B2B-Networking",
+      "title": "Bài BUY/SELL chỉ tham chiếu đơn vị đang dùng",
+      "boundary": "Post create/update → catalog DB → persisted reference; không kiểm enum đơn lẻ.",
+      "originalIds": [
+        "FN-035-01-TC07"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-B2B-16",
+      "sourceRows": [
+        195
+      ],
+      "service": "B2B-Networking",
+      "title": "Catalog doanh nghiệp: đơn vị hợp lệ và HIDDEN không lộ",
+      "boundary": "Catalog write/query DB, hai company; không gộp với bài đăng vì khác đường lưu/quyền đọc.",
+      "originalIds": [
+        "FN-034-01-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-NOTIFY-01",
+      "sourceRows": [
+        34
+      ],
+      "service": "Notification",
+      "title": "Quản trị mẫu/cấu hình chỉ đúng authority SA",
+      "boundary": "HTTP → permissions → template/config store.",
+      "originalIds": [
+        "FN-059-01-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-NOTIFY-02",
+      "sourceRows": [
+        35,
+        178
+      ],
+      "service": "Notification",
+      "title": "Thiết bị push thuộc đúng Business/chủ token",
+      "boundary": "API đăng ký/xóa → verified account/company → device store.",
+      "originalIds": [
+        "FN-057-03-TC03",
+        "FN-057-03-TC06"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-NOTIFY-03",
+      "sourceRows": [
+        37,
+        174
+      ],
+      "service": "Notification",
+      "title": "Inbox recipient và tenant không đọc chéo",
+      "boundary": "Actual store query + auth API; hai tenant/recipient thực, không chỉ public recipient.",
+      "originalIds": [
+        "FN-057-01-TC04",
+        "FN-057-01-TC06"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-NOTIFY-002"
+      ]
+    },
+    {
+      "id": "RP-NOTIFY-04",
+      "sourceRows": [
+        173
+      ],
+      "service": "Notification",
+      "title": "Producer event replay không nhân notification/recipient",
+      "boundary": "Actual notification store qua hai context; unique source identity và recipient rows.",
+      "originalIds": [
+        "FN-057-01-TC05"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-NOTIFY-001"
+      ]
+    },
+    {
+      "id": "RP-NOTIFY-05",
+      "sourceRows": [
+        175
+      ],
+      "service": "Notification",
+      "title": "Read-all tranh tin đến mới theo cutoff xác định",
+      "boundary": "Store transaction/cutoff + unread count; kiểm cả cạnh tranh, không đếm mock calls.",
+      "originalIds": [
+        "FN-057-02-TC01"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-NOTIFY-002"
+      ]
+    },
+    {
+      "id": "RP-NOTIFY-06",
+      "sourceRows": [
+        176
+      ],
+      "service": "Notification",
+      "title": "Token thiết bị đổi phiên không giữ owner cũ trái contract",
+      "boundary": "Hai login/account → đăng ký lại cùng token → device ownership DB.",
+      "originalIds": [
+        "FN-057-03-TC04"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-NOTIFY-07",
+      "sourceRows": [
+        177
+      ],
+      "service": "Notification",
+      "title": "FCM invalid token/lỗi provider không báo delivered giả",
+      "boundary": "Worker → FCM local stub → delivery/device/retry DB.",
+      "originalIds": [
+        "FN-057-03-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-NOTIFY-08",
+      "sourceRows": [
+        192
+      ],
+      "service": "Notification",
+      "title": "SMTP thiếu cấu hình trả lỗi an toàn",
+      "boundary": "Admin HTTP → runtime config → email transport, không gửi mail thật và không lộ secret.",
+      "originalIds": [
+        "FN-058-02-TC01"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-INSIGHTS-01",
+      "sourceRows": [
+        113
+      ],
+      "service": "Insights-Audit",
+      "title": "AI/provider lỗi khi job chạy có fallback minh bạch",
+      "boundary": "Job worker → AI stub → persisted status/rationale AI hoặc RULES.",
+      "originalIds": [
+        "FN-060-02-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-INSIGHTS-02",
+      "sourceRows": [
+        114,
+        180
+      ],
+      "service": "Insights-Audit",
+      "title": "Export chỉ tải đúng tenant, READY và chưa hết hạn",
+      "boundary": "Job state/tenant DB → download authorization → file; không chỉ gọi enum transition.",
+      "originalIds": [
+        "FN-061-02-TC01",
+        "FN-061-02-TC02"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-INSIGHTS-03",
+      "sourceRows": [
+        115
+      ],
+      "service": "Insights-Audit",
+      "title": "Audit read/export không lộ secret từ dữ liệu nghiệp vụ",
+      "boundary": "Ingestion → persisted sanitized event → query/export serialization.",
+      "originalIds": [
+        "FN-062-01-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-INSIGHTS-04",
+      "sourceRows": [
+        179
+      ],
+      "service": "Insights-Audit",
+      "title": "Replay sự kiện không cộng audit/metric hai lần",
+      "boundary": "Actual consumer/inbox transaction → event/metric aggregate; unique inbox nền chưa chứng minh toàn luồng.",
+      "originalIds": [
+        "BC-IT-179"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-INSIGHTS-001"
+      ]
+    },
+    {
+      "id": "RP-INSIGHTS-05",
+      "sourceRows": [
+        181
+      ],
+      "service": "Insights-Audit",
+      "title": "Nguồn báo cáo timeout không giả tổng số 0",
+      "boundary": "Report adapter fault → response evidence/availability.",
+      "originalIds": [
+        "FN-061-01-TC05"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-INSIGHTS-06",
+      "sourceRows": [
+        182
+      ],
+      "service": "Insights-Audit",
+      "title": "Hai worker tranh lease export/AI job",
+      "boundary": "Hai DB connections + claim/lease → chỉ một owner hoàn tất ghi kết quả.",
+      "originalIds": [
+        "BC-IT-182"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-INSIGHTS-07",
+      "sourceRows": [
+        193
+      ],
+      "service": "Insights-Audit",
+      "title": "Chăm sóc hội viên thiếu/trễ nguồn có tình trạng bằng chứng",
+      "boundary": "Engagement source adapter → read model/job → API; không bịa sự kiện.",
+      "originalIds": [
+        "FN-060-01-TC03"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-AI-01",
+      "sourceRows": [
+        183
+      ],
+      "service": "AI",
+      "title": "JWT nội bộ sai caller/tenant dừng trước model/context",
+      "boundary": "Actual FastAPI dependencies + RS256 fixture + signed-tenant binding; không override auth.",
+      "originalIds": [
+        "FN-065-01-TC07"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-AI-003"
+      ]
+    },
+    {
+      "id": "RP-AI-02",
+      "sourceRows": [
+        184
+      ],
+      "service": "AI",
+      "title": "Cache câu hỏi giống nhau không chia sẻ giữa hiệp hội",
+      "boundary": "Actual cache backend/key/manifest + tenant-bound retrieval; không chỉ so sánh key strings.",
+      "originalIds": [
+        "FN-065-01-TC08"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-AI-03",
+      "sourceRows": [
+        185,
+        186
+      ],
+      "service": "AI",
+      "title": "Khóa AI replay cùng payload và conflict khi đổi payload",
+      "boundary": "Actual admission lock + partial unique PostgreSQL + usage reservation; không chỉ mock idempotency repository.",
+      "originalIds": [
+        "FN-065-01-TC09",
+        "FN-065-01-TC10"
+      ],
+      "coverage": "PARTIAL",
+      "implementedBy": [
+        "IT-AI-001"
+      ]
+    },
+    {
+      "id": "RP-AI-04",
+      "sourceRows": [
+        187
+      ],
+      "service": "AI",
+      "title": "Retrieval không dùng document ngừng/xóa/hết hạn",
+      "boundary": "Actual PostgreSQL full-text join/filter; có positive control và tenant thứ hai.",
+      "originalIds": [
+        "FN-065-01-TC11"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-AI-002"
+      ]
+    },
+    {
+      "id": "RP-AI-05",
+      "sourceRows": [
+        188
+      ],
+      "service": "AI",
+      "title": "Provider ngắt stream không lưu hoàn tất giả và nhả slot",
+      "boundary": "Real HTTP streaming stub → orchestration → execution/usage/slot cleanup DB.",
+      "originalIds": [
+        "FN-065-01-TC12"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-AI-06",
+      "sourceRows": [
+        189
+      ],
+      "service": "AI",
+      "title": "Account-context tool chỉ nhận ID đã được service xác minh",
+      "boundary": "Company/AI tool adapter → trusted account context; user text không trở thành authority.",
+      "originalIds": [
+        "FN-065-01-TC13"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-GW-01",
+      "sourceRows": [
+        130,
+        132,
+        133
+      ],
+      "service": "Gateway",
+      "title": "Host/tenant và route public: đúng service, sai host hoặc tenant bị chặn",
+      "boundary": "Actual Gateway + local HTTP downstream/site/IAM stubs; không gọi helper host trong bộ nhớ.",
+      "originalIds": [
+        "BC-IT-130",
+        "BC-IT-132",
+        "BC-IT-133"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-GW-02",
+      "sourceRows": [
+        131
+      ],
+      "service": "Gateway",
+      "title": "Proxy loại header authority giả từ caller",
+      "boundary": "Actual Gateway/Ocelot → Kestrel downstream quan sát headers; giữ Bearer, bỏ scope/header nội bộ.",
+      "originalIds": [
+        "BC-IT-131"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-GATEWAY-002"
+      ]
+    },
+    {
+      "id": "RP-GW-03",
+      "sourceRows": [
+        134,
+        135
+      ],
+      "service": "Gateway",
+      "title": "Internal boundary chặn đường thường và encoded trước proxy",
+      "boundary": "Actual Gateway với catch-all downstream trả 200 nếu bị chạm; cả OPTIONS phải 404 và downstream calls=0.",
+      "originalIds": [
+        "BC-IT-134",
+        "BC-IT-135"
+      ],
+      "coverage": "COVERED",
+      "implementedBy": [
+        "IT-GATEWAY-001"
+      ]
+    },
+    {
+      "id": "RP-GW-04",
+      "sourceRows": [
+        136
+      ],
+      "service": "Gateway",
+      "title": "Rate limit ở đúng ngưỡng và trên ngưỡng",
+      "boundary": "Actual HTTP limiter/backend, thời gian điều khiển; không chỉ kiểm giá trị policy.",
+      "originalIds": [
+        "BC-IT-136"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    },
+    {
+      "id": "RP-GW-05",
+      "sourceRows": [
+        137
+      ],
+      "service": "Gateway",
+      "title": "Downstream timeout trả lỗi hữu hạn",
+      "boundary": "Actual Ocelot → local server chậm; response/timeout/call count thực.",
+      "originalIds": [
+        "BC-IT-137"
+      ],
+      "coverage": "NOT_IMPLEMENTED",
+      "implementedBy": []
+    }
+  ]
+}

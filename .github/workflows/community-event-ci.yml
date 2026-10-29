@@ -37,18 +37,6 @@ jobs:
     name: Release build and curated regression
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: ci-disposable-admin
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -66,22 +54,8 @@ jobs:
       - name: Build Release
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
-      - name: Create isolated normal-role test database
-        env:
-          PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          set -euo pipefail
-          database="communityevent_test_$(openssl rand -hex 16)"
-          # Static credentials apply only to this disposable CI database; never a production connection.
-          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 --quiet \
-            --command "CREATE ROLE community_ci LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
-            --command "CREATE DATABASE $database OWNER community_ci" \
-            --command "REVOKE ALL ON DATABASE $database FROM PUBLIC"
-          echo "COMMUNITYEVENT_POSTGRES_TEST_CONNECTION=Host=127.0.0.1;Port=5432;Database=$database;Username=community_ci;Password=ci-disposable-role" >> "$GITHUB_ENV"
-
-      - name: Run all 18 curated cases including 6 PostgreSQL cases
-        # No filter: both test projects and every runner case are included.
-        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
+      - name: Run Unit tests only
+        run: dotnet test services/community-event-service/tests/BizConnect.CommunityEvent.UnitTests/BizConnect.CommunityEvent.UnitTests.csproj --configuration Release --no-build --no-restore
 
   image:
     name: Validate and push production Docker image

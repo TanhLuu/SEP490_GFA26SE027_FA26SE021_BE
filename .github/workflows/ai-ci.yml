@@ -1,6 +1,6 @@
 name: AI CI/CD
 
-# Python 3.12 / FastAPI: locked install and lint. Report 5 does not include AI test cases.
+# Python 3.12 / FastAPI: locked runtime, lint and the planned AI Unit suite.
 on:
   push:
     branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
@@ -41,7 +41,14 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       - name: Install locked dependencies
-        run: uv sync --locked --python 3.12
+        run: |
+          uv sync --locked --python 3.12
+          uv pip install -r ../../tests/requirements-python.txt
+
+      - name: Unit tests
+        env:
+          AI_ENVIRONMENT: Test
+        run: uv run --no-sync python -m pytest tests/test_planned_18_units.py -q
 
       - name: Check installed dependencies
         run: uv pip check

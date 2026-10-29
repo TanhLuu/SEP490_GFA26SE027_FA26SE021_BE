@@ -14,5 +14,6 @@
     <ProjectReference Include="../../src/BizConnect.CompanyMembership.Domain/BizConnect.CompanyMembership.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.CompanyMembership.Application/BizConnect.CompanyMembership.Application.csproj" />
     <ProjectReference Include="../../src/BizConnect.CompanyMembership.Infrastructure/BizConnect.CompanyMembership.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/BizConnect.CompanyMembership.API/BizConnect.CompanyMembership.API.csproj" />
   </ItemGroup>
 </Project>

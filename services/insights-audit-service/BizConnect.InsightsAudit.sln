@@ -1,4 +1,4 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.10.12224.181
@@ -10,6 +10,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.InsightsAudit.Infrastructure", "src\BizConnect.InsightsAudit.Infrastructure\BizConnect.InsightsAudit.Infrastructure.csproj", "{00000008-0000-4000-8000-000000000003}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.InsightsAudit.API", "src\BizConnect.InsightsAudit.API\BizConnect.InsightsAudit.API.csproj", "{00000008-0000-4000-8000-000000000004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.InsightsAudit.UnitTests", "tests\BizConnect.InsightsAudit.UnitTests\BizConnect.InsightsAudit.UnitTests.csproj", "{0732D9A7-BA1F-4F32-A027-69B355AB50B7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.InsightsAudit.IntegrationTests", "tests\BizConnect.InsightsAudit.IntegrationTests\BizConnect.InsightsAudit.IntegrationTests.csproj", "{7878311E-37D0-4C0C-B7A7-AE6FA516A9B0}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -33,6 +37,14 @@ Global
 		{00000008-0000-4000-8000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{00000008-0000-4000-8000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{00000008-0000-4000-8000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0732D9A7-BA1F-4F32-A027-69B355AB50B7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0732D9A7-BA1F-4F32-A027-69B355AB50B7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0732D9A7-BA1F-4F32-A027-69B355AB50B7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0732D9A7-BA1F-4F32-A027-69B355AB50B7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7878311E-37D0-4C0C-B7A7-AE6FA516A9B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7878311E-37D0-4C0C-B7A7-AE6FA516A9B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7878311E-37D0-4C0C-B7A7-AE6FA516A9B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7878311E-37D0-4C0C-B7A7-AE6FA516A9B0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

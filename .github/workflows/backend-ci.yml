@@ -2,11 +2,10 @@ name: Backend Validation
 on:
   push:
     branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
-    paths: ["gateway/**", "services/**", "contracts/**", "building-blocks/**", "deploy/ci/**", "Directory.Build.props", "Directory.Build.targets", ".github/workflows/backend-ci.yml"]
+    paths: ["gateway/**", "services/**", "tests/**", "contracts/**", "building-blocks/**", "deploy/ci/**", "Directory.Build.props", "Directory.Build.targets", ".github/workflows/backend-ci.yml"]
   pull_request:
-    paths: ["gateway/**", "services/**", "contracts/**", "building-blocks/**", "deploy/ci/**", "Directory.Build.props", "Directory.Build.targets", ".github/workflows/backend-ci.yml"]
+    paths: ["gateway/**", "services/**", "tests/**", "contracts/**", "building-blocks/**", "deploy/ci/**", "Directory.Build.props", "Directory.Build.targets", ".github/workflows/backend-ci.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
   packages: write
@@ -16,10 +15,9 @@ concurrency:
 env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
-
 jobs:
   validate:
-    name: ${{ matrix.name }} Release validation
+    name: ${{ matrix.name }} Release build and Unit
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -28,46 +26,22 @@ jobs:
         include:
           - name: Gateway
             solution: gateway/BizConnect.Gateway.sln
-            test: false
-            database: ""
           - name: IAM
             solution: services/iam-service/BizConnect.IAM.sln
-            test: false
-            database: ""
           - name: Platform
             solution: services/platform-tenant-service/BizConnect.PlatformTenant.sln
-            test: true
-            database: platform_tenant_db_test
-            role: platform_tenant_user
-            connection_variable: ConnectionStrings__DefaultConnection
           - name: Notification
             solution: services/notification-service/BizConnect.Notification.sln
-            test: false
-            database: ""
           - name: Community
             solution: services/community-event-service/BizConnect.CommunityEvent.sln
-            test: true
-            database: communityevent_test_random
-            role: community_ci
-            connection_variable: COMMUNITYEVENT_POSTGRES_TEST_CONNECTION
           - name: B2B
             solution: services/b2b-networking-service/BizConnect.B2BNetworking.sln
-            test: true
-            database: b2b_generated
-            role: b2b_ci
-            connection_variable: B2B_POSTGRES_TEST_ADMIN
           - name: Insights
             solution: services/insights-audit-service/BizConnect.InsightsAudit.sln
-            test: false
-            database: ""
           - name: Company
             solution: services/company-membership-service/BizConnect.CompanyMembership.sln
-            test: false
-            database: ""
           - name: Billing
             solution: services/billing-payment-service/BizConnect.BillingPayment.sln
-            test: true
-            database: ""
     env:
       SOLUTION: ${{ matrix.solution }}
     steps:
@@ -82,60 +56,64 @@ jobs:
         run: dotnet format "$SOLUTION" --verify-no-changes
       - name: Build Release
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
-      - name: Provision isolated PostgreSQL for persistence tests
-        if: matrix.database != '' && matrix.name != 'B2B'
-        env:
-          TEST_DATABASE: ${{ matrix.database }}
-          TEST_ROLE: ${{ matrix.role }}
-          CONNECTION_VARIABLE: ${{ matrix.connection_variable }}
+      - name: Run Unit projects only
         run: |
           set -euo pipefail
-          if [ "$TEST_DATABASE" = communityevent_test_random ]; then
-            TEST_DATABASE="communityevent_test_$(openssl rand -hex 16)"
-          fi
-          # Disposable per-job test credentials only; never a production connection.
-          docker run --detach --name ci-stable-postgres --publish 127.0.0.1:5432:5432 \
-            --env POSTGRES_PASSWORD=ci-disposable-admin postgres:18
-          ready=false
-          for _ in $(seq 1 60); do
-            if docker exec ci-stable-postgres pg_isready --host 127.0.0.1 --username postgres --quiet; then
-              ready=true
-              break
-            fi
-            sleep 1
-          done
-          test "$ready" = true
-          if [ "$CONNECTION_VARIABLE" = B2B_POSTGRES_TEST_ADMIN ]; then
-            # The B2B fixture creates/drops only generated databases it owns.
-            # This disposable role has CREATEDB, never SUPERUSER or CREATEROLE.
-            docker exec ci-stable-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
-              --command "CREATE ROLE $TEST_ROLE LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER CREATEDB NOCREATEROLE"
-            TEST_DATABASE=postgres
+          project="$(find "$(dirname "$SOLUTION")/tests" -name '*.UnitTests.csproj' -print -quit)"
+          if [ -n "$project" ]; then
+            dotnet test "$project" --configuration Release --no-build --no-restore --logger trx --results-directory .artifacts/unit
+          elif [ "${{ matrix.name }}" = Gateway ]; then
+            echo "Gateway is checked by the Integration job."
           else
-            docker exec ci-stable-postgres psql -U postgres -v ON_ERROR_STOP=1 --quiet \
-              --command "CREATE ROLE $TEST_ROLE LOGIN PASSWORD 'ci-disposable-role' NOSUPERUSER NOCREATEDB NOCREATEROLE" \
-              --command "CREATE DATABASE $TEST_DATABASE OWNER $TEST_ROLE" \
-              --command "REVOKE ALL ON DATABASE $TEST_DATABASE FROM PUBLIC"
+            echo "Expected Unit project is missing." >&2
+            exit 1
           fi
-          echo "$CONNECTION_VARIABLE=Host=127.0.0.1;Port=5432;Database=$TEST_DATABASE;Username=$TEST_ROLE;Password=ci-disposable-role" >> "$GITHUB_ENV"
-      - name: Run complete stable regression scope
-        if: matrix.test == true && matrix.name != 'B2B'
-        # Community includes all 18 cases, with all 6 PostgreSQL cases configured.
-        run: dotnet test "$SOLUTION" --configuration Release --no-build --no-restore
-      - name: B2B complete regression with isolated PostgreSQL and Redis
-        if: matrix.name == 'B2B'
-        run: python3 deploy/ci/run_b2b_tests.py --authorized
-      - name: Explain separate system-test scope
-        if: matrix.test == false
+      - name: Preserve Unit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-${{ matrix.name }}
+          path: .artifacts/unit/*.trx
+          if-no-files-found: ignore
+
+  integration:
+    name: AI Unit and isolated Integration
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      AI_ENVIRONMENT: Test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install AI runtime and test dependencies
+        working-directory: services/ai-service
         run: |
-          echo "No Report 5 test cases for this solution; build only. Company tests run in company-membership-ci.yml."
-      - name: Remove owned test infrastructure
-        if: always() && matrix.database != '' && matrix.name != 'B2B'
-        run: docker rm --force ci-stable-postgres >/dev/null 2>&1 || true
+          uv sync --locked --python 3.12
+          uv pip install -r ../../tests/requirements-python.txt
+      - name: Run AI Unit
+        working-directory: services/ai-service
+        run: uv run --no-sync python -m pytest tests/test_planned_18_units.py -q --junitxml=../../.artifacts/ai-unit.xml
+      - name: Run Integration with owned disposable PostgreSQL
+        shell: pwsh
+        run: ./tests/run-tests.ps1 -Suite Integration -Python "$env:GITHUB_WORKSPACE/services/ai-service/.venv/bin/python" -ResultsDirectory "$env:GITHUB_WORKSPACE/.artifacts/integration"
+      - name: Preserve Integration results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-and-ai-unit
+          path: .artifacts/
+          if-no-files-found: warn
 
   image:
     name: ${{ matrix.name }} Docker image
-    needs: validate
+    needs: [validate, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

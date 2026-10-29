@@ -14,5 +14,9 @@
     <ProjectReference Include="../../src/BizConnect.PlatformTenant.API/BizConnect.PlatformTenant.API.csproj" />
     <ProjectReference Include="../../src/BizConnect.PlatformTenant.Infrastructure/BizConnect.PlatformTenant.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/shared/Report5Assembly.cs" Link="Report5/Report5Assembly.cs" />
+    <Compile Include="../../../../tests/shared/Report5Postgres.cs" Link="Report5/Report5Postgres.cs" />
+    <Compile Include="../../../../tests/shared/Report5Api.cs" Link="Report5/Report5Api.cs" />
+  </ItemGroup>
 </Project>
-

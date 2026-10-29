@@ -56,16 +56,8 @@ jobs:
       - name: Build
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
 
-      - name: Test with isolated PostgreSQL and Redis
-        run: python3 deploy/ci/run_b2b_tests.py --authorized
-
-      - name: Preserve test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: b2b-test-results
-          path: .artifacts/codex-g1/b2b-postgres/*.trx
-          if-no-files-found: ignore
+      - name: Unit tests
+        run: dotnet test services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BizConnect.B2BNetworking.UnitTests.csproj --configuration Release --no-build --no-restore
 
   image:
     name: Docker image
