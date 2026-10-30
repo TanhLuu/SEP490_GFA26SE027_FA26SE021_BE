@@ -21,6 +21,39 @@
       "groupTitle": "AI giải thích cho hiệp hội",
       "inputLabel": "Lượt AI giải thích/tháng",
       "required": true
+    },
+    {
+      "code": "AI_CONCURRENT_REQUESTS",
+      "name": "Yêu cầu AI chạy cùng lúc",
+      "description": "Số yêu cầu AI của hiệp hội được chạy cùng lúc trên một máy chủ model (1–16). Bỏ trống = mặc định của máy chủ (2). Yêu cầu vượt mức chờ lượt của chính hiệp hội.",
+      "unit": "yêu cầu",
+      "consumer": "AI Service",
+      "featureCode": "AI_ACCESS",
+      "groupTitle": "Tài nguyên AI của hiệp hội",
+      "inputLabel": "Yêu cầu chạy cùng lúc",
+      "required": false
+    },
+    {
+      "code": "AI_RESERVED_SLOTS",
+      "name": "Suất AI giữ riêng",
+      "description": "Số suất trên máy chủ model chỉ dành cho hiệp hội này (0–16), để không phải chờ hiệp hội khác. 0 = dùng chung. Tổng suất giữ riêng trên một máy chủ luôn chừa ít nhất 1 suất chung; phần vượt không được giữ.",
+      "unit": "suất",
+      "consumer": "AI Service",
+      "featureCode": "AI_ACCESS",
+      "groupTitle": "Tài nguyên AI của hiệp hội",
+      "inputLabel": "Suất giữ riêng",
+      "required": false
+    },
+    {
+      "code": "AI_PRIORITY_WEIGHT",
+      "name": "Trọng số ưu tiên AI",
+      "description": "Phần lượt của hiệp hội trên các suất dùng chung khi nhiều hiệp hội cùng chờ (1–10). 2 = được khoảng gấp đôi lượt so với gói trọng số 1.",
+      "unit": "lần",
+      "consumer": "AI Service",
+      "featureCode": "AI_ACCESS",
+      "groupTitle": "Tài nguyên AI của hiệp hội",
+      "inputLabel": "Trọng số ưu tiên",
+      "required": false
     }
   ]
 }

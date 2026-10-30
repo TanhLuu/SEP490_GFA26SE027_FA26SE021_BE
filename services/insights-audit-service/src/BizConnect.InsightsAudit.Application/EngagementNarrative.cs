@@ -26,6 +26,9 @@ public interface IEngagementNarrativeJobs
     Task<bool> RenewAsync(Guid jobId, Guid leaseToken, CancellationToken ct);
     Task<bool> PrepareAsync(Guid jobId, Guid leaseToken, EngagementNarrativePreparation preparation, CancellationToken ct);
     Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct);
+    /// <summary>Puts a leased job back for a later attempt without spending one of its recovery attempts.
+    /// False when the lease was lost or the job has waited longer than <paramref name="maxWait"/>.</summary>
+    Task<bool> DeferAsync(Guid jobId, Guid leaseToken, TimeSpan delay, TimeSpan maxWait, CancellationToken ct);
 }
 /// <summary>Wakes idle narrative workers in this process as soon as a job is queued; other hosts still poll.</summary>
 public sealed class EngagementNarrativeWakeup
@@ -70,6 +73,11 @@ public sealed class EngagementNarrativeJobHandler(ICurrentActor actor, IEngageme
 }
 public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy, IEngagementNarrative narrative)
 {
+    // AI_BUSY means every model slot of the association's provider is taken (or its monthly allowance is fully
+    // in flight). The job waits its turn instead of failing; after this long in the queue it fails with AI_BUSY.
+    public static readonly TimeSpan BusyRetryDelay = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan BusyMaxWait = TimeSpan.FromMinutes(15);
+
     public async Task RunAsync(EngagementNarrativeJob job, Guid leaseToken, CancellationToken ct)
     {
         EngagementNarrativePreparation? prepared = null;
@@ -85,7 +93,12 @@ public sealed class EngagementNarrativeJobRunner(IEngagementNarrativeJobs jobs, 
             await jobs.CompleteAsync(job.JobId, leaseToken, result, null, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (InsightsFailure error) { await FailAsync(job, leaseToken, PublicError(error.Code), ct); }
+        catch (InsightsFailure error)
+        {
+            var code = PublicError(error.Code);
+            if (code == "AI_BUSY" && await jobs.DeferAsync(job.JobId, leaseToken, BusyRetryDelay, BusyMaxWait, ct)) return;
+            await FailAsync(job, leaseToken, code, ct);
+        }
         catch { await FailAsync(job, leaseToken, "AI_DEPENDENCY_UNAVAILABLE", ct); }
     }
 

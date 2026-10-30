@@ -25,7 +25,7 @@ def analysis_filters(tenant, now=None):
 
 async def require_analysis_capacity(session, tenant, entitlement):
     # Caller holds the tenant transaction lock, shared with claim finalization.
-    maximum = usage_limits(entitlement).analyses_per_month
+    maximum = usage_limits(entitlement).analyses_per_month or 0
     used = await session.scalar(select(func.count()).select_from(AiExecution).where(
         *analysis_filters(tenant), AiExecution.status == 'SUCCEEDED')) or 0
     if used >= maximum:
@@ -47,7 +47,7 @@ class UsageMeter:
         async with self.database.sessions() as session:
             entitlement = await session.get(AiEntitlementProjection, (tenant, "ADVANCED_ANALYTICS"))
             maximum = (0 if entitlement is not None and not entitlement.is_entitled and entitlement.ai_usage_limits is None
-                       else usage_limits(entitlement).analyses_per_month)
+                       else usage_limits(entitlement).analyses_per_month or 0)
             used = await session.scalar(select(func.count()).select_from(AiExecution).where(
                 *analysis_filters(tenant), AiExecution.status == 'SUCCEEDED')) or 0
             start, end = month_window()

@@ -23,9 +23,10 @@ public static class ObservabilityExtensions
             throw new InvalidOperationException("Observability metrics endpoint must be HTTPS (loopback HTTP is Development only).");
         builder.Services.AddSingleton<ServiceMetrics>();
         builder.Services.AddTransient<IStartupFilter, MetricsStartup>();
+        // BizConnect.Redis: cache hit/miss/coalesced/error counts and Redis latency, labelled by service prefix and feature.
         builder.Services.AddOpenTelemetry().ConfigureResource(resource => resource.Clear().AddService(service,
             serviceInstanceId: Guid.NewGuid().ToString("N")))
-            .WithMetrics(metrics => metrics.AddMeter(ServiceMetrics.Name)
+            .WithMetrics(metrics => metrics.AddMeter(ServiceMetrics.Name, "BizConnect.Redis")
                 .AddView("bizconnect_request_duration", new ExplicitBucketHistogramConfiguration {
                     Boundaries = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120] })
                 .AddOtlpExporter((options, reader) => {
@@ -45,7 +46,14 @@ public static class ObservabilityExtensions
                 var started = Stopwatch.GetTimestamp(); var failed = false;
                 try { await downstream(); }
                 catch { failed = true; throw; }
-                finally { metrics.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, failed ? 500 : context.Response.StatusCode); }
+                finally
+                {
+                    // Only regular API requests: an accepted WebSocket (101) or an SSE stream lasts as long as the
+                    // connection stays open, which is not response latency. Failures before either starts still count.
+                    var longLived = context.Response.StatusCode == StatusCodes.Status101SwitchingProtocols ||
+                        context.Response.ContentType?.StartsWith("text/event-stream", StringComparison.OrdinalIgnoreCase) == true;
+                    if (!longLived) metrics.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, failed ? 500 : context.Response.StatusCode);
+                }
             });
             next(app);
         };

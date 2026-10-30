@@ -348,7 +348,7 @@ async def notification(p,x,connections,old,now):
 
 async def ai(p,x,old,now):
     a=p.add;t=x['tenant'];provider=uid('ai-provider');chat=uid('ai-model:chat');embedding=uid('ai-model:embedding')
-    a('ai_db','ai_usage_policy_revisions',id=uid('ai-usage-policy:1'),version=1,actor_account_id=x['sa'],configuration={'answer_style': 'STANDARD', 'chat_output_tokens': 384, 'summary_output_tokens': 768, 'matching_output_tokens': 512, 'engagement_output_tokens': 512, 'dialogue_output_tokens': 96, 'planning_output_tokens': 256, 'clarification_output_tokens': 128, 'question_max_chars': 2000, 'context_max_chars': 6000, 'history_max_chars': 3000, 'cache_enabled': True, 'cache_seconds': 604800, 'max_failovers': 1, 'matching_requests_per_company_minute': 10, 'model_max_concurrency': 2},created_at=old)
+    a('ai_db','ai_usage_policy_revisions',id=uid('ai-usage-policy:1'),version=1,actor_account_id=x['sa'],configuration={'answer_style': 'STANDARD', 'question_max_chars': 2000, 'cache_enabled': True, 'cache_seconds': 604800, 'max_failovers': 1, 'matching_requests_per_company_minute': 10, 'model_max_concurrency': 2},created_at=old)
     # No credential or network call is performed. Operator enables installed models explicitly.
     a('ai_db','ai_providers',id=provider,code='demo-ollama-local',display_name='Ollama local - Dữ liệu mẫu',base_url='http://localhost:11434/v1',is_enabled=False,created_at=old,updated_at=old)
     for mid,code,name,kind in [(chat,'demo-chat','qwen2.5:3b','CHAT'),(embedding,'demo-embedding','nomic-embed-text','EMBEDDING')]:

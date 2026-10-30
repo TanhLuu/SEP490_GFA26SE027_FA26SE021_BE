@@ -22,10 +22,10 @@ from app.services.advisory_support import data_block
 from app.services.errors import ErrorCode, ExecutionError
 from app.services.output_validation import AssistantOutputValidator, EvidenceBoundOutputValidator
 from app.services.output_validation import evidence_numbers
-from app.services.assistant_cache import AssistantAnswerCache, CachedAnswer, source_backed_answer
+from app.services.assistant_cache import AssistantAnswerCache, CachedAnswer, absence_answer, source_backed_answer
 from app.services.assistant_evidence import output_token_limit, followup_query, contextual_message, needs_previous_context, independent_question, verbatim_answer, insufficient_answer, extractive_summary
 from app.services.assistant_grounding import factual_answer, scope_answer, composite_answer
-from app.services.assistant_dialogue import bounded_history, dialogue_route, dialogue_command, rewrite_request, short_reply
+from app.services.assistant_dialogue import bounded_history, dialogue_route, dialogue_command, has_accents, rewrite_request, short_reply
 from app.services.assistant_memory import fresh_previous_evidence
 from app.services.entitlement import require_entitlement
 from app.services.tenant_lock import lock_tenant
@@ -33,6 +33,7 @@ from app.services.assistant_turn import (PLANNING_CAPABILITY, JsonTextValidator,
     text_schema, turn_metadata, planning_command, planning_key, retrieve_for_plan)
 from app.services.assistant_planner import planning_prompt, planning_schema, account_tool_allowed, personal_request, PlanValidator, parse_plan, TurnPlan
 from app.services.assistant_reply import reply_prompt, reply_messages
+from app.services.assistant_social import social_act
 from app.services.assistant_topic import citation_records, public_citation
 
 
@@ -221,7 +222,7 @@ class ConversationService:
             cache, cache_key = AssistantAnswerCache(self.settings, self.database), None
             shareable = independent_question(message)
             public_scope = bool(self.settings.association_document_source_type) and set(request.source_types or ()) == {self.settings.association_document_source_type} and request.association_document_ids is not None
-            if shareable and public_scope and cache.enabled:
+            if shareable and public_scope and cache.enabled and not awaiting_reply(history):
                 async with self.database.sessions() as session:
                     cache_key = await cache.fingerprint(session, request, message, prompt)
             if cache_key:
@@ -265,9 +266,10 @@ class ConversationService:
                              fingerprint, count, history):
         cache = AssistantAnswerCache(self.settings, self.database)
         key = None
-        # No private conversational context enters a shared answer. A public
-        # first question may reuse a version-scoped answer before calling models.
-        if count == 0 and independent_question(message) and cache.enabled:
+        # No private conversational context enters a shared answer. A public question that stands on its own may
+        # reuse a version-scoped answer before calling models, in any turn, unless it may be the reply to a question
+        # the assistant just asked ("gói nào?" -> "gói nâng cao" means something only in this conversation).
+        if independent_question(message) and cache.enabled and not awaiting_reply(history):
             async with self.database.sessions() as session:
                 key = await cache.fingerprint(session, request, message, prompt)
         if key:
@@ -280,7 +282,7 @@ class ConversationService:
 
     async def _semantic_run(self, request, subject, message, grounded, on_delta, prompt,
                             fingerprint, count, history, cache, key):
-        # Only independent first questions receive a key. This cache contains
+        # Only independent questions receive a key. This cache contains
         # document-only answers; API/private/advice branches never publish here.
         if key:
             async with self.database.sessions() as session:
@@ -300,7 +302,14 @@ class ConversationService:
             () if personal_request(message) else history)
         resolve=(json.loads(state)['state'].get('last_answer_source')=='DOCUMENTS'
             and bool(json.loads(state)['state'].get('grounded_reference')) and not personal_request(message))
-        if resolve:
+        # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
+        # ("lô", "rồi") as out-of-scope. While the assistant awaits an answer, "rồi"/"ok" may answer it.
+        courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
+        if courtesy:
+            resolve=False
+            # No planner execution exists; the reply below records the turn's own execution.
+            plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED',None,None)
+        elif resolve:
             # Interpret the current speech act before adding a prior subject.
             # Otherwise a greeting can be rewritten into another factual query.
             current,_,_,current_state=planning_command(request,message,self.settings,())
@@ -402,10 +411,12 @@ class ConversationService:
         result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
             repair_invalid_output=not planning.output_repaired,
             request_identity=fingerprint if request.idempotency_key is not None else None,
-            response_schema=text_schema(),
+            # Plain prose, as prompt v5 asks: under a JSON grammar small models emitted garbled escaped Vietnamese.
+            # Provider deltas are held by GroundedAssistantService until this validation and persistence succeed.
+            response_schema=None, trim_truncated_prose=True,
             validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(min(self.settings.assistant_max_output_chars,
                 self.settings.conversation_message_max_chars)), grounding.retrieved_chunk_count, grounding.evidence_text,
-                complete_dates=True)),
+                complete_dates=True, user_text=message), allow_plain=True),
             success_writer=persist, **({'on_delta': on_delta} if on_delta is not None else {}))
         if result.status == 'SUCCEEDED' and result.content is not None and not result.duplicate:
             await self._cache_answer(cache, key, request, message, prompt,
@@ -558,7 +569,7 @@ class ConversationService:
         return replace(result, history_message_count_used=len(command.messages) - 2, retrieved_chunk_count=0, citations=())
 
     async def _cache_answer(self, cache, key, request, message, prompt, answer):
-        if key is None:
+        if key is None or absence_answer(answer.content):
             return
         try:
             async with self.database.sessions() as session:
@@ -566,6 +577,13 @@ class ConversationService:
             if current == key:
                 await cache.save(self.database, key, request.tenant_id, answer,
                     verify=lambda session: cache.fingerprint(session, request, message, prompt))
+                if has_accents(message):
+                    # The same question typed without accents ("phi hoi vien bao nhieu") finds this answer.
+                    async with self.database.sessions() as session:
+                        alias = await cache.fingerprint(session, request, message, prompt, fold=True)
+                    if alias and alias != key:
+                        await cache.save(self.database, alias, request.tenant_id, answer, folded=True,
+                            verify=lambda session: cache.fingerprint(session, request, message, prompt, fold=True))
         except SQLAlchemyError:
             # Cache is optional; never turn an already committed successful turn into a failed request.
             pass
@@ -573,3 +591,10 @@ class ConversationService:
     @staticmethod
     async def _cache_still_current(cache, session, key, request, message, prompt):
         return await cache.fingerprint(session, request, message, prompt) == key
+
+
+def awaiting_reply(history):
+    """The newest assistant message asked the user something, so the next message may be its answer."""
+    latest = history[0] if history else None
+    return bool(latest is not None and getattr(latest, 'role', None) == 'ASSISTANT'
+                and getattr(latest, 'content', '').rstrip().endswith('?'))

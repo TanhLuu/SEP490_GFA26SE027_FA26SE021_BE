@@ -735,4 +735,153 @@ public class CommunityEventDomainTests
 
         access.Participant(tenantId);
     }
+
+    // ==========================================
+    // Bổ sung Report 5: ca Normal/Abnormal/Boundary còn thiếu
+    // ==========================================
+
+    [Fact(DisplayName = "FN-045-01-TC03: Soạn tin hợp lệ cho hội viên")]
+    public void FN045_01_TC03_Article_Create_ValidMembersOnly_Draft()
+    {
+        var tenant = Guid.NewGuid();
+        var article = Article.Create(tenant, Guid.NewGuid(), "Thong bao hop thuong nien", "Tom tat",
+            "Noi dung chi tiet", ContentVisibility.MEMBERS_ONLY, [], _t0);
+
+        Assert.Equal(ArticleStatus.DRAFT, article.Status);
+        Assert.Equal(tenant, article.TenantId);
+        Assert.Equal(ContentVisibility.MEMBERS_ONLY, article.Visibility);
+        Assert.Null(article.PublishedAt);
+    }
+
+    [Fact(DisplayName = "FN-045-01-TC04: Tiêu đề tin đúng 300 và 301 ký tự")]
+    public void FN045_01_TC04_Article_Create_TitleLengthBoundary()
+    {
+        var atMax = Article.Create(Guid.NewGuid(), Guid.NewGuid(), new string('A', 300), null,
+            "Noi dung", ContentVisibility.PUBLIC, [], _t0);
+        Assert.Equal(300, atMax.Title.Length);
+
+        Assert.Throws<InputValidationException>(() =>
+            Article.Create(Guid.NewGuid(), Guid.NewGuid(), new string('A', 301), null,
+                "Noi dung", ContentVisibility.PUBLIC, [], _t0));
+    }
+
+    [Fact(DisplayName = "FN-045-02-TC07: Lưu trữ bài còn DRAFT")]
+    public void FN045_02_TC07_Article_Archive_Draft_ThrowsStateException()
+    {
+        var article = Article.Create(Guid.NewGuid(), Guid.NewGuid(), "Tieu de", null,
+            "Noi dung", ContentVisibility.PUBLIC, [], _t0);
+
+        Assert.Throws<ContentStateException>(() => article.Archive(_t0.AddMinutes(1)));
+        Assert.Equal(ArticleStatus.DRAFT, article.Status);
+    }
+
+    [Fact(DisplayName = "FN-047-01-TC02: Sửa khảo sát DRAFT")]
+    public void FN047_01_TC02_Survey_Update_Draft_ReplacesStructure()
+    {
+        var survey = Survey.Create(Guid.NewGuid(), Guid.NewGuid(), "Khao sat", null, false, _t0.AddHours(1), _t0.AddHours(2),
+            [new SurveyAudienceInput(SurveyAudienceType.ALL_MEMBERS, null)],
+            [new SurveyQuestionInput("Danh gia", SurveyQuestionType.RATING, true)], _t0);
+
+        survey.Update("Khao sat sau su kien", "Mo ta moi", true, _t0.AddHours(1), _t0.AddDays(2),
+            [new SurveyAudienceInput(SurveyAudienceType.ALL_MEMBERS, null)],
+            [new SurveyQuestionInput("Danh gia", SurveyQuestionType.RATING, true),
+             new SurveyQuestionInput("Gop y", SurveyQuestionType.TEXT, false)]);
+
+        Assert.Equal(SurveyStatus.DRAFT, survey.Status);
+        Assert.Equal("Khao sat sau su kien", survey.Title);
+        Assert.True(survey.AnonymousResponse);
+        Assert.Equal(2, survey.Questions.Count);
+    }
+
+    [Fact(DisplayName = "FN-048-02-TC06: Bỏ phiếu trong khung giờ mở")]
+    public void FN048_02_TC06_VotingSession_ValidateCast_WithinWindow_Accepted()
+    {
+        var config = new VotingConfiguration("Bau cu", null, _t0.AddHours(-1), _t0.AddHours(1),
+            VotingResultVisibility.INTERNAL_ONLY, "HIGHEST_VOTES", null,
+            [new VotingOptionInput("Phuong an A"), new VotingOptionInput("Phuong an B")]);
+        var session = VotingSession.Create(Guid.NewGuid(), Guid.NewGuid(), config, _t0.AddHours(-2));
+        session.Open([Guid.NewGuid()], _t0.AddHours(-1));
+
+        var optId = session.Options.First().VotingOptionId;
+        var ex = Record.Exception(() => session.ValidateCast(optId, _t0));
+
+        Assert.Null(ex);
+        Assert.Equal(VotingSessionStatus.OPEN, session.Status);
+    }
+
+    [Fact(DisplayName = "FN-048-02-TC07: Phương án không thuộc phiên")]
+    public void FN048_02_TC07_VotingSession_ValidateCast_ForeignOption_ThrowsArgument()
+    {
+        var config = new VotingConfiguration("Bau cu", null, _t0.AddHours(-1), _t0.AddHours(1),
+            VotingResultVisibility.INTERNAL_ONLY, "HIGHEST_VOTES", null,
+            [new VotingOptionInput("Phuong an A"), new VotingOptionInput("Phuong an B")]);
+        var session = VotingSession.Create(Guid.NewGuid(), Guid.NewGuid(), config, _t0.AddHours(-2));
+        session.Open([Guid.NewGuid()], _t0.AddHours(-1));
+
+        Assert.Throws<ArgumentException>(() => session.ValidateCast(Guid.NewGuid(), _t0));
+    }
+
+    [Fact(DisplayName = "FN-048-03-TC02: Phiên đã đóng đạt ngưỡng tham gia")]
+    public void FN048_03_TC02_VotingResultCalculator_Calculate_QuorumReached_Recognized()
+    {
+        var config = new VotingConfiguration("Bau cu", null, _t0.AddHours(1), _t0.AddHours(2),
+            VotingResultVisibility.INTERNAL_ONLY, "HIGHEST_VOTES", null,
+            [new VotingOptionInput("Phuong an A"), new VotingOptionInput("Phuong an B")],
+            MinimumTurnoutPercent: 50m);
+        var session = VotingSession.Create(Guid.NewGuid(), Guid.NewGuid(), config, _t0);
+        session.Open([Guid.NewGuid()], _t0);
+        session.Close(_t0.AddMinutes(30));
+
+        var optA = session.Options.First().VotingOptionId;
+        var optB = session.Options.Last().VotingOptionId;
+        var counts = new Dictionary<Guid, long> { [optA] = 4, [optB] = 1 };
+
+        var results = VotingResultCalculator.Calculate(session, eligible: 10, counts);
+
+        Assert.Equal(5, results.RequiredVotes);
+        Assert.True(results.QuorumReached);
+        Assert.True(results.Recognized);
+        Assert.Equal(50m, results.TurnoutPercentage);
+        Assert.Equal([optA], results.Decision!.QualifyingOptionIds);
+        Assert.False(results.Decision.IsTie);
+    }
+
+    [Fact(DisplayName = "FN-049-01-TC04: Tạo sự kiện hợp lệ")]
+    public void FN049_01_TC04_Event_Create_ValidConfiguration_Draft()
+    {
+        var config = new EventConfiguration("Hoi nghi giao thuong", _t0.AddDays(7), _t0.AddDays(7).AddHours(3),
+            ContentVisibility.MEMBERS_ONLY, false, 100, _t0.AddDays(1), _t0.AddDays(6), "Mo ta", "Hoi truong A");
+
+        var evt = Event.Create(Guid.NewGuid(), Guid.NewGuid(), config, _t0);
+
+        Assert.Equal(EventStatus.DRAFT, evt.Status);
+        Assert.Equal(100, evt.Capacity);
+        Assert.Equal(_t0.AddDays(7), evt.StartsAt);
+        Assert.Equal(_t0.AddDays(6), evt.RegistrationClosesAt);
+    }
+
+    [Fact(DisplayName = "FN-049-02-TC04: Mở đăng ký khi sự kiện còn DRAFT")]
+    public void FN049_02_TC04_Event_Transition_OpenFromDraft_ThrowsStateException()
+    {
+        var config = new EventConfiguration("Hoi nghi", _t0.AddHours(5), _t0.AddHours(7), ContentVisibility.PUBLIC, false, 50,
+            null, null, "Mo ta", "Hoi truong A");
+        var evt = Event.Create(Guid.NewGuid(), Guid.NewGuid(), config, _t0);
+
+        Assert.Throws<EventStateException>(() => evt.Transition("open", _t0));
+        Assert.Equal(EventStatus.DRAFT, evt.Status);
+    }
+
+    [Fact(DisplayName = "FN-050-03-TC02: Đôn người chờ khi vẫn hết chỗ")]
+    public void FN050_03_TC02_EventRegistration_Promote_StillFull_ThrowsStateException()
+    {
+        var config = new EventConfiguration("Hoi nghi", _t0.AddHours(2), _t0.AddHours(4), ContentVisibility.PUBLIC, false, 1,
+            _t0.AddHours(-1), _t0.AddHours(1), "Mo ta", "Hoi truong A");
+        var evt = Event.Create(Guid.NewGuid(), Guid.NewGuid(), config, _t0.AddHours(-2));
+        evt.Transition("publish", _t0.AddHours(-2));
+        evt.Transition("open", _t0.AddHours(-1));
+        var reg = EventRegistration.Create(evt, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, _t0);
+
+        Assert.Throws<EventStateException>(() => reg.Promote(evt, 1, _t0.AddMinutes(5)));
+        Assert.Equal(EventRegistrationStatus.WAITLISTED, reg.Status);
+    }
 }

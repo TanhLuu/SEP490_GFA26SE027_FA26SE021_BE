@@ -6,7 +6,7 @@ from functools import wraps
 from app.api.dependencies.service_auth import BoundaryError
 from app.db.base import utc_now
 from app.models.usage_policy import AiUsagePolicyRevision
-from app.schemas.usage_policy import UsageConfiguration
+from app.schemas.usage_policy import UsageConfiguration, DEFAULT_USAGE_CONFIGURATION
 from app.services.errors import ErrorCode, ExecutionError
 
 
@@ -24,7 +24,8 @@ def persistence_boundary(operation):
 def configuration(row):
     from pydantic import ValidationError
     if row is None:
-        raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
+        # No Super Admin revision yet: built-in defaults instead of disabling the assistant.
+        return DEFAULT_USAGE_CONFIGURATION
     try:
         return UsageConfiguration.model_validate(row.configuration)
     except ValidationError:
@@ -33,18 +34,31 @@ def configuration(row):
 
 def view(row):
     config = configuration(row)
+    if row is None:
+        return dict(version=0, configuration=config.model_dump(), actor_account_id=None, created_at=None)
     return dict(version=row.version, configuration=config.model_dump(),
         actor_account_id=row.actor_account_id, created_at=row.created_at)
 
 
-async def validate_models(session, config):
+def server_limits(settings):
+    """Read-only generation budgets owned by the server configuration."""
+    return dict(chat_output_tokens=settings.assistant_max_output_tokens,
+        summary_output_tokens=settings.assistant_summary_max_output_tokens,
+        matching_output_tokens=settings.matching_max_output_tokens,
+        engagement_output_tokens=settings.engagement_max_output_tokens,
+        dialogue_output_tokens=settings.dialogue_output_tokens, planning_output_tokens=settings.planning_output_tokens,
+        clarification_output_tokens=settings.clarification_output_tokens,
+        context_max_chars=settings.assistant_context_max_chars, history_max_chars=settings.assistant_history_max_chars)
+
+
+async def validate_models(session, config, settings):
     from app.models import AiModel, AiProvider
     models = (await session.scalars(select(AiModel).join(AiProvider).where(
         AiModel.is_enabled.is_(True), AiProvider.is_enabled.is_(True), AiModel.model_kind != 'EMBEDDING'))).all()
     if not models:
         raise BoundaryError('AI_MODEL_NOT_CONFIGURED', 422)
-    output = max(config.chat_output_tokens, config.summary_output_tokens,
-        config.matching_output_tokens, config.engagement_output_tokens)
+    output = max(settings.assistant_max_output_tokens, settings.assistant_summary_max_output_tokens,
+        settings.matching_max_output_tokens, settings.engagement_max_output_tokens)
     for model in models:
         if model.max_output_tokens is None or output > model.max_output_tokens:
             raise BoundaryError('AI_USAGE_POLICY_OUTPUT_EXCEEDS_MODEL', 422)
@@ -65,8 +79,8 @@ class UsagePolicyService:
         async with self.database.sessions() as session:
             row = await session.scalar(select(AiUsagePolicyRevision).order_by(
                 AiUsagePolicyRevision.version.desc()).limit(1))
-        return dict(current=view(row),
-            limit_rule='MIN_FUNCTION_MODEL', source='ADMIN_POLICY')
+        return dict(current=view(row), server_limits=server_limits(self.settings),
+            limit_rule='MIN_FUNCTION_MODEL', source='ADMIN_POLICY' if row is not None else 'DEFAULT')
 
     @persistence_boundary
     async def change(self, body):
@@ -81,7 +95,7 @@ class UsagePolicyService:
                 return dict(current=view(current), duplicate=True)
             if (current.version if current else 0) != body.expected_version:
                 raise BoundaryError('AI_USAGE_POLICY_CONFLICT', 409)
-            await validate_models(session, body.configuration)
+            await validate_models(session, body.configuration, self.settings)
             row = AiUsagePolicyRevision(id=body.request_id, version=body.expected_version + 1,
                 actor_account_id=body.actor_account_id,
                 configuration=body.configuration.model_dump(), created_at=utc_now())
@@ -99,26 +113,19 @@ async def effective_settings(database, settings):
         async with database.sessions() as session:
             row = await session.scalar(select(AiUsagePolicyRevision).order_by(AiUsagePolicyRevision.version.desc()).limit(1))
         config = configuration(row)
-        return apply_configuration(settings, config, row.version)
+        return apply_configuration(settings, config, row.version if row is not None else 0)
     except SQLAlchemyError:
         raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
 
 
 def apply_configuration(settings, config, version):
+    # Generation budgets stay as configured on the server; the policy applies only its business choices.
     return settings.model_copy(update=dict(usage_policy_version=version,
             assistant_max_input_chars=config.question_max_chars,
             conversation_message_max_chars=max(config.question_max_chars, settings.assistant_max_output_chars),
-            conversation_history_max_chars=config.history_max_chars,
-            dialogue_output_tokens=config.dialogue_output_tokens,
-            planning_output_tokens=config.planning_output_tokens,
-            clarification_output_tokens=config.clarification_output_tokens,
+            conversation_history_max_chars=settings.assistant_history_max_chars,
             matching_requests_per_company_minute=config.matching_requests_per_company_minute,
             model_max_concurrency=config.model_max_concurrency,
-            assistant_max_output_tokens=config.chat_output_tokens,
-            assistant_summary_max_output_tokens=config.summary_output_tokens,
-            matching_max_output_tokens=config.matching_output_tokens,
-            engagement_max_output_tokens=config.engagement_output_tokens,
-            assistant_context_max_chars=config.context_max_chars, assistant_history_max_chars=config.history_max_chars,
             assistant_cache_seconds=config.cache_seconds if config.cache_enabled else 0,
             usage_max_failovers=config.max_failovers, assistant_answer_style=config.answer_style))
 

@@ -39,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             settings.tenant_schemas_mode)
         application.state.database = database
         database.redis_cache = RedisCache(settings)
-        database.provider_capacity = ProviderCapacity(database)
+        database.provider_capacity = ProviderCapacity(database, settings)
         application.state.maintenance_task = None
         cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
         try:

@@ -15,8 +15,11 @@ Two independent Redis instances are configured in `deploy/docker-compose.redis.y
 | control | Generation markers, distributed abuse counters, SignalR channels/metrics | noeviction | AOF every second |
 
 Logical Redis databases are not memory/eviction isolation. Do not put control keys on an
-evicting cache instance. A control outage blocks enabled distributed rate-limited requests
-with 503; it does not bypass the limits. AOF is not the financial/security system of record.
+evicting cache instance. A control outage switches enabled distributed rate limits to
+per-instance windows with the same limit: with one instance the limit is unchanged, with N
+instances each enforces it on its own share of the traffic. Requests are never let through
+unlimited and the platform does not return 503 because Redis is down. AOF is not the
+financial/security system of record.
 SignalR Pub/Sub has no delivery history; clients reconnect and reload messages/notifications
 from their authorized APIs. Backplane is isolated by environment and application channel.
 
@@ -49,6 +52,15 @@ for both API and background writes. Successful non-GET HTTP writes provide a sec
 hook for raw commands. Old in-flight writes only populate the old, unreachable generation.
 Read-only or unrelated committed transactions can conservatively invalidate more entries.
 This favors correctness/simplicity over maximum hit rate; refine by entity only after measuring.
+EF saves that only touch integration plumbing (`OutboxMessage`, `InboxMessage`, `DeliveryAttempt`)
+do not invalidate, so background dispatch loops no longer reset every cached read. Explicit
+transactions still invalidate on every commit, because raw SQL and bulk updates inside them are
+invisible to the change tracker. Synchronous EF hooks record the write and rotate the generation
+in the background instead of blocking the request thread.
+
+Writes committed while Redis control is unreachable are counted, not lost: the first read after
+Redis recovers rotates the generation before reading any entry, so this instance never serves a
+pre-outage value for data it changed. Other instances keep the TTL bound described below.
 
 If a process crashes after DB commit before invalidation, or control Redis is unavailable,
 .NET DTOs have bounded staleness up to the configured TTL. Live authorization still runs on
@@ -122,17 +134,37 @@ Python AI:
 
 ## Monitoring and failure behavior
 
-.NET emits Meter `BizConnect.Redis` with operation outcome counters and duration histograms.
-Attach the deployment's metrics collector to consume them; this change does not install an
-external monitoring stack. AI SA status has transient shared hit/miss/write counters and
+.NET Meter `BizConnect.Redis` is exported with the service metrics (OpenTelemetry → Prometheus):
+`bizconnect_redis_operations_total{service, operation, outcome}` with outcome `hit`, `miss`,
+`coalesced` (served by another request's in-flight load) or `error`, and
+`bizconnect_redis_duration_milliseconds`. Labels are the service key prefix and the fixed feature
+name only. Hit rate of a feature over 1 hour:
+`sum(increase(bizconnect_redis_operations_total{outcome="hit",operation="industries"}[1h])) /
+sum(increase(bizconnect_redis_operations_total{outcome=~"hit|miss",operation="industries"}[1h]))`.
+Measure this before tuning or removing a read cache. AI SA status has transient shared hit/miss/write counters and
 separate process-local error count. These are not exact token-savings measurements. Existing
 durable AI execution statistics continue to report provider/token usage.
 
-Cache failures use a bounded cooldown and original DB/provider source. Source/business errors
-are never swallowed as cache misses. Enabled distributed rate counters fail closed with
-`RATE_LIMIT_UNAVAILABLE` (503) and Retry-After. Existing local limiters remain additional
-per-process protection. AI readiness stays 200 when DB is ready but cache is degraded;
+Cache failures use a bounded cooldown (5 seconds) and original DB/provider source. When the
+cooldown ends exactly one request probes Redis; the others keep using the source until that probe
+succeeds or fails, so a long outage does not add a timeout to every request every 5 seconds. Writes
+during the cooldown do not wait for Redis. Concurrent misses of the same .NET entry share one
+source load per process (each caller receives its own copy), so a cold or unreachable cache does
+not multiply database work. AI answers are additionally serialized by PostgreSQL advisory locks and
+shared-answer rows, so the AI cache does not coalesce in process. Source/business errors are never
+swallowed as cache misses. Enabled distributed rate counters fall back to per-instance windows
+(`RATE_LIMITED`, 429, Retry-After) while control is unreachable. Existing local limiters remain
+additional per-process protection. AI readiness stays 200 when DB is ready but cache is degraded;
 it reports `cache: degraded`. Normal disabled Redis deployments retain prior health bodies.
+
+### Availability
+
+Cache and control run as one instance each, which suits the single-host deployment: losing either
+degrades speed, never correctness or availability (see above). SignalR Pub/Sub has no delivery
+history; clients reconnect and reload messages/notifications from their authorized APIs, so a
+backplane outage delays realtime delivery without losing data. Add a replica with Redis Sentinel or
+a managed Redis service only when a service runs on more than one host; until then a replica adds
+operations work without removing the single host as the failure point.
 
 ## Rollback and cleanup
 

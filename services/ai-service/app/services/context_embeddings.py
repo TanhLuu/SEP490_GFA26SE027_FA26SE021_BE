@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models import AiContextChunk, AiContextEmbedding
 from app.services.embeddings import create_embedding_service
 from app.services.errors import ErrorCode, ExecutionError
+from app.providers.capacity import admitted
 
 
 class ContextEmbeddings:
@@ -44,7 +45,8 @@ class ContextEmbeddings:
         for start in range(0, len(chunks), batch_size):
             batch = chunks[start:start+batch_size]
             try:
-                with feature_scope(feature):
+                # Document indexing runs behind the upload; chat requests go first.
+                with feature_scope(feature), admitted(tenant, background=True):
                     model, identity, vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
                         tenant, [content for _, content in batch], with_identity=True)
             except ExecutionError as error:

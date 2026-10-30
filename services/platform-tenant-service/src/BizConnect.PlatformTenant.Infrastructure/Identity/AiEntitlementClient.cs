@@ -69,12 +69,17 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
 
             async Task RestAsync(string correlation)
             {
-            using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/entitlements"));
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Headers.Add("X-Correlation-Id", correlation);
-            request.Content = JsonContent.Create(snapshot, options: new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
-            using var response = await client.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
+                using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/entitlements"));
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Add("X-Correlation-Id", correlation);
+                request.Content = JsonContent.Create(snapshot, options: new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                    // Unset usage limits are omitted, matching the gRPC body (an older package keeps its exact snapshot).
+                    DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+                });
+                using var response = await client.SendAsync(request, ct);
+                if (!response.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
             }
             var correlation = Guid.NewGuid().ToString("D");
             async Task KnowledgeAsync()
@@ -86,11 +91,15 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 using var knowledge = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/association-profiles"));
                 knowledge.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 knowledge.Headers.Add("X-Correlation-Id", correlation);
-                knowledge.Content = JsonContent.Create(new { tenant_id = tenant.TenantId,
-                    tenant_version = tenant.Version, profile_version = tenant.Profile?.UpdatedAt.UtcTicks ?? tenant.CreatedAt.UtcTicks,
+                knowledge.Content = JsonContent.Create(new
+                {
+                    tenant_id = tenant.TenantId,
+                    tenant_version = tenant.Version,
+                    profile_version = tenant.Profile?.UpdatedAt.UtcTicks ?? tenant.CreatedAt.UtcTicks,
                     eligible = tenant.Status == BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE,
                     display_name = tenant.Profile?.DisplayName ?? tenant.LegalName,
-                    description = tenant.Profile?.Description });
+                    description = tenant.Profile?.Description
+                });
                 using var projected = await client.SendAsync(knowledge, ct);
                 if (!projected.IsSuccessStatusCode) throw new InvalidOperationException("AI_SYNC_REJECTED");
             }
@@ -101,8 +110,12 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0
                 || (grpcUri.Scheme != "https" && !(grpcUri.Scheme == "http" && local && (grpcUri.IsLoopback || grpcUri.Host == "ai-service"))))
                 throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
-            var channelOptions = new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false,
-                MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) };
+            var channelOptions = new GrpcChannelOptions
+            {
+                HttpClient = client,
+                DisposeHttpClient = false,
+                MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576)
+            };
 
             using var channel = GrpcChannel.ForAddress(grpcUri, channelOptions);
             var aiClient = new AiInternalService.AiInternalServiceClient(channel);
@@ -128,16 +141,20 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
             if (snapshot.AiModels is not null)
                 request.AiModelsJson = JsonSerializer.Serialize(snapshot.AiModels, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
             if (snapshot.AiUsageLimits is not null)
-                request.AiUsageLimitsJson = JsonSerializer.Serialize(snapshot.AiUsageLimits, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
+                request.AiUsageLimitsJson = JsonSerializer.Serialize(snapshot.AiUsageLimits, new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+                    DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+                });
             try
             {
-            var response = await aiClient.SyncEntitlementsAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
-            if (!response.Success)
-            {
-                throw new InvalidOperationException("AI_SYNC_REJECTED");
-            }
-            // Older gRPC servers ignore unknown fields; require acknowledgement before trusting a policy sync.
-            if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiUsageLimits is not null && !response.UsageLimitsApplied)) { await RestAsync(correlation); }
+                var response = await aiClient.SyncEntitlementsAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+                if (!response.Success)
+                {
+                    throw new InvalidOperationException("AI_SYNC_REJECTED");
+                }
+                // Older gRPC servers ignore unknown fields; require acknowledgement before trusting a policy sync.
+                if ((snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiUsageLimits is not null && !response.UsageLimitsApplied)) { await RestAsync(correlation); }
             }
             catch (RpcException error) when (error.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
             {

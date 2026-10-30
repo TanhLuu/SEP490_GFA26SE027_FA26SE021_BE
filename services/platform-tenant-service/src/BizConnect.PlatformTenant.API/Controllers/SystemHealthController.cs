@@ -17,13 +17,4 @@ public sealed class SystemHealthController(ISystemHealthReader health) : Control
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         { return Problem(statusCode: 503, title: "Chưa đọc được số liệu giám sát. Vui lòng thử lại."); }
     }
-
-    /// <summary>P95 and 5xx rate per service over 1h, 24h or 7d, with the thresholds drawn on the charts.</summary>
-    [HttpGet("history")]
-    public async Task<ActionResult<SystemHealthHistory>> History([FromQuery] string range = "24h", CancellationToken ct = default)
-    {
-        try { return Ok(await health.HistoryAsync(range, ct)); }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-        { return Problem(statusCode: 503, title: "Chưa đọc được số liệu giám sát. Vui lòng thử lại."); }
-    }
 }

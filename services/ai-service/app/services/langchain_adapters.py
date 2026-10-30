@@ -11,7 +11,7 @@ import asyncio
 
 from app.core.config import Settings
 from app.providers.base import DeltaSink, ProviderCompletion
-from app.providers.capacity import ProviderCapacity
+from app.providers.capacity import ProviderCapacity, provider_key
 from app.providers.openai_compatible import OpenAiCompatibleTransport
 from app.schemas.execution import Message
 from app.services.context_chunker import Chunk, make_chunk, structured_sections
@@ -68,7 +68,7 @@ class LangChainOpenAiTransport:
         kinds = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessage}
         chat = [kinds.get(message.role, HumanMessage)(content=message.content) for message in messages]
         try:
-            async with self.capacity.hold(), asyncio.timeout(self.timeout):
+            async with self.capacity.hold(provider_key(selection)), asyncio.timeout(self.timeout):
                 if on_delta is not None:
                     result, size = None, 0
                     async for piece in llm.astream(chat):

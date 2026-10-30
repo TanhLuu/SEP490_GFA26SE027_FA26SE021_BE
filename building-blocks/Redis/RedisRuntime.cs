@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,7 +22,9 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
     private readonly ILogger<RedisRuntime> logger;
     private readonly Lazy<Task<ConnectionMultiplexer>>? cache;
     private readonly Lazy<Task<ConnectionMultiplexer>>? control;
-    private long retryAfter;
+    private long retryAfter; // 0 = healthy; otherwise the tick count before which Redis is not tried.
+    private long writes, flushed; // committed writes recorded vs. writes covered by a generation rotation
+    private readonly ConcurrentDictionary<string, Task<byte[]>> loads = new(StringComparer.Ordinal);
     public string Prefix { get; }
     public bool CacheEnabled { get; }
     public bool ControlEnabled { get; }
@@ -61,7 +64,23 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
     }
 
     public static string Hash(object value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, Json))).ToLowerInvariant();
-    private bool CoolingDown => Environment.TickCount64 < Interlocked.Read(ref retryAfter);
+    /// <summary>After a failure Redis is skipped for 5 seconds; then exactly one caller probes it while the others
+    /// keep using the authoritative source, so an outage does not make every request wait for a timeout.</summary>
+    private bool CoolingDown
+    {
+        get
+        {
+            var until = Interlocked.Read(ref retryAfter);
+            if (until == 0) return false;
+            var now = Environment.TickCount64;
+            if (now < until) return true;
+            return Interlocked.CompareExchange(ref retryAfter, now + TimeoutMilliseconds * 2L, until) != until;
+        }
+    }
+    private void Succeeded()
+    {
+        if (Interlocked.Read(ref retryAfter) != 0) Interlocked.Exchange(ref retryAfter, 0);
+    }
     private void Failed(string operation)
     {
         Interlocked.Exchange(ref retryAfter, Environment.TickCount64 + 5000);
@@ -87,20 +106,23 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
     public async Task<T> ReadAsync<T>(string scope, string feature, object identity, int defaultSeconds,
         Func<CancellationToken, Task<T>> source, CancellationToken ct)
     {
-        if (!CacheEnabled || CoolingDown) return await source(ct);
+        if (!CacheEnabled) return await source(ct);
         var seconds = config.GetValue($"Redis:Cache:Durations:{feature}", defaultSeconds);
         if (seconds is < 0 or > 3600) throw new InvalidOperationException("Redis read-cache retention must be between 0 and 3600 seconds.");
-        if (seconds == 0) return await source(ct);
+        if (seconds == 0 || CoolingDown) return await Load(scope, feature, identity, source, ct);
         string? key = null;
         IDatabase? data = null;
         var started = Environment.TickCount64;
         try
         {
             var coordination = await Database(control, ct);
+            // A write recorded while Redis was unreachable must rotate the generation before anything is served.
+            await FlushInvalidationAsync(coordination!, ct);
             data = await Database(cache, ct);
             var epoch = await Epoch(coordination!, Hash(scope));
             key = $"{Prefix}:data:{Hash(scope)}:{epoch}:{Hash(feature)}:{Hash(identity)}";
             var payload = await data!.StringGetAsync(key).WaitAsync(ct);
+            Succeeded();
             if (payload.HasValue && payload.Length() <= 1048576)
             {
                 try
@@ -118,7 +140,7 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         }
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("read"); key = null; }
         finally { Duration.Record(Environment.TickCount64 - started, new("service", Prefix), new("operation", feature)); }
-        var fresh = await source(ct); // Source errors are never swallowed as cache failures.
+        var fresh = await Load(scope, feature, identity, source, ct); // Source errors are never swallowed as cache failures.
         if (key is not null && data is not null)
         {
             try
@@ -132,15 +154,68 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         return fresh;
     }
 
+    /// <summary>Concurrent misses of the same entry share one source load in this process, so a cold or unreachable
+    /// cache does not multiply database work. Followers get their own deserialized copy of the leader's result;
+    /// if the leader fails or is cancelled they load independently.</summary>
+    private async Task<T> Load<T>(string scope, string feature, object identity, Func<CancellationToken, Task<T>> source, CancellationToken ct)
+    {
+        var id = Hash(new object[] { scope, feature, identity });
+        var mine = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shared = loads.GetOrAdd(id, mine.Task);
+        if (shared != mine.Task)
+        {
+            byte[] bytes;
+            try { bytes = await shared.WaitAsync(ct); }
+            catch (Exception) when (!ct.IsCancellationRequested) { return await source(ct); }
+            Operations.Add(1, new("service", Prefix), new("operation", feature), new("outcome", "coalesced"));
+            return JsonSerializer.Deserialize<T>(bytes, Json)!;
+        }
+        try
+        {
+            var value = await source(ct);
+            byte[] bytes;
+            try { bytes = JsonSerializer.SerializeToUtf8Bytes(value, Json); }
+            catch (Exception e) when (e is JsonException or NotSupportedException) { mine.SetException(e); _ = mine.Task.Exception; return value; }
+            mine.SetResult(bytes);
+            return value;
+        }
+        catch (Exception e) when (!mine.Task.IsCompleted) { mine.SetException(e); _ = mine.Task.Exception; throw; }
+        finally { loads.TryRemove(new KeyValuePair<string, Task<byte[]>>(id, mine.Task)); }
+    }
+
     public async Task InvalidateAsync(CancellationToken ct = default)
     {
         if (!CacheEnabled) return;
-        try
-        {
-            var database = await Database(control, ct);
-            await database!.StringSetAsync(Prefix + ":generation:all", Guid.NewGuid().ToString("N")).WaitAsync(ct);
-        }
+        Interlocked.Increment(ref writes);
+        await TryFlushAsync(ct);
+    }
+
+    /// <summary>Synchronous EF hooks: records the write without blocking the request thread. A read on this
+    /// instance still sees the write, because reads rotate the generation first while writes are uncovered.</summary>
+    public void MarkWritten()
+    {
+        if (!CacheEnabled) return;
+        Interlocked.Increment(ref writes);
+        _ = TryFlushAsync(CancellationToken.None).ContinueWith(t => _ = t.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
+    private async Task TryFlushAsync(CancellationToken ct)
+    {
+        if (CoolingDown) return; // Recorded; the first read after Redis recovers rotates the generation.
+        try { await FlushInvalidationAsync((await Database(control, ct))!, ct); Succeeded(); }
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("invalidate"); }
+    }
+
+    /// <summary>Rotates the generation when committed writes are not yet covered. A write racing the rotation stays
+    /// uncovered and is flushed by the next call.</summary>
+    private async Task FlushInvalidationAsync(IDatabase coordination, CancellationToken ct)
+    {
+        var target = Interlocked.Read(ref writes);
+        if (target == Interlocked.Read(ref flushed)) return;
+        await coordination.StringSetAsync(Prefix + ":generation:all", Guid.NewGuid().ToString("N")).WaitAsync(ct);
+        long seen;
+        while ((seen = Interlocked.Read(ref flushed)) < target && Interlocked.CompareExchange(ref flushed, target, seen) != seen) { }
     }
 
     public async Task<(bool Available, long Count, long RetryMilliseconds)> IncrementAsync(string policy, string caller, int seconds, CancellationToken ct)
@@ -152,6 +227,7 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
             const string script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end; return {n,redis.call('PTTL',KEYS[1])}";
             var result = (RedisResult[])(await database!.ScriptEvaluateAsync(script,
                 [Prefix + ":rate:" + Hash(policy) + ":" + Hash(caller)], [checked(seconds * 1000)]).WaitAsync(ct))!;
+            Succeeded();
             return (true, (long)result[0], Math.Max(1, (long)result[1]));
         }
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("rate-limit"); return (false, 0, 0); }
@@ -169,6 +245,7 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         {
             var database = await Database(control, ct);
             var values = await database!.StringGetAsync(keys.Select(k => (RedisKey)(Prefix + ":state:" + k)).ToArray()).WaitAsync(ct);
+            Succeeded();
             return values.Select(v => v.HasValue ? (string?)v.ToString() : null).ToArray();
         }
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-get"); return null; }
@@ -181,6 +258,7 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         {
             var database = await Database(control, ct);
             await database!.StringSetAsync(Prefix + ":state:" + key, value, ttl).WaitAsync(ct);
+            Succeeded();
         }
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-set"); }
     }
@@ -193,6 +271,7 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         {
             var database = await Database(control, ct);
             await database!.StringSetAsync(Prefix + ":state:" + key, Guid.NewGuid().ToString("N")).WaitAsync(ct);
+            Succeeded();
             return true;
         }
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-bump"); return false; }

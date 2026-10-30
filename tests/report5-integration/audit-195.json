@@ -567,58 +567,6 @@
   },
   {
     "row": 21,
-    "id": "FN-019-01-TC01",
-    "function": "FN-019-01",
-    "level": "BE Integration",
-    "service": "Platform-Tenant",
-    "scenario": "API đúng nghiệp vụ — Xem tổng quan và sức khỏe hệ thống",
-    "input": "API đúng nghiệp vụ — Xem tổng quan và sức khỏe hệ thống",
-    "expected": "Xem tổng quan và tình trạng từng service, lịch sử P95/tỷ lệ 5xx theo khoảng thời gian được hỗ trợ; nguồn lỗi phải hiện chưa đọc được, không giả thành 0.",
-    "type": "N",
-    "result": null,
-    "date": null,
-    "defect": null,
-    "previousId": "BC-IT-021",
-    "location": "FN-019-01",
-    "decision": "MERGE",
-    "targetLevel": "BE Integration",
-    "newPlanId": "RP-PT-02",
-    "reason": "HTTP → adapter sức khỏe; nguồn hỏng phải là UNKNOWN, không là số 0.",
-    "coverage": "NOT_IMPLEMENTED",
-    "implementedBy": [],
-    "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
-    "relatedPlannedUnitIds": [],
-    "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
-    "removedUnitOnlyVariants": null
-  },
-  {
-    "row": 22,
-    "id": "FN-019-01-TC02",
-    "function": "FN-019-01",
-    "level": "BE Integration",
-    "service": "Platform-Tenant",
-    "scenario": "Business/AA gọi trực tiếp API dành cho SA — Xem tổng quan và sức khỏe hệ thống",
-    "input": "Business/AA gọi trực tiếp API dành cho SA — Xem tổng quan và sức khỏe hệ thống",
-    "expected": "Từ chối trước khi trả dữ liệu quản trị hoặc thay đổi tài nguyên; không dựa vào việc FE ẩn nút.",
-    "type": "A",
-    "result": null,
-    "date": null,
-    "defect": null,
-    "previousId": "BC-IT-022",
-    "location": "FN-019-01",
-    "decision": "MERGE",
-    "targetLevel": "BE Integration",
-    "newPlanId": "RP-PT-02",
-    "reason": "HTTP → adapter sức khỏe; nguồn hỏng phải là UNKNOWN, không là số 0.",
-    "coverage": "NOT_IMPLEMENTED",
-    "implementedBy": [],
-    "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
-    "relatedPlannedUnitIds": [],
-    "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
-    "removedUnitOnlyVariants": null
-  },
-  {
-    "row": 23,
     "id": "FN-007-02-TC06",
     "function": "FN-007-02",
     "level": "BE Integration",
@@ -650,7 +598,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 24,
+    "row": 22,
     "id": "FN-007-02-TC07",
     "function": "FN-007-02",
     "level": "BE Integration",
@@ -682,7 +630,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 25,
+    "row": 23,
     "id": "FN-010-04-TC02",
     "function": "FN-010-04",
     "level": "BE Integration",
@@ -710,7 +658,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 26,
+    "row": 24,
     "id": "FN-010-04-TC03",
     "function": "FN-010-04",
     "level": "BE Integration",
@@ -738,7 +686,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 27,
+    "row": 25,
     "id": "FN-008-02-TC05",
     "function": "FN-008-02",
     "level": "BE Integration",
@@ -769,7 +717,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 28,
+    "row": 26,
     "id": "FN-008-02-TC06",
     "function": "FN-008-02",
     "level": "BE Integration",
@@ -800,7 +748,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 29,
+    "row": 27,
     "id": "FN-024-01-TC01",
     "function": "FN-024-01",
     "level": "BE Integration",
@@ -826,7 +774,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 30,
+    "row": 28,
     "id": "FN-024-01-TC02",
     "function": "FN-024-01",
     "level": "BE Integration",
@@ -854,7 +802,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 31,
+    "row": 29,
     "id": "FN-025-01-TC02",
     "function": "FN-025-01",
     "level": "BE Integration",
@@ -882,7 +830,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 32,
+    "row": 30,
     "id": "FN-044-01-TC01",
     "function": "FN-044-01",
     "level": "BE Integration",
@@ -908,7 +856,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 33,
+    "row": 31,
     "id": "FN-044-01-TC02",
     "function": "FN-044-01",
     "level": "BE Integration",
@@ -934,7 +882,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 34,
+    "row": 32,
     "id": "FN-059-01-TC01",
     "function": "FN-059-01",
     "level": "BE Integration",
@@ -960,7 +908,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 35,
+    "row": 33,
     "id": "FN-057-03-TC03",
     "function": "FN-057-03",
     "level": "BE Integration",
@@ -989,7 +937,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 36,
+    "row": 34,
     "id": "FN-057-01-TC03",
     "function": "FN-057-01",
     "level": "BE Integration",
@@ -1018,7 +966,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 37,
+    "row": 35,
     "id": "FN-057-01-TC04",
     "function": "FN-057-01",
     "level": "BE Integration",
@@ -1049,7 +997,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 38,
+    "row": 36,
     "id": "FN-012-01-TC01",
     "function": "FN-012-01",
     "level": "BE Integration",
@@ -1075,7 +1023,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 39,
+    "row": 37,
     "id": "FN-012-01-TC02",
     "function": "FN-012-01",
     "level": "BE Integration",
@@ -1101,7 +1049,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 40,
+    "row": 38,
     "id": "FN-015-01-TC01",
     "function": "FN-015-01",
     "level": "BE Integration",
@@ -1127,7 +1075,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 41,
+    "row": 39,
     "id": "FN-015-02-TC05",
     "function": "FN-015-02",
     "level": "BE Integration",
@@ -1158,7 +1106,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 42,
+    "row": 40,
     "id": "FN-015-01-TC02",
     "function": "FN-015-01",
     "level": "BE Integration",
@@ -1184,7 +1132,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 43,
+    "row": 41,
     "id": "FN-013-01-TC01",
     "function": "FN-013-01",
     "level": "BE Integration",
@@ -1210,7 +1158,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 44,
+    "row": 42,
     "id": "FN-014-02-TC01",
     "function": "FN-014-02",
     "level": "BE Integration",
@@ -1236,7 +1184,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 45,
+    "row": 43,
     "id": "FN-017-02-TC01",
     "function": "FN-017-02",
     "level": "BE Integration",
@@ -1262,7 +1210,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 46,
+    "row": 44,
     "id": "FN-017-02-TC02",
     "function": "FN-017-02",
     "level": "BE Integration",
@@ -1288,7 +1236,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 47,
+    "row": 45,
     "id": "FN-016-02-TC04",
     "function": "FN-016-02",
     "level": "BE Integration",
@@ -1318,7 +1266,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 48,
+    "row": 46,
     "id": "FN-009-02-TC01",
     "function": "FN-009-02",
     "level": "BE Integration",
@@ -1344,7 +1292,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 49,
+    "row": 47,
     "id": "FN-009-01-TC01",
     "function": "FN-009-01",
     "level": "BE Integration",
@@ -1370,7 +1318,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 50,
+    "row": 48,
     "id": "FN-010-02-TC06",
     "function": "FN-010-02",
     "level": "BE Integration",
@@ -1402,7 +1350,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 51,
+    "row": 49,
     "id": "FN-010-02-TC07",
     "function": "FN-010-02",
     "level": "BE Integration",
@@ -1434,7 +1382,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 52,
+    "row": 50,
     "id": "FN-020-01-TC06",
     "function": "FN-020-01",
     "level": "BE Integration",
@@ -1466,7 +1414,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 53,
+    "row": 51,
     "id": "FN-020-02-TC04",
     "function": "FN-020-02",
     "level": "BE Integration",
@@ -1496,7 +1444,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 54,
+    "row": 52,
     "id": "FN-020-02-TC05",
     "function": "FN-020-02",
     "level": "BE Integration",
@@ -1526,7 +1474,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 55,
+    "row": 53,
     "id": "FN-020-03-TC04",
     "function": "FN-020-03",
     "level": "BE Integration",
@@ -1556,7 +1504,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 56,
+    "row": 54,
     "id": "FN-021-03-TC05",
     "function": "FN-021-03",
     "level": "BE Integration",
@@ -1584,7 +1532,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 57,
+    "row": 55,
     "id": "FN-022-01-TC01",
     "function": "FN-022-01",
     "level": "BE Integration",
@@ -1610,7 +1558,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 58,
+    "row": 56,
     "id": "FN-011-01-TC01",
     "function": "FN-011-01",
     "level": "BE Integration",
@@ -1636,7 +1584,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 59,
+    "row": 57,
     "id": "FN-011-01-TC02",
     "function": "FN-011-01",
     "level": "BE Integration",
@@ -1662,7 +1610,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 60,
+    "row": 58,
     "id": "FN-026-02-TC01",
     "function": "FN-026-02",
     "level": "BE Integration",
@@ -1688,7 +1636,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 61,
+    "row": 59,
     "id": "FN-031-01-TC01",
     "function": "FN-031-01",
     "level": "BE Integration",
@@ -1714,7 +1662,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 62,
+    "row": 60,
     "id": "FN-031-01-TC02",
     "function": "FN-031-01",
     "level": "BE Integration",
@@ -1740,7 +1688,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 63,
+    "row": 61,
     "id": "FN-031-02-TC04",
     "function": "FN-031-02",
     "level": "BE Integration",
@@ -1770,7 +1718,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 64,
+    "row": 62,
     "id": "FN-028-01-TC02",
     "function": "FN-028-01",
     "level": "BE Integration",
@@ -1798,7 +1746,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 65,
+    "row": 63,
     "id": "FN-030-01-TC04",
     "function": "FN-030-01",
     "level": "BE Integration",
@@ -1828,7 +1776,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 66,
+    "row": 64,
     "id": "FN-029-01-TC12",
     "function": "FN-029-01",
     "level": "BE Integration",
@@ -1866,7 +1814,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 67,
+    "row": 65,
     "id": "FN-031-03-TC08",
     "function": "FN-031-03",
     "level": "BE Integration",
@@ -1900,7 +1848,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 68,
+    "row": 66,
     "id": "FN-031-03-TC09",
     "function": "FN-031-03",
     "level": "BE Integration",
@@ -1934,7 +1882,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 69,
+    "row": 67,
     "id": "FN-031-03-TC10",
     "function": "FN-031-03",
     "level": "BE Integration",
@@ -1968,7 +1916,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 70,
+    "row": 68,
     "id": "FN-029-01-TC13",
     "function": "FN-029-01",
     "level": "BE Integration",
@@ -2006,7 +1954,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 71,
+    "row": 69,
     "id": "FN-053-01-TC03",
     "function": "FN-053-01",
     "level": "BE Integration",
@@ -2035,7 +1983,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 72,
+    "row": 70,
     "id": "FN-053-01-TC04",
     "function": "FN-053-01",
     "level": "BE Integration",
@@ -2064,7 +2012,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 73,
+    "row": 71,
     "id": "FN-052-01-TC07",
     "function": "FN-052-01",
     "level": "BE Integration",
@@ -2097,7 +2045,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 74,
+    "row": 72,
     "id": "FN-052-01-TC08",
     "function": "FN-052-01",
     "level": "BE Integration",
@@ -2130,7 +2078,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 75,
+    "row": 73,
     "id": "FN-052-01-TC09",
     "function": "FN-052-01",
     "level": "BE Integration",
@@ -2165,7 +2113,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 76,
+    "row": 74,
     "id": "FN-055-01-TC06",
     "function": "FN-055-01",
     "level": "BE Integration",
@@ -2197,7 +2145,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 77,
+    "row": 75,
     "id": "FN-055-01-TC07",
     "function": "FN-055-01",
     "level": "BE Integration",
@@ -2229,7 +2177,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 78,
+    "row": 76,
     "id": "FN-055-02-TC04",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -2261,7 +2209,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 79,
+    "row": 77,
     "id": "FN-054-01-TC01",
     "function": "FN-054-01",
     "level": "BE Integration",
@@ -2287,7 +2235,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 80,
+    "row": 78,
     "id": "FN-054-01-TC02",
     "function": "FN-054-01",
     "level": "BE Integration",
@@ -2313,7 +2261,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 81,
+    "row": 79,
     "id": "FN-056-01-TC04",
     "function": "FN-056-01",
     "level": "BE Integration",
@@ -2343,7 +2291,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 82,
+    "row": 80,
     "id": "FN-056-01-TC05",
     "function": "FN-056-01",
     "level": "BE Integration",
@@ -2373,7 +2321,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 83,
+    "row": 81,
     "id": "FN-054-02-TC02",
     "function": "FN-054-02",
     "level": "BE Integration",
@@ -2401,7 +2349,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 84,
+    "row": 82,
     "id": "FN-054-02-TC03",
     "function": "FN-054-02",
     "level": "BE Integration",
@@ -2429,7 +2377,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 85,
+    "row": 83,
     "id": "FN-054-02-TC04",
     "function": "FN-054-02",
     "level": "BE Integration",
@@ -2457,7 +2405,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 86,
+    "row": 84,
     "id": "FN-045-02-TC04",
     "function": "FN-045-02",
     "level": "BE Integration",
@@ -2487,7 +2435,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 87,
+    "row": 85,
     "id": "FN-045-02-TC05",
     "function": "FN-045-02",
     "level": "BE Integration",
@@ -2519,7 +2467,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 88,
+    "row": 86,
     "id": "FN-045-03-TC01",
     "function": "FN-045-03",
     "level": "BE Integration",
@@ -2545,7 +2493,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 89,
+    "row": 87,
     "id": "FN-045-03-TC02",
     "function": "FN-045-03",
     "level": "BE Integration",
@@ -2571,7 +2519,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 90,
+    "row": 88,
     "id": "FN-046-01-TC01",
     "function": "FN-046-01",
     "level": "BE Integration",
@@ -2597,7 +2545,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 91,
+    "row": 89,
     "id": "FN-046-02-TC01",
     "function": "FN-046-02",
     "level": "BE Integration",
@@ -2623,7 +2571,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 92,
+    "row": 90,
     "id": "FN-046-01-TC02",
     "function": "FN-046-01",
     "level": "BE Integration",
@@ -2649,7 +2597,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 93,
+    "row": 91,
     "id": "FN-047-04-TC01",
     "function": "FN-047-04",
     "level": "BE Integration",
@@ -2675,7 +2623,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 94,
+    "row": 92,
     "id": "FN-047-03-TC04",
     "function": "FN-047-03",
     "level": "BE Integration",
@@ -2705,7 +2653,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 95,
+    "row": 93,
     "id": "FN-048-02-TC03",
     "function": "FN-048-02",
     "level": "BE Integration",
@@ -2736,7 +2684,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 96,
+    "row": 94,
     "id": "FN-051-03-TC03",
     "function": "FN-051-03",
     "level": "BE Integration",
@@ -2765,7 +2713,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 97,
+    "row": 95,
     "id": "FN-051-02-TC08",
     "function": "FN-051-02",
     "level": "BE Integration",
@@ -2806,7 +2754,7 @@
     }
   },
   {
-    "row": 98,
+    "row": 96,
     "id": "FN-050-01-TC08",
     "function": "FN-050-01",
     "level": "BE Integration",
@@ -2840,7 +2788,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 99,
+    "row": 97,
     "id": "FN-050-02-TC01",
     "function": "FN-050-02",
     "level": "BE Integration",
@@ -2866,7 +2814,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 100,
+    "row": 98,
     "id": "FN-037-01-TC01",
     "function": "FN-037-01",
     "level": "BE Integration",
@@ -2892,7 +2840,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 101,
+    "row": 99,
     "id": "FN-037-01-TC02",
     "function": "FN-037-01",
     "level": "BE Integration",
@@ -2918,7 +2866,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 102,
+    "row": 100,
     "id": "FN-038-01-TC05",
     "function": "FN-038-01",
     "level": "BE Integration",
@@ -2949,7 +2897,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 103,
+    "row": 101,
     "id": "FN-033-01-TC01",
     "function": "FN-033-01",
     "level": "BE Integration",
@@ -2975,7 +2923,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 104,
+    "row": 102,
     "id": "FN-033-01-TC02",
     "function": "FN-033-01",
     "level": "BE Integration",
@@ -3001,7 +2949,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 105,
+    "row": 103,
     "id": "FN-040-01-TC04",
     "function": "FN-040-01",
     "level": "BE Integration",
@@ -3033,7 +2981,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 106,
+    "row": 104,
     "id": "FN-043-02-TC01",
     "function": "FN-043-02",
     "level": "BE Integration",
@@ -3059,7 +3007,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 107,
+    "row": 105,
     "id": "FN-043-02-TC02",
     "function": "FN-043-02",
     "level": "BE Integration",
@@ -3085,7 +3033,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 108,
+    "row": 106,
     "id": "FN-041-04-TC01",
     "function": "FN-041-04",
     "level": "BE Integration",
@@ -3111,7 +3059,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 109,
+    "row": 107,
     "id": "FN-040-04-TC03",
     "function": "FN-040-04",
     "level": "BE Integration",
@@ -3140,7 +3088,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 110,
+    "row": 108,
     "id": "FN-065-01-TC06",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -3172,7 +3120,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 111,
+    "row": 109,
     "id": "FN-032-01-TC01",
     "function": "FN-032-01",
     "level": "BE Integration",
@@ -3198,7 +3146,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 112,
+    "row": 110,
     "id": "FN-032-04-TC01",
     "function": "FN-032-04",
     "level": "BE Integration",
@@ -3224,7 +3172,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 113,
+    "row": 111,
     "id": "FN-060-02-TC05",
     "function": "FN-060-02",
     "level": "BE Integration",
@@ -3255,7 +3203,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 114,
+    "row": 112,
     "id": "FN-061-02-TC01",
     "function": "FN-061-02",
     "level": "BE Integration",
@@ -3281,7 +3229,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 115,
+    "row": 113,
     "id": "FN-062-01-TC03",
     "function": "FN-062-01",
     "level": "BE Integration",
@@ -3310,7 +3258,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 116,
+    "row": 114,
     "id": "FN-054-01-TC03",
     "function": "FN-054-01",
     "level": "BE Integration",
@@ -3336,7 +3284,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 117,
+    "row": 115,
     "id": "FN-054-01-TC04",
     "function": "FN-054-01",
     "level": "BE Integration",
@@ -3362,7 +3310,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 118,
+    "row": 116,
     "id": "FN-054-01-TC05",
     "function": "FN-054-01",
     "level": "BE Integration",
@@ -3388,7 +3336,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 119,
+    "row": 117,
     "id": "FN-064-02-TC01",
     "function": "FN-064-02",
     "level": "BE Integration",
@@ -3414,7 +3362,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 120,
+    "row": 118,
     "id": "FN-064-02-TC02",
     "function": "FN-064-02",
     "level": "BE Integration",
@@ -3440,7 +3388,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 121,
+    "row": 119,
     "id": "FN-064-01-TC07",
     "function": "FN-064-01",
     "level": "BE Integration",
@@ -3473,7 +3421,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 122,
+    "row": 120,
     "id": "FN-064-01-TC08",
     "function": "FN-064-01",
     "level": "BE Integration",
@@ -3515,7 +3463,7 @@
     }
   },
   {
-    "row": 123,
+    "row": 121,
     "id": "FN-063-02-TC01",
     "function": "FN-063-02",
     "level": "BE Integration",
@@ -3541,7 +3489,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 124,
+    "row": 122,
     "id": "FN-018-02-TC01",
     "function": "FN-018-02",
     "level": "BE Integration",
@@ -3567,7 +3515,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 125,
+    "row": 123,
     "id": "FN-018-02-TC02",
     "function": "FN-018-02",
     "level": "BE Integration",
@@ -3593,7 +3541,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 126,
+    "row": 124,
     "id": "FN-018-05-TC04",
     "function": "FN-018-05",
     "level": "BE Integration",
@@ -3623,7 +3571,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 127,
+    "row": 125,
     "id": "FN-018-01-TC02",
     "function": "FN-018-01",
     "level": "BE Integration",
@@ -3651,7 +3599,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 128,
+    "row": 126,
     "id": "FN-023-04-TC04",
     "function": "FN-023-04",
     "level": "BE Integration",
@@ -3681,7 +3629,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 129,
+    "row": 127,
     "id": "FN-031-03-TC11",
     "function": "FN-031-03",
     "level": "BE Integration",
@@ -3715,7 +3663,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 130,
+    "row": 128,
     "id": "BC-IT-130",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3754,7 +3702,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 131,
+    "row": 129,
     "id": "BC-IT-131",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3795,7 +3743,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 132,
+    "row": 130,
     "id": "BC-IT-132",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3834,7 +3782,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 133,
+    "row": 131,
     "id": "BC-IT-133",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3873,7 +3821,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 134,
+    "row": 132,
     "id": "BC-IT-134",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3914,7 +3862,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 135,
+    "row": 133,
     "id": "BC-IT-135",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3955,7 +3903,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 136,
+    "row": 134,
     "id": "BC-IT-136",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -3994,7 +3942,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 137,
+    "row": 135,
     "id": "BC-IT-137",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -4033,7 +3981,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 138,
+    "row": 136,
     "id": "FN-002-01-TC13",
     "function": "FN-002-01",
     "level": "BE Integration",
@@ -4071,7 +4019,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 139,
+    "row": 137,
     "id": "FN-002-01-TC14",
     "function": "FN-002-01",
     "level": "BE Integration",
@@ -4109,7 +4057,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 140,
+    "row": 138,
     "id": "FN-006-02-TC02",
     "function": "FN-006-02",
     "level": "BE Integration",
@@ -4138,7 +4086,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 141,
+    "row": 139,
     "id": "FN-008-02-TC07",
     "function": "FN-008-02",
     "level": "BE Integration",
@@ -4169,7 +4117,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 142,
+    "row": 140,
     "id": "FN-012-01-TC03",
     "function": "FN-012-01",
     "level": "BE Integration",
@@ -4195,7 +4143,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 143,
+    "row": 141,
     "id": "FN-012-03-TC03",
     "function": "FN-012-03",
     "level": "BE Integration",
@@ -4224,7 +4172,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 144,
+    "row": 142,
     "id": "FN-013-01-TC02",
     "function": "FN-013-01",
     "level": "BE Integration",
@@ -4250,7 +4198,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 145,
+    "row": 143,
     "id": "FN-029-02-TC02",
     "function": "FN-029-02",
     "level": "BE Integration",
@@ -4280,7 +4228,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 146,
+    "row": 144,
     "id": "FN-029-02-TC03",
     "function": "FN-029-02",
     "level": "BE Integration",
@@ -4310,7 +4258,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 147,
+    "row": 145,
     "id": "FN-029-03-TC02",
     "function": "FN-029-03",
     "level": "BE Integration",
@@ -4338,7 +4286,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 148,
+    "row": 146,
     "id": "FN-029-03-TC03",
     "function": "FN-029-03",
     "level": "BE Integration",
@@ -4366,7 +4314,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 149,
+    "row": 147,
     "id": "FN-029-02-TC04",
     "function": "FN-029-02",
     "level": "BE Integration",
@@ -4396,7 +4344,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 150,
+    "row": 148,
     "id": "FN-050-01-TC09",
     "function": "FN-050-01",
     "level": "BE Integration",
@@ -4430,7 +4378,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 151,
+    "row": 149,
     "id": "FN-050-01-TC10",
     "function": "FN-050-01",
     "level": "BE Integration",
@@ -4464,7 +4412,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 152,
+    "row": 150,
     "id": "FN-050-01-TC11",
     "function": "FN-050-01",
     "level": "BE Integration",
@@ -4498,7 +4446,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 153,
+    "row": 151,
     "id": "FN-048-02-TC04",
     "function": "FN-048-02",
     "level": "BE Integration",
@@ -4530,7 +4478,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 154,
+    "row": 152,
     "id": "FN-048-01-TC06",
     "function": "FN-048-01",
     "level": "BE Integration",
@@ -4562,7 +4510,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 155,
+    "row": 153,
     "id": "FN-040-01-TC05",
     "function": "FN-040-01",
     "level": "BE Integration",
@@ -4592,7 +4540,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 156,
+    "row": 154,
     "id": "FN-040-01-TC06",
     "function": "FN-040-01",
     "level": "BE Integration",
@@ -4622,7 +4570,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 157,
+    "row": 155,
     "id": "FN-041-04-TC02",
     "function": "FN-041-04",
     "level": "BE Integration",
@@ -4650,7 +4598,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 158,
+    "row": 156,
     "id": "FN-041-04-TC03",
     "function": "FN-041-04",
     "level": "BE Integration",
@@ -4678,7 +4626,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 159,
+    "row": 157,
     "id": "FN-041-02-TC05",
     "function": "FN-041-02",
     "level": "BE Integration",
@@ -4709,7 +4657,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 160,
+    "row": 158,
     "id": "FN-041-03-TC02",
     "function": "FN-041-03",
     "level": "BE Integration",
@@ -4739,7 +4687,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 161,
+    "row": 159,
     "id": "FN-041-02-TC06",
     "function": "FN-041-02",
     "level": "BE Integration",
@@ -4770,7 +4718,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 162,
+    "row": 160,
     "id": "FN-041-04-TC04",
     "function": "FN-041-04",
     "level": "BE Integration",
@@ -4796,7 +4744,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 163,
+    "row": 161,
     "id": "FN-055-02-TC05",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -4828,7 +4776,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 164,
+    "row": 162,
     "id": "FN-055-02-TC06",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -4861,7 +4809,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 165,
+    "row": 163,
     "id": "FN-055-02-TC07",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -4893,7 +4841,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 166,
+    "row": 164,
     "id": "FN-055-02-TC08",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -4925,7 +4873,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 167,
+    "row": 165,
     "id": "FN-055-01-TC08",
     "function": "FN-055-01",
     "level": "BE Integration",
@@ -4960,7 +4908,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 168,
+    "row": 166,
     "id": "FN-055-02-TC09",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -4992,7 +4940,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 169,
+    "row": 167,
     "id": "FN-055-02-TC10",
     "function": "FN-055-02",
     "level": "BE Integration",
@@ -5022,7 +4970,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 170,
+    "row": 168,
     "id": "FN-055-03-TC01",
     "function": "FN-055-03",
     "level": "BE Integration",
@@ -5048,7 +4996,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 171,
+    "row": 169,
     "id": "FN-055-01-TC09",
     "function": "FN-055-01",
     "level": "BE Integration",
@@ -5080,7 +5028,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 172,
+    "row": 170,
     "id": "FN-054-03-TC03",
     "function": "FN-054-03",
     "level": "BE Integration",
@@ -5109,7 +5057,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 173,
+    "row": 171,
     "id": "FN-057-01-TC05",
     "function": "FN-057-01",
     "level": "BE Integration",
@@ -5140,7 +5088,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 174,
+    "row": 172,
     "id": "FN-057-01-TC06",
     "function": "FN-057-01",
     "level": "BE Integration",
@@ -5171,7 +5119,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 175,
+    "row": 173,
     "id": "FN-057-02-TC01",
     "function": "FN-057-02",
     "level": "BE Integration",
@@ -5199,7 +5147,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 176,
+    "row": 174,
     "id": "FN-057-03-TC04",
     "function": "FN-057-03",
     "level": "BE Integration",
@@ -5228,7 +5176,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 177,
+    "row": 175,
     "id": "FN-057-03-TC05",
     "function": "FN-057-03",
     "level": "BE Integration",
@@ -5257,7 +5205,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 178,
+    "row": 176,
     "id": "FN-057-03-TC06",
     "function": "FN-057-03",
     "level": "BE Integration",
@@ -5286,7 +5234,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 179,
+    "row": 177,
     "id": "BC-IT-179",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -5327,7 +5275,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 180,
+    "row": 178,
     "id": "FN-061-02-TC02",
     "function": "FN-061-02",
     "level": "BE Integration",
@@ -5353,7 +5301,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 181,
+    "row": 179,
     "id": "FN-061-01-TC05",
     "function": "FN-061-01",
     "level": "BE Integration",
@@ -5384,7 +5332,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 182,
+    "row": 180,
     "id": "BC-IT-182",
     "function": "Dùng chung / quy trình",
     "level": "BE Integration",
@@ -5423,7 +5371,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 183,
+    "row": 181,
     "id": "FN-065-01-TC07",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5457,7 +5405,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 184,
+    "row": 182,
     "id": "FN-065-01-TC08",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5489,7 +5437,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 185,
+    "row": 183,
     "id": "FN-065-01-TC09",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5523,7 +5471,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 186,
+    "row": 184,
     "id": "FN-065-01-TC10",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5557,7 +5505,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 187,
+    "row": 185,
     "id": "FN-065-01-TC11",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5591,7 +5539,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 188,
+    "row": 186,
     "id": "FN-065-01-TC12",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5623,7 +5571,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 189,
+    "row": 187,
     "id": "FN-065-01-TC13",
     "function": "FN-065-01",
     "level": "BE Integration",
@@ -5655,7 +5603,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 190,
+    "row": 188,
     "id": "FN-014-01-TC04",
     "function": "FN-014-01",
     "level": "BE Integration",
@@ -5685,7 +5633,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 191,
+    "row": 189,
     "id": "FN-035-01-TC07",
     "function": "FN-035-01",
     "level": "BE Integration",
@@ -5717,7 +5665,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 192,
+    "row": 190,
     "id": "FN-058-02-TC01",
     "function": "FN-058-02",
     "level": "BE Integration",
@@ -5743,7 +5691,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 193,
+    "row": 191,
     "id": "FN-060-01-TC03",
     "function": "FN-060-01",
     "level": "BE Integration",
@@ -5772,7 +5720,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 194,
+    "row": 192,
     "id": "FN-018-03-TC05",
     "function": "FN-018-03",
     "level": "BE Integration",
@@ -5804,7 +5752,7 @@
     "removedUnitOnlyVariants": null
   },
   {
-    "row": 195,
+    "row": 193,
     "id": "FN-034-01-TC06",
     "function": "FN-034-01",
     "level": "BE Integration",

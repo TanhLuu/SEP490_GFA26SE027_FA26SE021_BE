@@ -444,7 +444,7 @@
   },
   {
     "id": "IT-PLATFORM-003",
-    "title": "Anonymous requests cannot read SA support or platform overview",
+    "title": "Anonymous requests cannot read SA support or system health",
     "path": "services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/Report5PersistenceTests.cs",
     "line": 25,
     "originalIntegrationRows": [],

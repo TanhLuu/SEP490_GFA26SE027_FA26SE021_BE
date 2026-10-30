@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models import AiMatchUnitEmbedding
 from app.services.embeddings import create_embedding_service
 from app.services.errors import ErrorCode, ExecutionError
+from app.providers.capacity import admitted
 
 # The embedding call accepts 32 texts; one slot stays free for the query in a mixed batch.
 BATCH_SIZE = 31
@@ -30,8 +31,9 @@ class MatchUnitEmbeddings:
         for start in range(0, len(units), BATCH_SIZE):
             batch = units[start:start + BATCH_SIZE]
             try:
-                model, identity, vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
-                    tenant, [content for _, content in batch], with_identity=True)
+                with admitted(tenant, background=True):  # B2B post indexing; chat requests go first.
+                    model, identity, vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
+                        tenant, [content for _, content in batch], with_identity=True)
             except ExecutionError as error:
                 if error.code == ErrorCode.MODEL_NOT_CONFIGURED:
                     return None

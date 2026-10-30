@@ -1,5 +1,4 @@
 """Persistent, version-scoped shared answers. Only source extracts get long retention."""
-import re
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, asdict
@@ -15,7 +14,7 @@ from app.schemas.execution import ContextCitation
 from app.services.cache_manifest import context_manifest, model_manifest
 from app.services.entitlement import require_entitlement
 from app.services.assistant_grounding import ANSWER_REVISION
-from app.services.assistant_dialogue import canonical_question
+from app.services.assistant_dialogue import canonical_question, folded_question
 from app.services.recommendation_service import hash_json
 from app.services.assistant_clock import association_today
 
@@ -28,6 +27,18 @@ class CachedAnswer:
     retrieved_chunk_count: int | None
     source_backed: bool = False
     question: str = ''
+
+
+# Phrases of an answer that reports missing information instead of a fact from the documents.
+_ABSENCE = ("không được nêu", "chưa được nêu", "không nêu", "chưa nêu", "không cung cấp", "chưa cung cấp",
+            "không có thông tin", "chưa có thông tin", "không đề cập", "chưa đề cập", "không tìm thấy", "không có trong tài liệu")
+
+
+def absence_answer(content):
+    """"Not in the documents" is often a retrieval or small-model miss; shared, it would tell every member of the
+    association the same thing until it expires. Such answers are answered again rather than shared."""
+    text = " ".join((content or "").casefold().split())
+    return any(phrase in text for phrase in _ABSENCE)
 
 
 def source_backed_answer(content, passages):
@@ -43,7 +54,14 @@ def source_backed_answer(content, passages):
 
 
 def normalized_question(message: str) -> str:
-    return re.sub(r"\s+", " ", message).strip().casefold()
+    """Identity of a question for sharing a generated answer: wording that differs only by spacing, case,
+    politeness or closing particles is the same question."""
+    return canonical_question(message)
+
+
+def stored_question(payload):
+    """A shared answer is usable unless it is the marker for two different accented questions (see save)."""
+    return isinstance(payload, dict) and not payload.get('ambiguous')
 
 
 class AssistantAnswerCache:
@@ -63,8 +81,12 @@ class AssistantAnswerCache:
     def enabled(self) -> bool:
         return self.settings.assistant_cache_seconds > 0
 
-    async def fingerprint(self, session, request, message, prompt) -> str | None:
-        """Key of the answer to ``message``; None when it cannot be cached safely (no pinned model policy, no context)."""
+    async def fingerprint(self, session, request, message, prompt, *, fold=False) -> str | None:
+        """Key of the answer to ``message``; None when it cannot be cached safely (no pinned model policy, no context).
+
+        ``fold`` keys the accent-free form, under which an answer to an accented question is also published so the
+        same question typed without accents finds it (a question without accents is already its own folded form)."""
+        form = folded_question if fold else canonical_question
         entitlement = await require_entitlement(session, request.tenant_id)
         models = await model_manifest(session, entitlement)
         if models is None:
@@ -76,11 +98,11 @@ class AssistantAnswerCache:
         fingerprint = hash_json(dict(
             answer_revision=ANSWER_REVISION,
             as_of_date=association_today(),
-            tenant=str(request.tenant_id), question=canonical_question(message),
+            tenant=str(request.tenant_id), question=form(message),
             policy_version=getattr(self.settings, 'usage_policy_version', 0),
             answer_style=getattr(self.settings, 'assistant_answer_style', 'STANDARD'),
             temperature=self.settings.assistant_temperature,
-            retrieval_query=canonical_question(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,
+            retrieval_query=form(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,
             source_types=sorted(set(request.source_types or ())), external_source_ids=sorted(set(external_source_ids or ())),
             association_document_ids=sorted(set(request.association_document_ids or ())),
             prompt=dict(key=prompt.key, version=prompt.version, instruction=hash_json(prompt.instruction)),
@@ -111,6 +133,8 @@ class AssistantAnswerCache:
             if row is None:
                 return None
             value = row.payload
+            if not stored_question(value):
+                return None
             # Always inspect the persistent row. Another process may have replaced
             # this canonical key with a differently worded, short-lived synthesis.
             if question is not None and not value.get('source_backed', False) and value.get(
@@ -152,6 +176,8 @@ class AssistantAnswerCache:
                     return None
                 await distributed.put(ticket, value, min(self.settings.assistant_cache_seconds,
                     max(0, (row.expires_at - utc_now()).total_seconds())))
+            if not stored_question(value):
+                return None
             if question is not None and not value.get('source_backed', False) and value.get(
                     'question_fingerprint') != hash_json(normalized_question(question)):
                 return None
@@ -161,7 +187,9 @@ class AssistantAnswerCache:
             except (KeyError, TypeError, ValueError):
                 return None
 
-    async def save(self, database, key, tenant, answer, *, verify=None):
+    async def save(self, database, key, tenant, answer, *, verify=None, folded=False):
+        """``folded`` publishes the accent-free alias of an accented question. If two different accented questions
+        fold to the same alias ("bán"/"bạn"), the alias becomes an ambiguity marker and is never served."""
         if key is None or not self.enabled:
             return
         async with database.sessions.begin() as session:
@@ -177,14 +205,29 @@ class AssistantAnswerCache:
             excess = select(AiSharedAnswer.key).where(AiSharedAnswer.tenant_id == tenant).order_by(
                 AiSharedAnswer.expires_at.desc()).offset(self.settings.assistant_cache_max_entries - 1)
             await session.execute(delete(AiSharedAnswer).where(AiSharedAnswer.key.in_(excess)))
-            statement = insert(AiSharedAnswer).values(key=key, tenant_id=tenant,
-                payload=dict(content=answer.content, citations=[asdict(item) for item in answer.citations],
-                    context_fingerprint=answer.context_fingerprint, retrieved_chunk_count=answer.retrieved_chunk_count,
-                    source_backed=answer.source_backed, question_fingerprint=hash_json(normalized_question(answer.question))),
+            origin = hash_json(normalized_question(answer.question))
+            payload = dict(content=answer.content, citations=[asdict(item) for item in answer.citations],
+                context_fingerprint=answer.context_fingerprint, retrieved_chunk_count=answer.retrieved_chunk_count,
+                source_backed=answer.source_backed, origin=origin,
+                question_fingerprint=hash_json(folded_question(answer.question)) if folded else origin)
+            if folded:
+                existing = await session.scalar(select(AiSharedAnswer.payload).where(AiSharedAnswer.key == key,
+                    AiSharedAnswer.tenant_id == tenant, AiSharedAnswer.expires_at > utc_now()))
+                if isinstance(existing, dict) and not existing.get('folded'):
+                    return  # The unaccented question has its own answer; an alias never replaces it.
+                # An alias already written for a different accented question: serve neither.
+                if isinstance(existing, dict) and (existing.get('ambiguous') or existing.get('origin') not in (None, origin)):
+                    payload = dict(ambiguous=True, folded=True)
+                else:
+                    payload['folded'] = True
+            statement = insert(AiSharedAnswer).values(key=key, tenant_id=tenant, payload=payload,
                 expires_at=utc_now() + timedelta(seconds=self.retention(answer)))
             await session.execute(statement.on_conflict_do_update(index_elements=[AiSharedAnswer.key],
                 set_={'payload': statement.excluded.payload, 'expires_at': statement.excluded.expires_at}))
-        self.put(key, answer)
+        if stored_question(payload):
+            self.put(key, answer)
+        else:
+            self._entries.pop(key, None)
 
 
     @staticmethod

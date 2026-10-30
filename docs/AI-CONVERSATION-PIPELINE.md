@@ -14,7 +14,7 @@ Sau kiểm tra quyền sở hữu cuộc trò chuyện, entitlement, thời hạ
 | READ_MY_ACCOUNT | Chọn trường FEE/PACKAGE/PACKAGE_EXPIRY/EXPIRY/OVERVIEW, đọc dữ liệu của chính doanh nghiệp đã được cấp quyền. |
 | ASK_CLARIFICATION | Hỏi làm rõ khi chưa xác định được chủ thể hoặc yêu cầu. |
 
-Không dùng từ điển câu hỏi → đáp án để định tuyến. Ví dụ prompt chỉ minh họa hợp đồng. Rào công cụ cá nhân dựa trên nguồn gốc chủ đề và tín hiệu sở hữu trong lời nhắn; quyền đọc thật vẫn do ticket Company xác thực. Số và chủ thể của truy vấn phải đến từ lời nhắn hoặc tham chiếu có nguồn. Tên trong ví dụ không được trở thành tên thật.
+Không dùng từ điển câu hỏi → đáp án để định tuyến. Ngoại lệ duy nhất là lời xã giao trọn câu (chào, cảm ơn/đồng ý, tạm biệt, kể cả cách viết thân mật như "lô", "hê lô", "oke", "bai"): `assistant_social.py` nhận diện trước khi gọi model khi trợ lý không đang chờ người dùng trả lời câu hỏi của nó, vì model 2–4B hay hiểu nhầm các dạng này thành ngoài phạm vi. Câu có thêm nội dung ("chào, phí bao nhiêu?") vẫn qua model. Ví dụ prompt chỉ minh họa hợp đồng. Rào công cụ cá nhân dựa trên nguồn gốc chủ đề và tín hiệu sở hữu trong lời nhắn; quyền đọc thật vẫn do ticket Company xác thực. Số và chủ thể của truy vấn phải đến từ lời nhắn hoặc tham chiếu có nguồn. Tên trong ví dụ không được trở thành tên thật.
 
 Kế hoạch v10/v11 dùng ngữ cảnh có giới hạn, không còn ngưỡng bốn từ để quyết định có giữ chủ đề hay không. Khi có chủ đề tài liệu, phân loại lời nhắn hiện tại trước để lời chào/cảm ơn không bị biến thành truy vấn cũ. Các yêu cầu còn lại được `reference-v2` nối với chủ thể có nguồn, dùng khóa `:context`; null giữ phương án phân loại hiện tại. Không bắt model sinh thêm trường chủ thể phụ; server đối chiếu tên trong truy vấn với nguồn. Lời nhắn có tín hiệu sở hữu cá nhân được phân loại từ câu hiện tại, tránh kéo tên chương trình cũ vào trường dữ liệu riêng. Cả hai lượt đều đối soát usage/replay, temperature hiểu ý bằng 0.
 
@@ -56,6 +56,10 @@ Nhánh tài liệu kiểm tra số, ngày, vai trò bắt đầu/kết thúc và
 
 Một lượt hội thoại được sửa đầu ra tối đa một lần, dùng cùng model/evidence/schema và chỉ dẫn sửa tin cậy; không gửi lại raw output bị loại. Không sửa bằng cách bỏ kiểm tra, tăng quyền hoặc tự nhận đáp án đúng. Quota/auth/transport/truncation không được đổi thành đáp án thành công.
 
+Câu trả lời từ tài liệu được sinh dạng văn bản thuần như prompt v5 yêu cầu, không ép lưới JSON: với lưới JSON, model 3B đôi khi chuyển sang mã \uXXXX và viết sai dấu tiếng Việt. Bộ kiểm tra vẫn nhận `{"text"}` nếu model tự trả. Số/ngày người dùng tự nêu trong câu hỏi ("50 tuổi", "ngày 25/02/2027") được phép nhắc lại; mọi số khác vẫn phải có trong bằng chứng.
+
+Chốt chặn định tuyến (như chốt đại từ sở hữu của công cụ tài khoản): đọc danh mục gói chỉ khi lời nhắn nói về gói/hạng/phí/giá/quyền lợi; lời nhắn nói về hoạt động hiệp hội (hội viên, hội phí, chương trình, sự kiện, văn phòng, quy chế…) không bị xếp ngoài phạm vi. Khi bị chặn, hoặc khi chủ thể model chọn không có nguồn, câu hỏi rõ ràng (từ 4 từ) được tìm bằng chính lời người dùng thay vì bắt hỏi lại.
+
 Văn bản chỉ tới client sau kiểm tra và lưu thành công; trạng thái FE giữ **Đang trả lời**. Các trường JSON nội bộ và ticket không xuất hiện trên giao diện.
 
 ## Lượt, cache và replay
@@ -65,6 +69,18 @@ Câu tiếp nối tài liệu có một lượt phân loại lời nhắn, một
 Mọi lời gọi model qua ExecutionService và cổng tải chung. Trần đầu ra nội bộ lấy từ revision SA; không theo dõi usage provider. Một câu hỏi chỉ dùng một lượt Company, trả lượt khi lỗi/hủy/không có bằng chứng. Chỉ AI giải thích mới tính lượt phân tích; Tính điểm không tính.
 
 Cache công khai hợp lệ có thể không cần gọi model. Chỉ dùng cho câu độc lập trong cùng phạm vi nguồn; lịch sử cá nhân và tài khoản không chia sẻ. Cache không phải trí nhớ cá nhân hoặc bảo đảm sự thật.
+
+Cache dùng chung cho cả hiệp hội, không riêng một người: câu trả lời từ tài liệu của hội viên hỏi trước được trả ngay cho hội viên hỏi sau. Câu hỏi được coi là một khi chỉ khác cách trình bày (`canonical_question`): hoa/thường, khoảng trắng, dấu câu giữa các chữ, lời gọi/xin phép ở đầu ("ad ơi", "cho em hỏi", "mình muốn biết là") và tiểu từ ở cuối ("ạ", "nhé", "vậy", "thế", "hả"). Con số (dấu phân cách trong "1.500.000", "1,5" giữ nguyên), ngày, tên riêng và phủ định không bị bỏ. Câu viết lại bằng từ khác, sai chính tả không gộp: model vẫn trả lời được nhưng mỗi cách viết gọi model một lần.
+
+Câu không dấu: khi lưu câu trả lời cho câu có dấu, hệ thống lưu thêm một bản theo dạng bỏ dấu (`folded_question`), nên "phi hoi vien bao nhieu" dùng được câu trả lời của "Phí hội viên bao nhiêu?". Hai câu có dấu không bao giờ so bằng dạng bỏ dấu ("bán"/"bạn" vẫn khác). Nếu hai câu có dấu khác nhau cùng ra một dạng bỏ dấu, bản đó thành dấu hiệu nhập nhằng và không được dùng; bản không dấu cũng không ghi đè câu trả lời mà chính câu không dấu đã nhận.
+
+Câu độc lập được dùng cache ở mọi lượt của cuộc trò chuyện, không chỉ lượt đầu, trừ khi tin trước của trợ lý là một câu hỏi lại (tin nhắn khi đó có thể là câu trả lời chỉ có nghĩa trong cuộc trò chuyện này).
+
+Câu cộc lốc hỏi thông tin liên hệ của hiệp hội ("hotline?", "địa chỉ?", "email", "giờ làm việc", tối đa 6 từ, không xưng "tôi/mình", chưa có chủ đề tài liệu trước đó) luôn được tìm trong tài liệu kèm cụm đồng nghĩa ("đường dây nóng", "trụ sở văn phòng"), không bị xếp vào xã giao/ngoài phạm vi. Câu đủ rõ (từ 4 từ) bị phân loại nhầm thành đọc tài khoản khi người hỏi không nhắc tới tài khoản của mình (thường gặp với câu không dấu) được tìm trong tài liệu bằng chính lời nhắn.
+
+Truy vấn tìm kiếm do bước phân loại tạo ra chỉ bị chặn khi có chữ hệ khác hoặc marker nội bộ (`SearchQueryValidator`); không bắt buộc có dấu tiếng Việt, vì truy vấn không hiển thị cho người dùng. Câu trả lời vẫn phải là văn xuôi tiếng Việt.
+
+Đo ngày 30/10/2026 với qwen2.5:3b trên 16 câu (4 câu hỏi × chuẩn/không dấu/sai chính tả/cộc lốc): trước khi sửa 13/16 đúng (không dấu 3/4, cộc lốc 2/4; truy vấn không dấu và "hotline" bị loại vì không giống văn xuôi tiếng Việt), sau khi sửa 16/16.
 
 Replay hoàn tất lấy lại cặp tin nhắn và tổng usage, không gọi lại công cụ/model. Ticket mới không đổi định danh yêu cầu. Có tương thích replay lượt tài liệu cũ chưa có scope tài khoản; một lượt mới có scope không được replay dưới company khác. Bước đã trả phí nhưng bị ngắt không tự chạy lại; yêu cầu mới cần khóa mới. Không có bằng chứng được lưu thành kết quả bền vững, không tạo execution giả.
 

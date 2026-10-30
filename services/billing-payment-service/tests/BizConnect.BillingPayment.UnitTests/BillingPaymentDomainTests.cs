@@ -489,4 +489,101 @@ public class BillingPaymentDomainTests
 
         PaymentRules.Receiver(identity, invoice); // Không ném exception
     }
+
+    // --- Bổ sung Report 5: ca Normal/Abnormal/Boundary còn thiếu ---
+
+    [Fact(DisplayName = "FN-054-02-TC06: SA và AA bên nhận xem chi tiết hóa đơn hội phí")]
+    public void FN054_02_TC06_PaymentRules_Access_PlatformAndTenantReaders_Allowed()
+    {
+        var tenant = Guid.NewGuid();
+        var invoice = new Invoice
+        {
+            InvoiceId = Guid.NewGuid(),
+            TenantId = tenant,
+            PayerType = PayerType.COMPANY,
+            PayerId = Guid.NewGuid()
+        };
+        var superAdmin = new BillingIdentity(Guid.NewGuid(), "SUPER_ADMIN", "SYSTEM", "PLATFORM", null);
+        var associationAdmin = new BillingIdentity(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", tenant);
+
+        var ex = Record.Exception(() =>
+        {
+            PaymentRules.Access(superAdmin, invoice, initiation: false);
+            PaymentRules.Access(associationAdmin, invoice, initiation: false);
+        });
+        Assert.Null(ex);
+    }
+
+    [Fact(DisplayName = "FN-054-02-TC07: SA mở thanh toán thay bên trả")]
+    public void FN054_02_TC07_PaymentRules_Access_SuperAdminInitiation_ThrowsForbidden()
+    {
+        var invoice = new Invoice
+        {
+            InvoiceId = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            PayerType = PayerType.COMPANY,
+            PayerId = Guid.NewGuid()
+        };
+        var superAdmin = new BillingIdentity(Guid.NewGuid(), "SUPER_ADMIN", "SYSTEM", "PLATFORM", null);
+
+        var ex = Assert.Throws<BillingException>(() => PaymentRules.Access(superAdmin, invoice, initiation: true));
+        Assert.Equal("PAYMENT_SCOPE_FORBIDDEN", ex.Code);
+    }
+
+    [Fact(DisplayName = "FN-054-02-TC08: Timestamp có phần nhỏ hơn micro giây")]
+    public void FN054_02_TC08_InvoiceRules_Utc_TruncatesToMicroseconds()
+    {
+        var value = new DateTimeOffset(2026, 10, 29, 3, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
+
+        var utc = InvoiceRules.Utc(value);
+
+        Assert.Equal(value.UtcTicks - 7, utc.UtcTicks);
+        Assert.Equal(0, utc.UtcTicks % 10);
+        Assert.Equal(utc, InvoiceRules.Utc(utc));
+    }
+
+    [Fact(DisplayName = "FN-054-03-TC05: Phát hành biên nhận cho hóa đơn đã thu đủ")]
+    public void FN054_03_TC05_FinancialRules_AutomaticReceipt_PaidInvoice_IssuesReceipt()
+    {
+        var invoice = new Invoice
+        {
+            InvoiceId = Guid.NewGuid(),
+            Status = InvoiceStatus.PAID,
+            PaidAmount = 500000m,
+            TotalAmount = 500000m
+        };
+        var payment = new PaymentTransaction
+        {
+            PaymentTransactionId = Guid.NewGuid(),
+            TransactionType = TransactionType.PAYMENT,
+            Status = PaymentTransactionStatus.SUCCEEDED,
+            PaymentIntentId = Guid.NewGuid(),
+            VerifiedAt = _t0,
+            Amount = 500000m
+        };
+
+        var receipt = FinancialRules.AutomaticReceipt(invoice, payment, invoice.InvoiceId, _t0);
+
+        Assert.Equal(invoice.InvoiceId, receipt.InvoiceId);
+        Assert.Equal(payment.PaymentTransactionId, receipt.PaymentTransactionId);
+        Assert.Equal("RC-" + payment.PaymentTransactionId.ToString("N"), receipt.ReceiptNumber);
+        Assert.Equal(_t0, receipt.IssuedAt);
+    }
+
+    [Fact(DisplayName = "FN-054-03-TC06: Doanh nghiệp bên trả xem biên nhận của mình")]
+    public void FN054_03_TC06_PaymentRules_Access_OwnCompanyPayer_Allowed()
+    {
+        var company = Guid.NewGuid();
+        var identity = new BillingIdentity(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", company);
+        var invoice = new Invoice
+        {
+            InvoiceId = Guid.NewGuid(),
+            PayerType = PayerType.COMPANY,
+            PayerId = company,
+            TenantId = Guid.NewGuid()
+        };
+
+        var ex = Record.Exception(() => PaymentRules.Access(identity, invoice, initiation: false));
+        Assert.Null(ex);
+    }
 }

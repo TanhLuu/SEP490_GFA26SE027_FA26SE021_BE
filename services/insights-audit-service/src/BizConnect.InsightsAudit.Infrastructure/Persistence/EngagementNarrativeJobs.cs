@@ -10,6 +10,9 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
 public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvider clock) : IEngagementNarrativeJobs
 {
     private DateTimeOffset Now => clock.GetUtcNow();
+    public const int MaxPendingPerAccount = 20;
+    /// <summary>Analyses of one association running at once (worker lanes are shared by every association).</summary>
+    public const int MaxRunningPerAssociation = 2;
 
     public async Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null)
     {
@@ -25,7 +28,8 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
             await tx.CommitAsync(ct); return View(existing);
         }
         var pending = await db.EngagementNarrativeJobs.CountAsync(x => x.TenantId == tenant && x.RequestedByAccountId == actor && (x.Status == EngagementJobStatus.QUEUED || x.Status == EngagementJobStatus.RUNNING), ct);
-        ReportingRules.Require(pending < 3, "AI_ANALYSIS_QUEUE_LIMIT", 429);
+        // Jobs run in turn on the association's model slots, so an AA may queue a whole review session.
+        ReportingRules.Require(pending < MaxPendingPerAccount, "AI_ANALYSIS_QUEUE_LIMIT", 429);
         var job = new EngagementNarrativeJob { JobId = Guid.NewGuid(), TenantId = tenant, CompanyId = company,
             RequestedByAccountId = actor, ClientRequestId = requestId, RequestedAt = Now,
             PreparedSummaryJson = preparation?.InteractionSummaryJson, SubjectVersion = preparation?.SubjectVersion, ExpectedLevel = preparation?.ExpectedLevel };
@@ -44,11 +48,20 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
     {
         var now = Now; var until = now.AddSeconds(90);
         // SKIP LOCKED and the token predicate fence workers from completing another host's lease.
+        // Each association has its own queue: the next job comes from the association with the fewest jobs running
+        // (then the oldest request), and none runs more than MaxRunningPerAssociation at once, so one association's
+        // batch never holds every worker lane while another association waits.
         var rows = await db.EngagementNarrativeJobs.FromSqlInterpolated($"""
-            WITH candidate AS (
-                SELECT job_id FROM "EngagementNarrativeJob"
-                WHERE status = {EngagementJobStatus.QUEUED.ToString()} OR (status = {EngagementJobStatus.RUNNING.ToString()} AND lease_until < {now})
-                ORDER BY requested_at LIMIT 1 FOR UPDATE SKIP LOCKED
+            WITH running AS (
+                SELECT tenant_id, count(*) AS jobs FROM "EngagementNarrativeJob"
+                WHERE status = {EngagementJobStatus.RUNNING.ToString()} AND lease_until >= {now}
+                GROUP BY tenant_id
+            ), candidate AS (
+                SELECT job.job_id FROM "EngagementNarrativeJob" job
+                LEFT JOIN running ON running.tenant_id = job.tenant_id
+                WHERE (job.status = {EngagementJobStatus.QUEUED.ToString()} OR (job.status = {EngagementJobStatus.RUNNING.ToString()} AND job.lease_until < {now}))
+                  AND COALESCE(running.jobs, 0) < {MaxRunningPerAssociation}
+                ORDER BY COALESCE(running.jobs, 0), job.requested_at LIMIT 1 FOR UPDATE OF job SKIP LOCKED
             )
             UPDATE "EngagementNarrativeJob" AS job
             SET status={EngagementJobStatus.RUNNING.ToString()}, lease_token={leaseToken}, lease_until={until},
@@ -72,6 +85,16 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
         return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == EngagementJobStatus.RUNNING && x.LeaseToken == leaseToken && x.LeaseUntil > now && x.PreparedSummaryJson == null)
             .ExecuteUpdateAsync(x => x.SetProperty(j => j.PreparedSummaryJson, preparation.InteractionSummaryJson)
                 .SetProperty(j => j.SubjectVersion, preparation.SubjectVersion).SetProperty(j => j.ExpectedLevel, preparation.ExpectedLevel), ct) == 1;
+    }
+
+    public async Task<bool> DeferAsync(Guid jobId, Guid leaseToken, TimeSpan delay, TimeSpan maxWait, CancellationToken ct)
+    {
+        var now = Now; var oldest = now - maxWait;
+        // A fresh token fences the deferring worker; the expired lease makes any lane claim the job after the delay.
+        return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == EngagementJobStatus.RUNNING && x.LeaseToken == leaseToken
+                && x.LeaseUntil > now && x.RequestedAt > oldest)
+            .ExecuteUpdateAsync(x => x.SetProperty(j => j.LeaseToken, Guid.NewGuid()).SetProperty(j => j.LeaseUntil, now + delay)
+                .SetProperty(j => j.Attempts, j => j.Attempts - 1), ct) == 1;
     }
 
     public async Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct)

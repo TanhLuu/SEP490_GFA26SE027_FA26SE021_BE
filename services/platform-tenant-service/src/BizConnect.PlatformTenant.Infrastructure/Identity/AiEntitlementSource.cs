@@ -67,11 +67,17 @@ public sealed class AiEntitlementSource(PlatformTenantDbContext db, TimeProvider
                 .Where(q => q.PlanVersionId == current.PlanVersionId).ToArrayAsync(ct);
             long? Limit(string code) => quotas.SingleOrDefault(q => q.Quota.Code == code)?.LimitValue is { } limit
                 ? checked((long)limit) : null;
+            // Model admission share (AI service capacity): the same purchased values for chat and analysis.
+            int? Capacity(string code) => Limit(code) is { } value ? checked((int)value) : null;
+            var capacity = new PackageAiUsageLimits(null, Capacity("AI_CONCURRENT_REQUESTS"),
+                Capacity("AI_RESERVED_SLOTS"), Capacity("AI_PRIORITY_WEIGHT"));
             if (capabilityCode == "ADVANCED_ANALYTICS")
             {
-                aiUsageLimits = Limit("AI_ANALYSES_PER_MONTH") is { } analyses ? new(analyses) : null;
+                aiUsageLimits = Limit("AI_ANALYSES_PER_MONTH") is { } analyses ? capacity with { AnalysesPerMonth = analyses } : null;
                 if (aiUsageLimits is null) entitled = false;
             }
+            if (capabilityCode == "AI_ACCESS" && !capacity.IsEmpty)
+                aiUsageLimits = capacity;
             if (capabilityCode == "AI_ACCESS" && Limit("AI_QUESTIONS_PER_MEMBER_MONTH") is null or 0)
                 entitled = false;
             // B2B matching has no monthly allowance; its own operational capability grants access.

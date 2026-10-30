@@ -73,6 +73,10 @@ Sau đó trong trang quản trị AI, đổi tên model của mục chat thành 
 
 ### Chọn model local khác
 
+Model "lai" có chế độ suy nghĩ (ví dụ `qwen3.5`) phải tắt suy nghĩ, nếu không model dùng hết lượt token để suy nghĩ và
+không trả JSON. ai-service gửi `reasoning_effort: "none"` theo mặc định (`AI_PROVIDER_REASONING_EFFORT`); đặt `off` nếu
+máy chủ model không nhận trường này.
+
 Với 4 GB VRAM, model 7B bản Q4 (khoảng 4,7 GB) không vừa GPU và sẽ chạy một phần bằng CPU. Nếu cần hiểu tốt hơn
 qwen2.5:3b, hãy thử model 3–4B mới hơn có hỗ trợ tiếng Việt và vừa VRAM. Chỉ đổi sau khi chạy lại bộ 60 câu trong
 `ai-evaluation-20261020` và so sánh cả độ đúng lẫn thời gian.
@@ -102,3 +106,60 @@ Lưu ý:
   qwen2.5:3b chạy CPU, v6 kém hơn v5 (Q23, Q24, Q25, Q29 sai thêm; chỉ Q28, Q51 khá hơn): prompt dài làm model 3B rối.
   Chỉ bật v6 sau khi đo lại bằng bộ câu hỏi với model tự host mạnh hơn (chạy GPU).
 - Câu trả lời trực tiếp từ dữ kiện nguồn và cache câu trả lời mở đầu không gọi model.
+
+## 5. Nhiều hiệp hội, nhiều người dùng cùng lúc
+
+Mỗi hiệp hội dùng nhà cung cấp và model theo gói của mình. Giới hạn tải tính theo **máy chủ model** (địa chỉ
+`base_url` đã chuẩn hóa, `app/providers/capacity.py`): hai nhà cung cấp khác tên nhưng cùng trỏ
+`http://localhost:11434/v1` là **một** máy chủ, dùng chung số suất. Suất được giữ bằng khóa advisory PostgreSQL
+nên đúng cho mọi tiến trình AI.
+
+### 5.1 Số suất của máy chủ
+
+- `modelMaxConcurrency` (chính sách AI của SA, 1–16) là số yêu cầu chạy cùng lúc trên một máy chủ model. Đặt bằng
+  khả năng thật: Ollama GPU 4 GB đang chạy `OLLAMA_NUM_PARALLEL=2` → đặt 2; cloud hoặc vLLM thì cao hơn.
+
+### 5.2 Phần của từng hiệp hội (theo gói)
+
+Ba giới hạn tùy chọn trong tính năng `AI_ACCESS` của gói (nhóm "Tài nguyên AI của hiệp hội"). SA đặt khi tạo
+phiên bản gói; platform-tenant gửi kèm quyền AI (bỏ trống thì không gửi, snapshot giữ như cũ):
+
+| Mã | Ý nghĩa | Phạm vi | Bỏ trống |
+|---|---|---|---|
+| `AI_CONCURRENT_REQUESTS` | Số yêu cầu của hiệp hội chạy cùng lúc trên một máy chủ | 1–16 | `AI_MODEL_ASSOCIATION_DEFAULT_CONCURRENCY` (2) |
+| `AI_RESERVED_SLOTS` | Suất chỉ dành cho hiệp hội, không phải chờ hiệp hội khác | 0–16 | 0 (dùng chung) |
+| `AI_PRIORITY_WEIGHT` | Phần lượt trên suất chung khi nhiều hiệp hội cùng chờ | 1–10 | 1 |
+
+Quy tắc:
+
+- Số chạy cùng lúc không bao giờ nhỏ hơn số suất giữ riêng.
+- Suất giữ riêng luôn chừa **ít nhất 1 suất chung**. Tổng suất giữ riêng vượt mức thì phân theo trọng số cao trước;
+  phần vượt không được giữ và được ghi log `over_reserved` (không có mã hiệp hội). Máy chủ chỉ có 1 suất thì không
+  giữ riêng cho ai.
+- Danh sách suất giữ riêng đọc lại từ `ai_entitlement_projections` mỗi 30 giây.
+
+### 5.3 Xếp hàng công bằng
+
+- Mỗi hiệp hội có hàng chờ riêng trên mỗi máy chủ. Khi một suất trống: chat trước việc nền (phân tích hội viên,
+  lập chỉ mục, gợi ý đối tác); sau đó hiệp hội có tỷ lệ `đang chạy / trọng số` thấp nhất; cuối cùng theo thứ tự đến.
+  Hiệp hội A phân tích 5 và B phân tích 4 trên cùng model thì hai bên chạy xen kẽ, không bên nào chặn bên kia.
+- Hàng chờ có giới hạn: tối đa `AI_MODEL_QUEUE_MAX_WAITING` (500) yêu cầu chờ trên một máy chủ và
+  `AI_MODEL_QUEUE_MAX_WAITING_PER_ASSOCIATION` (50) cho một hiệp hội; vượt thì trả `AI_BUSY` ngay.
+- Thời gian chờ tối đa: `AI_MODEL_QUEUE_WAIT_SECONDS` (chat, 30 giây) và `AI_MODEL_BACKGROUND_WAIT_SECONDS`
+  (việc nền, 60 giây). Thời gian chờ không tính vào `AI_PROVIDER_TIMEOUT_SECONDS`.
+- Chỉ số: `bizconnect_model_queue_wait` (giây chờ) và `bizconnect_model_queue_rejected` (lý do
+  `server_queue_full`, `association_queue_full`, `wait_timeout`). Không gắn nhãn hiệp hội, tài khoản hay URL.
+
+### 5.4 Job "Gợi ý chăm sóc hội viên" (insights-audit)
+
+- Mỗi tài khoản AA xếp tối đa 20 job; mỗi hiệp hội chạy tối đa 2 job cùng lúc. Worker lấy job của hiệp hội đang chạy
+  ít job nhất, rồi job cũ nhất, nên lô của một hiệp hội không chiếm hết luồng của các hiệp hội khác.
+- Job gặp `AI_BUSY` được hoãn 5 giây rồi chạy lại, không tốn lượt thử; quá 15 phút trong hàng mới kết thúc với
+  `AI_BUSY`.
+
+### 5.5 Khi có 10–30 hiệp hội
+
+Một GPU 4 GB chỉ chạy 2 yêu cầu cùng lúc; tầng xếp hàng chia công bằng nhưng không tạo thêm năng lực. Tăng năng lực:
+nâng `OLLAMA_NUM_PARALLEL` (đo VRAM trước), thêm GPU/máy chủ model và khai báo thành nhà cung cấp riêng cho nhóm gói
+cao (máy chủ khác `base_url` có suất riêng), dùng vLLM hoặc model cloud dự phòng (`maxFailovers`). Gói cao dùng
+`AI_RESERVED_SLOTS`/`AI_PRIORITY_WEIGHT` để không phải chờ gói thấp.

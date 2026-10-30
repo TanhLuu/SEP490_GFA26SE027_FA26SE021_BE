@@ -13,7 +13,7 @@
 
 Chỉ SA gọi qua Gateway → Platform → AI:
 
-- GET `/platform-tenant/api/admin/platform/ai/usage-policy` → `{current:{version,configuration,actorAccountId,createdAt},limitRule,source}`.
+- GET `/platform-tenant/api/admin/platform/ai/usage-policy` → `{current:{version,configuration,actorAccountId,createdAt},serverLimits,limitRule,source}`.
 - PUT cùng đường dẫn → `{requestId,expectedVersion,configuration}`. Platform lấy người sửa từ phiên SA. Mỗi lần lưu một revision bất biến; cùng requestId/nội dung không ghi lại, xung đột trả `AI_USAGE_POLICY_CONFLICT`.
 
 Tất cả trường configuration bắt buộc:
@@ -21,16 +21,34 @@ Tất cả trường configuration bắt buộc:
 | Trường | Quy tắc |
 |---|---|
 | answerStyle | CONCISE / STANDARD / DETAILED |
-| questionMaxChars | Số nguyên dương, độ dài câu hỏi |
-| contextMaxChars, historyMaxChars | Số nguyên không âm; 0 không đưa tài liệu/lịch sử vào ngữ cảnh tương ứng |
-| chatOutputTokens, summaryOutputTokens, matchingOutputTokens, engagementOutputTokens | Trần đầu ra gửi model; summary ≥ chat |
-| dialogueOutputTokens, planningOutputTokens, clarificationOutputTokens | Trần các bước nội bộ; không vượt chat |
-| cacheEnabled, cacheSeconds | Bật dùng lại trả lời chung; thời hạn nguyên dương do SA đặt |
-| maxFailovers | Số nguyên không âm; chỉ chuyển model trong gói khi lỗi khả dụng |
-| matchingRequestsPerCompanyMinute | Số nguyên dương, tần suất tính gợi ý của một doanh nghiệp |
-| modelMaxConcurrency | Số nguyên dương, tải model dùng chung giữa các tiến trình |
+| questionMaxChars | 50–8000, độ dài câu hỏi |
+| cacheEnabled, cacheSeconds | Bật dùng lại trả lời chung; thời hạn 60 giây–30 ngày |
+| maxFailovers | 0–5; chỉ chuyển model trong gói khi lỗi khả dụng |
+| matchingRequestsPerCompanyMinute | 1–600, tần suất tính gợi ý của một doanh nghiệp |
+| modelMaxConcurrency | 1–16, số yêu cầu chạy cùng lúc trên **mỗi máy chủ model** (theo địa chỉ `base_url`; nhiều nhà cung cấp trỏ cùng máy chủ dùng chung suất; tính chung mọi tiến trình AI). Yêu cầu thừa xếp vào hàng chờ riêng của hiệp hội: chat trước việc nền, rồi hiệp hội có `đang chạy / trọng số` thấp hơn; hàng đầy hoặc quá thời gian chờ mới trả `AI_BUSY`. Phần của từng hiệp hội đặt trong gói (xem dưới) |
 
-AI kiểm tra theo khả năng model đang bật, gồm `max_output_tokens` và `context_window`; Platform chuyển tiếp, không lặp khoảng số cố định. Mỗi yêu cầu ghim một revision. Chưa có revision hợp lệ → `AI_USAGE_POLICY_NOT_CONFIGURED`; không dùng giá trị môi trường mặc định. Seed local khai báo revision đầu tiên rõ ràng.
+Tài nguyên AI theo gói (tính năng `AI_ACCESS`, tùy chọn; bỏ trống thì dùng mặc định máy chủ):
+
+| Quota | Phạm vi | Ý nghĩa |
+|---|---|---|
+| AI_CONCURRENT_REQUESTS | 1–16 (mặc định 2) | Số yêu cầu của hiệp hội chạy cùng lúc trên một máy chủ model |
+| AI_RESERVED_SLOTS | 0–16 (mặc định 0) | Suất chỉ dành cho hiệp hội; luôn chừa ít nhất 1 suất chung, phần vượt không được giữ |
+| AI_PRIORITY_WEIGHT | 1–10 (mặc định 1) | Phần lượt trên suất chung khi nhiều hiệp hội cùng chờ |
+
+Ngoài phạm vi trả `PLAN_AI_CAPACITY_OUT_OF_RANGE` (400) khi SA lưu phiên bản gói. Chi tiết: `docs/AI-MODEL-RUNTIME.md` mục 5.
+
+Ngân sách sinh văn bản do máy chủ ai-service quản lý (biến môi trường, có khoảng an toàn), không còn trong chính sách SA; GET trả `serverLimits` chỉ đọc:
+
+| Biến môi trường | Mặc định | Khoảng | Ý nghĩa |
+|---|---|---|---|
+| AI_CHAT_OUTPUT_TOKENS | 384 | 128–4096 | Trần trả lời chat; câu ngắn (≤ 15 từ, một ý) dùng một nửa, tối thiểu 160 |
+| AI_SUMMARY_OUTPUT_TOKENS | 768 | 128–8192 | Trả lời tóm tắt/so sánh/liệt kê; ≥ chat |
+| AI_MATCHING_OUTPUT_TOKENS, AI_ENGAGEMENT_OUTPUT_TOKENS | 512 | 128–4096 | Giải thích ghép đối tác, AI phân tích |
+| AI_DIALOGUE_OUTPUT_TOKENS, AI_PLANNING_OUTPUT_TOKENS, AI_CLARIFICATION_OUTPUT_TOKENS | 96 / 256 / 128 | 48 / 128 / 64 – 1024 | Bước nội bộ; không vượt chat |
+| AI_ASSISTANT_CONTEXT_MAX_CHARS | 6000 | 2000–24000 | Tài liệu đưa vào một câu trả lời |
+| AI_ASSISTANT_HISTORY_MAX_CHARS | 3000 | 0–16000 | Lịch sử hội thoại; 0 tắt trí nhớ |
+
+AI kiểm tra theo khả năng model đang bật, gồm `max_output_tokens` và `context_window`; Platform chuyển tiếp, không lặp khoảng số cố định. Mỗi yêu cầu ghim một revision. Chưa có revision thì dùng cấu hình mặc định (STANDARD, câu hỏi 2000 ký tự, cache 7 ngày, failover 1, 10 lượt gợi ý/phút, đồng thời 2) cho tới khi SA lưu lần đầu. Revision cũ còn các khóa token/ngữ cảnh/lịch sử được bỏ qua khi đọc; migration `b7d2f9a4c615` xóa các khóa đó.
 
 Không lưu/thống kê usage đầu vào hoặc đầu ra của provider. Giới hạn đầu ra chỉ là tham số `max_tokens` gửi model và giới hạn khả năng model. Không có ngân sách, giữ chỗ hay reset token.
 
@@ -51,7 +69,7 @@ Không lưu/thống kê usage đầu vào hoặc đầu ra của provider. Giớ
 | AI_RATE_LIMITED | Thao tác quá nhanh, vui lòng thử lại sau ít phút. |
 | AI_BUSY | Hệ thống AI đang bận, vui lòng thử lại sau. |
 
-Web/Mobile đọc độ dài và lượt từ API, hiển thị bộ đếm và chặn gửi khi vượt. Không cắt câu hỏi. Lịch sử cũ được bỏ trước, sau đó các đoạn tài liệu xếp hạng thấp hơn; giữ câu hỏi hiện tại. Model trả dở bị chặn, không lưu/cached câu trả lời dở.
+Web/Mobile đọc độ dài và lượt từ API, hiển thị bộ đếm và chặn gửi khi vượt. Không cắt câu hỏi. Lịch sử cũ được bỏ trước, sau đó các đoạn tài liệu xếp hạng thấp hơn; giữ câu hỏi hiện tại. Câu trả lời văn bản chạm trần token được cắt ở câu hoàn chỉnh cuối cùng rồi mới kiểm tra/lưu; phần còn lại dưới 40 ký tự hoặc đầu ra JSON (phân loại…) vẫn bị chặn như cũ.
 
 ## Cache, matching và gói hội viên
 

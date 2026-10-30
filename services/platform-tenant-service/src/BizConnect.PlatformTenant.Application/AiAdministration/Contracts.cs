@@ -31,11 +31,14 @@ public sealed record AiConnectionResponse(bool Success, string Code, string Prov
     bool? ModelKindSupported = null);
 public sealed record AiAvailableModelsResponse(bool Success, string Code, string ProviderCode, IReadOnlyList<string>? Models);
 public sealed record AiStatistics(IReadOnlyList<AiModelUsage> Models);
+// Super Admin choices with a business meaning. Generation budgets are owned by ai-service configuration.
 public sealed record AiUsageConfiguration(
-    string AnswerStyle, int ChatOutputTokens, int SummaryOutputTokens, int MatchingOutputTokens, int EngagementOutputTokens,
-    int DialogueOutputTokens, int PlanningOutputTokens, int ClarificationOutputTokens,
-    int QuestionMaxChars, int ContextMaxChars, int HistoryMaxChars,
+    string AnswerStyle, int QuestionMaxChars,
     bool CacheEnabled, int CacheSeconds, int MaxFailovers, int MatchingRequestsPerCompanyMinute, int ModelMaxConcurrency);
+// Read-only generation budgets reported by ai-service.
+public sealed record AiServerLimits(
+    int ChatOutputTokens, int SummaryOutputTokens, int MatchingOutputTokens, int EngagementOutputTokens,
+    int DialogueOutputTokens, int PlanningOutputTokens, int ClarificationOutputTokens, int ContextMaxChars, int HistoryMaxChars);
 public sealed record AiUsagePolicyRequest(Guid RequestId, [Range(0, int.MaxValue)] int ExpectedVersion,
     [Required] AiUsageConfiguration Configuration);
 public sealed record AiUsagePolicyCommand(Guid RequestId, Guid ActorAccountId, int ExpectedVersion,
@@ -43,7 +46,7 @@ public sealed record AiUsagePolicyCommand(Guid RequestId, Guid ActorAccountId, i
 public sealed record AiUsagePolicyRevision(int Version, AiUsageConfiguration Configuration, Guid? ActorAccountId,
     DateTimeOffset? CreatedAt);
 public sealed record AiUsagePolicyResponse(AiUsagePolicyRevision Current,
-    string? LimitRule = null, string? Source = null, bool Duplicate = false);
+    string? LimitRule = null, string? Source = null, bool Duplicate = false, AiServerLimits? ServerLimits = null);
 public sealed record AiDeletionResponse(bool Deleted);
 public interface IAiAdministrationDeletionGuard
 {

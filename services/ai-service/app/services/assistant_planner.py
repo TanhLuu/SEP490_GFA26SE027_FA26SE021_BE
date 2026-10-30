@@ -6,7 +6,7 @@ from dataclasses import dataclass,replace
 from difflib import SequenceMatcher
 from app.prompts.registry import PromptContract
 from app.schemas.execution import Message
-from app.services.output_validation import strict_object, AssistantOutputValidator, evidence_numbers, reject_output
+from app.services.output_validation import strict_object, SearchQueryValidator, evidence_numbers, reject_output
 from app.services.errors import ExecutionError, ErrorCode
 
 
@@ -23,17 +23,19 @@ def reference_proof(reference):
         reply+='\n'+title
     return reply,cited
 
-PLAN_PROMPT = PromptContract('assistant.understanding', 'v10',
+PLAN_PROMPT = PromptContract('assistant.understanding', 'v12',
     'Bạn phân loại tin nhắn cho TRỢ LÝ CỦA HIỆP HỘI ĐANG CHỌN, không phải trợ lý kiến thức chung. '
     'SEARCH_ASSOCIATION_DOCUMENTS: tra cứu, giải thích, tóm tắt hoặc tư vấn dựa trên tài liệu hiện hành của hiệp hội; '
-    'gồm quy định, quyền lợi, hội phí, gói, thủ tục, danh sách chương trình/hoạt động và nhận xét từ nguồn. '
+    'gồm quy định, quyền lợi, hội phí, gói, thủ tục, danh sách chương trình/hoạt động và nhận xét từ nguồn; '
+    'cả văn phòng, giờ làm việc, điều kiện gia nhập, người đại diện, nghĩa vụ, xử lý vi phạm của hiệp hội, kể cả khi có thể không có dữ liệu. '
     'Hiệp hội không nêu tên trong câu hỏi nghĩa là hiệp hội ĐANG CHỌN. Hỏi tổng quan/danh sách vẫn SEARCH; '
     'không bắt người dùng biết tên tài liệu/chương trình và không đoán có hay không có dữ liệu trước khi tìm. '
     'subject là một cụm LIÊN TIẾP chép nguyên văn từ tin/ngữ cảnh thật, có trong query; có thể là chủ đề chung như chương trình hoặc hội viên, không cần tên riêng. '
-    'READ_MY_ACCOUNT: trạng thái của CHÍNH người hỏi; field=FEE (đã đóng chưa), PACKAGE (tên gói), PACKAGE_EXPIRY (hạn gói đang dùng), EXPIRY (hạn tư cách hội viên), OVERVIEW (tổng quan). PACKAGES là các gói hội viên đang bán của hiệp hội; COMPARE_PACKAGES là so sánh các gói đang bán với gói đang dùng. Giá, kỳ hạn và quyền lợi đang bán phải đọc công cụ này, không tìm tài liệu. '
+    'READ_MY_ACCOUNT: trạng thái của CHÍNH người hỏi; field=FEE (đã đóng chưa), PACKAGE (tên gói), PACKAGE_EXPIRY (hạn gói đang dùng), EXPIRY (hạn tư cách hội viên), OVERVIEW (tổng quan). PACKAGES là các gói hội viên đang bán của hiệp hội; COMPARE_PACKAGES là so sánh các gói đang bán với gói đang dùng. Chỉ danh sách, giá, kỳ hạn và quyền lợi của các GÓI ĐANG BÁN mới đọc công cụ này; '
+    'hạn đóng, cách/số tài khoản thanh toán, giảm, hoàn, trễ hạn hay điều kiện về hội phí là quy định nên SEARCH_ASSOCIATION_DOCUMENTS. '
     'ANSWER_DIRECTLY: chỉ xã giao hoặc giới thiệu phạm vi; act=GREETING/ACK/CLOSE/HELP/IDENTITY. '
     'HELP khi hỏi bạn có tư vấn hiệp hội không hoặc giúp được gì; IDENTITY khi hỏi tên/hiệp hội hiện tại, kể cả không nói bạn đang tư vấn. '
-    'OUT_OF_SCOPE: kiến thức chung, tạo/thành lập/quản trị hiệp hội, tư vấn kinh doanh ngoài tài liệu, viết bản mẫu không có nguồn, '
+    'OUT_OF_SCOPE: kiến thức chung không liên quan hiệp hội, tạo/thành lập/quản trị hiệp hội, tư vấn kinh doanh ngoài tài liệu, viết bản mẫu không có nguồn, '
     'hoặc hỏi hiệp hội khác với hiệp hội đang chọn. Không tự mở rộng phạm vi. '
     'ASK_CLARIFICATION: chưa rõ chủ thể/yêu cầu. Câu ngắn như chi tiết, bao nhiêu, đến khi nào, quy trình như nào '
     'phải dùng chủ thể của cuộc trao đổi có nguồn nếu có; nếu chưa có thì hỏi làm rõ. '
@@ -58,7 +60,7 @@ PLAN_SCHEMA={'oneOf':[
     _branch('ASK_CLARIFICATION'),
 ]}
 
-REFERENCE_PLAN_PROMPT = PromptContract(PLAN_PROMPT.key, 'v11', PLAN_PROMPT.instruction +
+REFERENCE_PLAN_PROMPT = PromptContract(PLAN_PROMPT.key, 'v13', PLAN_PROMPT.instruction +
     ' LƯỢT TRƯỚC CÓ NGUỒN LÀ TÀI LIỆU, không phải tài khoản. Câu hỏi tiếp về hạn/phí/quy trình của chủ thể đó phải SEARCH_ASSOCIATION_DOCUMENTS. '
     'Chỉ đọc trường cá nhân khi lời nhắn nói rõ của tôi/mình/doanh nghiệp tôi; PACKAGES/COMPARE_PACKAGES vẫn được đọc để tư vấn các gói hiện hành. '
     ' previous_grounded_reply là chủ thể của lượt có nguồn gần nhất. Nếu người dùng nói "chi tiết"/"nói rõ hơn" '
@@ -111,7 +113,7 @@ def parse_plan(value):
         if not 1 <= len(queries) <= 2 or any(not q or len(q) > 700 for q in queries):
             raise ValueError
         for query in queries:
-            AssistantOutputValidator(700).validate(query)
+            SearchQueryValidator(700).validate(query)
         return TurnPlan(mode, queries, subject=subject.strip())
     except (ValueError, TypeError):
         raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE) from None
@@ -125,8 +127,29 @@ class PlanValidator:
 
     def validate(self, value):
         plan = parse_plan(value)
+        current=_current_message(self.source_text)
+        clear=len(current.split())>=4 and len(current)<=700 and evidence_numbers(current)<=self.allowed_numbers
+        # "hotline?", "địa chỉ?": a terse request for the association's own contact details is a document lookup,
+        # whatever else a small model made of it. Documents say "đường dây nóng" more often than "hotline".
+        contact=contact_queries(current) if not personal_request(current) and not _grounded_reference(self.source_text) else ()
+        contact_plan=TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',(current.strip(),*contact),subject=current.strip()) if contact else None
+        if contact_plan and plan.mode!='SEARCH_ASSOCIATION_DOCUMENTS':
+            plan=contact_plan
         if plan.mode=='READ_MY_ACCOUNT' and plan.account_field not in {'PACKAGES', 'COMPARE_PACKAGES'} and not account_tool_allowed(self.source_text):
-            reject_output(self.failure_code,'ACCOUNT_NOT_REQUESTED_IN_DOCUMENT_CONTEXT')
+            # Unaccented questions ("so duong day nong ho tro hoi vien") are misread as account reads; nobody asked
+            # about their own account, so a clear question is searched in the documents instead.
+            if not clear:
+                reject_output(self.failure_code,'ACCOUNT_NOT_REQUESTED_IN_DOCUMENT_CONTEXT')
+            plan=TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',(current.strip(),),subject=current.strip())
+        # Like the ownership guard above: a package-catalog read needs a package/fee topic in the message, and an
+        # association topic is never "out of scope". A clear question is searched in the documents instead.
+        misrouted=((plan.mode=='READ_MY_ACCOUNT' and plan.account_field in {'PACKAGES','COMPARE_PACKAGES'}
+                and not _mentions(current,_PACKAGE_TERMS))
+            or (plan.mode=='OUT_OF_SCOPE' and _mentions(current,_ASSOCIATION_TERMS)))
+        if misrouted:
+            if not clear:
+                reject_output(self.failure_code,'PLANNER_TOOL_NOT_REQUESTED')
+            plan=TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',(current.strip(),),subject=current.strip())
         if not evidence_numbers('\n'.join(plan.queries)) <= self.allowed_numbers:
             raise ExecutionError(self.failure_code)
         if plan.subject:
@@ -134,7 +157,7 @@ class PlanValidator:
             # Keep word order and number validation; do not substitute names.
             normalized=normalized_phrase
             context=self.source_text
-            state={}
+            state={};data={}
             try:
                 data=json.loads(context);state=data.get('state',{})
                 context='\n'.join(str(x) for x in [data.get('current_message',''),*state.get('recent_user_requests',[]),
@@ -156,13 +179,32 @@ class PlanValidator:
                 canonical=_reference_subject(plan.subject,reference,normalized)
                 if canonical and normalized(canonical) in normalized('\n'.join(plan.queries)):
                     plan=replace(plan,subject=canonical)
+            joined=normalized('\n'.join(plan.queries))
+            if normalized(plan.subject) not in joined:
+                # Small models prefix a generic head ("Chương trình X") that the query omits. Keep the
+                # longest trailing core that the query quotes; the provenance checks below still apply.
+                words=plan.subject.split()
+                for start in range(1,len(words)-1):
+                    core=' '.join(words[start:])
+                    if normalized(core) in joined:
+                        plan=replace(plan,subject=core)
+                        break
             if (isinstance(reference, dict)
                     and normalized(plan.subject) in normalized(quoted_reply)
                     and normalized(plan.subject) in normalized(quoted_source)):
                 context += '\n' + plan.subject
             if (normalized(plan.subject) not in normalized(context)
                     or normalized(plan.subject) not in normalized('\n'.join(plan.queries))):
-                reject_output(self.failure_code,'PLANNER_SUBJECT_NOT_IN_CONTEXT')
+                current=data.get('current_message','') if isinstance(data,dict) else ''
+                # A clear standalone question needs no invented subject: search the user's own words
+                # (verbatim, so provenance holds) instead of asking them to repeat it.
+                if (isinstance(current,str) and not reference and len(current.split())>=4 and len(current)<=700
+                        and evidence_numbers(current)<=self.allowed_numbers):
+                    plan=replace(plan,subject=current.strip(),queries=(current.strip(),))
+                elif contact_plan:
+                    plan=contact_plan
+                else:
+                    reject_output(self.failure_code,'PLANNER_SUBJECT_NOT_IN_CONTEXT')
         data={'mode':plan.mode}
         if plan.queries:data['query']='\n'.join(plan.queries)
         if plan.account_field:data['field']=plan.account_field
@@ -189,6 +231,51 @@ def _reference_subject(subject,reference,normalized,*,all_numbers=True):
             if normalized(candidate) in reply and (not all_numbers or evidence_numbers(candidate)==evidence_numbers(subject)):
                 return candidate
     return None
+
+
+# Topic signals (accent-insensitive phrases) for the routing guards in PlanValidator; not question->answer rules.
+_PACKAGE_TERMS=('goi','hang','hoi phi','phi','gia','quyen loi','uu dai')
+_ASSOCIATION_TERMS=('hoi vien','hoi phi','chuong trinh','su kien','hoi cho','hoi thao','hoi nghi','trien lam',
+    'dien dan','khao sat','dao tao','khoa hoc','van phong','tru so','quy che','dieu le','quy dinh','dang ky','ket nap','thanh vien')
+
+
+_CONTACT_QUERIES=(
+    (('hotline','duong day nong','so dien thoai','sdt','dien thoai','so lien he','lien he','lien lac'),
+     'số điện thoại đường dây nóng liên hệ của hiệp hội'),
+    (('dia chi','tru so','van phong'),'địa chỉ trụ sở văn phòng của hiệp hội'),
+    (('email','mail','gmail','thu dien tu'),'địa chỉ email liên hệ của hiệp hội'),
+    (('website','web','trang web','fanpage','facebook','zalo'),'website và kênh thông tin của hiệp hội'),
+    (('gio lam viec','gio mo cua','gio hanh chinh'),'giờ làm việc của văn phòng hiệp hội'),
+    (('fax',),'số fax của hiệp hội'),
+)
+
+
+def contact_queries(message):
+    """Search phrases for a short request about the association's contact details; () for anything else."""
+    if not message or len(normalized_phrase(message).split())>6:
+        return ()
+    return tuple(query for terms,query in _CONTACT_QUERIES if _mentions(message,terms))
+
+
+def _grounded_reference(state):
+    """After an answer about a program, "địa chỉ?" asks where that program is, not where the association is."""
+    try:
+        return bool(json.loads(state).get('state',{}).get('grounded_reference'))
+    except (ValueError,TypeError,AttributeError):
+        return False
+
+
+def _current_message(state):
+    try:
+        value=json.loads(state).get('current_message','')
+        return value if isinstance(value,str) else ''
+    except (ValueError,TypeError,AttributeError):
+        return ''
+
+
+def _mentions(message,terms):
+    text=' '+normalized_phrase(message)+' '
+    return any(' '+term+' ' in text for term in terms)
 
 
 def planning_prompt(state):

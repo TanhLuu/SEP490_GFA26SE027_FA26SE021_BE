@@ -52,7 +52,23 @@ class RedisCache:
 
     @property
     def usable(self):
+        """Redis may be tried now: healthy, or the cooldown has ended (then one caller probes it in ``ticket``)."""
         return self.enabled and time.monotonic() >= self._retry_at
+
+    def _acquire(self):
+        """After a cooldown only the first caller probes Redis; the others keep using the source until it reports."""
+        if not self.enabled:
+            return False
+        if not self._retry_at:
+            return True
+        now = time.monotonic()
+        if now < self._retry_at:
+            return False
+        self._retry_at = now + self.timeout * 3
+        return True
+
+    def succeeded(self):
+        self._retry_at = 0.0
 
     def failed(self):
         self._retry_at = time.monotonic() + self.cooldown
@@ -70,7 +86,7 @@ class RedisCache:
         return digest([value.decode() if isinstance(value, bytes) else value for value in values])
 
     async def ticket(self, tenant, feature, identity):
-        if not self.usable:
+        if not self._acquire():
             return None
         if feature not in self.FEATURES:
             raise ValueError('Unsupported cache feature')
@@ -79,7 +95,8 @@ class RedisCache:
         try:
             async with asyncio.timeout(self.timeout * 3):
                 generation = await self._generation(scope)
-                return CacheTicket(scope, feature, f'{self.prefix}:data:{scope}:{generation}:{feature}:{digest(identity)}', generation)
+            self.succeeded()
+            return CacheTicket(scope, feature, f'{self.prefix}:data:{scope}:{generation}:{feature}:{digest(identity)}', generation)
         except (RedisError, OSError, TimeoutError, ValueError):
             self.failed()
             return None
@@ -90,6 +107,7 @@ class RedisCache:
         try:
             async with asyncio.timeout(self.timeout):
                 raw = await self.cache.get(ticket.key)
+            self.succeeded()
             if raw is None:
                 return None
             if len(raw) > self.max_bytes:
@@ -116,6 +134,7 @@ class RedisCache:
                 await self.cache.set(ticket.key, raw, px=max(1, int(seconds * 1000)))
                 if await self._generation(ticket.scope) != ticket.generation:
                     await self.cache.delete(ticket.key)
+            self.succeeded()
         except (RedisError, OSError, TimeoutError, ValueError, TypeError):
             self.failed()
 

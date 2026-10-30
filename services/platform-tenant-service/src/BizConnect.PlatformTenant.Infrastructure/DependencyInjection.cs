@@ -100,7 +100,6 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
-        services.AddScoped<IPlatformOverviewReader, PlatformOverviewReader>();
         services.AddHttpClient<ISystemHealthReader, PrometheusHealthReader>(client => {
             client.Timeout = TimeSpan.FromSeconds(3); client.MaxResponseContentBufferSize = 262144;
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();

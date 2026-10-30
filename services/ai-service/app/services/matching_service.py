@@ -18,6 +18,7 @@ from app.services.match_units import complement
 from app.services.match_units import fragments
 from app.services.matching_validation import prepare_match
 from app.services.postgres_context_retriever import lexical_expression
+from app.providers.capacity import admitted
 
 # Units considered per ranking: the best keyword matches plus the nearest vectors over every eligible unit.
 LEXICAL_POOL = 60
@@ -201,8 +202,10 @@ class MatchingService:
             lexical = self.lexical(prepared, LEXICAL_POOL)
             keyword = {row["unit_id"]: float(row["score"]) for row in (await session.execute(lexical)).mappings().all()}                 if lexical is not None else {}
         try:
-            model, identity, query_vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
-                tenant, list(fragments(prepared.query_text)), with_identity=True)
+            # Recommendations are refreshed by the B2B worker, not awaited in a chat.
+            with admitted(tenant, background=True):
+                model, identity, query_vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
+                    tenant, list(fragments(prepared.query_text)), with_identity=True)
             # One vector space for the complete question, without silently cutting its final requirements.
             query = [query_vector(query_vectors)]
         except ExecutionError as error:
@@ -216,8 +219,9 @@ class MatchingService:
                 AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id).where(*self.unit_filters(prepared), ~stored)
                 .order_by(AiMatchUnit.id).limit(MAX_FILL))).all()
         if missing:
-            await MatchUnitEmbeddings(self.database, self.settings).embed(tenant, [tuple(row) for row in missing],
-                required_identity=(model, identity))
+            with admitted(tenant, background=True):
+                await MatchUnitEmbeddings(self.database, self.settings).embed(tenant, [tuple(row) for row in missing],
+                    required_identity=(model, identity))
         # B2B's durable refresh worker retries bounded fills; do not publish an incomplete search as READY/empty.
         async with self.database.sessions() as session:
             incomplete = await session.scalar(select(AiMatchUnit.id).select_from(AiMatchUnit).join(

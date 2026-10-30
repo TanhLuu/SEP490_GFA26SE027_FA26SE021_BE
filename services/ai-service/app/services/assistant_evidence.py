@@ -11,11 +11,19 @@ def question_terms(text):
     return tuple(token for token in terms(text) if token not in _STOP)
 
 
+SHORT_QUESTION_WORDS = 15
+SHORT_ANSWER_MIN_TOKENS = 160
+
+
 def output_token_limit(message, settings):
     folded = "".join(char for char in unicodedata.normalize("NFD", message.casefold()) if unicodedata.category(char) != "Mn")
     detailed = any(value in folded for value in ('tom tat', 'tong hop', 'so sanh', 'chi tiet', 'phan tich', 'liet ke')) or message.count('?') > 1
     style = getattr(settings, 'assistant_answer_style', 'STANDARD')
     cap = settings.assistant_summary_max_output_tokens if detailed else settings.assistant_max_output_tokens
+    if not detailed and len(message.split()) <= SHORT_QUESTION_WORDS:
+        # A short single question ("Hội phí hạng Vàng bao nhiêu?") needs a short answer; a smaller budget bounds
+        # generation time. Answers that still reach it keep their finished sentences (finish_or_trim).
+        cap = max(SHORT_ANSWER_MIN_TOKENS, cap // 2)
     if style == 'CONCISE':
         return max(128, cap * 3 // 4)
     return min(settings.assistant_summary_max_output_tokens, cap * 3 // 2) if style == 'DETAILED' else cap

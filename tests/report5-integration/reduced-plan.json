@@ -1,13 +1,13 @@
 {
   "baselineCommit": "c9f3f9ca",
-  "originalCases": 195,
+  "originalCases": 193,
   "plannedUnitCases": 295,
-  "reducedIntegrationGroups": 122,
+  "reducedIntegrationGroups": 121,
   "movedCases": 2,
   "entireCasesDeletedAsUnitDuplicates": 0,
   "unitOnlyVariantSetsRemoved": 2,
   "distribution": {
-    "Platform-Tenant": 15,
+    "Platform-Tenant": 14,
     "IAM": 16,
     "Company-Membership": 23,
     "Billing-Payment": 14,
@@ -19,7 +19,7 @@
     "Gateway": 5
   },
   "coverage": {
-    "NOT_IMPLEMENTED": 95,
+    "NOT_IMPLEMENTED": 94,
     "PARTIAL": 12,
     "COVERED": 15
   },
@@ -43,26 +43,10 @@
       "implementedBy": []
     },
     {
-      "id": "RP-PT-02",
-      "sourceRows": [
-        21,
-        22
-      ],
-      "service": "Platform-Tenant",
-      "title": "Sức khỏe hệ thống: đọc nguồn thật và chặn actor không phải SA",
-      "boundary": "HTTP → adapter sức khỏe; nguồn hỏng phải là UNKNOWN, không là số 0.",
-      "originalIds": [
-        "FN-019-01-TC01",
-        "FN-019-01-TC02"
-      ],
-      "coverage": "NOT_IMPLEMENTED",
-      "implementedBy": []
-    },
-    {
       "id": "RP-PT-03",
       "sourceRows": [
-        38,
-        39
+        36,
+        37
       ],
       "service": "Platform-Tenant",
       "title": "Tạo hiệp hội: tranh subdomain chuẩn hóa và quyền SA",
@@ -77,8 +61,8 @@
     {
       "id": "RP-PT-04",
       "sourceRows": [
-        142,
-        143
+        140,
+        141
       ],
       "service": "Platform-Tenant",
       "title": "Provisioning: IAM lỗi và gửi lại bước đã xử lý",
@@ -93,9 +77,9 @@
     {
       "id": "RP-PT-05",
       "sourceRows": [
-        40,
-        41,
-        42
+        38,
+        39,
+        40
       ],
       "service": "Platform-Tenant",
       "title": "Gói SaaS: phát hành phiên bản, giữ snapshot mua và quyền quản trị",
@@ -111,8 +95,8 @@
     {
       "id": "RP-PT-06",
       "sourceRows": [
-        43,
-        144
+        41,
+        142
       ],
       "service": "Platform-Tenant",
       "title": "Vòng đời hiệp hội: authority và cách ly dữ liệu tenant",
@@ -127,8 +111,8 @@
     {
       "id": "RP-PT-07",
       "sourceRows": [
-        44,
-        190
+        42,
+        188
       ],
       "service": "Platform-Tenant",
       "title": "Thông tin hiệp hội: đề xuất chưa duyệt và chống ghi đè phiên bản cũ",
@@ -143,8 +127,8 @@
     {
       "id": "RP-PT-08",
       "sourceRows": [
-        45,
-        46
+        43,
+        44
       ],
       "service": "Platform-Tenant",
       "title": "Cấu hình tính năng và kiểm lại quyền sau khi tắt",
@@ -159,7 +143,7 @@
     {
       "id": "RP-PT-09",
       "sourceRows": [
-        47
+        45
       ],
       "service": "Platform-Tenant",
       "title": "Gia hạn SaaS: phát hiện thay đổi phiên bản sau preview",
@@ -173,8 +157,8 @@
     {
       "id": "RP-PT-10",
       "sourceRows": [
-        119,
-        120
+        117,
+        118
       ],
       "service": "Platform-Tenant",
       "title": "Thống kê sử dụng AI phân biệt thành công, lỗi và từ chối hạn mức",
@@ -189,8 +173,8 @@
     {
       "id": "RP-PT-11",
       "sourceRows": [
-        121,
-        122
+        119,
+        120
       ],
       "service": "Platform-Tenant",
       "title": "Policy AI: lưu phiên bản và chống cập nhật cũ",
@@ -205,7 +189,7 @@
     {
       "id": "RP-PT-12",
       "sourceRows": [
-        123
+        121
       ],
       "service": "Platform-Tenant",
       "title": "Quản trị provider/model và khả năng gắn vào gói",
@@ -219,9 +203,9 @@
     {
       "id": "RP-PT-13",
       "sourceRows": [
-        124,
-        125,
-        127
+        122,
+        123,
+        125
       ],
       "service": "Platform-Tenant",
       "title": "Hỗ trợ: đúng người nhận, actor và quan hệ hiệp hội",
@@ -237,7 +221,7 @@
     {
       "id": "RP-PT-14",
       "sourceRows": [
-        126
+        124
       ],
       "service": "Platform-Tenant",
       "title": "Hỗ trợ: không đọc ticket/ảnh của người khác qua ID",
@@ -251,7 +235,7 @@
     {
       "id": "RP-PT-15",
       "sourceRows": [
-        194
+        192
       ],
       "service": "Platform-Tenant",
       "title": "Ticket đóng: chặn trả lời/tải ảnh trái luồng, mở lại đúng quy tắc",
@@ -382,8 +366,8 @@
     {
       "id": "RP-IAM-08",
       "sourceRows": [
-        23,
-        24
+        21,
+        22
       ],
       "service": "IAM",
       "title": "SA quản trị trạng thái tài khoản; Business/AA bị chặn",
@@ -398,8 +382,8 @@
     {
       "id": "RP-IAM-09",
       "sourceRows": [
-        25,
-        26
+        23,
+        24
       ],
       "service": "IAM",
       "title": "Danh mục quyền/vai trò chỉ được đọc theo authority quản trị",
@@ -414,8 +398,8 @@
     {
       "id": "RP-IAM-10",
       "sourceRows": [
-        27,
-        28
+        25,
+        26
       ],
       "service": "IAM",
       "title": "Bàn giao đại diện/quản trị và kiểm authority",
@@ -430,8 +414,8 @@
     {
       "id": "RP-IAM-11",
       "sourceRows": [
-        48,
-        49
+        46,
+        47
       ],
       "service": "IAM",
       "title": "AA quản lý NS trong đúng hiệp hội",
@@ -446,8 +430,8 @@
     {
       "id": "RP-IAM-12",
       "sourceRows": [
-        50,
-        51
+        48,
+        49
       ],
       "service": "IAM",
       "title": "Vai trò CUSTOM không vượt quyền SYSTEM hoặc tenant",
@@ -462,7 +446,7 @@
     {
       "id": "RP-IAM-13",
       "sourceRows": [
-        138
+        136
       ],
       "service": "IAM",
       "title": "Hai refresh đồng thời cùng token",
@@ -478,7 +462,7 @@
     {
       "id": "RP-IAM-14",
       "sourceRows": [
-        139
+        137
       ],
       "service": "IAM",
       "title": "JWT sai chữ ký/issuer/audience không qua middleware",
@@ -494,7 +478,7 @@
     {
       "id": "RP-IAM-15",
       "sourceRows": [
-        140
+        138
       ],
       "service": "IAM",
       "title": "JWT còn hạn mất quyền sau thu hồi phiên",
@@ -511,7 +495,7 @@
     {
       "id": "RP-IAM-16",
       "sourceRows": [
-        141
+        139
       ],
       "service": "IAM",
       "title": "Access context không hợp thức hóa grant sai scope hoặc tài khoản đình chỉ",
@@ -528,7 +512,7 @@
         4,
         5,
         6,
-        56
+        54
       ],
       "service": "Company-Membership",
       "title": "Thiết lập công khai rồi đọc hồ sơ từ bên ngoài",
@@ -545,8 +529,8 @@
     {
       "id": "RP-COMPANY-02",
       "sourceRows": [
-        29,
-        30
+        27,
+        28
       ],
       "service": "Company-Membership",
       "title": "Danh mục ngành nghề: CRUD và trùng mã sau chuẩn hóa",
@@ -563,7 +547,7 @@
     {
       "id": "RP-COMPANY-03",
       "sourceRows": [
-        31
+        29
       ],
       "service": "Company-Membership",
       "title": "Danh mục chứng từ và yêu cầu hồ sơ",
@@ -577,7 +561,7 @@
     {
       "id": "RP-COMPANY-04",
       "sourceRows": [
-        52
+        50
       ],
       "service": "Company-Membership",
       "title": "MST chuẩn hóa không tạo doanh nghiệp trùng",
@@ -591,7 +575,7 @@
     {
       "id": "RP-COMPANY-05",
       "sourceRows": [
-        53
+        51
       ],
       "service": "Company-Membership",
       "title": "Tệp sai nội dung không thành chứng từ hợp lệ",
@@ -605,7 +589,7 @@
     {
       "id": "RP-COMPANY-06",
       "sourceRows": [
-        54
+        52
       ],
       "service": "Company-Membership",
       "title": "Bổ sung và nộp lại hồ sơ theo yêu cầu",
@@ -619,7 +603,7 @@
     {
       "id": "RP-COMPANY-07",
       "sourceRows": [
-        55
+        53
       ],
       "service": "Company-Membership",
       "title": "Quyền xét duyệt đăng ký doanh nghiệp thuộc SA",
@@ -633,7 +617,7 @@
     {
       "id": "RP-COMPANY-08",
       "sourceRows": [
-        57
+        55
       ],
       "service": "Company-Membership",
       "title": "Quản trị doanh nghiệp đã duyệt và chuyển trạng thái",
@@ -647,8 +631,8 @@
     {
       "id": "RP-COMPANY-09",
       "sourceRows": [
-        58,
-        59
+        56,
+        57
       ],
       "service": "Company-Membership",
       "title": "Tra cứu quan hệ gia nhập bằng đúng Company authority",
@@ -663,7 +647,7 @@
     {
       "id": "RP-COMPANY-10",
       "sourceRows": [
-        60
+        58
       ],
       "service": "Company-Membership",
       "title": "Duyệt lại đơn gia nhập không cấp hai tư cách",
@@ -677,8 +661,8 @@
     {
       "id": "RP-COMPANY-11",
       "sourceRows": [
-        61,
-        62
+        59,
+        60
       ],
       "service": "Company-Membership",
       "title": "Danh sách/hồ sơ hội viên và tệp chỉ trong quan hệ được phép",
@@ -693,7 +677,7 @@
     {
       "id": "RP-COMPANY-12",
       "sourceRows": [
-        63
+        61
       ],
       "service": "Company-Membership",
       "title": "Tạm ngưng/chấm dứt/khôi phục hội viên có lịch sử",
@@ -707,7 +691,7 @@
     {
       "id": "RP-COMPANY-13",
       "sourceRows": [
-        64
+        62
       ],
       "service": "Company-Membership",
       "title": "Phiên bản gói hội viên giữ giá và bốn hạn mức",
@@ -721,8 +705,8 @@
     {
       "id": "RP-COMPANY-14",
       "sourceRows": [
-        65,
-        66
+        63,
+        64
       ],
       "service": "Company-Membership",
       "title": "Ưu đãi gói: lưu và áp đúng kỳ/đúng hiệp hội",
@@ -737,8 +721,8 @@
     {
       "id": "RP-COMPANY-15",
       "sourceRows": [
-        67,
-        68
+        65,
+        66
       ],
       "service": "Company-Membership",
       "title": "Rời và xin gia nhập lại không tạo quan hệ/đơn đang mở trùng",
@@ -753,8 +737,8 @@
     {
       "id": "RP-COMPANY-16",
       "sourceRows": [
-        69,
-        129
+        67,
+        127
       ],
       "service": "Company-Membership",
       "title": "Quyền lợi đúng tenant và tranh hạn mức cuối",
@@ -769,7 +753,7 @@
     {
       "id": "RP-COMPANY-17",
       "sourceRows": [
-        70
+        68
       ],
       "service": "Company-Membership",
       "title": "Mua gói hội viên yêu cầu Company authority",
@@ -783,7 +767,7 @@
     {
       "id": "RP-COMPANY-18",
       "sourceRows": [
-        110
+        108
       ],
       "service": "Company-Membership",
       "title": "Trợ lý không truy xuất tài liệu/tài khoản ngoài tenant",
@@ -797,8 +781,8 @@
     {
       "id": "RP-COMPANY-19",
       "sourceRows": [
-        111,
-        112
+        109,
+        110
       ],
       "service": "Company-Membership",
       "title": "Tài liệu trợ lý: quyền, lỗi xử lý và trạng thái ACTIVE",
@@ -813,7 +797,7 @@
     {
       "id": "RP-COMPANY-20",
       "sourceRows": [
-        128
+        126
       ],
       "service": "Company-Membership",
       "title": "Hai quyết định cùng phiên bản yêu cầu thay đổi",
@@ -827,9 +811,9 @@
     {
       "id": "RP-COMPANY-21",
       "sourceRows": [
-        145,
-        146,
-        149
+        143,
+        144,
+        147
       ],
       "service": "Company-Membership",
       "title": "Consumer InvoicePaid: replay, sai đối tượng và thứ tự cũ",
@@ -848,7 +832,7 @@
     {
       "id": "RP-COMPANY-22",
       "sourceRows": [
-        147
+        145
       ],
       "service": "Company-Membership",
       "title": "Tạo khoản mua rồi Billing lỗi: khôi phục theo cùng khóa",
@@ -862,7 +846,7 @@
     {
       "id": "RP-COMPANY-23",
       "sourceRows": [
-        148
+        146
       ],
       "service": "Company-Membership",
       "title": "Thanh toán tranh hủy khoản mua",
@@ -876,8 +860,8 @@
     {
       "id": "RP-BILL-01",
       "sourceRows": [
-        71,
-        72
+        69,
+        70
       ],
       "service": "Billing-Payment",
       "title": "Merchant hiệp hội: lưu khác với bật nhận tiền",
@@ -892,9 +876,9 @@
     {
       "id": "RP-BILL-02",
       "sourceRows": [
-        73,
-        74,
-        75
+        71,
+        72,
+        73
       ],
       "service": "Billing-Payment",
       "title": "Merchant nền tảng: lưu khóa, che secret và authority SA",
@@ -912,9 +896,9 @@
     {
       "id": "RP-BILL-03",
       "sourceRows": [
-        76,
-        77,
-        171
+        74,
+        75,
+        169
       ],
       "service": "Billing-Payment",
       "title": "Checkout: payer/số tiền từ hóa đơn và kiểm hạn thanh toán",
@@ -930,7 +914,7 @@
     {
       "id": "RP-BILL-04",
       "sourceRows": [
-        78
+        76
       ],
       "service": "Billing-Payment",
       "title": "Provider timeout khi đối soát không đổi PAID",
@@ -946,8 +930,8 @@
     {
       "id": "RP-BILL-05",
       "sourceRows": [
-        79,
-        80
+        77,
+        78
       ],
       "service": "Billing-Payment",
       "title": "Khoản thu hiệp hội phân biệt payer/payee",
@@ -962,8 +946,8 @@
     {
       "id": "RP-BILL-06",
       "sourceRows": [
-        81,
-        82
+        79,
+        80
       ],
       "service": "Billing-Payment",
       "title": "Hủy khoản chưa thu; không hủy PAID hoặc lách đăng ký sự kiện",
@@ -978,9 +962,9 @@
     {
       "id": "RP-BILL-07",
       "sourceRows": [
-        83,
-        84,
-        85
+        81,
+        82,
+        83
       ],
       "service": "Billing-Payment",
       "title": "Hồ sơ tài chính hợp nhất không nhân bản invoice",
@@ -996,9 +980,9 @@
     {
       "id": "RP-BILL-08",
       "sourceRows": [
-        116,
-        117,
-        118
+        114,
+        115,
+        116
       ],
       "service": "Billing-Payment",
       "title": "Tổng thu và drilldown khớp các hóa đơn cấu thành",
@@ -1014,8 +998,8 @@
     {
       "id": "RP-BILL-09",
       "sourceRows": [
-        163,
-        164
+        161,
+        162
       ],
       "service": "Billing-Payment",
       "title": "Webhook sai xác minh/đơn/số tiền không ghi nhận thu",
@@ -1033,8 +1017,8 @@
     {
       "id": "RP-BILL-10",
       "sourceRows": [
-        165,
-        166
+        163,
+        164
       ],
       "service": "Billing-Payment",
       "title": "Webhook replay tranh provider refresh chỉ quyết toán một lần",
@@ -1051,7 +1035,7 @@
     {
       "id": "RP-BILL-11",
       "sourceRows": [
-        167
+        165
       ],
       "service": "Billing-Payment",
       "title": "Lỗi outbox sau cập nhật tiền rollback toàn bộ",
@@ -1068,7 +1052,7 @@
     {
       "id": "RP-BILL-12",
       "sourceRows": [
-        168
+        166
       ],
       "service": "Billing-Payment",
       "title": "Một provider transaction không được phân bổ hai invoice",
@@ -1084,7 +1068,7 @@
     {
       "id": "RP-BILL-13",
       "sourceRows": [
-        170
+        168
       ],
       "service": "Billing-Payment",
       "title": "Checkout chưa rõ kết quả phải đối soát khóa trước retry",
@@ -1098,7 +1082,7 @@
     {
       "id": "RP-BILL-14",
       "sourceRows": [
-        172
+        170
       ],
       "service": "Billing-Payment",
       "title": "Biên nhận dùng chung giữa các workspace được phép",
@@ -1112,8 +1096,8 @@
     {
       "id": "RP-COMM-01",
       "sourceRows": [
-        86,
-        87
+        84,
+        85
       ],
       "service": "Community-Event",
       "title": "Vòng đời bài tin và chống ghi đè đồng thời",
@@ -1130,8 +1114,8 @@
     {
       "id": "RP-COMM-02",
       "sourceRows": [
-        88,
-        89
+        86,
+        87
       ],
       "service": "Community-Event",
       "title": "Lịch sử/thống kê đọc tin theo tenant",
@@ -1146,9 +1130,9 @@
     {
       "id": "RP-COMM-03",
       "sourceRows": [
-        90,
-        91,
-        92
+        88,
+        89,
+        90
       ],
       "service": "Community-Event",
       "title": "Bài/tệp công khai và MEMBERS_ONLY theo authority",
@@ -1164,8 +1148,8 @@
     {
       "id": "RP-COMM-04",
       "sourceRows": [
-        93,
-        94
+        91,
+        92
       ],
       "service": "Community-Event",
       "title": "Khảo sát ẩn danh và nộp lại không thêm participation",
@@ -1180,8 +1164,8 @@
     {
       "id": "RP-COMM-05",
       "sourceRows": [
-        95,
-        153
+        93,
+        151
       ],
       "service": "Community-Event",
       "title": "Bỏ phiếu đồng thời, ballot tách định danh participation",
@@ -1199,8 +1183,8 @@
     {
       "id": "RP-COMM-06",
       "sourceRows": [
-        96,
-        97
+        94,
+        95
       ],
       "service": "Community-Event",
       "title": "Điểm danh QR và offline/manual không ghi lặp",
@@ -1215,7 +1199,7 @@
     {
       "id": "RP-COMM-07",
       "sourceRows": [
-        98
+        96
       ],
       "service": "Community-Event",
       "title": "Nhiều đăng ký tranh chỗ cuối",
@@ -1229,7 +1213,7 @@
     {
       "id": "RP-COMM-08",
       "sourceRows": [
-        99
+        97
       ],
       "service": "Community-Event",
       "title": "Hủy đăng ký đã thu tiền không tự hoàn tiền/xóa giao dịch",
@@ -1243,7 +1227,7 @@
     {
       "id": "RP-COMM-09",
       "sourceRows": [
-        150
+        148
       ],
       "service": "Community-Event",
       "title": "InvoicePaid replay chỉ xác nhận một đăng ký",
@@ -1257,7 +1241,7 @@
     {
       "id": "RP-COMM-10",
       "sourceRows": [
-        151
+        149
       ],
       "service": "Community-Event",
       "title": "Billing lỗi khi đang giữ chỗ có trạng thái đối soát",
@@ -1271,7 +1255,7 @@
     {
       "id": "RP-COMM-11",
       "sourceRows": [
-        152
+        150
       ],
       "service": "Community-Event",
       "title": "Hủy và đôn hàng chờ đồng thời",
@@ -1285,7 +1269,7 @@
     {
       "id": "RP-COMM-12",
       "sourceRows": [
-        154
+        152
       ],
       "service": "Community-Event",
       "title": "Danh sách cử tri chốt không đổi theo cập nhật hội viên",
@@ -1299,8 +1283,8 @@
     {
       "id": "RP-B2B-01",
       "sourceRows": [
-        32,
-        33
+        30,
+        31
       ],
       "service": "B2B-Networking",
       "title": "Đơn vị đo: SA CRUD và chặn Business/AA",
@@ -1315,8 +1299,8 @@
     {
       "id": "RP-B2B-02",
       "sourceRows": [
-        100,
-        101
+        98,
+        99
       ],
       "service": "B2B-Networking",
       "title": "Lịch sử tương tác chỉ của doanh nghiệp hiện tại",
@@ -1331,7 +1315,7 @@
     {
       "id": "RP-B2B-03",
       "sourceRows": [
-        102
+        100
       ],
       "service": "B2B-Networking",
       "title": "Mở gợi ý AI phải kiểm lại quyền ứng viên",
@@ -1345,8 +1329,8 @@
     {
       "id": "RP-B2B-04",
       "sourceRows": [
-        103,
-        104
+        101,
+        102
       ],
       "service": "B2B-Networking",
       "title": "Tìm doanh nghiệp/bài theo hiệp hội và quyền hiện tại",
@@ -1361,7 +1345,7 @@
     {
       "id": "RP-B2B-05",
       "sourceRows": [
-        105
+        103
       ],
       "service": "B2B-Networking",
       "title": "Lời mời song song cùng cặp và quyền rút lời mời",
@@ -1377,8 +1361,8 @@
     {
       "id": "RP-B2B-06",
       "sourceRows": [
-        106,
-        107
+        104,
+        105
       ],
       "service": "B2B-Networking",
       "title": "Quét QR danh thiếp cố định và Company authority",
@@ -1393,8 +1377,8 @@
     {
       "id": "RP-B2B-07",
       "sourceRows": [
-        108,
-        159
+        106,
+        157
       ],
       "service": "B2B-Networking",
       "title": "Chat/tệp riêng chỉ cho bên tham gia có authority",
@@ -1409,7 +1393,7 @@
     {
       "id": "RP-B2B-08",
       "sourceRows": [
-        109
+        107
       ],
       "service": "B2B-Networking",
       "title": "Chặn/bỏ chặn/kết thúc quan hệ giữ lịch sử đúng quy tắc",
@@ -1423,7 +1407,7 @@
     {
       "id": "RP-B2B-09",
       "sourceRows": [
-        155
+        153
       ],
       "service": "B2B-Networking",
       "title": "Tạo kết nối gặp lỗi outbox phải rollback",
@@ -1437,7 +1421,7 @@
     {
       "id": "RP-B2B-10",
       "sourceRows": [
-        156
+        154
       ],
       "service": "B2B-Networking",
       "title": "Nhận giới thiệu không tự tạo connection/conversation",
@@ -1451,8 +1435,8 @@
     {
       "id": "RP-B2B-11",
       "sourceRows": [
-        157,
-        158
+        155,
+        156
       ],
       "service": "B2B-Networking",
       "title": "Xóa lịch sử phía mình, bên kia giữ và tin mới xuất hiện",
@@ -1469,7 +1453,7 @@
     {
       "id": "RP-B2B-12",
       "sourceRows": [
-        160
+        158
       ],
       "service": "B2B-Networking",
       "title": "Receipt replay không trùng và unread nhất quán",
@@ -1485,7 +1469,7 @@
     {
       "id": "RP-B2B-13",
       "sourceRows": [
-        161
+        159
       ],
       "service": "B2B-Networking",
       "title": "Realtime đã mở phải kiểm lại sau chặn kết nối",
@@ -1499,7 +1483,7 @@
     {
       "id": "RP-B2B-14",
       "sourceRows": [
-        162
+        160
       ],
       "service": "B2B-Networking",
       "title": "Route chỉnh sửa/xóa từng tin đã bỏ không tồn tại",
@@ -1513,7 +1497,7 @@
     {
       "id": "RP-B2B-15",
       "sourceRows": [
-        191
+        189
       ],
       "service": "B2B-Networking",
       "title": "Bài BUY/SELL chỉ tham chiếu đơn vị đang dùng",
@@ -1527,7 +1511,7 @@
     {
       "id": "RP-B2B-16",
       "sourceRows": [
-        195
+        193
       ],
       "service": "B2B-Networking",
       "title": "Catalog doanh nghiệp: đơn vị hợp lệ và HIDDEN không lộ",
@@ -1541,7 +1525,7 @@
     {
       "id": "RP-NOTIFY-01",
       "sourceRows": [
-        34
+        32
       ],
       "service": "Notification",
       "title": "Quản trị mẫu/cấu hình chỉ đúng authority SA",
@@ -1555,8 +1539,8 @@
     {
       "id": "RP-NOTIFY-02",
       "sourceRows": [
-        35,
-        178
+        33,
+        176
       ],
       "service": "Notification",
       "title": "Thiết bị push thuộc đúng Business/chủ token",
@@ -1571,8 +1555,8 @@
     {
       "id": "RP-NOTIFY-03",
       "sourceRows": [
-        37,
-        174
+        35,
+        172
       ],
       "service": "Notification",
       "title": "Inbox recipient và tenant không đọc chéo",
@@ -1589,7 +1573,7 @@
     {
       "id": "RP-NOTIFY-04",
       "sourceRows": [
-        173
+        171
       ],
       "service": "Notification",
       "title": "Producer event replay không nhân notification/recipient",
@@ -1605,7 +1589,7 @@
     {
       "id": "RP-NOTIFY-05",
       "sourceRows": [
-        175
+        173
       ],
       "service": "Notification",
       "title": "Read-all tranh tin đến mới theo cutoff xác định",
@@ -1621,7 +1605,7 @@
     {
       "id": "RP-NOTIFY-06",
       "sourceRows": [
-        176
+        174
       ],
       "service": "Notification",
       "title": "Token thiết bị đổi phiên không giữ owner cũ trái contract",
@@ -1635,7 +1619,7 @@
     {
       "id": "RP-NOTIFY-07",
       "sourceRows": [
-        177
+        175
       ],
       "service": "Notification",
       "title": "FCM invalid token/lỗi provider không báo delivered giả",
@@ -1649,7 +1633,7 @@
     {
       "id": "RP-NOTIFY-08",
       "sourceRows": [
-        192
+        190
       ],
       "service": "Notification",
       "title": "SMTP thiếu cấu hình trả lỗi an toàn",
@@ -1663,7 +1647,7 @@
     {
       "id": "RP-INSIGHTS-01",
       "sourceRows": [
-        113
+        111
       ],
       "service": "Insights-Audit",
       "title": "AI/provider lỗi khi job chạy có fallback minh bạch",
@@ -1677,8 +1661,8 @@
     {
       "id": "RP-INSIGHTS-02",
       "sourceRows": [
-        114,
-        180
+        112,
+        178
       ],
       "service": "Insights-Audit",
       "title": "Export chỉ tải đúng tenant, READY và chưa hết hạn",
@@ -1693,7 +1677,7 @@
     {
       "id": "RP-INSIGHTS-03",
       "sourceRows": [
-        115
+        113
       ],
       "service": "Insights-Audit",
       "title": "Audit read/export không lộ secret từ dữ liệu nghiệp vụ",
@@ -1707,7 +1691,7 @@
     {
       "id": "RP-INSIGHTS-04",
       "sourceRows": [
-        179
+        177
       ],
       "service": "Insights-Audit",
       "title": "Replay sự kiện không cộng audit/metric hai lần",
@@ -1723,7 +1707,7 @@
     {
       "id": "RP-INSIGHTS-05",
       "sourceRows": [
-        181
+        179
       ],
       "service": "Insights-Audit",
       "title": "Nguồn báo cáo timeout không giả tổng số 0",
@@ -1737,7 +1721,7 @@
     {
       "id": "RP-INSIGHTS-06",
       "sourceRows": [
-        182
+        180
       ],
       "service": "Insights-Audit",
       "title": "Hai worker tranh lease export/AI job",
@@ -1751,7 +1735,7 @@
     {
       "id": "RP-INSIGHTS-07",
       "sourceRows": [
-        193
+        191
       ],
       "service": "Insights-Audit",
       "title": "Chăm sóc hội viên thiếu/trễ nguồn có tình trạng bằng chứng",
@@ -1765,7 +1749,7 @@
     {
       "id": "RP-AI-01",
       "sourceRows": [
-        183
+        181
       ],
       "service": "AI",
       "title": "JWT nội bộ sai caller/tenant dừng trước model/context",
@@ -1781,7 +1765,7 @@
     {
       "id": "RP-AI-02",
       "sourceRows": [
-        184
+        182
       ],
       "service": "AI",
       "title": "Cache câu hỏi giống nhau không chia sẻ giữa hiệp hội",
@@ -1795,8 +1779,8 @@
     {
       "id": "RP-AI-03",
       "sourceRows": [
-        185,
-        186
+        183,
+        184
       ],
       "service": "AI",
       "title": "Khóa AI replay cùng payload và conflict khi đổi payload",
@@ -1813,7 +1797,7 @@
     {
       "id": "RP-AI-04",
       "sourceRows": [
-        187
+        185
       ],
       "service": "AI",
       "title": "Retrieval không dùng document ngừng/xóa/hết hạn",
@@ -1829,7 +1813,7 @@
     {
       "id": "RP-AI-05",
       "sourceRows": [
-        188
+        186
       ],
       "service": "AI",
       "title": "Provider ngắt stream không lưu hoàn tất giả và nhả slot",
@@ -1843,7 +1827,7 @@
     {
       "id": "RP-AI-06",
       "sourceRows": [
-        189
+        187
       ],
       "service": "AI",
       "title": "Account-context tool chỉ nhận ID đã được service xác minh",
@@ -1857,9 +1841,9 @@
     {
       "id": "RP-GW-01",
       "sourceRows": [
+        128,
         130,
-        132,
-        133
+        131
       ],
       "service": "Gateway",
       "title": "Host/tenant và route public: đúng service, sai host hoặc tenant bị chặn",
@@ -1875,7 +1859,7 @@
     {
       "id": "RP-GW-02",
       "sourceRows": [
-        131
+        129
       ],
       "service": "Gateway",
       "title": "Proxy loại header authority giả từ caller",
@@ -1891,8 +1875,8 @@
     {
       "id": "RP-GW-03",
       "sourceRows": [
-        134,
-        135
+        132,
+        133
       ],
       "service": "Gateway",
       "title": "Internal boundary chặn đường thường và encoded trước proxy",
@@ -1909,7 +1893,7 @@
     {
       "id": "RP-GW-04",
       "sourceRows": [
-        136
+        134
       ],
       "service": "Gateway",
       "title": "Rate limit ở đúng ngưỡng và trên ngưỡng",
@@ -1923,7 +1907,7 @@
     {
       "id": "RP-GW-05",
       "sourceRows": [
-        137
+        135
       ],
       "service": "Gateway",
       "title": "Downstream timeout trả lỗi hữu hạn",

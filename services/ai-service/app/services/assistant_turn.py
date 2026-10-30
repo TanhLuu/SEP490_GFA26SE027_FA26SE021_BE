@@ -40,6 +40,9 @@ class JsonTextValidator:
     inner: object
     questions: bool = True
     require_question: bool = False
+    # Plain-prose generation: under a JSON grammar small models sometimes switch to unicode escapes and
+    # misspell Vietnamese. A {"text"} object is still accepted when the model writes one by itself.
+    allow_plain: bool = False
 
     @property
     def failure_code(self):
@@ -51,17 +54,22 @@ class JsonTextValidator:
             'Không viết câu hỏi, kể cả câu hỏi dùng dấu chấm; không hỏi người dùng có cần hỗ trợ nữa không.')
 
     def validate(self, value):
+        text = None
         try:
             data = json.loads(value, object_pairs_hook=strict_object)
             if isinstance(data, dict) and set(data) == {'text'} and isinstance(data['text'], str):
-                # Validate the outgoing speech act, never match user messages.
-                interrogative=re.search(r'\b(?:có|cần|muốn)\b[^.!?\n]{0,120}\b(?:không|chưa|gì|nào)\s*(?:ạ|nhỉ|nhé|vậy)?[.!]?\s*$',data['text'],re.I)
-                if (not self.questions and ('?' in data['text'] or interrogative)) or (self.require_question and '?' not in data['text']):
-                    reject_output(self.failure_code, 'DIALOGUE_STATE')
-                return self.inner.validate(data['text'])
+                text = data['text']
         except (TypeError, ValueError):
             pass
-        reject_output(self.failure_code, 'TEXT_JSON_CONTRACT')
+        if text is None and self.allow_plain and isinstance(value, str) and not value.lstrip().startswith(('{', '[')):
+            text = value.strip()
+        if text is None:
+            reject_output(self.failure_code, 'TEXT_JSON_CONTRACT')
+        # Validate the outgoing speech act, never match user messages.
+        interrogative=re.search(r'\b(?:có|cần|muốn)\b[^.!?\n]{0,120}\b(?:không|chưa|gì|nào)\s*(?:ạ|nhỉ|nhé|vậy)?[.!]?\s*$',text,re.I)
+        if (not self.questions and ('?' in text or interrogative)) or (self.require_question and '?' not in text):
+            reject_output(self.failure_code, 'DIALOGUE_STATE')
+        return self.inner.validate(text)
 
 
 def _clip(value, limit):

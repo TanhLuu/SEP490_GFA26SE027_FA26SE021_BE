@@ -16,7 +16,7 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests;
 
-public class IAMDomainUnitTests
+public partial class IAMDomainUnitTests
 {
     private readonly PasswordPolicy _passwordPolicy = new(new PasswordPolicyOptions
     {
@@ -523,27 +523,28 @@ public class IAMDomainUnitTests
     }
 
     [Fact(DisplayName = "FN-002-01-TC09: Recovery code đã dùng")]
-    public void FN002_01_TC09_MfaService_VerifyLogin_UsedRecoveryCode_Rejected()
+    public async Task FN002_01_TC09_MfaService_VerifyLogin_UsedRecoveryCode_Rejected()
     {
-        var recoveryService = new RecoveryCodeService(_totpOptions);
-        var codes = recoveryService.Generate();
-        var code = codes[0];
+        var h = CreateMfa(recentMfa: false);
+        var code = new RecoveryCodeService(_totpOptions).Generate()[0].RawToken;
+        h.Mfa.RecoveryAccepted = false; // Mã đã được dùng trước đó: store không cho tiêu thụ lần hai
 
-        // Giả lập code đã consumed
-        var isConsumed = true;
-        Assert.True(isConsumed, "Recovery code đã dùng không thể tái sử dụng");
+        var ex = await Assert.ThrowsAsync<IamException>(() => h.Service.VerifyLoginAsync("challenge", code, useRecovery: true));
+
+        Assert.Equal("MFA_RECOVERY_CODE_INVALID", ex.Message);
+        Assert.Null(h.Session.MfaVerifiedAt);
     }
 
     [Fact(DisplayName = "FN-004-02-TC01: Tắt MFA khi session chưa reverify")]
-    public void FN004_02_TC01_MfaService_Disable_SessionNotReverified_ThrowsException()
+    public async Task FN004_02_TC01_MfaService_Disable_SessionNotReverified_ThrowsException()
     {
-        var session = new Session
-        {
-            SessionId = Guid.NewGuid(),
-            MfaVerifiedAt = null // Chưa reverify
-        };
-        var isRecent = session.MfaVerifiedAt != null && DateTimeOffset.UtcNow - session.MfaVerifiedAt < TimeSpan.FromMinutes(10);
-        Assert.False(isRecent);
+        var h = CreateMfa(recentMfa: false);
+
+        var ex = await Assert.ThrowsAsync<IamException>(() =>
+            h.Service.DisableAsync(h.Account.AccountId, h.Session.SessionId, MfaPassword));
+
+        Assert.Equal("MFA_REAUTHENTICATION_REQUIRED", ex.Message);
+        Assert.Empty(h.Mfa.RevokedFactors);
     }
 
     [Fact(DisplayName = "FN-004-03-TC01: Tạo lại recovery codes")]
@@ -569,16 +570,26 @@ public class IAMDomainUnitTests
     }
 
     [Fact(DisplayName = "FN-008-02-TC02: Tài khoản đã có vai trò SYSTEM khác")]
-    public void FN008_02_TC02_SystemRoleAssignment_AccountAlreadyHasRole_ThrowsConflict()
+    public async Task FN008_02_TC02_SystemRoleAssignment_AccountAlreadyHasRole_ThrowsConflict()
     {
-        var existingAssignment = new AccountRoleAssignment
+        var (service, authorization, account) = CreateGrantService();
+        var existing = new AccountRoleAssignment
         {
             AssignmentId = Guid.NewGuid(),
-            AccountId = Guid.NewGuid(),
-            RoleId = Guid.NewGuid(),
+            AccountId = account.AccountId,
+            RoleId = Guid.NewGuid(), // Vai trò SYSTEM khác đang hiệu lực
+            TargetScopeType = ScopeType.TENANT,
+            TargetScopeId = Guid.NewGuid(),
             Status = RoleAssignmentStatus.ACTIVE
         };
-        Assert.NotNull(existingAssignment);
+        authorization.Handlers["ActiveAssignmentAsync"] = _ => Task.FromResult<AccountRoleAssignment?>(existing);
+
+        var ex = await Assert.ThrowsAsync<IamException>(() => service.GrantAsync(new SystemRoleGrant(account.AccountId, "BUSINESS_OWNER",
+            ScopeType.COMPANY, Guid.NewGuid(), RoleGrantSourceType.DOMAIN_EVENT, Guid.NewGuid())));
+
+        Assert.Equal("ROLE_ALREADY_ASSIGNED", ex.Message);
+        Assert.Equal(ErrorKind.Conflict, ex.Kind);
+        Assert.DoesNotContain("Add", authorization.Calls);
     }
 
     [Fact(DisplayName = "FN-008-02-TC03: Handover sai loại chủ thể")]
@@ -591,11 +602,15 @@ public class IAMDomainUnitTests
     }
 
     [Fact(DisplayName = "FN-008-02-TC04: Sự kiện cấp quyền thiếu bằng chứng nghiệp vụ")]
-    public void FN008_02_TC04_SystemRoleAssignment_InvalidSource_ThrowsException()
+    public async Task FN008_02_TC04_SystemRoleAssignment_InvalidSource_ThrowsException()
     {
-        var invalidSource = (RoleGrantSourceType)999;
-        var isValid = invalidSource is (RoleGrantSourceType.BOOTSTRAP or RoleGrantSourceType.DOMAIN_EVENT);
-        Assert.False(isValid);
+        var (service, authorization, account) = CreateGrantService();
+
+        var ex = await Assert.ThrowsAsync<IamException>(() => service.GrantAsync(new SystemRoleGrant(account.AccountId, "BUSINESS_OWNER",
+            ScopeType.COMPANY, Guid.NewGuid(), (RoleGrantSourceType)999)));
+
+        Assert.Equal("INVALID_SYSTEM_ROLE_SOURCE", ex.Message);
+        Assert.DoesNotContain("SystemRoleAsync", authorization.Calls);
     }
 
     [Fact(DisplayName = "FN-007-02-TC01: Đình chỉ tài khoản hợp lệ có lý do")]
@@ -616,15 +631,29 @@ public class IAMDomainUnitTests
     }
 
     [Fact(DisplayName = "FN-007-02-TC03: Actor không có quyền quản trị tài khoản")]
-    public void FN007_02_TC03_AccountAdministration_UnauthorizedActor_Forbidden()
+    public async Task FN007_02_TC03_AccountAdministration_UnauthorizedActor_Forbidden()
     {
-        var isAuthorized = false;
-        var ex = Assert.Throws<IamException>(() =>
+        var accounts = new InMemoryAccountLifecycleStore();
+        var target = new Account
         {
-            if (!isAuthorized) throw new IamException("FORBIDDEN", ErrorKind.Forbidden);
-        });
+            AccountId = Guid.NewGuid(),
+            Email = "target@bizconnect.test",
+            DisplayName = "Target",
+            Status = AccountStatus.ACTIVE,
+            EmailVerifiedAt = DateTimeOffset.UtcNow,
+            Version = 3
+        };
+        accounts.AddRegistration(target, new AccountSecurityState { AccountId = target.AccountId, SecurityStamp = Guid.NewGuid() },
+            new PasswordCredential { AccountId = target.AccountId, PasswordHash = "x", Algorithm = "x" });
+        var service = new AccountAdministrationService(Stub.Create<IAuthorizationStore>(out _), Stub.Create<IAccountAdministrationStore>(out _),
+            accounts, new FixedAuthorization(false), Stub.Create<ILastSuperAdminGuard>(out _), new FixedCurrentAccount(), TimeProvider.System);
+
+        var ex = await Assert.ThrowsAsync<IamException>(() => service.ChangeStateAsync(target.AccountId, "suspend",
+            new AdminActionRequest { Reason = "Vi pham", Version = 3 }));
+
         Assert.Equal("FORBIDDEN", ex.Message);
         Assert.Equal(ErrorKind.Forbidden, ex.Kind);
+        Assert.Equal(AccountStatus.ACTIVE, target.Status);
     }
 
     [Fact(DisplayName = "FN-007-02-TC04: Khôi phục theo luồng được hỗ trợ")]
@@ -676,22 +705,25 @@ public class IAMDomainUnitTests
     }
 
     [Fact(DisplayName = "FN-010-01-TC01: Client cố dùng luồng đối chiếu để sửa vai trò SYSTEM")]
-    public void FN010_01_TC01_RoleManagement_Update_SystemRole_ThrowsForbidden()
+    public async Task FN010_01_TC01_RoleManagement_Update_SystemRole_ThrowsForbidden()
     {
         var role = new Role
         {
             RoleId = Guid.NewGuid(),
             Code = "SUPER_ADMIN",
             Name = "Super Admin",
-            RoleType = RoleType.SYSTEM
+            RoleType = RoleType.SYSTEM,
+            OwnerScopeType = OwnerScopeType.PLATFORM,
+            Status = RoleStatus.ACTIVE
         };
-        var mutation = true;
-        var ex = Assert.Throws<IamException>(() =>
-        {
-            if (mutation && role.RoleType != RoleType.CUSTOM)
-                throw new IamException("SYSTEM_ROLE_IMMUTABLE", ErrorKind.Forbidden);
-        });
+        var (service, store, accounts) = CreateRoleService(role);
+
+        var ex = await Assert.ThrowsAsync<IamException>(() =>
+            service.UpdateAsync(role.RoleId, new UpdateRoleRequest { Name = "Doi ten", Version = 0 }));
+
         Assert.Equal("SYSTEM_ROLE_IMMUTABLE", ex.Message);
         Assert.Equal(ErrorKind.Forbidden, ex.Kind);
+        Assert.Equal("Super Admin", role.Name);
+        Assert.Empty(accounts.Events);
     }
 }

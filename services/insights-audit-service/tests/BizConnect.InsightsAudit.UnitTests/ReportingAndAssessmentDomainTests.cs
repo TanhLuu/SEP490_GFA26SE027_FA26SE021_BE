@@ -29,7 +29,14 @@ public class ReportingAndAssessmentDomainTests
         public Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct) => Task.FromResult<EngagementNarrativeJob?>(null);
         public Task<bool> RenewAsync(Guid jobId, Guid leaseToken, CancellationToken ct) => Task.FromResult(true);
         public Task<bool> PrepareAsync(Guid jobId, Guid leaseToken, EngagementNarrativePreparation preparation, CancellationToken ct) => Task.FromResult(true);
-        public Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct) => Task.CompletedTask;
+        public string? CompletedError { get; private set; }
+        public bool Completed { get; private set; }
+        public Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct)
+        { Completed = true; CompletedError = error; return Task.CompletedTask; }
+        public bool AllowDefer { get; set; }
+        public bool Deferred { get; private set; }
+        public Task<bool> DeferAsync(Guid jobId, Guid leaseToken, TimeSpan delay, TimeSpan maxWait, CancellationToken ct)
+        { Deferred = AllowDefer; return Task.FromResult(AllowDefer); }
     }
 
     private sealed class FakePolicy : IInsightsPackagePolicy
@@ -201,9 +208,34 @@ public class ReportingAndAssessmentDomainTests
             Attempts = 6 // Vượt quá 5 attempts
         };
 
-        var runner = new EngagementNarrativeJobRunner(new FakeJobs(), new FakePolicy(), new FakeNarrative());
+        var jobs = new FakeJobs();
+        var runner = new EngagementNarrativeJobRunner(jobs, new FakePolicy(), new FakeNarrative());
         await runner.RunAsync(job, Guid.NewGuid(), CancellationToken.None);
-        // Method catches exception and sets error code without crashing
+
+        // Không gọi model (FakeNarrative sẽ ném lỗi khác) và job kết thúc với mã lỗi công khai theo contract
+        Assert.True(jobs.Completed);
+        Assert.Equal("AI_ANALYSIS_RECOVERY_EXHAUSTED", jobs.CompletedError);
+    }
+
+    private sealed class BusyNarrative : IEngagementNarrative
+    {
+        public Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct) => throw new NotImplementedException();
+        public Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct) => throw new InsightsFailure(503, "AI_BUSY");
+        public Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct) => throw new NotImplementedException();
+    }
+
+    [Theory(DisplayName = "FN-060-02-TC05: AI bận thì job chờ lượt; chờ quá lâu mới báo AI_BUSY")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FN060_02_TC05_Runner_AiBusy_DefersUntilMaxWait(bool withinMaxWait)
+    {
+        var job = new EngagementNarrativeJob { JobId = Guid.NewGuid(), TenantId = Guid.NewGuid(), CompanyId = Guid.NewGuid(), Attempts = 1 };
+        var jobs = new FakeJobs { AllowDefer = withinMaxWait };
+        await new EngagementNarrativeJobRunner(jobs, new FakePolicy(), new BusyNarrative()).RunAsync(job, Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(withinMaxWait, jobs.Deferred);
+        Assert.Equal(!withinMaxWait, jobs.Completed);
+        if (!withinMaxWait) Assert.Equal("AI_BUSY", jobs.CompletedError);
     }
 
     [Fact(DisplayName = "FN-060-01-TC01: Quy tắc quyền của handler — Yêu cầu AI gợi ý hỗ trợ hội viên")]

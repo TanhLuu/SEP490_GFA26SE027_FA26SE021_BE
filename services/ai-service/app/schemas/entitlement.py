@@ -12,8 +12,15 @@ class PlanModelReference(BaseModel):
 
 
 class PackageUsageLimits(BaseModel):
+    """Purchased per-association limits. Absent fields keep the platform defaults, and are never stored as nulls
+    (see EntitlementProjection.ingest), so packages bought before a field existed keep an identical snapshot."""
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
-    analyses_per_month: int = Field(ge=0, le=9007199254740991, strict=True)
+    analyses_per_month: int | None = Field(default=None, ge=0, le=9007199254740991, strict=True)
+    # Model admission (app/providers/capacity.py): requests of this association running at once on one model
+    # server, slots kept free for it alone, and its share of the remaining slots relative to other associations.
+    max_concurrent_requests: int | None = Field(default=None, ge=1, le=16, strict=True)
+    reserved_slots: int | None = Field(default=None, ge=0, le=16, strict=True)
+    priority_weight: int | None = Field(default=None, ge=1, le=10, strict=True)
 
 
 class EntitlementSnapshot(BaseModel):

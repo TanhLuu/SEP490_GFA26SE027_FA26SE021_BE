@@ -42,6 +42,9 @@ class EntitlementProjection:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         values = snapshot.model_dump()
+        if snapshot.ai_usage_limits is not None:
+            # Unset limits are omitted, not stored as null: a snapshot of an older package stays byte-identical.
+            values["ai_usage_limits"] = snapshot.ai_usage_limits.model_dump(exclude_none=True)
         try:
             async with self.database.sessions.begin() as session:
                 # Same lock as reservation admission, including first insertion.

@@ -58,6 +58,22 @@ class AssistantOutputValidator:
     failure_code: ErrorCode = ErrorCode.ASSISTANT_INVALID_RESPONSE
 
     def validate(self, content: str) -> str:
+        value = SearchQueryValidator(self.max_chars, self.failure_code).validate(content)
+        words = re.findall(r"[^\W\d_]+", value.casefold())
+        if words and not (looks_vietnamese(value) or
+                len(words) <= 4 and any(char in VIETNAMESE_MARKS for char in value.casefold())):
+            reject_output(self.failure_code, 'VIETNAMESE_PROSE')
+        return value
+
+
+@dataclass(frozen=True)
+class SearchQueryValidator:
+    """A planner search query is never shown to the user, so it may be typed without accents ("so duong day nong")
+    or be a borrowed word ("hotline"); it must still be plain text without other scripts or prompt markers."""
+    max_chars: int
+    failure_code: ErrorCode = ErrorCode.ASSISTANT_INVALID_RESPONSE
+
+    def validate(self, content: str) -> str:
         value = PlainTextOutputValidator(self.max_chars, self.failure_code).validate(content)
         # A few Chinese words inside otherwise Vietnamese prose bypass a language-ratio check.
         # Prompt boundaries must never become user-facing answer text either.
@@ -65,10 +81,6 @@ class AssistantOutputValidator:
                 r"\[\s*(?:END\s+)?(?:USER\s+DATA|CONTEXT(?:\s+\d+)?|SYSTEM(?:\s+DATA)?|ASSISTANT(?:\s+DATA)?)\s*\]|<\|[^\n]*?\|>",
                 value, re.IGNORECASE):
             reject_output(self.failure_code, 'LANGUAGE_OR_INTERNAL_MARKER')
-        words = re.findall(r"[^\W\d_]+", value.casefold())
-        if words and not (looks_vietnamese(value) or
-                len(words) <= 4 and any(char in VIETNAMESE_MARKS for char in value.casefold())):
-            reject_output(self.failure_code, 'VIETNAMESE_PROSE')
         return value
 
 
@@ -147,6 +159,8 @@ class EvidenceBoundOutputValidator:
     citation_count: int
     evidence: str
     complete_dates: bool = False
+    # The user's own message: echoing its figures ("50 tuổi", "ngày 25/02/2027") is not an invented fact.
+    user_text: str = ''
 
     @property
     def failure_code(self):
@@ -154,16 +168,17 @@ class EvidenceBoundOutputValidator:
 
     def validate(self, content):
         value = GroundedOutputValidator(self.inner, self.citation_count).validate(content)
+        supplied = self.evidence + ('\n' + self.user_text if self.user_text else '')
         # Accept only valid historical source markers, then omit them from user-facing prose.
         value = re.sub(r"\s*\[\d+\]", "", value).strip()
         if self.complete_dates:
             from app.services.temporal_evidence import expand_short_dates
             value = expand_short_dates(value, self.evidence)
         prose = re.sub(r"(?m)^\s*\d+[.)]\s+", "", value)
-        if not evidence_numbers(prose).issubset(evidence_numbers(self.evidence)):
+        if not evidence_numbers(prose).issubset(evidence_numbers(supplied)):
             reject_output(self.failure_code, 'NUMBER_NOT_IN_EVIDENCE')
         from app.services.temporal_evidence import supported_temporals
-        if not supported_temporals(prose, self.evidence):
+        if not supported_temporals(prose, supplied):
             reject_output(self.failure_code, 'TEMPORAL_BINDING')
         if self.complete_dates:
             from app.services.temporal_evidence import complete_calendar_sentences

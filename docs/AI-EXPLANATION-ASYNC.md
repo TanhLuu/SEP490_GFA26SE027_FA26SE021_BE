@@ -42,7 +42,7 @@ Mobile hiện không có màn quản trị AA này nên không bổ sung màn h�
 
 | Cấu hình | Mặc định |
 |---|---:|
-| AI: `AI_ENGAGEMENT_CACHE_SECONDS` (`0` để tắt cache dùng chung) | 300 |
+| AI: `AI_ENGAGEMENT_CACHE_SECONDS` (`0` để tắt cache dùng chung). Khóa gồm phiên bản số liệu hội viên, tài liệu, model và prompt, nên kết quả được dùng lại tới khi một trong các thứ đó đổi; tối đa 30 ngày | 2592000 |
 | AI: `AI_ENGAGEMENT_MAX_OUTPUT_TOKENS` | 512 |
 | Insights: `AiNarrative:TimeoutSeconds` | 180 giây |
 | Insights: `AiNarrative:WorkerEnabled` | true |

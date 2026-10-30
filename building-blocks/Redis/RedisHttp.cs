@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,6 +12,8 @@ public delegate RedisRateRule? RedisRateSelector(HttpContext context);
 
 public sealed class RedisHttpMiddleware(RequestDelegate next)
 {
+    private readonly LocalRateCounter local = new();
+
     public async Task InvokeAsync(HttpContext context, RedisRuntime redis, IEnumerable<RedisRateSelector> selectors)
     {
         if (redis.RateEnabled)
@@ -21,16 +24,19 @@ public sealed class RedisHttpMiddleware(RequestDelegate next)
                 if (rule.PermitLimit is < 1 or > 1000000 || rule.WindowSeconds is < 1 or > 3600)
                     throw new InvalidOperationException("Invalid distributed rate-limit policy.");
                 var result = await redis.IncrementAsync(rule.Policy, rule.Caller, rule.WindowSeconds, context.RequestAborted);
-                if (!result.Available || result.Count > rule.PermitLimit)
+                // Redis control unreachable: keep enforcing the same limit per instance instead of refusing all traffic.
+                var (count, retry) = result.Available
+                    ? (result.Count, result.RetryMilliseconds)
+                    : local.Increment(rule.Policy, rule.Caller, rule.WindowSeconds);
+                if (count > rule.PermitLimit)
                 {
-                    var status = result.Available ? 429 : 503;
-                    var code = result.Available ? "RATE_LIMITED" : "RATE_LIMIT_UNAVAILABLE";
-                    context.Response.StatusCode = status;
+                    const string code = "RATE_LIMITED";
+                    context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
                     context.Response.Headers.CacheControl = "no-store";
-                    context.Response.Headers.RetryAfter = Math.Ceiling((result.Available ? result.RetryMilliseconds : 1000) / 1000d).ToString(CultureInfo.InvariantCulture);
+                    context.Response.Headers.RetryAfter = Math.Ceiling(retry / 1000d).ToString(CultureInfo.InvariantCulture);
                     await context.Response.WriteAsJsonAsync(new ProblemDetails
                     {
-                        Status = status, Title = code,
+                        Status = StatusCodes.Status429TooManyRequests, Title = code,
                         Extensions = { ["code"] = code, ["traceId"] = context.TraceIdentifier }
                     }, cancellationToken: context.RequestAborted);
                     return;
@@ -41,6 +47,36 @@ public sealed class RedisHttpMiddleware(RequestDelegate next)
         if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)
             && !HttpMethods.IsOptions(context.Request.Method) && context.Response.StatusCode is >= 200 and < 300)
             await redis.InvalidateAsync(CancellationToken.None);
+    }
+}
+
+/// <summary>Fixed windows held in this process, used only while Redis control is unreachable. With several
+/// instances each enforces the limit on its own share of the traffic.</summary>
+public sealed class LocalRateCounter
+{
+    private const int MaxWindows = 10000;
+    private readonly ConcurrentDictionary<string, Window> windows = new(StringComparer.Ordinal);
+
+    private sealed class Window(long start, long length)
+    {
+        public long Start = start;
+        public readonly long Length = length;
+        public long Count;
+    }
+
+    public (long Count, long RetryMilliseconds) Increment(string policy, string caller, int seconds)
+    {
+        var now = Environment.TickCount64;
+        var length = seconds * 1000L;
+        if (windows.Count >= MaxWindows)
+            foreach (var entry in windows)
+                if (now - Interlocked.Read(ref entry.Value.Start) >= entry.Value.Length) windows.TryRemove(entry);
+        var window = windows.GetOrAdd(policy + "|" + caller, _ => new Window(now, length));
+        lock (window)
+        {
+            if (now - window.Start >= window.Length) { window.Start = now; window.Count = 0; }
+            return (++window.Count, Math.Max(1, window.Start + window.Length - now));
+        }
     }
 }
 

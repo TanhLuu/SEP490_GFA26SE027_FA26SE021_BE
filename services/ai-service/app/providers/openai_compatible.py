@@ -7,7 +7,7 @@ import math
 import httpx
 from app.core.config import Settings
 from app.providers.base import ConnectionProbe, DeltaSink, ProviderCompletion
-from app.providers.capacity import ProviderCapacity
+from app.providers.capacity import ProviderCapacity, provider_key
 from app.providers.endpoints import openai_endpoint
 from app.schemas.execution import Message
 from app.services.errors import ErrorCode, ExecutionError
@@ -53,6 +53,7 @@ class OpenAiCompatibleTransport:
         if getattr(settings, 'usage_policy_version', None) is not None:
             self.capacity.configure(settings.model_max_concurrency)
         self.http_transport = http_transport
+        self.reasoning_effort = getattr(settings, "provider_reasoning_effort", "none")
         # HTTP-core DEBUG transcripts can include untrusted response headers.
         # Keep protocol diagnostics off even if the hosting root logger is DEBUG.
         for name in ("httpx", "httpcore"):
@@ -68,6 +69,8 @@ class OpenAiCompatibleTransport:
             payload["max_tokens"] = selection.max_output_tokens
         if selection.temperature is not None and not embedding:
             payload["temperature"] = selection.temperature
+        if self.reasoning_effort != "off" and not embedding:
+            payload["reasoning_effort"] = self.reasoning_effort
         if response_schema is not None and not embedding:
             # Application-owned contract, never a caller-selectable format.
             # Unsupported providers fail safely; no retry without the schema.
@@ -78,7 +81,7 @@ class OpenAiCompatibleTransport:
             # Bound the whole operation as well as HTTPX's per-I/O timeouts.
             # TLS verification stays enabled. No redirects, proxy inheritance,
             # automatic retry, protocol/header/body logging or plaintext cache.
-            async with self.capacity.hold(), asyncio.timeout(self.timeout):
+            async with self.capacity.hold(provider_key(selection)), asyncio.timeout(self.timeout):
                 async with _client(self.timeout, self.http_transport) as client:
                     if on_delta is not None and not embedding and response_schema is None:
                         streamed = await self._stream_chat(client, selection, payload, on_delta)

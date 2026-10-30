@@ -18,19 +18,23 @@ class MetricsMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope.get("path", "").startswith("/health"):
             return await self.app(scope, receive, send)
-        started, status = time.monotonic(), 500
+        started, status, streaming = time.monotonic(), 500, False
 
         async def measured(message):
-            nonlocal status
+            nonlocal status, streaming
             if message["type"] == "http.response.start":
                 status = message["status"]
+                streaming = any(name.lower() == b"content-type" and value.lower().startswith(b"text/event-stream")
+                                for name, value in message.get("headers", []))
             await send(message)
 
         try:
             await self.app(scope, receive, measured)
         finally:
-            group = "5xx" if status >= 500 else "4xx" if status >= 400 else "3xx" if status >= 300 else "2xx"
-            self.histogram.record(time.monotonic() - started, {"status_class": group})
+            # Only regular API requests: an SSE stream lasts as long as the answer, which is not response latency.
+            if not streaming:
+                group = "5xx" if status >= 500 else "4xx" if status >= 400 else "3xx" if status >= 300 else "2xx"
+                self.histogram.record(time.monotonic() - started, {"status_class": group})
 
 
 def configure(application):
@@ -57,6 +61,10 @@ def configure(application):
     meter.create_observable_gauge("bizconnect_uptime", [lambda _: [Observation(time.monotonic() - started)]], unit="s")
     meter.create_observable_gauge("bizconnect_heartbeat", [lambda _: [Observation(time.time())]], unit="s")
     application.add_middleware(MetricsMiddleware, histogram=meter.create_histogram("bizconnect_request_duration", unit="s"))
+    # Model admission: how long requests waited for a model slot and why some were answered AI_BUSY.
+    from app.providers.capacity import Metrics
+    Metrics.wait = meter.create_histogram("bizconnect_model_queue_wait", unit="s")
+    Metrics.rejected = meter.create_counter("bizconnect_model_queue_rejected")
     application.state.metrics_provider = provider
 
 

@@ -22,7 +22,7 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
         await using var db = fixture.Open(); db.SupportAttachments.Add(new() { AttachmentId = Guid.NewGuid(), SupportRequestId = Guid.NewGuid(), UploadedByAccountId = Guid.NewGuid(), FileName = "test.png", ContentType = "image/png", ObjectKey = "support/test.png", ChecksumSha256 = new string('a', 64), Size = 20, CreatedAt = DateTimeOffset.UtcNow });
         await Report5Fixture.Reject(() => db.SaveChangesAsync(), PostgresErrorCodes.ForeignKeyViolation);
     }
-    [Fact(DisplayName = "IT-PLATFORM-003: Anonymous requests cannot read SA support or platform overview")]
+    [Fact(DisplayName = "IT-PLATFORM-003: Anonymous requests cannot read SA support or system health")]
     public async Task Api_protects_admin_support()
-    { await using var api = fixture.Api(); await api.AssertAnonymousDenied("/api/admin/support-requests/page", "/api/admin/platform/overview"); }
+    { await using var api = fixture.Api(); await api.AssertAnonymousDenied("/api/admin/support-requests/page", "/api/admin/platform/system-health"); }
 }

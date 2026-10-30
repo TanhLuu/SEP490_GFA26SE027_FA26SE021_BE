@@ -2,6 +2,7 @@ import asyncio
 from app.services.feature_scope import scoped_execution
 import hashlib
 import json
+import re
 from dataclasses import replace
 from typing import Awaitable, Callable
 from uuid import UUID, uuid4
@@ -16,6 +17,7 @@ from app.db.base import utc_now
 from app.db.session import Database
 from app.models import AiExecution
 from app.providers.base import DeltaSink, ProviderCompletion
+from app.providers.capacity import admitted, share_from
 from app.prompts.registry import PromptContract
 from app.schemas.execution import ExecutionRequest, ExecutionResult, Message
 from app.services.errors import ErrorCode, ExecutionError
@@ -28,6 +30,25 @@ from app.services.usage_meter import require_analysis_capacity
 
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
+
+
+def last_complete_sentence(text, minimum=40):
+    """Prose cut at its last finished sentence (or list line); None when too little would remain."""
+    value = (text or '').rstrip()
+    # A full stop inside a number ("7.500.000", "12.03") is not a sentence end: require whitespace or the end after it.
+    ends = [m.end() for m in re.finditer(r'[.!?…](?=\s|$)', value)]
+    cut = value[:ends[-1]].strip() if ends else ''
+    return cut if len(cut) >= minimum else None
+
+
+def finish_or_trim(completion, trim_prose=False):
+    """A plain-prose answer that hit its token budget keeps its finished sentences instead of failing."""
+    if trim_prose and completion is not None and completion.finish_reason == 'length':
+        cut = last_complete_sentence(completion.content)
+        if cut is not None:
+            return replace(completion, content=cut, finish_reason='stop')
+    validate_finish(completion)
+    return completion
 
 
 def validate_finish(completion):
@@ -89,7 +110,7 @@ class ExecutionService:
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
                       success_writer: SuccessWriter | None = None, request_identity: str | None = None,
                       response_schema: dict | None = None, on_delta: DeltaSink | None = None,
-                      repair_invalid_output: bool = False) -> ExecutionResult:
+                      repair_invalid_output: bool = False, trim_truncated_prose: bool = False) -> ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         from app.services.usage_policy import effective_settings, function_output_limit
@@ -120,6 +141,10 @@ class ExecutionService:
         capacity = getattr(self.transport, 'capacity', None)
         if capacity is not None:
             capacity.configure(runtime.model_max_concurrency)
+            if hasattr(capacity, 'refresh_reservations'):
+                await capacity.refresh_reservations(self.database)
+        # The association's purchased share of the model server (package quotas), used by admission.
+        share = share_from(entitlement, getattr(self.settings, 'model_association_default_concurrency', 2))
         completion = None
         attempted = set()
         emitted = False
@@ -137,8 +162,9 @@ class ExecutionService:
                 try:
                     # Provider I/O never holds an ORM transaction. Each package
                     # candidate is attempted once, under the same idempotency claim.
-                    completion = await self.transport.complete(selection, request.messages,
-                                                                               response_schema=response_schema, **streaming)
+                    with admitted(request.tenant_id, background=request.capability in BACKGROUND_CAPABILITIES, share=share):
+                        completion = await self.transport.complete(selection, request.messages,
+                                                                   response_schema=response_schema, **streaming)
                     break
                 except ExecutionError as failure:
                     if failure.completion is not None:
@@ -160,7 +186,7 @@ class ExecutionService:
                     if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
                         selection = replace(selection, temperature=0)
                     request = request.model_copy(update={'messages': fit_messages(request.messages, selection)})
-            validate_finish(completion)
+            completion = finish_or_trim(completion, trim_truncated_prose)
             if validator is not None:
                 try:
                     completion = replace(completion, content=validator.validate(completion.content))
@@ -177,12 +203,13 @@ class ExecutionService:
                     await self._advance_attempt(claim, attempt_request, selection)
                     completion = None
                     try:
-                        completion = await self.transport.complete(selection, attempt_request.messages,
-                            response_schema=response_schema, **streaming)
+                        with admitted(request.tenant_id, background=request.capability in BACKGROUND_CAPABILITIES, share=share):
+                            completion = await self.transport.complete(selection, attempt_request.messages,
+                                response_schema=response_schema, **streaming)
                     except ExecutionError as failure:
                         completion = failure.completion
                         raise
-                    validate_finish(completion)
+                    completion = finish_or_trim(completion, trim_truncated_prose)
                     completion = replace(completion, content=validator.validate(completion.content))
         except asyncio.CancelledError:
             try:
@@ -296,11 +323,15 @@ class ExecutionService:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE, identity) from None
 
 
+# Work nobody is waiting on in a chat: it yields model slots to chat requests.
+BACKGROUND_CAPABILITIES = frozenset({"engagement.analysis"})
+
+
 def create_execution_service(database: Database, settings: Settings) -> ExecutionService:
     from app.providers.capacity import ProviderCapacity
     from app.providers.openai_compatible import OpenAiCompatibleTransport
     if database.provider_capacity is None:
-        database.provider_capacity = ProviderCapacity(database)
+        database.provider_capacity = ProviderCapacity(database, settings)
     if settings.chat_engine == "langchain":
         # Chat goes through LangChain; embeddings and structured output stay on the native transport.
         from app.services.langchain_adapters import LangChainOpenAiTransport

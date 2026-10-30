@@ -38,11 +38,8 @@ public class PlatformTenantDomainUnitTests
         {
             if (ThrowTimeout)
                 throw new TaskCanceledException("Timeout fetching health metrics");
-            return Task.FromResult(new SystemHealth(DateTimeOffset.UtcNow, Array.Empty<ServiceHealth>()));
+            return Task.FromResult(new SystemHealth(DateTimeOffset.UtcNow, 500, 0.05, Array.Empty<ServiceHealth>()));
         }
-
-        public Task<SystemHealthHistory> HistoryAsync(string range, CancellationToken ct)
-            => Task.FromResult(new SystemHealthHistory(range, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow, 300, 0, 0, Array.Empty<ServiceHealthHistory>()));
     }
 
     // --- FN-012-03 ---
@@ -516,5 +513,149 @@ public class PlatformTenantDomainUnitTests
 
         Assert.Throws<ForbiddenException>(() =>
             authorizer.EnsureTenantAccess(t1, TenantPermissions.SupportCreate));
+    }
+
+    // --- Bổ sung Report 5: ca Normal/Abnormal/Boundary còn thiếu ---
+
+    private sealed class FakeAiAdministrationClient : IAiAdministrationClient
+    {
+        public AiAdminOperation? LastOperation { get; private set; }
+
+        public Task<object> SendAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct)
+        {
+            LastOperation = operation;
+            return Task.FromResult<object>("provider-list");
+        }
+    }
+
+    [Fact(DisplayName = "FN-012-02-TC02: Tạo kỳ khởi tạo thiếu phiên bản gói")]
+    public void FN012_02_TC02_Subscription_CreateInitial_EmptyPlanVersion_ThrowsException()
+    {
+        Assert.Throws<DomainValidationException>(() =>
+            TenantSubscription.CreateInitial(Guid.NewGuid(), Guid.Empty, BillingPeriod.MONTHLY, _t0));
+    }
+
+    [Fact(DisplayName = "FN-012-03-TC05: Kích hoạt tenant còn PENDING")]
+    public void FN012_03_TC05_Tenant_Activate_FromPending_ThrowsException()
+    {
+        var tenant = Tenant.CreatePending(Guid.NewGuid(), "TC_20", "Hiep hoi 20", Guid.NewGuid(), _t0);
+
+        Assert.Throws<DomainValidationException>(() => tenant.Activate(_t0));
+        Assert.Equal(TenantStatus.PENDING, tenant.Status);
+    }
+
+    [Fact(DisplayName = "FN-012-03-TC04: Kích hoạt lặp lại tenant đã ACTIVE")]
+    public void FN012_03_TC04_Tenant_Activate_AlreadyActive_ReturnsFalse()
+    {
+        var tenant = Tenant.CreatePending(Guid.NewGuid(), "TC_21", "Hiep hoi 21", Guid.NewGuid(), _t0);
+        tenant.StartProvisioning(_t0);
+        tenant.Activate(_t0.AddMinutes(1));
+        var version = tenant.Version;
+
+        Assert.False(tenant.Activate(_t0.AddMinutes(2)));
+        Assert.Equal(TenantStatus.ACTIVE, tenant.Status);
+        Assert.Equal(version, tenant.Version);
+    }
+
+    [Fact(DisplayName = "FN-013-03-TC03: Đóng tenant ACTIVE chưa qua CLOSING")]
+    public void FN013_03_TC03_Tenant_Close_FromActive_ThrowsException()
+    {
+        var tenant = Tenant.CreatePending(Guid.NewGuid(), "TC_22", "Hiep hoi 22", Guid.NewGuid(), _t0);
+        tenant.StartProvisioning(_t0);
+        tenant.Activate(_t0);
+
+        Assert.Throws<DomainValidationException>(() => tenant.Close(Guid.NewGuid(), _t0));
+        Assert.Equal(TenantStatus.ACTIVE, tenant.Status);
+    }
+
+    [Fact(DisplayName = "FN-016-01-TC02: Kỳ ACTIVE đang trong hiệu lực")]
+    public void FN016_01_TC02_Subscription_IsCurrentAt_MidPeriod_ReturnsTrue()
+    {
+        var sub = TenantSubscription.CreateInitial(Guid.NewGuid(), Guid.NewGuid(), BillingPeriod.YEARLY, _t0);
+        sub.ConfirmVerifiedPayment(Guid.NewGuid(), _t0);
+        sub.Activate(_t0, BillingPeriod.YEARLY);
+
+        Assert.True(sub.IsCurrentAt(_t0.AddMonths(6)));
+        Assert.Equal(TenantSubscriptionStatus.ACTIVE, sub.Status);
+    }
+
+    [Fact(DisplayName = "FN-016-01-TC03: Kỳ chờ thanh toán chưa được tính là hiện tại")]
+    public void FN016_01_TC03_Subscription_IsCurrentAt_PendingPayment_ReturnsFalse()
+    {
+        var sub = TenantSubscription.CreateInitial(Guid.NewGuid(), Guid.NewGuid(), BillingPeriod.MONTHLY, _t0);
+
+        Assert.False(sub.IsCurrentAt(_t0.AddDays(1)));
+    }
+
+    [Fact(DisplayName = "FN-016-02-TC05: Kỳ tiếp theo bắt đầu trước thời điểm tạo")]
+    public void FN016_02_TC05_Subscription_CreateNext_StartBeforeCreation_ThrowsException()
+    {
+        Assert.Throws<DomainValidationException>(() =>
+            TenantSubscription.CreateNext(Guid.NewGuid(), Guid.NewGuid(), BillingPeriod.MONTHLY,
+                _t0.AddDays(-1), _t0, SubscriptionOperation.RENEW));
+    }
+
+    [Fact(DisplayName = "FN-018-01-TC05: Doanh nghiệp gửi yêu cầu tới hiệp hội")]
+    public void FN018_01_TC05_SupportRequest_CreateForCompany_WithRecipientTenant_Open()
+    {
+        var company = Guid.NewGuid();
+        var tenant = Guid.NewGuid();
+
+        var request = SupportRequest.CreateForCompany(company, Guid.NewGuid(), "Can ho tro hoi phi", "Chi tiet", _t0, tenant);
+
+        Assert.Equal(SupportRequestStatus.OPEN, request.Status);
+        Assert.Equal(company, request.RequesterCompanyId);
+        Assert.Equal(tenant, request.RecipientTenantId);
+    }
+
+    [Fact(DisplayName = "FN-018-01-TC06: Bên nhận là Guid rỗng")]
+    public void FN018_01_TC06_SupportRequest_CreateForCompany_EmptyRecipient_ThrowsException()
+    {
+        Assert.Throws<DomainValidationException>(() =>
+            SupportRequest.CreateForCompany(Guid.NewGuid(), Guid.NewGuid(), "Ho tro", "Chi tiet", _t0, Guid.Empty));
+    }
+
+    [Fact(DisplayName = "FN-018-01-TC04: Tiêu đề yêu cầu dài 200 và 201 ký tự")]
+    public void FN018_01_TC04_SupportRequest_Create_SubjectLengthBoundary()
+    {
+        var request = SupportRequest.Create(Guid.NewGuid(), Guid.NewGuid(), new string('S', 200), "Chi tiet", _t0);
+        Assert.Equal(200, request.Subject.Length);
+
+        Assert.Throws<DomainValidationException>(() =>
+            SupportRequest.Create(Guid.NewGuid(), Guid.NewGuid(), new string('S', 201), "Chi tiet", _t0));
+    }
+
+    [Fact(DisplayName = "FN-019-02-TC02: Đọc được số liệu giám sát")]
+    public async Task FN019_02_TC02_SystemHealth_ReaderAvailable_Returns200()
+    {
+        var controller = new SystemHealthController(new FakeSystemHealthReader());
+
+        var actionResult = await controller.Get(CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(actionResult.Result);
+        Assert.IsType<SystemHealth>(ok.Value);
+    }
+
+    [Fact(DisplayName = "FN-063-01-TC02: SA xem danh sách provider AI")]
+    public async Task FN063_01_TC02_AiAdministrationService_SuperAdmin_ForwardsRequest()
+    {
+        var client = new FakeAiAdministrationClient();
+        var service = new AiAdministrationService(new FakeCurrentAccount { IsSuperAdmin = true }, null!, client, null!);
+
+        var result = await service.ExecuteAsync(AiAdminOperation.Providers, null, null, null, "unit-corr", CancellationToken.None);
+
+        Assert.Equal("provider-list", result);
+        Assert.Equal(AiAdminOperation.Providers, client.LastOperation);
+    }
+
+    [Fact(DisplayName = "FN-063-01-TC03: Mã provider sai định dạng")]
+    public async Task FN063_01_TC03_AiAdministrationService_InvalidProviderCode_ThrowsValidation()
+    {
+        var client = new FakeAiAdministrationClient();
+        var service = new AiAdministrationService(new FakeCurrentAccount { IsSuperAdmin = true }, null!, client, null!);
+
+        await Assert.ThrowsAsync<ApplicationValidationException>(() =>
+            service.ExecuteAsync(AiAdminOperation.PutProvider, "provider code!", null, new object(), "unit-corr", CancellationToken.None));
+        Assert.Null(client.LastOperation);
     }
 }

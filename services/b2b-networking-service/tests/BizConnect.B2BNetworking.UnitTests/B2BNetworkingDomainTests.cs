@@ -548,4 +548,169 @@ public class B2BNetworkingDomainTests
 
         Assert.Equal(MeetingStatus.CANCELLED, meeting.Status);
     }
+
+    // --- Bổ sung Report 5: ca Normal/Abnormal/Boundary còn thiếu ---
+
+    [Fact(DisplayName = "FN-035-02-TC07: Tạm ẩn bài còn ở DRAFT")]
+    public void FN035_02_TC07_BusinessNeed_Pause_Draft_ThrowsInvalidTransition()
+    {
+        var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(),
+            new BusinessNeedDetails("Tieu de", "Mo ta", "SELL"),
+            [Guid.NewGuid()], _now);
+
+        var ex = Assert.Throws<BusinessNeedRuleViolation>(() => need.Pause(0, _now));
+        Assert.Equal("INVALID_NEED_TRANSITION", ex.Message);
+        Assert.Equal(BusinessNeedStatus.DRAFT, need.Status);
+    }
+
+    [Fact(DisplayName = "FN-035-03-TC03: Đổi hạn hiển thị khi bài ACTIVE còn hạn")]
+    public void FN035_03_TC03_BusinessNeed_ChangeExpiry_ActiveNotEnded_UpdatesExpiry()
+    {
+        var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(),
+            new BusinessNeedDetails("Tieu de", "Mo ta", "BUY"),
+            [Guid.NewGuid()], _now, _now.AddDays(5));
+        need.Activate(0, _now);
+
+        need.ChangeExpiry(1, _now.AddDays(20), _now.AddDays(1));
+
+        Assert.Equal(_now.AddDays(20), need.ExpiresAt);
+        Assert.Equal(BusinessNeedStatus.ACTIVE, need.Status);
+        Assert.Equal(2, need.Version);
+    }
+
+    [Fact(DisplayName = "FN-035-03-TC04: Hạn hiển thị mới bằng đúng thời điểm hiện tại")]
+    public void FN035_03_TC04_BusinessNeed_ChangeExpiry_EqualsNow_ThrowsInvalidExpiry()
+    {
+        var need = BusinessNeed.Create(Guid.NewGuid(), Guid.NewGuid(),
+            new BusinessNeedDetails("Tieu de", "Mo ta", "BUY"),
+            [Guid.NewGuid()], _now, _now.AddDays(5));
+        need.Activate(0, _now);
+        var at = _now.AddDays(1);
+
+        var ex = Assert.Throws<BusinessNeedRuleViolation>(() => need.ChangeExpiry(1, at, at));
+        Assert.Equal("INVALID_NEED_EXPIRY", ex.Message);
+        Assert.Equal(_now.AddDays(5), need.ExpiresAt);
+    }
+
+    [Fact(DisplayName = "FN-040-03-TC02: Gửi lại lời mời sau khi hết cooldown")]
+    public void FN040_03_TC02_Connection_RequestAgain_AfterCooldown_BecomesPending()
+    {
+        var requester = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var conn = Connection.Request(requester, target, _now);
+        conn.Transition(target, ConnectionStatus.DECLINED, 0, _now);
+
+        conn.RequestAgain(requester, _now.AddDays(8), TimeSpan.FromDays(7));
+
+        Assert.Equal(ConnectionStatus.PENDING, conn.Status);
+        Assert.Equal(requester, conn.RequestedByCompanyId);
+        Assert.Null(conn.ClosedAt);
+        Assert.Equal(2, conn.Version);
+    }
+
+    [Fact(DisplayName = "FN-040-03-TC03: Gửi lại đúng mốc kết thúc cooldown")]
+    public void FN040_03_TC03_Connection_RequestAgain_ExactCooldownEnd_Allowed()
+    {
+        var requester = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var conn = Connection.Request(requester, target, _now);
+        conn.Transition(target, ConnectionStatus.DECLINED, 0, _now);
+
+        conn.RequestAgain(target, _now.AddDays(7), TimeSpan.FromDays(7));
+
+        Assert.Equal(ConnectionStatus.PENDING, conn.Status);
+        Assert.Equal(target, conn.RequestedByCompanyId);
+    }
+
+    [Fact(DisplayName = "FN-040-04-TC06: Bên chặn bỏ chặn đúng version")]
+    public void FN040_04_TC06_Connection_Unblock_ByBlocker_ClosesConnection()
+    {
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+        var conn = Connection.Request(c1, c2, _now);
+        conn.Transition(c2, ConnectionStatus.CONNECTED, 0, _now);
+        conn.Transition(c2, ConnectionStatus.BLOCKED, 1, _now.AddHours(1));
+        Assert.Equal(c2, conn.BlockedByCompanyId);
+
+        conn.Unblock(c2, 2, _now.AddHours(2));
+
+        Assert.Equal(ConnectionStatus.CLOSED, conn.Status);
+        Assert.Null(conn.BlockedByCompanyId);
+        Assert.Equal(_now.AddHours(2), conn.ClosedAt);
+    }
+
+    [Fact(DisplayName = "FN-040-04-TC07: Bỏ chặn kết nối không ở trạng thái BLOCKED")]
+    public void FN040_04_TC07_Connection_Unblock_NotBlocked_ThrowsStateConflict()
+    {
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+        var conn = Connection.Request(c1, c2, _now);
+        conn.Transition(c2, ConnectionStatus.CONNECTED, 0, _now);
+
+        var ex = Assert.Throws<NetworkingRuleViolation>(() => conn.Unblock(c1, 1, _now));
+        Assert.Equal("CONNECTION_STATE_CONFLICT", ex.Message);
+        Assert.Equal(ConnectionStatus.CONNECTED, conn.Status);
+    }
+
+    [Fact(DisplayName = "FN-041-01-TC02: Bên tham gia mở conversation trên kết nối CONNECTED")]
+    public void FN041_01_TC02_Conversation_Open_ParticipantConnected_Active()
+    {
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+        var conn = Connection.Request(c1, c2, _now);
+        conn.Transition(c2, ConnectionStatus.CONNECTED, 0, _now);
+
+        var conversation = Conversation.Open(conn, c1, _now);
+
+        Assert.Equal(ConversationStatus.ACTIVE, conversation.Status);
+        Assert.Equal(conn.ConnectionId, conversation.ConnectionId);
+        Assert.Equal(conn.CompanyAId, conversation.CompanyAId);
+        Assert.Equal(conn.CompanyBId, conversation.CompanyBId);
+    }
+
+    [Fact(DisplayName = "FN-041-01-TC03: Mở conversation khi kết nối còn PENDING")]
+    public void FN041_01_TC03_Conversation_Open_PendingConnection_ThrowsNotConnected()
+    {
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+        var conn = Connection.Request(c1, c2, _now);
+
+        var ex = Assert.Throws<MessagingRuleViolation>(() => Conversation.Open(conn, c1, _now));
+        Assert.Equal("CONNECTION_NOT_CONNECTED", ex.Message);
+    }
+
+    [Fact(DisplayName = "FN-041-03-TC03: Nhận tin rồi đọc lần đầu")]
+    public void FN041_03_TC03_MessageReceipt_DeliverThenRead_RecordsBothTimes()
+    {
+        var receipt = MessageReceipt.Create(Guid.NewGuid(), Guid.NewGuid());
+
+        receipt.Acknowledge(read: false, _now);
+        Assert.Equal(_now, receipt.DeliveredAt);
+        Assert.Null(receipt.ReadAt);
+        Assert.True(MessagingPolicy.IsUnread(Guid.NewGuid(), Guid.NewGuid(), receipt.ReadAt));
+
+        receipt.Acknowledge(read: true, _now.AddMinutes(3));
+        Assert.Equal(_now, receipt.DeliveredAt);
+        Assert.Equal(_now.AddMinutes(3), receipt.ReadAt);
+    }
+
+    [Fact(DisplayName = "FN-042-01-TC05: Lịch hẹn ONLINE/OFFLINE hợp lệ")]
+    public void FN042_01_TC05_MeetingRules_Schedule_ValidOnlineAndOffline_ReturnsType()
+    {
+        var start = _now.AddDays(1);
+        var end = start.AddHours(1);
+
+        Assert.Equal(MeetingType.ONLINE,
+            MeetingRules.Schedule("ONLINE", null, "https://meet.google.com/abc", start, end, _now));
+        Assert.Equal(MeetingType.OFFLINE,
+            MeetingRules.Schedule("OFFLINE", "Tầng 5, 12 Duy Tân, Hà Nội", null, start, end, _now));
+    }
+
+    [Fact(DisplayName = "FN-042-01-TC04: Thời điểm bắt đầu bằng đúng hiện tại")]
+    public void FN042_01_TC04_MeetingRules_Schedule_StartEqualsNow_ThrowsInvalidSchedule()
+    {
+        var ex = Assert.Throws<MeetingRuleViolation>(() =>
+            MeetingRules.Schedule("ONLINE", null, "https://meet.google.com/abc", _now, _now.AddHours(1), _now));
+        Assert.Equal("INVALID_MEETING_SCHEDULE", ex.Message);
+    }
 }
