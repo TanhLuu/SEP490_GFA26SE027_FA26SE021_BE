@@ -1042,15 +1042,43 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<string>("FaviconChecksum")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("favicon_checksum");
+
+                    b.Property<string>("FaviconContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("favicon_content_type");
+
                     b.Property<string>("FaviconObjectKey")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("favicon_object_key");
 
+                    b.Property<int?>("FaviconSize")
+                        .HasColumnType("integer")
+                        .HasColumnName("favicon_size");
+
+                    b.Property<string>("LogoChecksum")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("logo_checksum");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("logo_content_type");
+
                     b.Property<string>("LogoObjectKey")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("logo_object_key");
+
+                    b.Property<int?>("LogoSize")
+                        .HasColumnType("integer")
+                        .HasColumnName("logo_size");
 
                     b.Property<string>("PrimaryColor")
                         .HasMaxLength(20)

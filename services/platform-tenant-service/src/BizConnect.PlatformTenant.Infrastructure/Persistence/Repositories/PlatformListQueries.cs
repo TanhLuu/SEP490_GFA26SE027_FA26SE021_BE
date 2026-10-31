@@ -102,7 +102,9 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
                     from branding in colors.DefaultIfEmpty()
                     select new AssociationColorsResponse(tenant.TenantId,
                         branding == null ? null : branding.PrimaryColor,
-                        branding == null ? null : branding.SecondaryColor, profile.DisplayName, tenant.Subdomain);
+                        branding == null ? null : branding.SecondaryColor, profile.DisplayName, tenant.Subdomain,
+                        branding != null && branding.LogoObjectKey != null && branding.LogoChecksum != null
+                            ? "/platform-tenant/api/tenants/" + tenant.TenantId + "/branding/logo/view?v=" + branding.LogoChecksum : null);
         return await query.SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException("Active association was not found.");
     }

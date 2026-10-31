@@ -92,12 +92,7 @@ public sealed class TenantOnboardingService(
             profile.Tenant?.Subdomain);
 
     private static TenantBrandingResponse MapBranding(TenantBranding branding) =>
-        new(
-            branding.LogoObjectKey,
-            branding.FaviconObjectKey,
-            branding.PrimaryColor,
-            branding.SecondaryColor,
-            branding.UpdatedAt);
+        TenantBrandingResponse.From(branding);
 
     private TenantSubscriptionResponse? MapCurrentSubscription(Tenant tenant)
     {

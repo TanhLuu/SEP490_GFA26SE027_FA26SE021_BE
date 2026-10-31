@@ -16,6 +16,12 @@ public interface ITenantWorkspaceRepository
 
     Task<TenantBranding?> GetBrandingAsync(Guid tenantId, CancellationToken cancellationToken);
 
+    Task<TenantBranding?> GetPublicBrandingAsync(string subdomain, CancellationToken cancellationToken);
+
+    Task<(TenantBranding Branding, string? PreviousKey)> SetBrandingImageAsync(
+        Guid tenantId, bool favicon, string? key, string? contentType, string? checksum, int? size,
+        Guid actorId, DateTimeOffset now, DateTimeOffset? expectedUpdatedAt, CancellationToken cancellationToken);
+
     Task<TenantBranding> UpsertBrandingAsync(
         Guid tenantId,
         string? logoObjectKey,

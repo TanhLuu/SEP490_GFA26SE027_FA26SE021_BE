@@ -16,6 +16,16 @@ public sealed class PublicTenantSitesController(IMediator mediator) : Controller
     [HttpGet("{subdomain}")]
     public Task<TenantSiteView> Get(string subdomain, CancellationToken ct) =>
         mediator.Send(new GetTenantSiteQuery(subdomain), ct);
+
+    [HttpGet("{subdomain}/logo")]
+    [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+    public async Task<IActionResult> Logo(string subdomain, CancellationToken ct) =>
+        BrandingImageFiles.View(this, await mediator.Send(new BizConnect.PlatformTenant.Application.Features.TenantWorkspace.Queries.GetBrandingImage.GetPublicBrandingImageQuery(subdomain, false), ct), true);
+
+    [HttpGet("{subdomain}/favicon")]
+    [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+    public async Task<IActionResult> Favicon(string subdomain, CancellationToken ct) =>
+        BrandingImageFiles.View(this, await mediator.Send(new BizConnect.PlatformTenant.Application.Features.TenantWorkspace.Queries.GetBrandingImage.GetPublicBrandingImageQuery(subdomain, true), ct), true);
 }
 
 /// <summary>Super Admin assigns or clears an association's portal subdomain.</summary>

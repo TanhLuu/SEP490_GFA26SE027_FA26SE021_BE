@@ -12,3 +12,13 @@ public sealed class PublicLandingController(IMediator mediator) : ControllerBase
     public Task<PublicLandingContent> Get(Guid tenantId, CancellationToken ct, [FromQuery] int events = 0, [FromQuery] int articles = 0) =>
         mediator.Send(new GetPublicLandingContentQuery(tenantId, events, articles), ct);
 }
+
+[ApiController, AllowAnonymous, Route("api/public/tenants/{tenantId:guid}/articles")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class PublicArticlesController(IMediator mediator) : ControllerBase
+{
+    [HttpGet]
+    public Task<BizConnect.CommunityEvent.Application.Common.PageResult<PublicArticle>> Get(Guid tenantId,
+        CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 9) =>
+        mediator.Send(new GetPublicArticlesQuery(tenantId, page, pageSize), ct);
+}

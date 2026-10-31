@@ -23,7 +23,7 @@ public sealed class PrivateFileStorage(IConfiguration config, IHostEnvironment e
 
     private string Resolve(string kind, Guid owner, string key)
     {
-        if (kind is not ("tenant-change" or "tenant-legal" or "support" or "article") || owner == Guid.Empty)
+        if (kind is not ("tenant-change" or "tenant-legal" or "support" or "article" or "tenant-logo" or "tenant-favicon") || owner == Guid.Empty)
             throw new PrivateFileException("PRIVATE_FILE_SCOPE_INVALID", 400);
         var prefix = $"{kind}-{owner:N}-";
         if (!key.StartsWith(prefix, StringComparison.Ordinal) || key.Length != prefix.Length + 36 ||

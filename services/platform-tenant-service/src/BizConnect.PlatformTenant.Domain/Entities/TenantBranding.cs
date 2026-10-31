@@ -14,6 +14,13 @@ public sealed class TenantBranding
 
     public string? FaviconObjectKey { get; private set; }
 
+    public string? LogoContentType { get; private set; }
+    public string? LogoChecksum { get; private set; }
+    public int? LogoSize { get; private set; }
+    public string? FaviconContentType { get; private set; }
+    public string? FaviconChecksum { get; private set; }
+    public int? FaviconSize { get; private set; }
+
     public string? PrimaryColor { get; private set; }
 
     public string? SecondaryColor { get; private set; }
@@ -54,5 +61,24 @@ public sealed class TenantBranding
         PrimaryColor = Guard.Optional(primaryColor, 20, nameof(PrimaryColor));
         SecondaryColor = Guard.Optional(secondaryColor, 20, nameof(SecondaryColor));
         UpdatedAt = ProfileValidation.NextTimestamp(UpdatedAt, updatedAt);
+    }
+
+    public void SetImage(bool favicon, string? key, string? contentType, string? checksum, int? size, DateTimeOffset now)
+    {
+        if (favicon)
+        {
+            FaviconObjectKey = Guard.Optional(key, 500, nameof(FaviconObjectKey));
+            FaviconContentType = contentType;
+            FaviconChecksum = checksum;
+            FaviconSize = size;
+        }
+        else
+        {
+            LogoObjectKey = Guard.Optional(key, 500, nameof(LogoObjectKey));
+            LogoContentType = contentType;
+            LogoChecksum = checksum;
+            LogoSize = size;
+        }
+        UpdatedAt = ProfileValidation.NextTimestamp(UpdatedAt, now);
     }
 }

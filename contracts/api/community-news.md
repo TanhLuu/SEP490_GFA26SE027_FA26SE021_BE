@@ -30,6 +30,7 @@ Request nội dung thêm `bodyFormat:TEXT|MARKDOWN` (mặc định TEXT), `cover
 - File chưa lưu vào bài: `GET /api/tenants/{tenantId}/articles/uploads/{fileId}` chỉ người upload có quyền quản lý.
 - Business: `GET /api/tenants/{tenantId}/content/feed/{articleId}/files/{fileId}`; luôn kiểm tra quyền đọc bài trước khi trả bytes.
 - Khách: `GET /api/public/tenants/{tenantId}/articles/{articleId}`, và `/files/{fileId}`; chỉ PUBLIC/PUBLISHED. Không ghi lượt đọc ẩn danh.
+- Danh sách khách: `GET /api/public/tenants/{tenantId}/articles?page=1&pageSize=9` trả `{items:[{articleId,title,summary,publishedAt,coverObjectKey}],totalCount,page,pageSize}`. Chỉ bài PUBLIC/PUBLISHED có ngày đăng trong đúng tenant; mới nhất trước và ArticleId phân định khi trùng ngày. Page từ 1 đến 1.000.000, pageSize từ 1 đến 30; sai giới hạn trả 400. Không trả nội dung đầy đủ hoặc thông tin người đọc trong danh sách.
 - Landing công khai: `GET /api/public/tenants/{tenantId}/landing?events=0&articles=6` trả mỗi bài `{articleId,title,summary,publishedAt,coverObjectKey}`. `coverObjectKey` nullable; tải ảnh bìa qua API public `/articles/{articleId}/files/{fileId}` ở trên, không dùng URL upload quản trị. Bài không có ảnh bìa vẫn đọc được nội dung đầy đủ.
 - Download trả binary + tên file, nosniff, no-store. Client dùng Gateway core API, không đưa bearer vào URL.
 

@@ -62,8 +62,8 @@ public sealed class TenantWorkspaceService(
         ValidateColor(request.SecondaryColor, nameof(request.SecondaryColor));
         var branding = await repository.UpsertBrandingAsync(
             tenantId,
-            request.LogoObjectKey,
-            request.FaviconObjectKey,
+            null, // Legacy object-key inputs are ignored; only upload/delete commands manage images.
+            null,
             request.PrimaryColor,
             request.SecondaryColor,
             Actor,
@@ -96,11 +96,6 @@ public sealed class TenantWorkspaceService(
     }
 
     private static TenantBrandingResponse MapBranding(TenantBranding branding) =>
-        new(
-            branding.LogoObjectKey,
-            branding.FaviconObjectKey,
-            branding.PrimaryColor,
-            branding.SecondaryColor,
-            branding.UpdatedAt);
+        TenantBrandingResponse.From(branding);
 
 }

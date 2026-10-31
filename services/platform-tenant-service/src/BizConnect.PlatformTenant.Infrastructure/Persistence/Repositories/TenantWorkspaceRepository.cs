@@ -64,6 +64,9 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
         var branding = tenant.Branding;
         var before = (branding?.LogoObjectKey, branding?.FaviconObjectKey, branding?.PrimaryColor, branding?.SecondaryColor);
+        // Legacy clients may still send keys (including null); only the image commands change them.
+        logoObjectKey = before.Item1;
+        faviconObjectKey = before.Item2;
         if (expectedUpdatedAt is null || (branding is null ? expectedUpdatedAt != DateTimeOffset.MinValue : branding.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime()))
             throw new ConflictException("Tenant branding changed; reload before saving.");
         if (branding is null)
@@ -95,6 +98,33 @@ public sealed class TenantWorkspaceRepository(PlatformTenantDbContext dbContext,
         await SaveAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return branding;
+    }
+
+    public Task<TenantBranding?> GetPublicBrandingAsync(string subdomain, CancellationToken cancellationToken) =>
+        dbContext.TenantBranding.AsNoTracking().Include(x => x.Tenant)
+            .SingleOrDefaultAsync(x => x.Tenant.Subdomain == subdomain && x.Tenant.Status == TenantStatus.ACTIVE, cancellationToken);
+
+    public async Task<(TenantBranding Branding, string? PreviousKey)> SetBrandingImageAsync(
+        Guid tenantId, bool favicon, string? key, string? contentType, string? checksum, int? size,
+        Guid actorId, DateTimeOffset now, DateTimeOffset? expectedUpdatedAt, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginWriteAsync(tenantId, cancellationToken);
+        var tenant = await GetTenantAsync(tenantId, tracking: true, requireActive: true, cancellationToken);
+        var branding = tenant.Branding;
+        if (expectedUpdatedAt is null || (branding is null ? expectedUpdatedAt != DateTimeOffset.MinValue
+            : branding.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime()))
+            throw new ConflictException("Nhận diện hiệp hội đã thay đổi. Vui lòng tải lại trước khi lưu.", "BRANDING_VERSION_CONFLICT");
+        if (branding is null)
+        {
+            branding = TenantBranding.Create(tenantId, null, null, null, null, now);
+            dbContext.TenantBranding.Add(branding);
+        }
+        var previous = favicon ? branding.FaviconObjectKey : branding.LogoObjectKey;
+        branding.SetImage(favicon, key, contentType, checksum, size, now);
+        Record(tenantId, favicon ? "FAVICON" : "LOGO", previous, key, actorId, now);
+        await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (branding, previous);
     }
 
     private void Record(Guid tenantId, string field, string? oldValue, string? newValue, Guid actorId, DateTimeOffset at)

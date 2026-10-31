@@ -19,7 +19,11 @@ public sealed class TenantSiteStore(PlatformTenantDbContext db) : ITenantSiteSto
                 x.Profile != null ? x.Profile.ShortName : null, x.Branding != null ? x.Branding.PrimaryColor : null,
                 x.Branding != null ? x.Branding.SecondaryColor : null, x.Profile != null ? x.Profile.Description : null,
                 x.Profile != null ? x.Profile.ContactEmail : null,
-                x.Profile != null ? x.Profile.ContactPhone : null, x.Profile != null ? x.Profile.AddressText : null, null))
+                x.Profile != null ? x.Profile.ContactPhone : null, x.Profile != null ? x.Profile.AddressText : null, null,
+                x.Branding != null && x.Branding.LogoObjectKey != null && x.Branding.LogoChecksum != null
+                    ? "/platform-tenant/api/public/tenant-sites/" + x.Subdomain + "/logo?v=" + x.Branding.LogoChecksum : null,
+                x.Branding != null && x.Branding.FaviconObjectKey != null && x.Branding.FaviconChecksum != null
+                    ? "/platform-tenant/api/public/tenant-sites/" + x.Subdomain + "/favicon?v=" + x.Branding.FaviconChecksum : null))
             .SingleOrDefaultAsync(ct);
         return site is null ? null : site with { Landing = await GetLandingAsync(site.TenantId, ct) };
     }

@@ -23,6 +23,12 @@ public sealed class TenantBrandingConfiguration : IEntityTypeConfiguration<Tenan
         builder.Property(branding => branding.PrimaryColor)
             .HasColumnName("primary_color")
             .HasMaxLength(20);
+        builder.Property(x => x.LogoContentType).HasColumnName("logo_content_type").HasMaxLength(50);
+        builder.Property(x => x.LogoChecksum).HasColumnName("logo_checksum").HasMaxLength(64);
+        builder.Property(x => x.LogoSize).HasColumnName("logo_size");
+        builder.Property(x => x.FaviconContentType).HasColumnName("favicon_content_type").HasMaxLength(50);
+        builder.Property(x => x.FaviconChecksum).HasColumnName("favicon_checksum").HasMaxLength(64);
+        builder.Property(x => x.FaviconSize).HasColumnName("favicon_size");
         builder.Property(branding => branding.SecondaryColor)
             .HasColumnName("secondary_color")
             .HasMaxLength(20);

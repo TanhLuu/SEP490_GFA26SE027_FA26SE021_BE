@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.TryAddScoped<ITenantStorageProvisioner, SharedTenantStorage>();
         services.AddScoped<ITenantAccessAuthorizer, TenantAccessAuthorizer>();
         services.AddScoped<ITenantWorkspaceService, TenantWorkspaceService>();
+        services.AddScoped<TenantBrandingImageService>();
         services.AddScoped<TenantOperationsService>();
         services.AddScoped<ITenantOperationsService>(provider => provider.GetRequiredService<TenantOperationsService>());
         services.AddScoped<SupportService>();

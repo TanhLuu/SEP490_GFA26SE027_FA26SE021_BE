@@ -6,6 +6,7 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateTenantProfileRequest(string? Description, DateTimeOffset? ExpectedUpdatedAt = null);
 
+/// <summary>Legacy object-key members are accepted but ignored, including null. Image commands own those fields.</summary>
 public sealed record UpdateTenantBrandingRequest(
     string? LogoObjectKey,
     string? FaviconObjectKey,
