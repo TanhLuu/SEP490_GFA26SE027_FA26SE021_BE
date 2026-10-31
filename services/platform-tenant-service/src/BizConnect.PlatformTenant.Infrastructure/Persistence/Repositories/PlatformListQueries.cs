@@ -75,7 +75,10 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         var query = from t in db.Tenants.AsNoTracking()
                     join p in db.TenantProfiles.AsNoTracking() on t.TenantId equals p.TenantId
                     where t.Status == TenantStatus.ACTIVE
-                    select new { t.TenantId, p.DisplayName, p.ShortName };
+                    select new { t.TenantId, p.DisplayName, p.ShortName,
+                        LegalVerifiedAt = db.AssociationVerifications.Where(v => v.TenantId == t.TenantId
+                            && v.Status == BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus.APPROVED)
+                            .Max(v => v.DecidedAt) };
         if (!string.IsNullOrEmpty(term))
         {
             var lowered = term.ToLowerInvariant();
@@ -84,7 +87,7 @@ public sealed class PlatformListQueries(PlatformTenantDbContext db) : IPlatformL
         }
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(x => x.DisplayName).ThenBy(x => x.TenantId).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(x => new AssociationDirectoryItemResponse(x.TenantId, x.DisplayName, x.ShortName)).ToArrayAsync(ct);
+            .Select(x => new AssociationDirectoryItemResponse(x.TenantId, x.DisplayName, x.ShortName, x.LegalVerifiedAt)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 

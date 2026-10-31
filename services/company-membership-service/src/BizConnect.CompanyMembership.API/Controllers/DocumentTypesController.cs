@@ -9,7 +9,11 @@ public sealed class DocumentTypesController(DocumentTypeCatalogService catalog) 
 {
     [HttpGet("api/admin/registration-document-types")]
     public Task<MembershipPage<RegistrationDocumentType>> List(CancellationToken ct, [FromQuery] string? search = null,
-        [FromQuery] ActiveStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => catalog.ListAsync(search, status, page, pageSize, ct);
+        [FromQuery] ActiveStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? audience = null) =>
+        catalog.ListAsync(search, status, page, pageSize, ct, audience);
+    /// <summary>Types an association attaches to its legal dossier; Platform &amp; Tenant reads it with the caller's token.</summary>
+    [HttpGet("api/association-document-types")]
+    public Task<IReadOnlyList<AssociationDocumentType>> AssociationTypes(CancellationToken ct) => catalog.AssociationTypesAsync(ct);
     [HttpPost("api/admin/registration-document-types")]
     public async Task<IActionResult> Create(DocumentTypeInput input, CancellationToken ct) => StatusCode(201, await catalog.SaveAsync(null, input, ct));
     [HttpPut("api/admin/registration-document-types/{id:guid}")]

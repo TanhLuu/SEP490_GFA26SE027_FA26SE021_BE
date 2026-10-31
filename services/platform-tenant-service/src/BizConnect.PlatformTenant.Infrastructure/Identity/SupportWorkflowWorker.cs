@@ -31,7 +31,7 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             notice = await db.OutboxMessages.FromSqlInterpolated($"""
-                SELECT * FROM outbox_messages WHERE event_type IN ({SupportConversationRepository.NoticeEvent}, {"platform.tenant.status_changed.v1"}, {SubscriptionRenewalNotice.EventType})
+                SELECT * FROM outbox_messages WHERE event_type IN ({SupportConversationRepository.NoticeEvent}, {"platform.tenant.status_changed.v1"}, {SubscriptionRenewalNotice.EventType}, {AssociationVerificationService.NoticeEvent})
                 AND (status='PENDING' OR (status='FAILED' AND next_attempt_at <= {now}))
                 AND (lease_until IS NULL OR lease_until <= {now}) ORDER BY occurred_at,event_id
                 LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -66,6 +66,43 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
                         Body = $"Kỳ gói kết thúc vào {fact.EndsAt:dd/MM/yyyy HH:mm} UTC. Hãy gia hạn để tiếp tục sử dụng.",
                         ObjectType = "PLATFORM_SUBSCRIPTION", ObjectId = fact.SubscriptionId, RecipientAccountIds = ids };
                 }
+            }
+            else if (notice.EventType == AssociationVerificationService.NoticeEvent)
+            {
+                var fact = JsonSerializer.Deserialize<LegalFact>(notice.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    ?? throw new InvalidOperationException();
+                if (fact.TenantId == Guid.Empty || fact.VerificationId == Guid.Empty || fact.Side is not ("AA" or "SA"))
+                    throw new InvalidOperationException();
+                var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.TenantId == fact.TenantId, ct);
+                var operating = tenant.Status is TenantStatus.ACTIVE or TenantStatus.SUSPENDED;
+                Guid[] ids;
+                if (fact.Side == "AA" && !operating)
+                {
+                    // An association being set up has no association grants yet: tell its assigned administrator.
+                    ids = await db.AssociationRegistrations.AsNoTracking().Where(r => r.ApprovedTenantId == fact.TenantId)
+                        .Select(r => r.SubmittedByAccountId).Distinct().ToArrayAsync(ct);
+                }
+                else
+                {
+                    var recipients = await machine.SendAsync("Iam", HttpMethod.Get,
+                        $"api/internal/platform-tenant/support-recipients?tenantId={fact.TenantId:D}&side={fact.Side}",
+                        fact.TenantId, "iam.tenant-access.manage", null, ct);
+                    ids = recipients.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
+                }
+                if (ids.Length is < 1 or > 1000) throw new InvalidOperationException();
+                var (title, body) = (fact.Side, fact.Status) switch
+                {
+                    ("SA", _) => ("Có hồ sơ pháp lý hiệp hội cần duyệt", $"{tenant.LegalName} đã gửi hồ sơ pháp lý. Mở hàng đợi hồ sơ để xem và duyệt."),
+                    (_, "APPROVED") => ("Hồ sơ pháp lý đã được duyệt", "Hiệp hội đã được xác minh pháp lý. Bạn có thể tiếp tục chọn gói và thanh toán."),
+                    (_, "REJECTED") => ("Hồ sơ pháp lý bị từ chối", "Mở Hồ sơ pháp lý để xem lý do và nộp lại hồ sơ."),
+                    (_, "NEED_MORE_INFO") => ("Hồ sơ pháp lý cần bổ sung", "Quản trị nền tảng yêu cầu bổ sung giấy tờ. Mở Hồ sơ pháp lý để xem nội dung cần bổ sung."),
+                    (_, "CANCELLED") => ("Yêu cầu xác minh lại đã hủy", "Quản trị nền tảng đã hủy yêu cầu xác minh lại hồ sơ pháp lý."),
+                    _ => ("Yêu cầu xác minh lại hồ sơ pháp lý", "Quản trị nền tảng yêu cầu hiệp hội nộp lại giấy tờ. Mở Hồ sơ pháp lý để xem giấy tờ và hạn nộp.")
+                };
+                payload = new { EventId = notice.EventId, TopicCode = "TENANT_STATUS_CHANGED",
+                    TenantId = fact.Side == "AA" && operating ? fact.TenantId : (Guid?)null, Title = title, Body = body,
+                    ObjectType = "ASSOCIATION_VERIFICATION", ObjectId = fact.Side == "SA" ? fact.TenantId : fact.VerificationId,
+                    RecipientAccountIds = ids };
             }
             else if (notice.EventType == "platform.tenant.status_changed.v1")
             {
@@ -129,6 +166,7 @@ public sealed class SupportNoticeDispatcher(PlatformTenantDbContext db, Platform
     }
     private sealed record RenewalFact(Guid TenantId, Guid SubscriptionId, DateTimeOffset EndsAt, int Days);
     private sealed record TenantFact(Guid TenantId, string Status, string Reason);
+    private sealed record LegalFact(Guid TenantId, Guid VerificationId, string Status, string Kind, string Side);
     private sealed record Fact(Guid? TenantId,Guid RequestId,Guid MessageId,string Side,Guid? CompanyId = null,Guid? RequesterAccountId = null, Guid? RecipientTenantId = null);
 }
 

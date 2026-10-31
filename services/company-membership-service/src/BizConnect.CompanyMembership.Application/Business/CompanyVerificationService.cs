@@ -209,7 +209,7 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
     public async Task<IReadOnlyList<DocumentTypeRequirement>> ChangeDocumentTypesAsync(Guid companyId, CancellationToken ct)
     {
         await actor.OwnerAsync(companyId, ct);
-        return (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE, ct))
+        return (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.ForBusiness, ct))
             .OrderBy(x => x.Name).Select(x => new DocumentTypeRequirement(x.Code, x.Name)).ToArray();
     }
 
@@ -456,7 +456,7 @@ public sealed class CompanyVerificationService(ICompanyStore store, IBusinessAct
         var catalog = await store.ListAsync<RegistrationDocumentType>(x => codes.Contains(x.Code) || x.Status == ActiveStatus.ACTIVE, ct);
         var names = catalog.ToDictionary(x => x.Code, x => x.Name);
         // A reverification accepts the requested types; a change request accepts any active type.
-        var uploadable = catalog.Where(x => x.Status == ActiveStatus.ACTIVE && (item.Kind == VerificationCaseKind.CHANGE_REQUEST
+        var uploadable = catalog.Where(x => x.Status == ActiveStatus.ACTIVE && x.ForBusiness && (item.Kind == VerificationCaseKind.CHANGE_REQUEST
                 || item.RequestedDocumentTypes.Contains(x.Code))
                 && !documents.Any(d => d.DocumentType == x.Code && (item.SubmittedAt == null || d.UploadedAt > item.SubmittedAt)))
             .OrderBy(x => x.Name).Select(x => new DocumentTypeRequirement(x.Code, x.Name)).ToArray();

@@ -39,13 +39,14 @@ public sealed class TenantChangeRequestsController(TenantChangeRequestService se
         service.CancelAsync(tenantId, requestId, input, ct);
 
     [HttpPost("change-requests/{requestId:guid}/attachments"), RequestSizeLimit(5_400_000)]
-    public async Task<TenantChangeAttachmentInfo> Upload(Guid tenantId, Guid requestId, [FromForm] long version, IFormFile file, CancellationToken ct)
+    public async Task<TenantChangeAttachmentInfo> Upload(Guid tenantId, Guid requestId, [FromForm] long version, IFormFile file, CancellationToken ct,
+        [FromForm] string? documentType = null)
     {
         if (file.Length > TenantChangeRequestService.MaximumAttachmentBytes)
             throw new ApplicationValidationException("Attachment must be at most 5 MB.", "ATTACHMENT_INVALID");
         using var stream = new MemoryStream();
         await file.CopyToAsync(stream, ct);
-        return await service.UploadAsync(tenantId, requestId, version, file.FileName, file.ContentType, stream.ToArray(), ct);
+        return await service.UploadAsync(tenantId, requestId, version, file.FileName, file.ContentType, stream.ToArray(), ct, documentType);
     }
 
     [HttpDelete("change-requests/{requestId:guid}/attachments/{attachmentId:guid}")]
@@ -63,6 +64,10 @@ public sealed class TenantChangeRequestsController(TenantChangeRequestService se
     [HttpGet("profile-changes")]
     public Task<IReadOnlyList<TenantProfileChangeView>> ProfileChanges(Guid tenantId, CancellationToken ct) =>
         service.ProfileChangesAsync(tenantId, false, ct);
+
+    [HttpGet("change-requests/document-types")]
+    public Task<IReadOnlyList<AssociationDocumentType>> DocumentTypes(Guid tenantId, CancellationToken ct) =>
+        service.DocumentTypesAsync(tenantId, ct);
 }
 
 /// <summary>The platform's review of association change requests (Super Admin).</summary>

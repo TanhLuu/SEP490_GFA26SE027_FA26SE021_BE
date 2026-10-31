@@ -15,6 +15,11 @@ public sealed class PaymentActivityController(PlatformTenantDbContext db) : Cont
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == id, ct);
-        return tenant is null ? NotFound() : Ok(new { ResourceId = id, Status = tenant.Status.ToString(), tenant.Version });
+        if (tenant is null) return NotFound();
+        // A pending association pays its first plan only after the legal dossier is approved; any other value is "on hold".
+        var status = tenant.Status == BizConnect.PlatformTenant.Domain.Enums.TenantStatus.PENDING
+            && !await BizConnect.PlatformTenant.Infrastructure.Identity.AssociationLegalRules.ApprovedAsync(db, id, ct)
+            ? "VERIFICATION_REQUIRED" : tenant.Status.ToString();
+        return Ok(new { ResourceId = id, Status = status, tenant.Version });
     }
 }

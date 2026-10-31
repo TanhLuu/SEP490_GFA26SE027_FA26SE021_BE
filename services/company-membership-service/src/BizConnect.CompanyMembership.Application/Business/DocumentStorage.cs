@@ -30,7 +30,7 @@ public static class DocumentEvidence
     }
     public static async Task<RegistrationDocumentChecklist> ChecklistAsync(ICompanyStore store, Guid id, CancellationToken ct)
     {
-        var types = (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE, ct))
+        var types = (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.ForBusiness, ct))
             .OrderByDescending(x => x.IsRequired).ThenBy(x => x.Name).ThenBy(x => x.Code).ToArray();
         var docs = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
         var codes = docs.Select(x => x.DocumentType).ToHashSet();

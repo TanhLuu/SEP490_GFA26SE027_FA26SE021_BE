@@ -26,9 +26,9 @@ public sealed class TenantChangeRequestRepository(PlatformTenantDbContext db, IT
 
     public async Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct) =>
         (await db.TenantChangeAttachments.AsNoTracking().Where(x => x.RequestId == request.RequestId).OrderBy(x => x.CreatedAt)
-            .Select(x => new { x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt }).ToArrayAsync(ct))
+            .Select(x => new { x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt, x.DocumentTypeCode, x.DocumentTypeName }).ToArrayAsync(ct))
         .Select(x => new TenantChangeAttachmentInfo(x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt,
-            request.SubmittedAt is { } submitted && x.CreatedAt <= submitted)).ToArray();
+            request.SubmittedAt is { } submitted && x.CreatedAt <= submitted, x.DocumentTypeCode, x.DocumentTypeName)).ToArray();
 
     public Task<TenantChangeAttachment?> AttachmentAsync(Guid requestId, Guid attachmentId, CancellationToken ct) =>
         db.TenantChangeAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.RequestId == requestId && x.AttachmentId == attachmentId, ct);

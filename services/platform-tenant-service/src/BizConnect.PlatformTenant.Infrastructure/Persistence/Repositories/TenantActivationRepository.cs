@@ -230,6 +230,11 @@ public sealed class TenantActivationRepository(PlatformTenantDbContext dbContext
                 throw new ConflictException("TenantProfile is required before activation.");
             }
 
+            if (!await BizConnect.PlatformTenant.Infrastructure.Identity.AssociationLegalRules.ApprovedAsync(dbContext, tenantId, cancellationToken))
+            {
+                throw new ConflictException("The association's legal dossier must be approved before activation.", "LEGAL_VERIFICATION_REQUIRED");
+            }
+
             if (subscription.Status != TenantSubscriptionStatus.PENDING_PAYMENT
                 || !subscription.BillingInvoiceId.HasValue)
             {

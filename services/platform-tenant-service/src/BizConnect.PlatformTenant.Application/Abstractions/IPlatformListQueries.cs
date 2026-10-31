@@ -11,7 +11,8 @@ public sealed record SupportRequestListItemResponse(Guid SupportRequestId, Guid?
 }
 
 /// <summary>Directory entry for an association open to membership discovery: identity and public display name only.</summary>
-public sealed record AssociationDirectoryItemResponse(Guid TenantId, string DisplayName, string? ShortName);
+/// <summary>LegalVerifiedAt: when the platform approved the association's legal dossier (null: not verified).</summary>
+public sealed record AssociationDirectoryItemResponse(Guid TenantId, string DisplayName, string? ShortName, DateTimeOffset? LegalVerifiedAt = null);
 
 public sealed record AssociationColorsResponse(Guid TenantId, string? PrimaryColor, string? SecondaryColor, string? DisplayName = null, string? Subdomain = null);
 

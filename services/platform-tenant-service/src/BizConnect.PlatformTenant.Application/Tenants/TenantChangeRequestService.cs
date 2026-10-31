@@ -15,7 +15,7 @@ namespace BizConnect.PlatformTenant.Application.Tenants;
 /// committed together, and every applied value is recorded in the append-only profile history.
 /// </summary>
 public sealed class TenantChangeRequestService(ITenantChangeRequestRepository repository, ITenantAccessAuthorizer access,
-    ICurrentAccount account, TimeProvider clock, IPrivateFileStorage storage)
+    ICurrentAccount account, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog)
 {
     public const int MaximumAttachments = 5, MaximumAttachmentBytes = 5 * 1024 * 1024;
     private Guid Actor => account.AccountId ?? throw new ForbiddenException("An authenticated account is required.");
@@ -62,11 +62,17 @@ public sealed class TenantChangeRequestService(ITenantChangeRequestRepository re
     }
 
     public async Task<TenantChangeAttachmentInfo> UploadAsync(Guid tenantId, Guid requestId, long version, string name, string mediaType,
-        byte[] content, CancellationToken ct)
+        byte[] content, CancellationToken ct, string? documentType = null)
     {
         Association(tenantId, write: true);
         ValidateFile(name, mediaType, content);
+        // Evidence names the document type it proves, from the types the Super Admin shows to associations.
+        if (string.IsNullOrWhiteSpace(documentType))
+            throw new ApplicationValidationException("Choose the document type of this file.", "DOCUMENT_TYPE_REQUIRED");
+        var type = (await catalog.ListAsync(ct)).SingleOrDefault(x => x.Code == documentType)
+            ?? throw new ConflictException("This document type is not accepted for associations.", "DOCUMENT_TYPE_NOT_ACTIVE");
         var attachment = new TenantChangeAttachment { AttachmentId = Guid.NewGuid(), RequestId = requestId, UploadedByAccountId = Actor,
+            DocumentTypeCode = type.Code, DocumentTypeName = type.Name,
             FileName = Path.GetFileName(name.Replace('\\', '/')), ContentType = mediaType, CreatedAt = clock.GetUtcNow() };
         await WriteAsync(tenantId, true, async unit =>
         {
@@ -79,7 +85,8 @@ public sealed class TenantChangeRequestService(ITenantChangeRequestRepository re
             Touch(request);
             return request;
         }, ct);
-        return new(attachment.AttachmentId, attachment.FileName, attachment.ContentType, content.Length, attachment.CreatedAt, false);
+        return new(attachment.AttachmentId, attachment.FileName, attachment.ContentType, content.Length, attachment.CreatedAt, false,
+            attachment.DocumentTypeCode, attachment.DocumentTypeName);
     }
 
     public async Task DeleteAttachmentAsync(Guid tenantId, Guid requestId, Guid attachmentId, long version, CancellationToken ct)
@@ -155,6 +162,12 @@ public sealed class TenantChangeRequestService(ITenantChangeRequestRepository re
         else Platform();
         var attachment = await repository.AttachmentAsync(requestId, attachmentId, ct) ?? throw new NotFoundException("Attachment was not found.");
         return new(attachment.FileName, attachment.ContentType, await storage.ReadAsync("tenant-change", requestId, attachment.ObjectKey, attachment.ChecksumSha256, attachment.Size, ct));
+    }
+
+    public async Task<IReadOnlyList<AssociationDocumentType>> DocumentTypesAsync(Guid tenantId, CancellationToken ct)
+    {
+        Association(tenantId, write: false);
+        return await catalog.ListAsync(ct);
     }
 
     public async Task<IReadOnlyList<TenantProfileChangeView>> ProfileChangesAsync(Guid tenantId, bool admin, CancellationToken ct)

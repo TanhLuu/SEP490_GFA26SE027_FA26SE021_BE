@@ -1733,6 +1733,18 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<bool>("ForAssociation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("for_association");
+
+                    b.Property<bool>("ForBusiness")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("for_business");
+
                     b.Property<bool>("IsRequired")
                         .HasColumnType("boolean")
                         .HasColumnName("is_required");
@@ -1742,6 +1754,12 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
+
+                    b.Property<bool>("RequiredForAssociation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("required_for_association");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1758,9 +1776,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("RegistrationDocumentType", "public", t =>
                         {
+                            t.HasCheckConstraint("CK_RegistrationDocumentType_audience", "\"status\" <> 'ACTIVE' OR \"for_business\" OR \"for_association\"");
+
                             t.HasCheckConstraint("CK_RegistrationDocumentType_name", "length(trim(\"name\")) > 0");
 
-                            t.HasCheckConstraint("CK_RegistrationDocumentType_required", "NOT \"is_required\" OR \"status\" = 'ACTIVE'");
+                            t.HasCheckConstraint("CK_RegistrationDocumentType_required", "(NOT \"is_required\" OR (\"status\" = 'ACTIVE' AND \"for_business\")) AND (NOT \"required_for_association\" OR (\"status\" = 'ACTIVE' AND \"for_association\"))");
 
                             t.HasCheckConstraint("CK_RegistrationDocumentType_status", "\"status\" IN ('ACTIVE','INACTIVE')");
                         });
@@ -1771,8 +1791,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                             DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0001"),
                             Code = "BUSINESS_REGISTRATION_CERTIFICATE",
                             Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.",
+                            ForAssociation = false,
+                            ForBusiness = true,
                             IsRequired = true,
                             Name = "Giấy chứng nhận đăng ký doanh nghiệp",
+                            RequiredForAssociation = false,
                             Status = "ACTIVE",
                             Version = 0L
                         },
@@ -1780,8 +1803,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         {
                             DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0002"),
                             Code = "EVIDENCE",
+                            ForAssociation = false,
+                            ForBusiness = true,
                             IsRequired = false,
                             Name = "Tài liệu bổ sung",
+                            RequiredForAssociation = false,
                             Status = "ACTIVE",
                             Version = 0L
                         });

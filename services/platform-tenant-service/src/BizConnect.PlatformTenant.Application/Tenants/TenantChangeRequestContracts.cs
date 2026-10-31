@@ -36,7 +36,7 @@ public sealed record TenantCurrentValues(string LegalName, string DisplayName, s
     string? ContactPhone, string? AddressText, string Status);
 
 public sealed record TenantChangeAttachmentInfo(Guid AttachmentId, string FileName, string ContentType, int Size,
-    DateTimeOffset CreatedAt, bool Submitted);
+    DateTimeOffset CreatedAt, bool Submitted, string? DocumentTypeCode = null, string? DocumentTypeName = null);
 
 public sealed record TenantChangeRequestView(TenantChangeRequest Request, TenantCurrentValues Current,
     IReadOnlyList<TenantChangeAttachmentInfo> Attachments, string? TenantName = null);

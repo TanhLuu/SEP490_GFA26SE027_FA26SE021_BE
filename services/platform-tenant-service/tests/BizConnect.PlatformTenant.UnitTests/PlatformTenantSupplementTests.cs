@@ -75,7 +75,7 @@ public class PlatformTenantSupplementTests
         var profile = TenantProfile.CreateInitial(tenantId, "HHDN Hà Nội", "HHDN", "lienhe@hhdn.vn", "0241234567", "Hà Nội", T0.AddDays(-30));
         var repo = new Repository(tenant, profile);
         var account = new Account { IsSuperAdmin = superAdmin, TenantId = superAdmin ? null : tenantId };
-        return (new TenantChangeRequestService(repo, new AllowAll(), account, new FixedClock(), null!), repo, account, tenantId);
+        return (new TenantChangeRequestService(repo, new AllowAll(), account, new FixedClock(), null!, null!), repo, account, tenantId);
     }
 
     private static TenantChangeRequest Seed(Repository repo, Guid tenantId, TenantChangeRequestStatus status, string? legal = null, string? display = "HHDN Thủ đô")

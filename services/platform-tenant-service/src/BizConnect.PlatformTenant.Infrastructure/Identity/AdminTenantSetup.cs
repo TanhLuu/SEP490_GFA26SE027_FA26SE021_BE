@@ -69,6 +69,9 @@ public sealed class AdminTenantSetup(PlatformTenantDbContext db, ICurrentAccount
             throw new ConflictException("Association must have been created by Super Admin.");
         var tenant = await db.Tenants.FromSqlInterpolated($"SELECT * FROM tenants WHERE tenant_id = {tenantId} FOR UPDATE").SingleAsync(ct);
         if (tenant.Status != TenantStatus.PENDING) throw new ConflictException("Initial plan selection requires a pending tenant.");
+        // No refunds exist, so a plan is sold only to an association whose legal dossier the platform has approved.
+        if (!await AssociationLegalRules.ApprovedAsync(db, tenantId, ct))
+            throw new ConflictException("The association's legal dossier must be approved before choosing a plan.", "LEGAL_VERIFICATION_REQUIRED");
         registration = await db.AssociationRegistrations.FromSqlInterpolated(
             $"SELECT * FROM association_registrations WHERE association_registration_id = {registrationId} FOR UPDATE").SingleAsync(ct);
         if (registration.SubmittedByAccountId != actor.AccountId || registration.ApprovedTenantId != tenantId || registration.Status != AssociationRegistrationStatus.ESTABLISHED)
