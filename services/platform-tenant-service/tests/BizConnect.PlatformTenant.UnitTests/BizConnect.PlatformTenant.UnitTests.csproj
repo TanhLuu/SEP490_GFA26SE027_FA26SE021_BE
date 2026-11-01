@@ -14,4 +14,7 @@
     <ProjectReference Include="../../src/BizConnect.PlatformTenant.API/BizConnect.PlatformTenant.API.csproj" />
     <ProjectReference Include="../../src/BizConnect.PlatformTenant.Infrastructure/BizConnect.PlatformTenant.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/shared/UnitCase.cs" Link="Report5/UnitCase.cs" />
+  </ItemGroup>
 </Project>

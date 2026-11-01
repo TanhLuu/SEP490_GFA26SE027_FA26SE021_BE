@@ -99,7 +99,7 @@ jobs:
           uv pip install -r ../../tests/requirements-python.txt
       - name: Run AI Unit
         working-directory: services/ai-service
-        run: uv run --no-sync python -m pytest tests/test_planned_18_units.py -q --junitxml=../../.artifacts/ai-unit.xml
+        run: uv run --no-sync python -m pytest tests/test_report5_units.py -q --junitxml=../../.artifacts/ai-unit.xml
       - name: Run Integration with owned disposable PostgreSQL
         shell: pwsh
         run: ./tests/run-tests.ps1 -Suite Integration -Python "$env:GITHUB_WORKSPACE/services/ai-service/.venv/bin/python" -ResultsDirectory "$env:GITHUB_WORKSPACE/.artifacts/integration"

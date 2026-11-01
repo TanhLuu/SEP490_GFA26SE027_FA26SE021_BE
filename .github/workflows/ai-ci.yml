@@ -48,7 +48,7 @@ jobs:
       - name: Unit tests
         env:
           AI_ENVIRONMENT: Test
-        run: uv run --no-sync python -m pytest tests/test_planned_18_units.py -q
+        run: uv run --no-sync python -m pytest tests/test_report5_units.py -q
 
       - name: Check installed dependencies
         run: uv pip check

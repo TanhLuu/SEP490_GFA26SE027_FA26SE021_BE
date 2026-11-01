@@ -4,10 +4,10 @@ Cả Unit và Integration cùng nằm trong repo BE, nhánh `feature/capstone-co
 
 | Bộ test hiện tại | .NET | Python AI | Tổng |
 |---|---:|---:|---:|
-| Unit | 277 | 18 | 295 |
+| Unit | 1395 | 57 | 1452 |
 | Integration | 43 | 3 | 46 |
 
-Đây là số ca hiện có; kết quả chạy không tự chứng minh đã bao phủ toàn bộ nghiệp vụ. Nội dung Unit Antigravity đã viết được giữ nguyên. 42 Unit Platform được chuyển sang `BizConnect.PlatformTenant.UnitTests`; project Integration chỉ chứa test Integration.
+Đây là số ca hiện có; kết quả chạy không tự chứng minh đã bao phủ toàn bộ nghiệp vụ. Bộ Unit được viết lại cho Report 5: 173 function của `Phan_Tich_Nghiep_Vu.xlsx`, mỗi function đủ tối thiểu 100 ca/KLOC, mỗi ca gắn `[UnitCase]` (C#, `tests/shared/UnitCase.cs`) hoặc `@unit_case` (Python, `services/ai-service/tests/report5.py`); repository, đồng hồ và dịch vụ ngoài đều là fake trong bộ nhớ, không dùng DB. Project Integration chỉ chứa test Integration.
 
 ## Chạy chung hoặc riêng
 
@@ -33,11 +33,11 @@ Hai solution tiện mở/chạy test .NET:
 - `tests/BizConnect.UnitTests.sln`: chỉ 8 project Unit .NET.
 - `tests/BizConnect.IntegrationTests.sln`: 8 project Integration .NET + Gateway.
 
-AI được chọn rõ từng đường dẫn: `tests/test_planned_18_units.py` cho Unit; `tests/integration` cho Integration. Không dùng `pytest tests` để suy đó là một bộ Unit riêng.
+AI được chọn rõ từng đường dẫn: `tests/test_report5_units.py` cho Unit; `tests/integration` cho Integration. Không dùng `pytest tests` để suy đó là một bộ Unit riêng.
 
 ## CI/CD
 
-Workflow `backend-ci.yml` build các solution và chạy riêng 277 Unit .NET. Job tiếp theo cài dependencies AI và test đã chốt trong `requirements-python.txt`, chạy 18 Unit AI, rồi gọi runner cho 46 Integration với PostgreSQL tạm. Job image của workflow này phụ thuộc cả bước validate và Integration. Các workflow service chọn project Unit cụ thể để không vô tình chạy Integration khi chưa có DB fixture.
+Workflow `backend-ci.yml` build các solution và chạy riêng 1395 Unit .NET. Job tiếp theo cài dependencies AI và test đã chốt trong `requirements-python.txt`, chạy 57 Unit AI, rồi gọi runner cho 46 Integration với PostgreSQL tạm. Job image của workflow này phụ thuộc cả bước validate và Integration. Các workflow service chọn project Unit cụ thể để không vô tình chạy Integration khi chưa có DB fixture.
 
 Trên Linux runner dùng `pwsh -File tests/run-tests.ps1 ...` và Python của môi trường AI đã cài. Log TRX/XML được lưu thành artifact của GitHub Actions; kết quả remote cần xem ở từng lượt chạy sau khi push.
 

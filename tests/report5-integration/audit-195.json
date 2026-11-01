@@ -831,8 +831,8 @@
   },
   {
     "row": 30,
-    "id": "FN-044-01-TC01",
-    "function": "FN-044-01",
+    "id": "FN-043-01-TC01",
+    "function": "FN-043-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "API đúng nghiệp vụ — Quản lý danh mục đơn vị đo",
@@ -843,7 +843,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-032",
-    "location": "FN-044-01",
+    "location": "FN-043-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-01",
@@ -857,8 +857,8 @@
   },
   {
     "row": 31,
-    "id": "FN-044-01-TC02",
-    "function": "FN-044-01",
+    "id": "FN-043-01-TC02",
+    "function": "FN-043-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Business/AA gọi trực tiếp API dành cho SA — Quản lý danh mục đơn vị đo",
@@ -869,7 +869,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-033",
-    "location": "FN-044-01",
+    "location": "FN-043-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-01",
@@ -883,8 +883,8 @@
   },
   {
     "row": 32,
-    "id": "FN-059-01-TC01",
-    "function": "FN-059-01",
+    "id": "FN-058-01-TC01",
+    "function": "FN-058-01",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Business/AA gọi trực tiếp API dành cho SA — Quản trị cấu hình email và mẫu thông báo",
@@ -895,7 +895,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-034",
-    "location": "FN-059-01",
+    "location": "FN-058-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-01",
@@ -909,8 +909,8 @@
   },
   {
     "row": 33,
-    "id": "FN-057-03-TC03",
-    "function": "FN-057-03",
+    "id": "FN-056-03-TC03",
+    "function": "FN-056-03",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "SA/AA không có authority COMPANY gọi thao tác Business — Bật/tắt thông báo đẩy và đăng ký thiết bị Android",
@@ -921,7 +921,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-035",
-    "location": "FN-057-03",
+    "location": "FN-056-03",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-02",
@@ -930,16 +930,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-03-TC01",
-      "UNIT:FN-057-03-TC02"
+      "UNIT:FN-056-03-TC01",
+      "UNIT:FN-056-03-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 34,
-    "id": "FN-057-01-TC03",
-    "function": "FN-057-01",
+    "id": "FN-056-01-TC03",
+    "function": "FN-056-01",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Mở link thông báo trỏ tới tài nguyên đã mất quyền",
@@ -950,7 +950,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-036",
-    "location": "FN-057-01",
+    "location": "FN-056-01",
     "decision": "MOVE_LEVEL",
     "targetLevel": "E2E",
     "newPlanId": null,
@@ -959,16 +959,16 @@
     "implementedBy": [],
     "remaining": "Mở deep link thông báo và kiểm lại quyền nằm ở Notification UI + API tài nguyên đích. Giữ một E2E; không tạo bản sao riêng trong Notification Integration. API đích vẫn có test authority trong nhóm sở hữu.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-01-TC01",
-      "UNIT:FN-057-01-TC02"
+      "UNIT:FN-056-01-TC01",
+      "UNIT:FN-056-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 35,
-    "id": "FN-057-01-TC04",
-    "function": "FN-057-01",
+    "id": "FN-056-01-TC04",
+    "function": "FN-056-01",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Sai scope hoặc thiếu quyền thực hiện — Xem và quản lý hộp thông báo cá nhân",
@@ -979,7 +979,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-037",
-    "location": "FN-057-01",
+    "location": "FN-056-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-03",
@@ -990,8 +990,8 @@
     ],
     "remaining": "Recipient ownership trong store đã qua; còn scope qua HTTP authority.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-01-TC01",
-      "UNIT:FN-057-01-TC02"
+      "UNIT:FN-056-01-TC01",
+      "UNIT:FN-056-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -1955,8 +1955,8 @@
   },
   {
     "row": 69,
-    "id": "FN-053-01-TC03",
-    "function": "FN-053-01",
+    "id": "FN-052-01-TC03",
+    "function": "FN-052-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "API đúng nghiệp vụ — Thiết lập tài khoản nhận tiền hiệp hội",
@@ -1967,7 +1967,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-071",
-    "location": "FN-053-01",
+    "location": "FN-052-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-01",
@@ -1976,16 +1976,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-053-01-TC01",
-      "UNIT:FN-053-01-TC02"
+      "UNIT:FN-052-01-TC01",
+      "UNIT:FN-052-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 70,
-    "id": "FN-053-01-TC04",
-    "function": "FN-053-01",
+    "id": "FN-052-01-TC04",
+    "function": "FN-052-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Lưu merchant lần đầu nhưng chưa bật nhận tiền",
@@ -1996,7 +1996,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-072",
-    "location": "FN-053-01",
+    "location": "FN-052-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-01",
@@ -2005,16 +2005,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-053-01-TC01",
-      "UNIT:FN-053-01-TC02"
+      "UNIT:FN-052-01-TC01",
+      "UNIT:FN-052-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 71,
-    "id": "FN-052-01-TC07",
-    "function": "FN-052-01",
+    "id": "FN-051-01-TC07",
+    "function": "FN-051-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "API đúng nghiệp vụ — Thiết lập tài khoản nhận tiền nền tảng",
@@ -2025,7 +2025,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-073",
-    "location": "FN-052-01",
+    "location": "FN-051-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-02",
@@ -2034,20 +2034,20 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-052-01-TC01",
-      "UNIT:FN-052-01-TC02",
-      "UNIT:FN-052-01-TC03",
-      "UNIT:FN-052-01-TC04",
-      "UNIT:FN-052-01-TC05",
-      "UNIT:FN-052-01-TC06"
+      "UNIT:FN-051-01-TC01",
+      "UNIT:FN-051-01-TC02",
+      "UNIT:FN-051-01-TC03",
+      "UNIT:FN-051-01-TC04",
+      "UNIT:FN-051-01-TC05",
+      "UNIT:FN-051-01-TC06"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 72,
-    "id": "FN-052-01-TC08",
-    "function": "FN-052-01",
+    "id": "FN-051-01-TC08",
+    "function": "FN-051-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Đọc lại cấu hình merchant sau khi lưu khóa bí mật",
@@ -2058,7 +2058,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-074",
-    "location": "FN-052-01",
+    "location": "FN-051-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-02",
@@ -2067,20 +2067,20 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-052-01-TC01",
-      "UNIT:FN-052-01-TC02",
-      "UNIT:FN-052-01-TC03",
-      "UNIT:FN-052-01-TC04",
-      "UNIT:FN-052-01-TC05",
-      "UNIT:FN-052-01-TC06"
+      "UNIT:FN-051-01-TC01",
+      "UNIT:FN-051-01-TC02",
+      "UNIT:FN-051-01-TC03",
+      "UNIT:FN-051-01-TC04",
+      "UNIT:FN-051-01-TC05",
+      "UNIT:FN-051-01-TC06"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 73,
-    "id": "FN-052-01-TC09",
-    "function": "FN-052-01",
+    "id": "FN-051-01-TC09",
+    "function": "FN-051-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Business/AA gọi trực tiếp API dành cho SA — Thiết lập tài khoản nhận tiền nền tảng",
@@ -2091,7 +2091,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-075",
-    "location": "FN-052-01",
+    "location": "FN-051-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-02",
@@ -2102,20 +2102,20 @@
     ],
     "remaining": "Business bị chặn SA merchant API; còn actor AA và flow lưu/che khóa.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-052-01-TC01",
-      "UNIT:FN-052-01-TC02",
-      "UNIT:FN-052-01-TC03",
-      "UNIT:FN-052-01-TC04",
-      "UNIT:FN-052-01-TC05",
-      "UNIT:FN-052-01-TC06"
+      "UNIT:FN-051-01-TC01",
+      "UNIT:FN-051-01-TC02",
+      "UNIT:FN-051-01-TC03",
+      "UNIT:FN-051-01-TC04",
+      "UNIT:FN-051-01-TC05",
+      "UNIT:FN-051-01-TC06"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 74,
-    "id": "FN-055-01-TC06",
-    "function": "FN-055-01",
+    "id": "FN-054-01-TC06",
+    "function": "FN-054-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Client sửa số tiền hoặc payee khi tạo checkout",
@@ -2126,7 +2126,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-076",
-    "location": "FN-055-01",
+    "location": "FN-054-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-03",
@@ -2135,19 +2135,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-01-TC01",
-      "UNIT:FN-055-01-TC02",
-      "UNIT:FN-055-01-TC03",
-      "UNIT:FN-055-01-TC04",
-      "UNIT:FN-055-01-TC05"
+      "UNIT:FN-054-01-TC01",
+      "UNIT:FN-054-01-TC02",
+      "UNIT:FN-054-01-TC03",
+      "UNIT:FN-054-01-TC04",
+      "UNIT:FN-054-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 75,
-    "id": "FN-055-01-TC07",
-    "function": "FN-055-01",
+    "id": "FN-054-01-TC07",
+    "function": "FN-054-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Sai scope hoặc thiếu quyền thực hiện — Thanh toán hóa đơn của bên trả",
@@ -2158,7 +2158,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-077",
-    "location": "FN-055-01",
+    "location": "FN-054-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-03",
@@ -2167,19 +2167,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-01-TC01",
-      "UNIT:FN-055-01-TC02",
-      "UNIT:FN-055-01-TC03",
-      "UNIT:FN-055-01-TC04",
-      "UNIT:FN-055-01-TC05"
+      "UNIT:FN-054-01-TC01",
+      "UNIT:FN-054-01-TC02",
+      "UNIT:FN-054-01-TC03",
+      "UNIT:FN-054-01-TC04",
+      "UNIT:FN-054-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 76,
-    "id": "FN-055-02-TC04",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC04",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Provider timeout trong lần đối soát trạng thái pending",
@@ -2190,7 +2190,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-078",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-04",
@@ -2201,17 +2201,17 @@
     ],
     "remaining": "Actual PayOsClient nhận timeout từ HTTP fixture; refresh trả PAYOS_TIMEOUT và không ghi nhận tiền.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 77,
-    "id": "FN-054-01-TC01",
-    "function": "FN-054-01",
+    "id": "FN-053-01-TC01",
+    "function": "FN-053-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "API đúng nghiệp vụ — Xem khoản thu và hóa đơn hiệp hội",
@@ -2222,7 +2222,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-079",
-    "location": "FN-054-01",
+    "location": "FN-053-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-05",
@@ -2236,8 +2236,8 @@
   },
   {
     "row": 78,
-    "id": "FN-054-01-TC02",
-    "function": "FN-054-01",
+    "id": "FN-053-01-TC02",
+    "function": "FN-053-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Trộn hóa đơn tenant phải trả nền tảng với khoản tenant được thu",
@@ -2248,7 +2248,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-080",
-    "location": "FN-054-01",
+    "location": "FN-053-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-05",
@@ -2262,8 +2262,8 @@
   },
   {
     "row": 79,
-    "id": "FN-056-01-TC04",
-    "function": "FN-056-01",
+    "id": "FN-055-01-TC04",
+    "function": "FN-055-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "API đúng nghiệp vụ — Hủy hóa đơn chưa thu theo bên nhận",
@@ -2274,7 +2274,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-081",
-    "location": "FN-056-01",
+    "location": "FN-055-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-06",
@@ -2283,17 +2283,17 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-056-01-TC01",
-      "UNIT:FN-056-01-TC02",
-      "UNIT:FN-056-01-TC03"
+      "UNIT:FN-055-01-TC01",
+      "UNIT:FN-055-01-TC02",
+      "UNIT:FN-055-01-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 80,
-    "id": "FN-056-01-TC05",
-    "function": "FN-056-01",
+    "id": "FN-055-01-TC05",
+    "function": "FN-055-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Hủy hóa đơn đã PAID hoặc hóa đơn sự kiện qua sai luồng",
@@ -2304,7 +2304,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-082",
-    "location": "FN-056-01",
+    "location": "FN-055-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-06",
@@ -2313,17 +2313,17 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-056-01-TC01",
-      "UNIT:FN-056-01-TC02",
-      "UNIT:FN-056-01-TC03"
+      "UNIT:FN-055-01-TC01",
+      "UNIT:FN-055-01-TC02",
+      "UNIT:FN-055-01-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 81,
-    "id": "FN-054-02-TC02",
-    "function": "FN-054-02",
+    "id": "FN-053-02-TC02",
+    "function": "FN-053-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "API đúng nghiệp vụ — Xem hồ sơ hóa đơn và giao dịch hợp nhất",
@@ -2334,7 +2334,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-083",
-    "location": "FN-054-02",
+    "location": "FN-053-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-07",
@@ -2343,15 +2343,15 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-054-02-TC01"
+      "UNIT:FN-053-02-TC01"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 82,
-    "id": "FN-054-02-TC03",
-    "function": "FN-054-02",
+    "id": "FN-053-02-TC03",
+    "function": "FN-053-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Một hóa đơn có nhiều checkout và webhook lặp",
@@ -2362,7 +2362,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-084",
-    "location": "FN-054-02",
+    "location": "FN-053-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-07",
@@ -2371,15 +2371,15 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-054-02-TC01"
+      "UNIT:FN-053-02-TC01"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 83,
-    "id": "FN-054-02-TC04",
-    "function": "FN-054-02",
+    "id": "FN-053-02-TC04",
+    "function": "FN-053-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Business/AA gọi trực tiếp API dành cho SA — Xem hồ sơ hóa đơn và giao dịch hợp nhất",
@@ -2390,7 +2390,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-085",
-    "location": "FN-054-02",
+    "location": "FN-053-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-07",
@@ -2399,15 +2399,15 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-054-02-TC01"
+      "UNIT:FN-053-02-TC01"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 84,
-    "id": "FN-045-02-TC04",
-    "function": "FN-045-02",
+    "id": "FN-044-02-TC04",
+    "function": "FN-044-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "API đúng nghiệp vụ — Xuất bản, lưu trữ hoặc khôi phục bài tin",
@@ -2418,7 +2418,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-086",
-    "location": "FN-045-02",
+    "location": "FN-044-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-01",
@@ -2427,17 +2427,17 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-045-02-TC01",
-      "UNIT:FN-045-02-TC02",
-      "UNIT:FN-045-02-TC03"
+      "UNIT:FN-044-02-TC01",
+      "UNIT:FN-044-02-TC02",
+      "UNIT:FN-044-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 85,
-    "id": "FN-045-02-TC05",
-    "function": "FN-045-02",
+    "id": "FN-044-02-TC05",
+    "function": "FN-044-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Hai người chỉnh cùng phiên bản bài tin",
@@ -2448,7 +2448,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-087",
-    "location": "FN-045-02",
+    "location": "FN-044-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-01",
@@ -2459,17 +2459,17 @@
     ],
     "remaining": "Hai EF context thật, stale write bị chặn và nội dung mới còn nguyên.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-045-02-TC01",
-      "UNIT:FN-045-02-TC02",
-      "UNIT:FN-045-02-TC03"
+      "UNIT:FN-044-02-TC01",
+      "UNIT:FN-044-02-TC02",
+      "UNIT:FN-044-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 86,
-    "id": "FN-045-03-TC01",
-    "function": "FN-045-03",
+    "id": "FN-044-03-TC01",
+    "function": "FN-044-03",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "API đúng nghiệp vụ — Xem phiên bản và thống kê đọc tin",
@@ -2480,7 +2480,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-088",
-    "location": "FN-045-03",
+    "location": "FN-044-03",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-02",
@@ -2494,8 +2494,8 @@
   },
   {
     "row": 87,
-    "id": "FN-045-03-TC02",
-    "function": "FN-045-03",
+    "id": "FN-044-03-TC02",
+    "function": "FN-044-03",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Xem lịch sử/đọc tin của tenant khác",
@@ -2506,7 +2506,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-089",
-    "location": "FN-045-03",
+    "location": "FN-044-03",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-02",
@@ -2520,8 +2520,8 @@
   },
   {
     "row": 88,
-    "id": "FN-046-01-TC01",
-    "function": "FN-046-01",
+    "id": "FN-045-01-TC01",
+    "function": "FN-045-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "API đúng nghiệp vụ — Đọc tin và tệp được phép",
@@ -2532,7 +2532,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-090",
-    "location": "FN-046-01",
+    "location": "FN-045-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-03",
@@ -2546,8 +2546,8 @@
   },
   {
     "row": 89,
-    "id": "FN-046-02-TC01",
-    "function": "FN-046-02",
+    "id": "FN-045-02-TC01",
+    "function": "FN-045-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Khách mở bài MEMBERS_ONLY và URL tệp của bài",
@@ -2558,7 +2558,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-091",
-    "location": "FN-046-02",
+    "location": "FN-045-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-03",
@@ -2572,8 +2572,8 @@
   },
   {
     "row": 90,
-    "id": "FN-046-01-TC02",
-    "function": "FN-046-01",
+    "id": "FN-045-01-TC02",
+    "function": "FN-045-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "SA/AA không có authority COMPANY gọi thao tác Business — Đọc tin và tệp được phép",
@@ -2584,7 +2584,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-092",
-    "location": "FN-046-01",
+    "location": "FN-045-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-03",
@@ -2598,8 +2598,8 @@
   },
   {
     "row": 91,
-    "id": "FN-047-04-TC01",
-    "function": "FN-047-04",
+    "id": "FN-046-04-TC01",
+    "function": "FN-046-04",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Khảo sát ẩn danh có nhiều người trả lời",
@@ -2610,7 +2610,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-093",
-    "location": "FN-047-04",
+    "location": "FN-046-04",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-04",
@@ -2624,8 +2624,8 @@
   },
   {
     "row": 92,
-    "id": "FN-047-03-TC04",
-    "function": "FN-047-03",
+    "id": "FN-046-03-TC04",
+    "function": "FN-046-03",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Doanh nghiệp gửi lại câu trả lời hoặc chọn ngoài thang",
@@ -2636,7 +2636,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-094",
-    "location": "FN-047-03",
+    "location": "FN-046-03",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-04",
@@ -2645,17 +2645,17 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-047-03-TC01",
-      "UNIT:FN-047-03-TC02",
-      "UNIT:FN-047-03-TC03"
+      "UNIT:FN-046-03-TC01",
+      "UNIT:FN-046-03-TC02",
+      "UNIT:FN-046-03-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 93,
-    "id": "FN-048-02-TC03",
-    "function": "FN-048-02",
+    "id": "FN-047-02-TC03",
+    "function": "FN-047-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Hai yêu cầu bỏ phiếu đồng thời của một hội viên",
@@ -2666,7 +2666,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-095",
-    "location": "FN-048-02",
+    "location": "FN-047-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-05",
@@ -2677,16 +2677,16 @@
     ],
     "remaining": "Hai connection tranh cùng participation qua repository thật; một ballot, identity chỉ ở eligibility/participation.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-048-02-TC01",
-      "UNIT:FN-048-02-TC02"
+      "UNIT:FN-047-02-TC01",
+      "UNIT:FN-047-02-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 94,
-    "id": "FN-051-03-TC03",
-    "function": "FN-051-03",
+    "id": "FN-050-03-TC03",
+    "function": "FN-050-03",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Điểm danh lặp bằng thao tác thủ công/ngoại tuyến",
@@ -2697,7 +2697,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-096",
-    "location": "FN-051-03",
+    "location": "FN-050-03",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-06",
@@ -2706,16 +2706,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-051-03-TC01",
-      "UNIT:FN-051-03-TC02"
+      "UNIT:FN-050-03-TC01",
+      "UNIT:FN-050-03-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 95,
-    "id": "FN-051-02-TC08",
-    "function": "FN-051-02",
+    "id": "FN-050-02-TC08",
+    "function": "FN-050-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "QR sai chữ ký, khác sự kiện hoặc ngoài khung giờ",
@@ -2726,7 +2726,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-097",
-    "location": "FN-051-02",
+    "location": "FN-050-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-06",
@@ -2735,28 +2735,28 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-051-02-TC01",
-      "UNIT:FN-051-02-TC02",
-      "UNIT:FN-051-02-TC03",
-      "UNIT:FN-051-02-TC04",
-      "UNIT:FN-051-02-TC05",
-      "UNIT:FN-051-02-TC06",
-      "UNIT:FN-051-02-TC07"
+      "UNIT:FN-050-02-TC01",
+      "UNIT:FN-050-02-TC02",
+      "UNIT:FN-050-02-TC03",
+      "UNIT:FN-050-02-TC04",
+      "UNIT:FN-050-02-TC05",
+      "UNIT:FN-050-02-TC06",
+      "UNIT:FN-050-02-TC07"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": {
       "unitIds": [
-        "FN-051-02-TC03",
-        "FN-051-02-TC04",
-        "FN-051-02-TC05"
+        "FN-050-02-TC03",
+        "FN-050-02-TC04",
+        "FN-050-02-TC05"
       ],
       "removed": "Không viết lại từng biên thời gian và helper khác event trong Integration; chỉ giữ QR→DB wiring và không có attendance khi bị từ chối."
     }
   },
   {
     "row": 96,
-    "id": "FN-050-01-TC08",
-    "function": "FN-050-01",
+    "id": "FN-049-01-TC08",
+    "function": "FN-049-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Nhiều người đăng ký chỗ cuối cùng lúc",
@@ -2767,7 +2767,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-098",
-    "location": "FN-050-01",
+    "location": "FN-049-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-07",
@@ -2776,21 +2776,21 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-050-01-TC01",
-      "UNIT:FN-050-01-TC02",
-      "UNIT:FN-050-01-TC03",
-      "UNIT:FN-050-01-TC04",
-      "UNIT:FN-050-01-TC05",
-      "UNIT:FN-050-01-TC06",
-      "UNIT:FN-050-01-TC07"
+      "UNIT:FN-049-01-TC01",
+      "UNIT:FN-049-01-TC02",
+      "UNIT:FN-049-01-TC03",
+      "UNIT:FN-049-01-TC04",
+      "UNIT:FN-049-01-TC05",
+      "UNIT:FN-049-01-TC06",
+      "UNIT:FN-049-01-TC07"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 97,
-    "id": "FN-050-02-TC01",
-    "function": "FN-050-02",
+    "id": "FN-049-02-TC01",
+    "function": "FN-049-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Hủy đăng ký sau khi đã thu tiền qua luồng chỉ cho phép chưa thu",
@@ -2801,7 +2801,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-099",
-    "location": "FN-050-02",
+    "location": "FN-049-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-08",
@@ -2815,8 +2815,8 @@
   },
   {
     "row": 98,
-    "id": "FN-037-01-TC01",
-    "function": "FN-037-01",
+    "id": "FN-036-01-TC01",
+    "function": "FN-036-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "API đúng nghiệp vụ — Xem lịch sử tương tác",
@@ -2827,7 +2827,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-100",
-    "location": "FN-037-01",
+    "location": "FN-036-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-02",
@@ -2841,8 +2841,8 @@
   },
   {
     "row": 99,
-    "id": "FN-037-01-TC02",
-    "function": "FN-037-01",
+    "id": "FN-036-01-TC02",
+    "function": "FN-036-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Yêu cầu lịch sử tương tác bằng CompanyId của người khác",
@@ -2853,7 +2853,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-101",
-    "location": "FN-037-01",
+    "location": "FN-036-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-02",
@@ -2867,8 +2867,8 @@
   },
   {
     "row": 100,
-    "id": "FN-038-01-TC05",
-    "function": "FN-038-01",
+    "id": "FN-037-01-TC05",
+    "function": "FN-037-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Ứng viên AI đã mất tư cách trước khi người dùng mở gợi ý",
@@ -2879,7 +2879,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-102",
-    "location": "FN-038-01",
+    "location": "FN-037-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-03",
@@ -2888,10 +2888,10 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-038-01-TC01",
-      "UNIT:FN-038-01-TC02",
-      "UNIT:FN-038-01-TC03",
-      "UNIT:FN-038-01-TC04"
+      "UNIT:FN-037-01-TC01",
+      "UNIT:FN-037-01-TC02",
+      "UNIT:FN-037-01-TC03",
+      "UNIT:FN-037-01-TC04"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -2950,8 +2950,8 @@
   },
   {
     "row": 103,
-    "id": "FN-040-01-TC04",
-    "function": "FN-040-01",
+    "id": "FN-039-01-TC04",
+    "function": "FN-039-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Hai lời mời đồng thời cho cùng cặp doanh nghiệp",
@@ -2962,7 +2962,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-105",
-    "location": "FN-040-01",
+    "location": "FN-039-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-05",
@@ -2973,17 +2973,17 @@
     ],
     "remaining": "Race cùng cặp company đã qua; còn quyền người rút lời mời.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-040-01-TC01",
-      "UNIT:FN-040-01-TC02",
-      "UNIT:FN-040-01-TC03"
+      "UNIT:FN-039-01-TC01",
+      "UNIT:FN-039-01-TC02",
+      "UNIT:FN-039-01-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 104,
-    "id": "FN-043-02-TC01",
-    "function": "FN-043-02",
+    "id": "FN-042-02-TC01",
+    "function": "FN-042-02",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "QR bị sửa dữ liệu hoặc trỏ tới doanh nghiệp không được xem",
@@ -2994,7 +2994,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-106",
-    "location": "FN-043-02",
+    "location": "FN-042-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-06",
@@ -3008,8 +3008,8 @@
   },
   {
     "row": 105,
-    "id": "FN-043-02-TC02",
-    "function": "FN-043-02",
+    "id": "FN-042-02-TC02",
+    "function": "FN-042-02",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "SA/AA không có authority COMPANY gọi thao tác Business — Xem danh thiếp bản thân, QR cố định và quét danh thiếp",
@@ -3020,7 +3020,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-107",
-    "location": "FN-043-02",
+    "location": "FN-042-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-06",
@@ -3034,8 +3034,8 @@
   },
   {
     "row": 106,
-    "id": "FN-041-04-TC01",
-    "function": "FN-041-04",
+    "id": "FN-040-04-TC01",
+    "function": "FN-040-04",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "SA/AA không có authority COMPANY gọi thao tác Business — Nhắn tin, gửi tệp và xóa cuộc trò chuyện phía mình",
@@ -3046,7 +3046,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-108",
-    "location": "FN-041-04",
+    "location": "FN-040-04",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-07",
@@ -3060,8 +3060,8 @@
   },
   {
     "row": 107,
-    "id": "FN-040-04-TC03",
-    "function": "FN-040-04",
+    "id": "FN-039-04-TC03",
+    "function": "FN-039-04",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "API đúng nghiệp vụ — Chặn, bỏ chặn hoặc kết thúc kết nối",
@@ -3072,7 +3072,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-109",
-    "location": "FN-040-04",
+    "location": "FN-039-04",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-08",
@@ -3081,16 +3081,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-040-04-TC01",
-      "UNIT:FN-040-04-TC02"
+      "UNIT:FN-039-04-TC01",
+      "UNIT:FN-039-04-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 108,
-    "id": "FN-065-01-TC06",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC06",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "Company-Membership",
     "scenario": "Câu hỏi yêu cầu tài liệu/tài khoản của hiệp hội khác",
@@ -3101,7 +3101,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-110",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMPANY-18",
@@ -3110,11 +3110,11 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -3173,8 +3173,8 @@
   },
   {
     "row": 111,
-    "id": "FN-060-02-TC05",
-    "function": "FN-060-02",
+    "id": "FN-059-02-TC05",
+    "function": "FN-059-02",
     "level": "BE Integration",
     "service": "Insights-Audit",
     "scenario": "AI/provider lỗi khi job phân tích đang chạy",
@@ -3185,7 +3185,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-113",
-    "location": "FN-060-02",
+    "location": "FN-059-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-INSIGHTS-01",
@@ -3194,18 +3194,18 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-060-02-TC01",
-      "UNIT:FN-060-02-TC02",
-      "UNIT:FN-060-02-TC03",
-      "UNIT:FN-060-02-TC04"
+      "UNIT:FN-059-02-TC01",
+      "UNIT:FN-059-02-TC02",
+      "UNIT:FN-059-02-TC03",
+      "UNIT:FN-059-02-TC04"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 112,
-    "id": "FN-061-02-TC01",
-    "function": "FN-061-02",
+    "id": "FN-060-02-TC01",
+    "function": "FN-060-02",
     "level": "BE Integration",
     "service": "Insights-Audit",
     "scenario": "Tải export chưa READY, đã EXPIRED hoặc khác tenant",
@@ -3216,7 +3216,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-114",
-    "location": "FN-061-02",
+    "location": "FN-060-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-INSIGHTS-02",
@@ -3230,8 +3230,8 @@
   },
   {
     "row": 113,
-    "id": "FN-062-01-TC03",
-    "function": "FN-062-01",
+    "id": "FN-061-01-TC03",
+    "function": "FN-061-01",
     "level": "BE Integration",
     "service": "Insights-Audit",
     "scenario": "Audit chứa secret/token trong đầu vào nghiệp vụ",
@@ -3242,7 +3242,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-115",
-    "location": "FN-062-01",
+    "location": "FN-061-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-INSIGHTS-03",
@@ -3251,16 +3251,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-062-01-TC01",
-      "UNIT:FN-062-01-TC02"
+      "UNIT:FN-061-01-TC01",
+      "UNIT:FN-061-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 114,
-    "id": "FN-054-01-TC03",
-    "function": "FN-054-01",
+    "id": "FN-053-01-TC03",
+    "function": "FN-053-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "API đúng nghiệp vụ — Xem tổng thu và drilldown hiệp hội",
@@ -3271,7 +3271,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-116",
-    "location": "FN-054-01",
+    "location": "FN-053-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-08",
@@ -3285,8 +3285,8 @@
   },
   {
     "row": 115,
-    "id": "FN-054-01-TC04",
-    "function": "FN-054-01",
+    "id": "FN-053-01-TC04",
+    "function": "FN-053-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Tổng thu có nhiều dòng drilldown thuộc cùng hóa đơn",
@@ -3297,7 +3297,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-117",
-    "location": "FN-054-01",
+    "location": "FN-053-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-08",
@@ -3311,8 +3311,8 @@
   },
   {
     "row": 116,
-    "id": "FN-054-01-TC05",
-    "function": "FN-054-01",
+    "id": "FN-053-01-TC05",
+    "function": "FN-053-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Business/AA gọi trực tiếp API dành cho SA — Xem tổng thu và drilldown hiệp hội",
@@ -3323,7 +3323,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-118",
-    "location": "FN-054-01",
+    "location": "FN-053-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-08",
@@ -3337,8 +3337,8 @@
   },
   {
     "row": 117,
-    "id": "FN-064-02-TC01",
-    "function": "FN-064-02",
+    "id": "FN-063-02-TC01",
+    "function": "FN-063-02",
     "level": "BE Integration",
     "service": "Platform-Tenant",
     "scenario": "API đúng nghiệp vụ — Xem thống kê AI và sử dụng hạn mức",
@@ -3349,7 +3349,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-119",
-    "location": "FN-064-02",
+    "location": "FN-063-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-PT-10",
@@ -3363,8 +3363,8 @@
   },
   {
     "row": 118,
-    "id": "FN-064-02-TC02",
-    "function": "FN-064-02",
+    "id": "FN-063-02-TC02",
+    "function": "FN-063-02",
     "level": "BE Integration",
     "service": "Platform-Tenant",
     "scenario": "Lần gọi AI bị lỗi hoặc bị từ chối hạn mức",
@@ -3375,7 +3375,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-120",
-    "location": "FN-064-02",
+    "location": "FN-063-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-PT-10",
@@ -3389,8 +3389,8 @@
   },
   {
     "row": 119,
-    "id": "FN-064-01-TC07",
-    "function": "FN-064-01",
+    "id": "FN-063-01-TC07",
+    "function": "FN-063-01",
     "level": "BE Integration",
     "service": "Platform-Tenant",
     "scenario": "API đúng nghiệp vụ — Cấu hình chính sách sử dụng AI",
@@ -3401,7 +3401,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-121",
-    "location": "FN-064-01",
+    "location": "FN-063-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-PT-11",
@@ -3410,20 +3410,20 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-064-01-TC01",
-      "UNIT:FN-064-01-TC02",
-      "UNIT:FN-064-01-TC03",
-      "UNIT:FN-064-01-TC04",
-      "UNIT:FN-064-01-TC05",
-      "UNIT:FN-064-01-TC06"
+      "UNIT:FN-063-01-TC01",
+      "UNIT:FN-063-01-TC02",
+      "UNIT:FN-063-01-TC03",
+      "UNIT:FN-063-01-TC04",
+      "UNIT:FN-063-01-TC05",
+      "UNIT:FN-063-01-TC06"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 120,
-    "id": "FN-064-01-TC08",
-    "function": "FN-064-01",
+    "id": "FN-063-01-TC08",
+    "function": "FN-063-01",
     "level": "BE Integration",
     "service": "Platform-Tenant",
     "scenario": "Cập nhật policy phiên bản cũ hoặc giới hạn không hợp lệ",
@@ -3434,7 +3434,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-122",
-    "location": "FN-064-01",
+    "location": "FN-063-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-PT-11",
@@ -3443,29 +3443,29 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-064-01-TC01",
-      "UNIT:FN-064-01-TC02",
-      "UNIT:FN-064-01-TC03",
-      "UNIT:FN-064-01-TC04",
-      "UNIT:FN-064-01-TC05",
-      "UNIT:FN-064-01-TC06"
+      "UNIT:FN-063-01-TC01",
+      "UNIT:FN-063-01-TC02",
+      "UNIT:FN-063-01-TC03",
+      "UNIT:FN-063-01-TC04",
+      "UNIT:FN-063-01-TC05",
+      "UNIT:FN-063-01-TC06"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": {
       "unitIds": [
-        "FN-064-01-TC01",
-        "FN-064-01-TC02",
-        "FN-064-01-TC03",
-        "FN-064-01-TC04",
-        "FN-064-01-TC06"
+        "FN-063-01-TC01",
+        "FN-063-01-TC02",
+        "FN-063-01-TC03",
+        "FN-063-01-TC04",
+        "FN-063-01-TC06"
       ],
       "removed": "Bỏ các biến thể validate kiểu/min-max thuần túy đã nằm trong 295 Unit; Integration giữ version conflict và lưu/đọc policy thực."
     }
   },
   {
     "row": 121,
-    "id": "FN-063-02-TC01",
-    "function": "FN-063-02",
+    "id": "FN-062-02-TC01",
+    "function": "FN-062-02",
     "level": "BE Integration",
     "service": "Platform-Tenant",
     "scenario": "API đúng nghiệp vụ — Quản lý provider, model và khả năng AI",
@@ -3476,7 +3476,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-123",
-    "location": "FN-063-02",
+    "location": "FN-062-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-PT-12",
@@ -4345,8 +4345,8 @@
   },
   {
     "row": 148,
-    "id": "FN-050-01-TC09",
-    "function": "FN-050-01",
+    "id": "FN-049-01-TC09",
+    "function": "FN-049-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "InvoicePaid được phát lại cho đăng ký sự kiện",
@@ -4357,7 +4357,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-150",
-    "location": "FN-050-01",
+    "location": "FN-049-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-09",
@@ -4366,21 +4366,21 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-050-01-TC01",
-      "UNIT:FN-050-01-TC02",
-      "UNIT:FN-050-01-TC03",
-      "UNIT:FN-050-01-TC04",
-      "UNIT:FN-050-01-TC05",
-      "UNIT:FN-050-01-TC06",
-      "UNIT:FN-050-01-TC07"
+      "UNIT:FN-049-01-TC01",
+      "UNIT:FN-049-01-TC02",
+      "UNIT:FN-049-01-TC03",
+      "UNIT:FN-049-01-TC04",
+      "UNIT:FN-049-01-TC05",
+      "UNIT:FN-049-01-TC06",
+      "UNIT:FN-049-01-TC07"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 149,
-    "id": "FN-050-01-TC10",
-    "function": "FN-050-01",
+    "id": "FN-049-01-TC10",
+    "function": "FN-049-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Phát hành hóa đơn lỗi khi đang giữ chỗ",
@@ -4391,7 +4391,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-151",
-    "location": "FN-050-01",
+    "location": "FN-049-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-10",
@@ -4400,21 +4400,21 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-050-01-TC01",
-      "UNIT:FN-050-01-TC02",
-      "UNIT:FN-050-01-TC03",
-      "UNIT:FN-050-01-TC04",
-      "UNIT:FN-050-01-TC05",
-      "UNIT:FN-050-01-TC06",
-      "UNIT:FN-050-01-TC07"
+      "UNIT:FN-049-01-TC01",
+      "UNIT:FN-049-01-TC02",
+      "UNIT:FN-049-01-TC03",
+      "UNIT:FN-049-01-TC04",
+      "UNIT:FN-049-01-TC05",
+      "UNIT:FN-049-01-TC06",
+      "UNIT:FN-049-01-TC07"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 150,
-    "id": "FN-050-01-TC11",
-    "function": "FN-050-01",
+    "id": "FN-049-01-TC11",
+    "function": "FN-049-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Hủy và đôn danh sách chờ đồng thời",
@@ -4425,7 +4425,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-152",
-    "location": "FN-050-01",
+    "location": "FN-049-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-11",
@@ -4434,21 +4434,21 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-050-01-TC01",
-      "UNIT:FN-050-01-TC02",
-      "UNIT:FN-050-01-TC03",
-      "UNIT:FN-050-01-TC04",
-      "UNIT:FN-050-01-TC05",
-      "UNIT:FN-050-01-TC06",
-      "UNIT:FN-050-01-TC07"
+      "UNIT:FN-049-01-TC01",
+      "UNIT:FN-049-01-TC02",
+      "UNIT:FN-049-01-TC03",
+      "UNIT:FN-049-01-TC04",
+      "UNIT:FN-049-01-TC05",
+      "UNIT:FN-049-01-TC06",
+      "UNIT:FN-049-01-TC07"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 151,
-    "id": "FN-048-02-TC04",
-    "function": "FN-048-02",
+    "id": "FN-047-02-TC04",
+    "function": "FN-047-02",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Kiểm dữ liệu lưu phiếu và lượt tham gia",
@@ -4459,7 +4459,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-153",
-    "location": "FN-048-02",
+    "location": "FN-047-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-05",
@@ -4471,16 +4471,16 @@
     ],
     "remaining": "Schema ballot thật không có định danh; sau cast, member chỉ nối eligibility/participation, ballot không nối voter.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-048-02-TC01",
-      "UNIT:FN-048-02-TC02"
+      "UNIT:FN-047-02-TC01",
+      "UNIT:FN-047-02-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 152,
-    "id": "FN-048-01-TC06",
-    "function": "FN-048-01",
+    "id": "FN-047-01-TC06",
+    "function": "FN-047-01",
     "level": "BE Integration",
     "service": "Community-Event",
     "scenario": "Cập nhật hội viên sau khi mở phiên",
@@ -4491,7 +4491,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-154",
-    "location": "FN-048-01",
+    "location": "FN-047-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-COMM-12",
@@ -4500,19 +4500,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-048-01-TC01",
-      "UNIT:FN-048-01-TC02",
-      "UNIT:FN-048-01-TC03",
-      "UNIT:FN-048-01-TC04",
-      "UNIT:FN-048-01-TC05"
+      "UNIT:FN-047-01-TC01",
+      "UNIT:FN-047-01-TC02",
+      "UNIT:FN-047-01-TC03",
+      "UNIT:FN-047-01-TC04",
+      "UNIT:FN-047-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 153,
-    "id": "FN-040-01-TC05",
-    "function": "FN-040-01",
+    "id": "FN-039-01-TC05",
+    "function": "FN-039-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Ghi outbox lỗi khi tạo kết nối",
@@ -4523,7 +4523,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-155",
-    "location": "FN-040-01",
+    "location": "FN-039-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-09",
@@ -4532,17 +4532,17 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-040-01-TC01",
-      "UNIT:FN-040-01-TC02",
-      "UNIT:FN-040-01-TC03"
+      "UNIT:FN-039-01-TC01",
+      "UNIT:FN-039-01-TC02",
+      "UNIT:FN-039-01-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 154,
-    "id": "FN-040-01-TC06",
-    "function": "FN-040-01",
+    "id": "FN-039-01-TC06",
+    "function": "FN-039-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Bên thứ ba giới thiệu hai doanh nghiệp rồi bên nhận nhận lời",
@@ -4553,7 +4553,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-156",
-    "location": "FN-040-01",
+    "location": "FN-039-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-10",
@@ -4562,17 +4562,17 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-040-01-TC01",
-      "UNIT:FN-040-01-TC02",
-      "UNIT:FN-040-01-TC03"
+      "UNIT:FN-039-01-TC01",
+      "UNIT:FN-039-01-TC02",
+      "UNIT:FN-039-01-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 155,
-    "id": "FN-041-04-TC02",
-    "function": "FN-041-04",
+    "id": "FN-040-04-TC02",
+    "function": "FN-040-04",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "A xóa lịch sử rồi B tải lại cuộc trò chuyện",
@@ -4583,7 +4583,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-157",
-    "location": "FN-041-04",
+    "location": "FN-040-04",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-11",
@@ -4599,8 +4599,8 @@
   },
   {
     "row": 156,
-    "id": "FN-041-04-TC03",
-    "function": "FN-041-04",
+    "id": "FN-040-04-TC03",
+    "function": "FN-040-04",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Xóa phía A rồi nhận tin mới",
@@ -4611,7 +4611,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-158",
-    "location": "FN-041-04",
+    "location": "FN-040-04",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-11",
@@ -4627,8 +4627,8 @@
   },
   {
     "row": 157,
-    "id": "FN-041-02-TC05",
-    "function": "FN-041-02",
+    "id": "FN-040-02-TC05",
+    "function": "FN-040-02",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Dùng URL attachment ngoài conversation được phép",
@@ -4639,7 +4639,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-159",
-    "location": "FN-041-02",
+    "location": "FN-040-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-07",
@@ -4648,18 +4648,18 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-041-02-TC01",
-      "UNIT:FN-041-02-TC02",
-      "UNIT:FN-041-02-TC03",
-      "UNIT:FN-041-02-TC04"
+      "UNIT:FN-040-02-TC01",
+      "UNIT:FN-040-02-TC02",
+      "UNIT:FN-040-02-TC03",
+      "UNIT:FN-040-02-TC04"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 158,
-    "id": "FN-041-03-TC02",
-    "function": "FN-041-03",
+    "id": "FN-040-03-TC02",
+    "function": "FN-040-03",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Gửi lại receipt đọc/đã nhận",
@@ -4670,7 +4670,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-160",
-    "location": "FN-041-03",
+    "location": "FN-040-03",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-12",
@@ -4681,15 +4681,15 @@
     ],
     "remaining": "DB chặn receipt trùng; còn replay đường service và unread projection.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-041-03-TC01"
+      "UNIT:FN-040-03-TC01"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 159,
-    "id": "FN-041-02-TC06",
-    "function": "FN-041-02",
+    "id": "FN-040-02-TC06",
+    "function": "FN-040-02",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Chặn kết nối sau khi đã mở realtime connection",
@@ -4700,7 +4700,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-161",
-    "location": "FN-041-02",
+    "location": "FN-040-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-13",
@@ -4709,18 +4709,18 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-041-02-TC01",
-      "UNIT:FN-041-02-TC02",
-      "UNIT:FN-041-02-TC03",
-      "UNIT:FN-041-02-TC04"
+      "UNIT:FN-040-02-TC01",
+      "UNIT:FN-040-02-TC02",
+      "UNIT:FN-040-02-TC03",
+      "UNIT:FN-040-02-TC04"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 160,
-    "id": "FN-041-04-TC04",
-    "function": "FN-041-04",
+    "id": "FN-040-04-TC04",
+    "function": "FN-040-04",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Gọi thao tác sửa/xóa từng tin đã bị bỏ",
@@ -4731,7 +4731,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-162",
-    "location": "FN-041-04",
+    "location": "FN-040-04",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-14",
@@ -4745,8 +4745,8 @@
   },
   {
     "row": 161,
-    "id": "FN-055-02-TC05",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC05",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Webhook sai chữ ký hoặc sai định dạng",
@@ -4757,7 +4757,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-163",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-09",
@@ -4768,17 +4768,17 @@
     ],
     "remaining": "Actual HTTP webhook/PayOsClient xác minh HMAC, malformed/invalid signature không ghi tiền hoặc gọi query provider.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 162,
-    "id": "FN-055-02-TC06",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC06",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Webhook đúng chữ ký nhưng sai đơn/số tiền",
@@ -4789,7 +4789,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-164",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-09",
@@ -4801,17 +4801,17 @@
     ],
     "remaining": "Webhook đơn không có không đổi tiền; provider amount khác invoice trả 409; CHECK nền chặn PAID thiếu tiền.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 163,
-    "id": "FN-055-02-TC07",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC07",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Webhook lặp đúng nội dung",
@@ -4822,7 +4822,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-165",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-10",
@@ -4833,17 +4833,17 @@
     ],
     "remaining": "Webhook replay chỉ một transaction/allocation/receipt/outbox.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 164,
-    "id": "FN-055-02-TC08",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC08",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Webhook và truy vấn provider cùng xác nhận",
@@ -4854,7 +4854,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-166",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-10",
@@ -4865,17 +4865,17 @@
     ],
     "remaining": "Webhook HTTP và provider synchronization thật tranh cùng invoice qua transaction lock; quyết toán một lần.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 165,
-    "id": "FN-055-01-TC08",
-    "function": "FN-055-01",
+    "id": "FN-054-01-TC08",
+    "function": "FN-054-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Lỗi ghi outbox sau cập nhật tiền trước commit",
@@ -4886,7 +4886,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-167",
-    "location": "FN-055-01",
+    "location": "FN-054-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-11",
@@ -4898,19 +4898,19 @@
     ],
     "remaining": "Fault injection tại OutboxMessage trong settlement thật rollback invoice/intent/transaction/allocation/receipt/webhook; retry phục hồi một lần.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-01-TC01",
-      "UNIT:FN-055-01-TC02",
-      "UNIT:FN-055-01-TC03",
-      "UNIT:FN-055-01-TC04",
-      "UNIT:FN-055-01-TC05"
+      "UNIT:FN-054-01-TC01",
+      "UNIT:FN-054-01-TC02",
+      "UNIT:FN-054-01-TC03",
+      "UNIT:FN-054-01-TC04",
+      "UNIT:FN-054-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 166,
-    "id": "FN-055-02-TC09",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC09",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Cùng provider transaction dùng cho hai hóa đơn",
@@ -4921,7 +4921,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-168",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-12",
@@ -4932,17 +4932,17 @@
     ],
     "remaining": "Hai invoice dùng cùng bank reference; khoản thứ hai 409 và không nhận phân bổ.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 167,
-    "id": "FN-055-02-TC10",
-    "function": "FN-055-02",
+    "id": "FN-054-02-TC10",
+    "function": "FN-054-02",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Redirect trình duyệt báo thành công nhưng provider chưa xác nhận",
@@ -4953,7 +4953,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-169",
-    "location": "FN-055-02",
+    "location": "FN-054-02",
     "decision": "MOVE_LEVEL",
     "targetLevel": "Web/Mobile + E2E",
     "newPlanId": null,
@@ -4962,17 +4962,17 @@
     "implementedBy": [],
     "remaining": "Query string redirect nằm ở UI/callback trình duyệt; xác nhận trạng thái vẫn do API/provider. Giữ một kiểm tra return-page E2E, không đếm thêm một Integration Billing trùng với webhook/refresh.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-02-TC01",
-      "UNIT:FN-055-02-TC02",
-      "UNIT:FN-055-02-TC03"
+      "UNIT:FN-054-02-TC01",
+      "UNIT:FN-054-02-TC02",
+      "UNIT:FN-054-02-TC03"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 168,
-    "id": "FN-055-03-TC01",
-    "function": "FN-055-03",
+    "id": "FN-054-03-TC01",
+    "function": "FN-054-03",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Checkout tạo chưa rõ kết quả rồi client retry",
@@ -4983,7 +4983,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-170",
-    "location": "FN-055-03",
+    "location": "FN-054-03",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-13",
@@ -4997,8 +4997,8 @@
   },
   {
     "row": 169,
-    "id": "FN-055-01-TC09",
-    "function": "FN-055-01",
+    "id": "FN-054-01-TC09",
+    "function": "FN-054-01",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Checkout/hóa đơn chạm hạn thanh toán",
@@ -5009,7 +5009,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-171",
-    "location": "FN-055-01",
+    "location": "FN-054-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-03",
@@ -5018,19 +5018,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-055-01-TC01",
-      "UNIT:FN-055-01-TC02",
-      "UNIT:FN-055-01-TC03",
-      "UNIT:FN-055-01-TC04",
-      "UNIT:FN-055-01-TC05"
+      "UNIT:FN-054-01-TC01",
+      "UNIT:FN-054-01-TC02",
+      "UNIT:FN-054-01-TC03",
+      "UNIT:FN-054-01-TC04",
+      "UNIT:FN-054-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 170,
-    "id": "FN-054-03-TC03",
-    "function": "FN-054-03",
+    "id": "FN-053-03-TC03",
+    "function": "FN-053-03",
     "level": "BE Integration",
     "service": "Billing-Payment",
     "scenario": "Biên nhận được đọc từ các workspace được phép",
@@ -5041,7 +5041,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-172",
-    "location": "FN-054-03",
+    "location": "FN-053-03",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-BILL-14",
@@ -5050,16 +5050,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-054-03-TC01",
-      "UNIT:FN-054-03-TC02"
+      "UNIT:FN-053-03-TC01",
+      "UNIT:FN-053-03-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 171,
-    "id": "FN-057-01-TC05",
-    "function": "FN-057-01",
+    "id": "FN-056-01-TC05",
+    "function": "FN-056-01",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Một sự kiện nghiệp vụ được gửi lại",
@@ -5070,7 +5070,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-173",
-    "location": "FN-057-01",
+    "location": "FN-056-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-04",
@@ -5081,16 +5081,16 @@
     ],
     "remaining": "Store thật trên hai context, một notification và một recipient.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-01-TC01",
-      "UNIT:FN-057-01-TC02"
+      "UNIT:FN-056-01-TC01",
+      "UNIT:FN-056-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 172,
-    "id": "FN-057-01-TC06",
-    "function": "FN-057-01",
+    "id": "FN-056-01-TC06",
+    "function": "FN-056-01",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Sự kiện có recipient thuộc nhiều tenant",
@@ -5101,7 +5101,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-174",
-    "location": "FN-057-01",
+    "location": "FN-056-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-03",
@@ -5112,16 +5112,16 @@
     ],
     "remaining": "Recipient account isolation đã qua trong public; còn matrix tenant.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-01-TC01",
-      "UNIT:FN-057-01-TC02"
+      "UNIT:FN-056-01-TC01",
+      "UNIT:FN-056-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 173,
-    "id": "FN-057-02-TC01",
-    "function": "FN-057-02",
+    "id": "FN-056-02-TC01",
+    "function": "FN-056-02",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Read-all và tin mới đến cùng lúc",
@@ -5132,7 +5132,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-175",
-    "location": "FN-057-02",
+    "location": "FN-056-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-05",
@@ -5148,8 +5148,8 @@
   },
   {
     "row": 174,
-    "id": "FN-057-03-TC04",
-    "function": "FN-057-03",
+    "id": "FN-056-03-TC04",
+    "function": "FN-056-03",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Token thiết bị được đăng ký lại bằng phiên khác",
@@ -5160,7 +5160,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-176",
-    "location": "FN-057-03",
+    "location": "FN-056-03",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-06",
@@ -5169,16 +5169,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-03-TC01",
-      "UNIT:FN-057-03-TC02"
+      "UNIT:FN-056-03-TC01",
+      "UNIT:FN-056-03-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 175,
-    "id": "FN-057-03-TC05",
-    "function": "FN-057-03",
+    "id": "FN-056-03-TC05",
+    "function": "FN-056-03",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "FCM trả token invalid hoặc provider lỗi",
@@ -5189,7 +5189,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-177",
-    "location": "FN-057-03",
+    "location": "FN-056-03",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-07",
@@ -5198,16 +5198,16 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-03-TC01",
-      "UNIT:FN-057-03-TC02"
+      "UNIT:FN-056-03-TC01",
+      "UNIT:FN-056-03-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 176,
-    "id": "FN-057-03-TC06",
-    "function": "FN-057-03",
+    "id": "FN-056-03-TC06",
+    "function": "FN-056-03",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Người dùng xóa token thiết bị của người khác",
@@ -5218,7 +5218,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-178",
-    "location": "FN-057-03",
+    "location": "FN-056-03",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-02",
@@ -5227,8 +5227,8 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-057-03-TC01",
-      "UNIT:FN-057-03-TC02"
+      "UNIT:FN-056-03-TC01",
+      "UNIT:FN-056-03-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -5276,8 +5276,8 @@
   },
   {
     "row": 178,
-    "id": "FN-061-02-TC02",
-    "function": "FN-061-02",
+    "id": "FN-060-02-TC02",
+    "function": "FN-060-02",
     "level": "BE Integration",
     "service": "Insights-Audit",
     "scenario": "Export của tenant A được tải từ tenant B",
@@ -5288,7 +5288,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-180",
-    "location": "FN-061-02",
+    "location": "FN-060-02",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-INSIGHTS-02",
@@ -5302,8 +5302,8 @@
   },
   {
     "row": 179,
-    "id": "FN-061-01-TC05",
-    "function": "FN-061-01",
+    "id": "FN-060-01-TC05",
+    "function": "FN-060-01",
     "level": "BE Integration",
     "service": "Insights-Audit",
     "scenario": "Nguồn báo cáo thiếu/timeout giữa truy vấn",
@@ -5314,7 +5314,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-181",
-    "location": "FN-061-01",
+    "location": "FN-060-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-INSIGHTS-05",
@@ -5323,10 +5323,10 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-061-01-TC01",
-      "UNIT:FN-061-01-TC02",
-      "UNIT:FN-061-01-TC03",
-      "UNIT:FN-061-01-TC04"
+      "UNIT:FN-060-01-TC01",
+      "UNIT:FN-060-01-TC02",
+      "UNIT:FN-060-01-TC03",
+      "UNIT:FN-060-01-TC04"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -5372,8 +5372,8 @@
   },
   {
     "row": 181,
-    "id": "FN-065-01-TC07",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC07",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "JWT nội bộ sai service hoặc sai tenant",
@@ -5384,7 +5384,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-183",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-01",
@@ -5395,19 +5395,19 @@
     ],
     "remaining": "RS256 issuer/service/account-JWT/tenant mismatch qua actual HTTP dependency, có positive control tới body validation.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 182,
-    "id": "FN-065-01-TC08",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC08",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "Cùng câu hỏi ở hai hiệp hội dùng cache",
@@ -5418,7 +5418,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-184",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-02",
@@ -5427,19 +5427,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 183,
-    "id": "FN-065-01-TC09",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC09",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "Cùng khóa và cùng payload gửi lại",
@@ -5450,7 +5450,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-185",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-03",
@@ -5461,19 +5461,19 @@
     ],
     "remaining": "Admission _claim đồng thời chỉ một execution; còn usage reservation và toàn execute workflow.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 184,
-    "id": "FN-065-01-TC10",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC10",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "Cùng khóa nhưng payload thay đổi",
@@ -5484,7 +5484,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-186",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "MERGE",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-03",
@@ -5495,19 +5495,19 @@
     ],
     "remaining": "Claim cùng khóa đổi fingerprint trả conflict, không thay execution đã lưu.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 185,
-    "id": "FN-065-01-TC11",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC11",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "Document bị ngừng/xóa trước khi retrieval",
@@ -5518,7 +5518,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-187",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-04",
@@ -5529,19 +5529,19 @@
     ],
     "remaining": "Full-text retrieval thật, tenant khác/rút active/hết hạn không trả bằng chứng.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 186,
-    "id": "FN-065-01-TC12",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC12",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "Provider ngắt stream giữa chừng",
@@ -5552,7 +5552,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-188",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-05",
@@ -5561,19 +5561,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 187,
-    "id": "FN-065-01-TC13",
-    "function": "FN-065-01",
+    "id": "FN-064-01-TC13",
+    "function": "FN-064-01",
     "level": "BE Integration",
     "service": "AI",
     "scenario": "Tool account-context nhận ID do user gợi ý",
@@ -5584,7 +5584,7 @@
     "date": null,
     "defect": null,
     "previousId": "BC-IT-189",
-    "location": "FN-065-01",
+    "location": "FN-064-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-AI-06",
@@ -5593,11 +5593,11 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-065-01-TC01",
-      "UNIT:FN-065-01-TC02",
-      "UNIT:FN-065-01-TC03",
-      "UNIT:FN-065-01-TC04",
-      "UNIT:FN-065-01-TC05"
+      "UNIT:FN-064-01-TC01",
+      "UNIT:FN-064-01-TC02",
+      "UNIT:FN-064-01-TC03",
+      "UNIT:FN-064-01-TC04",
+      "UNIT:FN-064-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -5634,8 +5634,8 @@
   },
   {
     "row": 189,
-    "id": "FN-035-01-TC07",
-    "function": "FN-035-01",
+    "id": "FN-034-01-TC07",
+    "function": "FN-034-01",
     "level": "BE Integration",
     "service": "B2B-Networking",
     "scenario": "Bài BUY/SELL dùng đơn vị đã ngừng hoặc không tồn tại",
@@ -5646,7 +5646,7 @@
     "date": null,
     "defect": null,
     "previousId": "RECLASS-IT-002",
-    "location": "FN-035-01",
+    "location": "FN-034-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-B2B-15",
@@ -5655,19 +5655,19 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-035-01-TC01",
-      "UNIT:FN-035-01-TC02",
-      "UNIT:FN-035-01-TC03",
-      "UNIT:FN-035-01-TC04",
-      "UNIT:FN-035-01-TC05"
+      "UNIT:FN-034-01-TC01",
+      "UNIT:FN-034-01-TC02",
+      "UNIT:FN-034-01-TC03",
+      "UNIT:FN-034-01-TC04",
+      "UNIT:FN-034-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
   },
   {
     "row": 190,
-    "id": "FN-058-02-TC01",
-    "function": "FN-058-02",
+    "id": "FN-057-02-TC01",
+    "function": "FN-057-02",
     "level": "BE Integration",
     "service": "Notification",
     "scenario": "Gửi thử email khi SMTP thiếu cấu hình cần thiết",
@@ -5678,7 +5678,7 @@
     "date": null,
     "defect": null,
     "previousId": "RECLASS-IT-003",
-    "location": "FN-058-02",
+    "location": "FN-057-02",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-NOTIFY-08",
@@ -5692,8 +5692,8 @@
   },
   {
     "row": 191,
-    "id": "FN-060-01-TC03",
-    "function": "FN-060-01",
+    "id": "FN-059-01-TC03",
+    "function": "FN-059-01",
     "level": "BE Integration",
     "service": "Insights-Audit",
     "scenario": "Nguồn dữ liệu tham gia chưa đủ hoặc trễ",
@@ -5704,7 +5704,7 @@
     "date": null,
     "defect": null,
     "previousId": "RECLASS-IT-004",
-    "location": "FN-060-01",
+    "location": "FN-059-01",
     "decision": "KEEP",
     "targetLevel": "BE Integration",
     "newPlanId": "RP-INSIGHTS-07",
@@ -5713,8 +5713,8 @@
     "implementedBy": [],
     "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
     "relatedPlannedUnitIds": [
-      "UNIT:FN-060-01-TC01",
-      "UNIT:FN-060-01-TC02"
+      "UNIT:FN-059-01-TC01",
+      "UNIT:FN-059-01-TC02"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null
@@ -5747,38 +5747,6 @@
       "UNIT:FN-018-03-TC01",
       "UNIT:FN-018-03-TC02",
       "UNIT:FN-018-03-TC03"
-    ],
-    "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
-    "removedUnitOnlyVariants": null
-  },
-  {
-    "row": 193,
-    "id": "FN-034-01-TC06",
-    "function": "FN-034-01",
-    "level": "BE Integration",
-    "service": "B2B-Networking",
-    "scenario": "Catalog tham chiếu đơn vị inactive hoặc không tồn tại",
-    "input": "Catalog tham chiếu đơn vị inactive hoặc không tồn tại",
-    "expected": "Không lưu mục sai; mục HIDDEN không lộ cho người xem khác",
-    "type": "A",
-    "result": null,
-    "date": null,
-    "defect": null,
-    "previousId": "RECLASS-IT-006",
-    "location": "FN-034-01",
-    "decision": "KEEP",
-    "targetLevel": "BE Integration",
-    "newPlanId": "RP-B2B-16",
-    "reason": "Catalog write/query DB, hai company; không gộp với bài đăng vì khác đường lưu/quyền đọc.",
-    "coverage": "NOT_IMPLEMENTED",
-    "implementedBy": [],
-    "remaining": "Chưa có test tự động chứng minh đầy đủ ca này; giữ trong kế hoạch, không đánh dấu pass.",
-    "relatedPlannedUnitIds": [
-      "UNIT:FN-034-01-TC01",
-      "UNIT:FN-034-01-TC02",
-      "UNIT:FN-034-01-TC03",
-      "UNIT:FN-034-01-TC04",
-      "UNIT:FN-034-01-TC05"
     ],
     "unitRelationshipNote": "Chỉ là danh sách Unit cùng function để đối chiếu; Unit đang làm dở, không phải chứng cứ đã pass hoặc trùng toàn bộ Integration.",
     "removedUnitOnlyVariants": null

@@ -13,5 +13,8 @@
     <ProjectReference Include="../../src/BizConnect.Notification.Domain/BizConnect.Notification.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.Notification.Application/BizConnect.Notification.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/shared/UnitCase.cs" Link="Report5/UnitCase.cs" />
+  </ItemGroup>
 </Project>
 

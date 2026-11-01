@@ -16,4 +16,7 @@
     <ProjectReference Include="../../src/BizConnect.CompanyMembership.Infrastructure/BizConnect.CompanyMembership.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BizConnect.CompanyMembership.API/BizConnect.CompanyMembership.API.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/shared/UnitCase.cs" Link="Report5/UnitCase.cs" />
+  </ItemGroup>
 </Project>

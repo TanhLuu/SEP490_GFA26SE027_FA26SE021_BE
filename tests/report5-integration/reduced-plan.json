@@ -1,8 +1,8 @@
 {
   "baselineCommit": "c9f3f9ca",
-  "originalCases": 193,
+  "originalCases": 192,
   "plannedUnitCases": 295,
-  "reducedIntegrationGroups": 121,
+  "reducedIntegrationGroups": 120,
   "movedCases": 2,
   "entireCasesDeletedAsUnitDuplicates": 0,
   "unitOnlyVariantSetsRemoved": 2,
@@ -12,14 +12,14 @@
     "Company-Membership": 23,
     "Billing-Payment": 14,
     "Community-Event": 12,
-    "B2B-Networking": 16,
+    "B2B-Networking": 15,
     "Notification": 8,
     "Insights-Audit": 7,
     "AI": 6,
     "Gateway": 5
   },
   "coverage": {
-    "NOT_IMPLEMENTED": 94,
+    "NOT_IMPLEMENTED": 93,
     "PARTIAL": 12,
     "COVERED": 15
   },
@@ -164,8 +164,8 @@
       "title": "Thống kê sử dụng AI phân biệt thành công, lỗi và từ chối hạn mức",
       "boundary": "Sự kiện/adapter AI → tổng hợp DB → response thống kê.",
       "originalIds": [
-        "FN-064-02-TC01",
-        "FN-064-02-TC02"
+        "FN-063-02-TC01",
+        "FN-063-02-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -180,8 +180,8 @@
       "title": "Policy AI: lưu phiên bản và chống cập nhật cũ",
       "boundary": "HTTP/adapter → policy DB; bỏ ma trận kiểu dữ liệu/min-max đã thuộc Unit, giữ kiểm version và persistence.",
       "originalIds": [
-        "FN-064-01-TC07",
-        "FN-064-01-TC08"
+        "FN-063-01-TC07",
+        "FN-063-01-TC08"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -195,7 +195,7 @@
       "title": "Quản trị provider/model và khả năng gắn vào gói",
       "boundary": "HTTP → AI adapter → danh mục persisted; không gọi model thương mại.",
       "originalIds": [
-        "FN-063-02-TC01"
+        "FN-062-02-TC01"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -773,7 +773,7 @@
       "title": "Trợ lý không truy xuất tài liệu/tài khoản ngoài tenant",
       "boundary": "Company adapter → AI request/context allowlist; kiểm request thực gửi qua port và response.",
       "originalIds": [
-        "FN-065-01-TC06"
+        "FN-064-01-TC06"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -867,8 +867,8 @@
       "title": "Merchant hiệp hội: lưu khác với bật nhận tiền",
       "boundary": "HTTP → secret store/merchant DB → checkout readiness; provider dùng local stub.",
       "originalIds": [
-        "FN-053-01-TC03",
-        "FN-053-01-TC04"
+        "FN-052-01-TC03",
+        "FN-052-01-TC04"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -884,9 +884,9 @@
       "title": "Merchant nền tảng: lưu khóa, che secret và authority SA",
       "boundary": "HTTP serialization + cipher/store thật; Business/AA không truy cập cấu hình.",
       "originalIds": [
-        "FN-052-01-TC07",
-        "FN-052-01-TC08",
-        "FN-052-01-TC09"
+        "FN-051-01-TC07",
+        "FN-051-01-TC08",
+        "FN-051-01-TC09"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -904,9 +904,9 @@
       "title": "Checkout: payer/số tiền từ hóa đơn và kiểm hạn thanh toán",
       "boundary": "API → verified invoice → PayOS stub; denial không tạo payment intent/order.",
       "originalIds": [
-        "FN-055-01-TC06",
-        "FN-055-01-TC07",
-        "FN-055-01-TC09"
+        "FN-054-01-TC06",
+        "FN-054-01-TC07",
+        "FN-054-01-TC09"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -920,7 +920,7 @@
       "title": "Provider timeout khi đối soát không đổi PAID",
       "boundary": "HTTP provider stub timeout → payment store; trạng thái tiền giữ an toàn.",
       "originalIds": [
-        "FN-055-02-TC04"
+        "FN-054-02-TC04"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -937,8 +937,8 @@
       "title": "Khoản thu hiệp hội phân biệt payer/payee",
       "boundary": "Query DB nhiều loại invoice → danh sách/tổng theo bên trả/nhận.",
       "originalIds": [
-        "FN-054-01-TC01",
-        "FN-054-01-TC02"
+        "FN-053-01-TC01",
+        "FN-053-01-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -953,8 +953,8 @@
       "title": "Hủy khoản chưa thu; không hủy PAID hoặc lách đăng ký sự kiện",
       "boundary": "Receiver authorization → payment cancellation → persisted invoice/history.",
       "originalIds": [
-        "FN-056-01-TC04",
-        "FN-056-01-TC05"
+        "FN-055-01-TC04",
+        "FN-055-01-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -970,9 +970,9 @@
       "title": "Hồ sơ tài chính hợp nhất không nhân bản invoice",
       "boundary": "Invoice + nhiều attempts/transactions → workspace query và authority SA.",
       "originalIds": [
-        "FN-054-02-TC02",
-        "FN-054-02-TC03",
-        "FN-054-02-TC04"
+        "FN-053-02-TC02",
+        "FN-053-02-TC03",
+        "FN-053-02-TC04"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -988,9 +988,9 @@
       "title": "Tổng thu và drilldown khớp các hóa đơn cấu thành",
       "boundary": "SQL aggregate/join → drilldown + authority; không lặp phép cộng thuần Unit.",
       "originalIds": [
-        "FN-054-01-TC03",
-        "FN-054-01-TC04",
-        "FN-054-01-TC05"
+        "FN-053-01-TC03",
+        "FN-053-01-TC04",
+        "FN-053-01-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1005,8 +1005,8 @@
       "title": "Webhook sai xác minh/đơn/số tiền không ghi nhận thu",
       "boundary": "HTTP webhook → verifier → đối chiếu persisted intent/invoice; snapshot DB không đổi.",
       "originalIds": [
-        "FN-055-02-TC05",
-        "FN-055-02-TC06"
+        "FN-054-02-TC05",
+        "FN-054-02-TC06"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1024,8 +1024,8 @@
       "title": "Webhook replay tranh provider refresh chỉ quyết toán một lần",
       "boundary": "Hai luồng xác nhận cùng invoice → transaction lock/unique event; đếm transaction và outbox.",
       "originalIds": [
-        "FN-055-02-TC07",
-        "FN-055-02-TC08"
+        "FN-054-02-TC07",
+        "FN-054-02-TC08"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1041,7 +1041,7 @@
       "title": "Lỗi outbox sau cập nhật tiền rollback toàn bộ",
       "boundary": "Fault injection tại PostgreSQL trong đường quyết toán thật; DB primitive chỉ là kiểm tra nền, chưa đủ thay luồng này.",
       "originalIds": [
-        "FN-055-01-TC08"
+        "FN-054-01-TC08"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1058,7 +1058,7 @@
       "title": "Một provider transaction không được phân bổ hai invoice",
       "boundary": "Hai invoice/transactions thật + unique financial identity; không chỉ xét số tiền.",
       "originalIds": [
-        "FN-055-02-TC09"
+        "FN-054-02-TC09"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1074,7 +1074,7 @@
       "title": "Checkout chưa rõ kết quả phải đối soát khóa trước retry",
       "boundary": "Intent DB → PayOS stub unknown result → retry; kiểm số đơn thực tạo.",
       "originalIds": [
-        "FN-055-03-TC01"
+        "FN-054-03-TC01"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1088,7 +1088,7 @@
       "title": "Biên nhận dùng chung giữa các workspace được phép",
       "boundary": "Receipt store → các API view; một chứng từ persisted, không phát hành lại.",
       "originalIds": [
-        "FN-054-03-TC03"
+        "FN-053-03-TC03"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1103,8 +1103,8 @@
       "title": "Vòng đời bài tin và chống ghi đè đồng thời",
       "boundary": "Article/history DB + hai context phiên bản; không chỉ gọi Article.Update trong bộ nhớ.",
       "originalIds": [
-        "FN-045-02-TC04",
-        "FN-045-02-TC05"
+        "FN-044-02-TC04",
+        "FN-044-02-TC05"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -1121,8 +1121,8 @@
       "title": "Lịch sử/thống kê đọc tin theo tenant",
       "boundary": "Version/read aggregate query → response; tenant khác không đọc được.",
       "originalIds": [
-        "FN-045-03-TC01",
-        "FN-045-03-TC02"
+        "FN-044-03-TC01",
+        "FN-044-03-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1138,9 +1138,9 @@
       "title": "Bài/tệp công khai và MEMBERS_ONLY theo authority",
       "boundary": "API article → membership/authority → private media; link trực tiếp không bỏ qua quyền.",
       "originalIds": [
-        "FN-046-01-TC01",
-        "FN-046-02-TC01",
-        "FN-046-01-TC02"
+        "FN-045-01-TC01",
+        "FN-045-02-TC01",
+        "FN-045-01-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1155,8 +1155,8 @@
       "title": "Khảo sát ẩn danh và nộp lại không thêm participation",
       "boundary": "Answer/participation transaction + unique index + result projection; không lặp ma trận điểm ngoài thang của Unit.",
       "originalIds": [
-        "FN-047-04-TC01",
-        "FN-047-03-TC04"
+        "FN-046-04-TC01",
+        "FN-046-03-TC04"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1171,8 +1171,8 @@
       "title": "Bỏ phiếu đồng thời, ballot tách định danh participation",
       "boundary": "Voting repository + PostgreSQL race/unique; kiểm schema và dữ liệu sau bỏ phiếu.",
       "originalIds": [
-        "FN-048-02-TC03",
-        "FN-048-02-TC04"
+        "FN-047-02-TC03",
+        "FN-047-02-TC04"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1190,8 +1190,8 @@
       "title": "Điểm danh QR và offline/manual không ghi lặp",
       "boundary": "HTTP → verify QR → attendance unique DB; không chạy lại toàn bộ biên cửa sổ/khác sự kiện đã có Unit.",
       "originalIds": [
-        "FN-051-03-TC03",
-        "FN-051-02-TC08"
+        "FN-050-03-TC03",
+        "FN-050-02-TC08"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1205,7 +1205,7 @@
       "title": "Nhiều đăng ký tranh chỗ cuối",
       "boundary": "Concurrent registration transactions và capacity counter; assert trạng thái giữ/chờ sau commit.",
       "originalIds": [
-        "FN-050-01-TC08"
+        "FN-049-01-TC08"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1219,7 +1219,7 @@
       "title": "Hủy đăng ký đã thu tiền không tự hoàn tiền/xóa giao dịch",
       "boundary": "Registration cancellation → Billing adapter + persisted invoice/registration.",
       "originalIds": [
-        "FN-050-02-TC01"
+        "FN-049-02-TC01"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1233,7 +1233,7 @@
       "title": "InvoicePaid replay chỉ xác nhận một đăng ký",
       "boundary": "Actual consumer/inbox → registration confirmation transaction.",
       "originalIds": [
-        "FN-050-01-TC09"
+        "FN-049-01-TC09"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1247,7 +1247,7 @@
       "title": "Billing lỗi khi đang giữ chỗ có trạng thái đối soát",
       "boundary": "Reservation DB → invoice stub failure → reconcile/release; không để chỗ mồ côi.",
       "originalIds": [
-        "FN-050-01-TC10"
+        "FN-049-01-TC10"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1261,7 +1261,7 @@
       "title": "Hủy và đôn hàng chờ đồng thời",
       "boundary": "Concurrent cancellation/promotion locks → chỉ một người nhận mỗi chỗ.",
       "originalIds": [
-        "FN-050-01-TC11"
+        "FN-049-01-TC11"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1275,7 +1275,7 @@
       "title": "Danh sách cử tri chốt không đổi theo cập nhật hội viên",
       "boundary": "Mở phiên tạo snapshot DB → membership update → đối chiếu electorate.",
       "originalIds": [
-        "FN-048-01-TC06"
+        "FN-047-01-TC06"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1290,8 +1290,8 @@
       "title": "Đơn vị đo: SA CRUD và chặn Business/AA",
       "boundary": "HTTP → catalog DB; không khôi phục trang cấu hình thời hạn đã bỏ.",
       "originalIds": [
-        "FN-044-01-TC01",
-        "FN-044-01-TC02"
+        "FN-043-01-TC01",
+        "FN-043-01-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1306,8 +1306,8 @@
       "title": "Lịch sử tương tác chỉ của doanh nghiệp hiện tại",
       "boundary": "API → verified company → interaction query; không có SavedPost.",
       "originalIds": [
-        "FN-037-01-TC01",
-        "FN-037-01-TC02"
+        "FN-036-01-TC01",
+        "FN-036-01-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1321,7 +1321,7 @@
       "title": "Mở gợi ý AI phải kiểm lại quyền ứng viên",
       "boundary": "Recommendation/cache result → live relation/status DB → projection.",
       "originalIds": [
-        "FN-038-01-TC05"
+        "FN-037-01-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1351,7 +1351,7 @@
       "title": "Lời mời song song cùng cặp và quyền rút lời mời",
       "boundary": "Concurrent requests → normalized pair unique + requester authorization.",
       "originalIds": [
-        "FN-040-01-TC04"
+        "FN-039-01-TC04"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -1368,8 +1368,8 @@
       "title": "Quét QR danh thiếp cố định và Company authority",
       "boundary": "QR resolver → verified company/visibility → card; không có mã nhập/đổi QR cũ.",
       "originalIds": [
-        "FN-043-02-TC01",
-        "FN-043-02-TC02"
+        "FN-042-02-TC01",
+        "FN-042-02-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1384,8 +1384,8 @@
       "title": "Chat/tệp riêng chỉ cho bên tham gia có authority",
       "boundary": "HTTP → conversation membership → attachment storage; không chỉ gọi ID validator.",
       "originalIds": [
-        "FN-041-04-TC01",
-        "FN-041-02-TC05"
+        "FN-040-04-TC01",
+        "FN-040-02-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1399,7 +1399,7 @@
       "title": "Chặn/bỏ chặn/kết thúc quan hệ giữ lịch sử đúng quy tắc",
       "boundary": "Connection lifecycle/history transaction → chat read permission.",
       "originalIds": [
-        "FN-040-04-TC03"
+        "FN-039-04-TC03"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1413,7 +1413,7 @@
       "title": "Tạo kết nối gặp lỗi outbox phải rollback",
       "boundary": "Fault injection ở outbox DB trong repository create thật; kiểm connection/history/event cùng rollback.",
       "originalIds": [
-        "FN-040-01-TC05"
+        "FN-039-01-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1427,7 +1427,7 @@
       "title": "Nhận giới thiệu không tự tạo connection/conversation",
       "boundary": "Introduction workflow → ba bảng persisted; gửi kết nối là bước riêng.",
       "originalIds": [
-        "FN-040-01-TC06"
+        "FN-039-01-TC06"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1442,8 +1442,8 @@
       "title": "Xóa lịch sử phía mình, bên kia giữ và tin mới xuất hiện",
       "boundary": "Actual messaging repository → marker/sequence SQL; hai phía có kết quả khác nhau.",
       "originalIds": [
-        "FN-041-04-TC02",
-        "FN-041-04-TC03"
+        "FN-040-04-TC02",
+        "FN-040-04-TC03"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1459,7 +1459,7 @@
       "title": "Receipt replay không trùng và unread nhất quán",
       "boundary": "Receipt store + unique index + unread projection, không chỉ factory tạo receipt.",
       "originalIds": [
-        "FN-041-03-TC02"
+        "FN-040-03-TC02"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -1475,7 +1475,7 @@
       "title": "Realtime đã mở phải kiểm lại sau chặn kết nối",
       "boundary": "WebSocket thật → thay connection state DB → gửi/đọc tiếp; không thay bằng test REST.",
       "originalIds": [
-        "FN-041-02-TC06"
+        "FN-040-02-TC06"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1489,7 +1489,7 @@
       "title": "Route chỉnh sửa/xóa từng tin đã bỏ không tồn tại",
       "boundary": "Kiểm bảng route/pipeline HTTP thực; chỉ còn xóa lịch sử phía người bấm.",
       "originalIds": [
-        "FN-041-04-TC04"
+        "FN-040-04-TC04"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1503,21 +1503,7 @@
       "title": "Bài BUY/SELL chỉ tham chiếu đơn vị đang dùng",
       "boundary": "Post create/update → catalog DB → persisted reference; không kiểm enum đơn lẻ.",
       "originalIds": [
-        "FN-035-01-TC07"
-      ],
-      "coverage": "NOT_IMPLEMENTED",
-      "implementedBy": []
-    },
-    {
-      "id": "RP-B2B-16",
-      "sourceRows": [
-        193
-      ],
-      "service": "B2B-Networking",
-      "title": "Catalog doanh nghiệp: đơn vị hợp lệ và HIDDEN không lộ",
-      "boundary": "Catalog write/query DB, hai company; không gộp với bài đăng vì khác đường lưu/quyền đọc.",
-      "originalIds": [
-        "FN-034-01-TC06"
+        "FN-034-01-TC07"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1531,7 +1517,7 @@
       "title": "Quản trị mẫu/cấu hình chỉ đúng authority SA",
       "boundary": "HTTP → permissions → template/config store.",
       "originalIds": [
-        "FN-059-01-TC01"
+        "FN-058-01-TC01"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1546,8 +1532,8 @@
       "title": "Thiết bị push thuộc đúng Business/chủ token",
       "boundary": "API đăng ký/xóa → verified account/company → device store.",
       "originalIds": [
-        "FN-057-03-TC03",
-        "FN-057-03-TC06"
+        "FN-056-03-TC03",
+        "FN-056-03-TC06"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1562,8 +1548,8 @@
       "title": "Inbox recipient và tenant không đọc chéo",
       "boundary": "Actual store query + auth API; hai tenant/recipient thực, không chỉ public recipient.",
       "originalIds": [
-        "FN-057-01-TC04",
-        "FN-057-01-TC06"
+        "FN-056-01-TC04",
+        "FN-056-01-TC06"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -1579,7 +1565,7 @@
       "title": "Producer event replay không nhân notification/recipient",
       "boundary": "Actual notification store qua hai context; unique source identity và recipient rows.",
       "originalIds": [
-        "FN-057-01-TC05"
+        "FN-056-01-TC05"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1595,7 +1581,7 @@
       "title": "Read-all tranh tin đến mới theo cutoff xác định",
       "boundary": "Store transaction/cutoff + unread count; kiểm cả cạnh tranh, không đếm mock calls.",
       "originalIds": [
-        "FN-057-02-TC01"
+        "FN-056-02-TC01"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -1611,7 +1597,7 @@
       "title": "Token thiết bị đổi phiên không giữ owner cũ trái contract",
       "boundary": "Hai login/account → đăng ký lại cùng token → device ownership DB.",
       "originalIds": [
-        "FN-057-03-TC04"
+        "FN-056-03-TC04"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1625,7 +1611,7 @@
       "title": "FCM invalid token/lỗi provider không báo delivered giả",
       "boundary": "Worker → FCM local stub → delivery/device/retry DB.",
       "originalIds": [
-        "FN-057-03-TC05"
+        "FN-056-03-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1639,7 +1625,7 @@
       "title": "SMTP thiếu cấu hình trả lỗi an toàn",
       "boundary": "Admin HTTP → runtime config → email transport, không gửi mail thật và không lộ secret.",
       "originalIds": [
-        "FN-058-02-TC01"
+        "FN-057-02-TC01"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1653,7 +1639,7 @@
       "title": "AI/provider lỗi khi job chạy có fallback minh bạch",
       "boundary": "Job worker → AI stub → persisted status/rationale AI hoặc RULES.",
       "originalIds": [
-        "FN-060-02-TC05"
+        "FN-059-02-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1668,8 +1654,8 @@
       "title": "Export chỉ tải đúng tenant, READY và chưa hết hạn",
       "boundary": "Job state/tenant DB → download authorization → file; không chỉ gọi enum transition.",
       "originalIds": [
-        "FN-061-02-TC01",
-        "FN-061-02-TC02"
+        "FN-060-02-TC01",
+        "FN-060-02-TC02"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1683,7 +1669,7 @@
       "title": "Audit read/export không lộ secret từ dữ liệu nghiệp vụ",
       "boundary": "Ingestion → persisted sanitized event → query/export serialization.",
       "originalIds": [
-        "FN-062-01-TC03"
+        "FN-061-01-TC03"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1713,7 +1699,7 @@
       "title": "Nguồn báo cáo timeout không giả tổng số 0",
       "boundary": "Report adapter fault → response evidence/availability.",
       "originalIds": [
-        "FN-061-01-TC05"
+        "FN-060-01-TC05"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1741,7 +1727,7 @@
       "title": "Chăm sóc hội viên thiếu/trễ nguồn có tình trạng bằng chứng",
       "boundary": "Engagement source adapter → read model/job → API; không bịa sự kiện.",
       "originalIds": [
-        "FN-060-01-TC03"
+        "FN-059-01-TC03"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1755,7 +1741,7 @@
       "title": "JWT nội bộ sai caller/tenant dừng trước model/context",
       "boundary": "Actual FastAPI dependencies + RS256 fixture + signed-tenant binding; không override auth.",
       "originalIds": [
-        "FN-065-01-TC07"
+        "FN-064-01-TC07"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1771,7 +1757,7 @@
       "title": "Cache câu hỏi giống nhau không chia sẻ giữa hiệp hội",
       "boundary": "Actual cache backend/key/manifest + tenant-bound retrieval; không chỉ so sánh key strings.",
       "originalIds": [
-        "FN-065-01-TC08"
+        "FN-064-01-TC08"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1786,8 +1772,8 @@
       "title": "Khóa AI replay cùng payload và conflict khi đổi payload",
       "boundary": "Actual admission lock + partial unique PostgreSQL + usage reservation; không chỉ mock idempotency repository.",
       "originalIds": [
-        "FN-065-01-TC09",
-        "FN-065-01-TC10"
+        "FN-064-01-TC09",
+        "FN-064-01-TC10"
       ],
       "coverage": "PARTIAL",
       "implementedBy": [
@@ -1803,7 +1789,7 @@
       "title": "Retrieval không dùng document ngừng/xóa/hết hạn",
       "boundary": "Actual PostgreSQL full-text join/filter; có positive control và tenant thứ hai.",
       "originalIds": [
-        "FN-065-01-TC11"
+        "FN-064-01-TC11"
       ],
       "coverage": "COVERED",
       "implementedBy": [
@@ -1819,7 +1805,7 @@
       "title": "Provider ngắt stream không lưu hoàn tất giả và nhả slot",
       "boundary": "Real HTTP streaming stub → orchestration → execution/usage/slot cleanup DB.",
       "originalIds": [
-        "FN-065-01-TC12"
+        "FN-064-01-TC12"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []
@@ -1833,7 +1819,7 @@
       "title": "Account-context tool chỉ nhận ID đã được service xác minh",
       "boundary": "Company/AI tool adapter → trusted account context; user text không trở thành authority.",
       "originalIds": [
-        "FN-065-01-TC13"
+        "FN-064-01-TC13"
       ],
       "coverage": "NOT_IMPLEMENTED",
       "implementedBy": []

@@ -13,5 +13,8 @@
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Domain/BizConnect.InsightsAudit.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Application/BizConnect.InsightsAudit.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/shared/UnitCase.cs" Link="Report5/UnitCase.cs" />
+  </ItemGroup>
 </Project>
 
