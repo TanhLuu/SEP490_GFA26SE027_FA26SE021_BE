@@ -5,7 +5,7 @@
 - BE, Web và Android: bỏ bảng quản lý người đại diện riêng/chức danh, năng lực doanh nghiệp, thị trường, quy mô, website và cờ liên hệ/ngành nghề chính.
 - Gỡ entity, mapping, DTO, command/handler, API CRUD, menu, form, bộ lọc và dữ liệu seed tương ứng.
 - Giữ tên người đại diện từ tài khoản Business trong IAM; hiển thị ở SA, AA và hồ sơ Business Web/Android.
-- Giữ tên doanh nghiệp, mã số thuế, giới thiệu, ngày thành lập, logo, liên hệ/địa chỉ, ngành nghề và sản phẩm/dịch vụ. Business vẫn dùng tài khoản IAM của mình.
+- Giữ tên doanh nghiệp, mã số thuế, giới thiệu, ngày thành lập, logo, liên hệ/địa chỉ, ngành nghề. Business vẫn dùng tài khoản IAM của mình.
 - B2B và Company → AI chỉ đồng bộ thông tin còn được hỗ trợ. Không bỏ quyền lợi gói hoặc khả năng Chat/Embedding của mô hình AI.
 - SA xem PDF/ảnh ngay trong popup qua API có xác thực `/api/admin/business-registrations/{id}/documents/{documentId}/view`; gỡ endpoint download riêng của SA. Business vẫn tải được tài liệu của chính mình.
 - Popup không có nút tải xuống, PDF ẩn thanh công cụ. Đây là hạn chế thao tác giao diện; người đã được cấp quyền xem vẫn có thể lưu nội dung bằng công cụ trình duyệt.

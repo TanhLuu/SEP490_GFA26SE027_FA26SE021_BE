@@ -10,7 +10,6 @@ public static class DependencyInjection
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(CompanyAuthorityBehavior<,>));
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(B2BPackageBehavior<,>));
         services.AddScoped<BusinessNeeds.BusinessNeedMutations>();
-        services.AddScoped<Catalog.CatalogMutations>();
         services.AddScoped<BusinessNeeds.MeasurementUnitCatalog>();
         services.AddScoped<Networking.NetworkingMutations>();
         services.AddScoped<Networking.ConnectionContextValidator>();

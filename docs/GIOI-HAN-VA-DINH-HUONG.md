@@ -22,10 +22,6 @@ Tài liệu này xác định phạm vi hiện tại (Baseline), lý do kỹ thu
 
 Các hạng mục dưới đây thuộc định hướng phát triển ở các phiên bản tiếp theo:
 
-### 2.1. Catalog Sản Phẩm Doanh Nghiệp Chuyên Sâu
-- **Hiện tại**: B2B Networking tập trung vào nhu cầu cung ứng, tìm kiếm đối tác, bài đăng giao thương (Business Needs) và hồ sơ năng lực cốt lõi.
-- **Định hướng**: Mở rộng module Catalog sản phẩm/dịch vụ chi tiết với thư viện ảnh, thông số kỹ thuật đa ngành và bảng giá ưu đãi nội bộ giữa các hội viên.
-
 ### 2.2. AI Matching Playground
 - **Hiện tại**: Thuật toán B2B Matching chạy tự động dựa trên vector embedding của hồ sơ doanh nghiệp và nhu cầu đăng tải, tính điểm tương đồng Cosine Similarity và kết hợp luật kinh doanh.
 - **Định hướng**: Cung cấp giao diện trực quan hóa không gian vector (Embedding Space Playground) dành cho Quản trị viên (Admin) để mô phỏng, tinh chỉnh trọng số matching và kiểm tra độ chính xác của các cặp ghép nối trước khi phát hành diện rộng.
@@ -98,7 +94,6 @@ Các hạng mục dưới đây thuộc định hướng phát triển ở các 
 | Hạng mục | Hiện trạng (Baseline) | Định hướng phát triển |
 |---|---|---|
 | **Schema cho Membership & AI** | Đã có RLS ở DB và lọc tenant ở code; bảo vệ độc lập ngữ cảnh. | Chuyển sang Schema-per-tenant chuyên biệt khi mở rộng quy mô. |
-| **Catalog sản phẩm** | Hồ sơ năng lực doanh nghiệp và bài đăng nhu cầu B2B. | Danh mục sản phẩm chi tiết, thư viện ảnh và báo giá B2B. |
 | **AI Matching Playground** | Thuật toán vector matching chạy tự động theo sự kiện. | Giao diện mô phỏng không gian vector và tùy biến trọng số cho Admin. |
 | **Gửi thông báo thủ công** | Thông báo tự động theo sự kiện nghiệp vụ và mẫu sẵn có. | Trung tâm phát sóng thông báo tùy biến theo nhóm đối tượng. |
 | **Dashboard SA Telemetry** | Ghi nhận Audit Log tập trung tại `insights-audit-service`. | Dashboard quan sát APM, latency P95/P99 và đo lường GPU LLM thời gian thực. |

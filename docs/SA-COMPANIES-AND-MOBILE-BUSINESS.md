@@ -12,7 +12,7 @@ Bổ sung 10 ca unit test: non-SA bị chặn trước khi đọc store; company
 
 Web có menu **Doanh nghiệp → Doanh nghiệp đã duyệt**:
 - `/admin/companies`: tìm tên/MST, lọc trạng thái, phân trang, ngày duyệt và số membership ACTIVE.
-- `/admin/companies/:companyId`: pháp lý, liên hệ, người đại diện, ngành nghề, sản phẩm/dịch vụ, năng lực, thị trường, hiển thị, danh sách hiệp hội; link đến giấy tờ và chi tiết hiệp hội.
+- `/admin/companies/:companyId`: pháp lý, liên hệ, người đại diện, ngành nghề, năng lực, thị trường, hiển thị, danh sách hiệp hội; link đến giấy tờ và chi tiết hiệp hội.
 - Tên hiệp hội dùng API Tenant/resolver hiện có, không dùng UUID làm tên. ID vẫn giữ trong URL/request.
 - Guard SUPER_ADMIN của route tree và kiểm tra quyền IAM ở Company được giữ nguyên. Không thêm quyền sửa hồ sơ cho SA.
 - 6 Vitest cho điều hướng/quyền, tìm kiếm và phân trang, hồ sơ và tên hiệp hội, giấy tờ, empty và 404.

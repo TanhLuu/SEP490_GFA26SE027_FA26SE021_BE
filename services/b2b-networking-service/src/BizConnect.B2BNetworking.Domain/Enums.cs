@@ -6,10 +6,6 @@ namespace BizConnect.B2BNetworking.Domain;
 public enum NeedType { BUY, SELL }
 [System.Text.Json.Serialization.JsonConverter(typeof(B2BStringEnumConverter<BusinessNeedStatus>))]
 public enum BusinessNeedStatus { DRAFT, ACTIVE, PAUSED, CLOSED }
-[System.Text.Json.Serialization.JsonConverter(typeof(B2BStringEnumConverter<CatalogItemKind>))]
-public enum CatalogItemKind { PRODUCT, SERVICE }
-[System.Text.Json.Serialization.JsonConverter(typeof(B2BStringEnumConverter<CatalogItemStatus>))]
-public enum CatalogItemStatus { ACTIVE, HIDDEN }
 [System.Text.Json.Serialization.JsonConverter(typeof(B2BStringEnumConverter<IntroducerType>))]
 public enum IntroducerType { BUSINESS }
 [System.Text.Json.Serialization.JsonConverter(typeof(B2BStringEnumConverter<IntroductionStatus>))]

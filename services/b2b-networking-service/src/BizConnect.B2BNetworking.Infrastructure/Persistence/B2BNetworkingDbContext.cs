@@ -11,7 +11,6 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
     public DbSet<MeasurementUnit> MeasurementUnits => Set<MeasurementUnit>();
-    public DbSet<CompanyCatalogItem> CompanyCatalogItems => Set<CompanyCatalogItem>();
     public DbSet<BusinessNeed> BusinessNeeds => Set<BusinessNeed>();
     public DbSet<BusinessNeedScope> BusinessNeedScopes => Set<BusinessNeedScope>();
     public DbSet<BusinessIntroduction> BusinessIntroductions => Set<BusinessIntroduction>();
@@ -35,7 +34,6 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
         base.OnModelCreating(modelBuilder);
         ProjectionModel.Configure(modelBuilder);
         BusinessNeedModel.Configure(modelBuilder);
-        CompanyCatalogModel.Configure(modelBuilder);
         NetworkingModel.Configure(modelBuilder);
         MessagingModel.Configure(modelBuilder);
         MeetingModel.Configure(modelBuilder);

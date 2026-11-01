@@ -253,71 +253,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyCatalogItem", b =>
-                {
-                    b.Property<Guid>("CatalogItemId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(160)
-                        .HasColumnType("character varying(160)");
-
-                    b.Property<decimal?>("Price")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<Guid?>("UnitId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("CatalogItemId");
-
-                    b.HasIndex("UnitId");
-
-                    b.HasIndex("CompanyId", "Status");
-
-                    b.ToTable("CompanyCatalogItem", "public", t =>
-                        {
-                            t.HasCheckConstraint("CK_CompanyCatalogItem_Kind", "\"Kind\" IN ('PRODUCT','SERVICE')");
-
-                            t.HasCheckConstraint("CK_CompanyCatalogItem_Name", "length(trim(\"Name\")) > 0");
-
-                            t.HasCheckConstraint("CK_CompanyCatalogItem_Price", "\"Price\" IS NULL OR \"Price\" >= 0");
-
-                            t.HasCheckConstraint("CK_CompanyCatalogItem_Status", "\"Status\" IN ('ACTIVE','HIDDEN')");
-
-                            t.HasCheckConstraint("CK_CompanyCatalogItem_Version", "\"Version\" > 0");
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyIndustryProjection", b =>
                 {
                     b.Property<Guid>("CompanyId")
@@ -1112,16 +1047,6 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BusinessNeedId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyCatalogItem", b =>
-                {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.MeasurementUnit", "Unit")
-                        .WithMany()
-                        .HasForeignKey("UnitId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Unit");
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionContext", b =>

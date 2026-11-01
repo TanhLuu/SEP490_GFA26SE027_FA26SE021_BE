@@ -37,7 +37,6 @@ public static class DependencyInjection
         services.AddScoped<IIntegrationEventProcessor, IntegrationEventProcessor>();
         services.AddScoped<ICompanyDirectoryRepository, CompanyDirectoryRepository>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
-        services.AddScoped<Application.Catalog.ICompanyCatalogStore, CompanyCatalogStore>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedRepository, BusinessNeedRepository>();
         services.AddScoped<Application.BusinessNeeds.IMeasurementUnitRepository, MeasurementUnitRepository>();
         services.AddScoped<Application.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();

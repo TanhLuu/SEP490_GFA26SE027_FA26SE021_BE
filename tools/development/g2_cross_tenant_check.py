@@ -143,18 +143,8 @@ def main():
         check("A4 đã gỡ: API đồng bộ đối soát riêng không còn được cung cấp", {404}, "POST",
               f"/billing-payment/api/billing/reconciliation/00000000-0000-0000-0000-000000000001/synchronize?tenantId={b}")
         if company:
-            check("B1: danh mục của doanh nghiệp chủ phiên", allowed, "GET",
-                  f"/b2b-networking/api/companies/{company}/b2b/catalog?page=1&pageSize=20")
-            _, directory = check("B1: danh bạ hiệp hội A", allowed, "GET",
+            check("B1: danh bạ hiệp hội A", allowed, "GET",
                                  f"/b2b-networking/api/tenants/{a}/b2b/companies?page=1&pageSize=20")
-            partner = next((row.get("companyId") for row in items(directory) if row.get("companyId") != company), None)
-            if partner:
-                check("B1: danh mục đối tác trong A", allowed, "GET",
-                      f"/b2b-networking/api/tenants/{a}/b2b/companies/{partner}/catalog?page=1&pageSize=20")
-                check("B1: không thêm danh mục cho doanh nghiệp khác", {403}, "POST",
-                      f"/b2b-networking/api/companies/{partner}/b2b/catalog", {"kind": "PRODUCT", "name": "Kiểm tra quyền, phải bị từ chối"})
-            check("B1: không đọc danh mục qua hiệp hội B", DENIED, "GET",
-                  f"/b2b-networking/api/tenants/{b}/b2b/companies/{company}/catalog?page=1&pageSize=20")
             _, memberships = check("A: danh sách tư cách hội viên", allowed, "GET",
                                    f"/company-membership/api/companies/{company}/memberships?page=1&pageSize=100")
             membership = next((item for item in items(memberships) if str(item.get("tenantId", "")).lower() == a.lower()), None)
