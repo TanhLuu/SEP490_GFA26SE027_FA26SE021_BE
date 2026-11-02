@@ -5,66 +5,66 @@ using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests;
 
-/// <summary>Additional FN-059-01, FN-060 and FN-061 cases so each function meets the 100 test cases/KLOC norm.</summary>
+/// <summary>Additional FN-058-01, FN-059 and FN-060 cases so each function meets the 100 test cases/KLOC norm.</summary>
 public sealed partial class InsightsTests
 {
     private EngagementRiskProjection Projection(string? context, Guid? membership = null)
         => new() { TenantId = _tenant, CompanyId = Guid.NewGuid(), MembershipId = membership ?? Guid.NewGuid(), ContextJson = context };
 
-    // FN-059-01
-    [Fact, UnitCase("FN-059-01", "UTCID07", "A", Pre = "Member projection without context", Input = "build dashboard row",
+    // FN-058-01
+    [Fact, UnitCase("FN-058-01", "UTCID07", "A", Pre = "Member projection without context", Input = "build dashboard row",
         Return = "CompanyName null; no industries")]
-    public void FN059_01_UTCID07_NoContext()
+    public void FN058_01_UTCID07_NoContext()
     {
         var row = EngagementDashboard.Row(Projection(null));
         Assert.Null(row.CompanyName);
         Assert.Empty(row.Industries);
     }
 
-    [Fact, UnitCase("FN-059-01", "UTCID08", "A", Pre = "Context JSON is malformed", Input = "Context('{not json')",
+    [Fact, UnitCase("FN-058-01", "UTCID08", "A", Pre = "Context JSON is malformed", Input = "Context('{not json')",
         Return = "null (context ignored)")]
-    public void FN059_01_UTCID08_MalformedContext() => Assert.Null(EngagementDashboard.Context("{not json"));
+    public void FN058_01_UTCID08_MalformedContext() => Assert.Null(EngagementDashboard.Context("{not json"));
 
-    [Fact, UnitCase("FN-059-01", "UTCID09", "B", Pre = "Max 20 industries in context", Input = "context with 21 industries",
+    [Fact, UnitCase("FN-058-01", "UTCID09", "B", Pre = "Max 20 industries in context", Input = "context with 21 industries",
         Return = "null (context ignored)")]
-    public void FN059_01_UTCID09_TooManyIndustries()
+    public void FN058_01_UTCID09_TooManyIndustries()
     {
         var industries = string.Join(",", Enumerable.Range(1, 21).Select(i => $"\"N{i}\""));
         Assert.Null(EngagementDashboard.Context($"{{\"companyName\":\"ABC Corp\",\"industries\":[{industries}]}}"));
     }
 
-    [Fact, UnitCase("FN-059-01", "UTCID10", "A", Pre = "Context reports overdueInvoices = -1", Input = "Context(json)",
+    [Fact, UnitCase("FN-058-01", "UTCID10", "A", Pre = "Context reports overdueInvoices = -1", Input = "Context(json)",
         Return = "null (negative counts rejected)")]
-    public void FN059_01_UTCID10_NegativeCount()
+    public void FN058_01_UTCID10_NegativeCount()
         => Assert.Null(EngagementDashboard.Context("{\"companyName\":\"ABC Corp\",\"industries\":[],\"overdueInvoices\":-1}"));
 
-    [Fact, UnitCase("FN-059-01", "UTCID11", "A", Pre = "Member projection without membership id", Input = "build dashboard row",
+    [Fact, UnitCase("FN-058-01", "UTCID11", "A", Pre = "Member projection without membership id", Input = "build dashboard row",
         Return = "CanExplain = false")]
-    public void FN059_01_UTCID11_NoMembership() => Assert.False(EngagementDashboard.Row(Projection(null, Guid.Empty)).CanExplain);
+    public void FN058_01_UTCID11_NoMembership() => Assert.False(EngagementDashboard.Row(Projection(null, Guid.Empty)).CanExplain);
 
-    [Fact, UnitCase("FN-059-01", "UTCID12", "B", Pre = "Association admin of T1", Input = "page = 0",
+    [Fact, UnitCase("FN-058-01", "UTCID12", "B", Pre = "Association admin of T1", Input = "page = 0",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
-    public async Task FN059_01_UTCID12_PageZero()
+    public async Task FN058_01_UTCID12_PageZero()
         => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetRisks(_tenant, 0, 20), default))).Code);
 
-    [Fact, UnitCase("FN-059-01", "UTCID13", "N", Pre = "Member directory not configured", Input = "page 1, size 20",
+    [Fact, UnitCase("FN-058-01", "UTCID13", "N", Pre = "Member directory not configured", Input = "page 1, size 20",
         Return = "Store called without a roster")]
-    public async Task FN059_01_UTCID13_NoRosterSource()
+    public async Task FN058_01_UTCID13_NoRosterSource()
     {
         await Reports(Admin(Read)).Handle(new GetRisks(_tenant, 1, 20), default);
         Assert.Null(_store.Roster);
     }
 
-    [Fact, UnitCase("FN-059-01", "UTCID14", "A", Pre = "Caller not signed in", Input = "open member care page of T1",
+    [Fact, UnitCase("FN-058-01", "UTCID14", "A", Pre = "Caller not signed in", Input = "open member care page of T1",
         Return = "No data", Exception = "InsightsFailure 401")]
-    public async Task FN059_01_UTCID14_Unauthenticated()
+    public async Task FN058_01_UTCID14_Unauthenticated()
         => Assert.Equal(401, (await Fails(() => Reports(new Actor { AccountId = null, TenantId = _tenant, Role = "ASSOCIATION_ADMIN", Permissions = new HashSet<string> { Read } })
             .Handle(new GetRisks(_tenant, 1, 20), default))).Status);
 
-    // FN-060-01
-    [Fact, UnitCase("FN-060-01", "UTCID07", "B", Pre = "No observed data for October", Input = "report MEMBERSHIP",
+    // FN-059-01
+    [Fact, UnitCase("FN-059-01", "UTCID07", "B", Pre = "No observed data for October", Input = "report MEMBERSHIP",
         Return = "Availability NO_DATA; no rows")]
-    public async Task FN060_01_UTCID07_NoData()
+    public async Task FN059_01_UTCID07_NoData()
     {
         _store.ObservedData = false;
         var report = await Reports(Admin(Read)).Handle(new GetReport(_tenant, "MEMBERSHIP", October), default);
@@ -72,34 +72,34 @@ public sealed partial class InsightsTests
         Assert.Empty(report.Current);
     }
 
-    // FN-060-02
-    [Fact, UnitCase("FN-060-02", "UTCID07", "A", Pre = "Super admin with export permissions", Input = "export MEMBERSHIP report without tenant",
+    // FN-059-02
+    [Fact, UnitCase("FN-059-02", "UTCID07", "A", Pre = "Super admin with export permissions", Input = "export MEMBERSHIP report without tenant",
         Return = "No job", Exception = "InsightsFailure 400 TENANT_SCOPE_REQUIRED")]
-    public async Task FN060_02_UTCID07_ReportNeedsTenant()
+    public async Task FN059_02_UTCID07_ReportNeedsTenant()
     {
         Assert.Equal("TENANT_SCOPE_REQUIRED", (await Fails(() => Reports(SuperAdmin(Read, Export)).Handle(new QueueExport(null, new ExportInput("MEMBERSHIP", "CSV", October), null, null), default))).Code);
         Assert.Equal(0, _store.Queued);
     }
 
-    // FN-061-01
-    [Fact, UnitCase("FN-061-01", "UTCID07", "A", Pre = "Admin of T1 without INSIGHTS_AUDIT_READ", Input = "search log",
+    // FN-060-01
+    [Fact, UnitCase("FN-060-01", "UTCID07", "A", Pre = "Admin of T1 without INSIGHTS_AUDIT_READ", Input = "search log",
         Return = "No data", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public async Task FN061_01_UTCID07_NoAuditPermission()
+    public async Task FN060_01_UTCID07_NoAuditPermission()
         => Assert.Equal(403, (await Fails(() => Reports(Admin(Read)).Handle(new SearchAudit(_tenant, Filter(), null), default))).Status);
 
-    // FN-061-02
-    [Fact, UnitCase("FN-061-02", "UTCID06", "A", Pre = "Audit export of T1 READY; caller is admin of T2", Input = "download it through T1",
+    // FN-060-02
+    [Fact, UnitCase("FN-060-02", "UTCID06", "A", Pre = "Audit export of T1 READY; caller is admin of T2", Input = "download it through T1",
         Return = "No file", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public async Task FN061_02_UTCID06_OtherTenantDownload()
+    public async Task FN060_02_UTCID06_OtherTenantDownload()
     {
         var id = _store.Ready("AUDIT").Id;
         var other = new Actor { TenantId = Guid.NewGuid(), Role = "ASSOCIATION_ADMIN", Permissions = new HashSet<string> { Export, Audit } };
         Assert.Equal(403, (await Fails(() => Reports(other).Handle(new DownloadExport(_tenant, id, true), default))).Status);
     }
 
-    [Fact, UnitCase("FN-061-02", "UTCID07", "A", Pre = "Super admin with INSIGHTS_AUDIT_READ only", Input = "export platform-wide log",
+    [Fact, UnitCase("FN-060-02", "UTCID07", "A", Pre = "Super admin with INSIGHTS_AUDIT_READ only", Input = "export platform-wide log",
         Return = "No job", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public async Task FN061_02_UTCID07_SuperAdminWithoutExport()
+    public async Task FN060_02_UTCID07_SuperAdminWithoutExport()
     {
         Assert.Equal(403, (await Fails(() => Reports(SuperAdmin(Audit)).Handle(new QueueExport(null, null, Filter(), null), default))).Status);
         Assert.Equal(0, _store.Queued);

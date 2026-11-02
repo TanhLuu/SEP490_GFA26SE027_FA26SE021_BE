@@ -8,7 +8,7 @@
       105
     ],
     "originalIntegrationIds": [
-      "FN-039-01-TC04"
+      "FN-038-01-TC04"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -22,8 +22,8 @@
       158
     ],
     "originalIntegrationIds": [
-      "FN-040-04-TC02",
-      "FN-040-04-TC03"
+      "FN-039-04-TC02",
+      "FN-039-04-TC03"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -36,7 +36,7 @@
       160
     ],
     "originalIntegrationIds": [
-      "FN-040-03-TC02"
+      "FN-039-03-TC02"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -58,7 +58,7 @@
       164
     ],
     "originalIntegrationIds": [
-      "FN-054-02-TC06"
+      "FN-053-02-TC06"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -80,7 +80,7 @@
       167
     ],
     "originalIntegrationIds": [
-      "FN-054-01-TC08"
+      "FN-053-01-TC08"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -111,7 +111,7 @@
       75
     ],
     "originalIntegrationIds": [
-      "FN-051-01-TC09"
+      "FN-050-01-TC09"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -125,8 +125,8 @@
       166
     ],
     "originalIntegrationIds": [
-      "FN-054-02-TC07",
-      "FN-054-02-TC08"
+      "FN-053-02-TC07",
+      "FN-053-02-TC08"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -140,8 +140,8 @@
       164
     ],
     "originalIntegrationIds": [
-      "FN-054-02-TC05",
-      "FN-054-02-TC06"
+      "FN-053-02-TC05",
+      "FN-053-02-TC06"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -154,7 +154,7 @@
       167
     ],
     "originalIntegrationIds": [
-      "FN-054-01-TC08"
+      "FN-053-01-TC08"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -167,7 +167,7 @@
       168
     ],
     "originalIntegrationIds": [
-      "FN-054-02-TC09"
+      "FN-053-02-TC09"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -180,7 +180,7 @@
       78
     ],
     "originalIntegrationIds": [
-      "FN-054-02-TC04"
+      "FN-053-02-TC04"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -193,7 +193,7 @@
       87
     ],
     "originalIntegrationIds": [
-      "FN-044-02-TC05"
+      "FN-043-02-TC05"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -206,7 +206,7 @@
       153
     ],
     "originalIntegrationIds": [
-      "FN-047-02-TC04"
+      "FN-046-02-TC04"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -229,8 +229,8 @@
       153
     ],
     "originalIntegrationIds": [
-      "FN-047-02-TC03",
-      "FN-047-02-TC04"
+      "FN-046-02-TC03",
+      "FN-046-02-TC04"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -244,8 +244,8 @@
       149
     ],
     "originalIntegrationIds": [
-      "FN-029-02-TC02",
-      "FN-029-02-TC04"
+      "FN-028-02-TC02",
+      "FN-028-02-TC04"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -258,7 +258,7 @@
       146
     ],
     "originalIntegrationIds": [
-      "FN-029-02-TC03"
+      "FN-028-02-TC03"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -271,7 +271,7 @@
       30
     ],
     "originalIntegrationIds": [
-      "FN-024-01-TC02"
+      "FN-023-01-TC02"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -394,7 +394,7 @@
       173
     ],
     "originalIntegrationIds": [
-      "FN-056-01-TC05"
+      "FN-055-01-TC05"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -409,9 +409,9 @@
       175
     ],
     "originalIntegrationIds": [
-      "FN-056-01-TC04",
-      "FN-056-01-TC06",
-      "FN-056-02-TC01"
+      "FN-055-01-TC04",
+      "FN-055-01-TC06",
+      "FN-055-02-TC01"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -444,7 +444,7 @@
   },
   {
     "id": "IT-PLATFORM-003",
-    "title": "Anonymous requests cannot read SA support or system health",
+    "title": "Anonymous requests cannot read SA support",
     "path": "services/platform-tenant-service/tests/BizConnect.PlatformTenant.IntegrationTests/Report5PersistenceTests.cs",
     "line": 25,
     "originalIntegrationRows": [],
@@ -519,7 +519,7 @@
       183
     ],
     "originalIntegrationIds": [
-      "FN-064-01-TC07"
+      "FN-063-01-TC07"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -533,8 +533,8 @@
       186
     ],
     "originalIntegrationIds": [
-      "FN-064-01-TC09",
-      "FN-064-01-TC10"
+      "FN-063-01-TC09",
+      "FN-063-01-TC10"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   },
@@ -547,7 +547,7 @@
       187
     ],
     "originalIntegrationIds": [
-      "FN-064-01-TC11"
+      "FN-063-01-TC11"
     ],
     "mappingNote": "Mapped assertions only; check each original row coverage status"
   }

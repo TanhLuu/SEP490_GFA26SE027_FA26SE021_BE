@@ -57,7 +57,7 @@ Backend gồm **Gateway + 8 microservice .NET + 1 AI service Python**. Mỗi ser
 | Redis 8.2 (2 instance) | `cache` (dữ liệu tạm, LRU) và `control` (phiên đăng nhập, rate limit, SignalR) | 6379, 6380 |
 | RabbitMQ 4.3 | Message broker (hóa đơn Billing → Platform, thông báo) kèm Outbox pattern | 5672, quản trị 15672 |
 | Ollama (GPU) | Chạy LLM tự host: `qwen2.5:3b` (chat), `nomic-embed-text` (embedding) | 11434 |
-| Prometheus + Grafana | Số liệu OpenTelemetry, trang "Sức khỏe hệ thống" của SA | 9090, 3000 |
+| Prometheus + Grafana | Thu thập số liệu OpenTelemetry và giám sát vận hành qua Grafana | 9090, 3000 |
 | Traefik (tùy chọn) | Định tuyến subdomain hiệp hội `*.localhost` | 8088 |
 
 **Giao tiếp giữa service:** REST/gRPC xác thực bằng JWT RS256 giữa các service (machine token), Outbox + RabbitMQ cho sự kiện, JWT RS256 của IAM cho người dùng.
@@ -471,16 +471,10 @@ $ai | Add-Member -Force NoteProperty BIZCONNECT_OBSERVABILITY_ENABLED 'true'
 $ai | Add-Member -Force NoteProperty BIZCONNECT_METRICS_ENDPOINT 'http://127.0.0.1:9090/api/v1/otlp/v1/metrics'
 $ai | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $infra 'ai.environment.json') -Encoding UTF8
 
-# Platform đọc Prometheus cho trang "Sức khỏe hệ thống" của SA
-$health = @{ 'Observability:PrometheusBaseUrl' = 'http://127.0.0.1:9090/' }
-$names = 'gateway','iam-service','platform-tenant-service','company-membership-service','community-event-service',
-         'b2b-networking-service','billing-payment-service','notification-service','insights-audit-service','ai-service'
-for ($i = 0; $i -lt $names.Count; $i++) { $health["Observability:Services:$i"] = $names[$i] }
-$health | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api 'platform-tenant') | Out-Null
 ```
 
 - Prometheus: http://127.0.0.1:9090. Grafana: http://127.0.0.1:3000, user `admin`, mật khẩu trong `grafana-admin.secret`.
-- Trang SA: `/admin/system-health`, menu "Báo cáo & nhật ký" → "Sức khỏe hệ thống". Trang có biểu đồ P95 và tỷ lệ lỗi theo 1 giờ / 24 giờ / 7 ngày.
+- Số liệu vận hành được xem trực tiếp qua Grafana. Các endpoint `/health/live`, `/health/ready` tiếp tục phục vụ kiểm tra tiến trình và phụ thuộc của từng service.
 
 ---
 

@@ -100,9 +100,6 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Integration.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
         services.AddScoped<IPlatformListQueries, PlatformListQueries>();
-        services.AddHttpClient<ISystemHealthReader, PrometheusHealthReader>(client => {
-            client.Timeout = TimeSpan.FromSeconds(3); client.MaxResponseContentBufferSize = 262144;
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddScoped<BizConnect.PlatformTenant.Application.Support.IAssociationSupportInbox, AssociationSupportInbox>();
         services.AddScoped<ITenantActivationRepository, TenantActivationRepository>();
         services.AddScoped<ITenantWorkspaceRepository, TenantWorkspaceRepository>();

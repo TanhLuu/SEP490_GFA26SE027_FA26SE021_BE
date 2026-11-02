@@ -1,4 +1,3 @@
-using BizConnect.PlatformTenant.API.Controllers;
 using BizConnect.PlatformTenant.Application.Abstractions;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.PlatformCatalog;
@@ -8,12 +7,11 @@ using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Exceptions;
 using BizConnect.Testing;
-using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests;
 
-/// <summary>FN-015 platform plans, FN-016 subscriptions, FN-017 features and quotas, FN-018 support, FN-019 system health.</summary>
+/// <summary>FN-015 platform plans, FN-016 subscriptions, FN-017 features and quotas, FN-018 support.</summary>
 public sealed partial class CatalogSubscriptionSupportTests
 {
     private static readonly DateTimeOffset T0 = FixedClock.T0;
@@ -627,29 +625,4 @@ public sealed partial class CatalogSubscriptionSupportTests
         await Assert.ThrowsAsync<ForbiddenException>(() => Company(new TestAccount { CompanyId = company }).ListAsync(company, 1, 20, default));
     }
 
-    // FN-019-02 Check system health
-    private sealed class HealthReader(Exception? error = null) : ISystemHealthReader
-    {
-        public Task<SystemHealth> ReadAsync(CancellationToken ct) => error is null
-            ? Task.FromResult(new SystemHealth(T0, 500, 0.05, [new ServiceHealth("iam", true, 3600, 120, 0.01, T0)]))
-            : Task.FromException<SystemHealth>(error);
-    }
-
-    [Fact, UnitCase("FN-019-02", "UTCID01", "N", Pre = "Metrics source available", Input = "GET system health",
-        Return = "200 with service list (iam reporting, p95=120 ms)")]
-    public async Task FN019_02_UTCID01_HealthAvailable()
-    {
-        var ok = Assert.IsType<OkObjectResult>((await new SystemHealthController(new HealthReader()).Get(default)).Result);
-        Assert.Equal("iam", Assert.Single(Assert.IsType<SystemHealth>(ok.Value).Services).Service);
-    }
-
-    [Fact, UnitCase("FN-019-02", "UTCID02", "A", Pre = "Metrics source times out", Input = "GET system health",
-        Return = "503 problem 'Chưa đọc được số liệu giám sát'")]
-    public async Task FN019_02_UTCID02_Timeout_Returns503()
-        => Assert.Equal(503, ((ObjectResult)(await new SystemHealthController(new HealthReader(new TaskCanceledException())).Get(default)).Result!).StatusCode);
-
-    [Fact, UnitCase("FN-019-02", "UTCID03", "A", Pre = "Metrics source unreachable", Input = "GET system health",
-        Return = "503 problem")]
-    public async Task FN019_02_UTCID03_HttpError_Returns503()
-        => Assert.Equal(503, ((ObjectResult)(await new SystemHealthController(new HealthReader(new HttpRequestException("down"))).Get(default)).Result!).StatusCode);
 }
