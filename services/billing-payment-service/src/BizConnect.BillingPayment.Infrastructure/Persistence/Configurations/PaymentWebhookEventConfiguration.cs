@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence.Configurations;
-
 public sealed class PaymentWebhookEventConfiguration : IEntityTypeConfiguration<PaymentWebhookEvent>
 {
     public void Configure(EntityTypeBuilder<PaymentWebhookEvent> builder)

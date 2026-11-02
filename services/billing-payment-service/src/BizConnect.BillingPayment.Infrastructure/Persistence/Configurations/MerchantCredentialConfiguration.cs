@@ -3,12 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence.Configurations;
-
 public sealed class MerchantCredentialConfiguration : IEntityTypeConfiguration<MerchantCredential>
 {
     public void Configure(EntityTypeBuilder<MerchantCredential> b)
     {
-        b.ToTable("MerchantCredential", t => {
+        b.ToTable("MerchantCredential", t =>
+        {
             t.HasCheckConstraint("CK_MerchantCredential_scope", "(scope_type = 'PLATFORM' AND scope_id = '00000000-0000-0000-0000-000000000000' AND tenant_payment_configuration_id IS NULL) OR (scope_type = 'TENANT' AND scope_id <> '00000000-0000-0000-0000-000000000000' AND tenant_payment_configuration_id IS NOT NULL)");
             t.HasCheckConstraint("CK_MerchantCredential_provider", "provider_code IN ('PAYOS')");
             t.HasCheckConstraint("CK_MerchantCredential_ciphertext", "octet_length(credential_ciphertext) >= 30");

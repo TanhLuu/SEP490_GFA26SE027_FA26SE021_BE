@@ -1,8 +1,5 @@
+using BizConnect.BillingPayment.Application.Features.ChargeRules;
 using BizConnect.BillingPayment.Application.Abstractions.Messaging;
-using BizConnect.BillingPayment.Application.Configuration;
 
 namespace BizConnect.BillingPayment.Application.Features.ChargeRules.Queries.Get;
-
-public sealed record GetQuery(
-    Guid TenantId,
-    Guid Id) : IQuery<ChargeRuleView>;
+public sealed record GetQuery(Guid TenantId, Guid Id) : IQuery<ChargeRuleView>;

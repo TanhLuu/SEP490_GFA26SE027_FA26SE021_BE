@@ -1,11 +1,17 @@
-using BizConnect.BillingPayment.Application.Finance;
+using BizConnect.BillingPayment.Application.Features.FinancialLifecycle;
 using MediatR;
+using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Common;
 
 namespace BizConnect.BillingPayment.Application.Features.FinancialLifecycle.Queries.Receipt;
-
-public sealed class ReceiptQueryHandler(ReceiptService service)
-    : IRequestHandler<ReceiptQuery, ReceiptView>
+public sealed class ReceiptQueryHandler(IFinancialStore storeFinancialStore, IBillingActor actor) : IRequestHandler<ReceiptQuery, ReceiptView>
 {
-    public Task<ReceiptView> Handle(ReceiptQuery request, CancellationToken cancellationToken) =>
-        service.GetAsync(request.Id, cancellationToken);
+    public async Task<ReceiptView> Handle(ReceiptQuery command, CancellationToken ct)
+    {
+        var id = command.Id;
+        var receipt = await storeFinancialStore.ReceiptAsync(id, ct) ?? throw new BillingException(404, "RECEIPT_NOT_FOUND");
+        var invoice = await storeFinancialStore.InvoiceAsync(receipt.InvoiceId, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
+        PaymentRules.Access(actor.Identity, invoice, false);
+        return FinancialRules.View(receipt);
+    }
 }

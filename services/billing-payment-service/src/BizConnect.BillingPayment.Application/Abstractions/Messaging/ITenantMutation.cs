@@ -1,5 +1,4 @@
 namespace BizConnect.BillingPayment.Application.Abstractions.Messaging;
-
 /// <summary>A mutation that must verify the association is operational before its handler runs.</summary>
 public interface ITenantMutation
 {

@@ -1,3 +1,5 @@
+
+
 namespace BizConnect.BillingPayment.Domain.Enums;
 
 // Canonical values are persisted as strings; the only payment provider is PayOS.

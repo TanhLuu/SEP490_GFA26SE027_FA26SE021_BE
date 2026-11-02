@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence.Configurations;
-
 public sealed class PaymentChannelConfiguration : IEntityTypeConfiguration<PaymentChannel>
 {
     public void Configure(EntityTypeBuilder<PaymentChannel> builder)

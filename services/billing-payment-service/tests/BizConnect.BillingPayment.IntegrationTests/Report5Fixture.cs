@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using BizConnect.BillingPayment.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using BizConnect.Report5;
-namespace BizConnect.BillingPayment.IntegrationTests;
 
+namespace BizConnect.BillingPayment.IntegrationTests;
 public sealed class Report5Fixture : Report5Postgres<BillingPaymentDbContext>
 {
     public override BillingPaymentDbContext Open() => new(new DbContextOptionsBuilder<BillingPaymentDbContext>().UseNpgsql(ConnectionString).Options);
