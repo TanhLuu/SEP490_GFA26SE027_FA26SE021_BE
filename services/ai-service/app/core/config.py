@@ -53,6 +53,21 @@ class Settings(BaseSettings):
         default=30, ge=0.05, le=120, allow_inf_nan=False,
         validation_alias="AI_PROVIDER_TIMEOUT_SECONDS",
     )
+    # Local launcher only. Loading weights has its own budget and never consumes a tenant analysis.
+    local_model_warmup_enabled: bool = Field(default=False, validation_alias="AI_LOCAL_MODEL_WARMUP_ENABLED")
+    local_ollama_url: str = Field(default="http://127.0.0.1:11434", validation_alias="AI_LOCAL_OLLAMA_URL")
+    local_model_warmup_timeout_seconds: float = Field(default=240, ge=1, le=600,
+        validation_alias="AI_LOCAL_MODEL_WARMUP_TIMEOUT_SECONDS")
+    local_model_check_seconds: float = Field(default=15, ge=1, le=120,
+        validation_alias="AI_LOCAL_MODEL_CHECK_SECONDS")
+    local_ollama_max_concurrency: int = Field(default=1, ge=1, le=16,
+        validation_alias="AI_LOCAL_OLLAMA_MAX_CONCURRENCY")
+    local_model_probe_seconds: float = Field(default=300, ge=15, le=3600,
+        validation_alias="AI_LOCAL_MODEL_PROBE_SECONDS")
+    local_model_probe_seconds: float = Field(default=300, ge=15, le=3600,
+        validation_alias="AI_LOCAL_MODEL_PROBE_SECONDS")
+    local_ollama_max_concurrency: int = Field(default=1, ge=1, le=16,
+        validation_alias="AI_LOCAL_OLLAMA_MAX_CONCURRENCY")
     # How long a request may wait for a free slot of its provider before AI_BUSY (the provider timeout starts
     # after that). Background work waits longer and is retried by its job queue; keep it under the callers'
     # HTTP timeouts (Insights narrative: 180 s).
@@ -146,6 +161,13 @@ class Settings(BaseSettings):
     def context_limits(self):
         import re
         from urllib.parse import urlsplit
+        if self.local_model_warmup_enabled:
+            local = urlsplit(self.local_ollama_url)
+            if (self.environment != 'Development' or local.scheme != 'http'
+                    or local.hostname not in {'localhost', '127.0.0.1', '::1'}
+                    or local.username or local.password or local.query or local.fragment
+                    or local.path not in {'', '/'}):
+                raise ValueError("Local model warmup requires a Development loopback Ollama origin")
         if self.redis_cache_enabled:
             for value in (self.redis_cache_url, self.redis_control_url):
                 if value is None:

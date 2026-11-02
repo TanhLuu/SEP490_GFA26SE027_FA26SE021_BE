@@ -239,6 +239,10 @@ async def deactivate_conversation(conversation_id: UUID, body: ConversationBody,
 async def analyze(body: EngagementBody, request: Request, call: Call):
     if call.tenant_id != str(body.tenant_id):
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    # Admission follows authentication/body/tenant validation, before quota and execution creation.
+    local_models = getattr(request.app.state, 'local_models', None)
+    if local_models is not None and not await local_models.ensure_ready():
+        raise BoundaryError('AI_BUSY', 503)
     result = await AnalyzeCommandHandler(request.app.state.database, request.app.state.settings).handle(AnalyzeCommand(command(EngagementRequest, **body.model_dump(), correlation_id=call.correlation_id, idempotency_key=call.idempotency_key)))
     prompt = PROMPTS["member.assessment"] if body.subject_type == "MEMBERSHIP_ASSESSMENT" else PROMPTS["engagement.analysis"]
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,

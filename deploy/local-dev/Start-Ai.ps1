@@ -14,6 +14,12 @@ if (Test-Path -LiteralPath $redisConfigPath) {
     }
 }
 try {
+    # Local Ollama weights are prepared in the background with a separate startup budget.
+    # Explicit operator configuration can disable it or select a different loopback origin.
+    if (!$settings.PSObject.Properties['AI_LOCAL_MODEL_WARMUP_ENABLED'] -and !$env:AI_LOCAL_MODEL_WARMUP_ENABLED) {
+        $saved['AI_LOCAL_MODEL_WARMUP_ENABLED'] = $env:AI_LOCAL_MODEL_WARMUP_ENABLED
+        $env:AI_LOCAL_MODEL_WARMUP_ENABLED = 'true'
+    }
     foreach ($entry in $settings.PSObject.Properties) {
         $saved[$entry.Name] = [Environment]::GetEnvironmentVariable($entry.Name, 'Process')
         [Environment]::SetEnvironmentVariable($entry.Name, [string]$entry.Value, 'Process')

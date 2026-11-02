@@ -2,7 +2,8 @@
 
 Slots belong to a model server (its endpoint), because every association may run on a different provider and
 model while several providers may point at the same GPU. ``model_max_concurrency`` (SA policy) is the number of
-requests one server runs at once; set it to what the server really serves (Ollama: ``OLLAMA_NUM_PARALLEL``).
+requests one server runs at once. Development may additionally cap its local Ollama endpoint at the physical
+``OLLAMA_NUM_PARALLEL`` value; that ceiling does not change purchased quotas or other endpoints.
 
 What an association bought (package quotas, see ``Share``):
 
@@ -26,6 +27,7 @@ import itertools
 import logging
 import time
 import zlib
+from urllib.parse import urlsplit
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from sqlalchemy import text
@@ -116,6 +118,9 @@ class ProviderCapacity:
         self.max_waiting = getattr(settings, 'model_queue_max_waiting', 500)
         self.max_waiting_per_association = getattr(settings, 'model_queue_max_waiting_per_association', 50)
         self.default_share = Share(getattr(settings, 'model_association_default_concurrency', 2))
+        self.local_ollama = (getattr(settings, 'local_ollama_url', None)
+                             if getattr(settings, 'local_model_warmup_enabled', False) else None)
+        self.local_maximum = getattr(settings, 'local_ollama_max_concurrency', 1)
         # endpoint key -> {tenant: reserved slots}, from the current entitlements (refresh_reservations)
         self.reservations: dict[str, dict] = {}
         self._refreshed = 0.0
@@ -134,6 +139,20 @@ class ProviderCapacity:
         pool = self._pools.get(provider or '')
         return len(pool.waiters) if pool else 0
 
+    def maximum_for(self, key):
+        maximum = self._maximum or 0
+        if self.local_ollama:
+            try:
+                def origin(value):
+                    url = urlsplit(value)
+                    host = 'loopback' if url.hostname in {'localhost', '127.0.0.1', '::1'} else url.hostname
+                    return url.scheme, host, url.port or (443 if url.scheme == 'https' else 80)
+                if origin(key) == origin(self.local_ollama):
+                    return min(maximum, self.local_maximum)
+            except ValueError:
+                pass
+        return maximum
+
     def running(self, provider=None):
         pool = self._pools.get(provider or '')
         return sum(pool.by_tenant.values()) if pool else 0
@@ -141,7 +160,7 @@ class ProviderCapacity:
     def effective_reservations(self, key):
         """Reservations honoured on one server: never its last general slot; highest weight first."""
         wanted = self.reservations.get(key, {})
-        budget = (self._maximum or 0) - 1
+        budget = self.maximum_for(key) - 1
         granted, refused = {}, 0
         for tenant, slots in sorted(wanted.items(), key=lambda item: (-item[1][1], str(item[0]))):
             reserved = slots[0]
@@ -245,21 +264,22 @@ class ProviderCapacity:
         elif waiter.future.done() and not waiter.future.cancelled():
             self._leave(key, pool, waiter.tenant)
 
-    def _slot_for(self, pool, waiter, reserved):
+    def _slot_for(self, pool, waiter, reserved, maximum=None):
         """'reserved', 'general' or None (must keep waiting) for this waiter right now."""
         running = pool.by_tenant.get(waiter.tenant, 0)
         if running >= waiter.share.max_concurrent:
             return None
         if running < reserved.get(waiter.tenant, 0):
             return 'reserved'
-        general = self._maximum - sum(reserved.values())
+        general = (self._maximum if maximum is None else maximum) - sum(reserved.values())
         general_used = sum(max(0, count - reserved.get(tenant, 0)) for tenant, count in pool.by_tenant.items())
         return 'general' if general_used < general else None
 
     def _dispatch(self, key, pool):
         reserved = self.effective_reservations(key)
-        while pool.waiters and sum(pool.by_tenant.values()) < self._maximum:
-            eligible = [(w, slot) for w in pool.waiters if (slot := self._slot_for(pool, w, reserved))]
+        maximum = self.maximum_for(key)
+        while pool.waiters and sum(pool.by_tenant.values()) < maximum:
+            eligible = [(w, slot) for w in pool.waiters if (slot := self._slot_for(pool, w, reserved, maximum))]
             if not eligible:
                 return
             # Chat first, then the association using the fewest slots for its weight, then arrival order.
@@ -286,7 +306,7 @@ class ProviderCapacity:
         connection = await self.database.conversation_locks.connect()
         try:
             while True:
-                for slot in range(self._maximum):
+                for slot in range(self.maximum_for(provider)):
                     acquired = await connection.scalar(text('SELECT pg_try_advisory_lock(:class, :slot)'),
                                                        {'class': LOCK_CLASS, 'slot': base + slot})
                     await connection.commit()

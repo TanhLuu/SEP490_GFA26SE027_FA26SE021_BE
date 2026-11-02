@@ -25,6 +25,7 @@ from app.services.maintenance import maintenance_loop
 from app.services.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
 from app.services.redis_cache import RedisCache
+from app.services.local_model_readiness import LocalModelReadiness
 from app import observability
 
 
@@ -40,6 +41,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.database = database
         database.redis_cache = RedisCache(settings)
         database.provider_capacity = ProviderCapacity(database, settings)
+        application.state.local_models = LocalModelReadiness(database, settings, logger)
+        model_task = (asyncio.create_task(application.state.local_models.run(), name='local-model-warmup')
+                      if settings.local_model_warmup_enabled else None)
         application.state.maintenance_task = None
         cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
         try:
@@ -61,6 +65,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.info("service_started")
             yield
         finally:
+            if model_task is not None:
+                model_task.cancel()
+                try:
+                    await model_task
+                except asyncio.CancelledError:
+                    pass
             if cache_expiry_task is not None:
                 cache_expiry_task.cancel()
                 try:
