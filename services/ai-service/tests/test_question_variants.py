@@ -5,12 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.assistant_dialogue import canonical_question, folded_question, has_accents
-from app.services.assistant_planner import PlanValidator
-from app.services.assistant_turn import state_payload
-from app.services.conversations import awaiting_reply
-from app.services.errors import ExecutionError
-from app.services.output_validation import evidence_numbers
+from app.features.assistant.assistant_dialogue import canonical_question, folded_question, has_accents
+from app.features.assistant.assistant_planner import PlanValidator
+from app.features.assistant.assistant_turn import state_payload
+from app.features.assistant.conversations import awaiting_reply
+from app.core.errors import ExecutionError
+from app.features.execution.output_validation import evidence_numbers
 
 
 @pytest.mark.parametrize('question', [
@@ -78,8 +78,8 @@ def test_variant_tc06_unaccented_question_misread_as_account_is_searched():
 
 
 def test_variant_tc08_search_queries_may_be_unaccented_but_not_foreign_or_markers():
-    from app.services.assistant_planner import parse_plan
-    from app.services.output_validation import AssistantOutputValidator, SearchQueryValidator
+    from app.features.assistant.assistant_planner import parse_plan
+    from app.features.execution.output_validation import AssistantOutputValidator, SearchQueryValidator
     plan = parse_plan('{"mode":"SEARCH_ASSOCIATION_DOCUMENTS","query":"so duong day nong ho tro hoi vien\\nhotline",'
                       '"subject":"so duong day nong"}')
     assert plan.queries == ('so duong day nong ho tro hoi vien', 'hotline')

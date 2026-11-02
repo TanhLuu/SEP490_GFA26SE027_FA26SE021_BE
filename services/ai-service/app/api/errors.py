@@ -3,7 +3,7 @@ import re
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app.services.errors import ErrorCode
+from app.core.errors import ErrorCode
 
 
 def safe_error(request: Request, code: str, status: int, *, max_question_chars=None):

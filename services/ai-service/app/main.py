@@ -11,7 +11,7 @@ from app.api.routes import health, system, integration, admin, tenant_storage
 from app.auth.service_jwt import AuthError, ServiceJwtVerifier
 from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
 from app.api.errors import safe_error, domain_status
-from app.services.errors import ExecutionError
+from app.core.errors import ExecutionError
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.session import Database
@@ -20,12 +20,12 @@ from app.db.tenancy import each_scope
 from app.api.tenant_scope import request_tenant
 from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
-from app.services.execution_recovery import ExecutionRecovery
-from app.services.maintenance import maintenance_loop
-from app.services.assistant_cache import answer_cache_expiry_loop
+from app.features.execution.execution_recovery import ExecutionRecovery
+from app.features.execution.maintenance import maintenance_loop
+from app.features.assistant.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
-from app.services.redis_cache import RedisCache
-from app.services.local_model_readiness import LocalModelReadiness
+from app.core.cache.redis_cache import RedisCache
+from app.providers.local_model_readiness import LocalModelReadiness
 from app import observability
 
 

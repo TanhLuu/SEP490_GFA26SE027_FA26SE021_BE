@@ -9,7 +9,7 @@ from app.core.config import Settings
 from app.documents.extractors import extract_txt, extract_pdf, extract_docx
 from app.documents.legacy_doc import extract_doc
 from app.documents.models import DocumentError, ExtractedDocument
-from app.services.context_chunker import normalize_content
+from app.features.knowledge.context_chunker import normalize_content
 
 _PARSERS = {".doc": ("DOC", extract_doc, "application/msword"),
             ".txt": ("TXT", extract_txt, "text/plain"),

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.providers.capacity import ProviderCapacity, admitted
-from app.services.errors import ErrorCode, ExecutionError
+from app.core.errors import ErrorCode, ExecutionError
 
 
 def capacity(maximum=2, wait=2.0, background=2.0):

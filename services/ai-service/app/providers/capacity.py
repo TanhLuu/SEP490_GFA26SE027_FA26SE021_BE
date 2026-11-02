@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from sqlalchemy import text
-from app.services.errors import ErrorCode, ExecutionError
+from app.core.errors import ErrorCode, ExecutionError
 
 log = logging.getLogger(__name__)
 

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.services import redis_cache
-from app.services.redis_cache import RedisCache
+from app.core.cache import redis_cache
+from app.core.cache.redis_cache import RedisCache
 
 
 class FakeRedis:
