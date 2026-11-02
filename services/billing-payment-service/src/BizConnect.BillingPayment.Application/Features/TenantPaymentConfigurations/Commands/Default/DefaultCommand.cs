@@ -5,4 +5,4 @@ namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurat
 
 public sealed record DefaultCommand(
     Guid TenantId,
-    Guid Id) : ICommand<TenantConfigurationView>;
+    Guid Id) : ICommand<TenantConfigurationView>, ITenantMutation;

@@ -70,8 +70,7 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
         var company = actor.CompanyId;
         if (company is { } own)
         {
-            // Read/detail queries also need current Company-owned membership state;
-            // CompanyAuthorityBehavior refreshes only mutations and directory reads.
+            // One live sender snapshot covers both status and current memberships for this request.
             if (!await companies.RefreshAsync(own, ct)) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
             var requested = Id(request, "OwnerCompanyId") ?? Id(request, "CompanyId");
             // Search filters may name a target company; their existing handler checks visibility.
@@ -118,10 +117,11 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
                 connection = await db.Meetings.AsNoTracking().Where(m => m.MeetingId == meeting).Select(m => (Guid?)m.ConnectionId).SingleOrDefaultAsync(ct)
                     ?? throw new RequestFailure(404, "MEETING_NOT_FOUND");
             if (Id(request, "AttachmentId") is { } attachment)
-                connection = await (from a in db.MessageAttachments.AsNoTracking() join m in db.Messages.AsNoTracking() on a.MessageId equals m.MessageId
-                    join c in db.Conversations.AsNoTracking() on m.ConversationId equals c.ConversationId
-                    where a.MessageAttachmentId == attachment && (c.CompanyAId == own || c.CompanyBId == own)
-                    select (Guid?)c.ConnectionId).SingleOrDefaultAsync(ct) ?? throw new RequestFailure(404, "ATTACHMENT_NOT_FOUND");
+                connection = await (from a in db.MessageAttachments.AsNoTracking()
+                                    join m in db.Messages.AsNoTracking() on a.MessageId equals m.MessageId
+                                    join c in db.Conversations.AsNoTracking() on m.ConversationId equals c.ConversationId
+                                    where a.MessageAttachmentId == attachment && (c.CompanyAId == own || c.CompanyBId == own)
+                                    select (Guid?)c.ConnectionId).SingleOrDefaultAsync(ct) ?? throw new RequestFailure(404, "ATTACHMENT_NOT_FOUND");
             if (connection is { } conn) { await RequireConnectionAsync(own, conn, ct); return; }
             if (Id(request, "IntroductionId") is { } introduction)
             {

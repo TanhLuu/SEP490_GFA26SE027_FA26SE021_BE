@@ -10,12 +10,13 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<BillingActor>();
-        services.AddScoped<IBillingActor>(provider=>provider.GetRequiredService<BillingActor>());
+        services.AddScoped<IBillingActor>(provider => provider.GetRequiredService<BillingActor>());
         services.AddScoped<BillingConfigurationService>();
         services.AddScoped<BillingServiceActor>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<EventFeeInvoiceService>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Payments.PaymentService>();
+        services.AddScoped<Payments.PaymentDestinations>();
+        services.AddScoped<Payments.PaymentService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.ReceiptService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.FinancialHistoryService>();
         services.AddScoped<BizConnect.BillingPayment.Application.Finance.PaymentAdministrationService>();

@@ -5,7 +5,7 @@ using Npgsql;
 using Xunit;
 namespace BizConnect.PlatformTenant.IntegrationTests;
 
-public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
+public sealed partial class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
     [Fact(DisplayName = "IT-PLATFORM-001: Persisted support request rejects duplicate reply identity without creating a second message")]
     public async Task Support_reply_unique_per_request_and_author()

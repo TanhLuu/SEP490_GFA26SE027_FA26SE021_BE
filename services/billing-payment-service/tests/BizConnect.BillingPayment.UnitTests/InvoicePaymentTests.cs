@@ -22,7 +22,8 @@ public sealed partial class InvoicePaymentTests
     public InvoicePaymentTests() => _ledger.Channels[_channel.PaymentChannelId] = _channel;
 
     private static async Task<string> Code(Func<Task> action) => (await Assert.ThrowsAsync<BillingException>(action)).Code;
-    private PaymentService Payments(BillingIdentity who) => new(_ledger, Who.Actor(who), new PayOsRuntime(), _payos, new FixedClock(T0), null, new OpenActivity());
+    private PaymentDestinations Destinations() => new(_ledger, new PayOsRuntime(), new NoMerchantCredentials());
+    private PaymentService Payments(BillingIdentity who) => new(_ledger, Who.Actor(who), new PayOsRuntime(), _payos, new FixedClock(T0), Destinations(), new OpenActivity());
     private InvoiceService Invoices(BillingIdentity who, bool withPayments = true) =>
         new(_ledger, Who.Actor(who), new BillingServiceActor(), new FixedClock(T0), withPayments ? Payments(who) : null);
     private Invoice Add(Invoice invoice) { _ledger.Invoices[invoice.InvoiceId] = invoice; return invoice; }
@@ -161,8 +162,15 @@ public sealed partial class InvoicePaymentTests
     public void FN052_03_UTCID05_NotCollected()
     {
         var invoice = Make.Membership(_tenant, _company);
-        var payment = new PaymentTransaction { PaymentTransactionId = Guid.NewGuid(), PaymentIntentId = Guid.NewGuid(), TransactionType = TransactionType.PAYMENT,
-            Status = PaymentTransactionStatus.SUCCEEDED, VerifiedAt = T0, Amount = 500000m };
+        var payment = new PaymentTransaction
+        {
+            PaymentTransactionId = Guid.NewGuid(),
+            PaymentIntentId = Guid.NewGuid(),
+            TransactionType = TransactionType.PAYMENT,
+            Status = PaymentTransactionStatus.SUCCEEDED,
+            VerifiedAt = T0,
+            Amount = 500000m
+        };
         Assert.Equal("RECEIPT_INVOICE_NOT_COLLECTED", Assert.Throws<BillingException>(() => FinancialRules.AutomaticReceipt(invoice, payment, invoice.InvoiceId, T0)).Code);
     }
 

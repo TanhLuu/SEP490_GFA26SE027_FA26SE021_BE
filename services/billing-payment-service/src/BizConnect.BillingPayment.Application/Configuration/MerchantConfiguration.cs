@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using BizConnect.BillingPayment.Application.Abstractions.Messaging;
 using BizConnect.BillingPayment.Application.Payments;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
@@ -21,7 +22,7 @@ public sealed record MerchantConfigurationView(Guid PaymentChannelId, string? Me
 public sealed record MerchantReceivingConfiguration(Guid TenantPaymentConfigurationId, string MerchantId, ActiveStatus Status, bool IsDefault);
 public sealed record GetMerchantConfigurationQuery(Guid ChannelId, Guid? TenantId) : IRequest<MerchantConfigurationView>;
 public sealed record SaveMerchantConfigurationCommand(Guid ChannelId, Guid? TenantId, MerchantConfigurationInput Input)
-    : IRequest<MerchantConfigurationView>;
+    : IRequest<MerchantConfigurationView>, IOptionalTenantMutation;
 /// <summary>Outcome of registering the Billing webhook URL with the provider for one merchant account.</summary>
 public static class WebhookRegistration
 {
@@ -157,18 +158,33 @@ public sealed class MerchantConfigurationService(IBillingActor actor, IMerchantS
             var needsOldKeys = string.IsNullOrEmpty(input.ApiKey) || string.IsNullOrEmpty(input.ChecksumKey);
             var old = current?.MerchantId == merchant && needsOldKeys ? cipher.Unprotect(current) : new MerchantSecrets();
             MerchantSecrets secrets = new() { ApiKey = RequiredKey(input.ApiKey, old.ApiKey, 256), ChecksumKey = RequiredKey(input.ChecksumKey, old.ChecksumKey, 256) };
-            var credential = new MerchantCredential { MerchantCredentialId = Guid.NewGuid(), ScopeType = scope.Type,
-                ScopeId = scope.Id, PaymentChannelId = channel.PaymentChannelId, ProviderCode = channel.ProviderCode,
-                MerchantId = merchant, IsCurrent = true, CreatedAt = clock.GetUtcNow() };
+            var credential = new MerchantCredential
+            {
+                MerchantCredentialId = Guid.NewGuid(),
+                ScopeType = scope.Type,
+                ScopeId = scope.Id,
+                PaymentChannelId = channel.PaymentChannelId,
+                ProviderCode = channel.ProviderCode,
+                MerchantId = merchant,
+                IsCurrent = true,
+                CreatedAt = clock.GetUtcNow()
+            };
             if (scope.Type == "TENANT")
             {
                 var config = current?.MerchantId == merchant && current.TenantPaymentConfigurationId is { } configId
                     ? await store.ConfigurationAsync(configId, scope.Id, ct) : null;
                 if (config is null)
                 {
-                    config = new() { TenantPaymentConfigurationId = Guid.NewGuid(), TenantId = scope.Id,
-                        PaymentChannelId = channel.PaymentChannelId, DestinationType = DestinationType.MERCHANT_ACCOUNT,
-                        VerificationMethod = VerificationMethod.WEBHOOK, Status = ActiveStatus.INACTIVE, CreatedAt = credential.CreatedAt };
+                    config = new()
+                    {
+                        TenantPaymentConfigurationId = Guid.NewGuid(),
+                        TenantId = scope.Id,
+                        PaymentChannelId = channel.PaymentChannelId,
+                        DestinationType = DestinationType.MERCHANT_ACCOUNT,
+                        VerificationMethod = VerificationMethod.WEBHOOK,
+                        Status = ActiveStatus.INACTIVE,
+                        CreatedAt = credential.CreatedAt
+                    };
                     store.Add(config);
                 }
                 config.DestinationReference = merchant; config.SecretReference = MerchantReferences.Of(credential.MerchantCredentialId);

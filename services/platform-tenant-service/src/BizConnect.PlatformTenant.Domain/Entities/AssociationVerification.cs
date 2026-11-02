@@ -18,7 +18,7 @@ public sealed class AssociationVerification
     public string? Reason { get; set; }
     public DateTimeOffset? DueAt { get; set; }
     public AssociationVerificationSeverity? Severity { get; set; }
-    /// <summary>The association was suspended because this reverification was overdue; approving or cancelling it restores it.</summary>
+    /// <summary>This dossier owns the current suspension. A manual platform decision releases that ownership.</summary>
     public bool SuspendedByCase { get; set; }
     /// <summary>The platform's latest message: what to supplement, or why the dossier was rejected.</summary>
     public string? DecisionReason { get; set; }
@@ -37,6 +37,14 @@ public sealed class AssociationVerification
     public bool IsEditable => Status is AssociationVerificationStatus.DRAFT or AssociationVerificationStatus.NEED_MORE_INFO;
 
     public bool IsOverdue(DateTimeOffset now) => IsEditable && DueAt is { } due && due <= now;
+
+    public bool RestoreOwnedSuspension(Tenant tenant, Guid actor, string reason, DateTimeOffset now)
+    {
+        if (!SuspendedByCase || tenant.TenantId != TenantId || tenant.Status != TenantStatus.SUSPENDED) return false;
+        tenant.Restore(actor, reason, now);
+        SuspendedByCase = false;
+        return true;
+    }
 }
 
 /// <summary>One uploaded file. Type code, name and requirement are copied when uploaded, so later catalog edits keep the history.</summary>

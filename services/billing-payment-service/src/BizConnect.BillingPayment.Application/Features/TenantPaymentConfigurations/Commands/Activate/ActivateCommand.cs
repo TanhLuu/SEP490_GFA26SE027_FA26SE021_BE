@@ -6,4 +6,4 @@ namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurat
 public sealed record ActivateCommand(
     Guid TenantId,
     Guid Id,
-    bool Active) : ICommand<TenantConfigurationView>;
+    bool Active) : ICommand<TenantConfigurationView>, ITenantMutation;

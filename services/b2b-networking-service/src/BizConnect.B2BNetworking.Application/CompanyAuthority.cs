@@ -1,12 +1,13 @@
 using MediatR;
 namespace BizConnect.B2BNetworking.Application;
+
 public interface ICompanyAuthority
 {
     Task<bool> RefreshAsync(Guid company, CancellationToken ct);
     Task RefreshDirectoryAsync(CancellationToken ct);
 }
-// Every public CQRS mutation passes this boundary before entering a local transaction.
-// Identity remains IAM-owned; company state and projection payloads remain Company-owned.
+// Validates requested company IDs and refreshes target/directory projections.
+// B2BPackageBehavior owns the live sender-status check before invoking the handler.
 public sealed class CompanyAuthorityBehavior<TRequest, TResponse>(ICurrentActor actor, ICompanyAuthority source)
     : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {
@@ -23,8 +24,6 @@ public sealed class CompanyAuthorityBehavior<TRequest, TResponse>(ICurrentActor 
             if ((type.Name != "SearchBusinessNeedsQuery" && type.Namespace != "BizConnect.B2BNetworking.Application" && type.GetProperty("CompanyId")?.GetValue(request) is Guid requested && requested != own) ||
                 type.GetProperty("OwnerCompanyId")?.GetValue(request) is Guid owner && owner != own)
                 throw new RequestFailure(403, "COMPANY_CONTEXT_MISMATCH");
-            var active = await source.RefreshAsync(own, ct);
-            if ((mutation || directory) && !active) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
         }
         if (directory) await source.RefreshDirectoryAsync(ct);
         if (mutation)

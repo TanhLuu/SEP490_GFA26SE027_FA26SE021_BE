@@ -5,7 +5,7 @@ using Npgsql;
 using Xunit;
 namespace BizConnect.InsightsAudit.IntegrationTests;
 
-public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
+public sealed partial class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
     [Fact(DisplayName = "IT-INSIGHTS-001: Duplicate inbox events cannot create two processing reservations")]
     public async Task Inbox_event_identity_is_unique()

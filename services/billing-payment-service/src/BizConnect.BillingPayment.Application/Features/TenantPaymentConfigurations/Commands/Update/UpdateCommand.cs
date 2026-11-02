@@ -6,4 +6,4 @@ namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurat
 public sealed record UpdateCommand(
     Guid TenantId,
     Guid Id,
-    TenantConfigurationUpdate Input) : ICommand<TenantConfigurationView>;
+    TenantConfigurationUpdate Input) : ICommand<TenantConfigurationView>, ITenantMutation;

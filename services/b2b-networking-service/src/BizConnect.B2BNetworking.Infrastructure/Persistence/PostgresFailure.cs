@@ -1,10 +1,19 @@
 using Npgsql;
+using Microsoft.EntityFrameworkCore;
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Storage;
+[assembly: InternalsVisibleTo("BizConnect.B2BNetworking.UnitTests")]
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
 // Npgsql's execution strategy may wrap DbUpdateException/PostgresException in a transient-failure exception.
 internal static class PostgresFailure
 {
+    // Recommendation subjects/items may be inserted or removed by another sweep.
+    // Schema errors and invalid data must propagate instead of looking like a lost race.
+    public static bool IsRecommendationRace(DbUpdateException error) =>
+        error is DbUpdateConcurrencyException ||
+        Find(error)?.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation;
+
     public static async Task RollbackIfActiveAsync(IDbContextTransaction transaction, CancellationToken ct)
     {
         // Npgsql disposal rolls back pending transactions and safely handles a COMMIT rejected by PostgreSQL.

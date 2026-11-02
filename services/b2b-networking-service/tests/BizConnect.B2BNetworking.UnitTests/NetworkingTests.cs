@@ -519,7 +519,7 @@ public sealed partial class NetworkingTests
         Return = "Public card of B (no tax ID / private phone)")]
     public async Task FN041_02_UTCID01_ScanPartner()
     {
-        var card = await new BusinessCardResolver(new CardProfiles(), new Authority(), new PackageAccess()).ResolveAsync(CompanyCardQr.For(_b), default);
+        var card = await new BusinessCardResolver(new CardProfiles(), new PackageAccess()).ResolveAsync(CompanyCardQr.For(_b), default);
         Assert.Equal(_b, card.CompanyId);
         Assert.Null(card.TaxId);
     }
@@ -527,7 +527,7 @@ public sealed partial class NetworkingTests
     [Fact, UnitCase("FN-041-02", "UTCID02", "A", Pre = "QR from another system", Input = "scan 'https://evil.example/abc'",
         Return = "No card", Exception = "RequestFailure 404 BUSINESS_CARD_QR_NOT_FOUND")]
     public async Task FN041_02_UTCID02_ForeignQr()
-        => Assert.Equal("BUSINESS_CARD_QR_NOT_FOUND", (await Assert.ThrowsAsync<RequestFailure>(() => new BusinessCardResolver(new CardProfiles(), new Authority(), new PackageAccess()).ResolveAsync("https://evil.example/abc", default))).Code);
+        => Assert.Equal("BUSINESS_CARD_QR_NOT_FOUND", (await Assert.ThrowsAsync<RequestFailure>(() => new BusinessCardResolver(new CardProfiles(), new PackageAccess()).ResolveAsync("https://evil.example/abc", default))).Code);
 
     [Fact, UnitCase("FN-041-02", "UTCID03", "B", Pre = "QR format is case-sensitive canonical", Input = "QR with upper-case GUID",
         Return = "Not recognised (null)")]
@@ -536,7 +536,7 @@ public sealed partial class NetworkingTests
     [Fact, UnitCase("FN-041-02", "UTCID04", "A", Pre = "Partner's association has no B2B package", Input = "scan B's QR",
         Return = "No card", Exception = "RequestFailure 403 B2B_PACKAGE_REQUIRED")]
     public async Task FN041_02_UTCID04_NoPackage()
-        => Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new BusinessCardResolver(new CardProfiles(), new Authority(), new PackageAccess(false)).ResolveAsync(CompanyCardQr.For(_b), default))).Status);
+        => Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new BusinessCardResolver(new CardProfiles(), new PackageAccess(false)).ResolveAsync(CompanyCardQr.For(_b), default))).Status);
 
     // FN-041-03 Send a connection request after scanning
     [Fact, UnitCase("FN-041-03", "UTCID01", "A", Pre = "Actor owns company B", Input = "request connection for company A from QR",
@@ -549,7 +549,7 @@ public sealed partial class NetworkingTests
         Return = "No request", Exception = "RequestFailure 404 BUSINESS_CARD_QR_NOT_FOUND")]
     public async Task FN041_03_UTCID02_InvalidQr()
         => Assert.Equal("BUSINESS_CARD_QR_NOT_FOUND", (await Assert.ThrowsAsync<RequestFailure>(() => new RequestConnectionFromBusinessCardHandler(
-            new BusinessCardResolver(new CardProfiles(), new Authority(), new PackageAccess()), null!, TestActor.Owner(_a))
+            new BusinessCardResolver(new CardProfiles(), new PackageAccess()), null!, TestActor.Owner(_a))
             .Handle(new RequestConnectionFromBusinessCardCommand(_a, "not-a-card", Guid.NewGuid()), default))).Code);
 
     [Fact, UnitCase("FN-041-03", "UTCID03", "N", Pre = "Scanned B's card", Input = "connection created from scan",

@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 
@@ -49,57 +48,6 @@ public interface IIamIdentity
 {
     Task<VerifiedAccount> AccountAsync(string bearer, CancellationToken ct);
     Task<IamScope> ScopeAsync(string bearer, string scopeType, Guid? scopeId, CancellationToken ct);
-}
-// Internal persistence port; controllers expose only named business use cases.
-public interface ICompanyStore
-{
-    async Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class =>
-        (await ListAsync(predicate, ct)).Count;
-    Task<T> SerializedAsync<T>(Guid key, Func<Task<T>> operation, CancellationToken ct);
-    Task<Membership?> LockMembershipAsync(Guid id, Guid tenantId, CancellationToken ct);
-    Task<MembershipPackageSubscription?> LockPackageSubscriptionAsync(Guid id, CancellationToken ct) =>
-        FindAsync<MembershipPackageSubscription>(x => x.SubscriptionId == id, ct);
-    Task<MembershipInvitation?> LockInvitationAsync(Guid id, Guid? tenantId, Guid? companyId, CancellationToken ct);
-    Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct);
-    Task<T?> FindAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class;
-    /// <summary>Whether another company already has this (normalized) tax id. Tax ids are encrypted: never compare them in a query.</summary>
-    async Task<bool> TaxIdInUseAsync(string taxId, Guid? exceptCompanyId, CancellationToken ct) =>
-        await FindAsync<Company>(x => x.TaxId == taxId && (exceptCompanyId == null || x.CompanyId != exceptCompanyId), ct) is not null;
-    Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) where T : class;
-    async Task<IReadOnlyList<KnowledgeDocumentView>> KnowledgeDocumentsAsync(Guid tenant, CancellationToken ct) =>
-        (await ListAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct)).Select(KnowledgeDocumentView.From).ToArray();
-    Task<MembershipPage<T>> PageAsync<T>(Expression<Func<T, bool>> predicate, Expression<Func<T, Guid>> order, int page, int size, CancellationToken ct) where T : class;
-    Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct);
-    Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct);
-    /// <summary>Platform verification queue. No status: every open case (every case of one company when it is given).
-    /// Search: company name, or an exact tax id. Review: only cases the owner has submitted for a decision.</summary>
-    async Task<VerificationCasePage> VerificationCasesAsync(VerificationCaseKind? kind, VerificationCaseStatus? status, bool overdue, string? search,
-        DateTimeOffset now, int page, int pageSize, CancellationToken ct, Guid? companyId = null, bool review = false)
-    {
-        var cases = await ListAsync<CompanyVerificationCase>(x => companyId == null || x.CompanyId == companyId, ct);
-        var ids = cases.Select(x => x.CompanyId).Distinct().ToArray();
-        var companies = (await ListAsync<Company>(x => ids.Contains(x.CompanyId), ct)).ToDictionary(x => x.CompanyId);
-        var rows = cases.Where(x => (kind == null || x.Kind == kind)
-                && (status == null ? companyId != null || CompanyVerificationRules.IsOpen(x.Status) : x.Status == status)
-                && (!overdue || CompanyVerificationRules.Overdue(x, now)) && companies.ContainsKey(x.CompanyId)
-                && (!review || CompanyVerificationRules.AwaitingReview.Contains(x.Status))
-                && (string.IsNullOrWhiteSpace(search) || companies[x.CompanyId].DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)
-                    || companies[x.CompanyId].LegalName.Contains(search, StringComparison.OrdinalIgnoreCase) || companies[x.CompanyId].TaxId == search))
-            .OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.CaseId).ToArray();
-        return new(rows.Skip((page - 1) * pageSize).Take(pageSize).Select(x => new VerificationCaseItem(x.CaseId, x.CompanyId,
-            companies[x.CompanyId].DisplayName, companies[x.CompanyId].LegalName, x.Kind, x.Status, x.Severity, x.DueAt,
-            CompanyVerificationRules.Overdue(x, now), x.SubmittedAt, x.CreatedAt, x.UpdatedAt, CompanyVerificationRules.ProposedFields(x)))
-            .ToArray(), page, pageSize, rows.Length);
-    }
-    Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct);
-    Task<IReadOnlyList<Industry>> IndustriesAsync(string? search, int page, int pageSize, CancellationToken ct);
-    Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct);
-    Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct);
-    void Add<T>(T entity) where T : class;
-    void Remove<T>(T entity) where T : class;
-    void Touch(IVersionedEntity entity);
-    Task SaveAsync(CancellationToken ct);
-    Task<T> TransactionAsync<T>(Func<Task<T>> operation, CancellationToken ct);
 }
 public class VersionCommand { [Required, Range(0, long.MaxValue)] public long? Version { get; init; } }
 public class ProfileFields

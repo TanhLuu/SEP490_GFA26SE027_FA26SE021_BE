@@ -159,7 +159,7 @@ public sealed partial class InvoicePaymentTests
         Return = "No new intent", Exception = "BillingException 401 UNAUTHENTICATED")]
     public async Task FN053_03_UTCID12_Unauthenticated()
     {
-        var service = new PaymentService(_ledger, Who.Actor(null), new PayOsRuntime(), _payos, new FixedClock(T0), null, new OpenActivity());
+        var service = new PaymentService(_ledger, Who.Actor(null), new PayOsRuntime(), _payos, new FixedClock(T0), Destinations(), new OpenActivity());
         Assert.Equal("UNAUTHENTICATED", await Code(() => service.CreateAsync(Add(Make.Membership(_tenant, _company)).InvoiceId, new CreatePaymentIntent(Guid.NewGuid()), default)));
     }
 

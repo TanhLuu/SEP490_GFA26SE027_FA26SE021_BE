@@ -26,7 +26,7 @@ public sealed class TestActor : IBusinessActor
 }
 
 /// <summary>In-memory unit of work over every entity type; predicates are the same LINQ expressions EF would translate.</summary>
-public sealed class MemoryStore : ICompanyStore
+public sealed partial class MemoryStore : ICompanyStore
 {
     private readonly List<object> _entities = new();
     public void Add<T>(T entity) where T : class => _entities.Add(entity);
@@ -139,23 +139,62 @@ public sealed class CmHarness
     {
         var company = new Company
         {
-            CompanyId = Guid.NewGuid(), TaxId = taxId, LegalName = "Cong ty TNHH ABC", DisplayName = "ABC Corp", Email = "lienhe@abc.vn",
-            Phone = "0901234567", Address = "12 Le Loi, Quan 1", FoundedDate = new DateOnly(2020, 1, 1), Description = "Cong ty phan phoi thiet bi",
-            Status = status, VerifiedAt = T0.AddDays(-30), CreatedAt = T0.AddDays(-40), UpdatedAt = T0.AddDays(-30), Version = 3
+            CompanyId = Guid.NewGuid(),
+            TaxId = taxId,
+            LegalName = "Cong ty TNHH ABC",
+            DisplayName = "ABC Corp",
+            Email = "lienhe@abc.vn",
+            Phone = "0901234567",
+            Address = "12 Le Loi, Quan 1",
+            FoundedDate = new DateOnly(2020, 1, 1),
+            Description = "Cong ty phan phoi thiet bi",
+            Status = status,
+            VerifiedAt = T0.AddDays(-30),
+            CreatedAt = T0.AddDays(-40),
+            UpdatedAt = T0.AddDays(-30),
+            Version = 3
         };
         Store.Add(company);
-        Store.Add(new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = company.CompanyId, ApplicantAccountId = Actor.AccountId,
-            Status = BusinessRegistrationStatus.APPROVED, ReviewedAt = T0.AddDays(-30), CreatedAt = T0.AddDays(-40), UpdatedAt = T0.AddDays(-30) });
+        Store.Add(new BusinessRegistration
+        {
+            RegistrationId = Guid.NewGuid(),
+            CompanyId = company.CompanyId,
+            ApplicantAccountId = Actor.AccountId,
+            Status = BusinessRegistrationStatus.APPROVED,
+            ReviewedAt = T0.AddDays(-30),
+            CreatedAt = T0.AddDays(-40),
+            UpdatedAt = T0.AddDays(-30)
+        });
         if (owned) Actor.Company = company.CompanyId;
         return company;
     }
 
     public (MembershipPackage Package, MembershipPackageVersion Version) Package(decimal price = 1_000_000m, string cycle = "MONTHLY")
     {
-        var package = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = TenantId, Code = "STANDARD", Name = "Goi chuan",
-            Status = ActiveStatus.ACTIVE, Price = price, BillingCycle = cycle, CurrentVersion = 1, CreatedAt = T0.AddDays(-60) };
-        var version = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = package.PackageId, Version = 1,
-            Name = "Goi chuan", Price = price, BillingCycle = cycle, MeetingRequestsPerMonth = 10, ConnectionRequestsPerMonth = 50, CreatedAt = T0.AddDays(-60) };
+        var package = new MembershipPackage
+        {
+            PackageId = Guid.NewGuid(),
+            TenantId = TenantId,
+            Code = "STANDARD",
+            Name = "Goi chuan",
+            Status = ActiveStatus.ACTIVE,
+            Price = price,
+            BillingCycle = cycle,
+            CurrentVersion = 1,
+            CreatedAt = T0.AddDays(-60)
+        };
+        var version = new MembershipPackageVersion
+        {
+            PackageVersionId = Guid.NewGuid(),
+            PackageId = package.PackageId,
+            Version = 1,
+            Name = "Goi chuan",
+            Price = price,
+            BillingCycle = cycle,
+            MeetingRequestsPerMonth = 10,
+            ConnectionRequestsPerMonth = 50,
+            CreatedAt = T0.AddDays(-60)
+        };
         package.CurrentVersionId = version.PackageVersionId;
         Store.Add(package);
         Store.Add(version);
@@ -164,9 +203,18 @@ public sealed class CmHarness
 
     public Membership Member(Guid companyId, MembershipStatus status, Guid? packageId = null, DateTimeOffset? endsAt = null)
     {
-        var member = new Membership { MembershipId = Guid.NewGuid(), TenantId = TenantId, CompanyId = companyId, Status = status,
-            PackageId = packageId, StartsAt = status == MembershipStatus.PENDING_FEE ? null : T0.AddDays(-10), EndsAt = endsAt,
-            CreatedAt = T0.AddDays(-30), UpdatedAt = T0.AddDays(-10) };
+        var member = new Membership
+        {
+            MembershipId = Guid.NewGuid(),
+            TenantId = TenantId,
+            CompanyId = companyId,
+            Status = status,
+            PackageId = packageId,
+            StartsAt = status == MembershipStatus.PENDING_FEE ? null : T0.AddDays(-10),
+            EndsAt = endsAt,
+            CreatedAt = T0.AddDays(-30),
+            UpdatedAt = T0.AddDays(-10)
+        };
         Store.Add(member);
         return member;
     }
@@ -174,9 +222,20 @@ public sealed class CmHarness
     public MembershipPackageSubscription PaidTerm(Membership member, Guid versionId, DateTimeOffset startsAt, DateTimeOffset endsAt,
         MembershipPackageOperation operation = MembershipPackageOperation.PURCHASE)
     {
-        var term = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = member.MembershipId, PackageVersionId = versionId,
-            ClientRequestId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PAID, Operation = operation, StartsAt = startsAt.ToUniversalTime(),
-            EndsAt = endsAt.ToUniversalTime(), DueAt = startsAt.ToUniversalTime(), BillingInvoiceId = Guid.NewGuid(), CreatedAt = startsAt.ToUniversalTime() };
+        var term = new MembershipPackageSubscription
+        {
+            SubscriptionId = Guid.NewGuid(),
+            MembershipId = member.MembershipId,
+            PackageVersionId = versionId,
+            ClientRequestId = Guid.NewGuid(),
+            Status = PackageSubscriptionStatus.PAID,
+            Operation = operation,
+            StartsAt = startsAt.ToUniversalTime(),
+            EndsAt = endsAt.ToUniversalTime(),
+            DueAt = startsAt.ToUniversalTime(),
+            BillingInvoiceId = Guid.NewGuid(),
+            CreatedAt = startsAt.ToUniversalTime()
+        };
         Store.Add(term);
         Billing.Invoices[term.SubscriptionId] = new BillingInvoiceReference(term.BillingInvoiceId!.Value, TenantId, "MEMBERSHIP_FEE",
             term.SubscriptionId, "COMPANY", member.CompanyId, "TENANT", TenantId, term.DueAt, "PAID");

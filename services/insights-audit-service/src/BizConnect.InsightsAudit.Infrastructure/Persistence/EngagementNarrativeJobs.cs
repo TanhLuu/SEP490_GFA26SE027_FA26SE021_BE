@@ -46,6 +46,10 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
 
     public async Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct)
     {
+        // Serialize the short admission decision, not AI execution. A separate statement after
+        // the lock sees preceding claims at READ COMMITTED; a single CTE lock would keep a stale snapshot.
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(714900580021)", ct);
         var now = Now; var until = now.AddSeconds(90);
         // SKIP LOCKED and the token predicate fence workers from completing another host's lease.
         // Each association has its own queue: the next job comes from the association with the fewest jobs running
@@ -68,6 +72,7 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
                 started_at=COALESCE(job.started_at,{now}), attempts=job.attempts+1
             FROM candidate WHERE job.job_id=candidate.job_id RETURNING job.*
             """).AsNoTracking().ToListAsync(ct);
+        await transaction.CommitAsync(ct);
         return rows.SingleOrDefault();
     }
 

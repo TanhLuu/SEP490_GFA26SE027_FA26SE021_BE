@@ -79,9 +79,15 @@ public sealed class AssociationVerificationService(PlatformTenantDbContext db, I
         var types = await catalog.ListAsync(ct);
         var type = types.SingleOrDefault(x => x.Code == documentType)
             ?? throw new ConflictException("This document type is not accepted for associations.", "DOCUMENT_TYPE_NOT_ACTIVE");
-        var document = new AssociationVerificationDocument { DocumentId = Guid.NewGuid(), DocumentTypeCode = type.Code,
-            DocumentTypeName = type.Name, FileName = Path.GetFileName(fileName.Replace('\\', '/')), ContentType = mediaType,
-            UploadedByAccountId = Actor };
+        var document = new AssociationVerificationDocument
+        {
+            DocumentId = Guid.NewGuid(),
+            DocumentTypeCode = type.Code,
+            DocumentTypeName = type.Name,
+            FileName = Path.GetFileName(fileName.Replace('\\', '/')),
+            ContentType = mediaType,
+            UploadedByAccountId = Actor
+        };
         StoredPrivateFile? stored = null;
         try
         {
@@ -97,8 +103,16 @@ public sealed class AssociationVerificationService(PlatformTenantDbContext db, I
                             "LEGAL_VERIFICATION_NOT_OPEN");
                     if (tenant.Status is TenantStatus.CLOSING or TenantStatus.CLOSED)
                         throw new ConflictException("A closed association cannot submit documents.", "TENANT_NOT_OPERATIONAL");
-                    current = new AssociationVerification { VerificationId = Guid.NewGuid(), TenantId = tenantId,
-                        Kind = AssociationVerificationKind.INITIAL, Status = DRAFT, CreatedAt = now, UpdatedAt = now, Version = 1 };
+                    current = new AssociationVerification
+                    {
+                        VerificationId = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        Kind = AssociationVerificationKind.INITIAL,
+                        Status = DRAFT,
+                        CreatedAt = now,
+                        UpdatedAt = now,
+                        Version = 1
+                    };
                     db.AssociationVerifications.Add(current);
                     History(current, null, DRAFT, null, now);
                 }
@@ -238,7 +252,7 @@ public sealed class AssociationVerificationService(PlatformTenantDbContext db, I
             current.Status = APPROVED;
             current.DecisionReason = Clean(input.Reason);
             current.DecidedAt = now;
-            if (current.SuspendedByCase) Restore(tenant, "Hồ sơ pháp lý bổ sung đã được duyệt.", now);
+            Restore(current, tenant, "Hồ sơ pháp lý bổ sung đã được duyệt.", now);
         }, ct);
 
     public Task<AssociationLegalView> RejectAsync(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) =>
@@ -266,7 +280,7 @@ public sealed class AssociationVerificationService(PlatformTenantDbContext db, I
             current.Status = CANCELLED;
             current.DecisionReason = Required(input.Reason);
             current.DecidedAt = now;
-            if (current.SuspendedByCase) Restore(tenant, "Quản trị nền tảng đã hủy yêu cầu xác minh lại hồ sơ pháp lý.", now);
+            Restore(current, tenant, "Quản trị nền tảng đã hủy yêu cầu xác minh lại hồ sơ pháp lý.", now);
         }, ct);
 
     /// <summary>Suspends an association whose reverification (severity SUSPEND) is overdue; approval restores it.</summary>
@@ -299,9 +313,20 @@ public sealed class AssociationVerificationService(PlatformTenantDbContext db, I
         {
             if (tenant.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED)) throw Rule("TENANT_NOT_ACTIVE");
             if (await OpenAsync(tenantId, ct) is not null) throw Rule("LEGAL_VERIFICATION_ALREADY_OPEN");
-            var current = new AssociationVerification { VerificationId = Guid.NewGuid(), TenantId = tenantId,
-                Kind = AssociationVerificationKind.REVERIFICATION, Status = DRAFT, RequestedDocumentTypes = codes, Reason = reason,
-                DueAt = now.AddDays(input.DueDays), Severity = input.Severity, CreatedAt = now, UpdatedAt = now, Version = 1 };
+            var current = new AssociationVerification
+            {
+                VerificationId = Guid.NewGuid(),
+                TenantId = tenantId,
+                Kind = AssociationVerificationKind.REVERIFICATION,
+                Status = DRAFT,
+                RequestedDocumentTypes = codes,
+                Reason = reason,
+                DueAt = now.AddDays(input.DueDays),
+                Severity = input.Severity,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Version = 1
+            };
             db.AssociationVerifications.Add(current);
             History(current, null, DRAFT, reason, now);
             Notice(current, "AA", now);
@@ -420,28 +445,36 @@ public sealed class AssociationVerificationService(PlatformTenantDbContext db, I
 
     private void History(AssociationVerification item, AssociationVerificationStatus? from, AssociationVerificationStatus to, string? reason,
         DateTimeOffset now) =>
-        db.AssociationVerificationHistory.Add(new AssociationVerificationHistory { HistoryId = Guid.NewGuid(),
-            VerificationId = item.VerificationId, FromStatus = from, ToStatus = to, Reason = reason, ChangedByAccountId = account.AccountId,
-            ChangedAt = now });
+        db.AssociationVerificationHistory.Add(new AssociationVerificationHistory
+        {
+            HistoryId = Guid.NewGuid(),
+            VerificationId = item.VerificationId,
+            FromStatus = from,
+            ToStatus = to,
+            Reason = reason,
+            ChangedByAccountId = account.AccountId,
+            ChangedAt = now
+        });
 
     /// <summary>In-app notice: "SA" when the association submits, "AA" when the platform decides or asks for documents.</summary>
     private void Notice(AssociationVerification item, string side, DateTimeOffset now) =>
         db.OutboxMessages.Add(OutboxMessage.Create(Guid.NewGuid(), NoticeEvent, "AssociationVerification", item.VerificationId, 1,
-            JsonSerializer.Serialize(new { tenantId = item.TenantId, verificationId = item.VerificationId, status = item.Status.ToString(),
-                kind = item.Kind.ToString(), side }), now));
+            JsonSerializer.Serialize(new
+            {
+                tenantId = item.TenantId,
+                verificationId = item.VerificationId,
+                status = item.Status.ToString(),
+                kind = item.Kind.ToString(),
+                side
+            }), now));
 
     private void StatusNotice(Tenant tenant, string reason, DateTimeOffset now) =>
         db.OutboxMessages.Add(OutboxMessage.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenant.TenantId, 1,
             JsonSerializer.Serialize(new { tenantId = tenant.TenantId, status = tenant.Status.ToString(), reason }), now));
 
-    private void Restore(Tenant tenant, string reason, DateTimeOffset now)
+    private void Restore(AssociationVerification dossier, Tenant tenant, string reason, DateTimeOffset now)
     {
-        // Only a suspension this request caused is lifted; another suspension (or closing) stays as the platform left it.
-        if (tenant.Status != TenantStatus.SUSPENDED) return;
-        var last = tenant.StatusHistory.OrderBy(x => x.ChangedAt).LastOrDefault();
-        if (last?.Reason?.StartsWith("Quá hạn bổ sung hồ sơ pháp lý", StringComparison.Ordinal) != true) return;
-        tenant.Restore(Actor, reason, now);
-        StatusNotice(tenant, reason, now);
+        if (dossier.RestoreOwnedSuspension(tenant, Actor, reason, now)) StatusNotice(tenant, reason, now);
     }
 
     private static void Touch(AssociationVerification item, DateTimeOffset now) { item.UpdatedAt = now; item.Version++; }

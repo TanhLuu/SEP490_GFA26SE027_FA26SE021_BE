@@ -6,4 +6,4 @@ namespace BizConnect.BillingPayment.Application.Features.ChargeRules.Commands.De
 public sealed record DeactivateCommand(
     Guid TenantId,
     Guid Id,
-    bool Active) : ICommand<ChargeRuleView>;
+    bool Active) : ICommand<ChargeRuleView>, ITenantMutation;

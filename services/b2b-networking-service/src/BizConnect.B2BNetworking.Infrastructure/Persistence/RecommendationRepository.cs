@@ -35,7 +35,7 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
             return true;
         }
         // Concurrent refresh/sweep/scope removal: keep whatever is stored now; change detection re-marks if needed.
-        catch (DbUpdateException) { return false; }
+        catch (DbUpdateException error) when (PostgresFailure.IsRecommendationRace(error)) { return false; }
         finally { db.ChangeTracker.Clear(); }
     }
 
@@ -110,14 +110,14 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
             foreach (var key in batch)
                 db.NeedRecommendationSets.Add(NeedRecommendationSet.Create(key.SubjectId, key.TenantId, now));
             try { created += await db.SaveChangesAsync(ct); }
-            catch (DbUpdateException)
+            catch (DbUpdateException error) when (PostgresFailure.IsRecommendationRace(error))
             {
                 // A concurrent writer created some of them (or a subject vanished); retry one by one.
                 db.ChangeTracker.Clear();
                 foreach (var key in batch)
                 {
                     db.NeedRecommendationSets.Add(NeedRecommendationSet.Create(key.SubjectId, key.TenantId, now));
-                    try { created += await db.SaveChangesAsync(ct); } catch (DbUpdateException) { }
+                    try { created += await db.SaveChangesAsync(ct); } catch (DbUpdateException race) when (PostgresFailure.IsRecommendationRace(race)) { }
                     db.ChangeTracker.Clear();
                 }
             }
@@ -132,8 +132,17 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
                            join need in db.BusinessNeeds.AsNoTracking() on set.BusinessNeedId equals need.BusinessNeedId
                            select new
                            {
-                               set.BusinessNeedId, set.TenantId, set.DirtySince, set.SubjectVersion, set.CandidateSetVersion, set.GeneratedAt,
-                               need.CompanyId, need.Status, need.Version, need.NeedType, need.ExpiresAt
+                               set.BusinessNeedId,
+                               set.TenantId,
+                               set.DirtySince,
+                               set.SubjectVersion,
+                               set.CandidateSetVersion,
+                               set.GeneratedAt,
+                               need.CompanyId,
+                               need.Status,
+                               need.Version,
+                               need.NeedType,
+                               need.ExpiresAt
                            }).ToListAsync(ct);
         return needs.Select(x => new RecommendationSetVersions(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId), x.DirtySince is not null,
                 x.SubjectVersion, x.CandidateSetVersion, x.GeneratedAt,
@@ -160,7 +169,7 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
         var fresh = companies.Except(known).ToArray();
         foreach (var company in fresh) db.NeedRecommendationFeedback.Add(NeedRecommendationFeedback.Create(need, company, now));
         try { await db.SaveChangesAsync(ct); return fresh.Length; }
-        catch (DbUpdateException) { return 0; /* Recorded (and announced) concurrently. */ }
+        catch (DbUpdateException error) when (PostgresFailure.IsRecommendationRace(error)) { return 0; /* Recorded (and announced) concurrently. */ }
         finally { db.ChangeTracker.Clear(); }
     }
 
@@ -190,7 +199,7 @@ public sealed class RecommendationRepository(B2BNetworkingDbContext db, IClock c
             if (dismissed) feedback.Dismiss(now); else feedback.Restore();
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException) { throw new RequestFailure(409, "RECOMMENDATION_FEEDBACK_CONFLICT"); }
+        catch (DbUpdateException error) when (PostgresFailure.IsRecommendationRace(error)) { throw new RequestFailure(409, "RECOMMENDATION_FEEDBACK_CONFLICT"); }
         finally { db.ChangeTracker.Clear(); }
     }
 

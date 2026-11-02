@@ -43,26 +43,9 @@ public sealed class PrivateAuthorityClient(HttpClient http, IConfiguration confi
 
     public async Task<T> GetAsync<T>(string destination, string path, string? scopeClaim, Guid? scopeId, CancellationToken ct)
     {
-        var local = config["B2BAuthorities:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(config[$"B2BAuthorities:{destination}:BaseUrl"], UriKind.Absolute, out var uri) ||
-            !string.Equals(uri.Authority, config[$"B2BAuthorities:{destination}:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) ||
-            uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            (uri.Scheme != "https" && !(local && uri.Scheme == "http" && (uri.IsLoopback || uri.Host == destination)))) throw Unavailable();
-        var issuer = config["B2BServiceAuthentication:Issuer"]; var kid = config["B2BServiceAuthentication:KeyId"]; var pem = config["B2BServiceAuthentication:PrivateKeyPem"];
-        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem)) throw Unavailable();
+        var (uri, token) = GetGrpcContext(destination, scopeClaim, scopeId);
         try
         {
-            using var rsa = RSA.Create(); rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048 || !(pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) || pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))) throw Unavailable();
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var claims = new Dictionary<string, object> { ["sub"] = "b2b-networking-service", ["service"] = "b2b-networking-service", ["scope"] = "b2b.lookup.read",
-                ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") };
-            if (scopeClaim is not null && scopeId is not null) claims[scopeClaim] = scopeId.Value.ToString("D");
-            var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
-            {
-                Issuer = issuer, Audience = destination, TokenType = "JWT", Claims = claims,
-                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
-            });
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, path));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Add("X-Correlation-Id", context?.HttpContext?.TraceIdentifier ?? Guid.NewGuid().ToString("D"));
@@ -75,7 +58,7 @@ public sealed class PrivateAuthorityClient(HttpClient http, IConfiguration confi
                 if (buffer.Length + read > 1048576) throw Unavailable();
                 buffer.Write(block, 0, read);
             }
-            return JsonSerializer.Deserialize<T>(buffer.ToArray(), new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, MaxDepth = 32 }) ?? throw Unavailable();
+            return JsonSerializer.Deserialize<T>(buffer.ToArray(), new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues: false) }, MaxDepth = 32 }) ?? throw Unavailable();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
         catch (Exception error) when (error is HttpRequestException or JsonException or CryptographicException or ArgumentException) { throw Unavailable(); }

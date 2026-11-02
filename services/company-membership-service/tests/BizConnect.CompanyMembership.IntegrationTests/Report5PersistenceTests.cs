@@ -5,7 +5,7 @@ using Npgsql;
 using Xunit;
 namespace BizConnect.CompanyMembership.IntegrationTests;
 
-public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
+public sealed partial class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
     [Fact(DisplayName = "IT-COMPANY-001: Database uniqueness prevents duplicate industry catalog entries")]
     public async Task Industry_duplicate_is_rejected()

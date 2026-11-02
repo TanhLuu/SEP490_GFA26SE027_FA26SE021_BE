@@ -119,6 +119,15 @@ public sealed class TenantOperationsRepository(PlatformTenantDbContext dbContext
             if (suspend) tenant.Suspend(actorId, request.Reason, now); else tenant.Restore(actorId, request.Reason, now);
         }
         catch (DomainValidationException error) { throw new ConflictException(error.Message, error); }
+        // An explicit platform decision supersedes automatic legal-case suspension ownership.
+        // This shares the tenant row lock with dossier decisions, so approval cannot race a manual suspension.
+        var dossiers = await dbContext.AssociationVerifications.Where(item => item.TenantId == tenantId && item.SuspendedByCase).ToListAsync(ct);
+        foreach (var dossier in dossiers)
+        {
+            dossier.SuspendedByCase = false;
+            dossier.UpdatedAt = now;
+            dossier.Version++;
+        }
         // A temporary suspension preserves IAM grants; only the separate closing flow may revoke them.
         var history = tenant.StatusHistory.Last();
         dbContext.OutboxMessages.Add(OutboxMessage.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenantId, 1,

@@ -5,4 +5,4 @@ using BizConnect.CompanyMembership.Domain.Enums;
 
 namespace BizConnect.CompanyMembership.Application.Features.Memberships.Commands.TransitionMembership;
 
-public sealed record TransitionMembershipCommand(Guid TenantId, Guid MembershipId, MembershipStatus Target, MembershipActionInput Input) : ICommand<Membership>;
+public sealed record TransitionMembershipCommand(Guid TenantId, Guid MembershipId, MembershipStatus Target, MembershipActionInput Input) : ICommand<Membership>, ITenantMutation;
