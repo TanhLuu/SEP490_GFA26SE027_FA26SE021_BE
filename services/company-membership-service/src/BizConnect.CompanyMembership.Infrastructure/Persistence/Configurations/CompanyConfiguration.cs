@@ -1,10 +1,9 @@
-﻿using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.Protection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
-
 public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
 {
     public void Configure(EntityTypeBuilder<Company> builder)
@@ -16,14 +15,11 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.HasKey(entity => entity.CompanyId);
         // Tax id, e-mail and phone are encrypted (personal data); their formats are validated by CompanyProfileRules.
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
-        builder.Property(entity => entity.TaxId).HasColumnName("tax_id").HasColumnType("varchar(256)").IsRequired().HasMaxLength(256)
-            .IsPersonalData(CompanyPersonalData.TaxId);
+        builder.Property(entity => entity.TaxId).HasColumnName("tax_id").HasColumnType("varchar(256)").IsRequired().HasMaxLength(256).IsPersonalData(CompanyPersonalData.TaxId);
         builder.Property(entity => entity.LegalName).HasColumnName("legal_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);
         builder.Property(entity => entity.DisplayName).HasColumnName("display_name").HasColumnType("varchar(255)").IsRequired().HasMaxLength(255);
-        builder.Property(entity => entity.Email).HasColumnName("email").HasColumnType("varchar(1024)").HasMaxLength(1024)
-            .IsPersonalData(CompanyPersonalData.Email);
-        builder.Property(entity => entity.Phone).HasColumnName("phone").HasColumnType("varchar(256)").HasMaxLength(256)
-            .IsPersonalData(CompanyPersonalData.Phone);
+        builder.Property(entity => entity.Email).HasColumnName("email").HasColumnType("varchar(1024)").HasMaxLength(1024).IsPersonalData(CompanyPersonalData.Email);
+        builder.Property(entity => entity.Phone).HasColumnName("phone").HasColumnType("varchar(256)").HasMaxLength(256).IsPersonalData(CompanyPersonalData.Phone);
         builder.Property(entity => entity.Address).HasColumnName("address").HasColumnType("varchar(500)").HasMaxLength(500);
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(30)").HasConversion<string>().IsRequired().HasMaxLength(30);
         builder.Property(entity => entity.FoundedDate).HasColumnName("founded_date").HasColumnType("date");

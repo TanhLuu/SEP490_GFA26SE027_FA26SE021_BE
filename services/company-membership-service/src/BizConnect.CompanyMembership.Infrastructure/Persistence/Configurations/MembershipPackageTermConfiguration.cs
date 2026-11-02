@@ -1,18 +1,20 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
 
+namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
 public sealed class MembershipPackageVersionConfiguration : IEntityTypeConfiguration<MembershipPackageVersion>
 {
     public void Configure(EntityTypeBuilder<MembershipPackageVersion> b)
     {
-        b.ToTable("MembershipPackageVersion", t => {
+        b.ToTable("MembershipPackageVersion", t =>
+        {
             t.HasCheckConstraint("CK_PackageVersion_price", "price > 0");
             t.HasCheckConstraint("CK_PackageVersion_cycle", "billing_cycle IN ('MONTHLY','YEARLY')");
         });
         b.HasKey(x => x.PackageVersionId);
-        b.ToTable("MembershipPackageVersion", t => {
+        b.ToTable("MembershipPackageVersion", t =>
+        {
             t.HasCheckConstraint("CK_PackageVersion_payable_price", "price BETWEEN 1000 AND 50000000 AND price = round(price,0)");
         });
         b.Property(x => x.PackageVersionId).HasColumnName("package_version_id").ValueGeneratedNever();
@@ -20,7 +22,7 @@ public sealed class MembershipPackageVersionConfiguration : IEntityTypeConfigura
         b.Property(x => x.Version).HasColumnName("version");
         b.Property(x => x.Name).HasColumnName("name").HasMaxLength(150).IsRequired();
         b.Property(x => x.Description).HasColumnName("description");
-        b.Property(x => x.Price).HasColumnName("price").HasPrecision(18,2);
+        b.Property(x => x.Price).HasColumnName("price").HasPrecision(18, 2);
         b.Property(x => x.BillingCycle).HasColumnName("billing_cycle").HasMaxLength(20).IsRequired();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.Property(x => x.AiQuestionsPerMonth).HasColumnName("ai_questions_per_month");
@@ -32,11 +34,13 @@ public sealed class MembershipPackageVersionConfiguration : IEntityTypeConfigura
         b.HasOne<MembershipPackage>().WithMany().HasForeignKey(x => x.PackageId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
 public sealed class MembershipPackageSubscriptionConfiguration : IEntityTypeConfiguration<MembershipPackageSubscription>
 {
     public void Configure(EntityTypeBuilder<MembershipPackageSubscription> b)
     {
-        b.ToTable("MembershipPackageSubscription", t => {
+        b.ToTable("MembershipPackageSubscription", t =>
+        {
             t.HasCheckConstraint("CK_PackageSubscription_status", "status IN ('PENDING','PAID','VOID')");
             t.HasCheckConstraint("CK_PackageSubscription_operation", "operation IN ('PURCHASE','RENEW','CHANGE_PLAN')");
             t.HasCheckConstraint("CK_PackageSubscription_replaced", "replaced_at IS NULL OR (status = 'PAID' AND replaced_at >= starts_at AND replaced_at <= ends_at)");
@@ -70,11 +74,13 @@ public sealed class MembershipPackageSubscriptionConfiguration : IEntityTypeConf
         b.HasOne<MembershipPackageVersion>().WithMany().HasForeignKey(x => x.PackageVersionId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
 public sealed class MembershipPackagePromotionConfiguration : IEntityTypeConfiguration<MembershipPackagePromotion>
 {
     public void Configure(EntityTypeBuilder<MembershipPackagePromotion> b)
     {
-        b.ToTable("MembershipPackagePromotion", t => {
+        b.ToTable("MembershipPackagePromotion", t =>
+        {
             t.HasCheckConstraint("CK_PackagePromotion_type", "discount_type IN ('PERCENT','AMOUNT')");
             t.HasCheckConstraint("CK_PackagePromotion_value", "discount_value > 0 AND (discount_type = 'AMOUNT' OR discount_value < 100) AND (max_discount_amount IS NULL OR (discount_type = 'PERCENT' AND max_discount_amount > 0))");
             t.HasCheckConstraint("CK_PackagePromotion_kind", "applies_to_new_purchase OR applies_to_renewal");
@@ -82,7 +88,8 @@ public sealed class MembershipPackagePromotionConfiguration : IEntityTypeConfigu
             t.HasCheckConstraint("CK_PackagePromotion_limit", "redemption_limit IS NULL OR redemption_limit > 0");
         });
         b.HasKey(x => x.PromotionId);
-        b.ToTable("MembershipPackagePromotion", t => {
+        b.ToTable("MembershipPackagePromotion", t =>
+        {
             t.HasCheckConstraint("CK_PackagePromotion_whole_money", "(discount_type <> 'AMOUNT' OR discount_value = round(discount_value,0)) AND (max_discount_amount IS NULL OR max_discount_amount = round(max_discount_amount,0))");
         });
         b.Property(x => x.PromotionId).HasColumnName("promotion_id").ValueGeneratedNever();

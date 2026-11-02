@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
-
 public sealed class BusinessRegistrationDocumentConfiguration : IEntityTypeConfiguration<BusinessRegistrationDocument>
 {
     public void Configure(EntityTypeBuilder<BusinessRegistrationDocument> builder)

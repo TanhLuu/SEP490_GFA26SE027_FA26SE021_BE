@@ -3,22 +3,19 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence;
-
 public class CompanyMembershipDbContext : DbContext
 {
     /// <summary>Platform-wide tables: one company profile for every association, the reference catalogues, the
     /// platform-default AI policy and the integration messages. They always live in <c>public</c> and are
     /// schema-qualified, so an association session (search_path = its own schema) still reaches them.</summary>
-    public static readonly Type[] SharedEntities =
-    [
-        typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument),
-        typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType),
-        typeof(CompanyVerificationCase), typeof(CompanyVerificationDocument), typeof(CompanyVerificationHistory), typeof(CompanyProfileChange),
-        typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage)
-    ];
+    public static readonly Type[] SharedEntities = [typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument), typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), typeof(CompanyVerificationCase), typeof(CompanyVerificationDocument), typeof(CompanyVerificationHistory), typeof(CompanyProfileChange), typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage)];
+    public CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : base(options)
+    {
+    }
 
-    public CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : base(options) { }
-    protected CompanyMembershipDbContext(DbContextOptions options) : base(options) { }
+    protected CompanyMembershipDbContext(DbContextOptions options) : base(options)
+    {
+    }
 
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<RegistrationDocumentType> RegistrationDocumentTypes => Set<RegistrationDocumentType>();
@@ -47,7 +44,6 @@ public class CompanyMembershipDbContext : DbContext
     public DbSet<MembershipPackagePromotion> MembershipPackagePromotions => Set<MembershipPackagePromotion>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) => optionsBuilder.UsePersonalDataIndexes();
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -57,6 +53,7 @@ public class CompanyMembershipDbContext : DbContext
             var entity = modelBuilder.Entity(type);
             entity.ToTable(entity.Metadata.GetTableName()!, "public");
         }
+
         BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
     }
 
@@ -87,12 +84,12 @@ public class CompanyMembershipDbContext : DbContext
 
 /// <summary>Builds and upgrades an association schema: the same model, with the platform-wide tables excluded from its
 /// migrations (they stay in public and association tables reference them there). Never used to serve requests.</summary>
-public sealed class CompanyMembershipAssociationDbContext(DbContextOptions<CompanyMembershipAssociationDbContext> options)
-    : CompanyMembershipDbContext(options)
+public sealed class CompanyMembershipAssociationDbContext(DbContextOptions<CompanyMembershipAssociationDbContext> options) : CompanyMembershipDbContext(options)
 {
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        foreach (var type in SharedEntities) modelBuilder.Entity(type).Metadata.SetIsTableExcludedFromMigrations(true);
+        foreach (var type in SharedEntities)
+            modelBuilder.Entity(type).Metadata.SetIsTableExcludedFromMigrations(true);
     }
 }

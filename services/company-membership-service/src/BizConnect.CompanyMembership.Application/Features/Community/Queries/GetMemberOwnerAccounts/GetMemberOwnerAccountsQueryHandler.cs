@@ -1,0 +1,19 @@
+using BizConnect.CompanyMembership.Application.Abstractions.Messaging;
+using MediatR;
+
+namespace BizConnect.CompanyMembership.Application.Features.Community.Queries.GetMemberOwnerAccounts;
+public sealed class GetMemberOwnerAccountsQueryHandler(ICommunityLookupReader reader, BizConnect.CompanyMembership.Application.Features.Companies.ICompanyOwnerLookup owners) : IRequestHandler<GetMemberOwnerAccountsQuery, MemberOwnerAccounts>
+{
+    public const int CompaniesPerPage = 100;
+    public async Task<MemberOwnerAccounts> Handle(GetMemberOwnerAccountsQuery q, CancellationToken ct)
+    {
+        BizConnect.CompanyMembership.Application.Common.Rules.Require(q.Page is >= 1 and <= 10000, 400, "INVALID_PAGINATION");
+        BizConnect.CompanyMembership.Application.Common.Rules.Require(q.PackageIds is null || q.PackageIds.Count <= 200 && !q.PackageIds.Contains(Guid.Empty), 400, "INVALID_COMMUNITY_CRITERIA");
+        // One extra row tells whether another page exists.
+        Rules.Require(q.TenantId != Guid.Empty, 400, "INVALID_COMMUNITY_TARGETS");
+        var companies = await reader.ActiveMemberCompaniesAsync(q.TenantId, (q.Page - 1) * CompaniesPerPage, CompaniesPerPage + 1, ct, q.PackageIds);
+        var current = companies.Take(CompaniesPerPage).ToArray();
+        var accounts = current.Length == 0 ? [] : (await owners.LookupAsync(q.TenantId, current, ct)).Select(x => x.AccountId).Distinct().ToArray();
+        return new(q.TenantId, accounts, q.Page, companies.Count > CompaniesPerPage, current);
+    }
+}

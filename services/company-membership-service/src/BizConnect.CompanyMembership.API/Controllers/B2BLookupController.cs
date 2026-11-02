@@ -3,6 +3,7 @@ using BizConnect.CompanyMembership.Application.Features.B2B;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Route("api/internal/b2b/companies")]
 [Authorize(AuthenticationSchemes = B2BLookupAuthentication.SchemeName)]
