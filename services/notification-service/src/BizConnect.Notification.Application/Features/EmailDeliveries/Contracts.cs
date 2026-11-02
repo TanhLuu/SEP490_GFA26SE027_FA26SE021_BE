@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
+using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 
-namespace BizConnect.Notification.Application.EmailDelivery;
+namespace BizConnect.Notification.Application.Features.EmailDeliveries;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EmailVariable(string Name, string? Value)
@@ -16,10 +18,6 @@ public sealed record EmailDeliveryRequest(Guid RequestId, string TemplateCode, G
 public sealed record EmailDeliveryResult(Guid RequestId, Guid? DeliveryAttemptId, DeliveryStatus? Status, string Code)
 {
     public bool Accepted => Status == DeliveryStatus.SENT;
-}
-public interface IEmailDeliveryService
-{
-    Task<EmailDeliveryResult> DeliverEmailAsync(EmailDeliveryRequest request, CancellationToken ct = default);
 }
 
 public enum TransportCategory { Success, AuthenticationFailed, ConnectionFailed, TlsFailed, Timeout, CredentialInvalid, EncryptionUnavailable, ProviderError, Cancelled }
@@ -46,6 +44,10 @@ public sealed record EmailConnection(Guid ConfigurationId, Guid ProviderId, stri
     [property: JsonIgnore] string? CredentialKeyVersion, string FromEmail, string FromDisplayName, string? ReplyToEmail)
 {
     public override string ToString() => $"Email connection {ConfigurationId:D}";
+
+    public static EmailConnection From(EmailConfiguration config) => new(config.EmailConfigurationId, GlobalSmtp.ProviderId,
+        config.SmtpHost, config.SmtpPort, config.SecurityMode, config.AuthType, config.Username,
+        config.CredentialCiphertext?.ToArray(), config.CredentialKeyVersion, config.FromEmail, config.FromDisplayName, config.ReplyToEmail);
 }
 public sealed record TransientEmail(string RecipientEmail, string? RecipientDisplayName,
     [property: JsonIgnore] string Subject, [property: JsonIgnore] string HtmlBody)
@@ -71,4 +73,18 @@ public interface IEmailDeliveryStore
     Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct);
     Task<(Guid? ClaimedAttemptId, EmailDeliveryResult? Existing)> ClaimAsync(DeliveryClaim claim, CancellationToken ct);
     Task CompleteAsync(Guid attemptId, EmailTransportResult transportResult, CancellationToken ct);
+}
+
+/// <summary>Body of an internal delivery call or broker message. CorrelationId is the caller's trace id.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class InternalEmailDelivery
+{
+    public Guid RequestId { get; init; }
+    public string TemplateCode { get; init; } = "";
+    public Guid? RecipientAccountId { get; init; }
+    public string RecipientEmail { get; init; } = "";
+    public string? RecipientDisplayName { get; init; }
+    public IReadOnlyList<EmailVariable> TemplateVariables { get; init; } = [];
+    public string CorrelationId { get; init; } = "";
+    public override string ToString() => "Transient internal email request (content omitted)";
 }

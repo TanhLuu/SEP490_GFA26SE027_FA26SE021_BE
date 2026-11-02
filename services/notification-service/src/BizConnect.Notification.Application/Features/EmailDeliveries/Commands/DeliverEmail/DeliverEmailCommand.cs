@@ -1,5 +1,4 @@
 using BizConnect.Notification.Application.Abstractions.Messaging;
-using BizConnect.Notification.Application.EmailDelivery;
 
 namespace BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
 

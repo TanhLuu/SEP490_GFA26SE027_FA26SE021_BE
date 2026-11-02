@@ -1,5 +1,5 @@
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Features.EmailTemplates;
 using BizConnect.Notification.Application.Features.EmailTemplates.Commands.CreateTemplateVersion;
 using BizConnect.Notification.Application.Features.EmailTemplates.Commands.SetTemplateVersionActive;
 using BizConnect.Notification.Application.Features.EmailTemplates.Queries.GetTemplate;

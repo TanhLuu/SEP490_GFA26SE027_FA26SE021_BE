@@ -1,7 +1,8 @@
 using System.Text.Json;
-using BizConnect.Notification.Application.Push;
+using BizConnect.Notification.Application.Features.MobilePush;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
+using BizConnect.Notification.Infrastructure.Persistence.Stores;
 using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace BizConnect.Notification.Infrastructure.Push;
+namespace BizConnect.Notification.Infrastructure.Messaging;
 
 public sealed class MobilePushDispatcher(NotificationDbContext db, PushTokenProtection protection, IMobilePushTransport transport,
     IOptions<FcmOptions> config, IFcmRuntimeConfigurationSource configuration, TimeProvider clock)

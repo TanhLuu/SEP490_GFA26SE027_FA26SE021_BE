@@ -1,9 +1,9 @@
-using BizConnect.Notification.Application.Push;
+using BizConnect.Notification.Application.Features.MobilePush;
 using FirebaseAdmin;
 using FirebaseAdmin.Messaging;
 using Google.Apis.Auth.OAuth2;
 
-namespace BizConnect.Notification.Infrastructure.Push;
+namespace BizConnect.Notification.Infrastructure.External;
 
 public sealed class FirebaseMobilePushTransport(IFcmRuntimeConfigurationSource source) : IMobilePushTransport, IDisposable
 {

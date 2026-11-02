@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace BizConnect.Notification.Application.Administration;
+namespace BizConnect.Notification.Application.Features.EmailConfigurations;
 
 public sealed class CredentialCipher(ICredentialKeySource keys) : ICredentialCipher
 {

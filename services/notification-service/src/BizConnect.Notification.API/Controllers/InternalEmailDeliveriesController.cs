@@ -1,26 +1,13 @@
-using System.Text.Json.Serialization;
+
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.EmailDelivery;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.Notification.API.Controllers;
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class InternalEmailDelivery
-{
-    public Guid RequestId { get; init; }
-    public string TemplateCode { get; init; } = "";
-    public Guid? RecipientAccountId { get; init; }
-    public string RecipientEmail { get; init; } = "";
-    public string? RecipientDisplayName { get; init; }
-    public IReadOnlyList<EmailVariable> TemplateVariables { get; init; } = [];
-    public string CorrelationId { get; init; } = "";
-    public override string ToString() => "Transient internal email request (content omitted)";
-}
 
 [ApiController, Route("api/internal/email-deliveries"), ApiExplorerSettings(IgnoreApi = true)]
 [Authorize(Policy = InternalDeliveryAuthentication.Policy), RequestSizeLimit(32768)]

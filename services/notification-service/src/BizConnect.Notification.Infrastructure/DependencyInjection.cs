@@ -1,20 +1,22 @@
-using BizConnect.Persistence;
-﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
+using BizConnect.Notification.Application.Features.EmailTemplates;
+using BizConnect.Notification.Application.Features.InAppNotifications;
+using BizConnect.Notification.Application.Features.MobilePush;
+using BizConnect.Notification.Infrastructure.External;
+using BizConnect.Notification.Infrastructure.Messaging;
 using BizConnect.Notification.Infrastructure.Persistence;
+using BizConnect.Notification.Infrastructure.Persistence.Stores;
+using BizConnect.Persistence;
+using BizConnect.Tenancy;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Npgsql;
-using Microsoft.AspNetCore.DataProtection;
-using BizConnect.Notification.Application.Push;
-using BizConnect.Notification.Infrastructure.Push;
 using Microsoft.Extensions.Hosting;
-using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Infrastructure.Administration;
-using BizConnect.Notification.Application.EmailDelivery;
-using BizConnect.Notification.Infrastructure.EmailDelivery;
+using Npgsql;
 
 namespace BizConnect.Notification.Infrastructure;
 
@@ -65,20 +67,22 @@ public static class DependencyInjection
         if (configuration["Push:Fcm:DataProtectionKeysPath"] is { Length: > 0 } pushKeyPath)
             pushKeys.PersistKeysToFileSystem(new DirectoryInfo(pushKeyPath));
         services.AddSingleton<PushTokenProtection>();
-        services.AddScoped<IMobilePushDeviceStore, PostgresMobilePushDeviceStore>();
+        services.AddScoped<IMobilePushDeviceStore, MobilePushDeviceStore>();
         services.AddSingleton<IFcmRuntimeConfigurationSource, ServerFcmConfiguration>();
         services.AddSingleton<IMobilePushTransport, FirebaseMobilePushTransport>();
         services.AddScoped<MobilePushDispatcher>();
         services.AddHostedService<MobilePushWorker>();
+        services.AddHostedService<NotificationBrokerWorker>();
         services.Replace(ServiceDescriptor.Singleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
             && configuration.GetValue<bool>("InternalEmail:AllowDevelopmentLoopbackActionUrls"))));
         services.AddSingleton<ICredentialKeySource, ExternalCredentialKeys>();
         services.AddSingleton<ICredentialCipher, CredentialCipher>();
-        services.AddScoped<INotificationAdministration, NotificationAdministration>();
+        services.AddScoped<IEmailConfigurationStore, EmailConfigurationStore>();
+        services.AddScoped<IEmailTemplateStore, EmailTemplateStore>();
         services.AddSingleton<ISmtpSessionFactory, MailKitSessionFactory>();
         services.AddScoped<IEmailTransport, MailKitEmailTransport>();
-        services.AddScoped<IEmailDeliveryStore, PostgresEmailDeliveryStore>();
-        services.AddScoped<Application.InApp.IInAppNotificationStore, InApp.PostgresInAppNotificationStore>();
+        services.AddScoped<IEmailDeliveryStore, EmailDeliveryStore>();
+        services.AddScoped<IInAppNotificationStore, InAppNotificationStore>();
         services.AddScoped<NotificationSeedService>();
         services.AddHostedService<NotificationSeedStartup>();
         services.AddHealthChecks().AddCheck<NotificationReadinessCheck>("notification_database", tags: ["ready"]);

@@ -3,7 +3,7 @@ using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
 
-namespace BizConnect.Notification.Infrastructure.EmailDelivery;
+namespace BizConnect.Notification.Infrastructure.External;
 
 // Small Infrastructure-only seam so the real adapter can be verified without sockets or Internet.
 public interface ISmtpSession : IDisposable

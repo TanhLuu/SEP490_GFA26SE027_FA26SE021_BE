@@ -1,9 +1,18 @@
 using System.Security.Cryptography;
-using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.EmailDelivery;
-using BizConnect.Notification.Application.InApp;
-using BizConnect.Notification.Application.Push;
-using BizConnect.Notification.Domain;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
+using BizConnect.Notification.Application.Features.EmailTemplates;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
+using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
+using BizConnect.Notification.Application.Features.InAppNotifications;
+using BizConnect.Notification.Application.Features.InAppNotifications.Commands.CreateInAppNotification;
+using BizConnect.Notification.Application.Features.InAppNotifications.Commands.MarkAllNotificationsRead;
+using BizConnect.Notification.Application.Features.InAppNotifications.Commands.MarkNotificationRead;
+using BizConnect.Notification.Application.Features.InAppNotifications.Queries.GetNotification;
+using BizConnect.Notification.Application.Features.InAppNotifications.Queries.GetUnreadCount;
+using BizConnect.Notification.Application.Features.InAppNotifications.Queries.ListNotifications;
+using BizConnect.Notification.Application.Features.MobilePush;
+using BizConnect.Notification.Domain.Rules;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Testing;
@@ -68,7 +77,26 @@ public sealed partial class NotificationTests
         { Published += created.Count; return fail ? throw new InvalidOperationException("hub down") : Task.CompletedTask; }
     }
 
-    private InAppNotificationService Notifications(Realtime? realtime = null) => new(_inbox, realtime ?? new Realtime(), new FixedClock(T0));
+    /// <summary>Sends each in-app request through its MediatR handler, as the controllers and broker do.</summary>
+    private sealed class InAppHandlers(IInAppNotificationStore store, IInAppNotificationPublisher publisher, TimeProvider clock)
+    {
+        public Task<InAppNotificationResult> CreateAsync(string producer, InAppNotificationRequest request, CancellationToken ct) =>
+            new CreateInAppNotificationCommandHandler(store, publisher, clock).Handle(new(producer, request), ct);
+        public Task<InAppNotificationPage> ListAsync(Guid account, bool unreadOnly, int page, int pageSize, CancellationToken ct) =>
+            new ListNotificationsQueryHandler(store).Handle(new(account, unreadOnly, page, pageSize), ct);
+        public Task<InAppNotificationView> GetAsync(Guid account, Guid id, CancellationToken ct) =>
+            new GetNotificationQueryHandler(store).Handle(new(account, id), ct);
+        public Task<int> UnreadCountAsync(Guid account, CancellationToken ct) => new GetUnreadCountQueryHandler(store).Handle(new(account), ct);
+        public Task MarkReadAsync(Guid account, Guid id, CancellationToken ct) =>
+            new MarkNotificationReadCommandHandler(store, clock).Handle(new(account, id), ct);
+        public Task<int> MarkAllReadAsync(Guid account, CancellationToken ct) =>
+            new MarkAllNotificationsReadCommandHandler(store, clock).Handle(new(account), ct);
+    }
+
+    private InAppHandlers Notifications(Realtime? realtime = null) => new(_inbox, realtime ?? new Realtime(), new FixedClock(T0));
+
+    private static Task<EmailDeliveryResult> Deliver(IEmailDeliveryStore store, IEmailTransport smtp, EmailDeliveryRequest request) =>
+        new DeliverEmailCommandHandler(store, new SafeTemplateRenderer(), smtp).Handle(new DeliverEmailCommand(request), default);
     private static async Task<string> Fault(Func<Task> action) => (await Assert.ThrowsAsync<AdminFault>(action)).Code;
 
     // FN-055-01 View notification list and details
@@ -211,27 +239,27 @@ public sealed partial class NotificationTests
 
     [Fact, UnitCase("FN-056-01", "UTCID01", "N", Pre = "Super admin", Input = "host smtp.bizconnect.vn; port 587; STARTTLS; APP_PASSWORD",
         Return = "Input accepted (no exception)")]
-    public void FN056_01_UTCID01_Valid() => Assert.Null(Record.Exception(() => AdminValidation.RawConfiguration(Smtp())));
+    public void FN056_01_UTCID01_Valid() => Assert.Null(Record.Exception(() => EmailConfigurationRules.RawConfiguration(Smtp())));
 
     [Fact, UnitCase("FN-056-01", "UTCID02", "B", Pre = "Super admin", Input = "port = 0",
         Return = "Rejected", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
     public void FN056_01_UTCID02_Port0()
-        => Assert.Equal("EMAIL_CONFIGURATION_INVALID", Assert.Throws<AdminFault>(() => AdminValidation.RawConfiguration(Smtp(port: 0))).Code);
+        => Assert.Equal("EMAIL_CONFIGURATION_INVALID", Assert.Throws<AdminFault>(() => EmailConfigurationRules.RawConfiguration(Smtp(port: 0))).Code);
 
     [Fact, UnitCase("FN-056-01", "UTCID03", "B", Pre = "Super admin", Input = "port = 65535", Return = "Input accepted")]
-    public void FN056_01_UTCID03_Port65535() => Assert.Null(Record.Exception(() => AdminValidation.RawConfiguration(Smtp(port: 65535))));
+    public void FN056_01_UTCID03_Port65535() => Assert.Null(Record.Exception(() => EmailConfigurationRules.RawConfiguration(Smtp(port: 65535))));
 
     [Fact, UnitCase("FN-056-01", "UTCID04", "A", Pre = "Super admin", Input = "host 'smtp bizconnect.vn' (space)",
         Return = "Rejected", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
-    public void FN056_01_UTCID04_BadHost() => Assert.Throws<AdminFault>(() => AdminValidation.RawConfiguration(Smtp("smtp bizconnect.vn")));
+    public void FN056_01_UTCID04_BadHost() => Assert.Throws<AdminFault>(() => EmailConfigurationRules.RawConfiguration(Smtp("smtp bizconnect.vn")));
 
     [Fact, UnitCase("FN-056-01", "UTCID05", "A", Pre = "Super admin", Input = "authType OAUTH2 (not supported)",
         Return = "Rejected", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
-    public void FN056_01_UTCID05_OAuth() => Assert.Throws<AdminFault>(() => AdminValidation.RawConfiguration(Smtp(auth: EmailAuthType.OAUTH2)));
+    public void FN056_01_UTCID05_OAuth() => Assert.Throws<AdminFault>(() => EmailConfigurationRules.RawConfiguration(Smtp(auth: EmailAuthType.OAUTH2)));
 
     [Fact, UnitCase("FN-056-01", "UTCID06", "A", Pre = "Saved configuration has a password", Input = "replacement password '********' (UI mask)",
         Return = "Rejected; saved password kept", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
-    public void FN056_01_UTCID06_MaskedPassword() => Assert.Throws<AdminFault>(() => AdminValidation.Replacement("********"));
+    public void FN056_01_UTCID06_MaskedPassword() => Assert.Throws<AdminFault>(() => EmailConfigurationRules.Replacement("********"));
 
     private sealed class Keys : ICredentialKeySource
     {
@@ -293,7 +321,7 @@ public sealed partial class NotificationTests
     public async Task FN056_02_UTCID01_Sent()
     {
         var smtp = new Smtp_(TransportCategory.Success);
-        var result = await new EmailDeliveryService(new DeliveryStore(), new SafeTemplateRenderer(), smtp).DeliverEmailAsync(ResetMail());
+        var result = await Deliver(new DeliveryStore(), smtp, ResetMail());
         Assert.Equal(DeliveryStatus.SENT, result.Status);
         Assert.Equal("SMTP_ACCEPTED", result.Code);
         Assert.Contains("Owner &lt;ABC&gt;", smtp.Sent!.HtmlBody);
@@ -304,7 +332,7 @@ public sealed partial class NotificationTests
     public async Task FN056_02_UTCID02_AuthFailed()
     {
         var store = new DeliveryStore();
-        var result = await new EmailDeliveryService(store, new SafeTemplateRenderer(), new Smtp_(TransportCategory.AuthenticationFailed)).DeliverEmailAsync(ResetMail());
+        var result = await Deliver(store, new Smtp_(TransportCategory.AuthenticationFailed), ResetMail());
         Assert.Equal(DeliveryStatus.FAILED, result.Status);
         Assert.Equal("SMTP_AUTHENTICATION_FAILED", result.Code);
     }
@@ -314,7 +342,7 @@ public sealed partial class NotificationTests
     public async Task FN056_02_UTCID03_BadRecipient()
     {
         var store = new DeliveryStore();
-        var result = await new EmailDeliveryService(store, new SafeTemplateRenderer(), new Smtp_(TransportCategory.Success)).DeliverEmailAsync(ResetMail("not-an-email"));
+        var result = await Deliver(store, new Smtp_(TransportCategory.Success), ResetMail("not-an-email"));
         Assert.Equal("EMAIL_DELIVERY_INVALID", result.Code);
         Assert.Equal(0, store.Claims);
     }
@@ -327,7 +355,7 @@ public sealed partial class NotificationTests
         var id = Guid.NewGuid();
         store.Done[id] = new EmailDeliveryResult(id, Guid.NewGuid(), DeliveryStatus.SENT, "SMTP_ACCEPTED");
         var smtp = new Smtp_(TransportCategory.Success);
-        Assert.True((await new EmailDeliveryService(store, new SafeTemplateRenderer(), smtp).DeliverEmailAsync(ResetMail(id: id))).Accepted);
+        Assert.True((await Deliver(store, smtp, ResetMail(id: id))).Accepted);
         Assert.Null(smtp.Sent);
     }
 
@@ -336,7 +364,7 @@ public sealed partial class NotificationTests
     public async Task FN056_02_UTCID05_ProviderError()
     {
         var store = new DeliveryStore();
-        var result = await new EmailDeliveryService(store, new SafeTemplateRenderer(), new Smtp_(TransportCategory.Success, crash: true)).DeliverEmailAsync(ResetMail());
+        var result = await Deliver(store, new Smtp_(TransportCategory.Success, crash: true), ResetMail());
         Assert.Equal("SMTP_PROVIDER_ERROR", result.Code);
         Assert.Equal(TransportCategory.ProviderError, store.Completed!.Category);
     }

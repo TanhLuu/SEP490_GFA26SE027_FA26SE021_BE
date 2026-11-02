@@ -1,7 +1,7 @@
 using System.Net.Mail;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Common;
 
-namespace BizConnect.Notification.Application.EmailDelivery;
+namespace BizConnect.Notification.Application.Features.EmailDeliveries;
 
 public static class DeliveryPolicy
 {

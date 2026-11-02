@@ -1,6 +1,6 @@
-using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.EmailDelivery;
-using BizConnect.Notification.Domain;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
+using BizConnect.Notification.Domain.Rules;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Testing;

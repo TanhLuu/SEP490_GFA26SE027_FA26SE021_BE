@@ -1,15 +1,15 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.Push;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.MobilePush;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
-namespace BizConnect.Notification.Infrastructure.Push;
+namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 
 public sealed class PushTokenProtection(IDataProtectionProvider keys)
 {
@@ -18,11 +18,10 @@ public sealed class PushTokenProtection(IDataProtectionProvider keys)
     public string Unprotect(byte[] ciphertext) => Encoding.UTF8.GetString(protector.Unprotect(ciphertext));
 }
 
-public sealed class PostgresMobilePushDeviceStore(NotificationDbContext db, PushTokenProtection protection, TimeProvider clock) : IMobilePushDeviceStore
+public sealed class MobilePushDeviceStore(NotificationDbContext db, PushTokenProtection protection, TimeProvider clock) : IMobilePushDeviceStore
 {
     public async Task<PushDeviceRegistration> RegisterAsync(Guid account, RegisterPushDeviceRequest request, CancellationToken ct)
     {
-        MobilePushRules.Validate(account, request);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(request.InstallationId));
         var now = clock.GetUtcNow();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -51,7 +50,6 @@ public sealed class PostgresMobilePushDeviceStore(NotificationDbContext db, Push
     }
     public async Task RevokeAsync(Guid account, Guid? device, CancellationToken ct)
     {
-        if (account == Guid.Empty || device == Guid.Empty) throw new AdminFault(400, "INVALID_PUSH_DEVICE");
         await db.DeviceTokens.Where(x => x.AccountId == account && (device == null || x.DeviceTokenId == device))
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, DeviceTokenStatus.REVOKED), ct);
     }

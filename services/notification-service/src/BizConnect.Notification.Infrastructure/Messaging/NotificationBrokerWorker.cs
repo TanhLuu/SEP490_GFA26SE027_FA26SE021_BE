@@ -1,15 +1,20 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using BizConnect.Notification.API.Controllers;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
-using BizConnect.Notification.Application.InApp;
+using BizConnect.Notification.Application.Features.InAppNotifications;
+using BizConnect.Notification.Application.Features.InAppNotifications.Commands.CreateInAppNotification;
 using BizConnect.Tenancy;
 using MediatR;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
-namespace BizConnect.Notification.API.Broker;
+namespace BizConnect.Notification.Infrastructure.Messaging;
 
 /// <summary>Broker identity selects the producer. ACK only after the existing durable idempotent store commits.</summary>
 public sealed class NotificationBrokerWorker(IServiceScopeFactory scopes, IConfiguration config, IHostEnvironment environment,
@@ -83,7 +88,7 @@ public sealed class NotificationBrokerWorker(IServiceScopeFactory scopes, IConfi
                 var input = envelope.Payload.Deserialize<InAppNotificationRequest>(Json) ?? throw new JsonException();
                 if (input.EventId != envelope.EventId || input.TenantId != envelope.TenantId ||
                     envelope.TenantId is null && input.TopicCode is not ("COMPANY_STATUS_CHANGED" or "COMPANY_VERIFICATION_UPDATED")) throw new JsonException();
-                await scope.ServiceProvider.GetRequiredService<InAppNotificationService>().CreateAsync(envelope.Producer, input, ct);
+                await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new CreateInAppNotificationCommand(envelope.Producer, input), ct);
             }
             else if (envelope.Kind == "COMPANY_EMAIL" && envelope.Producer == "company-membership-service" && envelope.TenantId is not null)
             {

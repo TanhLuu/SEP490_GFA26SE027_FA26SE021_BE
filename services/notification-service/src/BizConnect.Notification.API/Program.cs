@@ -13,7 +13,6 @@ using System.Text.Json.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "notification-service");
-builder.Services.AddHostedService<BizConnect.Notification.API.Broker.NotificationBrokerWorker>();
 
 builder.Services.AddGrpc();
 
@@ -65,7 +64,7 @@ builder.Services.AddAuthorization(options => options.AddPolicy("MobileBusinessPu
     policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()
         .RequireClaim("mobileBusiness", "true")));
 builder.Services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
-builder.Services.AddSingleton<BizConnect.Notification.Application.InApp.IInAppNotificationPublisher,
+builder.Services.AddSingleton<BizConnect.Notification.Application.Features.InAppNotifications.IInAppNotificationPublisher,
     BizConnect.Notification.API.Realtime.SignalRInAppNotificationPublisher>();
 builder.Services.AddAuthorization(options => options.AddPolicy(NotificationAuthentication.AdminPolicy, policy =>
     policy.AddAuthenticationSchemes(NotificationAuthentication.SchemeName).RequireAuthenticatedUser()

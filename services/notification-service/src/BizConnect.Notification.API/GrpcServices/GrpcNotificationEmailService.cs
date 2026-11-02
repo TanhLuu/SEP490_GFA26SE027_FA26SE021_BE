@@ -1,6 +1,6 @@
 using BizConnect.Contracts.Notification.V1;
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.EmailDelivery;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
 using Grpc.Core;
 using MediatR;

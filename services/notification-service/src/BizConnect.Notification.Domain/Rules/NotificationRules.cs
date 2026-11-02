@@ -6,7 +6,7 @@ using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
-namespace BizConnect.Notification.Domain;
+namespace BizConnect.Notification.Domain.Rules;
 
 /// <summary>Validation at the persistence boundary; no transport, rendering or business-source state is evaluated here.</summary>
 public static class NotificationRules

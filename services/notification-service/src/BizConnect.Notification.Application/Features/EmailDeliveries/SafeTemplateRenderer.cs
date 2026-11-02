@@ -1,8 +1,9 @@
 using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailTemplates;
 
-namespace BizConnect.Notification.Application.EmailDelivery;
+namespace BizConnect.Notification.Application.Features.EmailDeliveries;
 
 public sealed class SafeTemplateRenderer(bool allowDevelopmentLoopbackHttp = false)
 {

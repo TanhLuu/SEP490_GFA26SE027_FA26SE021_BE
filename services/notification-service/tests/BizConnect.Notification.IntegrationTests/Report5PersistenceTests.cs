@@ -1,6 +1,6 @@
-using BizConnect.Notification.Application.InApp;
-using BizConnect.Notification.Application.Push;
-using BizConnect.Notification.Infrastructure.InApp;
+using BizConnect.Notification.Application.Features.InAppNotifications;
+using BizConnect.Notification.Application.Features.MobilePush;
+using BizConnect.Notification.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 namespace BizConnect.Notification.IntegrationTests;
@@ -16,8 +16,8 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
     public async Task Replayed_producer_event_is_idempotent()
     {
         var account = Guid.NewGuid(); var request = new InAppNotificationRequest(Guid.NewGuid(), "SUPPORT_UPDATED", null, "Hỗ trợ", "Đã cập nhật", "SUPPORT_REQUEST", Guid.NewGuid(), [account]); var now = DateTimeOffset.UtcNow;
-        await using var first = fixture.Open(); var store = new PostgresInAppNotificationStore(first, new PushOff()); var created = await store.CreateAsync("platform-tenant-service", request, now, default);
-        await using var second = fixture.Open(); var replay = await new PostgresInAppNotificationStore(second, new PushOff()).CreateAsync("platform-tenant-service", request, now, default);
+        await using var first = fixture.Open(); var store = new InAppNotificationStore(first, new PushOff()); var created = await store.CreateAsync("platform-tenant-service", request, now, default);
+        await using var second = fixture.Open(); var replay = await new InAppNotificationStore(second, new PushOff()).CreateAsync("platform-tenant-service", request, now, default);
         Assert.Equal(created.Result.NotificationId, replay.Result.NotificationId); Assert.True(replay.Result.Duplicate); Assert.Empty(replay.Created);
         Assert.Equal(1, await second.Notifications.CountAsync(x => x.SourceEventId == request.EventId));
         Assert.Equal(1, await second.NotificationRecipients.CountAsync(x => x.NotificationId == created.Result.NotificationId));
@@ -25,7 +25,7 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
     [Fact(DisplayName = "IT-NOTIFY-002: Reading and read-all stay scoped to recipient and do not mark later arrivals read")]
     public async Task Read_state_is_account_scoped_and_time_bounded()
     {
-        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var now = new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero); await using var db = fixture.Open(); var store = new PostgresInAppNotificationStore(db, new PushOff());
+        var a = Guid.NewGuid(); var b = Guid.NewGuid(); var now = new DateTimeOffset(2026, 10, 29, 0, 0, 0, TimeSpan.Zero); await using var db = fixture.Open(); var store = new InAppNotificationStore(db, new PushOff());
         var created = await store.CreateAsync("platform-tenant-service", new(Guid.NewGuid(), "SUPPORT_UPDATED", null, "Hỗ trợ", "Tin cũ", "SUPPORT_REQUEST", Guid.NewGuid(), [a, b]), now, default);
         var id = created.Created.Single(x => x.AccountId == a).View.NotificationId;
         Assert.Null(await store.GetAsync(Guid.NewGuid(), id, default)); Assert.False(await store.MarkReadAsync(b, id, now, default));

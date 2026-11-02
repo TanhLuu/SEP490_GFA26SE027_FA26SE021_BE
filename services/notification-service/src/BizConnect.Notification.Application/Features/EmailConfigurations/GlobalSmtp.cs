@@ -1,4 +1,4 @@
-namespace BizConnect.Notification.Application.Administration;
+namespace BizConnect.Notification.Application.Features.EmailConfigurations;
 
 /// <summary>The single platform email transport. The original catalog ID remains stable for existing configurations.</summary>
 public static class GlobalSmtp

@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Common;
 using Microsoft.AspNetCore.Authorization;
 
 namespace BizConnect.Notification.API.Security;

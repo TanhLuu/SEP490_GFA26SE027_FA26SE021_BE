@@ -1,8 +1,8 @@
-using BizConnect.Notification.Application.Push;
+using BizConnect.Notification.Application.Features.MobilePush;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace BizConnect.Notification.Infrastructure.Push;
+namespace BizConnect.Notification.Infrastructure.External;
 
 /// <summary>Reads Firebase settings from Push:Fcm. The service account comes from Push:Fcm:CredentialsPath, or from
 /// GOOGLE_APPLICATION_CREDENTIALS when no path is set; the key never enters the database.</summary>

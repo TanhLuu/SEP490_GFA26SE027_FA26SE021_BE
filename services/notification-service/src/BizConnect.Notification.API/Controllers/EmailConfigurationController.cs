@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
 using BizConnect.Notification.Application.Features.EmailConfigurations.Commands.SaveConfiguration;
 using BizConnect.Notification.Application.Features.EmailConfigurations.Commands.SetConfigurationActive;
 using BizConnect.Notification.Application.Features.EmailConfigurations.Commands.TestConfiguration;

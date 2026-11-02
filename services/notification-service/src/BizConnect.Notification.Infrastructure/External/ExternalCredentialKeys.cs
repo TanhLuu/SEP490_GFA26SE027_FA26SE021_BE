@@ -1,8 +1,9 @@
 using System.Text.RegularExpressions;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
 using Microsoft.Extensions.Configuration;
 
-namespace BizConnect.Notification.Infrastructure.Administration;
+namespace BizConnect.Notification.Infrastructure.External;
 
 public sealed class ExternalCredentialKeys(IConfiguration configuration) : ICredentialKeySource
 {

@@ -98,7 +98,7 @@ internal static class NotificationModel
     private static EntityTypeBuilder<T> Table<T>(ModelBuilder model, string table, string key) where T : class
     { var builder = model.Entity<T>(); builder.ToTable(table); builder.HasKey(key); builder.Property<Guid>(key).ValueGeneratedNever(); return builder; }
     private static void Text<T>(EntityTypeBuilder<T> builder, string property, int max, bool required = true) where T : class
-    { builder.Property<string>(property).HasMaxLength(max).IsRequired(required); if (required) Check(builder, property.ToLowerInvariant() + "_text", property=="TopicCode" ? "topic_code IN ("+string.Join(",",BizConnect.Notification.Application.InApp.NotificationTopicCatalog.Codes.Order(StringComparer.Ordinal).Select(c=>"'"+c+"'"))+")" : $"length(btrim({Snake(property)})) > 0"); }
+    { builder.Property<string>(property).HasMaxLength(max).IsRequired(required); if (required) Check(builder, property.ToLowerInvariant() + "_text", property=="TopicCode" ? "topic_code IN ("+string.Join(",",BizConnect.Notification.Application.Features.InAppNotifications.NotificationTopicCatalog.Codes.Order(StringComparer.Ordinal).Select(c=>"'"+c+"'"))+")" : $"length(btrim({Snake(property)})) > 0"); }
     private static void Enum<T, TEnum>(EntityTypeBuilder<T> builder, string property, string column, int max = 20) where T : class where TEnum : struct, Enum
     { builder.Property<TEnum>(property).HasConversion<string>().HasMaxLength(max); Check(builder, column, column + " IN (" + string.Join(',', System.Enum.GetNames<TEnum>().Select(v => "'" + v + "'")) + ")"); }
     private static void Check<T>(EntityTypeBuilder<T> builder, string suffix, string sql) where T : class

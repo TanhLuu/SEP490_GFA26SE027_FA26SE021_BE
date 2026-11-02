@@ -1,7 +1,9 @@
 using System.Security.Authentication;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using RabbitMQ.Client;
 
-namespace BizConnect.Notification.API.Broker;
+namespace BizConnect.Notification.Infrastructure.Messaging;
 
 public static class NotificationBrokerConnection
 {

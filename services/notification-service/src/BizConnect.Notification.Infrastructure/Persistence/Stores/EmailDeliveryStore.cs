@@ -1,5 +1,6 @@
-﻿using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.EmailDelivery;
+﻿using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
@@ -7,12 +8,12 @@ using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
-namespace BizConnect.Notification.Infrastructure.EmailDelivery;
+namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 
 /// <summary>Deliveries follow the ambient data scope: platform e-mails (IAM, callers without an association) stay in
 /// public; one made inside an association scope (e.g. a Company renewal relayed by the broker) is recorded in that
 /// association's schema with its TenantId. Catalog, templates and SMTP configuration are shared public tables.</summary>
-public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimeProvider clock) : IEmailDeliveryStore
+public sealed class EmailDeliveryStore(NotificationDbContext db, TimeProvider clock) : IEmailDeliveryStore
 {
     private const string Source = "Notification.EmailDelivery";
     public async Task<EmailDeliveryResult?> FindAsync(DeliveryIdentity identity, CancellationToken ct)
@@ -34,9 +35,9 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
     {
         var config = await db.EmailConfigurations.AsNoTracking().SingleOrDefaultAsync(e => e.Status == CatalogStatus.ACTIVE, ct)
             ?? throw new AdminFault(409, "EMAIL_CONFIGURATION_NOT_ACTIVE");
-        AdminValidation.Configuration(config);
+        EmailConfigurationRules.Configuration(config);
         // The platform SMTP sender is the only provider; an ACTIVE configuration is what enables it.
-        return Connection(config);
+        return EmailConnection.From(config);
     }
     public async Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct)
     {
@@ -78,9 +79,6 @@ public sealed class PostgresEmailDeliveryStore(NotificationDbContext db, TimePro
         // SMTP acceptance is SENT, not recipient delivery. Never retain server response text, message body or retry payload.
         await db.SaveChangesAsync(ct);
     }
-    public static EmailConnection Connection(EmailConfiguration config) => new(config.EmailConfigurationId, GlobalSmtp.ProviderId,
-        config.SmtpHost, config.SmtpPort, config.SecurityMode, config.AuthType, config.Username,
-        config.CredentialCiphertext?.ToArray(), config.CredentialKeyVersion, config.FromEmail, config.FromDisplayName, config.ReplyToEmail);
     private static string SafeError(string? error) => Enum.GetValues<TransportCategory>().Select(c => new EmailTransportResult(c).Code)
         .Contains(error, StringComparer.Ordinal) ? error! : "SMTP_PROVIDER_ERROR";
 }

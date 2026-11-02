@@ -1,13 +1,14 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using BizConnect.Notification.Application.Administration;
-using BizConnect.Notification.Application.EmailDelivery;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Domain.Enums;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
 
-namespace BizConnect.Notification.Infrastructure.EmailDelivery;
+namespace BizConnect.Notification.Infrastructure.External;
 
 public sealed class MailKitEmailTransport(ICredentialCipher cipher, ISmtpSessionFactory sessions) : IEmailTransport
 {

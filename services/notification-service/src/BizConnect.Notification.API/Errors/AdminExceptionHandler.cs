@@ -1,4 +1,4 @@
-﻿using BizConnect.Notification.Application.Administration;
+﻿using BizConnect.Notification.Application.Common;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace BizConnect.Notification.API.Errors;

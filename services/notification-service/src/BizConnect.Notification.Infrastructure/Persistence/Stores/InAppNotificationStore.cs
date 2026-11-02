@@ -1,9 +1,9 @@
 ﻿using System.Data;
 using System.Text.Json;
-using BizConnect.Notification.Application.Push;
+using BizConnect.Notification.Application.Features.MobilePush;
 using System.Security.Cryptography;
 using System.Text;
-using BizConnect.Notification.Application.InApp;
+using BizConnect.Notification.Application.Features.InAppNotifications;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 using BizConnect.Notification.Infrastructure.Persistence;
@@ -12,12 +12,12 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
-namespace BizConnect.Notification.Infrastructure.InApp;
+namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 
 /// <summary>In-app notifications. An association's notifications are kept in its schema (isolated storage); notifications
 /// without an association stay in public. An account's inbox spans both: public (its rows without an association; rows
 /// of associations there are only the copies kept from before the cutover) and every READY association schema.</summary>
-public sealed class PostgresInAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push, TenantFanOut? fanOut = null)
+public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push, TenantFanOut? fanOut = null)
     : IInAppNotificationStore
 {
     public async Task<(InAppNotificationResult Result, IReadOnlyList<CreatedInAppNotification> Created)> CreateAsync(

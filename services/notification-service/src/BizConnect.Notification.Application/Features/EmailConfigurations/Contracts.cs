@@ -1,12 +1,7 @@
+using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
 
-namespace BizConnect.Notification.Application.Administration;
-
-public sealed class AdminFault(int status, string code) : Exception(code)
-{
-    public int Status { get; } = status;
-    public string Code { get; } = code;
-}
+namespace BizConnect.Notification.Application.Features.EmailConfigurations;
 
 public sealed record SaveEmailConfiguration(Guid? NotificationProviderId, long? Version, string SmtpHost, int SmtpPort,
     SmtpSecurityMode SecurityMode, EmailAuthType AuthType, string? Username, string? Credential,
@@ -16,26 +11,26 @@ public sealed record EmailConfigurationView(Guid EmailConfigurationId, Guid Noti
     string SmtpHost, int SmtpPort, SmtpSecurityMode SecurityMode, EmailAuthType AuthType, string? Username,
     bool CredentialConfigured, string FromEmail, string FromDisplayName, string? ReplyToEmail,
     CatalogStatus Status, bool IsDefault, long Version, Guid CreatedByAccountId, Guid? UpdatedByAccountId,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)
+{
+    public static EmailConfigurationView From(EmailConfiguration e) => new(e.EmailConfigurationId, GlobalSmtp.ProviderId,
+        GlobalSmtp.ProviderCode, e.SmtpHost, e.SmtpPort, e.SecurityMode, e.AuthType, e.Username, e.CredentialCiphertext is not null,
+        e.FromEmail, e.FromDisplayName, e.ReplyToEmail, e.Status, e.IsDefault, e.Version, e.CreatedByAccountId,
+        e.UpdatedByAccountId, e.CreatedAt, e.UpdatedAt);
+}
 public sealed record ConfigurationState(bool Configured, EmailConfigurationView? Configuration);
 public sealed record ValidationView(bool ConfigurationValid, bool ConnectionVerified, string Status, string[] Errors);
-public sealed record NewTemplateVersion(string SubjectTemplate, string BodyTemplate);
-public sealed record ActivateTemplateVersion(Guid? ExpectedActiveVersionId);
-public sealed record TemplateVersionView(Guid TemplateVersionId, int VersionNo, NotificationChannel Channel,
-    string? SubjectTemplate, string BodyTemplate, bool IsActive, DateTimeOffset CreatedAt, DateTimeOffset? ActivatedAt);
-public sealed record TemplateView(Guid NotificationTemplateId, string Code, string Name, CatalogStatus Status,
-    string[] AllowedPlaceholders, string[] RequiredPlaceholders, TemplateVersionView[] Versions);
 
-public interface INotificationAdministration
+/// <summary>The single platform SMTP configuration row.</summary>
+public interface IEmailConfigurationStore
 {
-    Task<ConfigurationState> GetConfiguration(CancellationToken ct);
-    Task<EmailConfigurationView> SaveConfiguration(SaveEmailConfiguration request, Guid actor, CancellationToken ct);
-    Task<EmailConfigurationView> SetConfigurationActive(ConfigurationVersion request, Guid actor, bool active, CancellationToken ct);
-    Task<ValidationView> ValidateConfiguration(CancellationToken ct);
-    Task<TemplateView[]> GetTemplates(CancellationToken ct);
-    Task<TemplateView> GetTemplate(Guid templateId, CancellationToken ct);
-    Task<TemplateVersionView> CreateTemplateVersion(Guid templateId, NewTemplateVersion request, CancellationToken ct);
-    Task<TemplateVersionView> SetTemplateVersionActive(Guid templateId, Guid versionId, ActivateTemplateVersion request, CancellationToken ct);
+    /// <summary>Runs the work in one transaction holding the notification administration lock.</summary>
+    Task<T> InLockAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct);
+    /// <summary>The active configuration, otherwise the most recently updated one; tracked for changes.</summary>
+    Task<EmailConfiguration?> CurrentAsync(CancellationToken ct);
+    void Add(EmailConfiguration configuration);
+    /// <summary>Saves tracked changes; a stale version becomes 409 CONCURRENCY_CONFLICT.</summary>
+    Task SaveAsync(CancellationToken ct);
 }
 
 public interface ICredentialKeySource

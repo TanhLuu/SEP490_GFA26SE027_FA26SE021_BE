@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.InApp;
+using BizConnect.Notification.Application.Features.InAppNotifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 

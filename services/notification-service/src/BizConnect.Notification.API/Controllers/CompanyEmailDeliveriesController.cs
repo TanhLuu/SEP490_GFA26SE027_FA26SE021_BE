@@ -1,5 +1,6 @@
 using BizConnect.Notification.API.Security;
-using BizConnect.Notification.Application.Administration;
+using BizConnect.Notification.Application.Common;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
