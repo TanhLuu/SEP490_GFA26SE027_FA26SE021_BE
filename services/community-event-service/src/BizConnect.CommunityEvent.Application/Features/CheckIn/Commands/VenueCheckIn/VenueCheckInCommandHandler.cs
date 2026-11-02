@@ -23,7 +23,7 @@ public sealed class VenueCheckInCommandHandler(IEventRegistrationStore registrat
         var participant = await sender.Send(new ResolveEventParticipantQuery(message.Tenant), ct);
         return await WithEventLockAsync(message.Tenant, message.EventId, async e =>
         {
-            EventRules.EnsureEligible(e, participant);
+            EventAccessRules.EnsureEligible(e, participant);
             var r = await registrationStore.RegistrationAsync(message.EventId, actor.AccountId!.Value, ct) ?? throw new NotFoundException();
             CheckInRules.Own(actor, r);
             return await sender.Send(new RecordAttendanceCommand(e, r, AttendanceMethod.QR, null, clock.GetUtcNow()), ct);

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
@@ -15,18 +16,18 @@ public sealed class PublishEventCommandHandler(IEventStore repository, IEventFee
         var tenant = message.Tenant;
         var id = message.Id;
         var request = message.Request;
-        EventRules.Manage(authorizer, tenant);
+        EventAccessRules.Manage(authorizer, tenant);
         var draft = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
-        draft.CheckVersion(request.Version);
+        EventRules.CheckVersion(draft, request.Version);
         if (draft.Status != EventStatus.DRAFT)
             throw new EventStateException();
         if (draft.PaymentRequired && !await billing.HasValidConfigurationAsync(tenant, id, ct))
             throw new EventStateException("Billing fee configuration required.");
         var e = await WithEventLockAsync(tenant, id, e =>
         {
-            e.CheckVersion(request.Version);
+            EventRules.CheckVersion(e, request.Version);
             var now = clock.GetUtcNow();
-            e.Transition("publish", now);
+            EventRules.Transition(e, "publish", now);
             repository.MarkEventChanged(e);
             // Committed with the transition; member Business Owners are notified after commit.
             outbox.Append(EventAnnouncements.PublishedMessage(e, now));

@@ -14,10 +14,10 @@ namespace BizConnect.CommunityEvent.UnitTests;
 // Compatibility exists only in tests. No business workflow is reimplemented here.
 internal sealed class EventAccess(ICurrentActor actor, ICommunityAccessAuthorizer authorizer, IEventParticipantBoundary boundary)
 {
-    public void Manage(Guid tenant, bool read = false) => EventRules.Manage(authorizer, tenant, read);
-    public bool CanReadManagement(Guid tenant) => EventRules.CanReadManagement(authorizer, tenant);
+    public void Manage(Guid tenant, bool read = false) => EventAccessRules.Manage(authorizer, tenant, read);
+    public bool CanReadManagement(Guid tenant) => EventAccessRules.CanReadManagement(authorizer, tenant);
     public Task<EventParticipantContext> ResolveAsync(Guid tenant, CancellationToken ct) => new ResolveEventParticipantQueryHandler(actor, boundary).Handle(new(tenant), ct);
-    public static void EnsureEligible(Event e, EventParticipantContext context) => EventRules.EnsureEligible(e, context);
+    public static void EnsureEligible(Event e, EventParticipantContext context) => EventAccessRules.EnsureEligible(e, context);
 }
 
 internal sealed class CheckInAccess(ICurrentActor actor, ICommunityAccessAuthorizer authorizer)
@@ -29,7 +29,7 @@ internal sealed class CheckInAccess(ICurrentActor actor, ICommunityAccessAuthori
 
 internal sealed class SurveyAccess(ICurrentActor actor)
 {
-    public void EnsureParticipant(Guid tenant) => SurveyRules.EnsureParticipant(actor, tenant);
+    public void EnsureParticipant(Guid tenant) => SurveyWorkflowRules.EnsureParticipant(actor, tenant);
 }
 
 internal sealed class VotingAccess(ICurrentActor actor, IVotingFeatureGate feature, IVotingMembershipResolver membership)

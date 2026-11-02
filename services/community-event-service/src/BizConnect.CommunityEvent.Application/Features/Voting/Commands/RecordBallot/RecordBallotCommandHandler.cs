@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using MediatR;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Voting;
@@ -8,7 +9,7 @@ public sealed class RecordBallotCommandHandler(IVotingBallotStore ballots) : IRe
     public async Task<bool> Handle(RecordBallotCommand request, CancellationToken ct)
     {
         var eligibility = await ballots.EligibilityAsync(request.Session.VotingSessionId, request.MembershipId, ct) ?? throw new ForbiddenException();
-        var ballot = Ballot.Create(request.Session, request.OptionId, request.Now);
+        var ballot = BallotRules.Create(request.Session, request.OptionId, request.Now);
         if (!await ballots.TryMarkVotedAsync(eligibility, request.Now, ct))
             throw new ConflictException();
         ballots.AddBallot(ballot);

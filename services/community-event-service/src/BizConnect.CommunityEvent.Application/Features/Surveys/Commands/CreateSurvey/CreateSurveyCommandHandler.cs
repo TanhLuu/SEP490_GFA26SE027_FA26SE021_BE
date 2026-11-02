@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Application.Features.Surveys;
 using BizConnect.CommunityEvent.Domain.Enums;
@@ -15,7 +16,7 @@ public sealed class CreateSurveyCommandHandler(ISurveyStore repository, ICurrent
         var tenantId = message.TenantId;
         var request = message.Request;
         authorizer.EnsureTenantPermission(tenantId, CommunityPermissions.SURVEY_MANAGE);
-        var survey = Survey.Create(tenantId, actor.AccountId!.Value, request.Title, request.Description, request.AnonymousResponse, request.OpensAt, request.ClosesAt, request.Audiences ?? [], request.Questions ?? [], clock.GetUtcNow());
+        var survey = SurveyRules.Create(tenantId, actor.AccountId!.Value, request.Title, request.Description, request.AnonymousResponse, request.OpensAt, request.ClosesAt, request.Audiences ?? [], request.Questions ?? [], clock.GetUtcNow());
         await ValidateAudienceAsync(survey, ct);
         await repository.CreateAsync(survey, ct);
         return SurveyDto.From(survey);

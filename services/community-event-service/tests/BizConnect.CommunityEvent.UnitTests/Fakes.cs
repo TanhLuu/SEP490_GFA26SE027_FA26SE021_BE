@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Application.Features.CheckIn;
 using BizConnect.CommunityEvent.Application.Common;
@@ -212,9 +213,9 @@ public static class Build
     private static readonly DateTimeOffset T0 = Time.T0;
     public static Article Article(Guid tenant, ContentVisibility visibility = ContentVisibility.PUBLIC, bool published = true, IReadOnlyCollection<MediaMetadata>? media = null)
     {
-        var article = Domain.Content.Article.Create(tenant, Guid.NewGuid(), "Annual meeting notice", "Summary", "Agenda and venue details", visibility, media ?? [], T0.AddDays(-1));
+        var article = ArticleRules.Create(tenant, Guid.NewGuid(), "Annual meeting notice", "Summary", "Agenda and venue details", visibility, media ?? [], T0.AddDays(-1));
         if (published)
-            article.Publish(T0.AddHours(-1));
+            ArticleRules.Publish(article, T0.AddHours(-1));
         typeof(Article).GetProperty(nameof(Domain.Content.Article.Version))!.SetValue(article, 2L);
         return article;
     }
@@ -222,27 +223,27 @@ public static class Build
     public static EventConfiguration EventConfig(bool paid = false, int? capacity = 10, ContentVisibility visibility = ContentVisibility.PUBLIC) => new("Trade networking night", T0.AddHours(2), T0.AddHours(4), visibility, paid, capacity, T0.AddHours(-1), T0.AddHours(1), "Description", "Hall A");
     public static Event OpenEvent(bool paid = false, int? capacity = 10, ContentVisibility visibility = ContentVisibility.PUBLIC, Guid? tenant = null)
     {
-        var evt = Event.Create(tenant ?? Guid.NewGuid(), Guid.NewGuid(), EventConfig(paid, capacity, visibility), T0.AddHours(-2));
-        evt.Transition("publish", T0.AddHours(-2));
-        evt.Transition("open", T0.AddHours(-1));
+        var evt = EventRules.Create(tenant ?? Guid.NewGuid(), Guid.NewGuid(), EventConfig(paid, capacity, visibility), T0.AddHours(-2));
+        EventRules.Transition(evt, "publish", T0.AddHours(-2));
+        EventRules.Transition(evt, "open", T0.AddHours(-1));
         return evt;
     }
 
     public static readonly SurveyAudienceInput AllMembers = new(SurveyAudienceType.ALL_MEMBERS);
     public static Survey Survey(Guid? tenant = null, bool anonymous = false, bool open = false, DateTimeOffset? closesAt = null, params SurveyQuestionInput[] questions)
     {
-        var survey = Domain.Surveys.Survey.Create(tenant ?? Guid.NewGuid(), Guid.NewGuid(), "Post-event satisfaction", null, anonymous, T0.AddHours(-1), closesAt ?? T0.AddDays(2), [AllMembers], questions.Length > 0 ? questions : [new SurveyQuestionInput("Overall rating", SurveyQuestionType.RATING, true)], T0.AddHours(-2));
+        var survey = SurveyRules.Create(tenant ?? Guid.NewGuid(), Guid.NewGuid(), "Post-event satisfaction", null, anonymous, T0.AddHours(-1), closesAt ?? T0.AddDays(2), [AllMembers], questions.Length > 0 ? questions : [new SurveyQuestionInput("Overall rating", SurveyQuestionType.RATING, true)], T0.AddHours(-2));
         if (open)
-            survey.Open(T0.AddHours(-1));
+            SurveyRules.Open(survey, T0.AddHours(-1));
         return survey;
     }
 
     public static VotingConfiguration Voting(string rule = "HIGHEST_VOTES", decimal? threshold = null, decimal? turnout = null, VotingResultVisibility visibility = VotingResultVisibility.INTERNAL_ONLY, IReadOnlyList<VotingOptionInput>? options = null, DateTimeOffset? opens = null, DateTimeOffset? closes = null) => new("Board election 2026", null, opens ?? T0.AddHours(1), closes ?? T0.AddHours(3), visibility, rule, threshold, options ?? [new VotingOptionInput("Option A"), new VotingOptionInput("Option B")], turnout);
     public static VotingSession ClosedSession(VotingConfiguration config)
     {
-        var session = VotingSession.Create(Guid.NewGuid(), Guid.NewGuid(), config, T0);
-        session.Open([Guid.NewGuid()], T0);
-        session.Close(T0.AddMinutes(30));
+        var session = VotingSessionRules.Create(Guid.NewGuid(), Guid.NewGuid(), config, T0);
+        VotingSessionRules.Open(session, [Guid.NewGuid()], T0);
+        VotingSessionRules.Close(session, T0.AddMinutes(30));
         return session;
     }
 

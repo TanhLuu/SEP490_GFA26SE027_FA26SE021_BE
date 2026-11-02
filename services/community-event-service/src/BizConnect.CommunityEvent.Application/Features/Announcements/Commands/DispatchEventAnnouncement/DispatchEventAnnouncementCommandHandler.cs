@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,7 +25,7 @@ public sealed class DispatchEventAnnouncementCommandHandler(IAnnouncementDeliver
         try
         {
             await DeliverAsync(message, ct);
-            message.MarkPublished(clock.GetUtcNow());
+            OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {
@@ -32,11 +33,11 @@ public sealed class DispatchEventAnnouncementCommandHandler(IAnnouncementDeliver
         }
         catch (NotificationBrokerUnavailableException)
         {
-            message.ScheduleRetry("NOTIFICATION_BROKER_UNAVAILABLE", clock.GetUtcNow());
+            OutboxMessageRules.ScheduleRetry(message, "NOTIFICATION_BROKER_UNAVAILABLE", clock.GetUtcNow());
         }
         catch (Exception error)
         {
-            message.MarkFailed(error is AnnouncementDeliveryException failure ? failure.Code : "EVENT_ANNOUNCEMENT_FAILED");
+            OutboxMessageRules.MarkFailed(message, error is AnnouncementDeliveryException failure ? failure.Code : "EVENT_ANNOUNCEMENT_FAILED");
         }
 
         return true;

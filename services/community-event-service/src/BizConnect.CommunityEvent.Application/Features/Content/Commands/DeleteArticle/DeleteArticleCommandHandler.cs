@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Application.Common;
@@ -13,7 +14,7 @@ public sealed class DeleteArticleCommandHandler(IContentStore articles, ICommuni
     {
         access.EnsureTenantPermission(request.Tenant, CommunityPermissions.CONTENT_MANAGE);
         var article = await articles.FindArticleAsync(request.Tenant, request.ArticleId, ct) ?? throw new NotFoundException();
-        article.EnsureVersion(request.Version);
+        ArticleRules.EnsureVersion(article, request.Version);
         if (article.Status != ArticleStatus.DRAFT)
             throw new ContentStateException();
         articles.ExpectVersion(article, request.Version);

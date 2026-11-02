@@ -8,7 +8,7 @@ public sealed class GetEventQuotaUsageQueryHandler(IEventStore events, IEventQuo
 {
     public async Task<EventQuotaUsage> Handle(GetEventQuotaUsageQuery query, CancellationToken ct)
     {
-        EventRules.Manage(authorizer, query.TenantId, true);
+        EventAccessRules.Manage(authorizer, query.TenantId, true);
         var limit = await quota.LimitAsync(query.TenantId, ct);
         var(from, until) = BizConnect.Time.VietnamTime.Month(clock.GetUtcNow());
         return new(query.TenantId, "EVENTS_PER_MONTH", await events.CountCreatedAsync(query.TenantId, from, until, ct), limit, from, until);

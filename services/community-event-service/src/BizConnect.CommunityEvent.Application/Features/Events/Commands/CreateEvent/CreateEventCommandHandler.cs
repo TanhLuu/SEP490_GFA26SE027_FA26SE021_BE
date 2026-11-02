@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -9,7 +10,7 @@ public sealed class CreateEventCommandHandler(IEventStore events, IEventMutation
     public async Task<EventDto> Handle(CreateEventCommand command, CancellationToken ct)
     {
         var tenant = command.Tenant;
-        EventRules.Manage(authorizer, tenant);
+        EventAccessRules.Manage(authorizer, tenant);
         ct.ThrowIfCancellationRequested();
         var entity = await mutations.InTenantLockAsync(tenant, async cancel =>
         {
@@ -21,7 +22,7 @@ public sealed class CreateEventCommandHandler(IEventStore events, IEventMutation
             var used = await events.CountCreatedAsync(tenant, from, until, cancel);
             if (limit is { } cap && used >= cap)
                 throw new EventQuotaExceededException();
-            var e = Event.Create(tenant, actor.AccountId!.Value, command.Request, now);
+            var e = EventRules.Create(tenant, actor.AccountId!.Value, command.Request, now);
             if (e.TenantId != tenant || e.CreatedAt < from || e.CreatedAt >= until)
                 throw new InvalidOperationException("Invalid event admission.");
             events.Add(e);

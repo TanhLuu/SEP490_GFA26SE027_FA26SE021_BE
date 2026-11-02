@@ -5,7 +5,7 @@ using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Domain.Surveys;
 
 namespace BizConnect.CommunityEvent.Application.Features.Surveys;
-public static class SurveyRules
+public static class SurveyWorkflowRules
 {
     public static void EnsureParticipant(ICurrentActor actor, Guid tenantId)
     {
@@ -24,6 +24,6 @@ public static class SurveyRules
     public static BizConnect.CommunityEvent.Domain.Integration.OutboxMessage OpenedMessage(BizConnect.CommunityEvent.Domain.Surveys.Survey survey, DateTimeOffset now)
     {
         var id = Guid.NewGuid();
-        return BizConnect.CommunityEvent.Domain.Integration.OutboxMessage.CreatePending(new(id, "CommunitySurveyOpened", 1, System.Text.Json.JsonSerializer.Serialize(new { surveyId = survey.SurveyId, tenantId = survey.TenantId, page = 1, originalEventId = id }), now, "Survey", survey.SurveyId));
+        return OutboxMessageRules.CreatePending(new(id, "CommunitySurveyOpened", 1, System.Text.Json.JsonSerializer.Serialize(new { surveyId = survey.SurveyId, tenantId = survey.TenantId, page = 1, originalEventId = id }), now, "Survey", survey.SurveyId));
     }
 }

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Features.Events.Queries.ResolveEventParticipant;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
@@ -21,11 +22,11 @@ public sealed class CancelEventRegistrationCommandHandler(IEventRegistrationStor
             var r = await registrationStore.RegistrationAsync(id, context.AccountId, ct) ?? throw new NotFoundException();
             if (r.CompanyId != context.CompanyId)
                 throw new NotFoundException();
-            r.CheckVersion(request.Version);
-            e.EnsureCanCancelRegistration(clock.GetUtcNow());
+            EventRegistrationRules.CheckVersion(r, request.Version);
+            EventRules.EnsureCanCancelRegistration(e, clock.GetUtcNow());
             if (e.PaymentRequired && r.Status != EventRegistrationStatus.WAITLISTED)
                 await payments.CancelUnpaidAsync(tenant, r.RegistrationId, [r.RegistrationId], ct);
-            r.Cancel(e, clock.GetUtcNow());
+            EventRegistrationRules.Cancel(r, e, clock.GetUtcNow());
             return r;
         }, ct);
         return EventRegistrationDto.From(registration);

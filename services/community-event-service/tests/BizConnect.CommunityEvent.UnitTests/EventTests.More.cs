@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.CheckIn;
 using BizConnect.CommunityEvent.Application.Common;
@@ -14,7 +15,7 @@ public sealed partial class EventTests
 {
     // FN-048-01
     [Fact, UnitCase("FN-048-01", "UTCID09", "B", Pre = "Registration opens T0-1h", Input = "register at T0-2h (before opening)", Return = "No registration", Exception = "EventStateException: Registration is closed.")]
-    public void FN048_01_UTCID09_BeforeOpening() => Assert.Throws<EventStateException>(() => Build.OpenEvent().EnsureRegistrationOpen(T0.AddHours(-2)));
+    public void FN048_01_UTCID09_BeforeOpening() => Assert.Throws<EventStateException>(() => EventRules.EnsureRegistrationOpen(Build.OpenEvent(), T0.AddHours(-2)));
     [Fact, UnitCase("FN-048-01", "UTCID10", "N", Pre = "MEMBERS_ONLY event OPEN", Input = "register with membership M1", Return = "CONFIRMED; MembershipId = M1")]
     public void FN048_01_UTCID10_MembersOnlyWithMembership()
     {
@@ -26,7 +27,7 @@ public sealed partial class EventTests
     public void FN048_01_UTCID11_HoldCappedByClose()
     {
         var evt = Build.OpenEvent(paid: true);
-        Assert.Equal(T0.AddHours(1), EventRegistration.Create(evt, Guid.NewGuid(), Guid.NewGuid(), null, 0, T0.AddMinutes(50)).HoldExpiresAt);
+        Assert.Equal(T0.AddHours(1), EventRegistrationRules.Create(evt, Guid.NewGuid(), Guid.NewGuid(), null, 0, T0.AddMinutes(50)).HoldExpiresAt);
     }
 
     [Fact, UnitCase("FN-048-01", "UTCID12", "A", Pre = "Business owner whose company is suspended", Input = "EventAccess.ResolveAsync(T1)", Return = "No access", Exception = "ForbiddenException")]
@@ -42,7 +43,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(capacity: 1);
         var reg = Register(evt, occupied: 1);
-        reg.Cancel(evt, T0);
+        EventRegistrationRules.Cancel(reg, evt, T0);
         Assert.Equal(EventRegistrationStatus.CANCELLED, reg.Status);
     }
 
@@ -51,7 +52,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(paid: true);
         var reg = Register(evt);
-        reg.Cancel(evt, T0.AddMinutes(5));
+        EventRegistrationRules.Cancel(reg, evt, T0.AddMinutes(5));
         Assert.Equal(EventRegistrationStatus.CANCELLED, reg.Status);
     }
 
@@ -59,7 +60,7 @@ public sealed partial class EventTests
     public void FN048_02_UTCID08_FailedPaymentOnConfirmed()
     {
         var reg = Register(Build.OpenEvent());
-        Assert.Throws<EventStateException>(() => reg.CancelFailedPayment(T0));
+        Assert.Throws<EventStateException>(() => EventRegistrationRules.CancelFailedPayment(reg, T0));
         Assert.Equal(EventRegistrationStatus.CONFIRMED, reg.Status);
     }
 
@@ -68,8 +69,8 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(paid: true);
         var reg = Register(evt);
-        reg.Cancel(evt, T0);
-        reg.CancelFailedPayment(T0.AddHours(1));
+        EventRegistrationRules.Cancel(reg, evt, T0);
+        EventRegistrationRules.CancelFailedPayment(reg, T0.AddHours(1));
         Assert.Equal(T0, reg.CancelledAt);
     }
 
@@ -78,8 +79,8 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent();
         var reg = Register(evt);
-        evt.Transition("cancel", T0);
-        reg.Cancel(evt, evt.StartsAt.AddHours(1));
+        EventRules.Transition(evt, "cancel", T0);
+        EventRegistrationRules.Cancel(reg, evt, evt.StartsAt.AddHours(1));
         Assert.Equal(EventRegistrationStatus.CANCELLED, reg.Status);
     }
 
@@ -88,7 +89,7 @@ public sealed partial class EventTests
     public void FN048_03_UTCID05_PromoteConfirmed()
     {
         var evt = Build.OpenEvent();
-        Assert.Throws<EventStateException>(() => Register(evt).Promote(evt, 0, T0));
+        Assert.Throws<EventStateException>(() => EventRegistrationRules.Promote(Register(evt), evt, 0, T0));
     }
 
     [Fact, UnitCase("FN-048-03", "UTCID06", "A", Pre = "WAITLISTED registration; registration closed at T0+1h", Input = "promote at T0+1h", Return = "Stays WAITLISTED", Exception = "EventStateException")]
@@ -96,12 +97,12 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(capacity: 1);
         var reg = Register(evt, occupied: 1);
-        Assert.Throws<EventStateException>(() => reg.Promote(evt, 0, T0.AddHours(1)));
+        Assert.Throws<EventStateException>(() => EventRegistrationRules.Promote(reg, evt, 0, T0.AddHours(1)));
         Assert.Equal(EventRegistrationStatus.WAITLISTED, reg.Status);
     }
 
     [Fact, UnitCase("FN-048-03", "UTCID07", "B", Pre = "Registration version 0", Input = "CheckVersion(0)", Return = "Rejected", Exception = "EventStateException: Stale registration version.")]
-    public void FN048_03_UTCID07_VersionZero() => Assert.Equal("Stale registration version.", Assert.Throws<EventStateException>(() => Register(Build.OpenEvent()).CheckVersion(0)).Message);
+    public void FN048_03_UTCID07_VersionZero() => Assert.Equal("Stale registration version.", Assert.Throws<EventStateException>(() => EventRegistrationRules.CheckVersion(Register(Build.OpenEvent()), 0)).Message);
     [Fact, UnitCase("FN-048-03", "UTCID08", "N", Pre = "Custom staff with COMMUNITY_EVENT_MANAGE", Input = "Manage(T1) for write", Return = "Allowed (no exception)")]
     public void FN048_03_UTCID08_ManageStaff()
     {
@@ -151,14 +152,14 @@ public sealed partial class EventTests
     public void FN049_02_UTCID11_AtEnd()
     {
         var evt = Build.OpenEvent();
-        Assert.Equal(evt.EndsAt, Attendance.Create(evt, Register(evt), evt.EndsAt, AttendanceMethod.QR).CheckedInAt);
+        Assert.Equal(evt.EndsAt, AttendanceRules.Create(evt, Register(evt), evt.EndsAt, AttendanceMethod.QR).CheckedInAt);
     }
 
     [Fact, UnitCase("FN-049-02", "UTCID12", "B", Pre = "CONFIRMED registration", Input = "QR check-in 1 second before startsAt", Return = "No attendance", Exception = "EventStateException: Check-in is unavailable.")]
     public void FN049_02_UTCID12_BeforeStart()
     {
         var evt = Build.OpenEvent();
-        Assert.Throws<EventStateException>(() => Attendance.Create(evt, Register(evt), evt.StartsAt.AddSeconds(-1), AttendanceMethod.QR));
+        Assert.Throws<EventStateException>(() => AttendanceRules.Create(evt, Register(evt), evt.StartsAt.AddSeconds(-1), AttendanceMethod.QR));
     }
 
     [Fact, UnitCase("FN-049-02", "UTCID13", "A", Pre = "Registration of another account", Input = "participant checks in with it", Return = "No check-in", Exception = "ForbiddenException")]
@@ -174,7 +175,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent();
         var reg = Register(evt);
-        reg.Cancel(evt, T0);
+        EventRegistrationRules.Cancel(reg, evt, T0);
         var store = new AttendanceStore();
         await Assert.ThrowsAsync<EventStateException>(() => new AttendanceRecorder(store).RecordAsync(evt, reg, AttendanceMethod.MANUAL, Guid.NewGuid(), evt.StartsAt, default));
         Assert.Empty(store.Rows);
@@ -184,14 +185,14 @@ public sealed partial class EventTests
     public void FN049_03_UTCID07_OfflineSync()
     {
         var evt = Build.OpenEvent();
-        Assert.Equal(AttendanceMethod.OFFLINE_SYNC, Attendance.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.OFFLINE_SYNC).Method);
+        Assert.Equal(AttendanceMethod.OFFLINE_SYNC, AttendanceRules.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.OFFLINE_SYNC).Method);
     }
 
     [Fact, UnitCase("FN-049-03", "UTCID08", "A", Pre = "CONFIRMED registration", Input = "MANUAL check-in with staff = Guid.Empty", Return = "No attendance", Exception = "ArgumentException: Invalid attendance method/actor")]
     public void FN049_03_UTCID08_EmptyStaff()
     {
         var evt = Build.OpenEvent();
-        Assert.Throws<ArgumentException>(() => Attendance.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.MANUAL, Guid.Empty));
+        Assert.Throws<ArgumentException>(() => AttendanceRules.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.MANUAL, Guid.Empty));
     }
 
     [Fact, UnitCase("FN-049-03", "UTCID09", "A", Pre = "Business owner of tenant T1", Input = "Staff(T1) for manual check-in", Return = "No access", Exception = "ForbiddenException")]

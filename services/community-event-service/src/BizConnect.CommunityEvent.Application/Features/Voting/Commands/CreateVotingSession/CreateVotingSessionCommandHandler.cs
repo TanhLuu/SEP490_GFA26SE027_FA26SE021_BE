@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Voting;
@@ -11,7 +12,7 @@ public sealed class CreateVotingSessionCommandHandler(IVotingStore repository, I
         var tenant = message.Tenant;
         var request = message.Request;
         await RequireManagementAsync(tenant, CommunityPermissions.VOTING_MANAGE, ct);
-        var session = VotingSession.Create(tenant, actor.AccountId!.Value, request.Configuration(), clock.GetUtcNow());
+        var session = VotingSessionRules.Create(tenant, actor.AccountId!.Value, request.Configuration(), clock.GetUtcNow());
         await repository.CreateAsync(session, ct);
         return VotingDto.From(session);
     }

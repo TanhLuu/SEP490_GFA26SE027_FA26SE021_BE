@@ -12,13 +12,13 @@ public sealed class GetEventQueryHandler(ISender sender, IEventStore repository,
     {
         var tenant = message.Tenant;
         var id = message.Id;
-        if (EventRules.CanReadManagement(authorizer, tenant))
+        if (EventAccessRules.CanReadManagement(authorizer, tenant))
             return EventDto.From(await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException());
         var context = await sender.Send(new ResolveEventParticipantQuery(tenant), ct);
         var e = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
         if (e.Status == EventStatus.DRAFT)
             throw new NotFoundException();
-        EventRules.EnsureEligible(e, context);
+        EventAccessRules.EnsureEligible(e, context);
         return EventDto.From(e);
     }
 }

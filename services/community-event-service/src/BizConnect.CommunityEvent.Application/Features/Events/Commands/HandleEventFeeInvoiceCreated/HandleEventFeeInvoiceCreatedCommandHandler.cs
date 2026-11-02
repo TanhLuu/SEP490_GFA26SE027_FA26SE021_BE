@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -16,7 +17,7 @@ public sealed class HandleEventFeeInvoiceCreatedCommandHandler(IEventRegistratio
         var notice = message.Notice;
         return ApplyBillingNoticeAsync(notice, "EventFeeInvoiceCreated", (e, registration) =>
         {
-            registration.RecordInvoice(notice.BillingInvoiceId!.Value);
+            EventRegistrationRules.RecordInvoice(registration, notice.BillingInvoiceId!.Value);
             return Task.CompletedTask;
         }, ct);
     }
@@ -48,8 +49,8 @@ public sealed class HandleEventFeeInvoiceCreatedCommandHandler(IEventRegistratio
                 throw new ConflictException();
             await apply(e, r);
             var now = clock.GetUtcNow();
-            var inbox = InboxMessage.Receive(new(notice.IntegrationEventId, notice.Kind, 1, payload, notice.OccurredAt, "EventRegistration", notice.RegistrationId), "billing-payment-service", now);
-            inbox.MarkProcessed(now);
+            var inbox = InboxMessageRules.Receive(new(notice.IntegrationEventId, notice.Kind, 1, payload, notice.OccurredAt, "EventRegistration", notice.RegistrationId), "billing-payment-service", now);
+            InboxMessageRules.MarkProcessed(inbox, now);
             inboxStore.AddInbox(inbox);
             return true;
         }, ct);

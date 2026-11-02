@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Application.Features.Events;
@@ -16,7 +17,7 @@ public sealed class OpenVotingSessionCommandHandler(IVotingStore repository, IVo
         var request = message.Request;
         await RequireManagementAsync(tenant, CommunityPermissions.VOTING_MANAGE, ct);
         var draft = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
-        draft.EnsureCanOpen();
+        VotingSessionRules.EnsureCanOpen(draft);
         // Transient comparison detects an edit during the external call without adding a schema column.
         var original = JsonSerializer.Serialize(VotingDto.From(draft));
         var resolved = await eligibility.ResolveEligibleMembershipsAsync(tenant, request, ct);
@@ -25,11 +26,11 @@ public sealed class OpenVotingSessionCommandHandler(IVotingStore repository, IVo
         var memberships = resolved.Distinct().ToArray();
         return await WithVotingLockAsync(tenant, id, s =>
         {
-            s.EnsureCanOpen();
+            VotingSessionRules.EnsureCanOpen(s);
             if (original != JsonSerializer.Serialize(VotingDto.From(s)))
                 throw new ConflictException();
-            var snapshot = s.Open(memberships, clock.GetUtcNow());
-            repository.AddSnapshot(snapshot, snapshot.Select(e => BizConnect.CommunityEvent.Domain.Voting.VoteParticipation.Create(e.VoteEligibilityId)).ToArray());
+            var snapshot = VotingSessionRules.Open(s, memberships, clock.GetUtcNow());
+            repository.AddSnapshot(snapshot, snapshot.Select(e => VoteParticipationRules.Create(e.VoteEligibilityId)).ToArray());
             return Task.FromResult(VotingDto.From(s));
         }, ct);
     }

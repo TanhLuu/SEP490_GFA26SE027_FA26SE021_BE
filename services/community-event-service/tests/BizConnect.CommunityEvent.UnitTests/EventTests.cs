@@ -17,13 +17,13 @@ public sealed partial class EventTests
     private static readonly DateTimeOffset T0 = Time.T0;
     private static readonly byte[] Key = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
     private readonly Guid _tenant = Guid.NewGuid();
-    private static string Code(EventConfiguration config) => Assert.Throws<InputValidationException>(() => Event.Create(Guid.NewGuid(), Guid.NewGuid(), config, T0)).Code;
-    private static EventRegistration Register(Event evt, long occupied = 0, Guid? membership = null) => EventRegistration.Create(evt, Guid.NewGuid(), Guid.NewGuid(), membership, occupied, T0);
+    private static string Code(EventConfiguration config) => Assert.Throws<InputValidationException>(() => EventRules.Create(Guid.NewGuid(), Guid.NewGuid(), config, T0)).Code;
+    private static EventRegistration Register(Event evt, long occupied = 0, Guid? membership = null) => EventRegistrationRules.Create(evt, Guid.NewGuid(), Guid.NewGuid(), membership, occupied, T0);
     // FN-047-01 Create and update event
     [Fact, UnitCase("FN-047-01", "UTCID01", "N", Pre = "Association admin of tenant T1", Input = "start T0+7d, 3 hours; capacity 100; MEMBERS_ONLY; venue Hall A", Return = "Event in DRAFT; capacity 100")]
     public void FN047_01_UTCID01_Create()
     {
-        var evt = Event.Create(_tenant, Guid.NewGuid(), new EventConfiguration("Trade night", T0.AddDays(7), T0.AddDays(7).AddHours(3), ContentVisibility.MEMBERS_ONLY, false, 100, T0.AddDays(1), T0.AddDays(6), "Description", "Hall A"), T0);
+        var evt = EventRules.Create(_tenant, Guid.NewGuid(), new EventConfiguration("Trade night", T0.AddDays(7), T0.AddDays(7).AddHours(3), ContentVisibility.MEMBERS_ONLY, false, 100, T0.AddDays(1), T0.AddDays(6), "Description", "Hall A"), T0);
         Assert.Equal(EventStatus.DRAFT, evt.Status);
         Assert.Equal(100, evt.Capacity);
     }
@@ -37,13 +37,13 @@ public sealed partial class EventTests
     [Fact, UnitCase("FN-047-01", "UTCID05", "N", Pre = "Event in DRAFT", Input = "update title to 'Trade night 2026'", Return = "Title updated; still DRAFT")]
     public void FN047_01_UTCID05_UpdateDraft()
     {
-        var evt = Event.Create(_tenant, Guid.NewGuid(), Build.EventConfig(), T0);
-        evt.Update(Build.EventConfig()with { Title = "Trade night 2026" }, T0);
+        var evt = EventRules.Create(_tenant, Guid.NewGuid(), Build.EventConfig(), T0);
+        EventRules.Update(evt, Build.EventConfig()with { Title = "Trade night 2026" }, T0);
         Assert.Equal("Trade night 2026", evt.Title);
     }
 
     [Fact, UnitCase("FN-047-01", "UTCID06", "A", Pre = "Event already OPEN", Input = "update configuration", Return = "Configuration unchanged", Exception = "EventStateException")]
-    public void FN047_01_UTCID06_UpdatePublished() => Assert.Throws<EventStateException>(() => Build.OpenEvent().Update(Build.EventConfig()with { Title = "Renamed" }, T0));
+    public void FN047_01_UTCID06_UpdatePublished() => Assert.Throws<EventStateException>(() => EventRules.Update(Build.OpenEvent(), Build.EventConfig()with { Title = "Renamed" }, T0));
     // FN-047-02 Publish, open and close registration
     [Fact, UnitCase("FN-047-02", "UTCID01", "N", Pre = "Event DRAFT with venue", Input = "publish then open", Return = "Status OPEN")]
     public void FN047_02_UTCID01_PublishOpen() => Assert.Equal(EventStatus.OPEN, Build.OpenEvent().Status);
@@ -51,31 +51,31 @@ public sealed partial class EventTests
     public void FN047_02_UTCID02_Close()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("close", T0);
+        EventRules.Transition(evt, "close", T0);
         Assert.Equal(EventStatus.CLOSED, evt.Status);
     }
 
     [Fact, UnitCase("FN-047-02", "UTCID03", "A", Pre = "Event still DRAFT", Input = "open", Return = "Status stays DRAFT", Exception = "EventStateException")]
     public void FN047_02_UTCID03_OpenDraft()
     {
-        var evt = Event.Create(_tenant, Guid.NewGuid(), Build.EventConfig(), T0);
-        Assert.Throws<EventStateException>(() => evt.Transition("open", T0));
+        var evt = EventRules.Create(_tenant, Guid.NewGuid(), Build.EventConfig(), T0);
+        Assert.Throws<EventStateException>(() => EventRules.Transition(evt, "open", T0));
         Assert.Equal(EventStatus.DRAFT, evt.Status);
     }
 
     [Fact, UnitCase("FN-047-02", "UTCID04", "A", Pre = "Event DRAFT without venue or online URL", Input = "publish", Return = "Not published", Exception = "InputValidationException EVENT_LOCATION_REQUIRED")]
     public void FN047_02_UTCID04_NoLocation()
     {
-        var evt = Event.Create(_tenant, Guid.NewGuid(), new EventConfiguration("Workshop", T0.AddDays(2), T0.AddDays(2).AddHours(2)), T0);
-        Assert.Equal("EVENT_LOCATION_REQUIRED", Assert.Throws<InputValidationException>(() => evt.Transition("publish", T0)).Code);
+        var evt = EventRules.Create(_tenant, Guid.NewGuid(), new EventConfiguration("Workshop", T0.AddDays(2), T0.AddDays(2).AddHours(2)), T0);
+        Assert.Equal("EVENT_LOCATION_REQUIRED", Assert.Throws<InputValidationException>(() => EventRules.Transition(evt, "publish", T0)).Code);
     }
 
     [Fact, UnitCase("FN-047-02", "UTCID05", "B", Pre = "Event PUBLISHED, starts at T0+2h", Input = "open exactly at startsAt", Return = "Status stays PUBLISHED", Exception = "EventStateException")]
     public void FN047_02_UTCID05_OpenAtStart()
     {
-        var evt = Event.Create(_tenant, Guid.NewGuid(), new EventConfiguration("Workshop", T0.AddHours(2), T0.AddHours(4), VenueName: "Hall A"), T0);
-        evt.Transition("publish", T0);
-        Assert.Throws<EventStateException>(() => evt.Transition("open", T0.AddHours(2)));
+        var evt = EventRules.Create(_tenant, Guid.NewGuid(), new EventConfiguration("Workshop", T0.AddHours(2), T0.AddHours(4), VenueName: "Hall A"), T0);
+        EventRules.Transition(evt, "publish", T0);
+        Assert.Throws<EventStateException>(() => EventRules.Transition(evt, "open", T0.AddHours(2)));
     }
 
     // FN-047-03 Cancel or complete event
@@ -83,8 +83,8 @@ public sealed partial class EventTests
     public void FN047_03_UTCID01_CompleteAtEnd()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("close", T0);
-        evt.Transition("complete", evt.EndsAt);
+        EventRules.Transition(evt, "close", T0);
+        EventRules.Transition(evt, "complete", evt.EndsAt);
         Assert.Equal(EventStatus.COMPLETED, evt.Status);
     }
 
@@ -92,15 +92,15 @@ public sealed partial class EventTests
     public void FN047_03_UTCID02_CompleteEarly()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("close", T0);
-        Assert.Throws<EventStateException>(() => evt.Transition("complete", evt.EndsAt.AddSeconds(-1)));
+        EventRules.Transition(evt, "close", T0);
+        Assert.Throws<EventStateException>(() => EventRules.Transition(evt, "complete", evt.EndsAt.AddSeconds(-1)));
     }
 
     [Fact, UnitCase("FN-047-03", "UTCID03", "N", Pre = "Event OPEN for registration", Input = "cancel at T0", Return = "Status CANCELLED")]
     public void FN047_03_UTCID03_Cancel()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("cancel", T0);
+        EventRules.Transition(evt, "cancel", T0);
         Assert.Equal(EventStatus.CANCELLED, evt.Status);
     }
 
@@ -108,18 +108,18 @@ public sealed partial class EventTests
     public void FN047_03_UTCID04_CancelCompleted()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("close", T0);
-        evt.Transition("complete", evt.EndsAt);
-        Assert.Throws<EventStateException>(() => evt.Transition("cancel", evt.EndsAt));
+        EventRules.Transition(evt, "close", T0);
+        EventRules.Transition(evt, "complete", evt.EndsAt);
+        Assert.Throws<EventStateException>(() => EventRules.Transition(evt, "cancel", evt.EndsAt));
     }
 
     [Fact, UnitCase("FN-047-03", "UTCID05", "A", Pre = "Event COMPLETED", Input = "open again", Return = "Status stays COMPLETED", Exception = "EventStateException")]
     public void FN047_03_UTCID05_ReopenCompleted()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("close", T0);
-        evt.Transition("complete", evt.EndsAt);
-        Assert.Throws<EventStateException>(() => evt.Transition("open", evt.EndsAt.AddHours(1)));
+        EventRules.Transition(evt, "close", T0);
+        EventRules.Transition(evt, "complete", evt.EndsAt);
+        Assert.Throws<EventStateException>(() => EventRules.Transition(evt, "open", evt.EndsAt.AddHours(1)));
     }
 
     // FN-048-01 View and register for event
@@ -139,7 +139,7 @@ public sealed partial class EventTests
     public void FN048_01_UTCID04_AtCloseTime()
     {
         var evt = Build.OpenEvent();
-        Assert.Throws<EventStateException>(() => evt.EnsureRegistrationOpen(evt.RegistrationClosesAt!.Value));
+        Assert.Throws<EventStateException>(() => EventRules.EnsureRegistrationOpen(evt, evt.RegistrationClosesAt!.Value));
     }
 
     [Fact, UnitCase("FN-048-01", "UTCID05", "A", Pre = "MEMBERS_ONLY event OPEN", Input = "register without membership id", Return = "No registration", Exception = "ArgumentException")]
@@ -150,8 +150,8 @@ public sealed partial class EventTests
         var evt = Build.OpenEvent(paid: true);
         var reg = Register(evt);
         var invoice = Guid.NewGuid();
-        reg.RecordInvoice(invoice);
-        reg.ConfirmVerifiedPayment(evt, invoice, 0);
+        EventRegistrationRules.RecordInvoice(reg, invoice);
+        EventRegistrationRules.ConfirmVerifiedPayment(reg, evt, invoice, 0);
         Assert.Equal(EventRegistrationStatus.CONFIRMED, reg.Status);
     }
 
@@ -160,8 +160,8 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(paid: true);
         var reg = Register(evt);
-        reg.RecordInvoice(Guid.NewGuid());
-        Assert.Equal("Invoice reference mismatch.", Assert.Throws<EventStateException>(() => reg.ConfirmVerifiedPayment(evt, Guid.NewGuid(), 0)).Message);
+        EventRegistrationRules.RecordInvoice(reg, Guid.NewGuid());
+        Assert.Equal("Invoice reference mismatch.", Assert.Throws<EventStateException>(() => EventRegistrationRules.ConfirmVerifiedPayment(reg, evt, Guid.NewGuid(), 0)).Message);
     }
 
     [Fact, UnitCase("FN-048-01", "UTCID08", "A", Pre = "Association admin without company scope", Input = "EventAccess.ResolveAsync(T1)", Return = "No access", Exception = "ForbiddenException")]
@@ -177,7 +177,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent();
         var reg = Register(evt);
-        reg.Cancel(evt, T0.AddMinutes(30));
+        EventRegistrationRules.Cancel(reg, evt, T0.AddMinutes(30));
         Assert.Equal(EventRegistrationStatus.CANCELLED, reg.Status);
         Assert.Equal(T0.AddMinutes(30), reg.CancelledAt);
     }
@@ -187,7 +187,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent();
         var reg = Register(evt);
-        Assert.Throws<EventStateException>(() => reg.Cancel(evt, evt.StartsAt));
+        Assert.Throws<EventStateException>(() => EventRegistrationRules.Cancel(reg, evt, evt.StartsAt));
         Assert.Equal(EventRegistrationStatus.CONFIRMED, reg.Status);
     }
 
@@ -196,8 +196,8 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent();
         var reg = Register(evt);
-        reg.Cancel(evt, T0.AddMinutes(10));
-        Assert.Throws<EventStateException>(() => reg.Cancel(evt, T0.AddMinutes(20)));
+        EventRegistrationRules.Cancel(reg, evt, T0.AddMinutes(10));
+        Assert.Throws<EventStateException>(() => EventRegistrationRules.Cancel(reg, evt, T0.AddMinutes(20)));
         Assert.Equal(T0.AddMinutes(10), reg.CancelledAt);
     }
 
@@ -205,17 +205,17 @@ public sealed partial class EventTests
     public void FN048_02_UTCID04_EventCancelled()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("cancel", T0);
-        Assert.Null(Record.Exception(() => evt.EnsureCanCancelRegistration(T0.AddDays(1))));
+        EventRules.Transition(evt, "cancel", T0);
+        Assert.Null(Record.Exception(() => EventRules.EnsureCanCancelRegistration(evt, T0.AddDays(1))));
     }
 
     [Fact, UnitCase("FN-048-02", "UTCID05", "A", Pre = "Event COMPLETED", Input = "check cancellation allowed", Return = "Rejected", Exception = "EventStateException")]
     public void FN048_02_UTCID05_EventCompleted()
     {
         var evt = Build.OpenEvent();
-        evt.Transition("close", T0);
-        evt.Transition("complete", evt.EndsAt);
-        Assert.Throws<EventStateException>(() => evt.EnsureCanCancelRegistration(T0));
+        EventRules.Transition(evt, "close", T0);
+        EventRules.Transition(evt, "complete", evt.EndsAt);
+        Assert.Throws<EventStateException>(() => EventRules.EnsureCanCancelRegistration(evt, T0));
     }
 
     // FN-048-03 Manage registrants and waitlist
@@ -224,7 +224,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(capacity: 1);
         var reg = Register(evt, occupied: 1);
-        reg.Promote(evt, 0, T0.AddMinutes(5));
+        EventRegistrationRules.Promote(reg, evt, 0, T0.AddMinutes(5));
         Assert.Equal(EventRegistrationStatus.CONFIRMED, reg.Status);
     }
 
@@ -233,7 +233,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(paid: true, capacity: 1);
         var reg = Register(evt, occupied: 1);
-        reg.Promote(evt, 0, T0.AddMinutes(5));
+        EventRegistrationRules.Promote(reg, evt, 0, T0.AddMinutes(5));
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, reg.Status);
         Assert.NotNull(reg.HoldExpiresAt);
     }
@@ -243,7 +243,7 @@ public sealed partial class EventTests
     {
         var evt = Build.OpenEvent(capacity: 1);
         var reg = Register(evt, occupied: 1);
-        Assert.Throws<EventStateException>(() => reg.Promote(evt, 1, T0.AddMinutes(5)));
+        Assert.Throws<EventStateException>(() => EventRegistrationRules.Promote(reg, evt, 1, T0.AddMinutes(5)));
         Assert.Equal(EventRegistrationStatus.WAITLISTED, reg.Status);
     }
 
@@ -294,7 +294,7 @@ public sealed partial class EventTests
     public void FN049_02_UTCID01_CheckIn()
     {
         var evt = Build.OpenEvent();
-        var attendance = Attendance.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.QR);
+        var attendance = AttendanceRules.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.QR);
         Assert.Equal(AttendanceMethod.QR, attendance.Method);
     }
 
@@ -320,14 +320,14 @@ public sealed partial class EventTests
     public void FN049_02_UTCID06_AfterEnd()
     {
         var evt = Build.OpenEvent();
-        Assert.Throws<EventStateException>(() => Attendance.Create(evt, Register(evt), evt.EndsAt.AddSeconds(1), AttendanceMethod.QR));
+        Assert.Throws<EventStateException>(() => AttendanceRules.Create(evt, Register(evt), evt.EndsAt.AddSeconds(1), AttendanceMethod.QR));
     }
 
     [Fact, UnitCase("FN-049-02", "UTCID07", "A", Pre = "Registration WAITLISTED", Input = "QR check-in at startsAt", Return = "No attendance", Exception = "EventStateException")]
     public void FN049_02_UTCID07_Waitlisted()
     {
         var evt = Build.OpenEvent(capacity: 1);
-        Assert.Throws<EventStateException>(() => Attendance.Create(evt, Register(evt, occupied: 1), evt.StartsAt, AttendanceMethod.QR));
+        Assert.Throws<EventStateException>(() => AttendanceRules.Create(evt, Register(evt, occupied: 1), evt.StartsAt, AttendanceMethod.QR));
     }
 
     // FN-049-03 Manual check-in and attendance list
@@ -358,7 +358,7 @@ public sealed partial class EventTests
     public void FN049_03_UTCID03_ManualWithoutStaff()
     {
         var evt = Build.OpenEvent();
-        Assert.Throws<ArgumentException>(() => Attendance.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.MANUAL));
+        Assert.Throws<ArgumentException>(() => AttendanceRules.Create(evt, Register(evt), evt.StartsAt, AttendanceMethod.MANUAL));
     }
 
     [Fact, UnitCase("FN-049-03", "UTCID04", "A", Pre = "Custom staff with EVENT_ATTENDANCE_READ only", Input = "Staff(read) then Staff(write)", Return = "Read allowed; write rejected", Exception = "ForbiddenException")]

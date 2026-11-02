@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Enums;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -27,5 +28,5 @@ public static class CommunityLifecycleMessages
         return Create(id, new(e.TenantId, e.EventId, "EVENT", $"{e.Title}: {detail}", "EVENT_REGISTRATION_UPDATED", [registration.AccountId], 1, id, now), now);
     }
 
-    public static OutboxMessage Create(Guid id, CommunityLifecycleNotice notice, DateTimeOffset now) => OutboxMessage.CreatePending(new(id, Kind, 1, JsonSerializer.Serialize(notice), now, notice.ObjectType, notice.ObjectId));
+    public static OutboxMessage Create(Guid id, CommunityLifecycleNotice notice, DateTimeOffset now) => OutboxMessageRules.CreatePending(new(id, Kind, 1, JsonSerializer.Serialize(notice), now, notice.ObjectType, notice.ObjectId));
 }

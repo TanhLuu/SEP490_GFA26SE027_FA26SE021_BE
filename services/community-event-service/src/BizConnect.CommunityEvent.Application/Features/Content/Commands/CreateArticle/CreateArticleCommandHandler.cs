@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Domain.Content;
@@ -14,8 +15,8 @@ public sealed class CreateArticleCommandHandler(IContentStore repository, ICommu
         var tenantId = message.TenantId;
         var request = message.Request;
         access.EnsureTenantPermission(tenantId, CommunityPermissions.CONTENT_MANAGE);
-        var article = Article.Create(tenantId, actor.AccountId!.Value, request.Title, request.Summary, request.Body, request.Visibility, request.Media ?? [], clock.GetUtcNow());
-        article.Presentation(request.BodyFormat, request.CoverObjectKey);
+        var article = ArticleRules.Create(tenantId, actor.AccountId!.Value, request.Title, request.Summary, request.Body, request.Visibility, request.Media ?? [], clock.GetUtcNow());
+        ArticleRules.Presentation(article, request.BodyFormat, request.CoverObjectKey);
         await ValidateArticleFilesAsync(tenantId, actor.AccountId!.Value, request.Media ?? [], [], ct);
         repository.Add(article);
         await unitOfWork.SaveChangesAsync(ct);

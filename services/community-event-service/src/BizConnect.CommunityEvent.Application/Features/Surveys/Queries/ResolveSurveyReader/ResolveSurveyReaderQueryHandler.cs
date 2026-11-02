@@ -12,7 +12,7 @@ public sealed class ResolveSurveyReaderQueryHandler(ICurrentActor actor, IConten
     public async Task<ContentReaderContext> Handle(ResolveSurveyReaderQuery request, CancellationToken ct)
     {
         var tenantId = request.TenantId;
-        SurveyRules.EnsureParticipant(actor, tenantId);
+        SurveyWorkflowRules.EnsureParticipant(actor, tenantId);
         var context = await membership.ResolveReaderAsync(tenantId, actor.AccountId!.Value, actor.CompanyId, ct);
         if (context is null || context.TenantId != tenantId || context.AccountId != actor.AccountId || context.CompanyId != actor.CompanyId || context.MembershipPackageIds is null || context.MembershipPackageIds.Count > 1000)
             throw new ExternalDependencyUnavailableException();

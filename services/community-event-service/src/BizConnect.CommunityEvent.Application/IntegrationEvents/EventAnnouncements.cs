@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.Domain.Integration;
@@ -10,7 +11,7 @@ public static class EventAnnouncements
     public static OutboxMessage PublishedMessage(Event e, DateTimeOffset at)
     {
         var payload = IntegrationPayload.Serialize(JsonSerializer.SerializeToElement(new { e.EventId, e.TenantId, e.Title, e.StartsAt, e.VenueName, PayloadVersion = 1 }));
-        return OutboxMessage.CreatePending(new(Guid.NewGuid(), Published, 1, payload, at, "Event", e.EventId));
+        return OutboxMessageRules.CreatePending(new(Guid.NewGuid(), Published, 1, payload, at, "Event", e.EventId));
     }
 
     public sealed record PublishedFact(Guid EventId, Guid TenantId, string Title, DateTimeOffset StartsAt, string? VenueName);

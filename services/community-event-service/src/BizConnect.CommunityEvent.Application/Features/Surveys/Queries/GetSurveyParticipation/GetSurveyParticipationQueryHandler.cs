@@ -14,15 +14,15 @@ public sealed class GetSurveyParticipationQueryHandler(ISender sender, ISurveySt
     {
         var tenantId = message.TenantId;
         var id = message.Id;
-        SurveyRules.EnsureParticipant(actor, tenantId);
+        SurveyWorkflowRules.EnsureParticipant(actor, tenantId);
         var survey = await repository.FindAsync(tenantId, id, ct) ?? throw new NotFoundException();
         if (survey.Status is SurveyStatus.DRAFT or SurveyStatus.CANCELLED)
             throw new NotFoundException();
         var reader = await sender.Send(new ResolveSurveyReaderQuery(tenantId), ct);
-        if (!SurveyRules.Matches(survey, reader))
+        if (!SurveyWorkflowRules.Matches(survey, reader))
             throw new ForbiddenException();
         var submitted = await repository.HasParticipatedAsync(id, reader.CompanyId!.Value, ct);
-        if (!submitted && !survey.AcceptsResponses(clock.GetUtcNow()))
+        if (!submitted && !SurveyRules.AcceptsResponses(survey, clock.GetUtcNow()))
             throw new NotFoundException();
         return new(survey.SurveyId, survey.Title, survey.Description, survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, submitted ? [] : SurveyDto.Questionnaire(survey), submitted);
     }

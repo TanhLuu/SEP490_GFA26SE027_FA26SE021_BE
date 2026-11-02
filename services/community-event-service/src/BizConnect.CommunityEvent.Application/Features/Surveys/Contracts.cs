@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Application.Common;
@@ -12,7 +13,7 @@ public sealed record SurveyQuestionDto(Guid QuestionId, string QuestionText, Sur
 public sealed record SurveyDto(Guid SurveyId, Guid TenantId, string Title, string? Description, string Status, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, Guid CreatedByAccountId, DateTimeOffset CreatedAt, IReadOnlyList<SurveyAudienceInput> Audiences, IReadOnlyList<SurveyQuestionDto> Questions)
 {
     public static IReadOnlyList<SurveyQuestionDto> Questionnaire(Survey survey) => survey.Questions.OrderBy(q => q.SortOrder).ThenBy(q => q.QuestionId).Select(q => new SurveyQuestionDto(q.QuestionId, q.QuestionText, q.QuestionType, q.IsRequired, q.SortOrder, q.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.OptionId).Select(o => new SurveyOptionDto(o.OptionId, o.OptionText, o.SortOrder)).ToArray())).ToArray();
-    public static SurveyDto From(Survey survey, DateTimeOffset? now = null) => new(survey.SurveyId, survey.TenantId, survey.Title, survey.Description, survey.DisplayStatus(now ?? DateTimeOffset.UtcNow), survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, survey.CreatedByAccountId, survey.CreatedAt, survey.Audiences.Select(a => new SurveyAudienceInput(a.AudienceType, a.AudienceId)).ToArray(), Questionnaire(survey));
+    public static SurveyDto From(Survey survey, DateTimeOffset? now = null) => new(survey.SurveyId, survey.TenantId, survey.Title, survey.Description, SurveyRules.DisplayStatus(survey, now ?? DateTimeOffset.UtcNow), survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, survey.CreatedByAccountId, survey.CreatedAt, survey.Audiences.Select(a => new SurveyAudienceInput(a.AudienceType, a.AudienceId)).ToArray(), Questionnaire(survey));
 }
 
 public sealed record SurveyParticipationDto(Guid SurveyId, string Title, string? Description, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, IReadOnlyList<SurveyQuestionDto> Questions, bool AlreadySubmitted = false);

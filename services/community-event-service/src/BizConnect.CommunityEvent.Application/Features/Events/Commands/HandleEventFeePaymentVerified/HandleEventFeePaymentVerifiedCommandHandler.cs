@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -20,7 +21,7 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandler(IEventRegistrati
             if (registration.BillingInvoiceId != notice.BillingInvoiceId)
                 throw new ConflictException();
             if (registration.Status != EventRegistrationStatus.CANCELLED && e.Status != EventStatus.CANCELLED)
-                registration.ConfirmVerifiedPayment(e, notice.BillingInvoiceId!.Value, await registrationStore.OccupiedAsync(e.EventId, ct));
+                EventRegistrationRules.ConfirmVerifiedPayment(registration, e, notice.BillingInvoiceId!.Value, await registrationStore.OccupiedAsync(e.EventId, ct));
         }, ct);
     }
 
@@ -51,8 +52,8 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandler(IEventRegistrati
                 throw new ConflictException();
             await apply(e, r);
             var now = clock.GetUtcNow();
-            var inbox = InboxMessage.Receive(new(notice.IntegrationEventId, notice.Kind, 1, payload, notice.OccurredAt, "EventRegistration", notice.RegistrationId), "billing-payment-service", now);
-            inbox.MarkProcessed(now);
+            var inbox = InboxMessageRules.Receive(new(notice.IntegrationEventId, notice.Kind, 1, payload, notice.OccurredAt, "EventRegistration", notice.RegistrationId), "billing-payment-service", now);
+            InboxMessageRules.MarkProcessed(inbox, now);
             inboxStore.AddInbox(inbox);
             return true;
         }, ct);

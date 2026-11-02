@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
@@ -15,13 +16,13 @@ public sealed class CompleteEventCommandHandler(IEventStore repository, IEventRe
         var tenant = message.Tenant;
         var id = message.Id;
         var request = message.Request;
-        EventRules.Manage(authorizer, tenant);
+        EventAccessRules.Manage(authorizer, tenant);
         var e = await WithEventLockAsync(tenant, id, async e =>
         {
-            e.CheckVersion(request.Version);
+            EventRules.CheckVersion(e, request.Version);
             if ((await registrationStore.LifecycleRegistrationsAsync(id, ct)).Any(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT))
                 throw new BizConnect.CommunityEvent.Domain.Exceptions.EventStateException("Resolve pending event payments before completion.");
-            e.Transition("complete", clock.GetUtcNow());
+            EventRules.Transition(e, "complete", clock.GetUtcNow());
             repository.MarkEventChanged(e);
             return e;
         }, ct);

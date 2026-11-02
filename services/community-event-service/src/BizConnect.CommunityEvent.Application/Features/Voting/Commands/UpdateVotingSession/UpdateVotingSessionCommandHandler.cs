@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Application.Features.Events;
@@ -16,7 +17,7 @@ public sealed class UpdateVotingSessionCommandHandler(ICommunityAccessAuthorizer
         await RequireManagementAsync(tenant, CommunityPermissions.VOTING_MANAGE, ct);
         return await WithVotingLockAsync(tenant, id, s =>
         {
-            s.Update(request.Configuration());
+            VotingSessionRules.Update(s, request.Configuration());
             return Task.FromResult(VotingDto.From(s));
         }, ct);
     }

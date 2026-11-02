@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -28,7 +29,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
             {
                 var session = entity ?? throw new NotFoundException();
                 if (session.Status == VotingSessionStatus.OPEN && session.ClosesAt <= now)
-                    session.Close(now);
+                    VotingSessionRules.Close(session, now);
                 return Task.FromResult(true);
             }, ct);
         var events = await maintenance.DueEventsAsync(now, ct);

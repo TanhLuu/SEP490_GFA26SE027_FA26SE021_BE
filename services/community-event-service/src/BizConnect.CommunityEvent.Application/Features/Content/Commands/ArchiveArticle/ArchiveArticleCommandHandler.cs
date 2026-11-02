@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Application.Features.Content;
 using System.Text.Json;
@@ -16,15 +17,14 @@ public sealed class ArchiveArticleCommandHandler(IContentStore repository, IComm
         var version = message.Version;
         access.EnsureTenantPermission(tenantId, CommunityPermissions.CONTENT_MANAGE);
         var article = await repository.FindArticleAsync(tenantId, id, ct) ?? throw new NotFoundException();
-        article.EnsureVersion(version);
+        ArticleRules.EnsureVersion(article, version);
         repository.ExpectVersion(article, version);
         var now = clock.GetUtcNow();
-        // Check lifecycle before calling upstream, so repeated/stale requests always conflict.
-        article.Archive(now);
+        ArticleRules.Archive(article, now);
         var eventId = Guid.NewGuid();
         var eventType = "CommunityArticleArchived";
         var payload = IntegrationPayload.Serialize(JsonSerializer.SerializeToElement(new { eventId, tenantId, articleId = article.ArticleId, occurredAt = now, articleVersion = checked(article.Version + 1) }));
-        outbox.Append(OutboxMessage.CreatePending(new MessageData(eventId, eventType, 1, payload, now, "Article", article.ArticleId)));
+        outbox.Append(OutboxMessageRules.CreatePending(new MessageData(eventId, eventType, 1, payload, now, "Article", article.ArticleId)));
         // One shared EF SaveChanges transaction covers article, children and outbox.
         await unitOfWork.SaveChangesAsync(ct);
         return ArticleResponse.From(article);

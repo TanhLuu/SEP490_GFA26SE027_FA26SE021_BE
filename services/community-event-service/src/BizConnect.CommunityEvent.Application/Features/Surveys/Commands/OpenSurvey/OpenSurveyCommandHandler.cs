@@ -18,16 +18,16 @@ public sealed class OpenSurveyCommandHandler(IOutboxStore outbox, ISurveyStore r
         var id = message.Id;
         authorizer.EnsureTenantPermission(tenantId, CommunityPermissions.SURVEY_MANAGE);
         var preview = await repository.FindAsync(tenantId, id, ct) ?? throw new NotFoundException();
-        preview.Open(clock.GetUtcNow());
+        SurveyRules.Open(preview, clock.GetUtcNow());
         await ValidateAudienceAsync(preview, ct);
         var validatedTargets = preview.Audiences.Select(a => (a.AudienceType, a.AudienceId)).ToHashSet();
         return await WithSurveyLockAsync(tenantId, id, survey =>
         {
-            survey.Open(clock.GetUtcNow());
+            SurveyRules.Open(survey, clock.GetUtcNow());
             // A concurrent draft edit must not introduce an unverified audience.
             if (!validatedTargets.SetEquals(survey.Audiences.Select(a => (a.AudienceType, a.AudienceId))))
                 throw new ConflictException();
-            outbox.Append(SurveyRules.OpenedMessage(survey, clock.GetUtcNow()));
+            outbox.Append(SurveyWorkflowRules.OpenedMessage(survey, clock.GetUtcNow()));
             return Task.FromResult(SurveyDto.From(survey, clock.GetUtcNow()));
         }, ct);
     }

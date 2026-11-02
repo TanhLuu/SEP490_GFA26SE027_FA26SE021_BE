@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -33,7 +34,7 @@ public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDelive
                 var page = fact.GetProperty("page").GetInt32();
                 var original = fact.GetProperty("originalEventId").GetGuid();
                 var survey = await objects.SurveyAsync(tenant, surveyId, ct);
-                if (survey is not null && survey.AcceptsResponses(now))
+                if (survey is not null && SurveyRules.AcceptsResponses(survey, now))
                 {
                     var recipients = await members.PageAsync(survey, page, ct);
                     if (recipients.AccountIds.Length > 0)
@@ -43,11 +44,11 @@ public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDelive
                         if (page >= 10000)
                             throw new ExternalDependencyUnavailableException();
                         var next = BatchId(original, page + 1);
-                        outbox.Append(OutboxMessage.CreatePending(new(next, "CommunitySurveyOpened", 1, JsonSerializer.Serialize(new { tenantId = tenant, surveyId, page = page + 1, originalEventId = original }), clock.GetUtcNow(), "Survey", surveyId)));
+                        outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunitySurveyOpened", 1, JsonSerializer.Serialize(new { tenantId = tenant, surveyId, page = page + 1, originalEventId = original }), clock.GetUtcNow(), "Survey", surveyId)));
                     }
                 }
 
-                message.MarkPublished(clock.GetUtcNow());
+                OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());
             }
             catch (OperationCanceledException)when (ct.IsCancellationRequested)
             {
@@ -55,7 +56,7 @@ public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDelive
             }
             catch
             {
-                message.ScheduleRetry("SURVEY_ANNOUNCEMENT_UNAVAILABLE", clock.GetUtcNow());
+                OutboxMessageRules.ScheduleRetry(message, "SURVEY_ANNOUNCEMENT_UNAVAILABLE", clock.GetUtcNow());
             }
 
             return true;

@@ -74,26 +74,26 @@ public sealed partial class ContentTests
     [Fact, UnitCase("FN-043-01", "UTCID01", "N", Pre = "Association admin of tenant T1", Input = "title='Annual meeting notice'; visibility=MEMBERS_ONLY; no media", Return = "Article in DRAFT, PublishedAt null")]
     public void FN043_01_UTCID01_CreateDraft()
     {
-        var article = Article.Create(_tenant, Guid.NewGuid(), "Annual meeting notice", "Summary", "Agenda", ContentVisibility.MEMBERS_ONLY, [], T0);
+        var article = ArticleRules.Create(_tenant, Guid.NewGuid(), "Annual meeting notice", "Summary", "Agenda", ContentVisibility.MEMBERS_ONLY, [], T0);
         Assert.Equal(ArticleStatus.DRAFT, article.Status);
         Assert.Null(article.PublishedAt);
     }
 
     [Fact, UnitCase("FN-043-01", "UTCID02", "A", Pre = "Association admin of tenant T1", Input = "title='   ' (blank)", Return = "No article created", Exception = "InputValidationException")]
-    public void FN043_01_UTCID02_BlankTitle() => Assert.Throws<InputValidationException>(() => Article.Create(_tenant, Guid.NewGuid(), "   ", null, "Body", ContentVisibility.PUBLIC, [], T0));
+    public void FN043_01_UTCID02_BlankTitle() => Assert.Throws<InputValidationException>(() => ArticleRules.Create(_tenant, Guid.NewGuid(), "   ", null, "Body", ContentVisibility.PUBLIC, [], T0));
     [Fact, UnitCase("FN-043-01", "UTCID03", "B", Pre = "Association admin of tenant T1", Input = "title length = 300 characters", Return = "Article created with 300-character title")]
-    public void FN043_01_UTCID03_Title300() => Assert.Equal(300, Article.Create(_tenant, Guid.NewGuid(), new string ('A', 300), null, "Body", ContentVisibility.PUBLIC, [], T0).Title.Length);
+    public void FN043_01_UTCID03_Title300() => Assert.Equal(300, ArticleRules.Create(_tenant, Guid.NewGuid(), new string ('A', 300), null, "Body", ContentVisibility.PUBLIC, [], T0).Title.Length);
     [Fact, UnitCase("FN-043-01", "UTCID04", "B", Pre = "Association admin of tenant T1", Input = "title length = 301 characters", Return = "No article created", Exception = "InputValidationException")]
-    public void FN043_01_UTCID04_Title301() => Assert.Throws<InputValidationException>(() => Article.Create(_tenant, Guid.NewGuid(), new string ('A', 301), null, "Body", ContentVisibility.PUBLIC, [], T0));
+    public void FN043_01_UTCID04_Title301() => Assert.Throws<InputValidationException>(() => ArticleRules.Create(_tenant, Guid.NewGuid(), new string ('A', 301), null, "Body", ContentVisibility.PUBLIC, [], T0));
     [Fact, UnitCase("FN-043-01", "UTCID05", "N", Pre = "Association admin of tenant T1", Input = "media VIDEO_LINK https://video.bizconnect.vn/intro", Return = "Article has 1 VIDEO_LINK media")]
     public void FN043_01_UTCID05_VideoLink()
     {
-        var article = Article.Create(_tenant, Guid.NewGuid(), "Intro", null, "Body", ContentVisibility.PUBLIC, [new MediaMetadata(ArticleMediaType.VIDEO_LINK, ExternalUrl: "https://video.bizconnect.vn/intro")], T0);
+        var article = ArticleRules.Create(_tenant, Guid.NewGuid(), "Intro", null, "Body", ContentVisibility.PUBLIC, [new MediaMetadata(ArticleMediaType.VIDEO_LINK, ExternalUrl: "https://video.bizconnect.vn/intro")], T0);
         Assert.Equal(ArticleMediaType.VIDEO_LINK, Assert.Single(article.Media).MediaType);
     }
 
     [Fact, UnitCase("FN-043-01", "UTCID06", "A", Pre = "Association admin of tenant T1", Input = "media IMAGE objectKey='../secret.png'", Return = "No article created", Exception = "ArgumentException: Invalid object storage reference")]
-    public void FN043_01_UTCID06_TraversalKey() => Assert.Throws<ArgumentException>(() => Article.Create(_tenant, Guid.NewGuid(), "Intro", null, "Body", ContentVisibility.PUBLIC, [new MediaMetadata(ArticleMediaType.IMAGE, "secret.png", "../secret.png")], T0));
+    public void FN043_01_UTCID06_TraversalKey() => Assert.Throws<ArgumentException>(() => ArticleRules.Create(_tenant, Guid.NewGuid(), "Intro", null, "Body", ContentVisibility.PUBLIC, [new MediaMetadata(ArticleMediaType.IMAGE, "secret.png", "../secret.png")], T0));
     [Fact, UnitCase("FN-043-01", "UTCID07", "N", Pre = "Association admin of tenant T1; no pending uploads", Input = "upload banner.png (image/png, 64x64)", Return = "File view with media type IMAGE; file stored; 1 save")]
     public async Task FN043_01_UTCID07_UploadPng()
     {
@@ -116,8 +116,8 @@ public sealed partial class ContentTests
     [Fact, UnitCase("FN-043-02", "UTCID01", "N", Pre = "Article in DRAFT created at T0", Input = "publish at T0+5m", Return = "Status PUBLISHED; PublishedAt set")]
     public void FN043_02_UTCID01_Publish()
     {
-        var article = Article.Create(_tenant, Guid.NewGuid(), "Title", null, "Body", ContentVisibility.PUBLIC, [], T0);
-        article.Publish(T0.AddMinutes(5));
+        var article = ArticleRules.Create(_tenant, Guid.NewGuid(), "Title", null, "Body", ContentVisibility.PUBLIC, [], T0);
+        ArticleRules.Publish(article, T0.AddMinutes(5));
         Assert.Equal(ArticleStatus.PUBLISHED, article.Status);
         Assert.NotNull(article.PublishedAt);
     }
@@ -126,7 +126,7 @@ public sealed partial class ContentTests
     public void FN043_02_UTCID02_Archive()
     {
         var article = Build.Article(_tenant);
-        article.Archive(T0.AddMinutes(10));
+        ArticleRules.Archive(article, T0.AddMinutes(10));
         Assert.Equal(ArticleStatus.ARCHIVED, article.Status);
     }
 
@@ -134,7 +134,7 @@ public sealed partial class ContentTests
     public async Task FN043_02_UTCID03_Restore()
     {
         var article = Stored();
-        article.Archive(T0.AddMinutes(-30));
+        ArticleRules.Archive(article, T0.AddMinutes(-30));
         var result = await Workspace(TestActor.Admin(_tenant)).RestoreAsync(_tenant, article.ArticleId, 2, default);
         Assert.Equal(ArticleStatus.PUBLISHED, result.Status);
         Assert.Single(_store.Revisions);
@@ -145,28 +145,28 @@ public sealed partial class ContentTests
     public void FN043_02_UTCID04_ArchiveDraft()
     {
         var article = Build.Article(_tenant, published: false);
-        Assert.Throws<ContentStateException>(() => article.Archive(T0));
+        Assert.Throws<ContentStateException>(() => ArticleRules.Archive(article, T0));
         Assert.Equal(ArticleStatus.DRAFT, article.Status);
     }
 
     [Fact, UnitCase("FN-043-02", "UTCID05", "B", Pre = "Article DRAFT created at T0", Input = "publish at T0-1m (before creation)", Return = "Not published", Exception = "ArgumentException")]
     public void FN043_02_UTCID05_PublishBeforeCreation()
     {
-        var article = Article.Create(_tenant, Guid.NewGuid(), "Title", null, "Body", ContentVisibility.PUBLIC, [], T0);
-        Assert.Throws<ArgumentException>(() => article.Publish(T0.AddMinutes(-1)));
+        var article = ArticleRules.Create(_tenant, Guid.NewGuid(), "Title", null, "Body", ContentVisibility.PUBLIC, [], T0);
+        Assert.Throws<ArgumentException>(() => ArticleRules.Publish(article, T0.AddMinutes(-1)));
     }
 
     [Fact, UnitCase("FN-043-02", "UTCID06", "A", Pre = "Article ARCHIVED; stored version 2", Input = "RestoreAsync(version=1) (stale)", Return = "No change; no save", Exception = "ContentStateException")]
     public async Task FN043_02_UTCID06_StaleVersion()
     {
         var article = Stored();
-        article.Archive(T0.AddMinutes(-30));
+        ArticleRules.Archive(article, T0.AddMinutes(-30));
         await Assert.ThrowsAsync<ContentStateException>(() => Workspace(TestActor.Admin(_tenant)).RestoreAsync(_tenant, article.ArticleId, 1, default));
         Assert.Equal(0, _unit.Saves);
     }
 
     [Fact, UnitCase("FN-043-02", "UTCID07", "A", Pre = "Article PUBLISHED", Input = "restore (not archived)", Return = "Status stays PUBLISHED", Exception = "ContentStateException")]
-    public void FN043_02_UTCID07_RestorePublished() => Assert.Throws<ContentStateException>(() => Build.Article(_tenant).Restore(T0));
+    public void FN043_02_UTCID07_RestorePublished() => Assert.Throws<ContentStateException>(() => ArticleRules.Restore(Build.Article(_tenant), T0));
     // FN-043-03 View versions and read statistics
     [Fact, UnitCase("FN-043-03", "UTCID01", "N", Pre = "Article with 2 captured revisions", Input = "RevisionsAsync(page=1) by association admin", Return = "2 revision summaries, newest first")]
     public async Task FN043_03_UTCID01_ListRevisions()

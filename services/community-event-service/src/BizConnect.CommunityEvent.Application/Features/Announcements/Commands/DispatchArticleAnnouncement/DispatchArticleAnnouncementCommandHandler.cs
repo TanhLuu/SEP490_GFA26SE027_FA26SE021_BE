@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -37,10 +38,10 @@ public sealed class DispatchArticleAnnouncementCommandHandler(IAnnouncementDeliv
                 if (page == 10000)
                     throw new InvalidOperationException();
                 var next = BatchId(original, page + 1);
-                outbox.Append(OutboxMessage.CreatePending(new(next, "CommunityArticlePublished", 1, JsonSerializer.Serialize(new { eventId = next, originalEventId = original, tenantId = tenant, articleId, notifyReaders = true, page = page + 1 }), clock.GetUtcNow(), "Article", articleId)));
+                outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunityArticlePublished", 1, JsonSerializer.Serialize(new { eventId = next, originalEventId = original, tenantId = tenant, articleId, notifyReaders = true, page = page + 1 }), clock.GetUtcNow(), "Article", articleId)));
             }
 
-            message.MarkPublished(clock.GetUtcNow());
+            OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {
@@ -48,7 +49,7 @@ public sealed class DispatchArticleAnnouncementCommandHandler(IAnnouncementDeliv
         }
         catch
         {
-            message.ScheduleRetry("ARTICLE_ANNOUNCEMENT_UNAVAILABLE", clock.GetUtcNow());
+            OutboxMessageRules.ScheduleRetry(message, "ARTICLE_ANNOUNCEMENT_UNAVAILABLE", clock.GetUtcNow());
         }
 
         return true;

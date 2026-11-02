@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using Xunit;
 namespace BizConnect.CommunityEvent.IntegrationTests;
 public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
-    private static Article Article() => BizConnect.CommunityEvent.Domain.Content.Article.Create(Guid.NewGuid(), Guid.NewGuid(), "Tin kiểm thử", null, "Nội dung kiểm thử", ContentVisibility.MEMBERS_ONLY, [], DateTimeOffset.UtcNow);
+    private static Article Article() => ArticleRules.Create(Guid.NewGuid(), Guid.NewGuid(), "Tin kiểm thử", null, "Nội dung kiểm thử", ContentVisibility.MEMBERS_ONLY, [], DateTimeOffset.UtcNow);
     [Fact(DisplayName = "IT-COMMUNITY-001: Persisted article version rejects a second stale editor")]
     public async Task Concurrent_editor_cannot_overwrite_new_content()
     {
@@ -17,9 +18,9 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
         await db.SaveChangesAsync();
         await using var stale = fixture.Open();
         var copy = await stale.Articles.SingleAsync(x => x.ArticleId == article.ArticleId);
-        article.Update("Bản mới", null, "Nội dung mới", ContentVisibility.MEMBERS_ONLY, [], DateTimeOffset.UtcNow);
+        ArticleRules.Update(article, "Bản mới", null, "Nội dung mới", ContentVisibility.MEMBERS_ONLY, [], DateTimeOffset.UtcNow);
         await db.SaveChangesAsync();
-        copy.Update("Bản cũ", null, "Ghi đè", ContentVisibility.MEMBERS_ONLY, [], DateTimeOffset.UtcNow);
+        ArticleRules.Update(copy, "Bản cũ", null, "Ghi đè", ContentVisibility.MEMBERS_ONLY, [], DateTimeOffset.UtcNow);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
         await using var read = fixture.Open();
         Assert.Equal("Bản mới", (await read.Articles.SingleAsync(x => x.ArticleId == article.ArticleId)).Title);

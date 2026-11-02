@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Features.Events.Queries.ResolveEventParticipant;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
@@ -18,11 +19,11 @@ public sealed class RegisterForEventCommandHandler(IEventRegistrationStore regis
         Guid? invoiceRequestId = null;
         var registration = await WithEventLockAsync(tenant, id, async e =>
         {
-            EventRules.EnsureEligible(e, context);
-            e.EnsureRegistrationOpen(clock.GetUtcNow());
+            EventAccessRules.EnsureEligible(e, context);
+            EventRules.EnsureRegistrationOpen(e, clock.GetUtcNow());
             if (await registrationStore.RegistrationAsync(id, context.AccountId, ct)is { Status: not EventRegistrationStatus.CANCELLED })
                 throw new ConflictException();
-            var r = EventRegistration.Create(e, context.AccountId, context.CompanyId, context.MembershipId, await registrationStore.OccupiedAsync(id, ct), clock.GetUtcNow());
+            var r = EventRegistrationRules.Create(e, context.AccountId, context.CompanyId, context.MembershipId, await registrationStore.OccupiedAsync(id, ct), clock.GetUtcNow());
             registrationStore.AddRegistration(r);
             if (r.Status == EventRegistrationStatus.PENDING_PAYMENT)
             {

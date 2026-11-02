@@ -11,10 +11,10 @@ public sealed class RestoreArticleCommandHandler(IArticleRevisionStore articlePo
     {
         access.EnsureTenantPermission(request.Tenant, CommunityPermissions.CONTENT_MANAGE);
         var article = await articles.FindArticleAsync(request.Tenant, request.ArticleId, ct) ?? throw new NotFoundException();
-        article.EnsureVersion(request.Version);
+        ArticleRules.EnsureVersion(article, request.Version);
         articles.ExpectVersion(article, request.Version);
         articlePort1.AddRevision(ArticleRevisionRules.Capture(article, ContentRules.ConsumerAccount(actor), clock.GetUtcNow()));
-        article.Restore(clock.GetUtcNow());
+        ArticleRules.Restore(article, clock.GetUtcNow());
         await unit.SaveChangesAsync(ct);
         return ArticleResponse.From(article);
     }

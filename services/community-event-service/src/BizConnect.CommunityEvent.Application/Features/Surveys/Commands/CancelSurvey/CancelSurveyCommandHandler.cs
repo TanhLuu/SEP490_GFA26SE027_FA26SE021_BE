@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Surveys;
 using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
@@ -12,7 +13,7 @@ public sealed class CancelSurveyCommandHandler(ICommunityAccessAuthorizer author
         authorizer.EnsureTenantPermission(tenantId, CommunityPermissions.SURVEY_MANAGE);
         return WithSurveyLockAsync(tenantId, id, survey =>
         {
-            survey.Cancel();
+            SurveyRules.Cancel(survey);
             return Task.FromResult(SurveyDto.From(survey));
         }, ct);
     }

@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -25,7 +26,7 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
         var now = command.Now;
         if (e.Status == EventStatus.OPEN && (now >= e.StartsAt || e.RegistrationClosesAt <= now))
         {
-            e.Transition("close", now);
+            EventRules.Transition(e, "close", now);
             repository.MarkEventChanged(e);
         }
 
@@ -38,13 +39,13 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
                     var invoice = await billing.InvoiceAsync(e.TenantId, r.RegistrationId, ct);
                     if (invoice?.Status == "PAID")
                     {
-                        r.ConfirmVerifiedPayment(e, invoice.InvoiceId, await registrations.OccupiedAsync(e.EventId, ct));
+                        EventRegistrationRules.ConfirmVerifiedPayment(r, e, invoice.InvoiceId, await registrations.OccupiedAsync(e.EventId, ct));
                         continue;
                     }
                 }
 
                 await billing.CancelUnpaidAsync(e.TenantId, r.RegistrationId, [r.RegistrationId], ct);
-                r.CancelFailedPayment(now);
+                EventRegistrationRules.CancelFailedPayment(r, now);
             }
             catch (EventPaymentConflictException)
             { /* Money collected or provider still processing: keep the reserved seat. */

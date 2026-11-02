@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.CheckIn;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -18,7 +19,7 @@ public sealed class RecordAttendanceCommandHandler(ICheckInStore repository) : I
         var method = request.Method;
         var staff = request.Staff;
         var at = request.At;
-        var attendance = Attendance.Create(e, r, at, method, staff);
+        var attendance = AttendanceRules.Create(e, r, at, method, staff);
         var existing = await repository.AttendanceAsync(e.EventId, r.RegistrationId, ct);
         if (existing is not null)
             return new(true, existing.CheckedInAt, true);

@@ -16,7 +16,7 @@ public sealed class SubmitSurveyResponseCommandHandler(ISender sender, ISurveySt
         var tenantId = message.TenantId;
         var id = message.Id;
         var request = message.Request;
-        SurveyRules.EnsureParticipant(actor, tenantId);
+        SurveyWorkflowRules.EnsureParticipant(actor, tenantId);
         var preview = await repository.FindAsync(tenantId, id, ct) ?? throw new NotFoundException();
         if (preview.Status is SurveyStatus.DRAFT or SurveyStatus.CANCELLED)
             throw new NotFoundException();
@@ -25,14 +25,14 @@ public sealed class SubmitSurveyResponseCommandHandler(ISender sender, ISurveySt
         {
             if (survey.Status is SurveyStatus.DRAFT or SurveyStatus.CANCELLED)
                 throw new NotFoundException();
-            if (!SurveyRules.Matches(survey, reader))
+            if (!SurveyWorkflowRules.Matches(survey, reader))
                 throw new ForbiddenException();
             if (await repository.HasParticipatedAsync(id, reader.CompanyId!.Value, ct))
                 return new SurveySubmissionReceipt(null, null, true);
-            if (!survey.AcceptsResponses(clock.GetUtcNow()))
+            if (!SurveyRules.AcceptsResponses(survey, clock.GetUtcNow()))
                 throw new SurveyStateException();
-            var response = SurveyResponse.Submit(survey, reader.AccountId, reader.CompanyId!.Value, request.Answers, clock.GetUtcNow());
-            repository.AddParticipation(SurveyParticipation.Record(id, reader.CompanyId!.Value));
+            var response = SurveyResponseRules.Submit(survey, reader.AccountId, reader.CompanyId!.Value, request.Answers, clock.GetUtcNow());
+            repository.AddParticipation(SurveyParticipationRules.Record(id, reader.CompanyId!.Value));
             repository.AddResponse(response);
             // No respondent identity is copied to receipts, logs, metadata or outbox.
             return new SurveySubmissionReceipt(response.ResponseId, response.SubmittedAt);

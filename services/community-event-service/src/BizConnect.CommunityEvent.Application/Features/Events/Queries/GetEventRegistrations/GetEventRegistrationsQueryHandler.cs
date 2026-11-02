@@ -14,7 +14,7 @@ public sealed class GetEventRegistrationsQueryHandler(IParticipantDirectory name
         var id = message.Id;
         var page = message.Page;
         var status = message.Status;
-        EventRules.Manage(authorizer, tenant, true);
+        EventAccessRules.Manage(authorizer, tenant, true);
         if (await repository.FindAsync(tenant, id, ct)is null)
             throw new NotFoundException();
         if ((status is not null && !EnumText.IsDefined<EventRegistrationStatus>(status)))

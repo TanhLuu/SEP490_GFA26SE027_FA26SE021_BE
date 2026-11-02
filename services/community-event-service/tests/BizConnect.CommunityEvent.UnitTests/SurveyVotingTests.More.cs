@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Common;
@@ -19,40 +20,40 @@ public sealed partial class SurveyVotingTests
     public void FN045_02_UTCID07_OpenAfterClosingTime()
     {
         var survey = Build.Survey(_tenant, closesAt: T0);
-        Assert.Throws<ArgumentException>(() => survey.Open(T0));
+        Assert.Throws<ArgumentException>(() => SurveyRules.Open(survey, T0));
         Assert.Equal(SurveyStatus.DRAFT, survey.Status);
     }
 
     [Fact, UnitCase("FN-045-02", "UTCID08", "A", Pre = "Survey already OPEN", Input = "open again", Return = "Status OPEN", Exception = "SurveyStateException")]
-    public void FN045_02_UTCID08_OpenTwice() => Assert.Throws<SurveyStateException>(() => Build.Survey(_tenant, open: true).Open(T0));
+    public void FN045_02_UTCID08_OpenTwice() => Assert.Throws<SurveyStateException>(() => SurveyRules.Open(Build.Survey(_tenant, open: true), T0));
     // FN-045-03
     [Fact, UnitCase("FN-045-03", "UTCID07", "A", Pre = "Survey OPEN with 1 question", Input = "two answers for the same question", Return = "No response", Exception = "ArgumentException: Invalid response answers")]
     public void FN045_03_UTCID07_DuplicateAnswer()
     {
         var survey = Build.Survey(_tenant, open: true);
-        Assert.Throws<ArgumentException>(() => SurveyResponse.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 3), Answer(survey, 4)], T0));
+        Assert.Throws<ArgumentException>(() => SurveyResponseRules.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 3), Answer(survey, 4)], T0));
     }
 
     [Fact, UnitCase("FN-045-03", "UTCID08", "B", Pre = "Rating range 1–5", Input = "rating=1 (minimum)", Return = "Response accepted with value 1")]
     public void FN045_03_UTCID08_MinimumRating()
     {
         var survey = Build.Survey(_tenant, open: true);
-        Assert.Equal(1m, SurveyResponse.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 1)], T0).Answers.Single().NumberValue);
+        Assert.Equal(1m, SurveyResponseRules.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 1)], T0).Answers.Single().NumberValue);
     }
 
     [Fact, UnitCase("FN-045-03", "UTCID09", "A", Pre = "Rating must be a whole number", Input = "rating=4.5", Return = "No response", Exception = "ArgumentException: Invalid response answers")]
     public void FN045_03_UTCID09_FractionalRating()
     {
         var survey = Build.Survey(_tenant, open: true);
-        Assert.Throws<ArgumentException>(() => SurveyResponse.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 4.5m)], T0));
+        Assert.Throws<ArgumentException>(() => SurveyResponseRules.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 4.5m)], T0));
     }
 
     [Fact, UnitCase("FN-045-03", "UTCID10", "A", Pre = "Survey OPEN but scheduled from T0+1h", Input = "submit at T0", Return = "No response", Exception = "SurveyStateException")]
     public void FN045_03_UTCID10_BeforeOpensAt()
     {
-        var survey = Survey.Create(_tenant, Guid.NewGuid(), "Survey", null, false, T0.AddHours(1), T0.AddDays(1), [Build.AllMembers], [Rating], T0.AddHours(-1));
-        survey.Open(T0);
-        Assert.Throws<SurveyStateException>(() => SurveyResponse.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 3)], T0));
+        var survey = SurveyRules.Create(_tenant, Guid.NewGuid(), "Survey", null, false, T0.AddHours(1), T0.AddDays(1), [Build.AllMembers], [Rating], T0.AddHours(-1));
+        SurveyRules.Open(survey, T0);
+        Assert.Throws<SurveyStateException>(() => SurveyResponseRules.Submit(survey, Guid.NewGuid(), Guid.NewGuid(), [Answer(survey, 3)], T0));
     }
 
     // FN-045-04
@@ -100,14 +101,14 @@ public sealed partial class SurveyVotingTests
     public void FN046_02_UTCID07_BeforeOpen()
     {
         var session = OpenNow();
-        Assert.Throws<VotingStateException>(() => session.ValidateCast(session.Options.First().VotingOptionId, T0.AddHours(-1).AddSeconds(-1)));
+        Assert.Throws<VotingStateException>(() => VotingSessionRules.ValidateCast(session, session.Options.First().VotingOptionId, T0.AddHours(-1).AddSeconds(-1)));
     }
 
     [Fact, UnitCase("FN-046-02", "UTCID08", "A", Pre = "Session CLOSED", Input = "ballot for Option A", Return = "No ballot", Exception = "VotingStateException")]
     public void FN046_02_UTCID08_ClosedSession()
     {
         var session = Build.ClosedSession(Build.Voting());
-        Assert.Throws<VotingStateException>(() => Ballot.Create(session, session.Options.First().VotingOptionId, T0.AddMinutes(40)));
+        Assert.Throws<VotingStateException>(() => BallotRules.Create(session, session.Options.First().VotingOptionId, T0.AddMinutes(40)));
     }
 
     [Fact, UnitCase("FN-046-02", "UTCID09", "A", Pre = "Visitor not signed in", Input = "ParticipantAsync(T1)", Return = "No access", Exception = "UnauthenticatedException")]
@@ -145,13 +146,13 @@ public sealed partial class SurveyVotingTests
 
     // FN-046-04
     [Fact, UnitCase("FN-046-04", "UTCID05", "A", Pre = "Session still DRAFT", Input = "publish", Return = "Not published", Exception = "VotingStateException")]
-    public void FN046_04_UTCID05_PublishDraft() => Assert.Throws<VotingStateException>(() => VotingSession.Create(_tenant, Guid.NewGuid(), Build.Voting(visibility: VotingResultVisibility.PUBLISHED_AFTER_CLOSE), T0).Publish(T0));
+    public void FN046_04_UTCID05_PublishDraft() => Assert.Throws<VotingStateException>(() => VotingSessionRules.Publish(VotingSessionRules.Create(_tenant, Guid.NewGuid(), Build.Voting(visibility: VotingResultVisibility.PUBLISHED_AFTER_CLOSE), T0), T0));
     [Fact, UnitCase("FN-046-04", "UTCID06", "A", Pre = "Session CANCELLED", Input = "publish", Return = "Not published", Exception = "VotingStateException")]
     public void FN046_04_UTCID06_PublishCancelled()
     {
-        var session = VotingSession.Create(_tenant, Guid.NewGuid(), Build.Voting(visibility: VotingResultVisibility.PUBLISHED_AFTER_CLOSE), T0);
-        session.Cancel();
-        Assert.Throws<VotingStateException>(() => session.Publish(T0));
+        var session = VotingSessionRules.Create(_tenant, Guid.NewGuid(), Build.Voting(visibility: VotingResultVisibility.PUBLISHED_AFTER_CLOSE), T0);
+        VotingSessionRules.Cancel(session);
+        Assert.Throws<VotingStateException>(() => VotingSessionRules.Publish(session, T0));
         Assert.Null(session.PublishedAt);
     }
 
@@ -160,7 +161,7 @@ public sealed partial class SurveyVotingTests
     {
         var session = Build.ClosedSession(Build.Voting(visibility: VotingResultVisibility.PUBLISHED_AFTER_CLOSE));
         var local = new DateTimeOffset(2026, 10, 31, 17, 40, 0, TimeSpan.FromHours(7));
-        session.Publish(local);
+        VotingSessionRules.Publish(session, local);
         Assert.Equal(TimeSpan.Zero, session.PublishedAt!.Value.Offset);
         Assert.Equal(local, session.PublishedAt);
     }

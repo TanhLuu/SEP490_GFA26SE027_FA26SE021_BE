@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Application.Features.Events;
@@ -15,7 +16,7 @@ public sealed class CancelVotingSessionCommandHandler(ICommunityAccessAuthorizer
         await RequireManagementAsync(tenant, CommunityPermissions.VOTING_MANAGE, ct);
         return await WithVotingLockAsync(tenant, id, s =>
         {
-            s.Cancel();
+            VotingSessionRules.Cancel(s);
             return Task.FromResult(VotingDto.From(s));
         }, ct);
     }

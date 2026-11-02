@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -14,11 +15,11 @@ public sealed class OpenEventCommandHandler(IEventStore repository, TimeProvider
         var tenant = message.Tenant;
         var id = message.Id;
         var request = message.Request;
-        EventRules.Manage(authorizer, tenant);
+        EventAccessRules.Manage(authorizer, tenant);
         var e = await WithEventLockAsync(tenant, id, e =>
         {
-            e.CheckVersion(request.Version);
-            e.Transition("open", clock.GetUtcNow());
+            EventRules.CheckVersion(e, request.Version);
+            EventRules.Transition(e, "open", clock.GetUtcNow());
             repository.MarkEventChanged(e);
             return Task.FromResult(e);
         }, ct);

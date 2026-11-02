@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -34,7 +35,7 @@ public sealed class DispatchLifecycleNoticeCommandHandler(IAnnouncementDeliveryS
                     var session = await objects.VotingAsync(notice.TenantId, notice.ObjectId, ct) ?? throw new InvalidOperationException();
                     if (notice.TopicCode == "VOTING_OPENED" && (session.Status != VotingSessionStatus.OPEN || now >= session.ClosesAt))
                     {
-                        message.MarkPublished(now);
+                        OutboxMessageRules.MarkPublished(message, now);
                         return true;
                     }
 
@@ -55,7 +56,7 @@ public sealed class DispatchLifecycleNoticeCommandHandler(IAnnouncementDeliveryS
                     await client.NotifyAsync(message.EventId, notice, recipients, ct);
                 if (continuation is not null)
                     outbox.Append(continuation);
-                message.MarkPublished(now);
+                OutboxMessageRules.MarkPublished(message, now);
             }
             catch (OperationCanceledException)when (ct.IsCancellationRequested)
             {
@@ -63,7 +64,7 @@ public sealed class DispatchLifecycleNoticeCommandHandler(IAnnouncementDeliveryS
             }
             catch
             {
-                message.ScheduleRetry("COMMUNITY_LIFECYCLE_DELIVERY_UNAVAILABLE", now);
+                OutboxMessageRules.ScheduleRetry(message, "COMMUNITY_LIFECYCLE_DELIVERY_UNAVAILABLE", now);
             }
 
             return true;

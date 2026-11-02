@@ -3,7 +3,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Events;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events;
-public static class EventRules
+public static class EventAccessRules
 {
     public static void EnsureEligible(Event e, EventParticipantContext context)
     {

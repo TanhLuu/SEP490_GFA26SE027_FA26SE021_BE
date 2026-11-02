@@ -21,7 +21,7 @@ public sealed class SyncOfflineCheckInCommandHandler(IEventRegistrationStore reg
         CheckInRules.Staff(authorizer, tenant);
         request = request with
         {
-            ClientCheckedInAt = OfflineCheckInOperation.NormalizeTime(request.ClientCheckedInAt)
+            ClientCheckedInAt = OfflineCheckInOperationRules.NormalizeTime(request.ClientCheckedInAt)
         };
         if (request.ClientOperationId == Guid.Empty || request.RegistrationId == Guid.Empty || request.DeviceId is null || request.DeviceId.Length > 150)
             throw new ArgumentException("Invalid offline request.");
@@ -30,7 +30,7 @@ public sealed class SyncOfflineCheckInCommandHandler(IEventRegistrationStore reg
             var prior = await repository.OperationAsync(request.ClientOperationId, ct);
             if (prior is not null)
             {
-                if (!prior.Matches(eventId, request.RegistrationId, request.DeviceId, request.ClientCheckedInAt))
+                if (!OfflineCheckInOperationRules.Matches(prior, eventId, request.RegistrationId, request.DeviceId, request.ClientCheckedInAt))
                     throw new ConflictException();
                 return new OfflineReceipt(prior.ClientOperationId, prior.Result, prior.ReceivedAt);
             }
@@ -47,7 +47,7 @@ public sealed class SyncOfflineCheckInCommandHandler(IEventRegistrationStore reg
                 result = receipt.Duplicate ? "DUPLICATE" : "ACCEPTED";
             }
 
-            var operation = OfflineCheckInOperation.Create(request.ClientOperationId, eventId, request.RegistrationId, request.DeviceId, request.ClientCheckedInAt, received, result);
+            var operation = OfflineCheckInOperationRules.Create(request.ClientOperationId, eventId, request.RegistrationId, request.DeviceId, request.ClientCheckedInAt, received, result);
             repository.AddOperation(operation);
             return new OfflineReceipt(operation.ClientOperationId, operation.Result, operation.ReceivedAt);
         }, ct);

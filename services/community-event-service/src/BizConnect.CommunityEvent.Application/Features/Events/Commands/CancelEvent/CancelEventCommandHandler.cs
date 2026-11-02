@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
@@ -15,18 +16,18 @@ public sealed class CancelEventCommandHandler(IEventStore repository, IEventRegi
         var tenant = message.Tenant;
         var id = message.Id;
         var request = message.Request;
-        EventRules.Manage(authorizer, tenant);
+        EventAccessRules.Manage(authorizer, tenant);
         var e = await WithEventLockAsync(tenant, id, async e =>
         {
-            e.CheckVersion(request.Version);
+            EventRules.CheckVersion(e, request.Version);
             if (e.Status is not (EventStatus.DRAFT or EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED))
                 throw new BizConnect.CommunityEvent.Domain.Exceptions.EventStateException();
             var registrations = await registrationStore.LifecycleRegistrationsAsync(id, ct);
             if (e.PaymentRequired)
                 await payments.CancelUnpaidAsync(tenant, id, registrations.Select(r => r.RegistrationId).ToArray(), ct);
-            e.Transition("cancel", clock.GetUtcNow());
+            EventRules.Transition(e, "cancel", clock.GetUtcNow());
             foreach (var r in registrations.Where(r => r.Status != EventRegistrationStatus.CANCELLED))
-                r.Cancel(e, clock.GetUtcNow());
+                EventRegistrationRules.Cancel(r, e, clock.GetUtcNow());
             repository.MarkEventChanged(e);
             return e;
         }, ct);

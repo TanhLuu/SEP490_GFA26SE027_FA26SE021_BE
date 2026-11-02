@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -20,7 +21,7 @@ public sealed class PromoteEventWaitlistCommandHandler(IEventRegistrationStore r
         var waiting = await registrationStore.WaitingAsync(e.EventId, (int)Math.Min(available, 100), ct);
         foreach (var r in waiting)
         {
-            r.Promote(e, occupied++, now);
+            EventRegistrationRules.Promote(r, e, occupied++, now);
             if (r.Status == EventRegistrationStatus.PENDING_PAYMENT)
                 outbox.Append(EventFeeMessages.Request(e, r));
         }

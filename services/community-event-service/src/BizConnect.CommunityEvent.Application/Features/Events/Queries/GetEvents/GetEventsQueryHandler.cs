@@ -12,7 +12,7 @@ public sealed class GetEventsQueryHandler(IEventStore repository, ICommunityAcce
     {
         var tenant = message.Tenant;
         var page = message.Page;
-        EventRules.Manage(authorizer, tenant, true);
+        EventAccessRules.Manage(authorizer, tenant, true);
         if ((message.Status is not null && !EnumText.IsDefined<EventStatus>(message.Status)))
             throw new ArgumentException("Invalid event status.");
         return repository.ListAsync(tenant, page, null, ct, status: message.Status);

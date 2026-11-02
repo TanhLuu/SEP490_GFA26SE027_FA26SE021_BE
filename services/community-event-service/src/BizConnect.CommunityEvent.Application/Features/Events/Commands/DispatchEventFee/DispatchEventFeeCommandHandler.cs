@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,7 +23,7 @@ public sealed class DispatchEventFeeCommandHandler(IAnnouncementDeliveryStore de
         try
         {
             await InvoiceAsync(message, ct);
-            message.MarkPublished(clock.GetUtcNow());
+            OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {
@@ -30,7 +31,7 @@ public sealed class DispatchEventFeeCommandHandler(IAnnouncementDeliveryStore de
         }
         catch (Exception error)
         {
-            message.MarkFailed(error is ExternalDependencyUnavailableException ? "BILLING_UNAVAILABLE" : "EVENT_FEE_INVOICE_FAILED");
+            OutboxMessageRules.MarkFailed(message, error is ExternalDependencyUnavailableException ? "BILLING_UNAVAILABLE" : "EVENT_FEE_INVOICE_FAILED");
         }
 
         return true;
@@ -55,12 +56,12 @@ public sealed class DispatchEventFeeCommandHandler(IAnnouncementDeliveryStore de
         var invoice = await billing.CreateInvoiceAsync(fact.TenantId, fact.EventId, fact.RegistrationId, fact.CompanyId, due, ct);
         var previousStatus = registration.Status;
         if (invoice is null)
-            registration.CancelFailedPayment(now);
+            EventRegistrationRules.CancelFailedPayment(registration, now);
         else
         {
-            registration.RecordInvoice(invoice.InvoiceId);
+            EventRegistrationRules.RecordInvoice(registration, invoice.InvoiceId);
             if (invoice.Status == "PAID")
-                registration.ConfirmVerifiedPayment(e, invoice.InvoiceId, await registrations.OccupiedAsync(e.EventId, ct));
+                EventRegistrationRules.ConfirmVerifiedPayment(registration, e, invoice.InvoiceId, await registrations.OccupiedAsync(e.EventId, ct));
         }
 
         if (previousStatus != registration.Status)

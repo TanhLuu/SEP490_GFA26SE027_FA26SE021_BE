@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Content;
@@ -17,7 +18,7 @@ public sealed class UpdateArticleCommandHandler(IContentStore repository, ICommu
         var request = message.Request;
         access.EnsureTenantPermission(tenantId, CommunityPermissions.CONTENT_MANAGE);
         var article = await repository.FindArticleAsync(tenantId, id, ct) ?? throw new NotFoundException();
-        article.EnsureVersion(request.Version);
+        ArticleRules.EnsureVersion(article, request.Version);
         if (article.Status is not (ArticleStatus.DRAFT or ArticleStatus.PUBLISHED))
             throw new ContentStateException();
         repository.ExpectVersion(article, request.Version);
@@ -25,8 +26,8 @@ public sealed class UpdateArticleCommandHandler(IContentStore repository, ICommu
         var data = request.Content;
         await ValidateArticleFilesAsync(tenantId, actor.AccountId!.Value, data.Media ?? [], article.Media.Where(x => x.ObjectKey != null).Select(x => x.ObjectKey!).ToArray(), ct);
         articlePort1.AddRevision(ArticleRevisionRules.Capture(article, actor.AccountId!.Value, clock.GetUtcNow()));
-        article.Update(data.Title, data.Summary, data.Body, data.Visibility, data.Media ?? [], clock.GetUtcNow());
-        article.Presentation(data.BodyFormat, data.CoverObjectKey);
+        ArticleRules.Update(article, data.Title, data.Summary, data.Body, data.Visibility, data.Media ?? [], clock.GetUtcNow());
+        ArticleRules.Presentation(article, data.BodyFormat, data.CoverObjectKey);
         await unitOfWork.SaveChangesAsync(ct);
         return ArticleResponse.From(article);
     }
