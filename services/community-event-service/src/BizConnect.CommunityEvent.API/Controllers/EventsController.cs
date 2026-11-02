@@ -1,28 +1,29 @@
+using BizConnect.CommunityEvent.Domain.ValueObjects;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEventQuotaUsage;
 using MediatR;
-using BizConnect.CommunityEvent.Application.Events.Commands.CreateEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.UpdateEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.PublishEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.OpenEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.CloseEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.CancelEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.CompleteEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.RegisterForEvent;
-using BizConnect.CommunityEvent.Application.Events.Commands.CancelEventRegistration;
-using BizConnect.CommunityEvent.Application.Events.Queries.GetEvent;
-using BizConnect.CommunityEvent.Application.Events.Queries.GetEvents;
-using BizConnect.CommunityEvent.Application.Events.Queries.GetAvailableEvents;
-using BizConnect.CommunityEvent.Application.Events.Queries.GetMyEventRegistration;
-using BizConnect.CommunityEvent.Application.Events.Queries.GetEventRegistrations;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.CreateEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.UpdateEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.PublishEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.OpenEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.CloseEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.CancelEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.CompleteEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.RegisterForEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.CancelEventRegistration;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvents;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetAvailableEvents;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetMyEventRegistration;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEventRegistrations;
 using BizConnect.CommunityEvent.Application.Common;
-using BizConnect.CommunityEvent.Application.Events;
+using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Domain.Events;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.CommunityEvent.API.Controllers;
-
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/events")]
-public sealed class EventsController(ISender sender, BizConnect.CommunityEvent.API.Integration.CommunityParticipantNames names) : ControllerBase
+public sealed class EventsController(ISender sender) : ControllerBase
 {
     [HttpGet("quota-usage")]
     public Task<EventQuotaUsage> QuotaUsage(Guid tenantId, CancellationToken ct) => sender.Send(new GetEventQuotaUsageQuery(tenantId), ct);
@@ -33,9 +34,9 @@ public sealed class EventsController(ISender sender, BizConnect.CommunityEvent.A
         var result = await sender.Send(new CreateEventCommand(tenantId, request), ct);
         return CreatedAtAction(nameof(Get), new { tenantId, eventId = result.EventId }, result);
     }
+
     [HttpGet]
-    public Task<PageResult<EventSummary>> List(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null) =>
-        sender.Send(new GetEventsQuery(tenantId, new(page, pageSize), status), ct);
+    public Task<PageResult<EventSummary>> List(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null) => sender.Send(new GetEventsQuery(tenantId, new(page, pageSize), status), ct);
     [HttpGet("{eventId:guid}")]
     public Task<EventDto> Get(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetEventQuery(tenantId, eventId), ct);
     [HttpPut("{eventId:guid}")]
@@ -61,10 +62,6 @@ public sealed class EventsController(ISender sender, BizConnect.CommunityEvent.A
     [HttpGet("{eventId:guid}/registrations")]
     public async Task<PageResult<EventRegistrationDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null)
     {
-        var result = await sender.Send(new GetEventRegistrationsQuery(tenantId, eventId, new(page, pageSize), status), ct);
-        var directory = await names.ReadAsync(tenantId, [], result.Items.Select(r => r.CompanyId).Distinct().ToArray(), ct);
-        return result with { Items = result.Items.Select(r => r with {
-            CompanyName = directory.FirstOrDefault(n => n.CompanyId == r.CompanyId)?.CompanyName,
-            AccountName = directory.FirstOrDefault(n => n.AccountId == r.AccountId)?.AccountName }).ToArray() };
+        return await sender.Send(new GetEventRegistrationsQuery(tenantId, eventId, new(page, pageSize), status), ct);
     }
 }

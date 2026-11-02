@@ -3,13 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Configurations;
-
 public sealed class SurveyConfiguration : IEntityTypeConfiguration<Survey>
 {
     public void Configure(EntityTypeBuilder<Survey> builder)
     {
         builder.ToTable("surveys");
-        builder.ToTable("surveys", t => {
+        builder.ToTable("surveys", t =>
+        {
             t.HasCheckConstraint("ck_survey_description_length", "description IS NULL OR length(description) <= 10000");
         });
         builder.HasKey(x => x.SurveyId);
@@ -44,8 +44,7 @@ public sealed class SurveyAudienceConfiguration : IEntityTypeConfiguration<Surve
         builder.Property(x => x.SurveyId).HasColumnName("survey_id").HasColumnType("uuid");
         builder.Property(x => x.AudienceType).HasConversion<string>().HasColumnName("audience_type").HasMaxLength(30).IsRequired();
         builder.Property(x => x.AudienceId).HasColumnName("audience_id").HasColumnType("uuid");
-        builder.ToTable("survey_audiences", t => t.HasCheckConstraint("ck_survey_audience",
-            "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type = 'MEMBERSHIP_PACKAGE' AND audience_id IS NOT NULL)"));
+        builder.ToTable("survey_audiences", t => t.HasCheckConstraint("ck_survey_audience", "(audience_type = 'ALL_MEMBERS' AND audience_id IS NULL) OR (audience_type = 'MEMBERSHIP_PACKAGE' AND audience_id IS NOT NULL)"));
     }
 }
 
@@ -79,7 +78,6 @@ public sealed class SurveyOptionConfiguration : IEntityTypeConfiguration<SurveyO
         builder.Property(x => x.QuestionId).HasColumnName("question_id").HasColumnType("uuid");
         builder.Property(x => x.OptionText).HasColumnName("option_text").HasMaxLength(500).IsRequired();
         builder.Property(x => x.SortOrder).HasColumnName("sort_order").HasColumnType("integer");
-
     }
 }
 
@@ -127,7 +125,6 @@ public sealed class SurveyAnswerOptionConfiguration : IEntityTypeConfiguration<S
     public void Configure(EntityTypeBuilder<SurveyAnswerOption> builder)
     {
         builder.ToTable("survey_answer_options");
-
         builder.Property(x => x.AnswerId).HasColumnName("answer_id").HasColumnType("uuid");
         builder.Property(x => x.OptionId).HasColumnName("option_id").HasColumnType("uuid");
         builder.HasKey(x => new { x.AnswerId, x.OptionId });

@@ -4,7 +4,6 @@
     <UserSecretsId>bizconnect-community-event-local-development</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
     <PackageReference Include="Grpc.AspNetCore" Version="2.84.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.18" />
@@ -16,9 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\membership_context.proto" GrpcServices="Client" Link="Protos\membership_context.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\platform\v1\platform_capability.proto" GrpcServices="Client" Link="Protos\platform_capability.proto" />
   </ItemGroup>
 </Project>
 

@@ -1,16 +1,15 @@
 using MediatR;
-using BizConnect.CommunityEvent.Application.Content.Commands.CreateArticle;
-using BizConnect.CommunityEvent.Application.Content.Commands.UpdateArticle;
-using BizConnect.CommunityEvent.Application.Content.Commands.PublishArticle;
-using BizConnect.CommunityEvent.Application.Content.Commands.ArchiveArticle;
-using BizConnect.CommunityEvent.Application.Content.Queries.GetArticles;
-using BizConnect.CommunityEvent.Application.Content.Queries.GetArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.CreateArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.UpdateArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.PublishArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.ArchiveArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Queries.GetArticles;
+using BizConnect.CommunityEvent.Application.Features.Content.Queries.GetArticle;
 using BizConnect.CommunityEvent.Application.Common;
-using BizConnect.CommunityEvent.Application.Content;
+using BizConnect.CommunityEvent.Application.Features.Content;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.CommunityEvent.API.Controllers;
-
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/articles")]
 public sealed class ArticlesController(ISender sender) : ControllerBase
@@ -24,22 +23,13 @@ public sealed class ArticlesController(ISender sender) : ControllerBase
     }
 
     [HttpGet]
-    public Task<PageResult<ArticleSummary>> List(Guid tenantId, [FromQuery] ContentQuery query, CancellationToken ct) =>
-        sender.Send(new GetArticlesQuery(tenantId, query), ct);
-
+    public Task<PageResult<ArticleSummary>> List(Guid tenantId, [FromQuery] ContentQuery query, CancellationToken ct) => sender.Send(new GetArticlesQuery(tenantId, query), ct);
     [HttpGet("{articleId:guid}")]
-    public Task<ArticleResponse> Get(Guid tenantId, Guid articleId, CancellationToken ct) =>
-        sender.Send(new GetArticleQuery(tenantId, articleId), ct);
-
+    public Task<ArticleResponse> Get(Guid tenantId, Guid articleId, CancellationToken ct) => sender.Send(new GetArticleQuery(tenantId, articleId), ct);
     [HttpPut("{articleId:guid}")]
-    public Task<ArticleResponse> Update(Guid tenantId, Guid articleId, ArticleUpdateRequest request, CancellationToken ct) =>
-        sender.Send(new UpdateArticleCommand(tenantId, articleId, request), ct);
-
+    public Task<ArticleResponse> Update(Guid tenantId, Guid articleId, ArticleUpdateRequest request, CancellationToken ct) => sender.Send(new UpdateArticleCommand(tenantId, articleId, request), ct);
     [HttpPost("{articleId:guid}/publish")]
-    public Task<ArticleResponse> Publish(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) =>
-        sender.Send(new PublishArticleCommand(tenantId, articleId, request.Version), ct);
-
+    public Task<ArticleResponse> Publish(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new PublishArticleCommand(tenantId, articleId, request.Version), ct);
     [HttpPost("{articleId:guid}/archive")]
-    public Task<ArticleResponse> Archive(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) =>
-        sender.Send(new ArchiveArticleCommand(tenantId, articleId, request.Version), ct);
+    public Task<ArticleResponse> Archive(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new ArchiveArticleCommand(tenantId, articleId, request.Version), ct);
 }

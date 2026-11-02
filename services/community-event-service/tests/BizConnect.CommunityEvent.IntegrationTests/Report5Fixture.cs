@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using BizConnect.CommunityEvent.Infrastructure.Persistence;
 using BizConnect.Report5;
-namespace BizConnect.CommunityEvent.IntegrationTests;
 
+namespace BizConnect.CommunityEvent.IntegrationTests;
 public sealed class Report5Fixture : Report5Postgres<CommunityEventDbContext>
 {
     public override CommunityEventDbContext Open() => new(new DbContextOptionsBuilder<CommunityEventDbContext>().UseNpgsql(ConnectionString).Options);

@@ -1,20 +1,19 @@
 using MediatR;
-using BizConnect.CommunityEvent.Application.CheckIn.Commands.ManualCheckIn;
-using BizConnect.CommunityEvent.Application.CheckIn.Commands.SyncOfflineCheckIn;
-using BizConnect.CommunityEvent.Application.CheckIn.Commands.VenueCheckIn;
-using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetVenueCode;
-using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetMyAttendance;
-using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetEventAttendance;
-using BizConnect.CommunityEvent.Application.CheckIn.Queries.GetCheckInRegistrations;
-using BizConnect.CommunityEvent.Application.CheckIn;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.ManualCheckIn;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.SyncOfflineCheckIn;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.VenueCheckIn;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetVenueCode;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetMyAttendance;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetEventAttendance;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetCheckInRegistrations;
+using BizConnect.CommunityEvent.Application.Features.CheckIn;
 using BizConnect.CommunityEvent.Application.Common;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.CommunityEvent.API.Controllers;
-
 [ApiController]
 [Route("api/tenants/{tenantId:guid}/events/{eventId:guid}")]
-public sealed class CheckInController(ISender sender, BizConnect.CommunityEvent.API.Integration.CommunityParticipantNames names) : ControllerBase
+public sealed class CheckInController(ISender sender) : ControllerBase
 {
     /// <summary>Staff display: the rotating venue QR of the event (re-read every window).</summary>
     [HttpGet("check-in/venue-code")]
@@ -32,13 +31,8 @@ public sealed class CheckInController(ISender sender, BizConnect.CommunityEvent.
     [HttpGet("registrations/me/attendance")]
     public Task<AttendanceDto?> Mine(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetMyAttendanceQuery(tenantId, eventId), ct);
     [HttpGet("attendance/registrations")]
-    public async Task<PageResult<RegistrationCheckInDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20,
-        string? status = null, bool? checkedIn = null, Guid? accountId = null, Guid? companyId = null)
+    public async Task<PageResult<RegistrationCheckInDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null, bool? checkedIn = null, Guid? accountId = null, Guid? companyId = null)
     {
-        var result = await sender.Send(new GetCheckInRegistrationsQuery(tenantId, eventId, new(page, pageSize), status, checkedIn, accountId, companyId), ct);
-        var directory = await names.ReadAsync(tenantId, [], result.Items.Select(r => r.CompanyId).Distinct().ToArray(), ct);
-        return result with { Items = result.Items.Select(r => r with {
-            CompanyName = directory.FirstOrDefault(n => n.CompanyId == r.CompanyId)?.CompanyName,
-            AccountName = directory.FirstOrDefault(n => n.AccountId == r.AccountId)?.AccountName }).ToArray() };
+        return await sender.Send(new GetCheckInRegistrationsQuery(tenantId, eventId, new(page, pageSize), status, checkedIn, accountId, companyId), ct);
     }
 }

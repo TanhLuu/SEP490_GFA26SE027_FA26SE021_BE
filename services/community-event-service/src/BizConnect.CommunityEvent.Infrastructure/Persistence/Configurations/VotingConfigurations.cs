@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Configurations;
-
 internal static class VotingColumns
 {
-    public static void Map<T>(EntityTypeBuilder<T> builder, string table, string key) where T : class
+    public static void Map<T>(EntityTypeBuilder<T> builder, string table, string key)
+        where T : class
     {
         builder.ToTable(table);
         builder.HasKey(key);
@@ -16,19 +16,25 @@ internal static class VotingColumns
             var name = System.Text.RegularExpressions.Regex.Replace(property.Name, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
             var mapped = builder.Property(property.Name).HasColumnName(name);
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-            if (type == typeof(Guid)) mapped.HasColumnType("uuid");
-            if (type == typeof(DateTimeOffset)) mapped.HasColumnType("timestamp with time zone");
-            if (type == typeof(int)) mapped.HasColumnType("integer");
-            if (type == typeof(bool)) mapped.HasColumnType("boolean");
+            if (type == typeof(Guid))
+                mapped.HasColumnType("uuid");
+            if (type == typeof(DateTimeOffset))
+                mapped.HasColumnType("timestamp with time zone");
+            if (type == typeof(int))
+                mapped.HasColumnType("integer");
+            if (type == typeof(bool))
+                mapped.HasColumnType("boolean");
         }
     }
 }
+
 public sealed class VotingSessionConfiguration : IEntityTypeConfiguration<VotingSession>
 {
     public void Configure(EntityTypeBuilder<VotingSession> b)
     {
         VotingColumns.Map(b, "voting_sessions", nameof(VotingSession.VotingSessionId));
-        b.ToTable("voting_sessions", t => {
+        b.ToTable("voting_sessions", t =>
+        {
             t.HasCheckConstraint("ck_voting_description_length", "description IS NULL OR length(description) <= 10000");
         });
         b.Property(s => s.Title).HasMaxLength(250).IsRequired();
@@ -51,6 +57,7 @@ public sealed class VotingSessionConfiguration : IEntityTypeConfiguration<Voting
         });
     }
 }
+
 public sealed class VotingOptionConfiguration : IEntityTypeConfiguration<VotingOption>
 {
     public void Configure(EntityTypeBuilder<VotingOption> b)
@@ -59,6 +66,7 @@ public sealed class VotingOptionConfiguration : IEntityTypeConfiguration<VotingO
         b.Property(o => o.OptionText).HasMaxLength(500).IsRequired();
     }
 }
+
 public sealed class VoteEligibilityConfiguration : IEntityTypeConfiguration<VoteEligibility>
 {
     public void Configure(EntityTypeBuilder<VoteEligibility> b)
@@ -68,6 +76,7 @@ public sealed class VoteEligibilityConfiguration : IEntityTypeConfiguration<Vote
         b.HasIndex(e => new { e.VotingSessionId, e.MembershipId }).IsUnique().HasDatabaseName("ux_vote_eligibilities_session_membership");
     }
 }
+
 public sealed class VoteParticipationConfiguration : IEntityTypeConfiguration<VoteParticipation>
 {
     public void Configure(EntityTypeBuilder<VoteParticipation> b)
@@ -76,10 +85,10 @@ public sealed class VoteParticipationConfiguration : IEntityTypeConfiguration<Vo
         b.Property(p => p.HasVoted).HasDefaultValue(false);
         b.HasOne<VoteEligibility>().WithOne().HasForeignKey<VoteParticipation>(p => p.VoteEligibilityId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(p => p.VoteEligibilityId).IsUnique().HasDatabaseName("ux_vote_participations_eligibility");
-        b.ToTable("vote_participations", t => t.HasCheckConstraint("ck_vote_participation_state",
-            "(has_voted = false AND voted_at IS NULL) OR (has_voted = true AND voted_at IS NOT NULL)"));
+        b.ToTable("vote_participations", t => t.HasCheckConstraint("ck_vote_participation_state", "(has_voted = false AND voted_at IS NULL) OR (has_voted = true AND voted_at IS NOT NULL)"));
     }
 }
+
 public sealed class BallotConfiguration : IEntityTypeConfiguration<Ballot>
 {
     public void Configure(EntityTypeBuilder<Ballot> b)

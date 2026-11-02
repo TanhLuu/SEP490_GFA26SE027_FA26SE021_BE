@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Configurations;
-
 public sealed class ArticleMediaConfiguration : IEntityTypeConfiguration<ArticleMedia>
 {
     public void Configure(EntityTypeBuilder<ArticleMedia> builder)

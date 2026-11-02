@@ -1,0 +1,62 @@
+using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Globalization;
+using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.IntegrationEvents;
+using BizConnect.CommunityEvent.Application.Features.Events;
+using BizConnect.CommunityEvent.Application.Features.Content;
+using BizConnect.CommunityEvent.Application.Features.Surveys;
+using BizConnect.CommunityEvent.Application.Features.Voting;
+using BizConnect.CommunityEvent.Domain.Enums;
+using BizConnect.CommunityEvent.Domain.Events;
+using BizConnect.CommunityEvent.Domain.Integration;
+using MediatR;
+
+namespace BizConnect.CommunityEvent.Application.Features.Announcements;
+public interface IAnnouncementDeliveryStore
+{
+    Task<T> WithEventAnnouncementAsync<T>(DateTimeOffset now, int maxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    Task<T> WithArticleAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    Task<T> WithSurveyAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    Task<T> WithLifecycleNoticeAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    Task<T> WithFeeRequestAsync<T>(DateTimeOffset now, Guid? request, int maxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    Task<Event?> LockFeeEventAsync(Guid tenant, Guid id, CancellationToken ct);
+    Task<IReadOnlyList<PendingEventFee>> PendingFeesAsync(int batch, CancellationToken ct);
+    Task<Guid[]> VotingMembersAsync(Guid session, int offset, int take, CancellationToken ct);
+}
+
+public sealed record PendingEventFee(Guid TenantId, Guid EventId, Guid RegistrationId, Guid AccountId, Guid CompanyId, Guid? BillingInvoiceId, DateTimeOffset RegisteredAt);
+public interface IEventAnnouncementClient
+{
+    Task<IReadOnlyList<Guid>> MemberOwnersAsync(Guid tenant, CancellationToken ct);
+    Task NotifyAsync(Guid eventId, EventAnnouncements.PublishedFact fact, string title, string body, Guid[] recipients, CancellationToken ct);
+}
+
+public interface IArticleAnnouncementClient
+{
+    Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, Guid original, int page, CancellationToken ct);
+}
+
+public interface ISurveyAnnouncementClient
+{
+    Task NotifyAsync(Guid eventId, BizConnect.CommunityEvent.Domain.Surveys.Survey survey, Guid[] recipients, CancellationToken ct);
+}
+
+public interface ILifecycleNotificationClient
+{
+    Task NotifyAsync(Guid id, CommunityLifecycleNotice notice, Guid[] recipients, CancellationToken ct);
+}
+
+public sealed class AnnouncementDeliveryException(string code) : Exception(code)
+{
+    public string Code { get; } = code;
+}
+
+public sealed class NotificationBrokerUnavailableException() : Exception("NOTIFICATION_BROKER_UNAVAILABLE");
+public interface IAnnouncementObjectStore
+{
+    Task<BizConnect.CommunityEvent.Domain.Content.Article?> ArticleAsync(Guid tenant, Guid id, CancellationToken ct);
+    Task<BizConnect.CommunityEvent.Domain.Surveys.Survey?> SurveyAsync(Guid tenant, Guid id, CancellationToken ct);
+    Task<BizConnect.CommunityEvent.Domain.Voting.VotingSession?> VotingAsync(Guid tenant, Guid id, CancellationToken ct);
+}
