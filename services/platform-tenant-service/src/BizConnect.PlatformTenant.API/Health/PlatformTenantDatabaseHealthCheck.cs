@@ -1,13 +1,11 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace BizConnect.PlatformTenant.API.Health;
-
 public sealed class PlatformTenantDatabaseHealthCheck(IServiceScopeFactory scopeFactory) : IHealthCheck
 {
-    public async Task<HealthCheckResult> CheckHealthAsync(
-        HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -16,16 +14,11 @@ public sealed class PlatformTenantDatabaseHealthCheck(IServiceScopeFactory scope
             var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
             if (canConnect && (await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(dbContext.Database, cancellationToken)).Any())
                 return HealthCheckResult.Unhealthy("platform_tenant_db has unapplied migrations.");
-
-            return canConnect
-                ? HealthCheckResult.Healthy("platform_tenant_db is reachable.")
-                : HealthCheckResult.Unhealthy("platform_tenant_db is not reachable.");
+            return canConnect ? HealthCheckResult.Healthy("platform_tenant_db is reachable.") : HealthCheckResult.Unhealthy("platform_tenant_db is not reachable.");
         }
         catch (Exception exception)
         {
-            return HealthCheckResult.Unhealthy(
-                "platform_tenant_db health check failed.",
-                exception);
+            return HealthCheckResult.Unhealthy("platform_tenant_db health check failed.", exception);
         }
     }
 }

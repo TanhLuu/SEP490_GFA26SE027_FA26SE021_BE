@@ -3,13 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
-
 public sealed class TenantLandingSettingsConfiguration : IEntityTypeConfiguration<TenantLandingSettings>
 {
     public void Configure(EntityTypeBuilder<TenantLandingSettings> builder)
     {
-        builder.ToTable("tenant_landing_settings", table =>
-            table.HasCheckConstraint("ck_tenant_landing_settings_tagline", "tagline IS NULL OR char_length(tagline) <= 200"));
+        builder.ToTable("tenant_landing_settings", table => table.HasCheckConstraint("ck_tenant_landing_settings_tagline", "tagline IS NULL OR char_length(tagline) <= 200"));
         builder.HasKey(settings => settings.TenantId);
         builder.Property(settings => settings.TenantId).HasColumnName("tenant_id").ValueGeneratedNever();
         builder.Property(settings => settings.Tagline).HasColumnName("tagline").HasMaxLength(200);

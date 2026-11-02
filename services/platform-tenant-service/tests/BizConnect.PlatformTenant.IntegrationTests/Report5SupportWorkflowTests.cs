@@ -1,22 +1,20 @@
-using BizConnect.PlatformTenant.Application.Support;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.TenantSupportRequests;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Infrastructure.Persistence.Repositories;
+using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 using BizConnect.Storage;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests;
-
 public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
-    // These operations must never touch file storage. Unexpected access fails the test.
-    private sealed class UnusedStorage : IPrivateFileStorage
+    private static Task<SupportRequestResponse> ApplyAsync(BizConnect.PlatformTenant.Infrastructure.Persistence.PlatformTenantDbContext db, Guid id, Guid actor, string role, string action, SupportReplyInput input, DateTimeOffset now)
     {
-        public Task<StoredPrivateFile> PutAsync(string kind, Guid owner, Guid file, byte[] bytes, CancellationToken ct) => throw new InvalidOperationException("Unexpected file write");
-        public Task<byte[]> ReadAsync(string kind, Guid owner, string key, string checksum, int size, CancellationToken ct) => throw new InvalidOperationException("Unexpected file read");
-        public Task DeleteAsync(string kind, Guid owner, string key, CancellationToken ct) => throw new InvalidOperationException("Unexpected file delete");
+        var store = new SupportConversationStore(db);
+        return new BizConnect.PlatformTenant.Application.Features.TenantSupportRequests.Commands.ApplySupportAction.ApplySupportActionCommandHandler(store, store, store).Handle(new(null, id, actor, role, action, input, now), default);
     }
 
     [Fact(DisplayName = "IT-PLATFORM-004: Reply replay is durable; changed payload and stale version create no extra message or event")]
@@ -25,19 +23,23 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
         var now = DateTimeOffset.UtcNow;
         var actor = Guid.NewGuid();
         var request = SupportRequest.CreateForCompany(Guid.NewGuid(), actor, "Support", "Details", now);
-        await using (var db = fixture.Open()) { db.Add(request); await db.SaveChangesAsync(); }
+        await using (var db = fixture.Open())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+
         var input = new SupportReplyInput(Guid.NewGuid(), 0, "Please investigate");
         async Task Apply(SupportReplyInput value)
         {
             await using var db = fixture.Open();
-            await new SupportConversationRepository(db, new UnusedStorage()).ApplyAsync(null, request.SupportRequestId, actor, "BUSINESS", "REPLY", value, now, default);
+            await ApplyAsync(db, request.SupportRequestId, actor, "BUSINESS", "REPLY", value, now);
         }
 
         await Apply(input);
         await Apply(input); // Fresh connection, persisted replay rather than in-memory deduplication.
         await Assert.ThrowsAsync<ConflictException>(() => Apply(input with { Body = "Different content" }));
         await Assert.ThrowsAsync<ConflictException>(() => Apply(input with { ClientRequestId = Guid.NewGuid() }));
-
         await using var read = fixture.Open();
         Assert.Equal(1, await read.SupportMessages.CountAsync(x => x.SupportRequestId == request.SupportRequestId));
         Assert.Equal(1, await read.OutboxMessages.CountAsync(x => x.AggregateId == request.SupportRequestId));
@@ -49,7 +51,12 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
     {
         var now = DateTimeOffset.UtcNow;
         var request = SupportRequest.CreateForCompany(Guid.NewGuid(), Guid.NewGuid(), "Support", "Details", now);
-        await using (var db = fixture.Open()) { db.Add(request); await db.SaveChangesAsync(); }
+        await using (var db = fixture.Open())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+
         // Fault exists only in this fixture's generated database and only for this request.
         var suffix = Guid.NewGuid().ToString("N");
         var function = "r5_fail_" + suffix;
@@ -57,7 +64,7 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
         try
         {
             await using var db = fixture.Open();
-            await Assert.ThrowsAsync<DbUpdateException>(() => new SupportConversationRepository(db, new UnusedStorage()).ApplyAsync(null, request.SupportRequestId, Guid.NewGuid(), "SA", "REPLY", new(Guid.NewGuid(), 0, "Investigating"), now, default));
+            await Assert.ThrowsAsync<DbUpdateException>(() => ApplyAsync(db, request.SupportRequestId, Guid.NewGuid(), "SA", "REPLY", new(Guid.NewGuid(), 0, "Investigating"), now));
             await using var read = fixture.Open();
             var unchanged = await read.SupportRequests.SingleAsync(x => x.SupportRequestId == request.SupportRequestId);
             Assert.Equal(0, unchanged.Version);
@@ -65,7 +72,10 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
             Assert.False(await read.SupportMessages.AnyAsync(x => x.SupportRequestId == request.SupportRequestId));
             Assert.False(await read.OutboxMessages.AnyAsync(x => x.AggregateId == request.SupportRequestId));
         }
-        finally { await fixture.Execute($"DROP TRIGGER {function} ON outbox_messages; DROP FUNCTION {function}();"); }
+        finally
+        {
+            await fixture.Execute($"DROP TRIGGER {function} ON outbox_messages; DROP FUNCTION {function}();");
+        }
     }
 
     [Fact(DisplayName = "IT-PLATFORM-006: Resolved support rejects replies until requester reopens; history and events remain consistent")]
@@ -74,12 +84,18 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
         var now = DateTimeOffset.UtcNow;
         var actor = Guid.NewGuid();
         var request = SupportRequest.CreateForCompany(Guid.NewGuid(), actor, "Support", "Details", now);
-        await using (var db = fixture.Open()) { db.Add(request); await db.SaveChangesAsync(); }
+        await using (var db = fixture.Open())
+        {
+            db.Add(request);
+            await db.SaveChangesAsync();
+        }
+
         async Task Apply(string action, string role, long version)
         {
             await using var db = fixture.Open();
-            await new SupportConversationRepository(db, new UnusedStorage()).ApplyAsync(null, request.SupportRequestId, role == "BUSINESS" ? actor : request.SupportRequestId, role, action, new(Guid.NewGuid(), version, "Support update"), now, default);
+            await ApplyAsync(db, request.SupportRequestId, role == "BUSINESS" ? actor : request.SupportRequestId, role, action, new(Guid.NewGuid(), version, "Support update"), now);
         }
+
         await Apply("REPLY", "SA", 0);
         await Apply("RESOLVE", "SA", 1);
         await Assert.ThrowsAsync<ConflictException>(() => Apply("REPLY", "BUSINESS", 2));

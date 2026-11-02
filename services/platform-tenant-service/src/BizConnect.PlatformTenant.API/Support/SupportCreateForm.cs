@@ -1,19 +1,23 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using System.ComponentModel.DataAnnotations;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Support;
+using BizConnect.PlatformTenant.Application.Features.TenantSupportRequests;
 
 namespace BizConnect.PlatformTenant.API.Support;
-
 public sealed class SupportCreateForm
 {
-    [Required, StringLength(200)] public string Subject { get; set; } = "";
-    [Required, StringLength(8000)] public string Description { get; set; } = "";
+    [Required, StringLength(200)]
+    public string Subject { get; set; } = "";
+
+    [Required, StringLength(8000)]
+    public string Description { get; set; } = "";
     public Guid? RecipientTenantId { get; set; }
     public List<IFormFile> Files { get; set; } = [];
 
     public async Task<CreateSupportRequest> ToRequestAsync(CancellationToken ct)
     {
-        if (Files.Count > SupportFiles.MaxFiles) throw new ApplicationValidationException("Each request accepts at most 3 files.");
+        if (Files.Count > SupportFiles.MaxFiles)
+            throw new ApplicationValidationException("Each request accepts at most 3 files.");
         var files = new List<SupportAttachmentFile>();
         foreach (var file in Files)
         {
@@ -23,6 +27,10 @@ public sealed class SupportCreateForm
             await file.CopyToAsync(stream, ct);
             files.Add(SupportFiles.Normalize(new(file.FileName, file.ContentType, stream.ToArray())));
         }
-        return new(Subject, Description, RecipientTenantId) { Files = files };
+
+        return new(Subject, Description, RecipientTenantId)
+        {
+            Files = files
+        };
     }
 }

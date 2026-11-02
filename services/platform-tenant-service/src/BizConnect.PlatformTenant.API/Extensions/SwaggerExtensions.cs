@@ -1,7 +1,7 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using Microsoft.OpenApi.Models;
 
 namespace BizConnect.PlatformTenant.API.Extensions;
-
 public static class SwaggerExtensions
 {
     public static IServiceCollection AddPlatformTenantSwagger(this IServiceCollection services)
@@ -12,12 +12,7 @@ public static class SwaggerExtensions
             options.SupportNonNullableReferenceTypes();
             options.OperationFilter<ApiContractOperationFilter>();
             options.SchemaFilter<DtoNullabilitySchemaFilter>();
-            options.SwaggerDoc("v1", new OpenApiInfo
-            {
-                Title = "BizConnect Platform & Tenant API",
-                Version = "v1"
-            });
-
+            options.SwaggerDoc("v1", new OpenApiInfo { Title = "BizConnect Platform & Tenant API", Version = "v1" });
             var bearerScheme = new OpenApiSecurityScheme
             {
                 Name = "Authorization",
@@ -32,14 +27,9 @@ public static class SwaggerExtensions
                     Id = "Bearer"
                 }
             };
-
             options.AddSecurityDefinition("Bearer", bearerScheme);
-            options.AddSecurityRequirement(new OpenApiSecurityRequirement
-            {
-                [bearerScheme] = Array.Empty<string>()
-            });
+            options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearerScheme] = Array.Empty<string>() });
         });
-
         return services;
     }
 }

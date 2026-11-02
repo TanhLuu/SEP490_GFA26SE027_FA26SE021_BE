@@ -3,25 +3,20 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
-
 public sealed class AssociationVerificationConfiguration : IEntityTypeConfiguration<AssociationVerification>
 {
     /// <summary>At most one open legal dossier per association.</summary>
     public const string OpenIndex = "ux_association_verifications_open";
     private const string OpenFilter = "status IN ('DRAFT', 'SUBMITTED', 'NEED_MORE_INFO')";
-
     public void Configure(EntityTypeBuilder<AssociationVerification> b)
     {
         b.ToTable("association_verifications", t =>
         {
             t.HasCheckConstraint("ck_association_verification_kind", "kind IN ('INITIAL', 'REVERIFICATION')");
-            t.HasCheckConstraint("ck_association_verification_status",
-                "status IN ('DRAFT', 'SUBMITTED', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED', 'CANCELLED')");
+            t.HasCheckConstraint("ck_association_verification_status", "status IN ('DRAFT', 'SUBMITTED', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED', 'CANCELLED')");
             t.HasCheckConstraint("ck_association_verification_severity", "severity IS NULL OR severity IN ('NOTICE', 'SUSPEND')");
             // A reverification names what it asks for and when; an initial dossier never suspends anyone.
-            t.HasCheckConstraint("ck_association_verification_request",
-                "(kind = 'INITIAL' AND cardinality(requested_document_types) = 0 AND due_at IS NULL AND severity IS NULL AND NOT suspended_by_case) " +
-                "OR (kind = 'REVERIFICATION' AND cardinality(requested_document_types) BETWEEN 1 AND 10 AND due_at IS NOT NULL AND severity IS NOT NULL)");
+            t.HasCheckConstraint("ck_association_verification_request", "(kind = 'INITIAL' AND cardinality(requested_document_types) = 0 AND due_at IS NULL AND severity IS NULL AND NOT suspended_by_case) " + "OR (kind = 'REVERIFICATION' AND cardinality(requested_document_types) BETWEEN 1 AND 10 AND due_at IS NOT NULL AND severity IS NOT NULL)");
         });
         b.HasKey(x => x.VerificationId);
         b.Property(x => x.VerificationId).HasColumnName("verification_id").ValueGeneratedNever();
@@ -55,10 +50,8 @@ public sealed class AssociationVerificationDocumentConfiguration : IEntityTypeCo
     {
         b.ToTable("association_verification_documents", t =>
         {
-            t.HasCheckConstraint("ck_association_verification_document_file",
-                "size BETWEEN 12 AND 5242880 AND length(object_key) BETWEEN 1 AND 150 AND length(checksum_sha256) = 64 AND checksum_sha256 = lower(checksum_sha256)");
-            t.HasCheckConstraint("ck_association_verification_document_type",
-                "content_type IN ('application/pdf', 'image/png', 'image/jpeg') AND length(trim(document_type_code)) > 0 AND length(trim(document_type_name)) > 0");
+            t.HasCheckConstraint("ck_association_verification_document_file", "size BETWEEN 12 AND 5242880 AND length(object_key) BETWEEN 1 AND 150 AND length(checksum_sha256) = 64 AND checksum_sha256 = lower(checksum_sha256)");
+            t.HasCheckConstraint("ck_association_verification_document_type", "content_type IN ('application/pdf', 'image/png', 'image/jpeg') AND length(trim(document_type_code)) > 0 AND length(trim(document_type_name)) > 0");
         });
         b.HasKey(x => x.DocumentId);
         b.Property(x => x.DocumentId).HasColumnName("document_id").ValueGeneratedNever();
@@ -82,8 +75,7 @@ public sealed class AssociationVerificationHistoryConfiguration : IEntityTypeCon
 {
     public void Configure(EntityTypeBuilder<AssociationVerificationHistory> b)
     {
-        b.ToTable("association_verification_history", t => t.HasCheckConstraint("ck_association_verification_history_status",
-            "to_status IN ('DRAFT', 'SUBMITTED', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED', 'CANCELLED')"));
+        b.ToTable("association_verification_history", t => t.HasCheckConstraint("ck_association_verification_history_status", "to_status IN ('DRAFT', 'SUBMITTED', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED', 'CANCELLED')"));
         b.HasKey(x => x.HistoryId);
         b.Property(x => x.HistoryId).HasColumnName("history_id").ValueGeneratedNever();
         b.Property(x => x.VerificationId).HasColumnName("verification_id");

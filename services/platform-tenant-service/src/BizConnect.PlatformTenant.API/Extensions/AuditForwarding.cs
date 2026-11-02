@@ -1,8 +1,8 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
 
 namespace BizConnect.PlatformTenant.API.Extensions;
-
 public static class AuditForwarding
 {
     public static IServiceCollection AddAuditForwarding(this IServiceCollection services, IConfiguration configuration)
