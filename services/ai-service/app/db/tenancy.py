@@ -17,7 +17,7 @@ from uuid import UUID
 from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
-from app.services.errors import ErrorCode, ExecutionError
+from app.core.errors import ErrorCode, ExecutionError
 
 _scope: contextvars.ContextVar[UUID | None] = contextvars.ContextVar("ai_tenant_scope", default=None)
 _SCHEMA = re.compile(r"^t_[0-9a-f]{32}$")

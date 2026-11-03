@@ -6,7 +6,6 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
 namespace BizConnect.CompanyMembership.API.GrpcServices;
-
 [Authorize(AuthenticationSchemes = B2BLookupAuthentication.SchemeName)]
 public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : CompanyB2BDirectoryService.CompanyB2BDirectoryServiceBase
 {
@@ -22,27 +21,14 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
             SourceVersion = s.SourceVersion,
             UpdatedAt = s.UpdatedAt.ToString("O")
         };
-
         foreach (var ind in s.Industries)
         {
-            response.Industries.Add(new B2BIndustryItem
-            {
-                IndustryId = ind.IndustryId.ToString("D"),
-                IndustryName = ind.IndustryName
-            });
+            response.Industries.Add(new B2BIndustryItem { IndustryId = ind.IndustryId.ToString("D"), IndustryName = ind.IndustryName });
         }
 
         foreach (var mem in s.Memberships)
         {
-            response.Memberships.Add(new B2BMembershipItem
-            {
-                MembershipId = mem.MembershipId.ToString("D"),
-                TenantId = mem.TenantId.ToString("D"),
-                PackageId = mem.PackageId?.ToString("D") ?? "",
-                Status = mem.Status,
-                SourceVersion = mem.SourceVersion,
-                UpdatedAt = mem.UpdatedAt.ToString("O")
-            });
+            response.Memberships.Add(new B2BMembershipItem { MembershipId = mem.MembershipId.ToString("D"), TenantId = mem.TenantId.ToString("D"), PackageId = mem.PackageId?.ToString("D") ?? "", Status = mem.Status, SourceVersion = mem.SourceVersion, UpdatedAt = mem.UpdatedAt.ToString("O") });
         }
 
         return response;
@@ -63,13 +49,13 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
     {
         Guid? after = string.IsNullOrWhiteSpace(request.After) ? null : Guid.Parse(request.After);
         int size = request.HasSize ? request.Size : 100;
-
         var snapshots = await mediator.Send(new GetB2BCompanyPageQuery(after, size), context.CancellationToken);
         var response = new B2BCompanyPageResponse();
         foreach (var s in snapshots)
         {
             response.Snapshots.Add(MapSnapshot(s));
         }
+
         return response;
     }
 }

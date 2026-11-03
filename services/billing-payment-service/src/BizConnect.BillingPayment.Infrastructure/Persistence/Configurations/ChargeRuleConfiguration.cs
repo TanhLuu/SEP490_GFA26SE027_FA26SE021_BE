@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence.Configurations;
-
 public sealed class ChargeRuleConfiguration : IEntityTypeConfiguration<ChargeRule>
 {
     public void Configure(EntityTypeBuilder<ChargeRule> builder)
@@ -17,7 +16,8 @@ public sealed class ChargeRuleConfiguration : IEntityTypeConfiguration<ChargeRul
             table.HasCheckConstraint("CK_ChargeRule_effective_period", "\"effective_to\" IS NULL OR \"effective_to\" > \"effective_from\"");
         });
         builder.HasKey(entity => entity.ChargeRuleId);
-        builder.ToTable("ChargeRule", t => {
+        builder.ToTable("ChargeRule", t =>
+        {
             t.HasCheckConstraint("CK_ChargeRule_payable_amount", "amount BETWEEN 1000 AND 50000000 AND amount = round(amount,0)");
         });
         builder.Property(entity => entity.ChargeRuleId).HasColumnName("charge_rule_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();

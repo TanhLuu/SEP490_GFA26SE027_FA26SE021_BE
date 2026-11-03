@@ -1,10 +1,9 @@
-using BizConnect.BillingPayment.Application.Configuration;
-using BizConnect.BillingPayment.Application.Payments;
+using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.UnitTests;
-
 // Existing legacy-intent fixtures have no persisted merchant credential.
 public sealed class NoMerchantCredentials : IMerchantCredentialSource
 {

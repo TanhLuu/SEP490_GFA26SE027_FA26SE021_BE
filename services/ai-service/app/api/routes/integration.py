@@ -1,35 +1,13 @@
-from app.application.features.integration.commands import (
-    SyncAssociationProfileCommand,
-    SyncEntitlementCommand,
-    SyncCompanyMembershipCommand,
-    IngestContextCommand,
-    IngestFileCommand,
-    DeactivateContextCommand,
-    IngestCandidateCommand,
-    DeactivateCandidateCommand,
-    RecommendCommand,
-    ExplainCommand,
-    AnswerCommand,
-    CreateConversationCommand,
-    DeactivateConversationCommand,
-    AnalyzeCommand,
-)
-from app.application.features.integration.handlers import (
-    SyncAssociationProfileCommandHandler,
-    SyncEntitlementCommandHandler,
-    SyncCompanyMembershipCommandHandler,
-    IngestContextCommandHandler,
-    IngestFileCommandHandler,
-    DeactivateContextCommandHandler,
-    IngestCandidateCommandHandler,
-    DeactivateCandidateCommandHandler,
-    RecommendCommandHandler,
-    ExplainCommandHandler,
-    AnswerCommandHandler,
-    CreateConversationCommandHandler,
-    DeactivateConversationCommandHandler,
-    AnalyzeCommandHandler,
-)
+from app.features.knowledge.commands import SyncAssociationProfileCommand, IngestContextCommand, IngestFileCommand, DeactivateContextCommand
+from app.features.entitlement.commands import SyncEntitlementCommand, SyncCompanyMembershipCommand
+from app.features.matching.commands import IngestCandidateCommand, DeactivateCandidateCommand, RecommendCommand, ExplainCommand
+from app.features.assistant.commands import AnswerCommand, CreateConversationCommand, DeactivateConversationCommand
+from app.features.engagement.commands import AnalyzeCommand
+from app.features.knowledge.handlers import SyncAssociationProfileCommandHandler, IngestContextCommandHandler, IngestFileCommandHandler, DeactivateContextCommandHandler
+from app.features.entitlement.handlers import SyncEntitlementCommandHandler, SyncCompanyMembershipCommandHandler
+from app.features.matching.handlers import IngestCandidateCommandHandler, DeactivateCandidateCommandHandler, RecommendCommandHandler, ExplainCommandHandler
+from app.features.assistant.handlers import AnswerCommandHandler, CreateConversationCommandHandler, DeactivateConversationCommandHandler
+from app.features.engagement.handlers import AnalyzeCommandHandler
 import asyncio
 import json
 from typing import Annotated
@@ -41,18 +19,18 @@ from pydantic import ValidationError
 
 from app.api.dependencies.service_auth import BoundaryError, ServiceCall, require_service_call
 from app.prompts.registry import PROMPTS
-from app.schemas.advisory import AssistantRequest, EngagementRequest, ExplanationRequest
-from app.schemas.context import ContextIngestionRequest
-from app.schemas.integration import AssistantBody, CandidateBody, CandidateDeactivationBody, ContextDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody
-from app.schemas.matching import CandidateProjectionRequest, MatchRequest
+from app.features.advisory.schemas import AssistantRequest, EngagementRequest, ExplanationRequest
+from app.features.knowledge.schemas import ContextIngestionRequest
+from app.features.integration.schemas import AssistantBody, CandidateBody, CandidateDeactivationBody, ContextDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody
+from app.features.matching.schemas import CandidateProjectionRequest, MatchRequest
 from app.documents.upload import UPLOAD_OPENAPI
-from app.schemas.integration import ConversationBody, ConversationCreateBody
-from app.schemas.integration import ContextDocumentActivationBody, ContextDocumentPurgeBody
-from app.services.context_ingestion import ContextIngestionService
-from app.services.errors import ExecutionError
-from app.schemas.company_membership import CompanyMembershipSnapshot
-from app.schemas.entitlement import EntitlementSnapshot
-from app.schemas.association_knowledge import AssociationProfile
+from app.features.integration.schemas import ConversationBody, ConversationCreateBody
+from app.features.integration.schemas import ContextDocumentActivationBody, ContextDocumentPurgeBody
+from app.features.knowledge.service import ContextIngestionService
+from app.core.errors import ExecutionError
+from app.features.entitlement.company_membership_schemas import CompanyMembershipSnapshot
+from app.features.entitlement.schemas import EntitlementSnapshot
+from app.features.knowledge.association_knowledge_schemas import AssociationProfile
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
 router = APIRouter(prefix="/internal/ai", tags=["Internal / service-to-service"], dependencies=[Depends(require_service_call)])
@@ -254,6 +232,6 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
 async def assistant_limits(request: Request, call: Call):
     if call.subject != 'company-membership-service':
         raise BoundaryError('AI_AUTH_CALLER_FORBIDDEN', 403)
-    from app.services.usage_policy import effective_settings
+    from app.features.entitlement.usage_policy import effective_settings
     settings = await effective_settings(request.app.state.database, request.app.state.settings)
     return response(request, call, dict(max_question_chars=settings.assistant_max_input_chars))

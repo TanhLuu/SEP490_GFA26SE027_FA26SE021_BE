@@ -16,18 +16,18 @@ from app.api.dependencies.service_auth import BoundaryError
 from app.core.config import Settings
 from app.models import AiProvider
 from app.providers.openai_compatible import OpenAiCompatibleTransport
-from app.schemas.admin import ModelBody, ProviderBody
-from app.schemas.advisory import AssistantRequest
-from app.schemas.usage_policy import DEFAULT_USAGE_CONFIGURATION, UsageConfiguration, UsagePolicyChange
-from app.services.admin_configuration import AdminConfiguration, metadata
-from app.services.conversations import ConversationService, awaiting_reply
-from app.services.errors import ErrorCode, ExecutionError
-from app.services.grounded_assistant import GroundedAssistantService
-from app.services.model_selector import validate_base_url
-from app.services.output_validation import AssistantOutputValidator
-from app.services.provider_connection import ProviderConnectionTester
-from app.services.usage_meter import UsageMeter, month_window, require_analysis_capacity
-from app.services.usage_policy import UsagePolicyService, apply_configuration, configuration, validate_models
+from app.features.admin_configuration.schemas import ModelBody, ProviderBody
+from app.features.advisory.schemas import AssistantRequest
+from app.features.entitlement.usage_policy_schemas import DEFAULT_USAGE_CONFIGURATION, UsageConfiguration, UsagePolicyChange
+from app.features.admin_configuration.service import AdminConfiguration, metadata
+from app.features.assistant.conversations import ConversationService, awaiting_reply
+from app.core.errors import ErrorCode, ExecutionError
+from app.features.assistant.service import GroundedAssistantService
+from app.providers.model_selector import validate_base_url
+from app.features.execution.output_validation import AssistantOutputValidator
+from app.features.admin_configuration.provider_connection import ProviderConnectionTester
+from app.features.entitlement.usage_meter import UsageMeter, month_window, require_analysis_capacity
+from app.features.entitlement.usage_policy import UsagePolicyService, apply_configuration, configuration, validate_models
 from tests.report5 import unit_case
 
 NOW = datetime(2026, 10, 31, 3, 0, tzinfo=timezone.utc)
@@ -215,7 +215,7 @@ async def test_fn061_02_utcid05_kind_unsupported():
 @pytest.mark.asyncio
 async def test_fn061_02_utcid06_delete_referenced_model():
     session = FakeSession(provider_row(), SimpleNamespace(id=uuid4()), True)
-    with patch("app.services.admin_configuration.used_anywhere", AsyncMock(return_value=False)):
+    with patch("app.features.admin_configuration.service.used_anywhere", AsyncMock(return_value=False)):
         with pytest.raises(BoundaryError) as error:
             await AdminConfiguration(database(session), Settings()).delete_model("ollama", "qwen")
     assert error.value.code == "AI_ADMIN_PACKAGE_REFERENCE"
@@ -395,7 +395,7 @@ async def test_fn062_02_utcid07_statistics():
     model = uuid4()
     def row(requests, succeeded, failed):
         return dict(model_id=model, provider_code="ollama", model_code="qwen", display_name="Qwen", requests=requests, succeeded=succeeded, failed=failed)
-    with patch("app.services.usage_meter.across_associations", AsyncMock(return_value=[[row(3, 3, 0)], [row(2, 1, 1)]])):
+    with patch("app.features.entitlement.usage_meter.across_associations", AsyncMock(return_value=[[row(3, 3, 0)], [row(2, 1, 1)]])):
         stats = await UsageMeter(database()).statistics()
     assert [(m["requests"], m["succeeded"], m["failed"]) for m in stats["models"]] == [(5, 4, 1)]
 
@@ -445,7 +445,7 @@ async def test_fn063_01_utcid03_tool_without_conversation():
 async def test_fn063_01_utcid04_no_evidence():
     grounded = MagicMock()
     grounded.execute = AsyncMock(side_effect=ExecutionError(ErrorCode.CONTEXT_NOT_FOUND))
-    with patch("app.services.grounded_assistant.require_entitlement", AsyncMock()):
+    with patch("app.features.assistant.service.require_entitlement", AsyncMock()):
         result = await assistant(grounded=grounded)._answer(ask(no_evidence_message="Chưa có tài liệu về nội dung này."))
     assert (result.status, result.content, result.no_evidence) == ("SUCCEEDED", "Chưa có tài liệu về nội dung này.", True)
 
@@ -483,7 +483,7 @@ def test_fn063_01_utcid07_vietnamese_answer():
 @pytest.mark.asyncio
 async def test_fn063_02_utcid01_create():
     settings = Settings()
-    with patch("app.services.entitlement.require_entitlement", AsyncMock()):
+    with patch("app.features.entitlement.service.require_entitlement", AsyncMock()):
         result = await ConversationService(database(), settings).create(uuid4(), "company-membership-service", "account-123")
     assert result["is_active"] is True
     assert result["expires_at"] - result["created_at"] == timedelta(days=settings.conversation_default_ttl_days)
@@ -535,7 +535,7 @@ async def test_fn063_02_utcid05_inactive():
            ret="Not answered", exception="ExecutionError AI_CONVERSATION_EXPIRED")
 @pytest.mark.asyncio
 async def test_fn063_02_utcid06_expired_now():
-    with patch("app.services.conversations.utc_now", return_value=NOW):
+    with patch("app.features.assistant.conversations.utc_now", return_value=NOW):
         with pytest.raises(ExecutionError) as error:
             await ConversationService(database(), Settings()).owned(FakeSession(conversation(expires=NOW)), uuid4(), uuid4(), "s", "a")
     assert error.value.code == ErrorCode.CONVERSATION_EXPIRED

@@ -3,12 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
-
 public sealed class SupportMessageConfiguration : IEntityTypeConfiguration<SupportMessage>
 {
     public void Configure(EntityTypeBuilder<SupportMessage> b)
     {
-        b.ToTable("support_messages", t => {
+        b.ToTable("support_messages", t =>
+        {
             t.HasCheckConstraint("ck_support_message_role", "author_role IN ('AA','SA','BUSINESS','SYSTEM')");
             t.HasCheckConstraint("ck_support_message_body", "char_length(body) BETWEEN 1 AND 8000");
         });
@@ -23,10 +23,11 @@ public sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Suppo
         b.Property(x => x.ClientRequestId).HasColumnName("client_request_id");
         b.Property(x => x.InputHash).HasColumnName("input_hash").HasMaxLength(64);
         b.HasOne<SupportRequest>().WithMany().HasForeignKey(x => x.SupportRequestId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => new {x.SupportRequestId,x.CreatedAt,x.MessageId});
-        b.HasIndex(x => new {x.SupportRequestId,x.AuthorAccountId,x.ClientRequestId}).IsUnique().HasFilter("client_request_id IS NOT NULL");
+        b.HasIndex(x => new { x.SupportRequestId, x.CreatedAt, x.MessageId });
+        b.HasIndex(x => new { x.SupportRequestId, x.AuthorAccountId, x.ClientRequestId }).IsUnique().HasFilter("client_request_id IS NOT NULL");
     }
 }
+
 public sealed class SupportAttachmentConfiguration : IEntityTypeConfiguration<SupportAttachment>
 {
     public void Configure(EntityTypeBuilder<SupportAttachment> b)
@@ -45,6 +46,6 @@ public sealed class SupportAttachmentConfiguration : IEntityTypeConfiguration<Su
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
         b.HasOne<SupportRequest>().WithMany().HasForeignKey(x => x.SupportRequestId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<SupportMessage>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(x => new {x.SupportRequestId,x.UploadedByAccountId,x.MessageId});
+        b.HasIndex(x => new { x.SupportRequestId, x.UploadedByAccountId, x.MessageId });
     }
 }

@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
-
 public sealed class MembershipApplicationConfiguration : IEntityTypeConfiguration<MembershipApplication>
 {
     public void Configure(EntityTypeBuilder<MembershipApplication> builder)

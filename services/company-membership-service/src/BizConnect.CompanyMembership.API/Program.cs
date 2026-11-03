@@ -3,7 +3,6 @@ using BizConnect.Tenancy;
 using BizConnect.CompanyMembership.Application;
 using BizConnect.CompanyMembership.Infrastructure;
 using BizConnect.CompanyMembership.API.Security;
-using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Application.Features.AiContext.Commands.SyncAiContext;
 using MediatR;
 using System.Text.Json.Serialization;
@@ -15,7 +14,6 @@ builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "company-membership-service");
 // APIs accept document metadata, never binary uploads. Bound JSON intake before model binding.
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
-
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
@@ -31,33 +29,40 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<BusinessErrors>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IBusinessActor, BusinessActor>();
-builder.Services.AddScoped<BizConnect.CompanyMembership.API.Controllers.KnowledgeUploadBudget>();
-builder.Services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions, IamAuthentication>("IAM", _ => { });
+builder.Services.AddScoped<BizConnect.CompanyMembership.API.Filters.KnowledgeUploadBudget>();
+builder.Services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions, IamAuthentication>("IAM", _ =>
+{
+});
 builder.Services.AddAuthorization();
-builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AssistantAccountToolAuthentication>(AssistantAccountToolAuthentication.SchemeName, _ => { });
+builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AssistantAccountToolAuthentication>(AssistantAccountToolAuthentication.SchemeName, _ =>
+{
+});
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CompanyMembership.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication>(BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication.SchemeName, _ => { });
-
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication>(BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.SchemeName, _ => { });
-
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
-builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MembershipBenefitAuthentication>(MembershipBenefitAuthentication.SchemeName, _ => { });
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication>("BillingActivity", _ => { });
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication>(BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication.SchemeName, _ =>
+{
+});
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication>(BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.SchemeName, _ =>
+{
+});
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication>("InsightsRead", _ =>
+{
+});
+builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MembershipBenefitAuthentication>(MembershipBenefitAuthentication.SchemeName, _ =>
+{
+});
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication>("BillingActivity", _ =>
+{
+});
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
-
 builder.Services.AddPlatformStorageAuthentication("company-membership-service", "company.tenant-storage.manage");
 var app = builder.Build();
-
 if (args is ["personal-data", ..])
 {
     using var scope = app.Services.CreateScope();
-    Environment.ExitCode = await BizConnect.Protection.PersonalDataCommand.RunAsync(
-        scope.ServiceProvider.GetRequiredService<BizConnect.CompanyMembership.Infrastructure.Persistence.CompanyMembershipDbContext>(),
-        args[1..], Console.Out, CancellationToken.None);
+    Environment.ExitCode = await BizConnect.Protection.PersonalDataCommand.RunAsync(scope.ServiceProvider.GetRequiredService<BizConnect.CompanyMembership.Infrastructure.Persistence.CompanyMembershipDbContext>(), args[1..], Console.Out, CancellationToken.None);
     return;
 }
 
@@ -80,15 +85,23 @@ if (args.Contains("--sync-ai-context", StringComparer.Ordinal))
         var result = await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new SyncAiContextCommand(tenant, page, size, maxPages), CancellationToken.None);
         Console.WriteLine($"AI_SYNC_OK Sent={result.Sent} NextPage={result.NextPage?.ToString() ?? "DONE"}");
     }
-    catch (BusinessException e) { Console.Error.WriteLine(e.Code); Environment.ExitCode = 1; }
-    catch (Exception) { Console.Error.WriteLine("AI_SYNC_FAILED"); Environment.ExitCode = 1; }
+    catch (BusinessException e)
+    {
+        Console.Error.WriteLine(e.Code);
+        Environment.ExitCode = 1;
+    }
+    catch (Exception)
+    {
+        Console.Error.WriteLine("AI_SYNC_FAILED");
+        Environment.ExitCode = 1;
+    }
+
     await app.DisposeAsync();
     return;
 }
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -117,6 +130,6 @@ app.MapHealthChecks("/health", new() { Predicate = _ => false }).AllowAnonymous(
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.Run();
-
-public partial class Program { }
-
+public partial class Program
+{
+}

@@ -1,8 +1,9 @@
+using BizConnect.BillingPayment.Infrastructure.Persistence;
+using BizConnect.BillingPayment.Infrastructure.External;
 using BizConnect.BillingPayment.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence;
-
 public sealed class BillingPaymentDbContext(DbContextOptions<BillingPaymentDbContext> options) : DbContext(options)
 {
     public DbSet<ChargeRule> ChargeRules => Set<ChargeRule>();
@@ -32,8 +33,7 @@ public sealed class BillingPaymentDbContext(DbContextOptions<BillingPaymentDbCon
         foreach (var entry in ChangeTracker.Entries<Invoice>().Where(entry => entry.State == EntityState.Modified))
         {
             // Compare the original version in UPDATE; advance only in the persisted mutation.
-            entry.Property(invoice => invoice.Version).CurrentValue =
-                checked(entry.Property(invoice => invoice.Version).OriginalValue + 1);
+            entry.Property(invoice => invoice.Version).CurrentValue = checked(entry.Property(invoice => invoice.Version).OriginalValue + 1);
         }
     }
 

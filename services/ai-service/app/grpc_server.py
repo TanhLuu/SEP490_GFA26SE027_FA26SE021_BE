@@ -12,19 +12,13 @@ from app.core.config import Settings
 from app.db.session import Database
 from app.db.tenancy import tenant_scope
 from app.grpc_gen import ai_service_pb2, ai_service_pb2_grpc
-from app.application.features.integration.commands import (
-    SyncEntitlementCommand,
-    SyncCompanyMembershipCommand,
-)
-from app.application.features.integration.handlers import (
-    SyncEntitlementCommandHandler,
-    SyncCompanyMembershipCommandHandler,
-)
-from app.schemas.entitlement import EntitlementSnapshot
-from app.schemas.company_membership import CompanyMembershipSnapshot
+from app.features.entitlement.commands import SyncEntitlementCommand, SyncCompanyMembershipCommand
+from app.features.entitlement.handlers import SyncEntitlementCommandHandler, SyncCompanyMembershipCommandHandler
+from app.features.entitlement.schemas import EntitlementSnapshot
+from app.features.entitlement.company_membership_schemas import CompanyMembershipSnapshot
 
 from app.api.errors import domain_status
-from app.services.errors import ExecutionError
+from app.core.errors import ExecutionError
 
 logger = logging.getLogger(__name__)
 

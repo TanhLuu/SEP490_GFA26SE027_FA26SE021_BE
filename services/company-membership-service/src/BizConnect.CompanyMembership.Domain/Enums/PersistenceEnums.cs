@@ -1,3 +1,5 @@
+
+
 namespace BizConnect.CompanyMembership.Domain.Enums;
 
 // Closed values are stored as canonical strings and enforced by database CHECKs.

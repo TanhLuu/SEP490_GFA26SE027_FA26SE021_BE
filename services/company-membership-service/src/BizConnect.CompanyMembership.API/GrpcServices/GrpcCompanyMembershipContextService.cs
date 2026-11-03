@@ -1,12 +1,10 @@
 using BizConnect.Contracts.Company.V1;
 using BizConnect.CompanyMembership.API.Security;
-using BizConnect.CompanyMembership.Application.Features.Community.Queries;
 using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
 namespace BizConnect.CompanyMembership.API.GrpcServices;
-
 [Authorize(AuthenticationSchemes = CommunityLookupAuthentication.SchemeName)]
 public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : CompanyMembershipContextService.CompanyMembershipContextServiceBase
 {
@@ -18,13 +16,12 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
 
     public override async Task<MembershipContextResponse> GetMembershipContext(GetMembershipContextRequest request, ServerCallContext context)
     {
-        if (!Guid.TryParse(request.TenantId, out var tenantId) || !ValidateTenant(context, tenantId) ||
-            !Guid.TryParse(request.CompanyId, out var companyId) || companyId == Guid.Empty)
+        if (!Guid.TryParse(request.TenantId, out var tenantId) || !ValidateTenant(context, tenantId) || !Guid.TryParse(request.CompanyId, out var companyId) || companyId == Guid.Empty)
         {
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }
 
-        BizConnect.CompanyMembership.Application.Features.Community.Queries.MembershipContext result;
+        BizConnect.CompanyMembership.Application.Features.Community.MembershipContext result;
         using (BizConnect.Tenancy.TenantData.ForTenant(tenantId))
             result = await mediator.Send(new GetCommunityMembershipQuery(tenantId, companyId), context.CancellationToken);
         var response = new MembershipContextResponse
@@ -39,6 +36,7 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
         {
             response.MembershipPackageIds.Add(packageId.ToString("D"));
         }
+
         return response;
     }
 
@@ -49,11 +47,8 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }
 
-        var targets = request.Targets
-            .Select(t => new TypedTarget(t.Type, Guid.TryParse(t.Id, out var g) ? g : Guid.Empty))
-            .ToList();
-
-        BizConnect.CompanyMembership.Application.Features.Community.Queries.TargetValidationResult result;
+        var targets = request.Targets.Select(t => new TypedTarget(t.Type, Guid.TryParse(t.Id, out var g) ? g : Guid.Empty)).ToList();
+        BizConnect.CompanyMembership.Application.Features.Community.TargetValidationResult result;
         using (BizConnect.Tenancy.TenantData.ForTenant(tenantId))
             result = await mediator.Send(new ValidateCommunityTargetsQuery(tenantId, targets), context.CancellationToken);
         var response = new ValidateMembershipTargetsResponse
@@ -62,13 +57,9 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
         };
         foreach (var item in result.Targets)
         {
-            response.Targets.Add(new TargetValidationItem
-            {
-                Type = item.Type,
-                Id = item.Id.ToString("D"),
-                IsValid = item.IsValid
-            });
+            response.Targets.Add(new TargetValidationItem { Type = item.Type, Id = item.Id.ToString("D"), IsValid = item.IsValid });
         }
+
         return response;
     }
 
@@ -80,10 +71,9 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
         }
 
         var input = new EligibilityInput();
-        BizConnect.CompanyMembership.Application.Features.Community.Queries.EligibilityResult result;
+        BizConnect.CompanyMembership.Application.Features.Community.EligibilityResult result;
         using (BizConnect.Tenancy.TenantData.ForTenant(tenantId))
             result = await mediator.Send(new GetCommunityEligibilityQuery(tenantId, input), context.CancellationToken);
-
         var response = new VotingEligibilityResponse
         {
             TenantId = result.TenantId.ToString("D"),
@@ -93,6 +83,7 @@ public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : Co
         {
             response.MembershipIds.Add(id.ToString("D"));
         }
+
         return response;
     }
 }

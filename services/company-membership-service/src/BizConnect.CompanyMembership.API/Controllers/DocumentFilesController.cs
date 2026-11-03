@@ -3,13 +3,20 @@ using BizConnect.CompanyMembership.Application.Features.Documents;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class DocumentUploadForm
 {
-    [Required, Range(0, long.MaxValue)] public long? Version { get; init; }
-    [Required, StringLength(80)] public string DocumentType { get; init; } = "";
-    [Required] public IFormFile File { get; init; } = null!;
+    [Required, Range(0, long.MaxValue)]
+    public long? Version { get; init; }
+
+    [Required, StringLength(80)]
+    public string DocumentType { get; init; } = "";
+
+    [Required]
+    public IFormFile File { get; init; } = null!;
 }
+
 [ApiController, Authorize, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DocumentFilesController(IMediator mediator) : ControllerBase
 {
@@ -18,42 +25,44 @@ public sealed class DocumentFilesController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> RegistrationUpload(Guid id, [FromForm] DocumentUploadForm form, CancellationToken ct)
     {
         using var content = form.File.OpenReadStream();
-        return StatusCode(201, await mediator.Send(new UploadRegistrationDocument(id, form.Version, form.DocumentType, form.File.FileName, form.File.ContentType, content), ct));
+        return StatusCode(201, await mediator.Send(new UploadRegistrationDocumentCommand(id, form.Version, form.DocumentType, form.File.FileName, form.File.ContentType, content), ct));
     }
+
     [HttpDelete("api/business-registrations/{id:guid}/documents/{documentId:guid}")]
-    public async Task<IActionResult> RegistrationDelete(Guid id, Guid documentId, [FromBody] Application.Business.VersionCommand input, CancellationToken ct)
+    public async Task<IActionResult> RegistrationDelete(Guid id, Guid documentId, [FromBody] BizConnect.CompanyMembership.Application.Common.VersionCommand input, CancellationToken ct)
     {
-        await mediator.Send(new DeleteRegistrationDocument(id, documentId, input), ct);
+        await mediator.Send(new DeleteRegistrationDocumentCommand(id, documentId, input), ct);
         return NoContent();
     }
+
     [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/download")]
-    public async Task<IActionResult> RegistrationDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadRegistrationDocument(id, documentId, false), ct));
+    public async Task<IActionResult> RegistrationDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadRegistrationDocumentQuery(id, documentId, false), ct));
     [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
-    public async Task<IActionResult> RegistrationView(Guid id, Guid documentId, CancellationToken ct) =>
-        Preview(await mediator.Send(new DownloadRegistrationDocument(id, documentId, false), ct));
+    public async Task<IActionResult> RegistrationView(Guid id, Guid documentId, CancellationToken ct) => Preview(await mediator.Send(new DownloadRegistrationDocumentQuery(id, documentId, false), ct));
     [HttpGet("api/admin/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
-    public async Task<IActionResult> RegistrationAdminView(Guid id, Guid documentId, CancellationToken ct) =>
-        Preview(await mediator.Send(new DownloadRegistrationDocument(id, documentId, true), ct));
-    private FileContentResult Preview(Application.Business.DocumentDownload file)
+    public async Task<IActionResult> RegistrationAdminView(Guid id, Guid documentId, CancellationToken ct) => Preview(await mediator.Send(new DownloadRegistrationDocumentQuery(id, documentId, true), ct));
+    private FileContentResult Preview(BizConnect.CompanyMembership.Application.Features.Documents.DocumentDownload file)
     {
-        Application.Business.Rules.Require(file.ContentType is "application/pdf" or "image/png" or "image/jpeg" or "image/webp", 415, "DOCUMENT_PREVIEW_UNSUPPORTED");
+        BizConnect.CompanyMembership.Application.Common.Rules.Require(file.ContentType is "application/pdf" or "image/png" or "image/jpeg" or "image/webp", 415, "DOCUMENT_PREVIEW_UNSUPPORTED");
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         Response.Headers["Content-Disposition"] = "inline";
         Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
         return File(file.Bytes, file.ContentType);
     }
+
     [HttpGet("api/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/download")]
-    public async Task<IActionResult> ApprovedBusinessOwnerDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadApprovedBusinessDocument(id, documentId, null), ct));
+    public async Task<IActionResult> ApprovedBusinessOwnerDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadApprovedBusinessDocumentQuery(id, documentId, null), ct));
     [HttpGet("api/association/tenants/{tenantId:guid}/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/view")]
     public async Task<IActionResult> ApprovedBusinessReviewView(Guid tenantId, Guid id, Guid documentId, CancellationToken ct)
     {
-        var file = await mediator.Send(new DownloadApprovedBusinessDocument(id, documentId, tenantId), ct);
+        var file = await mediator.Send(new DownloadApprovedBusinessDocumentQuery(id, documentId, tenantId), ct);
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         Response.Headers["Content-Disposition"] = "inline";
         Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
         return File(file.Bytes, file.ContentType);
     }
-    private FileContentResult Download(Application.Business.DocumentDownload file)
+
+    private FileContentResult Download(BizConnect.CompanyMembership.Application.Features.Documents.DocumentDownload file)
     {
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";

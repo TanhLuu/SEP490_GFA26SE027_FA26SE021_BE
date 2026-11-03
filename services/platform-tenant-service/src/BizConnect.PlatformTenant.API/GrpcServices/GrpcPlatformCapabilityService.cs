@@ -1,3 +1,4 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using BizConnect.Contracts.Platform.V1;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.B2B;
@@ -7,7 +8,6 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
 namespace BizConnect.PlatformTenant.API.GrpcServices;
-
 [Authorize]
 public sealed class GrpcPlatformCapabilityService(IMediator mediator) : PlatformCapabilityService.PlatformCapabilityServiceBase
 {
@@ -15,8 +15,7 @@ public sealed class GrpcPlatformCapabilityService(IMediator mediator) : Platform
     public override async Task<CapabilityResponse> GetVotingCapability(GetCapabilityRequest request, ServerCallContext context)
     {
         var user = context.GetHttpContext().User;
-        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty ||
-            user.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
+        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty || user.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
         {
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }
@@ -35,8 +34,7 @@ public sealed class GrpcPlatformCapabilityService(IMediator mediator) : Platform
     public override async Task<CapabilityResponse> GetMemberReferralCapability(GetCapabilityRequest request, ServerCallContext context)
     {
         var user = context.GetHttpContext().User;
-        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty ||
-            user.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
+        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty || user.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
         {
             throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
         }

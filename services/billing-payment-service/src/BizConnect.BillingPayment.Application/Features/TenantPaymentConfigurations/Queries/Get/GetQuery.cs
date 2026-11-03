@@ -1,8 +1,5 @@
+using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
 using BizConnect.BillingPayment.Application.Abstractions.Messaging;
-using BizConnect.BillingPayment.Application.Configuration;
 
 namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Queries.Get;
-
-public sealed record GetQuery(
-    Guid TenantId,
-    Guid Id) : IQuery<TenantConfigurationView>;
+public sealed record GetQuery(Guid TenantId, Guid Id) : IQuery<TenantConfigurationView>;

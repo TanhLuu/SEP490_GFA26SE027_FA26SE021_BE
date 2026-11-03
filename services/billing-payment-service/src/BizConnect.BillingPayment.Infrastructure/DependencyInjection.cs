@@ -1,86 +1,110 @@
+using BizConnect.BillingPayment.Infrastructure.Persistence;
+using BizConnect.BillingPayment.Infrastructure.External;
+using BizConnect.BillingPayment.Infrastructure.Messaging;
+using BizConnect.BillingPayment.Infrastructure.Persistence.Stores;
+using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.IntegrationEvents;
+using BizConnect.BillingPayment.Application.Features.Insights;
+using BizConnect.BillingPayment.Application.Features.AssociationBillingOverview;
+using BizConnect.BillingPayment.Application.Features.AssociationRevenue;
+using BizConnect.BillingPayment.Application.Features.PaymentAdministration;
+using BizConnect.BillingPayment.Application.Features.FinanceWorkspace;
+using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
+using BizConnect.BillingPayment.Application.Features.Invoices;
+using BizConnect.BillingPayment.Application.Features.FinancialLifecycle;
+using BizConnect.BillingPayment.Application.Features.PaymentChannels;
+using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
+using BizConnect.BillingPayment.Application.Features.ChargeRules;
+using BizConnect.BillingPayment.Application.Common;
 using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
-using BizConnect.BillingPayment.Application.Configuration;
-using BizConnect.BillingPayment.Application.Invoices;
-using BizConnect.BillingPayment.Infrastructure.Invoices;
-using BizConnect.BillingPayment.Infrastructure.Configuration;
-using BizConnect.BillingPayment.Infrastructure.Identity;
-using BizConnect.BillingPayment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BizConnect.BillingPayment.Infrastructure;
-
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services,IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Receipts.IAutomaticReceiptStore, Persistence.Stores.AutomaticReceiptStore>();
+        services.AddScoped<BillingActor>();
+        services.AddScoped<IBillingActor>(p => p.GetRequiredService<BillingActor>());
+        services.AddScoped<BillingServiceActor>();
+        services.AddScoped<IBillingServiceActor>(p => p.GetRequiredService<BillingServiceActor>());
         services.AddIntegrationRetention<BillingPaymentDbContext>(configuration);
-        var connectionString=configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
+        var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddTenantSession();
         services.AddDbContext<BillingPaymentDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
-        services.AddScoped<IBillingConfigurationStore,BillingConfigurationStore>();
-        services.AddScoped<IPaymentChannelAdministrationStore,PaymentChannelAdministrationStore>();
-        services.AddScoped<IMerchantStore,MerchantStore>();
-        services.AddSingleton<IMerchantCipher,Payments.MerchantCipher>();
-        services.AddScoped<IMerchantCredentialSource,Payments.MerchantCredentialSource>();
-        services.AddScoped<IMerchantReadiness,Payments.MerchantReadiness>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.ChargeRules.IChargeRuleStore, BillingConfigurationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.ITenantPaymentConfigurationStore, BillingConfigurationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.PaymentChannels.IReceivingChannelStore, BillingConfigurationStore>();
+        services.AddScoped<IPaymentChannelAdministrationStore, PaymentChannelAdministrationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.MerchantConfiguration.IMerchantStore, MerchantStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.MerchantConfiguration.IMerchantReceivingStore, MerchantStore>();
+        services.AddSingleton<IMerchantCipher, BizConnect.BillingPayment.Infrastructure.External.MerchantCipher>();
+        services.AddScoped<IMerchantCredentialSource, BizConnect.BillingPayment.Infrastructure.External.MerchantCredentialSource>();
+        services.AddScoped<IMerchantReadiness, BizConnect.BillingPayment.Infrastructure.External.MerchantReadiness>();
         // PayOS waits for its test delivery to the webhook before answering confirm-webhook.
-        services.AddHttpClient<IWebhookRegistrar,Payments.PayOsWebhookRegistrar>(client =>
-        { client.Timeout = TimeSpan.FromSeconds(30); client.MaxResponseContentBufferSize = 65536; })
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RedactLoggedHeaders(["x-api-key", "x-client-id"]);
-        services.AddScoped<IInvoiceStore,InvoiceStore>();
-        services.AddScoped<IAssociationRevenueStore,AssociationRevenueStore>();
-        services.AddScoped<IAssociationBillingOverviewStore,AssociationBillingOverviewStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IPaymentAdministrationStore,PaymentAdministrationStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IFinanceWorkspaceStore,BizConnect.BillingPayment.Infrastructure.Finance.FinanceWorkspaceStore>();
-        services.AddSingleton<IBillingServiceIdentityVerifier,JwtBillingServiceIdentityVerifier>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentStore,BizConnect.BillingPayment.Infrastructure.Payments.PaymentStore>();
+        services.AddHttpClient<IWebhookRegistrar, BizConnect.BillingPayment.Infrastructure.External.PayOsWebhookRegistrar>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.MaxResponseContentBufferSize = 65536;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["x-api-key", "x-client-id"]);
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Invoices.IInvoiceStore, InvoiceStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Invoices.IInvoiceSourceStore, InvoiceStore>();
+        services.AddScoped<IAssociationRevenueStore, AssociationRevenueStore>();
+        services.AddScoped<IAssociationBillingOverviewStore, AssociationBillingOverviewStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.PaymentAdministration.IPaymentAdministrationStore, PaymentAdministrationStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.FinanceWorkspace.IFinanceWorkspaceStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.FinanceWorkspaceStore>();
+        services.AddSingleton<IBillingServiceIdentityVerifier, JwtBillingServiceIdentityVerifier>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentConfigurationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSettlementStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IEventFeeCancellationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         // SA selects the active channel; `Payments:Provider` is the compatibility fallback.
-        services.AddSingleton<BizConnect.BillingPayment.Application.Payments.IPaymentProviderSelection,BizConnect.BillingPayment.Infrastructure.Payments.ConfiguredPaymentProviderSelection>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPayOsRuntime,BizConnect.BillingPayment.Infrastructure.Payments.PayOsRuntime>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPayOsSecretResolver,BizConnect.BillingPayment.Infrastructure.Payments.ConfigurationPayOsSecretResolver>();
-        services.AddHttpClient<BizConnect.BillingPayment.Application.Payments.IPayOsClient,BizConnect.BillingPayment.Infrastructure.Payments.PayOsClient>(client =>
-        { client.Timeout = TimeSpan.FromSeconds(30); client.MaxResponseContentBufferSize = 65536; })
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RedactLoggedHeaders(["x-api-key"]);
-        services.AddHttpClient<BizConnect.BillingPayment.Application.Payments.IPaymentActivityGuard, Payments.PaymentActivityClient>(client =>
-        { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
-            .RemoveAllLoggers();
-        services.AddHttpClient<BizConnect.BillingPayment.Application.Payments.ITenantActivityGuard, Payments.PaymentActivityClient>(client =>
-        { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
-            .RemoveAllLoggers();
+        services.AddSingleton<BizConnect.BillingPayment.Application.Features.Payments.IPaymentProviderSelection, BizConnect.BillingPayment.Infrastructure.External.ConfiguredPaymentProviderSelection>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsRuntime, BizConnect.BillingPayment.Infrastructure.External.PayOsRuntime>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsSecretResolver, BizConnect.BillingPayment.Infrastructure.External.ConfigurationPayOsSecretResolver>();
+        services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Payments.IPayOsClient, BizConnect.BillingPayment.Infrastructure.External.PayOsClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.MaxResponseContentBufferSize = 65536;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["x-api-key"]);
+        services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Payments.IPaymentActivityGuard, BizConnect.BillingPayment.Infrastructure.External.PaymentActivityClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 16384;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Payments.ITenantActivityGuard, BizConnect.BillingPayment.Infrastructure.External.PaymentActivityClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 16384;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpContextAccessor();
         services.AddHttpClient<IBillingIdentityVerifier, IamBillingIdentityVerifier>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(5);
             client.MaxResponseContentBufferSize = 262144;
-        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-          .RedactLoggedHeaders(["Authorization"]);
-        services.AddScoped<BizConnect.BillingPayment.Application.Finance.IFinancialStore,BizConnect.BillingPayment.Infrastructure.Finance.FinancialStore>();
-        services.AddSingleton(Delivery.RabbitMqOptions.Read(configuration));
-        services.AddSingleton<Delivery.RabbitMqConnection>();
-        services.AddSingleton<BizConnect.BillingPayment.Application.Delivery.IEventTransport, Delivery.RabbitMqEventTransport>();
-        services.AddSingleton<Delivery.RabbitMqInboxAdapter>();
-        services.AddHostedService<Delivery.RabbitMqInboxWorker>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Payments.IPaymentSynchronizationQueue, Payments.PaymentSynchronizationQueue>();
-        services.AddHostedService<Payments.PaymentSynchronizationWorker>();
-        services.AddHostedService<Finance.AutomaticReceiptWorker>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IOutboxStore, Delivery.OutboxStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Delivery.OutboxPublisher>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Delivery.IInboxProcessor, Delivery.InboxProcessor>();
-        services.AddHealthChecks().AddCheck<Delivery.DeliveryReadiness>("billing-readiness", tags: new[] { "readiness" });
-        services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(provider => new Delivery.BillingDeliveryWorker(
-                provider.GetRequiredService<IServiceScopeFactory>(), configuration, provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Delivery.BillingDeliveryWorker>>()));
-        services.AddScoped<BizConnect.BillingPayment.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Insights.IEngagementPaymentReader,Persistence.EngagementPaymentReader>();
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.FinancialLifecycle.IFinancialStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.FinancialStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.FinancialLifecycle.IFinancialHistoryStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.FinancialStore>();
+        services.AddSingleton(Messaging.RabbitMqOptions.Read(configuration));
+        services.AddSingleton<Messaging.RabbitMqConnection>();
+        services.AddSingleton<BizConnect.BillingPayment.Application.IntegrationEvents.IEventTransport, Messaging.RabbitMqEventTransport>();
+        services.AddSingleton<Messaging.RabbitMqInboxAdapter>();
+        services.AddHostedService<Messaging.RabbitMqInboxWorker>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSynchronizationQueue, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentSynchronizationStore>();
+        services.AddHostedService<BizConnect.BillingPayment.Infrastructure.Messaging.PaymentSynchronizationWorker>();
+        services.AddHostedService<BizConnect.BillingPayment.Infrastructure.Messaging.AutomaticReceiptWorker>();
+        services.AddScoped<BizConnect.BillingPayment.Application.IntegrationEvents.IOutboxStore, Messaging.OutboxStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.IntegrationEvents.IInboxProcessor, Messaging.InboxProcessor>();
+        services.AddHealthChecks().AddCheck<Messaging.DeliveryReadiness>("billing-readiness", tags: new[] { "readiness" });
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(provider => new Messaging.BillingDeliveryWorker(provider.GetRequiredService<IServiceScopeFactory>(), configuration, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Messaging.BillingDeliveryWorker>>()));
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Insights.IInsightsStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.InsightsStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Insights.IEngagementPaymentStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.EngagementPaymentStore>();
         return services;
     }
 }

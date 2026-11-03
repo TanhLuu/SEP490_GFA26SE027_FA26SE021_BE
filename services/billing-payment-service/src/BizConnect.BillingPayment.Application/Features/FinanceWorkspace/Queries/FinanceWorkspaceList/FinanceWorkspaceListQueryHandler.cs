@@ -1,0 +1,38 @@
+using BizConnect.BillingPayment.Application.Features.FinanceWorkspace;
+using BizConnect.BillingPayment.Application.Common;
+using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Domain.Enums;
+using MediatR;
+using static BizConnect.BillingPayment.Application.Features.FinanceWorkspace.FinanceWorkspaceRules;
+
+namespace BizConnect.BillingPayment.Application.Features.FinanceWorkspace.Queries.FinanceWorkspaceList;
+public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinanceWorkspaceStore store) : IRequestHandler<FinanceWorkspaceListQuery, FinanceInvoicePage>
+{
+    public Task<FinanceInvoicePage> Handle(FinanceWorkspaceListQuery command, CancellationToken ct)
+    {
+        var query = command.query;
+        Authorize();
+        Page(query.Page, query.PageSize);
+        Page(query.UnlinkedPage, query.PageSize);
+        BillingActor.Require(query.TenantId != Guid.Empty && (query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.DateField is "CREATED" or "PAID", 400, "INVALID_FINANCE_FILTER");
+        var search = query.Search?.Trim();
+        BillingActor.Require(search is null || search.Length <= 100 && !search.Any(char.IsControl), 400, "INVALID_FINANCE_FILTER");
+        BillingActor.Require(query.FromDate.HasValue == query.ToDate.HasValue, 400, "INVALID_FINANCE_PERIOD");
+        DateTimeOffset? from = null, to = null;
+        if (query.FromDate is { } start && query.ToDate is { } end)
+        {
+            BillingActor.Require(start > DateOnly.MinValue && start <= end && end.DayNumber - start.DayNumber < 366 && end < DateOnly.MaxValue, 400, "INVALID_FINANCE_PERIOD");
+            from = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
+            to = new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
+        }
+
+        return store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage), FinanceWorkspaceRules.Projection, ct);
+    }
+
+    private void Authorize()
+    {
+        var identity = actor.Identity;
+        BillingActor.Require(identity is not null, 401, "UNAUTHENTICATED");
+        BillingActor.Require(identity is { RoleKind: "SYSTEM", RoleCode: "SUPER_ADMIN", ScopeType: "PLATFORM" }, 403, "PLATFORM_FINANCE_FORBIDDEN");
+    }
+}

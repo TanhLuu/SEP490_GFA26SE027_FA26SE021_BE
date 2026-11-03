@@ -1,70 +1,157 @@
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling;
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 using System.Text.Json;
-using BizConnect.CompanyMembership.Application.Business;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
-using BizConnect.CompanyMembership.Infrastructure.Business;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests;
-
 public sealed class Report5BillingConsumerTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
     private sealed class Billing(BillingInvoiceReference current) : IBillingMembershipFeeClient
     {
         public Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 input, CancellationToken ct) => throw new InvalidOperationException("Consumer must not create an invoice");
         public Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenant, Guid source, CancellationToken ct)
-        { Assert.Equal(current.TenantId, tenant); Assert.Equal(current.SourceId, source); return Task.FromResult<BillingInvoiceReference?>(current); }
+        {
+            Assert.Equal(current.TenantId, tenant);
+            Assert.Equal(current.SourceId, source);
+            return Task.FromResult<BillingInvoiceReference?>(current);
+        }
     }
+
     private sealed record Purchase(Membership Member, MembershipPackageSubscription Term, BillingInvoiceReference Invoice);
     private async Task<Purchase> Seed()
     {
-        var now = DateTimeOffset.UtcNow.AddMinutes(-2); var tenant = Guid.NewGuid();
-        var company = new Company { CompanyId = Guid.NewGuid(), TaxId = Random.Shared.NextInt64(1000000000, 9999999999).ToString(), LegalName = "Integration company", DisplayName = "Integration company", Status = CompanyStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var package = new MembershipPackage { PackageId = Guid.NewGuid(), TenantId = tenant, Code = "R5-" + Guid.NewGuid().ToString("N"), Name = "Integration package", Status = ActiveStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
-        var version = new MembershipPackageVersion { PackageVersionId = Guid.NewGuid(), PackageId = package.PackageId, Version = 1, Name = package.Name, Price = 10000, BillingCycle = "MONTHLY", CreatedAt = now };
-        var member = new Membership { MembershipId = Guid.NewGuid(), TenantId = tenant, CompanyId = company.CompanyId, PackageId = package.PackageId, SourceType = MembershipSourceType.APPLICATION, SourceId = Guid.NewGuid(), Status = MembershipStatus.PENDING_FEE, CreatedAt = now, UpdatedAt = now };
+        var now = DateTimeOffset.UtcNow.AddMinutes(-2);
+        var tenant = Guid.NewGuid();
+        var company = new Company
+        {
+            CompanyId = Guid.NewGuid(),
+            TaxId = Random.Shared.NextInt64(1000000000, 9999999999).ToString(),
+            LegalName = "Integration company",
+            DisplayName = "Integration company",
+            Status = CompanyStatus.ACTIVE,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var package = new MembershipPackage
+        {
+            PackageId = Guid.NewGuid(),
+            TenantId = tenant,
+            Code = "R5-" + Guid.NewGuid().ToString("N"),
+            Name = "Integration package",
+            Status = ActiveStatus.ACTIVE,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var version = new MembershipPackageVersion
+        {
+            PackageVersionId = Guid.NewGuid(),
+            PackageId = package.PackageId,
+            Version = 1,
+            Name = package.Name,
+            Price = 10000,
+            BillingCycle = "MONTHLY",
+            CreatedAt = now
+        };
+        var member = new Membership
+        {
+            MembershipId = Guid.NewGuid(),
+            TenantId = tenant,
+            CompanyId = company.CompanyId,
+            PackageId = package.PackageId,
+            SourceType = MembershipSourceType.APPLICATION,
+            SourceId = Guid.NewGuid(),
+            Status = MembershipStatus.PENDING_FEE,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
         var invoiceId = Guid.NewGuid();
-        var term = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = member.MembershipId, PackageVersionId = version.PackageVersionId, ClientRequestId = Guid.NewGuid(), BillingInvoiceId = invoiceId, DueAt = now.AddDays(1), CreatedAt = now, Operation = MembershipPackageOperation.PURCHASE };
+        var term = new MembershipPackageSubscription
+        {
+            SubscriptionId = Guid.NewGuid(),
+            MembershipId = member.MembershipId,
+            PackageVersionId = version.PackageVersionId,
+            ClientRequestId = Guid.NewGuid(),
+            BillingInvoiceId = invoiceId,
+            DueAt = now.AddDays(1),
+            CreatedAt = now,
+            Operation = MembershipPackageOperation.PURCHASE
+        };
         member.BillingInvoiceId = invoiceId;
-        await using (var db = fixture.Open()) { db.AddRange(company, package, version, member, term); await db.SaveChangesAsync(); }
+        await using (var db = fixture.Open())
+        {
+            db.AddRange(company, package, version, member, term);
+            await db.SaveChangesAsync();
+        }
+
         return new(member, term, new(invoiceId, tenant, "MEMBERSHIP_FEE", term.SubscriptionId, "COMPANY", company.CompanyId, "TENANT", tenant, term.DueAt, "PAID"));
     }
+
     private static BillingInvoiceEvent Message(Purchase p, string status = "PAID", Guid? tenant = null, DateTimeOffset? occurred = null, Guid? payer = null)
     {
         var at = occurred ?? DateTimeOffset.UtcNow.AddSeconds(-5);
         var payload = new InvoiceStatusChangedV1(p.Invoice.InvoiceId, "MEMBERSHIP_FEE", p.Term.SubscriptionId, tenant ?? p.Member.TenantId, "COMPANY", payer ?? p.Member.CompanyId, "TENANT", p.Member.TenantId, "ISSUED", status, at);
         return new(Guid.NewGuid(), MembershipBillingRules.StatusChanged, 1, JsonSerializer.Serialize(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web)), at);
     }
+
     private async Task<BillingEventResult> Handle(Purchase p, BillingInvoiceEvent message)
     {
         await using var db = fixture.Open();
-        return await new BillingInvoiceStatusHandler(new CompanyStore(db), TimeProvider.System, new Billing(p.Invoice)).HandleVerifiedBillingAsync(message, default);
+        var store = new CompanyStore(db);
+        var services = new ServiceCollection();
+        services.AddSingleton<ICompanyDataStore>(store);
+        services.AddSingleton<IMembershipStore>(store);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IBillingMembershipFeeClient>(new Billing(p.Invoice));
+        services.AddMediatR(c => c.RegisterServicesFromAssembly(typeof(BillingStatusHandleVerifiedBillingCommand).Assembly));
+        using var provider = services.BuildServiceProvider();
+        return await provider.GetRequiredService<IMediator>().Send(new BillingStatusHandleVerifiedBillingCommand(message), default);
     }
 
     [Fact(DisplayName = "IT-COMPANY-004: Concurrent paid events replay and an older VOID cannot duplicate or reverse the activated membership term")]
     public async Task Paid_consumer_is_idempotent_across_delivery_ids_and_event_order()
     {
-        var p = await Seed(); var first = Message(p); var second = first with { EventId = Guid.NewGuid() };
-        var results = await Task.WhenAll(Handle(p, first), Handle(p, second)); Assert.All(results, x => Assert.True(x.Processed, x.ErrorCode));
-        await using var before = fixture.Open(); var paid = await before.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == p.Term.SubscriptionId); var end = paid.EndsAt;
+        var p = await Seed();
+        var first = Message(p);
+        var second = first with
+        {
+            EventId = Guid.NewGuid()
+        };
+        var results = await Task.WhenAll(Handle(p, first), Handle(p, second));
+        Assert.All(results, x => Assert.True(x.Processed, x.ErrorCode));
+        await using var before = fixture.Open();
+        var paid = await before.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == p.Term.SubscriptionId);
+        var end = paid.EndsAt;
         Assert.True((await Handle(p, first)).Duplicate);
         Assert.True((await Handle(p, Message(p, "VOID", occurred: p.Term.CreatedAt.AddSeconds(1)))).Processed);
         await using var read = fixture.Open();
         var term = await read.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == p.Term.SubscriptionId);
-        Assert.Equal(PackageSubscriptionStatus.PAID, term.Status); Assert.Equal(end, term.EndsAt);
+        Assert.Equal(PackageSubscriptionStatus.PAID, term.Status);
+        Assert.Equal(end, term.EndsAt);
         Assert.Equal(MembershipStatus.ACTIVE, (await read.Memberships.SingleAsync(x => x.MembershipId == p.Member.MembershipId)).Status);
         Assert.Equal(1, await read.MembershipHistories.CountAsync(x => x.MembershipId == p.Member.MembershipId && x.EventType == "PACKAGE_PAID"));
         Assert.Equal(1, await read.OutboxMessages.CountAsync(x => x.AggregateId == p.Member.MembershipId && x.EventType == "company.membership.activated.v1"));
         Assert.Equal(1, await read.InboxMessages.CountAsync(x => x.EventId == first.EventId));
     }
+
     [Fact(DisplayName = "IT-COMPANY-005: Paid event for another tenant persists failed inbox evidence without granting membership benefits")]
     public async Task Misaddressed_paid_event_cannot_activate_membership()
     {
-        var p = await Seed(); var message = Message(p, tenant: Guid.NewGuid());
-        var result = await Handle(p, message); Assert.False(result.Processed); Assert.Equal("BILLING_EVENT_CORRELATION_MISMATCH", result.ErrorCode);
+        var p = await Seed();
+        var message = Message(p, tenant: Guid.NewGuid());
+        var result = await Handle(p, message);
+        Assert.False(result.Processed);
+        Assert.Equal("BILLING_EVENT_CORRELATION_MISMATCH", result.ErrorCode);
         var wrongMember = Message(p, payer: Guid.NewGuid());
-        var other = await Handle(p, wrongMember); Assert.False(other.Processed); Assert.Equal("BILLING_EVENT_CORRELATION_MISMATCH", other.ErrorCode);
+        var other = await Handle(p, wrongMember);
+        Assert.False(other.Processed);
+        Assert.Equal("BILLING_EVENT_CORRELATION_MISMATCH", other.ErrorCode);
         await using var read = fixture.Open();
         Assert.Equal(PackageSubscriptionStatus.PENDING, (await read.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == p.Term.SubscriptionId)).Status);
         Assert.Equal(MembershipStatus.PENDING_FEE, (await read.Memberships.SingleAsync(x => x.MembershipId == p.Member.MembershipId)).Status);

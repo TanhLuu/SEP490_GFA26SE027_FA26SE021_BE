@@ -4,13 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
-
 public sealed class CompanyVerificationCaseConfiguration : IEntityTypeConfiguration<CompanyVerificationCase>
 {
     /// <summary>At most one open case of each kind per company.</summary>
     public const string OpenCaseIndex = "UX_CompanyVerificationCase_open";
     private const string Statuses = "'AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'";
-
     public void Configure(EntityTypeBuilder<CompanyVerificationCase> builder)
     {
         builder.ToTable("CompanyVerificationCase", table =>
@@ -18,8 +16,7 @@ public sealed class CompanyVerificationCaseConfiguration : IEntityTypeConfigurat
             table.HasCheckConstraint("CK_CompanyVerificationCase_kind", "\"kind\" IN ('CHANGE_REQUEST', 'REVERIFICATION')");
             table.HasCheckConstraint("CK_CompanyVerificationCase_status", $"\"status\" IN ({Statuses})");
             // Only a reverification has a severity and a due date.
-            table.HasCheckConstraint("CK_CompanyVerificationCase_severity",
-                "(\"kind\" = 'REVERIFICATION' AND \"severity\" IN ('NOTICE', 'SUSPEND') AND \"due_at\" IS NOT NULL) OR (\"kind\" = 'CHANGE_REQUEST' AND \"severity\" IS NULL)");
+            table.HasCheckConstraint("CK_CompanyVerificationCase_severity", "(\"kind\" = 'REVERIFICATION' AND \"severity\" IN ('NOTICE', 'SUSPEND') AND \"due_at\" IS NOT NULL) OR (\"kind\" = 'CHANGE_REQUEST' AND \"severity\" IS NULL)");
         });
         builder.HasKey(entity => entity.CaseId);
         builder.Property(entity => entity.CaseId).HasColumnName("case_id").HasColumnType("uuid").ValueGeneratedNever();
@@ -32,13 +29,10 @@ public sealed class CompanyVerificationCaseConfiguration : IEntityTypeConfigurat
         builder.Property(entity => entity.DueAt).HasColumnName("due_at").HasColumnType("timestamptz");
         builder.Property(entity => entity.ProposedLegalName).HasColumnName("proposed_legal_name").HasColumnType("varchar(255)").HasMaxLength(255);
         // Proposed personal data is encrypted with the same purposes as the company's own columns.
-        builder.Property(entity => entity.ProposedTaxId).HasColumnName("proposed_tax_id").HasColumnType("varchar(256)").HasMaxLength(256)
-            .IsPersonalData(CompanyPersonalData.TaxId);
+        builder.Property(entity => entity.ProposedTaxId).HasColumnName("proposed_tax_id").HasColumnType("varchar(256)").HasMaxLength(256).IsPersonalData(CompanyPersonalData.TaxId);
         builder.Property(entity => entity.ProposedDisplayName).HasColumnName("proposed_display_name").HasColumnType("varchar(255)").HasMaxLength(255);
-        builder.Property(entity => entity.ProposedEmail).HasColumnName("proposed_email").HasColumnType("varchar(1024)").HasMaxLength(1024)
-            .IsPersonalData(CompanyPersonalData.Email);
-        builder.Property(entity => entity.ProposedPhone).HasColumnName("proposed_phone").HasColumnType("varchar(256)").HasMaxLength(256)
-            .IsPersonalData(CompanyPersonalData.Phone);
+        builder.Property(entity => entity.ProposedEmail).HasColumnName("proposed_email").HasColumnType("varchar(1024)").HasMaxLength(1024).IsPersonalData(CompanyPersonalData.Email);
+        builder.Property(entity => entity.ProposedPhone).HasColumnName("proposed_phone").HasColumnType("varchar(256)").HasMaxLength(256).IsPersonalData(CompanyPersonalData.Phone);
         builder.Property(entity => entity.ProposedAddress).HasColumnName("proposed_address").HasColumnType("varchar(500)").HasMaxLength(500);
         builder.Property(entity => entity.ProposedFoundedDate).HasColumnName("proposed_founded_date").HasColumnType("date");
         builder.Property(entity => entity.SuspendedByCase).HasColumnName("suspended_by_case").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
@@ -51,8 +45,7 @@ public sealed class CompanyVerificationCaseConfiguration : IEntityTypeConfigurat
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.Version).HasColumnName("version").HasColumnType("bigint").IsRequired().HasDefaultValue(0L).IsConcurrencyToken();
         builder.HasOne<Company>().WithMany().HasForeignKey(entity => entity.CompanyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(entity => new { entity.CompanyId, entity.Kind }).IsUnique().HasDatabaseName(OpenCaseIndex)
-            .HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW')");
+        builder.HasIndex(entity => new { entity.CompanyId, entity.Kind }).IsUnique().HasDatabaseName(OpenCaseIndex).HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW')");
         builder.HasIndex(entity => new { entity.Status, entity.UpdatedAt });
     }
 }
@@ -102,11 +95,9 @@ public sealed class CompanyVerificationHistoryConfiguration : IEntityTypeConfigu
 public sealed class CompanyProfileChangeConfiguration : IEntityTypeConfiguration<CompanyProfileChange>
 {
     public const string ValuePurpose = "company.profile_change";
-
     public void Configure(EntityTypeBuilder<CompanyProfileChange> builder)
     {
-        builder.ToTable("CompanyProfileChange", table =>
-            table.HasCheckConstraint("CK_CompanyProfileChange_source", "\"source\" IN ('OWNER_EDIT', 'CASE_APPROVED')"));
+        builder.ToTable("CompanyProfileChange", table => table.HasCheckConstraint("CK_CompanyProfileChange_source", "\"source\" IN ('OWNER_EDIT', 'CASE_APPROVED')"));
         builder.HasKey(entity => entity.ChangeId);
         builder.Property(entity => entity.ChangeId).HasColumnName("change_id").HasColumnType("uuid").ValueGeneratedNever();
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired();

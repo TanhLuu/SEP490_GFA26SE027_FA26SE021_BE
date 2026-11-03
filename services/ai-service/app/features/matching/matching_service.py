@@ -1,0 +1,247 @@
+import math
+from app.features.execution.feature_scope import MATCHING, scoped_feature
+from dataclasses import asdict
+from uuid import UUID
+
+from sqlalchemy import Float, cast, func, literal_column, or_, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.db.session import Database
+from app.models import AiMatchCandidate, AiMatchUnit, AiMatchUnitEmbedding
+from app.models.context import ContextVectorType
+from app.features.matching.schemas import MatchRequest, PreparedMatch, RankedCandidate
+from app.core.errors import ErrorCode, ExecutionError
+from app.features.matching.match_unit_embeddings import MatchUnitEmbeddings
+from app.features.matching.match_units import complement
+from app.features.matching.match_units import fragments
+from app.features.matching.matching_validation import prepare_match
+from app.features.knowledge.postgres_context_retriever import lexical_expression
+from app.providers.capacity import admitted
+
+# Units considered per ranking: the best keyword matches plus the nearest vectors over every eligible unit.
+LEXICAL_POOL = 60
+SEMANTIC_POOL = 60
+# Units still missing a vector that one ranking embeds (three batches); the rest follow on later rankings.
+MAX_FILL = 93
+# Weight of keyword relevance (normalized to 0..1) added to cosine similarity. Measured on the buy/sell
+# evaluation set (ai-evaluation-20261020/matching): cosine alone MRR 0.653, cosine + 0.2 x keywords MRR 0.900;
+# multilingual-weak embeddings rank generic profiles too close, word-pair matches correct that.
+KEYWORD_WEIGHT = 0.2
+
+
+def _candidate_columns():
+    return (AiMatchCandidate.id.label("candidate_id"), AiMatchCandidate.external_candidate_id,
+            AiMatchCandidate.candidate_type, AiMatchCandidate.source_version,
+            AiMatchCandidate.display_name, AiMatchCandidate.profile_sha256)
+
+
+def query_vector(vectors):
+    """Use all query fragments in one model space, including finite extreme provider values."""
+    normalized = []
+    for vector in vectors:
+        scale = max(abs(v) for v in vector)
+        if not scale:
+            raise ExecutionError(ErrorCode.INVALID_RESPONSE)
+        scaled = [v / scale for v in vector]
+        norm = math.sqrt(sum(v * v for v in scaled))
+        normalized.append([v / norm for v in scaled])
+    average = [sum(values) / len(normalized) for values in zip(*normalized, strict=True)]
+    if not any(average):
+        raise ExecutionError(ErrorCode.INVALID_RESPONSE)
+    return average
+
+
+class MatchingService:
+    """Ranks candidates through their match units (company profile and business posts): PostgreSQL keyword
+    relevance over word pairs, and, with an embedding model, cosine similarity over stored unit vectors plus a
+    keyword bonus. A candidate takes the score of its best unit. Deterministic; no LLM."""
+    def __init__(self, database: Database, settings: Settings):
+        self.database, self.settings = database, settings
+
+    @staticmethod
+    def candidate_filters(prepared: PreparedMatch):
+        request = prepared.request
+        return [AiMatchCandidate.tenant_id == request.tenant_id, AiMatchCandidate.candidate_type == "COMPANY",
+                AiMatchCandidate.is_active.is_(True),
+                or_(AiMatchCandidate.expires_at.is_(None), AiMatchCandidate.expires_at > func.now()),
+                *([AiMatchCandidate.external_candidate_id.startswith(request.candidate_id_prefix, autoescape=True)]
+                  if request.candidate_id_prefix else []),
+                *([AiMatchCandidate.external_candidate_id.not_in(request.exclude_external_candidate_ids)]
+                  if request.exclude_external_candidate_ids else [])]
+
+    def unit_filters(self, prepared: PreparedMatch):
+        # Directed requests compare only opposite posts. A profile is not evidence of a trade offer.
+        opposite = complement(prepared.request.subject_direction)
+        return [AiMatchUnit.candidate_id == AiMatchCandidate.id, *self.candidate_filters(prepared),
+                *([AiMatchUnit.kind == "POST", AiMatchUnit.direction == opposite,
+                   AiMatchUnit.external_post_id.is_not(None)] if opposite else [])]
+
+    def units(self, prepared: PreparedMatch, *columns):
+        return select(AiMatchUnit.id.label("unit_id"), AiMatchUnit.external_post_id.label("matched_post_id"),
+            AiMatchUnit.post_version.label("matched_post_version"), *_candidate_columns(), *columns).select_from(AiMatchUnit).join(
+            AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id).where(*self.unit_filters(prepared))
+
+    def lexical(self, prepared: PreparedMatch, limit: int):
+        expression = lexical_expression(prepared.query_text)
+        if not expression:
+            return None
+        query = func.to_tsquery(literal_column("'simple'::regconfig"), expression)
+        score = func.ts_rank_cd(AiMatchUnit.search_vector, query)
+        return self.diverse(self.units(prepared, score.label("score")).where(
+            AiMatchUnit.search_vector.op("@@")(query), score > 0), limit)
+
+    @staticmethod
+    def diverse(statement, limit):
+        """Do not let one company with many near-identical posts occupy the entire retrieval pool."""
+        units = statement.order_by(None).subquery()
+        ranked = select(*units.c, func.row_number().over(partition_by=units.c.candidate_id,
+            order_by=(units.c.score.desc(), units.c.unit_id)).label("_position")).subquery()
+        return select(*(column for column in ranked.c if column.key != "_position")).where(ranked.c._position == 1) \
+            .order_by(ranked.c.score.desc(), ranked.c.external_candidate_id).limit(limit)
+
+    async def pool(self, session: AsyncSession, prepared: PreparedMatch) -> tuple:
+        """Identity of the eligible candidate set; a ranking is persisted only if it did not change meanwhile."""
+        rows = (await session.execute(select(AiMatchCandidate.id, AiMatchCandidate.source_version,
+            AiMatchCandidate.profile_sha256).where(*self.candidate_filters(prepared))
+            .order_by(AiMatchCandidate.external_candidate_id, AiMatchCandidate.id))).all()
+        return tuple(tuple(row) for row in rows)
+
+    def best(self, rows, prepared: PreparedMatch) -> tuple[RankedCandidate, ...]:
+        best: dict = {}
+        for row in rows:
+            current = best.get(row["candidate_id"])
+            if current is None or (-row["score"], str(row.get("unit_id", ""))) < (-current["score"], str(current.get("unit_id", ""))):
+                best[row["candidate_id"]] = row
+        ordered = sorted(best.values(), key=lambda row: (-row["score"], row["external_candidate_id"],
+                                                         row["source_version"], str(row["candidate_id"])))
+        return tuple(RankedCandidate(**{key: row[key] for key in ("candidate_id", "external_candidate_id", "candidate_type",
+            "source_version", "display_name", "profile_sha256")}, rank=index, score=row["score"],
+            matched_unit_id=row.get("unit_id"), matched_post_id=row.get("matched_post_id"),
+            matched_post_version=row.get("matched_post_version"))
+            for index, row in enumerate(ordered[:prepared.top_k], 1))
+
+    async def rank(self, session: AsyncSession, prepared: PreparedMatch) -> tuple[RankedCandidate, ...]:
+        statement = self.lexical(prepared, limit=max(LEXICAL_POOL, prepared.top_k * 10))
+        if statement is None:
+            return ()
+        return self.best((await session.execute(statement)).mappings().all(), prepared)
+
+    async def match(self, request: MatchRequest) -> tuple[RankedCandidate, ...]:
+        prepared = prepare_match(request, self.settings)  # Validate before any DB work.
+        if self.database.sessions is None:
+            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
+        try:
+            async with self.database.sessions() as session:
+                return await self.rank(session, prepared)
+        except SQLAlchemyError:
+            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
+
+    @scoped_feature(MATCHING)
+    async def semantic_snapshot(self, prepared):
+        from app.core.cache.redis_cache import cache_for
+        from app.features.entitlement.service import require_entitlement
+        from app.core.cache.cache_manifest import model_manifest
+        cache = cache_for(self.database)
+        ticket = None
+        if cache is not None and cache.usable and self.settings.redis_matching_seconds > 0:
+            async with self.database.sessions() as session:
+                try:
+                    entitlement = await require_entitlement(session, prepared.request.tenant_id)
+                    manifest = await model_manifest(session, entitlement, required_kind='EMBEDDING')
+                except ExecutionError as error:
+                    if error.code not in {ErrorCode.ENTITLEMENT_DENIED, ErrorCode.MODEL_NOT_CONFIGURED}:
+                        raise
+                    manifest = None
+                pool = await self.pool(session, prepared)
+                units = (await session.execute(select(AiMatchUnit.id, AiMatchUnit.content_sha256,
+                    AiMatchUnit.external_post_id, AiMatchUnit.post_version).select_from(AiMatchUnit).join(
+                    AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id).where(
+                    *self.unit_filters(prepared)).order_by(AiMatchUnit.id))).all()
+            if manifest is not None:
+                ticket = await cache.ticket(prepared.request.tenant_id, 'matching', dict(
+                    request=prepared.request.model_dump(mode='json', exclude={'idempotency_key'}),
+                    query=prepared.query_text, top_k=prepared.top_k, pool=pool, units=[tuple(row) for row in units],
+                    models=manifest, algorithm='units-v1', weight=KEYWORD_WEIGHT,
+                    lexical_pool=LEXICAL_POOL, semantic_pool=SEMANTIC_POOL))
+                value = await cache.get(ticket)
+                if isinstance(value, list):
+                    try:
+                        candidates = tuple(RankedCandidate(**{**row, 'candidate_id': UUID(row['candidate_id']),
+                            'matched_unit_id': UUID(row['matched_unit_id']) if row.get('matched_unit_id') else None}) for row in value)
+                        allowed = {str(row[0]) for row in pool}
+                        if len(candidates) <= prepared.top_k and all(str(row.candidate_id) in allowed
+                                and math.isfinite(row.score) and 0 <= row.score <= 1 for row in candidates):
+                            return pool, candidates
+                    except (ValueError, TypeError, KeyError):
+                        pass
+        result = await self._semantic_snapshot(prepared)
+        if result is not None and ticket is not None:
+            # The existing PostgreSQL publication guard still verifies this pool.
+            if result[0] == pool:
+                await cache.put(ticket, [asdict(row) for row in result[1]], self.settings.redis_matching_seconds)
+        return result
+
+    async def _semantic_snapshot(self, prepared):
+        """Provider work occurs outside DB transactions. Returns (pool identity, ranking), or None without an
+        entitlement, an embedding model or eligible candidates (the caller then ranks by keywords)."""
+        from app.features.execution.embeddings import create_embedding_service
+        from app.features.entitlement.service import require_entitlement
+        tenant = prepared.request.tenant_id
+        async with self.database.sessions() as session:
+            try:
+                await require_entitlement(session, tenant)
+            except ExecutionError as error:
+                if error.code != ErrorCode.ENTITLEMENT_DENIED:
+                    raise
+                return None
+            pool = await self.pool(session, prepared)
+            if not pool:
+                return None
+            lexical = self.lexical(prepared, LEXICAL_POOL)
+            keyword = {row["unit_id"]: float(row["score"]) for row in (await session.execute(lexical)).mappings().all()}                 if lexical is not None else {}
+        try:
+            # Recommendations are refreshed by the B2B worker, not awaited in a chat.
+            with admitted(tenant, background=True):
+                model, identity, query_vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
+                    tenant, list(fragments(prepared.query_text)), with_identity=True)
+            # One vector space for the complete question, without silently cutting its final requirements.
+            query = [query_vector(query_vectors)]
+        except ExecutionError as error:
+            if error.code == ErrorCode.MODEL_NOT_CONFIGURED:
+                return None
+            raise
+        stored = select(AiMatchUnitEmbedding.unit_id).where(AiMatchUnitEmbedding.unit_id == AiMatchUnit.id,
+            AiMatchUnitEmbedding.model_id == model, AiMatchUnitEmbedding.model_identity == identity).exists()
+        async with self.database.sessions() as session:
+            missing = (await session.execute(select(AiMatchUnit.id, AiMatchUnit.content).select_from(AiMatchUnit).join(
+                AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id).where(*self.unit_filters(prepared), ~stored)
+                .order_by(AiMatchUnit.id).limit(MAX_FILL))).all()
+        if missing:
+            with admitted(tenant, background=True):
+                await MatchUnitEmbeddings(self.database, self.settings).embed(tenant, [tuple(row) for row in missing],
+                    required_identity=(model, identity))
+        # B2B's durable refresh worker retries bounded fills; do not publish an incomplete search as READY/empty.
+        async with self.database.sessions() as session:
+            incomplete = await session.scalar(select(AiMatchUnit.id).select_from(AiMatchUnit).join(
+                AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id)
+                .where(*self.unit_filters(prepared), ~stored).limit(1))
+        if incomplete is not None:
+            raise ExecutionError(ErrorCode.MATCH_INDEXING_IN_PROGRESS)
+        # pgvector cosine distance is a scalar; declare its type so the threshold bind is not vector-encoded.
+        distance = AiMatchUnitEmbedding.embedding.op("<=>", return_type=Float())(cast(query[0], ContextVectorType()))
+        scored = self.units(prepared, (1 - distance).label("score")).join(AiMatchUnitEmbedding,
+            AiMatchUnitEmbedding.unit_id == AiMatchUnit.id).where(AiMatchUnitEmbedding.model_id == model,
+            AiMatchUnitEmbedding.model_identity == identity, func.vector_dims(AiMatchUnitEmbedding.embedding) == len(query[0]))
+        async with self.database.sessions() as session:
+            rows = list((await session.execute(self.diverse(scored, SEMANTIC_POOL))).mappings().all())
+            # Keyword matches outside the nearest vectors are scored too, so wording and meaning both reach the list.
+            extra = set(keyword) - {row["unit_id"] for row in rows}
+            if extra:
+                rows += (await session.execute(scored.where(AiMatchUnit.id.in_(extra)))).mappings().all()
+        # Similarity plus a bounded keyword bonus, rescaled to 0..1 so the score keeps its cosine-like range.
+        top = max(keyword.values(), default=0.0) or 1.0
+        rows = [{**row, "score": min(1.0, max(0.0, (float(row["score"]) + KEYWORD_WEIGHT * keyword.get(row["unit_id"], 0.0) / top)
+                                              / (1 + KEYWORD_WEIGHT)))} for row in rows]
+        return pool, self.best(rows, prepared)

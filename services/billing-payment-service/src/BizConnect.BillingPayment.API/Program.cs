@@ -7,36 +7,46 @@ using BizConnect.BillingPayment.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi.Models;
 
-var builder=WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "billing-payment-service");
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
-    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues:false));
-    options.JsonSerializerOptions.UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow;
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.OperationFilter<BillingSwaggerPolicy>();
-    options.AddSecurityDefinition("Bearer",new OpenApiSecurityScheme { Type=SecuritySchemeType.Http,Scheme="bearer" });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer" });
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<BillingErrors>();
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddAuthentication("Billing").AddScheme<AuthenticationSchemeOptions,BillingAuthentication>("Billing",_=>{})
-    .AddScheme<AuthenticationSchemeOptions,BillingServiceAuthentication>(BillingServiceAuthentication.SchemeName,_=>{});
+builder.Services.AddAuthentication("Billing").AddScheme<AuthenticationSchemeOptions, BillingAuthentication>("Billing", _ =>
+{
+}).AddScheme<AuthenticationSchemeOptions, BillingServiceAuthentication>(BillingServiceAuthentication.SchemeName, _ =>
+{
+});
 builder.Services.AddAuthorization();
-
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.BillingPayment.API.GrpcServices.GrpcFaultInterceptor>());
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.BillingPayment.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
-var app=builder.Build();
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.BillingPayment.API.Security.InsightsReadAuthentication>("InsightsRead", _ =>
+{
+});
+var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}
-if(app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
+    app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseTenantDataScope(Program.TenantQueryScopes);
 app.UseAuthorization();
@@ -53,12 +63,5 @@ public partial class Program
     // A tenant selected in these workspaces narrows database access. Omitted
     // tenantId leaves SA reports global. Webhooks and payment IDs stay outside
     // this list: their owner is resolved and authorized by the payment flow.
-    public static readonly string[] TenantQueryScopes =
-    [
-        "/api/billing/charge-rules",
-        "/api/billing/tenant-payment-configurations",
-        "/api/billing/payment-channels",
-        "/api/billing/invoices",
-        "/api/admin/billing/association-revenue"
-    ];
+    public static readonly string[] TenantQueryScopes = ["/api/billing/charge-rules", "/api/billing/tenant-payment-configurations", "/api/billing/payment-channels", "/api/billing/invoices", "/api/admin/billing/association-revenue"];
 }

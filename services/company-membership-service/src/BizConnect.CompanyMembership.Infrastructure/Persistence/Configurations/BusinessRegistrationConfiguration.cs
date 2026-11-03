@@ -3,11 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
-
 public sealed class BusinessRegistrationConfiguration : IEntityTypeConfiguration<BusinessRegistration>
 {
     public const string ApplicantAccountIndex = "UX_BusinessRegistration_ApplicantAccount";
-
     public void Configure(EntityTypeBuilder<BusinessRegistration> builder)
     {
         builder.ToTable("BusinessRegistration", table =>

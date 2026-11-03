@@ -4,15 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
-
 public sealed class SupportRequestConfiguration : IEntityTypeConfiguration<SupportRequest>
 {
     public void Configure(EntityTypeBuilder<SupportRequest> builder)
     {
         builder.ToTable("support_requests", table =>
         {
-            table.HasCheckConstraint("ck_support_requests_requester",
-                "((tenant_id IS NULL) <> (requester_company_id IS NULL)) AND (recipient_tenant_id IS NULL OR requester_company_id IS NOT NULL)");
+            table.HasCheckConstraint("ck_support_requests_requester", "((tenant_id IS NULL) <> (requester_company_id IS NULL)) AND (recipient_tenant_id IS NULL OR requester_company_id IS NOT NULL)");
             table.HasCheckConstraint("ck_support_requests_status", "status IN ('OPEN','IN_PROGRESS','RESOLVED')");
         });
         builder.HasKey(item => item.SupportRequestId);
@@ -32,9 +30,7 @@ public sealed class SupportRequestConfiguration : IEntityTypeConfiguration<Suppo
         builder.Property(item => item.Version).HasColumnName("version").HasDefaultValue(0L).IsConcurrencyToken();
         builder.HasOne(item => item.Tenant).WithMany().HasForeignKey(item => item.TenantId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(item => new { item.RequesterCompanyId, item.CreatedAt }).HasDatabaseName("ix_support_requests_company_created_at");
-        builder.HasIndex(item => new { item.TenantId, item.Status, item.CreatedAt })
-            .HasDatabaseName("ix_support_requests_tenant_status_created_at");
-        builder.HasIndex(item => new { item.Status, item.CreatedAt })
-            .HasDatabaseName("ix_support_requests_status_created_at");
+        builder.HasIndex(item => new { item.TenantId, item.Status, item.CreatedAt }).HasDatabaseName("ix_support_requests_tenant_status_created_at");
+        builder.HasIndex(item => new { item.Status, item.CreatedAt }).HasDatabaseName("ix_support_requests_status_created_at");
     }
 }

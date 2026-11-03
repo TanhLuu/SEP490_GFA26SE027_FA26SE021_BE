@@ -10,12 +10,12 @@ from app.db.base import utc_now
 from app.db.session import Database
 from app.models import AiContextChunk, AiContextDocument, AiContextSource, AiExecution, AiModel, AiProvider
 from app.models.entitlement import AiEntitlementProjection
-from app.schemas.context import RetrievalRequest
-from app.schemas.execution import ExecutionRequest, ExecutionResult, Message
-from app.services.errors import ErrorCode, ExecutionError
-from app.services.execution_service import ExecutionService
-from app.services.model_selector import SelectedModel
-from app.services.postgres_context_retriever import PostgresContextRetriever
+from app.features.knowledge.schemas import RetrievalRequest
+from app.features.execution.schemas import ExecutionRequest, ExecutionResult, Message
+from app.core.errors import ErrorCode, ExecutionError
+from app.features.execution.service import ExecutionService
+from app.providers.model_selector import SelectedModel
+from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 
 
 def test_it_ai_001_concurrent_claim_replay_conflict_and_tenant_partition(database_url):

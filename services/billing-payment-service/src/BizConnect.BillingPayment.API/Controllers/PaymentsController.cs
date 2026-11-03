@@ -1,20 +1,18 @@
+using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Common;
 using MediatR;
 using CQRS = BizConnect.BillingPayment.Application.Features;
 using System.Text.Json;
-using BizConnect.BillingPayment.Application.Configuration;
-using BizConnect.BillingPayment.Application.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.BillingPayment.API.Controllers;
-
 [ApiController, Authorize, Route("api/billing"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PaymentsController(IMediator mediator) : ControllerBase
 {
     [HttpGet("invoices/{invoiceId:guid}/checkout-summary")]
-    public Task<InvoiceCheckoutSummary> Summary(Guid invoiceId, CancellationToken ct) =>
-        mediator.Send(new CQRS.Payments.Queries.CheckoutSummary.CheckoutSummaryQuery(invoiceId), ct);
+    public Task<InvoiceCheckoutSummary> Summary(Guid invoiceId, CancellationToken ct) => mediator.Send(new CQRS.Payments.Queries.CheckoutSummary.CheckoutSummaryQuery(invoiceId), ct);
     [HttpPost("invoices/{invoiceId:guid}/payment-intents")]
     public Task<PaymentLaunch> Create(Guid invoiceId, CreatePaymentIntent request, CancellationToken ct) => mediator.Send(new CQRS.Payments.Commands.Create.CreateCommand(invoiceId, request), ct);
     [HttpGet("payment-intents/{id:guid}")]
@@ -34,9 +32,7 @@ public sealed class PayOsWebhookController(IMediator mediator, ILogger<PayOsWebh
     [AllowAnonymous, HttpPost]
     public async Task<IActionResult> Webhook(JsonElement payload, CancellationToken ct)
     {
-        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("data", out var data) ||
-            data.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("signature", out var signature) ||
-            signature.ValueKind != JsonValueKind.String)
+        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("signature", out var signature) || signature.ValueKind != JsonValueKind.String)
             throw new BillingException(400, "INVALID_PAYOS_WEBHOOK");
         // Order code only: never log the signed payload, signature or bank details.
         var order = data.TryGetProperty("orderCode", out var code) ? code.ToString() : "?";

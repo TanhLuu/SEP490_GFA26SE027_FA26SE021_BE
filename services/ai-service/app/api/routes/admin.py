@@ -1,6 +1,6 @@
-from app.application.features.admin.commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from app.application.features.admin.queries import GetTenantUsageQuery, AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
-from app.application.features.admin.handlers import (
+from app.features.admin_configuration.commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
+from app.features.admin_configuration.queries import GetTenantUsageQuery, AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
+from app.features.admin_configuration.handlers import (
     GetTenantUsageQueryHandler, AvailableModelsQueryHandler,
     ListModelsQueryHandler, ListProvidersQueryHandler, PutModelCommandHandler, PutProviderCommandHandler,
     GetStatisticsQueryHandler, TestConnectionCommandHandler,
@@ -14,9 +14,9 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies.service_auth import ServiceCall, require_admin_subject, require_service_call
-from app.schemas.admin import ModelBody, ProviderBody, ModelConnectionBody
-from app.schemas.usage_policy import UsagePolicyChange
-from app.services.usage_policy import UsagePolicyService
+from app.features.admin_configuration.schemas import ModelBody, ProviderBody, ModelConnectionBody
+from app.features.entitlement.usage_policy_schemas import UsagePolicyChange
+from app.features.entitlement.usage_policy import UsagePolicyService
 
 
 async def require_admin_call(request: Request, call: ServiceCall = Depends(require_service_call)):

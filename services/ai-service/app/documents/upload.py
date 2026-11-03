@@ -10,8 +10,8 @@ from starlette.exceptions import HTTPException
 from app.documents.models import DocumentError
 from app.documents.extractors import docx_declared_pages
 from app.documents.service import association_extraction_settings, enforce_association_pages, extract_document, require_association_type, validate_filename_type
-from app.schemas.context import ContextIngestionRequest
-from app.services.context_ingestion import ContextIngestionService
+from app.features.knowledge.schemas import ContextIngestionRequest
+from app.features.knowledge.service import ContextIngestionService
 
 UPLOAD_PATH = "/internal/ai/context/files"
 MULTIPART_OVERHEAD_BYTES = 65536

@@ -9,9 +9,9 @@ from app.core.config import Settings
 from app.providers.base import ConnectionProbe, DeltaSink, ProviderCompletion
 from app.providers.capacity import ProviderCapacity, provider_key
 from app.providers.endpoints import openai_endpoint
-from app.schemas.execution import Message
-from app.services.errors import ErrorCode, ExecutionError
-from app.services.model_selector import SelectedModel
+from app.features.execution.schemas import Message
+from app.core.errors import ErrorCode, ExecutionError
+from app.providers.model_selector import SelectedModel
 
 
 # One keep-alive connection pool per event loop, shared by every call: transports are created per execution, and a

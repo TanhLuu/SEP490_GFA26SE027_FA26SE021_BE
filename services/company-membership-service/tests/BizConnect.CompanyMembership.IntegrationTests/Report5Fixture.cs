@@ -1,8 +1,9 @@
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using BizConnect.Report5;
-namespace BizConnect.CompanyMembership.IntegrationTests;
 
+namespace BizConnect.CompanyMembership.IntegrationTests;
 public sealed class Report5Fixture : Report5Postgres<CompanyMembershipDbContext>
 {
     public override CompanyMembershipDbContext Open() => new(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql(ConnectionString).Options);

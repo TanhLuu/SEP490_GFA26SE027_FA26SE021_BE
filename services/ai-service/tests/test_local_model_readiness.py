@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from app.api.routes.health import ready
 from app.core.config import Settings
 from app.db.base import utc_now
-from app.services.local_model_readiness import LocalModel, LocalModelReadiness, primary_local_models
+from app.providers.local_model_readiness import LocalModel, LocalModelReadiness, primary_local_models
 
 
 def settings(**changes):

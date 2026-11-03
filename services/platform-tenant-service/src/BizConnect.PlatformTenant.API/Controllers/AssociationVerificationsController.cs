@@ -1,44 +1,51 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.GetOnboardingLegalTenant;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.CheckAssociationLegalAccess;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.GetAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.DeleteAssociationLegalDocument;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.SubmitAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.ReadAssociationLegalDocument;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.ListAssociationLegalQueue;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.GetAdminAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.ReadAdminAssociationLegalDocument;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.ApproveAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.RejectAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.RequestAssociationLegalInformation;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.CancelAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.SuspendOverdueAssociationLegal;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.OpenAssociationReverification;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.GetAssociationLegalBadge;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Tenants;
-using BizConnect.PlatformTenant.Infrastructure.Identity;
+using BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.PlatformTenant.API.Controllers;
-
 /// <summary>Legal dossier of an association being set up, sent by its assigned administrator before the first plan.</summary>
 [ApiController]
 [Route("api/association-registrations/{registrationId:guid}/legal-verification")]
 [Authorize(Policy = AuthorizationPolicies.Authenticated)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class OnboardingLegalVerificationController(AssociationVerificationService service) : ControllerBase
+public sealed class OnboardingLegalVerificationController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<AssociationLegalView> Get(Guid registrationId, CancellationToken ct) =>
-        await service.GetAsync(await service.OnboardingTenantAsync(registrationId, ct), ct);
-
+    public async Task<AssociationLegalView> Get(Guid registrationId, CancellationToken ct) => await mediator.Send(new GetAssociationLegalQuery(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct)), ct);
     [HttpPost("documents"), RequestSizeLimit(5_400_000)]
-    public async Task<AssociationLegalView> Upload(Guid registrationId, [FromForm] long? version, [FromForm] string documentType,
-        IFormFile file, CancellationToken ct)
+    public async Task<AssociationLegalView> Upload(Guid registrationId, [FromForm] long? version, [FromForm] string documentType, IFormFile file, CancellationToken ct)
     {
-        var tenantId = await service.OnboardingTenantAsync(registrationId, ct);
-        return await service.UploadAsync(tenantId, version, documentType, file.FileName, file.ContentType,
-            await LegalFiles.ReadAsync(file, ct), ct);
+        var tenantId = await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct);
+        return await mediator.Send(new UploadAssociationLegalDocumentCommand(tenantId, version, documentType, file.FileName, file.ContentType, await LegalFiles.ReadAsync(file, ct)), ct);
     }
 
     [HttpDelete("documents/{documentId:guid}")]
-    public async Task<AssociationLegalView> Delete(Guid registrationId, Guid documentId, [FromBody] AssociationVerificationVersion input,
-        CancellationToken ct) =>
-        await service.DeleteDocumentAsync(await service.OnboardingTenantAsync(registrationId, ct), documentId, input.Version, ct);
-
+    public async Task<AssociationLegalView> Delete(Guid registrationId, Guid documentId, [FromBody] AssociationVerificationVersion input, CancellationToken ct) => await mediator.Send(new DeleteAssociationLegalDocumentCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), documentId, input.Version), ct);
     [HttpPost("submit")]
-    public async Task<AssociationLegalView> Submit(Guid registrationId, AssociationVerificationVersion input, CancellationToken ct) =>
-        await service.SubmitAsync(await service.OnboardingTenantAsync(registrationId, ct), input.Version, ct);
-
+    public async Task<AssociationLegalView> Submit(Guid registrationId, AssociationVerificationVersion input, CancellationToken ct) => await mediator.Send(new SubmitAssociationLegalCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), input.Version), ct);
     [HttpGet("documents/{documentId:guid}/view")]
-    public async Task<IActionResult> View(Guid registrationId, Guid documentId, CancellationToken ct) =>
-        LegalFiles.Preview(this, await service.ReadDocumentAsync(await service.OnboardingTenantAsync(registrationId, ct), documentId, ct));
+    public async Task<IActionResult> View(Guid registrationId, Guid documentId, CancellationToken ct) => LegalFiles.Preview(this, await mediator.Send(new ReadAssociationLegalDocumentQuery(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), documentId), ct));
 }
 
 /// <summary>Legal dossier of an operating (or suspended) association: reverification, and the documents it has sent.</summary>
@@ -46,43 +53,41 @@ public sealed class OnboardingLegalVerificationController(AssociationVerificatio
 [Route("api/tenants/{tenantId:guid}/legal-verification")]
 [Authorize(Policy = AuthorizationPolicies.TenantScopedOperator)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class TenantLegalVerificationController(AssociationVerificationService service) : ControllerBase
+public sealed class TenantLegalVerificationController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct)
+    public async Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct)
     {
-        service.Association(tenantId, write: false);
-        return service.GetAsync(tenantId, ct);
+        await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: false), ct);
+        return await mediator.Send(new GetAssociationLegalQuery(tenantId), ct);
     }
 
     [HttpPost("documents"), RequestSizeLimit(5_400_000)]
-    public async Task<AssociationLegalView> Upload(Guid tenantId, [FromForm] long? version, [FromForm] string documentType,
-        IFormFile file, CancellationToken ct)
+    public async Task<AssociationLegalView> Upload(Guid tenantId, [FromForm] long? version, [FromForm] string documentType, IFormFile file, CancellationToken ct)
     {
-        service.Association(tenantId, write: true);
-        return await service.UploadAsync(tenantId, version, documentType, file.FileName, file.ContentType,
-            await LegalFiles.ReadAsync(file, ct), ct);
+        await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
+        return await mediator.Send(new UploadAssociationLegalDocumentCommand(tenantId, version, documentType, file.FileName, file.ContentType, await LegalFiles.ReadAsync(file, ct)), ct);
     }
 
     [HttpDelete("documents/{documentId:guid}")]
-    public Task<AssociationLegalView> Delete(Guid tenantId, Guid documentId, [FromBody] AssociationVerificationVersion input, CancellationToken ct)
+    public async Task<AssociationLegalView> Delete(Guid tenantId, Guid documentId, [FromBody] AssociationVerificationVersion input, CancellationToken ct)
     {
-        service.Association(tenantId, write: true);
-        return service.DeleteDocumentAsync(tenantId, documentId, input.Version, ct);
+        await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
+        return await mediator.Send(new DeleteAssociationLegalDocumentCommand(tenantId, documentId, input.Version), ct);
     }
 
     [HttpPost("submit")]
-    public Task<AssociationLegalView> Submit(Guid tenantId, AssociationVerificationVersion input, CancellationToken ct)
+    public async Task<AssociationLegalView> Submit(Guid tenantId, AssociationVerificationVersion input, CancellationToken ct)
     {
-        service.Association(tenantId, write: true);
-        return service.SubmitAsync(tenantId, input.Version, ct);
+        await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
+        return await mediator.Send(new SubmitAssociationLegalCommand(tenantId, input.Version), ct);
     }
 
     [HttpGet("documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid tenantId, Guid documentId, CancellationToken ct)
     {
-        service.Association(tenantId, write: false);
-        return LegalFiles.Preview(this, await service.ReadDocumentAsync(tenantId, documentId, ct));
+        await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: false), ct);
+        return LegalFiles.Preview(this, await mediator.Send(new ReadAssociationLegalDocumentQuery(tenantId, documentId), ct));
     }
 }
 
@@ -90,42 +95,26 @@ public sealed class TenantLegalVerificationController(AssociationVerificationSer
 [ApiController]
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminAssociationVerificationsController(AssociationVerificationService service) : ControllerBase
+public sealed class AdminAssociationVerificationsController(IMediator mediator) : ControllerBase
 {
     [HttpGet("api/admin/association-verifications")]
-    public Task<IReadOnlyList<AssociationVerificationQueueItem>> Queue([FromQuery] string? status, CancellationToken ct) =>
-        service.QueueAsync(status, ct);
-
+    public async Task<IReadOnlyList<AssociationVerificationQueueItem>> Queue([FromQuery] string? status, CancellationToken ct) => await mediator.Send(new ListAssociationLegalQueueQuery(status), ct);
     [HttpGet("api/admin/tenants/{tenantId:guid}/legal-verification")]
-    public Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct) => service.AdminGetAsync(tenantId, ct);
-
+    public async Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct) => await mediator.Send(new GetAdminAssociationLegalQuery(tenantId), ct);
     [HttpGet("api/admin/tenants/{tenantId:guid}/legal-verification/documents/{documentId:guid}/view")]
-    public async Task<IActionResult> View(Guid tenantId, Guid documentId, CancellationToken ct) =>
-        LegalFiles.Preview(this, await service.AdminReadDocumentAsync(tenantId, documentId, ct));
-
+    public async Task<IActionResult> View(Guid tenantId, Guid documentId, CancellationToken ct) => LegalFiles.Preview(this, await mediator.Send(new ReadAdminAssociationLegalDocumentQuery(tenantId, documentId), ct));
     [HttpPost("api/admin/tenants/{tenantId:guid}/legal-verification/reverification")]
-    public Task<AssociationLegalView> Reverify(Guid tenantId, AssociationReverificationRequest input, CancellationToken ct) =>
-        service.OpenReverificationAsync(tenantId, input, ct);
-
+    public async Task<AssociationLegalView> Reverify(Guid tenantId, AssociationReverificationRequest input, CancellationToken ct) => await mediator.Send(new OpenAssociationReverificationCommand(tenantId, input), ct);
     [HttpPost("api/admin/association-verifications/{verificationId:guid}/approve")]
-    public Task<AssociationLegalView> Approve(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) =>
-        service.ApproveAsync(verificationId, input, ct);
-
+    public async Task<AssociationLegalView> Approve(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) => await mediator.Send(new ApproveAssociationLegalCommand(verificationId, input), ct);
     [HttpPost("api/admin/association-verifications/{verificationId:guid}/reject")]
-    public Task<AssociationLegalView> Reject(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) =>
-        service.RejectAsync(verificationId, input, ct);
-
+    public async Task<AssociationLegalView> Reject(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) => await mediator.Send(new RejectAssociationLegalCommand(verificationId, input), ct);
     [HttpPost("api/admin/association-verifications/{verificationId:guid}/request-more-info")]
-    public Task<AssociationLegalView> MoreInfo(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) =>
-        service.RequestMoreInfoAsync(verificationId, input, ct);
-
+    public async Task<AssociationLegalView> MoreInfo(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) => await mediator.Send(new RequestAssociationLegalInformationCommand(verificationId, input), ct);
     [HttpPost("api/admin/association-verifications/{verificationId:guid}/cancel")]
-    public Task<AssociationLegalView> Cancel(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) =>
-        service.CancelAsync(verificationId, input, ct);
-
+    public async Task<AssociationLegalView> Cancel(Guid verificationId, AssociationVerificationDecision input, CancellationToken ct) => await mediator.Send(new CancelAssociationLegalCommand(verificationId, input), ct);
     [HttpPost("api/admin/association-verifications/{verificationId:guid}/suspend")]
-    public Task<AssociationLegalView> Suspend(Guid verificationId, AssociationVerificationVersion input, CancellationToken ct) =>
-        service.SuspendOverdueAsync(verificationId, input, ct);
+    public async Task<AssociationLegalView> Suspend(Guid verificationId, AssociationVerificationVersion input, CancellationToken ct) => await mediator.Send(new SuspendOverdueAssociationLegalCommand(verificationId, input), ct);
 }
 
 /// <summary>Anonymous badge on an association's public pages: verified or not, and since when (no documents or reasons).</summary>
@@ -133,17 +122,17 @@ public sealed class AdminAssociationVerificationsController(AssociationVerificat
 [Route("api/public/associations/{tenantId:guid}/legal-badge")]
 [AllowAnonymous]
 [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
-public sealed class PublicAssociationLegalBadgeController(AssociationVerificationService service) : ControllerBase
+public sealed class PublicAssociationLegalBadgeController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public Task<AssociationLegalBadge> Get(Guid tenantId, CancellationToken ct) => service.BadgeAsync(tenantId, ct);
+    public async Task<AssociationLegalBadge> Get(Guid tenantId, CancellationToken ct) => await mediator.Send(new GetAssociationLegalBadgeQuery(tenantId), ct);
 }
 
-internal static class LegalFiles
+public static class LegalFiles
 {
     public static async Task<byte[]> ReadAsync(IFormFile file, CancellationToken ct)
     {
-        if (file.Length is < 1 or > AssociationVerificationService.MaximumFileBytes)
+        if (file.Length is < 1 or > AssociationVerificationRules.MaximumFileBytes)
             throw new ApplicationValidationException("A document must be a file of at most 5 MB.", "LEGAL_DOCUMENT_INVALID");
         using var stream = new MemoryStream();
         await file.CopyToAsync(stream, ct);
