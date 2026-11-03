@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Domain.Rules;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 

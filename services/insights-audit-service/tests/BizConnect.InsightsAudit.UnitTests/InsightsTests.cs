@@ -1,5 +1,20 @@
-using BizConnect.InsightsAudit.Application;
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Application.Common;
+using BizConnect.InsightsAudit.Application.Features.Audit;
+using BizConnect.InsightsAudit.Application.Features.Exports;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Application.Features.Reports;
+using BizConnect.InsightsAudit.Application.Behaviors;
+using BizConnect.InsightsAudit.Application.Features.Audit.Queries.SearchAudit;
+using BizConnect.InsightsAudit.Application.Features.Exports.Commands.QueueExport;
+using BizConnect.InsightsAudit.Application.Features.Exports.Queries.DownloadExport;
+using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExport;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RunEngagementNarrativeJob;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementNarrativeJob;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
+using BizConnect.InsightsAudit.Application.Features.Reports.Queries.GetReport;
+using BizConnect.InsightsAudit.Domain.Enums;
+using BizConnect.InsightsAudit.Domain.Rules;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.Testing;
 using Xunit;
@@ -25,7 +40,7 @@ public sealed partial class InsightsTests
     private Actor Admin(params string[] permissions) => new() { TenantId = _tenant, Role = "ASSOCIATION_ADMIN", Permissions = permissions.ToHashSet() };
     private static Actor SuperAdmin(params string[] permissions) => new() { Role = "SUPER_ADMIN", Permissions = permissions.ToHashSet() };
 
-    private sealed class Store : IReportingStore
+    private sealed class Store : IAuditStore, IReportStore, IExportStore, IEngagementRiskStore
     {
         public readonly List<AuditEvent> Events = new();
         public readonly List<string> Privileged = new();
@@ -85,7 +100,30 @@ public sealed partial class InsightsTests
         public Task RequireAsync(Guid tenant, string code, CancellationToken ct) => enabled ? Task.CompletedTask : throw new InsightsFailure(403, "PACKAGE_CAPABILITY_DISABLED");
     }
 
-    private ReportingService Reports(Actor actor, Refresh? refresh = null, Members? members = null) => new(actor, _store, refresh, null, members);
+    /// <summary>Sends each reporting request to its MediatR handler, as the controllers do.</summary>
+    private sealed class ReportHandlers(Actor actor, Store store, Refresh? refresh, Members? members)
+    {
+        public Task<PageResult<AuditEvent>> Handle(SearchAuditQuery request, CancellationToken ct) => new SearchAuditQueryHandler(actor, store, refresh).Handle(request, ct);
+        public Task<ReportResult> Handle(GetReportQuery request, CancellationToken ct) => new GetReportQueryHandler(actor, store).Handle(request, ct);
+        public Task<EngagementDashboardPage> Handle(GetEngagementRisksQuery request, CancellationToken ct) => new GetEngagementRisksQueryHandler(actor, store, members).Handle(request, ct);
+        public Task<ExportStatus> Handle(QueueExportCommand request, CancellationToken ct) => new QueueExportCommandHandler(actor, store, store).Handle(request, ct);
+        public Task<ExportStatus> Handle(GetExportQuery request, CancellationToken ct) => new GetExportQueryHandler(actor, store).Handle(request, ct);
+        public Task<ExportDownload> Handle(DownloadExportQuery request, CancellationToken ct) => new DownloadExportQueryHandler(actor, store).Handle(request, ct);
+    }
+    private ReportHandlers Reports(Actor actor, Refresh? refresh = null, Members? members = null) => new(actor, _store, refresh, members);
+
+    private sealed class NarrativeJobHandlers(Actor actor, IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy, EngagementNarrativeWakeup? wakeup = null)
+    {
+        public Task<EngagementNarrativeJobView> Handle(QueueEngagementNarrativeCommand request, CancellationToken ct) =>
+            new QueueEngagementNarrativeCommandHandler(actor, jobs, policy, wakeup).Handle(request, ct);
+        public Task<EngagementNarrativeJobView> Handle(GetEngagementNarrativeJobQuery request, CancellationToken ct) =>
+            new GetEngagementNarrativeJobQueryHandler(actor, jobs, policy).Handle(request, ct);
+    }
+    private sealed class NarrativeRunner(IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy, IEngagementNarrative narrative)
+    {
+        public Task RunAsync(EngagementNarrativeJob job, Guid leaseToken, CancellationToken ct) =>
+            new RunEngagementNarrativeJobCommandHandler(jobs, policy, narrative).Handle(new(job, leaseToken), ct);
+    }
     private static async Task<InsightsFailure> Fails(Func<Task> action) => await Assert.ThrowsAsync<InsightsFailure>(action);
 
     // FN-058-01 View member engagement
@@ -94,7 +132,7 @@ public sealed partial class InsightsTests
     public async Task FN058_01_UTCID01_Dashboard()
     {
         var members = new Members(new(_tenant, Guid.NewGuid(), Guid.NewGuid()), new(_tenant, Guid.NewGuid(), Guid.NewGuid()));
-        var page = await Reports(Admin(Read), members: members).Handle(new GetRisks(_tenant, 1, 20), default);
+        var page = await Reports(Admin(Read), members: members).Handle(new GetEngagementRisksQuery(_tenant, 1, 20), default);
         Assert.Equal(2, page.Items.Count);
         Assert.Equal(2, _store.Roster!.Count);
     }
@@ -102,26 +140,26 @@ public sealed partial class InsightsTests
     [Fact, UnitCase("FN-058-01", "UTCID02", "A", Pre = "Super admin with INSIGHTS_REPORT_READ", Input = "open member care page of T1",
         Return = "No data", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN058_01_UTCID02_SuperAdmin()
-        => Assert.Equal(403, (await Fails(() => Reports(SuperAdmin(Read)).Handle(new GetRisks(_tenant, 1, 20), default))).Status);
+        => Assert.Equal(403, (await Fails(() => Reports(SuperAdmin(Read)).Handle(new GetEngagementRisksQuery(_tenant, 1, 20), default))).Status);
 
     [Fact, UnitCase("FN-058-01", "UTCID03", "A", Pre = "Association admin of T2", Input = "open member care page of T1",
         Return = "No data", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN058_01_UTCID03_OtherTenant()
         => Assert.Equal("FORBIDDEN", (await Fails(() => Reports(new Actor { TenantId = Guid.NewGuid(), Role = "ASSOCIATION_ADMIN", Permissions = new HashSet<string> { Read } })
-            .Handle(new GetRisks(_tenant, 1, 20), default))).Code);
+            .Handle(new GetEngagementRisksQuery(_tenant, 1, 20), default))).Code);
 
     [Fact, UnitCase("FN-058-01", "UTCID04", "B", Pre = "Association admin of T1", Input = "size = 101",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN058_01_UTCID04_Size101()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetRisks(_tenant, 1, 101), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetEngagementRisksQuery(_tenant, 1, 101), default))).Code);
 
     [Fact, UnitCase("FN-058-01", "UTCID05", "A", Pre = "Tenant package lacks ADVANCED_ANALYTICS", Input = "open member care page through pipeline",
         Return = "Handler not reached", Exception = "InsightsFailure 403 PACKAGE_CAPABILITY_DISABLED")]
     public async Task FN058_01_UTCID05_PackageDisabled()
     {
         var reached = false;
-        var behavior = new InsightsPackageBehavior<GetRisks, EngagementDashboardPage>(Admin(Read), new Package(false));
-        Assert.Equal("PACKAGE_CAPABILITY_DISABLED", (await Fails(() => behavior.Handle(new GetRisks(_tenant, 1, 20), _ => { reached = true; return Task.FromResult<EngagementDashboardPage>(null!); }, default))).Code);
+        var behavior = new InsightsPackageBehavior<GetEngagementRisksQuery, EngagementDashboardPage>(Admin(Read), new Package(false));
+        Assert.Equal("PACKAGE_CAPABILITY_DISABLED", (await Fails(() => behavior.Handle(new GetEngagementRisksQuery(_tenant, 1, 20), _ => { reached = true; return Task.FromResult<EngagementDashboardPage>(null!); }, default))).Code);
         Assert.False(reached);
     }
 
@@ -163,7 +201,7 @@ public sealed partial class InsightsTests
     {
         var wakeup = new EngagementNarrativeWakeup();
         var next = wakeup.Next;
-        var job = await new EngagementNarrativeJobHandler(Admin(Read), new Jobs(), new Package(), wakeup).Handle(new QueueEngagementNarrative(_tenant, Guid.NewGuid(), Guid.NewGuid()), default);
+        var job = await new NarrativeJobHandlers(Admin(Read), new Jobs(), new Package(), wakeup).Handle(new QueueEngagementNarrativeCommand(_tenant, Guid.NewGuid(), Guid.NewGuid()), default);
         Assert.Equal(EngagementJobStatus.QUEUED, job.Status);
         Assert.True(next.IsCompleted);
     }
@@ -171,27 +209,27 @@ public sealed partial class InsightsTests
     [Fact, UnitCase("FN-058-02", "UTCID02", "A", Pre = "Association admin of T1", Input = "companyId = Guid.Empty",
         Return = "No job", Exception = "InsightsFailure 400 INVALID_SUBJECT")]
     public async Task FN058_02_UTCID02_EmptyCompany()
-        => Assert.Equal("INVALID_SUBJECT", (await Fails(() => new EngagementNarrativeJobHandler(Admin(Read), new Jobs(), new Package()).Handle(new QueueEngagementNarrative(_tenant, Guid.Empty, Guid.NewGuid()), default))).Code);
+        => Assert.Equal("INVALID_SUBJECT", (await Fails(() => new NarrativeJobHandlers(Admin(Read), new Jobs(), new Package()).Handle(new QueueEngagementNarrativeCommand(_tenant, Guid.Empty, Guid.NewGuid()), default))).Code);
 
     [Fact, UnitCase("FN-058-02", "UTCID03", "N", Pre = "Job J1 SUCCEEDED; package still includes ADVANCED_ANALYTICS", Input = "get job J1",
         Return = "Job J1 with status SUCCEEDED")]
     public async Task FN058_02_UTCID03_GetResult()
     {
         var jobs = new Jobs { Stored = new(Guid.NewGuid(), _tenant, Guid.NewGuid(), EngagementJobStatus.SUCCEEDED, T0.AddMinutes(-2), T0.AddMinutes(-1), T0, 0, null, null) };
-        Assert.Equal(EngagementJobStatus.SUCCEEDED, (await new EngagementNarrativeJobHandler(Admin(Read), jobs, new Package()).Handle(new GetEngagementNarrativeJob(_tenant, jobs.Stored.JobId), default)).Status);
+        Assert.Equal(EngagementJobStatus.SUCCEEDED, (await new NarrativeJobHandlers(Admin(Read), jobs, new Package()).Handle(new GetEngagementNarrativeJobQuery(_tenant, jobs.Stored.JobId), default)).Status);
     }
 
     [Fact, UnitCase("FN-058-02", "UTCID04", "A", Pre = "Job id unknown", Input = "get job",
         Return = "No data", Exception = "InsightsFailure 404 AI_ANALYSIS_JOB_NOT_FOUND")]
     public async Task FN058_02_UTCID04_NotFound()
-        => Assert.Equal("AI_ANALYSIS_JOB_NOT_FOUND", (await Fails(() => new EngagementNarrativeJobHandler(Admin(Read), new Jobs(), new Package()).Handle(new GetEngagementNarrativeJob(_tenant, Guid.NewGuid()), default))).Code);
+        => Assert.Equal("AI_ANALYSIS_JOB_NOT_FOUND", (await Fails(() => new NarrativeJobHandlers(Admin(Read), new Jobs(), new Package()).Handle(new GetEngagementNarrativeJobQuery(_tenant, Guid.NewGuid()), default))).Code);
 
     [Fact, UnitCase("FN-058-02", "UTCID05", "A", Pre = "Job result used financial data; actor lacks INSIGHTS_FINANCIAL_READ", Input = "get job",
         Return = "Result hidden", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN058_02_UTCID05_FinancialResult()
     {
         var jobs = new Jobs { Stored = new(Guid.NewGuid(), _tenant, Guid.NewGuid(), EngagementJobStatus.SUCCEEDED, T0, T0, T0, 0, null, null, RequiresFinancialRead: true) };
-        Assert.Equal(403, (await Fails(() => new EngagementNarrativeJobHandler(Admin(Read), jobs, new Package()).Handle(new GetEngagementNarrativeJob(_tenant, jobs.Stored.JobId), default))).Status);
+        Assert.Equal(403, (await Fails(() => new NarrativeJobHandlers(Admin(Read), jobs, new Package()).Handle(new GetEngagementNarrativeJobQuery(_tenant, jobs.Stored.JobId), default))).Status);
     }
 
     private static EngagementNarrativeJob Leased(Guid tenant) => new() { JobId = Guid.NewGuid(), TenantId = tenant, CompanyId = Guid.NewGuid(), Attempts = 1 };
@@ -201,7 +239,7 @@ public sealed partial class InsightsTests
     public async Task FN058_02_UTCID06_Busy()
     {
         var jobs = new Jobs();
-        await new EngagementNarrativeJobRunner(jobs, new Package(), new Narrative(new InsightsFailure(429, "AI_BUSY"))).RunAsync(Leased(_tenant), Guid.NewGuid(), default);
+        await new NarrativeRunner(jobs, new Package(), new Narrative(new InsightsFailure(429, "AI_BUSY"))).RunAsync(Leased(_tenant), Guid.NewGuid(), default);
         Assert.True(jobs.Deferred);
         Assert.Null(jobs.Error);
     }
@@ -211,7 +249,7 @@ public sealed partial class InsightsTests
     public async Task FN058_02_UTCID07_UnexpectedError()
     {
         var jobs = new Jobs();
-        await new EngagementNarrativeJobRunner(jobs, new Package(), new Narrative(new InvalidOperationException("db password=..."))).RunAsync(Leased(_tenant), Guid.NewGuid(), default);
+        await new NarrativeRunner(jobs, new Package(), new Narrative(new InvalidOperationException("db password=..."))).RunAsync(Leased(_tenant), Guid.NewGuid(), default);
         Assert.Equal("AI_DEPENDENCY_UNAVAILABLE", jobs.Error);
     }
 
@@ -226,7 +264,7 @@ public sealed partial class InsightsTests
         Return = "Report with observed data; MEMBERSHIP_ACTIVE = 42")]
     public async Task FN059_01_UTCID01_Report()
     {
-        var report = await Reports(Admin(Read)).Handle(new GetReport(_tenant, "MEMBERSHIP", October), default);
+        var report = await Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "MEMBERSHIP", October), default);
         Assert.Equal("OBSERVED_DATA", report.Availability);
         Assert.Equal(42, report.Current.Single().Value);
     }
@@ -234,40 +272,40 @@ public sealed partial class InsightsTests
     [Fact, UnitCase("FN-059-01", "UTCID02", "A", Pre = "Association admin without INSIGHTS_FINANCIAL_READ", Input = "report PAYMENT",
         Return = "No data", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN059_01_UTCID02_PaymentWithoutFinance()
-        => Assert.Equal(403, (await Fails(() => Reports(Admin(Read)).Handle(new GetReport(_tenant, "PAYMENT", October), default))).Status);
+        => Assert.Equal(403, (await Fails(() => Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "PAYMENT", October), default))).Status);
 
     [Fact, UnitCase("FN-059-01", "UTCID03", "A", Pre = "Association admin of T1", Input = "report code REVENUE (removed type)",
         Return = "No data", Exception = "InsightsFailure 400 REPORT_NOT_SUPPORTED")]
     public async Task FN059_01_UTCID03_Unsupported()
-        => Assert.Equal("REPORT_NOT_SUPPORTED", (await Fails(() => Reports(Admin(Read)).Handle(new GetReport(_tenant, "REVENUE", October), default))).Code);
+        => Assert.Equal("REPORT_NOT_SUPPORTED", (await Fails(() => Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "REVENUE", October), default))).Code);
 
     [Fact, UnitCase("FN-059-01", "UTCID04", "B", Pre = "Association admin of T1", Input = "period exactly 366 days",
         Return = "Report returned")]
     public async Task FN059_01_UTCID04_Period366()
-        => Assert.NotNull(await Reports(Admin(Read)).Handle(new GetReport(_tenant, "MEMBERSHIP", new(October.Start, October.Start.AddDays(366))), default));
+        => Assert.NotNull(await Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "MEMBERSHIP", new(October.Start, October.Start.AddDays(366))), default));
 
     [Fact, UnitCase("FN-059-01", "UTCID05", "B", Pre = "Association admin of T1", Input = "period 366 days + 1 second",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN059_01_UTCID05_PeriodTooLong()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetReport(_tenant, "MEMBERSHIP", new(October.Start, October.Start.AddDays(366).AddSeconds(1))), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "MEMBERSHIP", new(October.Start, October.Start.AddDays(366).AddSeconds(1))), default))).Code);
 
     [Fact, UnitCase("FN-059-01", "UTCID06", "A", Pre = "Association admin of T1", Input = "period given in +07:00 offset",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN059_01_UTCID06_NotUtc()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetReport(_tenant, "MEMBERSHIP",
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "MEMBERSHIP",
             new(new DateTimeOffset(2026, 10, 1, 7, 0, 0, TimeSpan.FromHours(7)), October.End)), default))).Code);
 
     // FN-059-02 Request and download report export
     [Fact, UnitCase("FN-059-02", "UTCID01", "N", Pre = "Admin of T1 with INSIGHTS_EXPORT and INSIGHTS_REPORT_READ; report has data", Input = "export MEMBERSHIP as CSV",
         Return = "Export job QUEUED")]
     public async Task FN059_02_UTCID01_Queue()
-        => Assert.Equal(ExportJobStatus.QUEUED, (await Reports(Admin(Read, Export)).Handle(new QueueExport(_tenant, new ExportInput("MEMBERSHIP", "CSV", October), null, null), default)).Status);
+        => Assert.Equal(ExportJobStatus.QUEUED, (await Reports(Admin(Read, Export)).Handle(new QueueExportCommand(_tenant, new ExportInput("MEMBERSHIP", "CSV", October), null, null), default)).Status);
 
     [Fact, UnitCase("FN-059-02", "UTCID02", "A", Pre = "Admin of T1 with export permission", Input = "format DOCX",
         Return = "No job", Exception = "InsightsFailure 400 FORMAT_NOT_SUPPORTED")]
     public async Task FN059_02_UTCID02_Format()
     {
-        Assert.Equal("FORMAT_NOT_SUPPORTED", (await Fails(() => Reports(Admin(Read, Export)).Handle(new QueueExport(_tenant, new ExportInput("MEMBERSHIP", "DOCX", October), null, null), default))).Code);
+        Assert.Equal("FORMAT_NOT_SUPPORTED", (await Fails(() => Reports(Admin(Read, Export)).Handle(new QueueExportCommand(_tenant, new ExportInput("MEMBERSHIP", "DOCX", October), null, null), default))).Code);
         Assert.Equal(0, _store.Queued);
     }
 
@@ -276,23 +314,23 @@ public sealed partial class InsightsTests
     public async Task FN059_02_UTCID03_NoData()
     {
         _store.ObservedData = false;
-        Assert.Equal("REPORT_DATA_UNAVAILABLE", (await Fails(() => Reports(Admin(Read, Export)).Handle(new QueueExport(_tenant, new ExportInput("MEMBERSHIP", "XLSX", October), null, null), default))).Code);
+        Assert.Equal("REPORT_DATA_UNAVAILABLE", (await Fails(() => Reports(Admin(Read, Export)).Handle(new QueueExportCommand(_tenant, new ExportInput("MEMBERSHIP", "XLSX", October), null, null), default))).Code);
     }
 
     [Fact, UnitCase("FN-059-02", "UTCID04", "N", Pre = "Export of MEMBERSHIP is READY", Input = "download export",
         Return = "CSV file report.csv")]
     public async Task FN059_02_UTCID04_Download()
-        => Assert.Equal("report.csv", (await Reports(Admin(Read, Export)).Handle(new DownloadExport(_tenant, _store.Ready("MEMBERSHIP").Id, false), default)).FileName);
+        => Assert.Equal("report.csv", (await Reports(Admin(Read, Export)).Handle(new DownloadExportQuery(_tenant, _store.Ready("MEMBERSHIP").Id, false), default)).FileName);
 
     [Fact, UnitCase("FN-059-02", "UTCID05", "A", Pre = "Old export of removed report type LEGACY_REVENUE", Input = "get export status",
         Return = "No data", Exception = "InsightsFailure 410 REPORT_NOT_SUPPORTED")]
     public async Task FN059_02_UTCID05_RemovedType()
-        => Assert.Equal(410, (await Fails(() => Reports(Admin(Read, Export)).Handle(new GetExport(_tenant, _store.Ready("LEGACY_REVENUE").Id, false), default))).Status);
+        => Assert.Equal(410, (await Fails(() => Reports(Admin(Read, Export)).Handle(new GetExportQuery(_tenant, _store.Ready("LEGACY_REVENUE").Id, false), default))).Status);
 
     [Fact, UnitCase("FN-059-02", "UTCID06", "A", Pre = "Export id unknown", Input = "download export",
         Return = "No data", Exception = "InsightsFailure 404 EXPORT_NOT_FOUND")]
     public async Task FN059_02_UTCID06_NotFound()
-        => Assert.Equal("EXPORT_NOT_FOUND", (await Fails(() => Reports(Admin(Read, Export)).Handle(new DownloadExport(_tenant, Guid.NewGuid(), false), default))).Code);
+        => Assert.Equal("EXPORT_NOT_FOUND", (await Fails(() => Reports(Admin(Read, Export)).Handle(new DownloadExportQuery(_tenant, Guid.NewGuid(), false), default))).Code);
 
     // FN-060-01 Search activity log
     private static AuditFilter Filter(string? category = null, string? search = null, string? result = null) =>
@@ -305,7 +343,7 @@ public sealed partial class InsightsTests
     {
         _store.Events.AddRange([Event(_tenant), Event(Guid.NewGuid())]);
         var refresh = new Refresh();
-        var page = await Reports(Admin(Audit), refresh).Handle(new SearchAudit(_tenant, Filter(), null), default);
+        var page = await Reports(Admin(Audit), refresh).Handle(new SearchAuditQuery(_tenant, Filter(), null), default);
         Assert.Single(page.Items);
         Assert.Equal("SYNCHRONIZED", page.Synchronization!.Status);
         Assert.Empty(_store.Privileged);
@@ -315,7 +353,7 @@ public sealed partial class InsightsTests
         Return = "Result returned; privileged access AUDIT_SEARCH recorded")]
     public async Task FN060_01_UTCID02_SuperAdminRecorded()
     {
-        await Reports(SuperAdmin(Audit)).Handle(new SearchAudit(_tenant, Filter(), Guid.NewGuid()), default);
+        await Reports(SuperAdmin(Audit)).Handle(new SearchAuditQuery(_tenant, Filter(), Guid.NewGuid()), default);
         Assert.Equal(["AUDIT_SEARCH"], _store.Privileged);
     }
 
@@ -324,48 +362,48 @@ public sealed partial class InsightsTests
     public async Task FN060_01_UTCID03_Unauthenticated()
     {
         var refresh = new Refresh();
-        Assert.Equal(401, (await Fails(() => Reports(new Actor { AccountId = null, TenantId = _tenant, Role = "ASSOCIATION_ADMIN" }, refresh).Handle(new SearchAudit(_tenant, Filter(), null), default))).Status);
+        Assert.Equal(401, (await Fails(() => Reports(new Actor { AccountId = null, TenantId = _tenant, Role = "ASSOCIATION_ADMIN" }, refresh).Handle(new SearchAuditQuery(_tenant, Filter(), null), default))).Status);
         Assert.Equal(0, refresh.Calls);
     }
 
     [Fact, UnitCase("FN-060-01", "UTCID04", "A", Pre = "Admin of T1 with INSIGHTS_AUDIT_READ", Input = "category 'HACK'",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN060_01_UTCID04_BadCategory()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Audit)).Handle(new SearchAudit(_tenant, Filter("HACK"), null), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Audit)).Handle(new SearchAuditQuery(_tenant, Filter("HACK"), null), default))).Code);
 
     [Fact, UnitCase("FN-060-01", "UTCID05", "B", Pre = "Admin of T1 with INSIGHTS_AUDIT_READ", Input = "search text length 201",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN060_01_UTCID05_Search201()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Audit)).Handle(new SearchAudit(_tenant, Filter(search: new string('s', 201)), null), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Audit)).Handle(new SearchAuditQuery(_tenant, Filter(search: new string('s', 201)), null), default))).Code);
 
     [Fact, UnitCase("FN-060-01", "UTCID06", "B", Pre = "Admin of T1 with INSIGHTS_AUDIT_READ", Input = "search text length 200; category SECURITY",
         Return = "Result returned")]
     public async Task FN060_01_UTCID06_Search200()
-        => Assert.NotNull(await Reports(Admin(Audit)).Handle(new SearchAudit(_tenant, Filter("SECURITY", new string('s', 200)), null), default));
+        => Assert.NotNull(await Reports(Admin(Audit)).Handle(new SearchAuditQuery(_tenant, Filter("SECURITY", new string('s', 200)), null), default));
 
     // FN-060-02 Request and download activity log export
     [Fact, UnitCase("FN-060-02", "UTCID01", "N", Pre = "Super admin with INSIGHTS_EXPORT and INSIGHTS_AUDIT_READ", Input = "export platform-wide log (no tenant)",
         Return = "Audit export job QUEUED")]
     public async Task FN060_02_UTCID01_PlatformExport()
-        => Assert.Equal("AUDIT", (await Reports(SuperAdmin(Export, Audit)).Handle(new QueueExport(null, null, Filter(), null), default)).Kind);
+        => Assert.Equal("AUDIT", (await Reports(SuperAdmin(Export, Audit)).Handle(new QueueExportCommand(null, null, Filter(), null), default)).Kind);
 
     [Fact, UnitCase("FN-060-02", "UTCID02", "A", Pre = "Admin of T1 with INSIGHTS_EXPORT but without INSIGHTS_AUDIT_READ", Input = "export log of T1",
         Return = "No job", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN060_02_UTCID02_NoAuditPermission()
-        => Assert.Equal(403, (await Fails(() => Reports(Admin(Export)).Handle(new QueueExport(_tenant, null, Filter(), null), default))).Status);
+        => Assert.Equal(403, (await Fails(() => Reports(Admin(Export)).Handle(new QueueExportCommand(_tenant, null, Filter(), null), default))).Status);
 
     [Fact, UnitCase("FN-060-02", "UTCID03", "A", Pre = "Admin of T1 with export permissions", Input = "result filter 'MAYBE'",
         Return = "No job", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN060_02_UTCID03_BadResult()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Export, Audit)).Handle(new QueueExport(_tenant, null, Filter(result: "MAYBE"), null), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Export, Audit)).Handle(new QueueExportCommand(_tenant, null, Filter(result: "MAYBE"), null), default))).Code);
 
     [Fact, UnitCase("FN-060-02", "UTCID04", "N", Pre = "Audit export of T1 READY", Input = "admin of T1 downloads it",
         Return = "File returned")]
     public async Task FN060_02_UTCID04_Download()
-        => Assert.NotEmpty((await Reports(Admin(Export, Audit)).Handle(new DownloadExport(_tenant, _store.Ready("AUDIT").Id, true), default)).Bytes);
+        => Assert.NotEmpty((await Reports(Admin(Export, Audit)).Handle(new DownloadExportQuery(_tenant, _store.Ready("AUDIT").Id, true), default)).Bytes);
 
     [Fact, UnitCase("FN-060-02", "UTCID05", "A", Pre = "Admin of T1 with export permissions", Input = "request both report and audit export in one call",
         Return = "No job", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN060_02_UTCID05_BothKinds()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read, Export, Audit)).Handle(new QueueExport(_tenant, new ExportInput("MEMBERSHIP", "CSV", October), Filter(), null), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read, Export, Audit)).Handle(new QueueExportCommand(_tenant, new ExportInput("MEMBERSHIP", "CSV", October), Filter(), null), default))).Code);
 }

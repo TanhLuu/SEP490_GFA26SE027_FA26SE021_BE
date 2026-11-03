@@ -1,11 +1,11 @@
 using BizConnect.Tenancy;
 using BizConnect.Caching;
-using BizConnect.InsightsAudit.API;
 using BizConnect.InsightsAudit.API.Security;
 using BizConnect.InsightsAudit.Application;
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Domain.Rules;
 using BizConnect.InsightsAudit.Infrastructure;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights").ToArray());
@@ -18,15 +18,15 @@ builder.Services.AddControllers().AddJsonOptions(o=>{o.JsonSerializerOptions.Unm
     o.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement{{new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Reference=new(){Type=Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,Id="Bearer"}},Array.Empty<string>()}});
 });builder.Services.AddProblemDetails();
 builder.Services.AddApplication();builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddTrustedAuthentication();builder.Services.AddHostedService<ExportWorker>();builder.Services.AddHostedService<OwnerSyncWorker>();builder.Services.AddHostedService<EngagementNarrativeWorker>();
-builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
+builder.Services.AddTrustedAuthentication();
+builder.Services.AddHealthChecks();
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app=builder.Build();
 app.UseForwardedHeaders();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {
     using(var scope=app.Services.CreateScope()){
         await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();
-        await ((ReportingStore)scope.ServiceProvider.GetRequiredService<IReportingStore>()).SeedCatalogAsync(CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<ReportingStore>().SeedCatalogAsync(CancellationToken.None);
     }
     await app.DisposeAsync();return;
 }
@@ -41,7 +41,7 @@ if(args.Contains("--sync-insights",StringComparer.Ordinal)){
         }
         var start=DateTimeOffset.Parse(cfg["start"]!,System.Globalization.CultureInfo.InvariantCulture);
         var end=DateTimeOffset.Parse(cfg["end"]!,System.Globalization.CultureInfo.InvariantCulture);
-        var result=await scope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.Integration.OwnerProjectionSync>().RunAsync(cfg["source"]!,tenant,start,end,cfg.GetValue("max-pages",100),CancellationToken.None);
+        var result=await scope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.External.OwnerProjectionSync>().RunAsync(cfg["source"]!,tenant,start,end,cfg.GetValue("max-pages",100),CancellationToken.None);
         Console.WriteLine($"INSIGHTS_SYNC_OK Snapshots={result.Snapshots} Evidence={result.Evidence}");
     }catch(InsightsFailure error){Console.Error.WriteLine(error.Code);Environment.ExitCode=1;}
     catch{Console.Error.WriteLine("INSIGHTS_SYNC_FAILED");Environment.ExitCode=1;}

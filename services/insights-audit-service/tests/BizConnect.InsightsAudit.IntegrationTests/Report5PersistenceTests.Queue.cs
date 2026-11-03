@@ -1,6 +1,6 @@
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Domain.Entities;
-using BizConnect.InsightsAudit.Infrastructure.Persistence;
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 

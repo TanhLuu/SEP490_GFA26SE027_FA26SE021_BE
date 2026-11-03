@@ -1,4 +1,10 @@
-using BizConnect.InsightsAudit.Application;
+using BizConnect.InsightsAudit.Application.Features.Exports;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Application.Features.Audit.Queries.SearchAudit;
+using BizConnect.InsightsAudit.Application.Features.Exports.Commands.QueueExport;
+using BizConnect.InsightsAudit.Application.Features.Exports.Queries.DownloadExport;
+using BizConnect.InsightsAudit.Application.Features.Reports.Queries.GetReport;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.Testing;
 using Xunit;
@@ -45,13 +51,13 @@ public sealed partial class InsightsTests
     [Fact, UnitCase("FN-058-01", "UTCID12", "B", Pre = "Association admin of T1", Input = "page = 0",
         Return = "No data", Exception = "InsightsFailure 400 INVALID_FILTER")]
     public async Task FN058_01_UTCID12_PageZero()
-        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetRisks(_tenant, 0, 20), default))).Code);
+        => Assert.Equal("INVALID_FILTER", (await Fails(() => Reports(Admin(Read)).Handle(new GetEngagementRisksQuery(_tenant, 0, 20), default))).Code);
 
     [Fact, UnitCase("FN-058-01", "UTCID13", "N", Pre = "Member directory not configured", Input = "page 1, size 20",
         Return = "Store called without a roster")]
     public async Task FN058_01_UTCID13_NoRosterSource()
     {
-        await Reports(Admin(Read)).Handle(new GetRisks(_tenant, 1, 20), default);
+        await Reports(Admin(Read)).Handle(new GetEngagementRisksQuery(_tenant, 1, 20), default);
         Assert.Null(_store.Roster);
     }
 
@@ -59,7 +65,7 @@ public sealed partial class InsightsTests
         Return = "No data", Exception = "InsightsFailure 401")]
     public async Task FN058_01_UTCID14_Unauthenticated()
         => Assert.Equal(401, (await Fails(() => Reports(new Actor { AccountId = null, TenantId = _tenant, Role = "ASSOCIATION_ADMIN", Permissions = new HashSet<string> { Read } })
-            .Handle(new GetRisks(_tenant, 1, 20), default))).Status);
+            .Handle(new GetEngagementRisksQuery(_tenant, 1, 20), default))).Status);
 
     // FN-059-01
     [Fact, UnitCase("FN-059-01", "UTCID07", "B", Pre = "No observed data for October", Input = "report MEMBERSHIP",
@@ -67,7 +73,7 @@ public sealed partial class InsightsTests
     public async Task FN059_01_UTCID07_NoData()
     {
         _store.ObservedData = false;
-        var report = await Reports(Admin(Read)).Handle(new GetReport(_tenant, "MEMBERSHIP", October), default);
+        var report = await Reports(Admin(Read)).Handle(new GetReportQuery(_tenant, "MEMBERSHIP", October), default);
         Assert.Equal("NO_DATA", report.Availability);
         Assert.Empty(report.Current);
     }
@@ -77,7 +83,7 @@ public sealed partial class InsightsTests
         Return = "No job", Exception = "InsightsFailure 400 TENANT_SCOPE_REQUIRED")]
     public async Task FN059_02_UTCID07_ReportNeedsTenant()
     {
-        Assert.Equal("TENANT_SCOPE_REQUIRED", (await Fails(() => Reports(SuperAdmin(Read, Export)).Handle(new QueueExport(null, new ExportInput("MEMBERSHIP", "CSV", October), null, null), default))).Code);
+        Assert.Equal("TENANT_SCOPE_REQUIRED", (await Fails(() => Reports(SuperAdmin(Read, Export)).Handle(new QueueExportCommand(null, new ExportInput("MEMBERSHIP", "CSV", October), null, null), default))).Code);
         Assert.Equal(0, _store.Queued);
     }
 
@@ -85,7 +91,7 @@ public sealed partial class InsightsTests
     [Fact, UnitCase("FN-060-01", "UTCID07", "A", Pre = "Admin of T1 without INSIGHTS_AUDIT_READ", Input = "search log",
         Return = "No data", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN060_01_UTCID07_NoAuditPermission()
-        => Assert.Equal(403, (await Fails(() => Reports(Admin(Read)).Handle(new SearchAudit(_tenant, Filter(), null), default))).Status);
+        => Assert.Equal(403, (await Fails(() => Reports(Admin(Read)).Handle(new SearchAuditQuery(_tenant, Filter(), null), default))).Status);
 
     // FN-060-02
     [Fact, UnitCase("FN-060-02", "UTCID06", "A", Pre = "Audit export of T1 READY; caller is admin of T2", Input = "download it through T1",
@@ -94,14 +100,14 @@ public sealed partial class InsightsTests
     {
         var id = _store.Ready("AUDIT").Id;
         var other = new Actor { TenantId = Guid.NewGuid(), Role = "ASSOCIATION_ADMIN", Permissions = new HashSet<string> { Export, Audit } };
-        Assert.Equal(403, (await Fails(() => Reports(other).Handle(new DownloadExport(_tenant, id, true), default))).Status);
+        Assert.Equal(403, (await Fails(() => Reports(other).Handle(new DownloadExportQuery(_tenant, id, true), default))).Status);
     }
 
     [Fact, UnitCase("FN-060-02", "UTCID07", "A", Pre = "Super admin with INSIGHTS_AUDIT_READ only", Input = "export platform-wide log",
         Return = "No job", Exception = "InsightsFailure 403 FORBIDDEN")]
     public async Task FN060_02_UTCID07_SuperAdminWithoutExport()
     {
-        Assert.Equal(403, (await Fails(() => Reports(SuperAdmin(Audit)).Handle(new QueueExport(null, null, Filter(), null), default))).Status);
+        Assert.Equal(403, (await Fails(() => Reports(SuperAdmin(Audit)).Handle(new QueueExportCommand(null, null, Filter(), null), default))).Status);
         Assert.Equal(0, _store.Queued);
     }
 }

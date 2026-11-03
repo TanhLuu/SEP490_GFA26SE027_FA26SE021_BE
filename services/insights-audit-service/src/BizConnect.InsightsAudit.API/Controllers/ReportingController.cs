@@ -1,5 +1,17 @@
-using BizConnect.InsightsAudit.Domain;
-using BizConnect.InsightsAudit.Application;
+using BizConnect.InsightsAudit.Domain.Enums;
+using BizConnect.InsightsAudit.Application.Common;
+using BizConnect.InsightsAudit.Application.Features.Audit;
+using BizConnect.InsightsAudit.Application.Features.Exports;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Application.Features.Reports;
+using BizConnect.InsightsAudit.Application.Features.Audit.Queries.SearchAudit;
+using BizConnect.InsightsAudit.Application.Features.Exports.Commands.QueueExport;
+using BizConnect.InsightsAudit.Application.Features.Exports.Queries.DownloadExport;
+using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExport;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementNarrativeJob;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
+using BizConnect.InsightsAudit.Application.Features.Reports.Queries.GetReport;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,19 +23,19 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
 {
     private Guid? Correlation=>Guid.TryParse(HttpContext.TraceIdentifier,out var id)?id:null;
     [HttpGet("audit")]
-    public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.AuditEvent>> Audit(Guid tenantId,[FromQuery]AuditFilter filter,CancellationToken ct)=>mediator.Send(new SearchAudit(tenantId,filter,Correlation),ct);
+    public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.AuditEvent>> Audit(Guid tenantId,[FromQuery]AuditFilter filter,CancellationToken ct)=>mediator.Send(new SearchAuditQuery(tenantId,filter,Correlation),ct);
     [HttpGet("reports/{code}")]
-    public Task<ReportResult> Report(Guid tenantId,string code,[FromQuery]PeriodFilter period,CancellationToken ct)=>mediator.Send(new GetReport(tenantId,code,period),ct);
+    public Task<ReportResult> Report(Guid tenantId,string code,[FromQuery]PeriodFilter period,CancellationToken ct)=>mediator.Send(new GetReportQuery(tenantId,code,period),ct);
     [HttpPost("report-exports")]
     public async Task<ActionResult<ExportStatus>> Export(Guid tenantId,ExportInput input,CancellationToken ct)
-    {var result=await mediator.Send(new QueueExport(tenantId,input,null,Correlation),ct);return Accepted(result);}
+    {var result=await mediator.Send(new QueueExportCommand(tenantId,input,null,Correlation),ct);return Accepted(result);}
     [HttpPost("audit-exports")]
     public async Task<ActionResult<ExportStatus>> AuditExport(Guid tenantId,AuditFilter input,CancellationToken ct)
-    {var result=await mediator.Send(new QueueExport(tenantId,null,input,Correlation),ct);return Accepted(result);}
+    {var result=await mediator.Send(new QueueExportCommand(tenantId,null,input,Correlation),ct);return Accepted(result);}
     [HttpGet("report-exports/{id:guid}")]
-    public Task<ExportStatus> Status(Guid tenantId,Guid id,CancellationToken ct)=>mediator.Send(new GetExport(tenantId,id,false),ct);
+    public Task<ExportStatus> Status(Guid tenantId,Guid id,CancellationToken ct)=>mediator.Send(new GetExportQuery(tenantId,id,false),ct);
     [HttpGet("audit-exports/{id:guid}")]
-    public Task<ExportStatus> AuditStatus(Guid tenantId,Guid id,CancellationToken ct)=>mediator.Send(new GetExport(tenantId,id,true),ct);
+    public Task<ExportStatus> AuditStatus(Guid tenantId,Guid id,CancellationToken ct)=>mediator.Send(new GetExportQuery(tenantId,id,true),ct);
     [HttpGet("report-exports/{id:guid}/download")]
     public Task<IActionResult> Download(Guid tenantId,Guid id,CancellationToken ct)=>this.ExportFileAsync(mediator,tenantId,id,false,ct);
     [HttpGet("audit-exports/{id:guid}/download")]
@@ -37,12 +49,12 @@ public sealed class AdminAuditController(ISender mediator) : ControllerBase
 {
     private Guid? Correlation=>Guid.TryParse(HttpContext.TraceIdentifier,out var id)?id:null;
     [HttpGet("audit")]
-    public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.AuditEvent>> Audit([FromQuery]AuditFilter filter,CancellationToken ct)=>mediator.Send(new SearchAudit(null,filter,Correlation),ct);
+    public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.AuditEvent>> Audit([FromQuery]AuditFilter filter,CancellationToken ct)=>mediator.Send(new SearchAuditQuery(null,filter,Correlation),ct);
     [HttpPost("audit-exports")]
     public async Task<ActionResult<ExportStatus>> AuditExport(AuditFilter input,CancellationToken ct)
-    {var result=await mediator.Send(new QueueExport(null,null,input,Correlation),ct);return Accepted(result);}
+    {var result=await mediator.Send(new QueueExportCommand(null,null,input,Correlation),ct);return Accepted(result);}
     [HttpGet("audit-exports/{id:guid}")]
-    public Task<ExportStatus> AuditStatus(Guid id,CancellationToken ct)=>mediator.Send(new GetExport(null,id,true),ct);
+    public Task<ExportStatus> AuditStatus(Guid id,CancellationToken ct)=>mediator.Send(new GetExportQuery(null,id,true),ct);
     [HttpGet("audit-exports/{id:guid}/download")]
     public Task<IActionResult> AuditDownload(Guid id,CancellationToken ct)=>this.ExportFileAsync(mediator,null,id,true,ct);
 }
@@ -50,7 +62,7 @@ public sealed class AdminAuditController(ISender mediator) : ControllerBase
 internal static class ExportFiles
 {
     public static async Task<IActionResult> ExportFileAsync(this ControllerBase controller,ISender mediator,Guid? tenant,Guid id,bool audit,CancellationToken ct)
-    {var file=await mediator.Send(new DownloadExport(tenant,id,audit),ct);controller.Response.Headers["X-Checksum-Sha256"]=file.Checksum;return controller.File(file.Bytes,file.ContentType,file.FileName);}
+    {var file=await mediator.Send(new DownloadExportQuery(tenant,id,audit),ct);controller.Response.Headers["X-Checksum-Sha256"]=file.Checksum;return controller.File(file.Bytes,file.ContentType,file.FileName);}
 }
 [ApiController,Authorize,Route("api/insights/tenants/{tenantId:guid}/engagement")]
 public sealed class EngagementController(ISender mediator) : ControllerBase
@@ -59,14 +71,14 @@ public sealed class EngagementController(ISender mediator) : ControllerBase
     [HttpPost("{companyId:guid}/ai-analysis")]
     public async Task<ActionResult<EngagementNarrativeJobView>> Narrative(Guid tenantId, Guid companyId, NarrativeInput input, CancellationToken ct)
     {
-        var job = await mediator.Send(new QueueEngagementNarrative(tenantId, companyId, input.ClientRequestId), ct);
+        var job = await mediator.Send(new QueueEngagementNarrativeCommand(tenantId, companyId, input.ClientRequestId), ct);
         if (job.Status is EngagementJobStatus.SUCCEEDED or EngagementJobStatus.FAILED) return Ok(job);
         Response.Headers.RetryAfter = job.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return AcceptedAtAction(nameof(NarrativeStatus), new { tenantId, jobId = job.JobId }, job);
     }
     [HttpGet("ai-analysis/jobs/{jobId:guid}")]
     public Task<EngagementNarrativeJobView> NarrativeStatus(Guid tenantId, Guid jobId, CancellationToken ct) =>
-        mediator.Send(new GetEngagementNarrativeJob(tenantId, jobId), ct);
+        mediator.Send(new GetEngagementNarrativeJobQuery(tenantId, jobId), ct);
     [HttpGet]
-    public Task<EngagementDashboardPage> List(Guid tenantId,CancellationToken ct,int page=1,int size=50)=>mediator.Send(new GetRisks(tenantId,page,size),ct);
+    public Task<EngagementDashboardPage> List(Guid tenantId,CancellationToken ct,int page=1,int size=50)=>mediator.Send(new GetEngagementRisksQuery(tenantId,page,size),ct);
 }

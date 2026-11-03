@@ -1,5 +1,5 @@
 using BizConnect.InsightsAudit.Domain.Entities;
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;

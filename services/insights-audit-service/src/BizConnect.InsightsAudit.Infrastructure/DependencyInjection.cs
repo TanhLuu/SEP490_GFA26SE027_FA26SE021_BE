@@ -1,9 +1,15 @@
 using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
-using BizConnect.InsightsAudit.Application;
+using BizConnect.InsightsAudit.Application.Common;
+using BizConnect.InsightsAudit.Application.Features.Audit;
+using BizConnect.InsightsAudit.Application.Features.Exports;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Application.Features.Reports;
+using BizConnect.InsightsAudit.Infrastructure.External;
+using BizConnect.InsightsAudit.Infrastructure.Messaging;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
-using BizConnect.InsightsAudit.Infrastructure.Exports;
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,15 +25,19 @@ public static class DependencyInjection
         services.AddDbContext<InsightsAuditDbContext>((sp, options) => options.UseNpgsql(connection).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
-        services.AddScoped<IReportingStore,ReportingStore>();
-        services.AddSingleton<IAuditRefresh,Integration.AuditRefresh>();
-        services.AddHttpClient<IInsightsPackagePolicy,Integration.PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
-        services.AddScoped<IEngagementTenantMembers,Integration.CompanyEngagementMembers>();
+        // One store serves the four feature interfaces over the same DbContext.
+        services.AddScoped<ReportingStore>();
+        services.AddScoped<IAuditStore>(sp=>sp.GetRequiredService<ReportingStore>());
+        services.AddScoped<IReportStore>(sp=>sp.GetRequiredService<ReportingStore>());
+        services.AddScoped<IExportStore>(sp=>sp.GetRequiredService<ReportingStore>());
+        services.AddScoped<IEngagementRiskStore>(sp=>sp.GetRequiredService<ReportingStore>());
+        services.AddSingleton<IAuditRefresh,AuditRefresh>();
+        services.AddHttpClient<IInsightsPackagePolicy,PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
+        services.AddScoped<IEngagementTenantMembers,CompanyEngagementMembers>();
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
-        services.AddScoped<EngagementNarrativeJobRunner>();
         services.AddSingleton<EngagementNarrativeWakeup>();
-        services.AddScoped<IEngagementAssessmentFacts, Integration.EngagementAssessmentFacts>();
-        services.AddHttpClient<IEngagementNarrative, Integration.AiEngagementNarrative>(c =>
+        services.AddScoped<IEngagementAssessmentFacts, EngagementAssessmentFacts>();
+        services.AddHttpClient<IEngagementNarrative, AiEngagementNarrative>(c =>
         {
             var seconds = config.GetValue<double>("AiNarrative:TimeoutSeconds", 180);
             if (!double.IsFinite(seconds) || seconds is <= 0 or > 300)
@@ -35,6 +45,11 @@ public static class DependencyInjection
             c.Timeout = TimeSpan.FromSeconds(seconds); c.MaxResponseContentBufferSize = 1048576;
         })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        services.AddHttpClient<Integration.OwnerProjectionSync>(c=>c.Timeout=TimeSpan.FromSeconds(10)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});return services;
+        services.AddHttpClient<OwnerProjectionSync>(c=>c.Timeout=TimeSpan.FromSeconds(10)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false});
+        services.AddHostedService<ExportWorker>();
+        services.AddHostedService<OwnerSyncWorker>();
+        services.AddHostedService<EngagementNarrativeWorker>();
+        services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
+        return services;
     }
 }

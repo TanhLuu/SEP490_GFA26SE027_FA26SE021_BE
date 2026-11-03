@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using BizConnect.Contracts.Iam.V1;
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Domain.Rules;
 using Grpc.Core;
 using Grpc.Net.Client;
 

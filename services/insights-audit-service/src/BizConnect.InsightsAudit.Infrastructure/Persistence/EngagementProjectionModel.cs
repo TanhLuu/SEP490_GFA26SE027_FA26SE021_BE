@@ -1,4 +1,3 @@
-using BizConnect.InsightsAudit.Domain;
 using BizConnect.InsightsAudit.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence;

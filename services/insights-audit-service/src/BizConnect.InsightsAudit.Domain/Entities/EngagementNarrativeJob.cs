@@ -1,3 +1,5 @@
+using BizConnect.InsightsAudit.Domain.Enums;
+
 namespace BizConnect.InsightsAudit.Domain.Entities;
 
 public sealed class EngagementNarrativeJob

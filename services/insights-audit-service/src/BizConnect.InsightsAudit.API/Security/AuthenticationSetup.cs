@@ -1,8 +1,8 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using BizConnect.InsightsAudit.Application;
-using BizConnect.InsightsAudit.Domain;
+using BizConnect.InsightsAudit.Application.Common;
+using BizConnect.InsightsAudit.Domain.Rules;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
