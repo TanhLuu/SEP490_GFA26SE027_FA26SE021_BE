@@ -2,8 +2,8 @@ using MediatR;
 
 namespace BizConnect.IAM.Application.Features.Authorization.Queries.GetRole;
 
-public sealed class GetRoleQueryHandler(RoleManagementService roles) : IRequestHandler<GetRoleQuery, RoleView>
+public sealed class GetRoleQueryHandler(RoleActions roles) : IRequestHandler<GetRoleQuery, RoleView>
 {
-    public Task<RoleView> Handle(GetRoleQuery request, CancellationToken cancellationToken)
-        => roles.GetAsync(request.RoleId, cancellationToken);
+    public async Task<RoleView> Handle(GetRoleQuery request, CancellationToken ct)
+        => ScopeRules.View(await roles.RequireRoleAsync(request.RoleId, "iam.roles.read", ct, false));
 }

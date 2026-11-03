@@ -8,11 +8,3 @@ public sealed class CompleteInitialPasswordCommand(InitialPasswordRequest reques
 {
     public InitialPasswordRequest Request { get; } = request;
 }
-public sealed class CompleteInitialPasswordHandler(InitialPasswordService service) : IRequestHandler<CompleteInitialPasswordCommand, Unit>
-{
-    public async Task<Unit> Handle(CompleteInitialPasswordCommand request, CancellationToken ct)
-    {
-        await service.CompleteAsync(request.Request, ct);
-        return Unit.Value;
-    }
-}

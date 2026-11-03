@@ -1,6 +1,6 @@
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
-using BizConnect.IAM.Application.Integration;
+using BizConnect.IAM.Application.Features.CompanyOwners;
 using BizConnect.IAM.Domain.Enums;
 using MediatR;
 

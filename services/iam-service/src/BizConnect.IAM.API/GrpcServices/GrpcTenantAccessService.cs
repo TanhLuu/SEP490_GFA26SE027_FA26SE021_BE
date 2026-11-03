@@ -1,13 +1,13 @@
 using BizConnect.Contracts.Iam.V1;
 using BizConnect.IAM.API.Extensions;
-using BizConnect.IAM.Infrastructure.Integration;
+using BizConnect.IAM.Application.Features.Authorization.Commands.PlatformTenantAccess;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 
 namespace BizConnect.IAM.API.GrpcServices;
 
 [Authorize(AuthenticationSchemes = PlatformServiceAuthentication.SchemeName)]
-public sealed class GrpcTenantAccessService(PlatformTenantAccessProcessor processor) : IamTenantAccess.IamTenantAccessBase
+public sealed class GrpcTenantAccessService(MediatR.ISender mediator) : IamTenantAccess.IamTenantAccessBase
 {
     private async Task<AssociationAdminAccessResponse> ExecuteAsync(AssociationAdminAccessRequest request, string action, ServerCallContext context)
     {
@@ -23,7 +23,7 @@ public sealed class GrpcTenantAccessService(PlatformTenantAccessProcessor proces
         try
         {
             var command = new PlatformTenantAccessCommand(commandId, accountId, reqTenant, request.LifecycleVersion, action);
-            var result = await processor.HandleAsync(command, context.CancellationToken);
+            var result = await mediator.Send(command, context.CancellationToken);
             return new AssociationAdminAccessResponse
             {
                 Succeeded = true,

@@ -1,6 +1,5 @@
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Authentication;
-using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.Testing;

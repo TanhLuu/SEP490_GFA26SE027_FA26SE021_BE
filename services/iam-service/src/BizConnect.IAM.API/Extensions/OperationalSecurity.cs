@@ -1,6 +1,6 @@
 using System.Net;
 using BizConnect.IAM.Application.Abstractions;
-using BizConnect.IAM.Infrastructure.Integration;
+using BizConnect.IAM.Infrastructure.Messaging;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.Infrastructure.Security;
 using Microsoft.AspNetCore.HttpOverrides;

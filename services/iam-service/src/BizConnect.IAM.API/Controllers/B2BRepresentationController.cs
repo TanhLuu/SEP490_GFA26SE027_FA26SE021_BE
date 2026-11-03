@@ -1,3 +1,5 @@
+using BizConnect.IAM.Application.Features.B2B.Queries.GetB2BRepresentatives;
+using BizConnect.IAM.Application.Features.B2B.Queries.GetCompanyRepresentation;
 using BizConnect.IAM.API.Extensions;
 using BizConnect.IAM.Application.Features.B2B;
 using MediatR;

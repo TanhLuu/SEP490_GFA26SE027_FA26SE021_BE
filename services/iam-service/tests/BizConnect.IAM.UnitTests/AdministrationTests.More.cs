@@ -1,8 +1,6 @@
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Administration;
-using BizConnect.IAM.Application.Integration;
 using BizConnect.IAM.Application.Features.Authorization;
-using BizConnect.IAM.Infrastructure.Integration;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.Testing;
 using Xunit;

@@ -43,3 +43,9 @@ public sealed record SessionView(Guid SessionId, Guid? DeviceId, string? DeviceN
     DateTimeOffset? RevokedAt, bool IsCurrent);
 public sealed record DeviceView(Guid DeviceId, string? DeviceName, string? Platform, string? Browser,
     DateTimeOffset FirstSeenAt, DateTimeOffset LastSeenAt, DateTimeOffset? RevokedAt);
+
+public sealed class InitialPasswordRequest
+{
+    public string ChallengeToken { get; init; } = "";
+    public string NewPassword { get; init; } = "";
+}

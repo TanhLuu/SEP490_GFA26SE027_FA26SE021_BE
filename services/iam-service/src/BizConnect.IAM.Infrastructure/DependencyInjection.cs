@@ -2,6 +2,7 @@ using BizConnect.Persistence;
 ﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.IAM.Infrastructure.Persistence;
+using BizConnect.IAM.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,8 +14,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using BizConnect.IAM.Application.Features.Mfa;
-using BizConnect.IAM.Infrastructure.Integration;
-using BizConnect.IAM.Infrastructure.Notification;
+using BizConnect.IAM.Infrastructure.External;
+using BizConnect.IAM.Infrastructure.Messaging;
 using Microsoft.Extensions.Hosting;
 
 namespace BizConnect.IAM.Infrastructure;
@@ -115,6 +116,11 @@ public static class DependencyInjection
         services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
         services.AddScoped<ILastSuperAdminGuard, AccountAdministrationStore>();
         services.AddTransient<IStaffWelcomeMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
+        services.AddTransient<IAdministratorWelcomeSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
+        services.AddScoped<ProvisioningStore>();
+        services.AddScoped<IProvisioningLedger>(sp => sp.GetRequiredService<ProvisioningStore>());
+        services.AddScoped<IProvisioningLookups>(sp => sp.GetRequiredService<ProvisioningStore>());
+        services.AddScoped<BizConnect.IAM.Application.Features.CompanyOwners.ICompanyOwnerLookup, CompanyOwnerLookup>();
         // Creation inputs are validated under the RBAC lock only when provisioning is needed.
         // A usable administrator makes bootstrap a no-op even after inputs change or are removed.
         services.AddOptions<Application.Features.Administration.BootstrapSuperAdminOptions>().Bind(configuration.GetSection("BootstrapSuperAdmin"));
@@ -133,12 +139,12 @@ public static class DependencyInjection
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<TokenRetentionOptions>>().Value);
         services.AddScoped<TokenRetentionService>();
         services.AddHostedService<TokenRetentionWorker>();
-        services.AddScoped<BizConnect.IAM.Application.Features.B2B.ICompanyRepresentationReader, BizConnect.IAM.Infrastructure.Persistence.CompanyRepresentationReader>();
-        services.AddScoped<BizConnect.IAM.Application.Insights.IInsightsReader, InsightsReader>();
+        services.AddScoped<BizConnect.IAM.Application.Features.B2B.ICompanyRepresentationReader, BizConnect.IAM.Infrastructure.Persistence.Stores.CompanyRepresentationReader>();
+        services.AddScoped<BizConnect.IAM.Application.Features.Insights.IInsightsReader, InsightsReader>();
         services.AddScoped<EngagementSignalReader>();
-        services.AddScoped<BizConnect.IAM.Application.Insights.IEngagementSignalReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
-        services.AddScoped<BizConnect.IAM.Application.Insights.ITenantAdministratorReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
-        services.AddHttpClient<BizConnect.IAM.Application.Abstractions.ITenantMutationGate, BizConnect.IAM.Infrastructure.Integration.PlatformTenantMutationGate>(client =>
+        services.AddScoped<BizConnect.IAM.Application.Features.Insights.IEngagementSignalReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
+        services.AddScoped<BizConnect.IAM.Application.Features.Insights.ITenantAdministratorReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
+        services.AddHttpClient<BizConnect.IAM.Application.Abstractions.ITenantMutationGate, BizConnect.IAM.Infrastructure.External.PlatformTenantMutationGate>(client =>
         { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         return services;

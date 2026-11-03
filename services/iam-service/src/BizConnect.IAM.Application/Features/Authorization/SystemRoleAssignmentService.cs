@@ -22,7 +22,7 @@ public sealed class SystemRoleAssignmentService(IAuthorizationStore store, IAcco
         if (account is null) throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
         if (account.Status != AccountStatus.ACTIVE || account.EmailVerifiedAt is null) throw new IamException("ACCOUNT_NOT_ELIGIBLE");
         var now = clock.GetUtcNow();
-        var assignment = RoleManagementService.NewAssignment(request.AccountId, role.RoleId, scope, request.EffectiveFrom, request.ExpiresAt, request.Source, request.SourceId, now);
+        var assignment = RoleActions.NewAssignment(request.AccountId, role.RoleId, scope, request.EffectiveFrom, request.ExpiresAt, request.Source, request.SourceId, now);
         var duplicate = await ActiveRoleAssignmentPolicy.CheckAsync(store, request.AccountId, now, cancel, assignment, request.EffectiveFrom.HasValue);
         if (duplicate is not null) return ScopeRules.View(duplicate);
         store.Add(assignment);
@@ -34,7 +34,7 @@ public sealed class SystemRoleAssignmentService(IAuthorizationStore store, IAcco
     }, ct);
     public Task RevokeAsync(Guid assignmentId, RoleGrantSourceType source, string? reason, CancellationToken ct = default) => store.TransactionAsync(async cancel =>
     {
-        Source(source); reason = RoleManagementService.Reason(reason);
+        Source(source); reason = RoleActions.Reason(reason);
         var assignment = await store.AssignmentAsync(assignmentId, cancel) ?? throw new IamException("RESOURCE_NOT_FOUND", ErrorKind.NotFound);
         var role = await store.RoleAsync(assignment.RoleId, cancel);
         if (role?.RoleType != RoleType.SYSTEM || role.OwnerScopeType != OwnerScopeType.PLATFORM || role.OwnerScopeId != null ||

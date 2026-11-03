@@ -1,5 +1,7 @@
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Features.Administration;
+using BizConnect.IAM.Application.Features.Administration.Commands.BootstrapSuperAdmin;
+using MediatR;
 
 namespace BizConnect.IAM.API.Administration;
 
@@ -18,7 +20,7 @@ public static class SuperAdminBootstrapCommand
                 return 2;
             }
             await scope.ServiceProvider.GetRequiredService<IAuthorizationSeeder>().SeedAsync(ct);
-            var result = await scope.ServiceProvider.GetRequiredService<SuperAdminBootstrapService>().RunAsync(ct);
+            var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new BootstrapSuperAdminCommand(), ct);
             Console.WriteLine(result == BootstrapSuperAdminResult.Created
                 ? "SUPER_ADMIN created. Change the initial password at login and complete MFA. Remove bootstrap secrets and disable bootstrap now."
                 : "SUPER_ADMIN already exists. No account, password or role was changed.");

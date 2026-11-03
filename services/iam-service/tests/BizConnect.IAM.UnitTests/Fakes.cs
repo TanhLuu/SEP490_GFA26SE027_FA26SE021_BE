@@ -1,12 +1,11 @@
 using System.Text;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
-using BizConnect.IAM.Application.Features.Accounts;
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Mfa;
-using BizConnect.IAM.Application.Integration;
+using BizConnect.IAM.Application.Features.CompanyOwners;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 
@@ -485,17 +484,17 @@ public sealed class IamHarness
     public readonly TotpOptions Totp = new();
     public readonly SessionOptions Sessions = new();
 
-    public AccountLifecycleService Lifecycle() => new(Accounts, Hasher, Tokens, Sender, Policy, TokenOptions, Clock);
+    public LifecycleHandlers Lifecycle() => new(Accounts, Hasher, Tokens, Sender, Policy, TokenOptions, Clock);
     public SessionTokenIssuer Issuer() => new(Auth, Tokens, new FakeAccessTokens(), new RefreshTokenOptions());
-    public AuthenticationService Authentication() => new(Accounts, Auth, Hasher, Dummy, Tokens, Issuer(),
+    public AuthenticationHandlers Authentication() => new(Accounts, Auth, Hasher, Dummy, Tokens, Issuer(),
         new LoginSecurityPolicy(new LoginSecurityOptions()), Sessions, Requirement, Challenges, Totp, PasswordOptions, Clock);
-    public InitialPasswordService InitialPassword() => new(Accounts, Auth, Challenges, Hasher, Policy, Lifecycle(), Clock);
-    public MfaService MfaService() => new(Accounts, Auth, Mfa, Requirement, new PlainProtector(), new FakeTotp(), new FakeRecoveryCodes(),
+    public InitialPasswordHandlers InitialPassword() => new(Accounts, Auth, Challenges, Hasher, Policy, Lifecycle(), Clock);
+    public MfaHandlers MfaService() => new(Accounts, Auth, Mfa, Requirement, new PlainProtector(), new FakeTotp(), new FakeRecoveryCodes(),
         Challenges, Issuer(), Hasher, PasswordOptions, Totp, Sessions, Clock);
-    public AccountAdministrationService Administration(ICurrentAccount current)
+    public AdministrationHandlers Administration(ICurrentAccount current)
         => new(Rbac, new FakeAdminStore(Accounts), Accounts, Authorization, LastAdmin, current, Clock);
-    public RoleManagementService Roles(ICurrentAccount current) => new(Rbac, Accounts, Authorization, current, new ScopeRules(), Clock);
-    public BizConnect.IAM.Application.Features.Staff.StaffAccountService Staff(ICurrentAccount current)
+    public RoleHandlers Roles(ICurrentAccount current) => new(Rbac, Accounts, Authorization, current, new ScopeRules(), Clock);
+    public StaffHandlers Staff(ICurrentAccount current)
         => new(Rbac, Accounts, new BizConnect.IAM.Application.Features.Staff.StaffDelegationValidator(Rbac, Authorization, new ScopeRules(), Clock),
             Authorization, current, StaffSender, Hasher, Policy, Clock);
     public SystemRoleAssignmentService SystemRoles() => new(Rbac, Accounts, Clock, LastAdmin);

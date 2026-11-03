@@ -1,5 +1,5 @@
+using BizConnect.IAM.Application.Features.Insights.Queries.GetInsightEvidence;
 using BizConnect.Contracts.Insights.V1;
-using BizConnect.IAM.Application.Insights;
 using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -34,7 +34,7 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_CHANNEL_OR_SIZE"));
         }
 
-        var page = await mediator.Send(new ReadInsightEvidence(tenantId, request.Channel, after, size), context.CancellationToken);
+        var page = await mediator.Send(new GetInsightEvidenceQuery(tenantId, request.Channel, after, size), context.CancellationToken);
         var response = new GetEvidencePageResponse
         {
             Next = page.Next?.ToString("D") ?? string.Empty

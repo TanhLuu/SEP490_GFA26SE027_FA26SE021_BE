@@ -1,3 +1,4 @@
+using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Domain.Enums;
@@ -61,6 +62,6 @@ public static class AccountAdministrationRules
     public static string Reason(string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason)) throw new IamException("ADMIN_REASON_REQUIRED");
-        return RoleManagementService.Reason(reason)!;
+        return RoleActions.Reason(reason)!;
     }
 }

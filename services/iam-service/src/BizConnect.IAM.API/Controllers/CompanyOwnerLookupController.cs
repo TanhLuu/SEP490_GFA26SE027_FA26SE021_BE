@@ -1,6 +1,7 @@
+using BizConnect.IAM.Application.Features.CompanyOwners;
+using BizConnect.IAM.Application.Features.CompanyOwners.Queries.CompanyOwnerLookup;
 using BizConnect.IAM.API.Extensions;
 using BizConnect.IAM.Application.Common;
-using BizConnect.IAM.Application.Integration;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

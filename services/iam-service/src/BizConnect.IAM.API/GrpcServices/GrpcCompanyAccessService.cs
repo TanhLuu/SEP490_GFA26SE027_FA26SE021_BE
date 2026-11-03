@@ -1,13 +1,13 @@
 using BizConnect.Contracts.Iam.V1;
 using BizConnect.IAM.API.Extensions;
-using BizConnect.IAM.Infrastructure.Integration;
+using BizConnect.IAM.Application.Features.Authorization.Commands.CompanyOwnerAccess;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 
 namespace BizConnect.IAM.API.GrpcServices;
 
 [Authorize(AuthenticationSchemes = CompanyServiceAuthentication.SchemeName)]
-public sealed class GrpcCompanyAccessService(CompanyOwnerAccessProcessor processor) : IamCompanyAccess.IamCompanyAccessBase
+public sealed class GrpcCompanyAccessService(MediatR.ISender mediator) : IamCompanyAccess.IamCompanyAccessBase
 {
     public override async Task<CompanyOwnerAccessResponse> AssignCompanyOwnerAccess(CompanyOwnerAccessRequest request, ServerCallContext context)
     {
@@ -23,7 +23,7 @@ public sealed class GrpcCompanyAccessService(CompanyOwnerAccessProcessor process
         try
         {
             var command = new CompanyOwnerAccessCommand(commandId, accountId, reqCompany, request.LifecycleVersion, request.Action);
-            var result = await processor.HandleAsync(command, context.CancellationToken);
+            var result = await mediator.Send(command, context.CancellationToken);
             return new CompanyOwnerAccessResponse
             {
                 State = result.State,

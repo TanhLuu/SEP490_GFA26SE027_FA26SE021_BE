@@ -2,9 +2,9 @@ using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Administration.Queries.ListCompanyOwners;
 using BizConnect.IAM.Application.Features.Authorization;
-using BizConnect.IAM.Application.Integration;
+using BizConnect.IAM.Application.Features.CompanyOwners;
 using BizConnect.IAM.Domain.Enums;
-using BizConnect.IAM.Infrastructure.Integration;
+using BizConnect.IAM.Application.Features.Administration.Commands.HandOverAccount;
 using BizConnect.Testing;
 using Xunit;
 
@@ -220,8 +220,13 @@ public sealed partial class AdministrationTests
     }
 
     // FN-008-02 Hand over the responsible account
-    private AccountHandoverService Handover() => new(null!, _h.Hasher, _h.Policy, null!, _h.Authorization, _sa, _h.Accounts,
-        new FakeAdminStore(_h.Accounts), _h.Lifecycle(), _h.Clock);
+    private sealed class HandoverHandlers(HandOverAccountCommandHandler handler)
+    {
+        public Task<AccountHandoverResult> HandOverAsync(Guid id, AccountHandoverRequest request, CancellationToken ct) =>
+            handler.Handle(new(id, request), ct);
+    }
+    private HandoverHandlers Handover() => new(new(null!, null!, _h.Accounts, new FakeAdminStore(_h.Accounts), _h.Hasher, _h.Policy,
+        null!, _h.Authorization, _sa, _h.Lifecycle().Actions, _h.Clock));
 
     [Fact, UnitCase("FN-008-02", "UTCID01", "A", Pre = "Actor lacks iam.accounts.manage", Input = "handover to new@abc.vn",
         Return = "Account unchanged", Exception = "IamException FORBIDDEN")]

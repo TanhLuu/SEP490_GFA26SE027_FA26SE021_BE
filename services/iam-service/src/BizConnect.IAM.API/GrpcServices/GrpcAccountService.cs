@@ -1,10 +1,10 @@
+using BizConnect.IAM.Application.Features.B2B.Queries.GetCompanyRepresentation;
 using System.Security.Claims;
 using BizConnect.Contracts.Iam.V1;
 using BizConnect.IAM.API.Extensions;
 using BizConnect.IAM.Application.Features.Accounts.Queries.GetMyProfile;
 using BizConnect.IAM.Application.Features.Authorization.Queries.GetEffectivePermissions;
 using BizConnect.IAM.Application.Features.Authorization.Queries.GetMyCompanyAccess;
-using BizConnect.IAM.Application.Features.B2B;
 using BizConnect.IAM.Domain.Enums;
 using Grpc.Core;
 using MediatR;

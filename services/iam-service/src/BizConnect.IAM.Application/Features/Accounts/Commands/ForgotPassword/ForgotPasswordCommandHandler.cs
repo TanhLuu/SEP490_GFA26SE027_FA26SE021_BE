@@ -1,12 +1,13 @@
+using BizConnect.IAM.Domain.Enums;
 using MediatR;
 
 namespace BizConnect.IAM.Application.Features.Accounts.Commands.ForgotPassword;
 
-public sealed class ForgotPasswordCommandHandler(AccountLifecycleService accounts) : IRequestHandler<ForgotPasswordCommand, Unit>
+public sealed class ForgotPasswordCommandHandler(AccountActions actions) : IRequestHandler<ForgotPasswordCommand, Unit>
 {
-    public async Task<Unit> Handle(ForgotPasswordCommand request, CancellationToken cancellationToken)
+    public async Task<Unit> Handle(ForgotPasswordCommand request, CancellationToken ct)
     {
-        await accounts.ForgotPasswordAsync(request.Request.Email, cancellationToken);
+        await actions.RequestAsync(request.Request.Email, AccountActionTokenPurpose.PASSWORD_RESET, ct);
         return Unit.Value;
     }
 }

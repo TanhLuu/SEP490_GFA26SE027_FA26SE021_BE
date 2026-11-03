@@ -28,8 +28,8 @@ public sealed class AdminAccountsController(IMediator mediator) : ControllerBase
     public Task<AdminAccountView> Deactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "deactivate", request), ct);
     /// <summary>Gives the account to a new person (new email, temporary password); what it administers stays bound to it.</summary>
     [HttpPost("{id:guid}/handover")]
-    public Task<AccountHandoverResult> HandOver(Guid id, AccountHandoverRequest request,
-        [FromServices] BizConnect.IAM.Infrastructure.Integration.AccountHandoverService handover, CancellationToken ct) => handover.HandOverAsync(id, request, ct);
+    public Task<AccountHandoverResult> HandOver(Guid id, AccountHandoverRequest request, CancellationToken ct) =>
+        mediator.Send(new BizConnect.IAM.Application.Features.Administration.Commands.HandOverAccount.HandOverAccountCommand(id, request), ct);
     [HttpPost("{id:guid}/sessions/revoke")]
     public Task<ForceRevokeResult> Revoke(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ForceRevokeSessionsCommand(id, request), ct);
 }

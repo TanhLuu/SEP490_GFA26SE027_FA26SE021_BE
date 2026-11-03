@@ -1,9 +1,21 @@
+using BizConnect.IAM.Application.Abstractions;
+using BizConnect.IAM.Domain.Enums;
 using MediatR;
 
 namespace BizConnect.IAM.Application.Features.Authorization.Commands.SetRoleActive;
 
-public sealed class SetRoleActiveCommandHandler(RoleManagementService roles) : IRequestHandler<SetRoleActiveCommand, RoleView>
+public sealed class SetRoleActiveCommandHandler(IAuthorizationStore store, RoleActions roles, TimeProvider clock)
+    : IRequestHandler<SetRoleActiveCommand, RoleView>
 {
-    public Task<RoleView> Handle(SetRoleActiveCommand request, CancellationToken cancellationToken)
-        => roles.SetActiveAsync(request.RoleId, request.Request, request.Active, cancellationToken);
+    public Task<RoleView> Handle(SetRoleActiveCommand command, CancellationToken ct) => store.TransactionAsync(async cancel =>
+    {
+        var (id, active) = (command.RoleId, command.Active);
+        var role = await roles.RequireRoleAsync(id, "iam.roles.manage", cancel);
+        ScopeRules.Version(role.Version, command.Request.Version);
+        // Reactivation delegates all permissions again; do not allow restoration of stronger authority.
+        if (active) await roles.ValidateDelegationAsync(await store.RolePermissionsAsync(id, cancel), ScopeRules.Owner(role), cancel);
+        role.Status = active ? RoleStatus.ACTIVE : RoleStatus.INACTIVE; store.Touch(role, clock.GetUtcNow());
+        roles.Event(active ? "CustomRoleActivated" : "CustomRoleDeactivated", "Role", id, new { RoleId = id, ActorId = roles.Actor, role.OwnerScopeType, role.OwnerScopeId });
+        return ScopeRules.View(role) with { Version = role.Version + 1 };
+    }, ct);
 }
