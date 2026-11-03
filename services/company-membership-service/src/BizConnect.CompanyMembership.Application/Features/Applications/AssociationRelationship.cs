@@ -1,4 +1,3 @@
-using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 

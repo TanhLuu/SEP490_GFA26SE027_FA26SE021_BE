@@ -2,8 +2,10 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Applications;
 namespace BizConnect.CompanyMembership.Application.Features.Applications.Queries.ApplicationRelationships;
-public sealed class ApplicationRelationshipsQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, IDocumentStorage storage, IMembershipStore memberships, MediatR.ISender mediator) : MembershipApplicationContext(store, actor, clock, tenantValidation, storage, memberships, mediator), IRequestHandler<ApplicationRelationshipsQuery, IReadOnlyList<AssociationRelationship>>
+public sealed class ApplicationRelationshipsQueryHandler(ICompanyDataStore store, IBusinessActor actor) : IRequestHandler<ApplicationRelationshipsQuery, IReadOnlyList<AssociationRelationship>>
 {
     public async Task<IReadOnlyList<AssociationRelationship>> Handle(ApplicationRelationshipsQuery request, CancellationToken ct)
     {

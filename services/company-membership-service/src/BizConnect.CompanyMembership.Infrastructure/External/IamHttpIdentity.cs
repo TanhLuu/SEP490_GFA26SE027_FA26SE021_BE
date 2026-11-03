@@ -6,6 +6,7 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 // Only the audited local IAM authority is supported here. A different deployment authority
 // requires an explicit approved destination contract; HTTPS alone is not a credential-egress allowlist.

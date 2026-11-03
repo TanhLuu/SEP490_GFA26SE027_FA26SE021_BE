@@ -1,10 +1,6 @@
-using BizConnect.Storage;
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Domain.Common;
+using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using static BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.TenantChangeStatuses;
-using static BizConnect.PlatformTenant.Domain.Enums.TenantChangeRequestStatus;
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests;
 public static class TenantChangeRequestRules

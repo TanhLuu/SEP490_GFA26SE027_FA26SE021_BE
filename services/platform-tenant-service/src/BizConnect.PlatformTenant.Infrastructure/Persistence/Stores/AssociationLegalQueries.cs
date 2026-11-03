@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+
 using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;

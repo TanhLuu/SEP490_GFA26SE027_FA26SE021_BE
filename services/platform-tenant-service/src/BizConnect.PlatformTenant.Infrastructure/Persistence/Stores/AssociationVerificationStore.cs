@@ -1,11 +1,14 @@
-using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using BizConnect.PlatformTenant.Application.Common;
+using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
+
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Domain.Entities;
+
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
+
 using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;

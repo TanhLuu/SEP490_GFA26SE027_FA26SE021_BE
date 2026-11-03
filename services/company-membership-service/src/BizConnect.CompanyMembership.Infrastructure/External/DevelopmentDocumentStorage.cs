@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Documents;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 // Private Development-only binary store; Production must replace this port with its storage provider.
 public sealed class DevelopmentDocumentStorage(IConfiguration configuration, IHostEnvironment environment) : IDocumentStorage

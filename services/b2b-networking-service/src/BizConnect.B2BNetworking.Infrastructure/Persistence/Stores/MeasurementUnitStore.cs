@@ -1,7 +1,7 @@
 using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
-using BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
+using BizConnect.B2BNetworking.Application.Features.MeasurementUnits;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Rules;
 using Microsoft.EntityFrameworkCore;

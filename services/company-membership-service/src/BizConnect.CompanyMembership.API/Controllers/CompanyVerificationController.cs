@@ -6,6 +6,26 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Documents;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.CancelChangeRequest;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.CreateChangeRequest;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.DeleteVerificationDocument;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.OpenReverification;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.RecallChangeRequest;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.RequestVerificationInfo;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.ReviewVerificationCase;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.SubmitVerificationCase;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.UpdateChangeRequest;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.UploadVerificationDocument;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.CountVerificationCases;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.DownloadVerificationDocument;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetMyVerificationCase;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetVerificationCase;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListChangeDocumentTypes;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListMyVerificationCases;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListProfileChanges;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListVerificationCases;
 namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class VerificationUploadForm
 {
@@ -39,7 +59,7 @@ public sealed class CompanyVerificationController(IMediator mediator) : Controll
     [HttpPost("verification-cases/{caseId:guid}/recall")]
     public Task<VerificationCaseView> Recall(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => mediator.Send(new RecallChangeRequestCommand(companyId, caseId, input), ct);
     [HttpPost("verification-cases/{caseId:guid}/documents/upload"), RequestSizeLimit(MaximumUploadBytes), RequestFormLimits(MultipartBodyLengthLimit = MaximumUploadBytes)]
-    public async Task<ActionResult<CompanyVerificationDocument>> Upload(Guid companyId, Guid caseId, [FromForm] VerificationUploadForm form, CancellationToken ct)
+    public async Task<ActionResult<CompanyVerificationDocumentView>> Upload(Guid companyId, Guid caseId, [FromForm] VerificationUploadForm form, CancellationToken ct)
     {
         using var content = form.File.OpenReadStream();
         return StatusCode(201, await mediator.Send(new UploadVerificationDocumentCommand(companyId, caseId, form.Version, form.DocumentType, form.File.FileName, form.File.ContentType, content), ct));

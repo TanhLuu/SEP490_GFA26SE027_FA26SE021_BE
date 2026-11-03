@@ -1,7 +1,12 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.GetMembershipOptions;
-public sealed class GetMembershipOptionsQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, MediatR.ISender promotions, IMembershipStore memberships, MediatR.ISender mediator, IPlatformMembershipQuota? platformQuota = null) : MembershipCatalogContext(store, actor, clock, tenantValidation, promotions, memberships, mediator, platformQuota), IRequestHandler<GetMembershipOptionsQuery, MembershipOptions>
+public sealed class GetMembershipOptionsQueryHandler(MembershipCatalogActions actions, ICompanyDataStore store, IBusinessActor actor, ITargetTenantValidation tenantValidation) : IRequestHandler<GetMembershipOptionsQuery, MembershipOptions>
 {
     public Task<MembershipOptions> Handle(GetMembershipOptionsQuery request, CancellationToken cancellationToken)
     {
@@ -16,7 +21,7 @@ public sealed class GetMembershipOptionsQueryHandler(ICompanyDataStore store, IB
             await ApprovedBusinessProfile.RequireAsync(store, companyId, ct);
             var state = await MembershipRules.TenantAsync(tenantValidation, tenantId, ct);
             var packages = (await store.ListAsync<MembershipPackage>(x => x.TenantId == tenantId && x.Status == ActiveStatus.ACTIVE && x.CurrentVersionId != null, ct)).OrderBy(x => x.Code).ToArray();
-            await HydrateAsync(packages, ct);
+            await actions.HydrateAsync(packages, ct);
             // Missing authoritative Billing data is not a zero fee or a FREE package.
             return new MembershipOptions(packages, "PACKAGE_VERSION_PRICE", state.ToString());
         }, ct);

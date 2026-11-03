@@ -1,6 +1,5 @@
-using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
-using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;

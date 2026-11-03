@@ -1,10 +1,19 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.ListPackages;
-public sealed class ListPackagesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, MediatR.ISender promotions, IMembershipStore memberships, MediatR.ISender mediator, IPlatformMembershipQuota? platformQuota = null) : MembershipCatalogContext(store, actor, clock, tenantValidation, promotions, memberships, mediator, platformQuota), IRequestHandler<ListPackagesQuery, MembershipPage<MembershipPackage>>
+public sealed class ListPackagesQueryHandler(MembershipCatalogActions actions, IBusinessActor actor, IMembershipStore memberships) : IRequestHandler<ListPackagesQuery, MembershipPage<MembershipPackageView>>
 {
-    public async Task<MembershipPage<MembershipPackage>> Handle(ListPackagesQuery request, CancellationToken cancellationToken)
+    public async Task<MembershipPage<MembershipPackageView>> Handle(ListPackagesQuery request, CancellationToken cancellationToken)
+    {
+        var r = await HandleCoreAsync(request, cancellationToken);
+        return new(r.Items.Select(MembershipPackageView.From).ToArray(), r.Page, r.PageSize, r.Total);
+    }
+
+    private async Task<MembershipPage<MembershipPackage>> HandleCoreAsync(ListPackagesQuery request, CancellationToken cancellationToken)
     {
         var tenantId = request.TenantId;
         var status = request.Status;
@@ -15,7 +24,7 @@ public sealed class ListPackagesQueryHandler(ICompanyDataStore store, IBusinessA
         Rules.Page(page, size);
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
         var result = await memberships.PackagesAsync(tenantId, status, page, size, ct);
-        await HydrateAsync(result.Items, ct);
+        await actions.HydrateAsync(result.Items, ct);
         return result;
     }
 }

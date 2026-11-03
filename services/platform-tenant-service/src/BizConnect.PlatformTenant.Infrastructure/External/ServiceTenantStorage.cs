@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using Microsoft.Extensions.Configuration;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;

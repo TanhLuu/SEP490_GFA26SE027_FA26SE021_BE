@@ -2,8 +2,11 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Queries.CountVerificationCases;
-public sealed class CountVerificationCasesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, MediatR.ISender suspensions, ICompanyQueryStore queries, IRegistrationStore registrationStore, IVerificationStore verificationStore, MediatR.ISender mediator) : CompanyVerificationContext(store, actor, clock, storage, suspensions, queries, registrationStore, verificationStore, mediator), IRequestHandler<CountVerificationCasesQuery, VerificationQueueCounts>
+public sealed class CountVerificationCasesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<CountVerificationCasesQuery, VerificationQueueCounts>
 {
     public async Task<VerificationQueueCounts> Handle(CountVerificationCasesQuery request, CancellationToken ct)
     {

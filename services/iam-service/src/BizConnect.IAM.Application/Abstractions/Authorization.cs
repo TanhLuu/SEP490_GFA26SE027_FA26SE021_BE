@@ -46,3 +46,8 @@ public interface IAuthorizationStore
     void Add(AccountRoleAssignment assignment);
     void Touch(Role role, DateTimeOffset now);
 }
+
+public interface IRoleHolderReader
+{
+    Task<Guid[]> ActiveHoldersAsync(string roleCode, ScopeType scope, Guid? scopeId, DateTimeOffset now, int limit, CancellationToken ct);
+}

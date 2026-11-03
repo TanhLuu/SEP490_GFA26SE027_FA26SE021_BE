@@ -1,9 +1,10 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using MediatR;
+
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
+
+using BizConnect.PlatformTenant.Domain.Entities;
+
+using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class ManagedTenantStore(PlatformTenantDbContext db) : IManagedTenantStore

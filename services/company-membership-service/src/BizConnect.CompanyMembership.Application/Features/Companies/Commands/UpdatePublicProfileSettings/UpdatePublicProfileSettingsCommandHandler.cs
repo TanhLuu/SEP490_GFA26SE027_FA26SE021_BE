@@ -1,27 +1,37 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.Companies.Commands.UpdatePublicProfileSettings;
-public sealed class UpdatePublicProfileSettingsCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyDirectoryStore directoryStore, MediatR.ISender mediator, ICompanyRepresentativeLookup? representatives = null) : CompanyProfileContext(store, actor, clock, directoryStore, mediator, representatives), IRequestHandler<UpdatePublicProfileSettingsCommand, Company>
+public sealed class UpdatePublicProfileSettingsCommandHandler(CompanyProfileActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<UpdatePublicProfileSettingsCommand, CompanyView>
 {
-    public Task<Company> Handle(UpdatePublicProfileSettingsCommand request, CancellationToken cancellationToken)
+    public async Task<CompanyView> Handle(UpdatePublicProfileSettingsCommand request, CancellationToken cancellationToken)
+    {
+        var r = await HandleCoreAsync(request, cancellationToken);
+        return CompanyView.From(r);
+    }
+
+    private Task<Company> HandleCoreAsync(UpdatePublicProfileSettingsCommand request, CancellationToken cancellationToken)
     {
         var id = request.CompanyId;
         var input = request.Input;
         var ct = cancellationToken;
-        return WriteAsync(id, input.Version, async () =>
+        return actions.WriteAsync(id, input.Version, async () =>
         {
             Rules.Require(input.ShowDescription.HasValue && input.ShowFoundedDate.HasValue && input.ShowEmail.HasValue && input.ShowPhone.HasValue && input.ShowAddress.HasValue, 400, "PUBLIC_PROFILE_SETTINGS_REQUIRED");
-            var company = Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
+            var company = CompanyProfileActions.Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
             Rules.Require(!(input.ShowDescription == true && string.IsNullOrWhiteSpace(company.Description)) && !(input.ShowFoundedDate == true && company.FoundedDate is null) && !(input.ShowEmail == true && string.IsNullOrWhiteSpace(company.Email)) && !(input.ShowPhone == true && string.IsNullOrWhiteSpace(company.Phone)) && !(input.ShowAddress == true && string.IsNullOrWhiteSpace(company.Address)), 400, "PUBLIC_PROFILE_FIELD_EMPTY");
-            var before = PublicSettings(company);
+            var before = CompanyProfileActions.PublicSettings(company);
             company.PublicShowDescription = input.ShowDescription!.Value;
             company.PublicShowFoundedDate = input.ShowFoundedDate!.Value;
             company.PublicShowEmail = input.ShowEmail!.Value;
             company.PublicShowPhone = input.ShowPhone!.Value;
             company.PublicShowAddress = input.ShowAddress!.Value;
             company.PublicShowRepresentative = input.ShowRepresentative;
-            ProfileHistory.Record(store, id, "PUBLIC_SETTINGS", before, PublicSettings(company), ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, clock.GetUtcNow());
+            ProfileHistory.Record(store, id, "PUBLIC_SETTINGS", before, CompanyProfileActions.PublicSettings(company), ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, clock.GetUtcNow());
             return company;
         }, ct);
     }

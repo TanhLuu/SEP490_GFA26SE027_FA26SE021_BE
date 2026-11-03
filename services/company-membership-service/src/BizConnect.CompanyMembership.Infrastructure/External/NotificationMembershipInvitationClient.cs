@@ -9,6 +9,10 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Infrastructure.Messaging;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class NotificationMembershipInvitationClient(HttpClient client, IConfiguration config, IHostEnvironment environment, BizConnect.CompanyMembership.Infrastructure.Messaging.NotificationBrokerPublisher? broker = null) : IMembershipInvitationEmail, IDisposable
 {

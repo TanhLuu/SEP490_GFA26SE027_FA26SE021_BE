@@ -1,6 +1,6 @@
-using BizConnect.CompanyMembership.Application.Abstractions.Messaging;
 using MediatR;
 
+using BizConnect.CompanyMembership.Domain.Entities;
 namespace BizConnect.CompanyMembership.Application.Features.Community;
 public interface ICommunityLookupReader
 {

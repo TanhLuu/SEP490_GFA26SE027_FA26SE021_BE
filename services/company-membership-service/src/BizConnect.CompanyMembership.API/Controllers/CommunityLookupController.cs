@@ -3,6 +3,12 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Features.Community;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.CommunityParticipantNames;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCommunityEligibility;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCommunityMembership;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.GetMemberOwnerAccounts;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.ValidateCommunityTargets;
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Route("api/internal/community/tenants/{tenantId:guid}"), RequestSizeLimit(32768)]
 [Authorize(AuthenticationSchemes = CommunityLookupAuthentication.SchemeName)]

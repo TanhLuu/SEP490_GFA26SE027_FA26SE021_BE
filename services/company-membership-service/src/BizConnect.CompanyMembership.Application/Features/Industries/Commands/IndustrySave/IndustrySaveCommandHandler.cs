@@ -1,13 +1,20 @@
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Industries;
 namespace BizConnect.CompanyMembership.Application.Features.Industries.Commands.IndustrySave;
-public sealed class IndustrySaveCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyQueryStore queries, MediatR.ISender mediator, BizConnect.Caching.IReadCache? cache = null) : IndustryCatalogContext(store, actor, clock, queries, mediator, cache), IRequestHandler<IndustrySaveCommand, Industry>
+public sealed class IndustrySaveCommandHandler(IndustryCatalogActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<IndustrySaveCommand, IndustryCatalogView>
 {
-    public async Task<Industry> Handle(IndustrySaveCommand request, CancellationToken ct)
+    public async Task<IndustryCatalogView> Handle(IndustrySaveCommand request, CancellationToken ct)
+    {
+        var r = await HandleCoreAsync(request, ct);
+        return IndustryCatalogView.From(r);
+    }
+
+    private async Task<Industry> HandleCoreAsync(IndustrySaveCommand request, CancellationToken ct)
     {
         var id = request.id;
         var input = request.input;
@@ -16,9 +23,9 @@ public sealed class IndustrySaveCommandHandler(ICompanyDataStore store, IBusines
         var name = input.Name.Trim();
         Rules.Require(code.Length is >= 1 and <= 80 && code.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') && name.Length is >= 1 and <= 200 && !name.Any(char.IsControl), 400, "INVALID_INDUSTRY");
         Rules.Require(input.Status is { } status && Enum.IsDefined(status), 400, "INVALID_STATUS");
-        return await store.SerializedAsync(LockId, async () =>
+        return await store.SerializedAsync(IndustryCatalogActions.LockId, async () =>
         {
-            var item = id is { } existing ? await FindAsync(existing, ct) : new Industry
+            var item = id is { } existing ? await actions.FindAsync(existing, ct) : new Industry
             {
                 IndustryId = Guid.NewGuid()
             };

@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Invoices;
+using BizConnect.BillingPayment.Application.Features.Invoices;
 using MediatR;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Entities;
@@ -8,7 +9,7 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 using static BizConnect.BillingPayment.Application.Features.Invoices.InvoiceUseCaseRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Invoices.Queries.Get;
-public sealed class GetQueryHandler(MediatR.IMediator mediator, IInvoiceStore storeInvoiceStore, IBillingActor actor) : IRequestHandler<GetQuery, InvoiceDetail>
+public sealed class GetQueryHandler(InvoiceDetailActions details, IInvoiceStore storeInvoiceStore, IBillingActor actor) : IRequestHandler<GetQuery, InvoiceDetail>
 {
     public async Task<InvoiceDetail> Handle(GetQuery command, CancellationToken ct)
     {
@@ -16,7 +17,7 @@ public sealed class GetQueryHandler(MediatR.IMediator mediator, IInvoiceStore st
         var tenant = command.Tenant;
         var scope = ReadScope(tenant);
         var invoice = await storeInvoiceStore.ByIdAsync(id, scope, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
-        return await mediator.Send(new BizConnect.BillingPayment.Application.Features.Invoices.Queries.LoadInvoiceDetail.InvoiceDetailQuery(invoice), ct);
+        return await details.DetailAsync(invoice, ct);
     }
 
     private Guid? ReadScope(Guid? requested)

@@ -1,8 +1,5 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using MediatR;
+
+using BizConnect.PlatformTenant.Application.Features.Tenants;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
 public sealed class AdministratorProvisioning(PlatformMachineClient iam, IHttpClientFactory httpClients) : IAdministratorProvisioning

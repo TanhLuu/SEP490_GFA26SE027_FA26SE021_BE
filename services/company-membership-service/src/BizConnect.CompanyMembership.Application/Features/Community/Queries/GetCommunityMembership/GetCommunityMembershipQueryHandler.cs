@@ -1,5 +1,7 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Community;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCommunityMembership;
 public sealed class GetCommunityMembershipQueryHandler(ICommunityLookupReader reader) : IRequestHandler<GetCommunityMembershipQuery, MembershipContext>
 {

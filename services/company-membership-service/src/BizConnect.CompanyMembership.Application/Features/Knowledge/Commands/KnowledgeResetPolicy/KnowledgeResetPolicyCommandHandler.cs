@@ -1,10 +1,10 @@
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeResetPolicy;
-public sealed class KnowledgeResetPolicyCommandHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgeResetPolicyCommand, bool>
+public sealed class KnowledgeResetPolicyCommandHandler(ICompanyDataStore store, IBusinessActor actor) : IRequestHandler<KnowledgeResetPolicyCommand, bool>
 {
     public Task<bool> Handle(KnowledgeResetPolicyCommand request, CancellationToken ct)
     {

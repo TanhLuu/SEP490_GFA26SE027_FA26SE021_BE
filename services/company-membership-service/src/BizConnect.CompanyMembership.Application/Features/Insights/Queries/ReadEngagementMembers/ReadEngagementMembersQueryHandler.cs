@@ -1,6 +1,6 @@
-using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Insights;
 namespace BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementMembers;
 public sealed class ReadEngagementMembersQueryHandler(IEngagementMemberReader reader) : IRequestHandler<ReadEngagementMembersQuery, EngagementMemberPage>
 {

@@ -2,6 +2,7 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Documents;
 public static class DocumentEvidence
 {

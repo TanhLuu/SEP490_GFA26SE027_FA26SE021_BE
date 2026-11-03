@@ -1,15 +1,19 @@
+using System.IdentityModel.Tokens.Jwt;
+using Grpc.Core;
+using Grpc.Net.Client;
+using Microsoft.IdentityModel.Tokens;
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
+
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.IdentityModel.Tokens.Jwt;
+
 using System.Text.Json;
 using BizConnect.Contracts.Iam.V1;
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
-using Grpc.Core;
-using Grpc.Net.Client;
+
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
 // Independent machine credentials. Only Platform reads the signing key; receivers hold its public key.

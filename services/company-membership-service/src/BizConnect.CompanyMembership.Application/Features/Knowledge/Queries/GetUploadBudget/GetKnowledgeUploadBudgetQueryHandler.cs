@@ -1,5 +1,7 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.GetUploadBudget;
 public sealed class GetKnowledgeUploadBudgetQueryHandler(IAssociationKnowledgeOptions options, IBusinessActor actor) : IRequestHandler<GetKnowledgeUploadBudgetQuery, KnowledgeUploadBudgetView>
 {

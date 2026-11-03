@@ -1,7 +1,9 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
+
+using BizConnect.PlatformTenant.Domain.Entities;
+
+using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class TenantStore(PlatformTenantDbContext dbContext) : ITenantStore

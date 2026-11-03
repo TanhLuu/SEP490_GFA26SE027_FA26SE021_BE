@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Application.Abstractions.Messaging;
 using MediatR;
@@ -12,7 +13,7 @@ using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProv
 
 namespace BizConnect.BillingPayment.Application.Features.MembershipFeeInvoices.Commands.Cancel;
 public sealed record CancelCommand(Guid Tenant, Guid Source, Guid Company, Guid InvoiceId, CancelPlatformPayment Request) : ICommand<PaymentCancellationView>;
-public sealed class CancelCommandHandler(MediatR.IMediator mediator, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<CancelCommand, PaymentCancellationView>
+public sealed class CancelCommandHandler(PaymentCancellationActions cancellation, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<CancelCommand, PaymentCancellationView>
 {
     public Task<PaymentCancellationView> Handle(CancelCommand command, CancellationToken ct)
     {
@@ -23,6 +24,6 @@ public sealed class CancelCommandHandler(MediatR.IMediator mediator, TimeProvide
         var request = command.Request;
         caller.MembershipCaller(tenant, "billing.membership-fee.cancel");
         BillingActor.Require(company != Guid.Empty, 400, "INVALID_COMPANY_ID");
-        return mediator.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelSource.PaymentCancelSourceCommand(tenant, source, invoiceId, request, company), ct);
+        return cancellation.CancelSourceAsync(tenant, source, invoiceId, request, company, ct);
     }
 }

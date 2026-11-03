@@ -1,11 +1,11 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.TenantOperations.Queries.ResolveTenantFeatures;
-using BizConnect.PlatformTenant.Application.Features.TenantOperations.Queries.ResolveTenantQuotas;
+
+using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.AiEntitlements;
+
 using BizConnect.PlatformTenant.Domain.Entities;
-using MediatR;
+
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class AiEntitlementStore(PlatformTenantDbContext db) : IAiEntitlementStore

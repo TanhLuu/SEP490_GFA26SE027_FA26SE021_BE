@@ -1,8 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Companies;
 /// <summary>The values an owner changes freely. Identity and contact values change only through a verification case.</summary>
 public sealed class ProfileInput : VersionCommand

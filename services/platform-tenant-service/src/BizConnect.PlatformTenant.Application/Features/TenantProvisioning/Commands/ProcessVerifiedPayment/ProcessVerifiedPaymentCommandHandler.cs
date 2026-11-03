@@ -1,12 +1,13 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Domain.Exceptions;
 using MediatR;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Domain.Rules;
+
+using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands.ProcessVerifiedPayment;
-public sealed class ProcessVerifiedPaymentCommandHandler(ITenantActivationStore store, IActivationSessionStore sessions, ISender mediator) : PaymentStateContext(store), IRequestHandler<ProcessVerifiedPaymentCommand, VerifiedPaymentPersistenceResult>
+public sealed class ProcessVerifiedPaymentCommandHandler(ITenantActivationStore store, IActivationSessionStore sessions, TenantSubscriptionsActions tenantSubscriptionsActions, TenantProvisioningActions tenantProvisioningActions) : PaymentStateContext(store), IRequestHandler<ProcessVerifiedPaymentCommand, VerifiedPaymentPersistenceResult>
 {
     public async Task<VerifiedPaymentPersistenceResult> Handle(ProcessVerifiedPaymentCommand r, CancellationToken cancellationToken)
     {
@@ -38,7 +39,7 @@ public sealed class ProcessVerifiedPaymentCommandHandler(ITenantActivationStore 
                 }
                 else
                 {
-                    inbox = InboxMessage.Receive(payment.EventId, payment.SourceEventType, payment.SourceProducer, payment.SourceAggregateId is null ? "TenantSubscription" : "Invoice", payment.SourceAggregateId ?? payment.SubscriptionId, PayloadVersion, serializedPayload, payment.OccurredAt, receivedAt);
+                    inbox = InboxMessageRules.Receive(payment.EventId, payment.SourceEventType, payment.SourceProducer, payment.SourceAggregateId is null ? "TenantSubscription" : "Invoice", payment.SourceAggregateId ?? payment.SubscriptionId, PayloadVersion, serializedPayload, payment.OccurredAt, receivedAt);
                     store.Add(inbox);
                 }
 
@@ -50,9 +51,9 @@ public sealed class ProcessVerifiedPaymentCommandHandler(ITenantActivationStore 
                     if (state.Tenant.Status is TenantStatus.CLOSING or TenantStatus.CLOSED)
                         throw new ConflictException("Payments cannot be applied to a closing or closed Tenant.");
                     var changed = subscription.ConfirmVerifiedPayment(payment.InvoiceId, payment.VerifiedAt);
-                    var immediate = (await mediator.Send(new BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Queries.ReadImmediateInstructions.ReadImmediateInstructionsQuery([subscription.SubscriptionId]), cancellationToken)).Contains(subscription.SubscriptionId);
+                    var immediate = (await tenantSubscriptionsActions.GetImmediateChangeInstructionsAsync([subscription.SubscriptionId], cancellationToken)).Contains(subscription.SubscriptionId);
                     if (immediate && state.Tenant.Status == TenantStatus.ACTIVE && subscription.Status == TenantSubscriptionStatus.PENDING_PAYMENT)
-                        BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.SubscriptionImmediateChangeRules.Apply(state.Tenant, subscription, receivedAt);
+                        SubscriptionImmediateChangeRules.Apply(state.Tenant, subscription, receivedAt);
                     // Legacy scheduled terms/renewals keep their dates. Suspended tenants are retried by the transition worker.
                     inbox.MarkProcessed(receivedAt);
                     await store.SaveAsync(cancellationToken);
@@ -135,5 +136,5 @@ public sealed class ProcessVerifiedPaymentCommandHandler(ITenantActivationStore 
         return new VerifiedPaymentPersistenceResult(state.Tenant, state.Subscription, WasDuplicateEvent: true, WasAlreadyHandled: true);
     }
 
-    private Task RecordInboxFailureAsync(PlatformSubscriptionPaymentVerified payment, string payload, DateTimeOffset at, string error) => mediator.Send(new BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands.RecordFailedPayment.RecordFailedPaymentCommand(payment, payload, at, error), CancellationToken.None);
+    private Task RecordInboxFailureAsync(PlatformSubscriptionPaymentVerified payment, string payload, DateTimeOffset at, string error) => tenantProvisioningActions.RecordFailedPaymentAsync(payment, payload, at, error, CancellationToken.None);
 }

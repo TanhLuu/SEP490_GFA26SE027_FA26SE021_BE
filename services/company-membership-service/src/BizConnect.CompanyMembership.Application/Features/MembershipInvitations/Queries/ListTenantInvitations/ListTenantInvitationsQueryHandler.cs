@@ -1,7 +1,10 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.ListTenantInvitations;
-public sealed class ListTenantInvitationsQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, MediatR.ISender applications, ICompanyOwnerLookup owners, IMembershipInvitationDelivery delivery, ICompanyQueryStore queries, IMembershipStore memberships, MediatR.ISender mediator) : MembershipInvitationContext(store, actor, clock, applications, owners, delivery, queries, memberships, mediator), IRequestHandler<ListTenantInvitationsQuery, MembershipPage<MembershipInvitationView>>
+public sealed class ListTenantInvitationsQueryHandler(MembershipDisplayReaderActions display, MembershipInvitationActions actions, IBusinessActor actor, TimeProvider clock, IMembershipStore memberships) : IRequestHandler<ListTenantInvitationsQuery, MembershipPage<MembershipInvitationView>>
 {
     public async Task<MembershipPage<MembershipInvitationView>> Handle(ListTenantInvitationsQuery request, CancellationToken cancellationToken)
     {
@@ -11,7 +14,7 @@ public sealed class ListTenantInvitationsQueryHandler(ICompanyDataStore store, I
         var size = request.PageSize;
         var ct = cancellationToken;
         await actor.AssociationAsync(tenantId, ct);
-        Page(status, page, size);
-        return Views(await memberships.InvitationsAsync(tenantId, null, status, page, size, clock.GetUtcNow(), ct));
+        MembershipInvitationActions.Page(status, page, size);
+        return await display.InvitationsAsync(actions.Views(await memberships.InvitationsAsync(tenantId, null, status, page, size, clock.GetUtcNow(), ct)), ct);
     }
 }

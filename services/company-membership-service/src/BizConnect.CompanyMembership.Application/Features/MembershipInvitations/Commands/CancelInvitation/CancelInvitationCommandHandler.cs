@@ -1,7 +1,11 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Commands.CancelInvitation;
-public sealed class CancelInvitationCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, MediatR.ISender applications, ICompanyOwnerLookup owners, IMembershipInvitationDelivery delivery, ICompanyQueryStore queries, IMembershipStore memberships, MediatR.ISender mediator) : MembershipInvitationContext(store, actor, clock, applications, owners, delivery, queries, memberships, mediator), IRequestHandler<CancelInvitationCommand, MembershipInvitationView>
+public sealed class CancelInvitationCommandHandler(MembershipInvitationActions actions, ICompanyDataStore store, IBusinessActor actor, IMembershipStore memberships) : IRequestHandler<CancelInvitationCommand, MembershipInvitationView>
 {
     public async Task<MembershipInvitationView> Handle(CancelInvitationCommand request, CancellationToken cancellationToken)
     {
@@ -12,13 +16,13 @@ public sealed class CancelInvitationCommandHandler(ICompanyDataStore store, IBus
         {
             await actor.AssociationAsync(tenantId, ct);
             var invitation = await memberships.LockInvitationAsync(id, tenantId, null, ct) ?? throw new BusinessException(404, "INVITATION_NOT_FOUND");
-            if (await NormalizeExpiredAsync(invitation, ct))
-                return new Mutation(invitation, Expired: true);
-            Pending(invitation);
+            if (await actions.NormalizeExpiredAsync(invitation, ct))
+                return new MembershipInvitationActions.Mutation(invitation, Expired: true);
+            MembershipInvitationActions.Pending(invitation);
             invitation.Status = MembershipInvitationStatus.CANCELLED;
             await store.SaveAsync(ct);
-            return new Mutation(invitation);
+            return new MembershipInvitationActions.Mutation(invitation);
         }, ct);
-        return View(RejectExpired(mutation).Invitation);
+        return actions.View(actions.RejectExpired(mutation).Invitation);
     }
 }

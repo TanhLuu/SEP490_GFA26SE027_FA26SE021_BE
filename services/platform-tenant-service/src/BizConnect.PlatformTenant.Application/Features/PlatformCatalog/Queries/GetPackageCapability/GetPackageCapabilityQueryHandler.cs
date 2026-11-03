@@ -1,7 +1,7 @@
 using MediatR;
 
 namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Queries.GetPackageCapability;
-public sealed class GetPackageCapabilityQueryHandler(MediatR.IMediator mediator) : IRequestHandler<GetPackageCapabilityQuery, PackageCapability?>
+public sealed class GetPackageCapabilityQueryHandler(PlatformCatalogActions platformCatalogActions) : IRequestHandler<GetPackageCapabilityQuery, PackageCapability?>
 {
     public Task<PackageCapability?> Handle(GetPackageCapabilityQuery request, CancellationToken ct)
     {
@@ -15,6 +15,6 @@ public sealed class GetPackageCapabilityQueryHandler(MediatR.IMediator mediator)
         if (request.TenantId == Guid.Empty || request.BoundTenant != request.TenantId.ToString("D") || !allowed.Contains(request.Code, StringComparer.Ordinal))
             return Task.FromResult<PackageCapability?>(null);
         return ReadAsync();
-        async Task<PackageCapability?> ReadAsync() => await mediator.Send(new ResolvePackageCapabilityQuery(request.TenantId, request.Code), ct);
+        async Task<PackageCapability?> ReadAsync() => await platformCatalogActions.ResolvePackageCapabilityAsync(request.TenantId, request.Code, ct);
     }
 }

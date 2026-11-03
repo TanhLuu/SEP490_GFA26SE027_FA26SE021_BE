@@ -1,8 +1,10 @@
-using BizConnect.PlatformTenant.Application.Common;
+
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using BizConnect.PlatformTenant.Infrastructure.External;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
 public sealed class IamOutboxBackgroundService(IServiceScopeFactory scopeFactory, IOptions<OutboxProcessorOptions> options, ILogger<IamOutboxBackgroundService> logger) : BackgroundService
@@ -21,7 +23,7 @@ public sealed class IamOutboxBackgroundService(IServiceScopeFactory scopeFactory
             try
             {
                 using var scope = scopeFactory.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<MediatR.IMediator>().Send(new BizConnect.PlatformTenant.Application.Features.OutboxDelivery.Commands.PublishIamOutbox.PublishIamOutboxCommand(), stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<MediatR.IMediator>().Send(new BizConnect.PlatformTenant.Application.Features.IntegrationEvents.Commands.PublishIamEvents.PublishIamEventsCommand(), stoppingToken);
             }
             catch (OperationCanceledException)when (stoppingToken.IsCancellationRequested)
             {

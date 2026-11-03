@@ -1,4 +1,18 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.ResynchronizeAiEntitlements;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiModel;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TestAiModelConnection;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TestAiProviderConnection;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiProvider;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteAiModel;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteAiProvider;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiUsagePolicy;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetTenantAiUsage;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiModels;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiProviders;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiStatistics;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAvailableAiModels;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiUsagePolicy;
+
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration;
 using MediatR;
@@ -14,31 +28,31 @@ public sealed class AdminAiController(IMediator mediator) : ControllerBase
     private string Correlation => HttpContext.TraceIdentifier;
 
     [HttpGet("usage-policy")]
-    public async Task<ActionResult<AiUsagePolicyResponse>> UsagePolicy(CancellationToken ct) => Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.UsagePolicy, null, Correlation), ct));
+    public async Task<ActionResult<AiUsagePolicyResponse>> UsagePolicy(CancellationToken ct) => Ok(await mediator.Send(new GetAiUsagePolicyQuery(Correlation), ct));
     [HttpPut("usage-policy")]
-    public async Task<ActionResult<AiUsagePolicyResponse>> UpdateUsagePolicy(AiUsagePolicyRequest body, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.PutUsagePolicy, null, null, body, Correlation), ct));
+    public async Task<ActionResult<AiUsagePolicyResponse>> UpdateUsagePolicy(AiUsagePolicyRequest body, CancellationToken ct) => Ok(await mediator.Send(new UpdateAiUsagePolicyCommand(body, Correlation), ct));
     [HttpGet("providers/{code}/available-models")]
-    public async Task<ActionResult<AiAvailableModelsResponse>> AvailableModels(string code, CancellationToken ct) => Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.AvailableModels, null, Correlation, code), ct));
+    public async Task<ActionResult<AiAvailableModelsResponse>> AvailableModels(string code, CancellationToken ct) => Ok(await mediator.Send(new GetAvailableAiModelsQuery(code, Correlation), ct));
     [HttpDelete("providers/{code}")]
-    public async Task<ActionResult<AiDeletionResponse>> DeleteProvider(string code, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.DeleteProvider, code, null, new { }, Correlation), ct));
+    public async Task<ActionResult<AiDeletionResponse>> DeleteProvider(string code, CancellationToken ct) => Ok(await mediator.Send(new DeleteAiProviderCommand(code, Correlation), ct));
     [HttpDelete("models/{code}")]
-    public async Task<ActionResult<AiDeletionResponse>> DeleteModel(string code, [FromQuery] AiModelConnectionRequest query, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.DeleteModel, code, null, query, Correlation), ct));
+    public async Task<ActionResult<AiDeletionResponse>> DeleteModel(string code, [FromQuery] AiModelConnectionRequest query, CancellationToken ct) => Ok(await mediator.Send(new DeleteAiModelCommand(code, query, Correlation), ct));
     [HttpGet("statistics")]
-    public async Task<ActionResult<AiStatistics>> Statistics(CancellationToken ct) => Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.Statistics, null, Correlation), ct));
+    public async Task<ActionResult<AiStatistics>> Statistics(CancellationToken ct) => Ok(await mediator.Send(new GetAiStatisticsQuery(Correlation), ct));
     [HttpPost("entitlements/sync")]
-    public async Task<ActionResult<AiEntitlementResyncResponse>> SyncEntitlements([FromQuery] Guid? tenantId, CancellationToken ct) => Ok(await mediator.Send(new AiEntitlementResyncCommand(tenantId), ct));
+    public async Task<ActionResult<AiEntitlementResyncResponse>> SyncEntitlements([FromQuery] Guid? tenantId, CancellationToken ct) => Ok(await mediator.Send(new ResynchronizeAiEntitlementsCommand(tenantId), ct));
     [HttpGet("providers")]
-    public async Task<ActionResult<IReadOnlyList<AiProviderResponse>>> Providers(CancellationToken ct) => Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.Providers, null, Correlation), ct));
+    public async Task<ActionResult<IReadOnlyList<AiProviderResponse>>> Providers(CancellationToken ct) => Ok(await mediator.Send(new GetAiProvidersQuery(Correlation), ct));
     [HttpPut("providers/{code}")]
-    public async Task<ActionResult<AiProviderResponse>> Provider(string code, AiProviderRequest body, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.PutProvider, code, null, body, Correlation), ct));
+    public async Task<ActionResult<AiProviderResponse>> Provider(string code, AiProviderRequest body, CancellationToken ct) => Ok(await mediator.Send(new UpdateAiProviderCommand(code, body, Correlation), ct));
     [HttpPost("providers/{code}/test")]
-    public async Task<ActionResult<AiConnectionResponse>> TestProvider(string code, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.TestProvider, code, null, new { }, Correlation), ct));
+    public async Task<ActionResult<AiConnectionResponse>> TestProvider(string code, CancellationToken ct) => Ok(await mediator.Send(new TestAiProviderConnectionCommand(code, Correlation), ct));
     [HttpPost("models/{code}/test")]
-    public async Task<ActionResult<AiConnectionResponse>> TestModel(string code, AiModelConnectionRequest body, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.TestModel, code, null, body, Correlation), ct));
+    public async Task<ActionResult<AiConnectionResponse>> TestModel(string code, AiModelConnectionRequest body, CancellationToken ct) => Ok(await mediator.Send(new TestAiModelConnectionCommand(code, body, Correlation), ct));
     [HttpGet("models")]
-    public async Task<ActionResult<IReadOnlyList<AiModelResponse>>> Models(CancellationToken ct) => Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.Models, null, Correlation), ct));
+    public async Task<ActionResult<IReadOnlyList<AiModelResponse>>> Models(CancellationToken ct) => Ok(await mediator.Send(new GetAiModelsQuery(Correlation), ct));
     [HttpPut("models/{code}")]
-    public async Task<ActionResult<AiModelResponse>> Model(string code, AiModelRequest body, CancellationToken ct) => Ok(await mediator.Send(new AiAdminCommand(AiAdminOperation.PutModel, code, null, body, Correlation), ct));
+    public async Task<ActionResult<AiModelResponse>> Model(string code, AiModelRequest body, CancellationToken ct) => Ok(await mediator.Send(new UpdateAiModelCommand(code, body, Correlation), ct));
     [HttpGet("tenants/{tenantId:guid}/usage")]
-    public async Task<ActionResult<AiTenantUsage>> Usage(Guid tenantId, CancellationToken ct) => Ok(await mediator.Send(new AiAdminQuery(AiAdminOperation.TenantUsage, tenantId, Correlation), ct));
+    public async Task<ActionResult<AiTenantUsage>> Usage(Guid tenantId, CancellationToken ct) => Ok(await mediator.Send(new GetTenantAiUsageQuery(tenantId, Correlation), ct));
 }

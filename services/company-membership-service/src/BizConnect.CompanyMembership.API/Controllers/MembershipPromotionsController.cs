@@ -6,6 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipPromotions;
 namespace BizConnect.CompanyMembership.API.Controllers;
 /// <summary>Package promotions managed by the association administrator.</summary>
 [ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/membership-promotions"), RequestSizeLimit(65536)]

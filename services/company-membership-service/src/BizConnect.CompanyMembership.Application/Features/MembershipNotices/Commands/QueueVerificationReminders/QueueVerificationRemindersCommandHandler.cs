@@ -1,5 +1,7 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipNotices;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipNotices.Commands.QueueVerificationReminders;
 public sealed class QueueVerificationRemindersCommandHandler(IReminderScanStore store, TimeProvider clock) : IRequestHandler<QueueVerificationRemindersCommand, int>
 {

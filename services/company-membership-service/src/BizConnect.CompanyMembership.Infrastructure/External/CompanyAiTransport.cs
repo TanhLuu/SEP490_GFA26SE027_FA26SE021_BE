@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 internal static class CompanyAiTransport
 {

@@ -1,4 +1,5 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.B2B.Queries.GetReferralCapability;
+
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.B2B;
 using MediatR;

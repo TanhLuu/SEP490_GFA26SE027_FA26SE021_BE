@@ -1,14 +1,15 @@
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+
 using BizConnect.PlatformTenant.Application.Common;
+
+using System.Text.Json;
+
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
 public sealed class BillingInboxRecovery(PlatformTenantDbContext db, IServiceScopeFactory scopes, TimeProvider clock) : IBillingInboxRecovery

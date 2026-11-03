@@ -7,6 +7,8 @@ using BizConnect.Contracts.Billing.V1;
 using Grpc.Core;
 using Grpc.Net.Client;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCredentials credentials, string? baseUrl, string? allowedAuthority = null) : IBillingMembershipFeeClient, IDisposable
 {

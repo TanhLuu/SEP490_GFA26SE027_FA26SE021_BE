@@ -2,8 +2,13 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiAssistantAccount;
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.AiAssistantAccount.Commands.AccountFactsRead;
-public sealed class AccountFactsReadCommandHandler(ICompanyDataStore store, TimeProvider clock, IBillingMembershipFeeClient? billing, MediatR.ISender mediator, IPlatformMembershipQuota? platformQuota = null) : AiAssistantAccountReaderContext(store, clock, billing, mediator, platformQuota), IRequestHandler<AccountFactsReadCommand, AiAssistantAccountSnapshot>
+public sealed class AccountFactsReadCommandHandler(ICompanyDataStore store, TimeProvider clock, IBillingMembershipFeeClient? billing, IPlatformMembershipQuota? platformQuota = null) : IRequestHandler<AccountFactsReadCommand, AiAssistantAccountSnapshot>
 {
     public async Task<AiAssistantAccountSnapshot> Handle(AccountFactsReadCommand request, CancellationToken ct)
     {

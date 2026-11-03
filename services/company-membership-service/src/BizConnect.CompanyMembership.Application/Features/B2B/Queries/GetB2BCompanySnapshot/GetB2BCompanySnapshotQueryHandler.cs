@@ -1,5 +1,7 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.B2B;
 namespace BizConnect.CompanyMembership.Application.Features.B2B.Queries.GetB2BCompanySnapshot;
 public sealed class GetB2BCompanySnapshotQueryHandler(IB2BSnapshotStore store) : IRequestHandler<GetB2BCompanySnapshotQuery, B2BCompanySnapshot>
 {

@@ -9,6 +9,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Commands.DispatchInvitationOutbox;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Domain.Rules;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipInvitationEmail email, TimeProvider clock, TenantFanOut tenants) : IMembershipInvitationDelivery, IInvitationOutboxPublisher
 {
@@ -48,7 +54,7 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
             var company = invitation is null ? null : await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == invitation.CompanyId, ct);
             if (invitation is null || company is null)
                 throw new BusinessException(400, "INVALID_INVITATION_EMAIL_INTENT");
-            if (company.Status == CompanyStatus.ACTIVE && InvitationRules.EffectiveStatus(invitation, clock.GetUtcNow()) == MembershipInvitationStatus.PENDING)
+            if (company.Status == CompanyStatus.ACTIVE && MembershipInvitationRules.EffectiveStatus(invitation, clock.GetUtcNow()) == MembershipInvitationStatus.PENDING)
             {
                 var recipients = await owners.LookupAsync(invitation.TenantId, [company.CompanyId], ct);
                 Rules.Require(recipients.Count > 0, 503, "BUSINESS_OWNER_UNAVAILABLE");

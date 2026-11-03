@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Memberships;
 public sealed class MembershipActionInput : VersionCommand
 {

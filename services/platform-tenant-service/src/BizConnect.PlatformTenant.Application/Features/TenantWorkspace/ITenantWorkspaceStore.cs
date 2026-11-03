@@ -1,7 +1,4 @@
-using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using MediatR;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
 public interface ITenantWorkspaceStore

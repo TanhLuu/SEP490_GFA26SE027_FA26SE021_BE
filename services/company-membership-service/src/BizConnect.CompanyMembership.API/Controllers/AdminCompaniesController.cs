@@ -7,6 +7,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Features.Companies;
 namespace BizConnect.CompanyMembership.API.Controllers;
 /// <summary>SA directory of companies whose registration the platform approved.</summary>
 [ApiController, Authorize, Route("api/admin/companies"), RequestSizeLimit(65536)]
@@ -19,8 +20,8 @@ public sealed class AdminCompaniesController(IMediator mediator) : ControllerBas
     public Task<AdminCompanyDetail> Get(Guid companyId, CancellationToken ct) => mediator.Send(new GetVerifiedCompanyQuery(companyId), ct);
     /// <summary>Stops the company's business activity; the owner can still sign in and read the reason.</summary>
     [HttpPost("{companyId:guid}/suspend")]
-    public Task<Company> Suspend(Guid companyId, CompanyStatusInput input, CancellationToken ct) => mediator.Send(new ChangeCompanyStatusCommand(companyId, false, input), ct);
+    public Task<CompanyView> Suspend(Guid companyId, CompanyStatusInput input, CancellationToken ct) => mediator.Send(new ChangeCompanyStatusCommand(companyId, false, input), ct);
     /// <summary>Resumes activity and starts packages paid during the suspension; accounts and memberships are untouched.</summary>
     [HttpPost("{companyId:guid}/restore")]
-    public Task<Company> Restore(Guid companyId, CompanyStatusInput input, CancellationToken ct) => mediator.Send(new ChangeCompanyStatusCommand(companyId, true, input), ct);
+    public Task<CompanyView> Restore(Guid companyId, CompanyStatusInput input, CancellationToken ct) => mediator.Send(new ChangeCompanyStatusCommand(companyId, true, input), ct);
 }

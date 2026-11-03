@@ -1,3 +1,4 @@
+using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.Features.Invoices;
 using MediatR;
 using BizConnect.BillingPayment.Application.Features.Payments;
@@ -10,7 +11,7 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 using static BizConnect.BillingPayment.Application.Features.Invoices.InvoiceUseCaseRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Invoices.Commands.Issue;
-public sealed class IssueCommandHandler(IInvoiceStore storeInvoiceStore, IBillingActor actor, TimeProvider clock, MediatR.IMediator? payments = null) : IRequestHandler<IssueCommand, InvoiceResultV1>
+public sealed class IssueCommandHandler(PaymentCancellationActions cancellation, IInvoiceStore storeInvoiceStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<IssueCommand, InvoiceResultV1>
 {
     public Task<InvoiceResultV1> Handle(IssueCommand command, CancellationToken ct)
     {
@@ -43,9 +44,7 @@ public sealed class IssueCommandHandler(IInvoiceStore storeInvoiceStore, IBillin
             var changed = Policy(() => InvoiceRules.Transition(invoice, target, request.Version!.Value, clock.GetUtcNow(), ActorType.ACCOUNT, actor.Identity!.AccountId, target == InvoiceStatus.VOID ? invoice.PayeeType == PayeeType.PLATFORM ? "Nền tảng hủy hóa đơn chưa thanh toán." : "Hiệp hội hủy hóa đơn chưa thanh toán." : "Hiệp hội phát hành hóa đơn."));
             if (target == InvoiceStatus.VOID)
             {
-                if (payments is null)
-                    throw new BillingException(503, "PAYMENT_CANCELLATION_UNAVAILABLE");
-                await payments.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCloseReceivableInvoice.PaymentCloseReceivableInvoiceCommand(invoice), ct);
+                await cancellation.CloseReceivableInvoiceAsync(invoice, ct);
             }
 
             storeInvoiceStore.AddHistory(changed);

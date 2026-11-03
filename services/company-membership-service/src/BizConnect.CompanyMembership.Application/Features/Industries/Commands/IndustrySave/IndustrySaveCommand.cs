@@ -1,8 +1,7 @@
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Industries;
 namespace BizConnect.CompanyMembership.Application.Features.Industries.Commands.IndustrySave;
-public sealed record IndustrySaveCommand(Guid? id, IndustryCatalogInput input) : IRequest<Industry>;
+public sealed record IndustrySaveCommand(Guid? id, IndustryCatalogInput input) : IRequest<IndustryCatalogView>;

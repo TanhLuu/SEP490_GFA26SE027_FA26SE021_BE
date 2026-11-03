@@ -1,10 +1,19 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Commands.SetPackageActive;
-public sealed class SetPackageActiveCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, MediatR.ISender promotions, IMembershipStore memberships, MediatR.ISender mediator, IPlatformMembershipQuota? platformQuota = null) : MembershipCatalogContext(store, actor, clock, tenantValidation, promotions, memberships, mediator, platformQuota), IRequestHandler<SetPackageActiveCommand, MembershipPackage>
+public sealed class SetPackageActiveCommandHandler(MembershipCatalogActions actions, ICompanyDataStore store, TimeProvider clock) : IRequestHandler<SetPackageActiveCommand, MembershipPackageView>
 {
-    public Task<MembershipPackage> Handle(SetPackageActiveCommand request, CancellationToken cancellationToken)
+    public async Task<MembershipPackageView> Handle(SetPackageActiveCommand request, CancellationToken cancellationToken)
+    {
+        var r = await HandleCoreAsync(request, cancellationToken);
+        return MembershipPackageView.From(r);
+    }
+
+    private Task<MembershipPackage> HandleCoreAsync(SetPackageActiveCommand request, CancellationToken cancellationToken)
     {
         var tenantId = request.TenantId;
         var id = request.PackageId;
@@ -12,7 +21,7 @@ public sealed class SetPackageActiveCommandHandler(ICompanyDataStore store, IBus
         var ct = cancellationToken;
         return store.SerializedAsync(tenantId, async () =>
         {
-            var package = await PackageAsync(tenantId, id, ct);
+            var package = await actions.PackageAsync(tenantId, id, ct);
             package.Status = active ? ActiveStatus.ACTIVE : ActiveStatus.INACTIVE;
             package.UpdatedAt = clock.GetUtcNow();
             await store.SaveAsync(ct);

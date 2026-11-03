@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RabbitMQ.Client;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 public static class BillingBrokerContract
 {
@@ -21,9 +23,9 @@ public static class BillingBrokerContract
             if (document.RootElement.ValueKind != JsonValueKind.Object || !UniqueNames(document.RootElement) || document.RootElement.EnumerateObject().Count() != 8)
                 return null;
             var envelope = JsonSerializer.Deserialize<Envelope>(body.Span, Json);
-            if (envelope is null || envelope.EventId == Guid.Empty || envelope.EventType is not (RabbitMqOptions.EventType or BillingInvoiceIssuedHandlerContext.EventType) || envelope.PayloadVersion != 1 || envelope.ProducerService != "billing-payment-service" || envelope.OccurredAt == default || envelope.OccurredAt.Offset != TimeSpan.Zero || envelope.AggregateType != "Invoice" || envelope.AggregateId is null || envelope.AggregateId == Guid.Empty || properties.MessageId != envelope.EventId.ToString("D") || properties.Type != envelope.EventType || routingKey != envelope.EventType || envelope.Payload.ValueKind != JsonValueKind.Object)
+            if (envelope is null || envelope.EventId == Guid.Empty || envelope.EventType is not (RabbitMqOptions.EventType or BillingInvoiceIssuedHandlerActions.EventType) || envelope.PayloadVersion != 1 || envelope.ProducerService != "billing-payment-service" || envelope.OccurredAt == default || envelope.OccurredAt.Offset != TimeSpan.Zero || envelope.AggregateType != "Invoice" || envelope.AggregateId is null || envelope.AggregateId == Guid.Empty || properties.MessageId != envelope.EventId.ToString("D") || properties.Type != envelope.EventType || routingKey != envelope.EventType || envelope.Payload.ValueKind != JsonValueKind.Object)
                 return null;
-            if (envelope.EventType == BillingInvoiceIssuedHandlerContext.EventType)
+            if (envelope.EventType == BillingInvoiceIssuedHandlerActions.EventType)
             {
                 if (envelope.Payload.EnumerateObject().Count() != 9)
                     return null;

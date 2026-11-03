@@ -4,10 +4,18 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Documents;
 namespace BizConnect.CompanyMembership.Application.Features.Documents.Commands.DocumentTypeSave;
-public sealed class DocumentTypeSaveCommandHandler(ICompanyDataStore store, IBusinessActor actor, ICompanyQueryStore queries, MediatR.ISender mediator, BizConnect.Caching.IReadCache? cache = null) : DocumentTypeCatalogContext(store, actor, queries, mediator, cache), IRequestHandler<DocumentTypeSaveCommand, RegistrationDocumentType>
+public sealed class DocumentTypeSaveCommandHandler(DocumentTypeCatalogActions actions, ICompanyDataStore store, IBusinessActor actor) : IRequestHandler<DocumentTypeSaveCommand, RegistrationDocumentTypeView>
 {
-    public async Task<RegistrationDocumentType> Handle(DocumentTypeSaveCommand request, CancellationToken ct)
+    public async Task<RegistrationDocumentTypeView> Handle(DocumentTypeSaveCommand request, CancellationToken ct)
+    {
+        var r = await HandleCoreAsync(request, ct);
+        return RegistrationDocumentTypeView.From(r);
+    }
+
+    private async Task<RegistrationDocumentType> HandleCoreAsync(DocumentTypeSaveCommand request, CancellationToken ct)
     {
         var id = request.id;
         var input = request.input;
@@ -16,9 +24,9 @@ public sealed class DocumentTypeSaveCommandHandler(ICompanyDataStore store, IBus
         var description = input.Description?.Trim();
         Rules.Require(name.Length is >= 1 and <= 200 && !name.Any(char.IsControl) && (description?.Length ?? 0) <= 500, 400, "INVALID_DOCUMENT_TYPE");
         Rules.Require(input.Status is { } status && Enum.IsDefined(status), 400, "INVALID_STATUS");
-        return await store.SerializedAsync(LockId, async () =>
+        return await store.SerializedAsync(DocumentTypeCatalogActions.LockId, async () =>
         {
-            var item = id is { } existing ? await FindAsync(existing, ct) : new RegistrationDocumentType
+            var item = id is { } existing ? await actions.FindAsync(existing, ct) : new RegistrationDocumentType
             {
                 DocumentTypeId = Guid.NewGuid()
             };

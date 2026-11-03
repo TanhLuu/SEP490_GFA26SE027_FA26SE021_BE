@@ -4,6 +4,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 // The deployment supplies private signing material externally. Never serialize configuration or tokens.
 public sealed class JwtBillingCallCredentials(IConfiguration configuration, TimeProvider clock) : IBillingCallCredentials

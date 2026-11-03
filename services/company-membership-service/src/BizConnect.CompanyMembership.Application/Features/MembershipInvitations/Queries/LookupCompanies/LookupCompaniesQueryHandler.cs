@@ -1,7 +1,12 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.LookupCompanies;
-public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, MediatR.ISender applications, ICompanyOwnerLookup owners, IMembershipInvitationDelivery delivery, ICompanyQueryStore queries, IMembershipStore memberships, MediatR.ISender mediator) : MembershipInvitationContext(store, actor, clock, applications, owners, delivery, queries, memberships, mediator), IRequestHandler<LookupCompaniesQuery, MembershipPage<CompanyLookupItem>>
+public sealed class LookupCompaniesQueryHandler(MembershipInvitationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyOwnerLookup owners, ICompanyQueryStore queries) : IRequestHandler<LookupCompaniesQuery, MembershipPage<CompanyLookupItem>>
 {
     public async Task<MembershipPage<CompanyLookupItem>> Handle(LookupCompaniesQuery request, CancellationToken cancellationToken)
     {
@@ -31,7 +36,7 @@ public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusine
                 var activeOwners = live.Where(x => x.CompanyId == company.CompanyId).ToArray();
                 var byEmail = activeOwners.FirstOrDefault(x => x.Email.Contains(term, StringComparison.OrdinalIgnoreCase));
                 if (activeOwners.Length > 0 && (byEmail is not null || company.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase) || company.LegalName.Contains(term, StringComparison.OrdinalIgnoreCase)))
-                    matches.Add(new(company.CompanyId, company.DisplayName, MaskEmail((byEmail ?? activeOwners[0]).Email, term)));
+                    matches.Add(new(company.CompanyId, company.DisplayName, MembershipInvitationActions.MaskEmail((byEmail ?? activeOwners[0]).Email, term)));
             }
 
             if (examined >= candidates.Total)

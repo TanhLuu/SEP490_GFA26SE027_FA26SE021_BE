@@ -1,5 +1,9 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiAssistant;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.TenantUsage.Queries.GetTenantUsage;
 public sealed class GetTenantUsageQueryHandler(ICompanyDataStore store, ICompanyQueryStore queries, TimeProvider clock) : IRequestHandler<GetTenantUsageQuery, object>
 {

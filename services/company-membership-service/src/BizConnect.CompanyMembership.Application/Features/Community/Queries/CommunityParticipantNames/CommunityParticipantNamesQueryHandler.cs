@@ -1,6 +1,8 @@
-using BizConnect.CompanyMembership.Application.Abstractions.Messaging;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Community;
+using BizConnect.CompanyMembership.Application.Features.Companies;
 namespace BizConnect.CompanyMembership.Application.Features.Community.Queries.CommunityParticipantNames;
 public sealed class CommunityParticipantNamesQueryHandler(ICommunityParticipantDirectory directory, ICompanyOwnerLookup owners) : IRequestHandler<CommunityParticipantNamesQuery, IReadOnlyList<ParticipantName>>
 {

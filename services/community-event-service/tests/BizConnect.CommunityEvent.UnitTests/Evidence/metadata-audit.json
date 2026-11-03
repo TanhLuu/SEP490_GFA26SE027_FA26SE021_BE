@@ -1,0 +1,11 @@
+{
+  "facts": 217,
+  "unitCases": 217,
+  "duplicatePairs": [],
+  "nonContiguousFunctions": [],
+  "skipped": 0,
+  "handlers": 94,
+  "coveredHandlers": 94,
+  "oldCasesMapped": 217,
+  "newFunctionCodes": []
+}

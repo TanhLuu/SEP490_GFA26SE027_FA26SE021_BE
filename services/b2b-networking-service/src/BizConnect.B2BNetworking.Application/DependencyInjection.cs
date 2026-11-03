@@ -11,8 +11,8 @@ public static class DependencyInjection
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(CompanyAuthorityBehavior<,>));
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(B2BPackageBehavior<,>));
         services.AddScoped<Features.BusinessNeeds.BusinessNeedActions>();
-        services.AddScoped<Features.BusinessNeeds.MeasurementUnitCatalog>();
         services.AddScoped<Features.Networking.NetworkingActions>();
+        services.AddScoped<Features.Networking.ConnectionRequestActions>();
         services.AddScoped<Features.Networking.ConnectionContextValidator>();
         services.AddScoped<Features.Networking.IMemberReferralFeatureGate, Features.Networking.DeferredMemberReferralFeatureGate>();
         services.AddScoped<Features.Networking.IEventConnectionVerifier, Features.Networking.DeferredEventConnectionVerifier>();

@@ -1,8 +1,6 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
-using BizConnect.PlatformTenant.Application.Features.TenantSupportRequests;
-using BizConnect.PlatformTenant.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.SupportRequests;
+using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class AssociationSupportStore(PlatformTenantDbContext db) : IAssociationSupportInbox
@@ -11,23 +9,20 @@ public sealed class AssociationSupportStore(PlatformTenantDbContext db) : IAssoc
         from t in db.Tenants.AsNoTracking()join p in db.TenantProfiles.AsNoTracking()on t.TenantId equals p.TenantId
         where ids.Contains(t.TenantId) && (t.Status == TenantStatus.ACTIVE || t.Status == TenantStatus.SUSPENDED)orderby p.DisplayName
         select new SupportRecipient(t.TenantId, p.DisplayName)).ToArrayAsync(ct);
-    public async Task<SupportRequestResponse?> GetAsync(Guid tenantId, Guid requestId, CancellationToken ct)
+    public async Task<SupportRequestData?> GetAsync(Guid tenantId, Guid requestId, CancellationToken ct)
     {
         var row = await db.SupportRequests.AsNoTracking().SingleOrDefaultAsync(x => x.RecipientTenantId == tenantId && x.SupportRequestId == requestId, ct);
         if (row is null)
             return null;
         var name = await db.TenantProfiles.Where(x => x.TenantId == tenantId).Select(x => x.DisplayName).SingleOrDefaultAsync(ct);
-        return SupportRules.View(row)with
-        {
-            RecipientName = name
-        };
+        return new SupportRequestData(row, name);
     }
 
-    public async Task<PagedResponse<SupportRequestListItemResponse>> ListAsync(Guid tenantId, int page, int size, CancellationToken ct)
+    public async Task<SupportRequestPage> ListAsync(Guid tenantId, int page, int size, CancellationToken ct)
     {
         var query = db.SupportRequests.AsNoTracking().Where(x => x.RecipientTenantId == tenantId);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.SupportRequestId).Skip((page - 1) * size).Take(size).Select(x => new SupportRequestListItemResponse(x.SupportRequestId, x.TenantId, x.Subject, x.Status, x.CreatedAt, x.ResolvedAt, x.RequesterCompanyId, x.RecipientTenantId, null)).ToArrayAsync(ct);
-        return new(items, page, size, total, (int)Math.Ceiling(total / (double)size));
+        var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.SupportRequestId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
+        return new(items, total);
     }
 }

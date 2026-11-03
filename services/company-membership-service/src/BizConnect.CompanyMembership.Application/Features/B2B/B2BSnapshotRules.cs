@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.B2B;
 public static class B2BSnapshotRules
 {

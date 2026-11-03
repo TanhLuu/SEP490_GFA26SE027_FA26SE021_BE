@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Domain.Rules;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 /// <summary>Preserves ledger rows and purchased limits; catalogue removal is deliberately last.</summary>
 public static class MembershipAllowanceSchemaMigration
@@ -112,7 +115,7 @@ public static class MembershipAllowanceSchemaMigration
                   enforced_by varchar(100) NOT NULL,status varchar(20) NOT NULL,display_order integer NOT NULL,
                   created_at timestamptz NOT NULL,updated_at timestamptz NOT NULL,version bigint NOT NULL);
                 """;
-            foreach (var rule in BizConnect.CompanyMembership.Domain.Entities.PackageAllowances.Rules)
+            foreach (var rule in BizConnect.CompanyMembership.Domain.Rules.PackageAllowances.Rules)
                 sql += $"\nINSERT INTO public.\"MembershipBenefitDefinition\" VALUES ({Literal(rule.Code)},{Literal(rule.Name)},{Literal(rule.Description)},{Literal(rule.Unit)}," + $"'{(rule.IsConcurrent ? "CONCURRENT" : "COUNTER")}','{(rule.IsConcurrent ? "NONE" : "MONTH")}','UNLIMITED',{Literal(rule.SourceService)},'ACTIVE',0,now(),now(),0) ON CONFLICT DO NOTHING;";
             return sql;
         }

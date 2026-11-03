@@ -1,5 +1,5 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using BizConnect.Tenancy;
+
 using BizConnect.Caching;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.API.ErrorHandling;
@@ -38,16 +38,7 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.PlatformTenant.API.Authentication.IamTenantActivityAuthentication>("IamTenantActivity", _ =>
 {
 });
-builder.Services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.TenantSupportRequests.ICompanySupportRelations, BizConnect.PlatformTenant.API.Integration.CompanySupportRelations>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(10);
-    client.MaxResponseContentBufferSize = 1048576;
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
-builder.Services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog, BizConnect.PlatformTenant.API.Integration.AssociationDocumentCatalogClient>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(10);
-    client.MaxResponseContentBufferSize = 262144;
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+builder.Services.AddScoped<BizConnect.PlatformTenant.Application.Abstractions.Security.ICallerAuthorization, BizConnect.PlatformTenant.API.Authentication.HttpContextCallerAuthorization>();
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app = builder.Build();
 // Explicit cutover only; normal startup never copies files or applies schema changes.

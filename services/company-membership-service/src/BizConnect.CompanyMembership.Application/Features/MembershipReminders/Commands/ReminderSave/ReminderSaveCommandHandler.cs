@@ -3,15 +3,17 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipReminders;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipReminders.Commands.ReminderSave;
-public sealed class ReminderSaveCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenants, MediatR.ISender mediator) : MembershipReminderContext(store, actor, clock, tenants, mediator), IRequestHandler<ReminderSaveCommand, MembershipReminderView>
+public sealed class ReminderSaveCommandHandler(MembershipReminderActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenants) : IRequestHandler<ReminderSaveCommand, MembershipReminderView>
 {
     public async Task<MembershipReminderView> Handle(ReminderSaveCommand request, CancellationToken ct)
     {
         var tenantId = request.tenantId;
         var input = request.input;
         await actor.AssociationAsync(tenantId, ct);
-        var days = ValidateDays(input.DaysBefore);
+        var days = MembershipReminderActions.ValidateDays(input.DaysBefore);
         await MembershipRules.TenantAsync(tenants, tenantId, ct);
         return await store.SerializedAsync(tenantId, async () =>
         {

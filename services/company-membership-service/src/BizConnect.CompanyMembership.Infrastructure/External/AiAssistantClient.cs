@@ -6,6 +6,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiAssistant;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class AiAssistantClient(HttpClient client, IConfiguration config, IHostEnvironment environment, TimeProvider clock, ICompanyDataStore store, IKnowledgeDocumentStore knowledgeStore, ILogger<AiAssistantClient>? logger = null) : IAiAssistantClient, IDisposable
 {
@@ -25,7 +28,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
             deadline.CancelAfter(client.Timeout);
         try
         {
-            var policy = await AssociationKnowledgeContext.ResolvePolicyAsync(store, tenant, ct);
+            var policy = await AssociationKnowledgeActions.ResolvePolicyAsync(store, tenant, ct);
             var documents = await knowledgeStore.KnowledgeDocumentsAsync(tenant, ct);
             var configuredSources = config.GetSection("AiAssistant:SourceTypes").Get<string[]>() ?? [];
             var documentType = config["AiAssistant:AssociationDocumentSourceType"];

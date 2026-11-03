@@ -9,6 +9,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiContext;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class AiMembershipProjectionClient(HttpClient client, IConfiguration config, TimeProvider clock) : IAiMembershipProjectionClient, IDisposable
 {

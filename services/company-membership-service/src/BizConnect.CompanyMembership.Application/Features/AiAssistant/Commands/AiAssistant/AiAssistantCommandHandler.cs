@@ -3,8 +3,11 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiAssistant;
+using BizConnect.CompanyMembership.Application.Features.MembershipAllowances;
 namespace BizConnect.CompanyMembership.Application.Features.AiAssistant.Commands.AiAssistant;
-public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyDataStore store, IAiAssistantClient client, TimeProvider? time = null, MediatR.ISender? benefits = null) : IRequestHandler<AiAssistantCommand, object>
+public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyDataStore store, IAiAssistantClient client, TimeProvider? time = null, MembershipAllowanceActions? benefits = null) : IRequestHandler<AiAssistantCommand, object>
 {
     public async Task<object> Handle(AiAssistantCommand command, CancellationToken ct)
     {
@@ -29,7 +32,7 @@ public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyData
             Rules.Require(benefits is not null, 503, "MEMBERSHIP_BENEFIT_NOT_CONFIGURED");
             var reference = $"assistant:{actor.AccountId:D}:{command.Input!.ClientRequestId:D}";
             reservation = new(command.TenantId, company, "AI_ASSISTANT_QUESTION", 1, reference, "company-membership-service", reference);
-            decision = await benefits!.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceConsume.AllowanceConsumeCommand(reservation), ct);
+            decision = await benefits!.AllowanceConsumeAsync(reservation, ct);
             Rules.Require(decision.Allowed, 403, decision.Code ?? "MEMBERSHIP_BENEFIT_LIMIT_REACHED");
             reservation = reservation with
             {
@@ -41,14 +44,14 @@ public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyData
         {
             var answer = await client.SendAsync(command.Operation, command.TenantId, actor.AccountId, command.ConversationId, command.Input, ct, command.Operation == AiAssistantOperation.Answer ? command.OnDelta : null, command.Operation == AiAssistantOperation.Answer ? new AiAssistantOwnerScope(company) : null);
             if (reservation is not null && answer is AiAnswerView result && (result.Status is "FAILED" or "CANCELLED" || result.NoEvidence))
-                await benefits!.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRelease.AllowanceReleaseCommand(reservation!with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }), CancellationToken.None);
+                await benefits!.AllowanceReleaseAsync(reservation!with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }, CancellationToken.None);
             return answer;
         }
         catch
         {
             // A failed replay must never compensate a previously successful answer.
             if (reservation is not null && decision is { Duplicate: false })
-                await benefits!.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRelease.AllowanceReleaseCommand(reservation with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }), CancellationToken.None);
+                await benefits!.AllowanceReleaseAsync(reservation with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }, CancellationToken.None);
             throw;
         }
     }

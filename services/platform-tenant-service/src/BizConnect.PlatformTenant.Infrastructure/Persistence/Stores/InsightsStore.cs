@@ -1,6 +1,6 @@
+using Microsoft.EntityFrameworkCore;
 using BizConnect.PlatformTenant.Application.Features.Insights;
 using BizConnect.PlatformTenant.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class InsightsStore(PlatformTenantDbContext db) : IInsightsStore

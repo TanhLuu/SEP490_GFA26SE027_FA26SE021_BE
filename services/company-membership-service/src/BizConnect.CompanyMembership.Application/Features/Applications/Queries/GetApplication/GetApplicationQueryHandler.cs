@@ -1,12 +1,14 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Applications;
+using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
 namespace BizConnect.CompanyMembership.Application.Features.Applications.Queries.GetApplication;
-public sealed class GetApplicationQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, IDocumentStorage storage, IMembershipStore memberships, MediatR.ISender mediator) : MembershipApplicationContext(store, actor, clock, tenantValidation, storage, memberships, mediator), IRequestHandler<GetApplicationQuery, MembershipApplicationView>
+public sealed class GetApplicationQueryHandler(MembershipApplicationActions actions) : IRequestHandler<GetApplicationQuery, MembershipApplicationView>
 {
     public async Task<MembershipApplicationView> Handle(GetApplicationQuery request, CancellationToken cancellationToken)
     {
         var id = request.ApplicationId;
         var ct = cancellationToken;
-        return await ViewAsync(await OwnerApplicationAsync(id, ct), ct);
+        return await actions.ViewAsync(await actions.OwnerApplicationAsync(id, ct), ct);
     }
 }

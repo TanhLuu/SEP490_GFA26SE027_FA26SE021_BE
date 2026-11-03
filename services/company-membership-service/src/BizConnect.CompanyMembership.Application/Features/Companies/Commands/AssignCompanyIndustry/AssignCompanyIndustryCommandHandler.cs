@@ -1,18 +1,28 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.Companies.Commands.AssignCompanyIndustry;
-public sealed class AssignCompanyIndustryCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyDirectoryStore directoryStore, MediatR.ISender mediator, ICompanyRepresentativeLookup? representatives = null) : CompanyProfileContext(store, actor, clock, directoryStore, mediator, representatives), IRequestHandler<AssignCompanyIndustryCommand, CompanyIndustry>
+public sealed class AssignCompanyIndustryCommandHandler(CompanyProfileActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<AssignCompanyIndustryCommand, CompanyIndustryView>
 {
-    public Task<CompanyIndustry> Handle(AssignCompanyIndustryCommand request, CancellationToken cancellationToken)
+    public async Task<CompanyIndustryView> Handle(AssignCompanyIndustryCommand request, CancellationToken cancellationToken)
+    {
+        var r = await HandleCoreAsync(request, cancellationToken);
+        return CompanyIndustryView.From(r);
+    }
+
+    private Task<CompanyIndustry> HandleCoreAsync(AssignCompanyIndustryCommand request, CancellationToken cancellationToken)
     {
         var companyId = request.CompanyId;
         var industryId = request.IndustryId;
         var input = request.Input;
         var ct = cancellationToken;
-        return WriteAsync(companyId, input.Version, async () =>
+        return actions.WriteAsync(companyId, input.Version, async () =>
         {
-            var industry = Found(await store.FindAsync<Industry>(x => x.IndustryId == industryId, ct));
+            var industry = CompanyProfileActions.Found(await store.FindAsync<Industry>(x => x.IndustryId == industryId, ct));
             var row = await store.FindAsync<CompanyIndustry>(x => x.CompanyId == companyId && x.IndustryId == industryId, ct);
             Rules.Require(row is not null || industry.Status == ActiveStatus.ACTIVE, 409, "INDUSTRY_NOT_ACTIVE");
             if (row is null)

@@ -1,5 +1,6 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListAiTenants;
 public sealed class ListAiTenantsQueryHandler(IMembershipMaintenanceStore store) : IRequestHandler<ListAiTenantsQuery, Guid[]>
 {

@@ -1,6 +1,8 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipAllowances;
 public static class MembershipAllowanceFields
 {

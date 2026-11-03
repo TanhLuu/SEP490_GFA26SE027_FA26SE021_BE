@@ -5,6 +5,8 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IHostEnvironment environment, TimeProvider clock) : IAiKnowledgeClient, IDisposable
 {

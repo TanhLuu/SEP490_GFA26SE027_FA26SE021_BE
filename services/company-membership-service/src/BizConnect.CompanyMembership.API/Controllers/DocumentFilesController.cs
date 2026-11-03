@@ -4,6 +4,12 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Documents.Commands.DeleteRegistrationDocument;
+using BizConnect.CompanyMembership.Application.Features.Documents.Commands.UploadRegistrationDocument;
+using BizConnect.CompanyMembership.Application.Features.Documents.Queries.DownloadApprovedBusinessDocument;
+using BizConnect.CompanyMembership.Application.Features.Documents.Queries.DownloadRegistrationDocument;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
 namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class DocumentUploadForm
 {

@@ -1,9 +1,7 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Domain.Exceptions;
-using MediatR;
+using System.Text.Json.Nodes;
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantProvisioning;
 public abstract class PaymentStateContext(ITenantActivationStore store)
@@ -42,7 +40,7 @@ public abstract class PaymentStateContext(ITenantActivationStore store)
 
     protected static void EnsureSameInboxPayload(InboxMessage inbox, string serializedPayload, PlatformSubscriptionPaymentVerified payment)
     {
-        if (inbox.EventType != payment.SourceEventType || inbox.ProducerService != payment.SourceProducer || inbox.PayloadVersion != PayloadVersion || !System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(inbox.Payload), System.Text.Json.Nodes.JsonNode.Parse(serializedPayload)))
+        if (inbox.EventType != payment.SourceEventType || inbox.ProducerService != payment.SourceProducer || inbox.PayloadVersion != PayloadVersion || !JsonNode.DeepEquals(JsonNode.Parse(inbox.Payload), JsonNode.Parse(serializedPayload)))
         {
             throw new ConflictException($"EventId '{inbox.EventId}' was already used with a different payload.");
         }

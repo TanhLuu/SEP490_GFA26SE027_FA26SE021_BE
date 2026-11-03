@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.Verification;
 public sealed class ReverificationInput
 {

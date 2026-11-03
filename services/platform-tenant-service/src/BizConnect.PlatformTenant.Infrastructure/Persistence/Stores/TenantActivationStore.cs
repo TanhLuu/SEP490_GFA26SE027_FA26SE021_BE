@@ -1,10 +1,10 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+
+using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.TenantProvisioning;
+
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Domain.Exceptions;
-using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class TenantActivationStore(PlatformTenantDbContext dbContext) : ITenantActivationStore, IActivationSessionStore

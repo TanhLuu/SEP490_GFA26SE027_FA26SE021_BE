@@ -1,7 +1,6 @@
-using BizConnect.PlatformTenant.Domain.Entities;
-using System.Text.RegularExpressions;
-using BizConnect.PlatformTenant.Application.Common;
 using MediatR;
+
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantSites.Queries.GetTenantSubdomain;
 public sealed class GetTenantSubdomainQueryHandler(ITenantSiteStore store, ITenantSiteSettings settings) : IRequestHandler<GetTenantSubdomainQuery, TenantSubdomainView>

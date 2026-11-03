@@ -4,8 +4,10 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Documents;
 namespace BizConnect.CompanyMembership.Application.Features.Documents.Commands.DocumentTypeAssociationTypes;
-public sealed class DocumentTypeAssociationTypesCommandHandler(ICompanyDataStore store, IBusinessActor actor, ICompanyQueryStore queries, MediatR.ISender mediator, BizConnect.Caching.IReadCache? cache = null) : DocumentTypeCatalogContext(store, actor, queries, mediator, cache), IRequestHandler<DocumentTypeAssociationTypesCommand, IReadOnlyList<AssociationDocumentType>>
+public sealed class DocumentTypeAssociationTypesCommandHandler(ICompanyDataStore store) : IRequestHandler<DocumentTypeAssociationTypesCommand, IReadOnlyList<AssociationDocumentType>>
 {
     public async Task<IReadOnlyList<AssociationDocumentType>> Handle(DocumentTypeAssociationTypesCommand request, CancellationToken ct)
     {

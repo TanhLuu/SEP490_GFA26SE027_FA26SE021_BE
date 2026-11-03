@@ -1,4 +1,4 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+
 using BizConnect.PlatformTenant.API.Health;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;

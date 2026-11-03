@@ -1,4 +1,3 @@
-using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +5,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Features.AiContext.Commands.SyncAiContext;
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListAiTenants;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 /// <summary>Refresh public owner projections, including revoked/inactive memberships.</summary>
 public sealed class AiMembershipSyncWorker(IServiceScopeFactory scopes, TenantWorkScopes tenants, IConfiguration config, ILogger<AiMembershipSyncWorker> logger) : BackgroundService

@@ -1,27 +1,19 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Infrastructure.External;
-using BizConnect.PlatformTenant.Infrastructure.Messaging;
-using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-using BizConnect.PlatformTenant.Infrastructure.Persistence;
+
 using Microsoft.EntityFrameworkCore;
 
+using BizConnect.PlatformTenant.Application.Common;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+
+using BizConnect.PlatformTenant.Domain.Rules;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Infrastructure.External;
+
+using BizConnect.PlatformTenant.Infrastructure.Persistence;
+
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
-public sealed record BillingInvoiceEnvelope(Guid EventId, string EventType, int PayloadVersion, DateTimeOffset OccurredAt, string ProducerService, string? AggregateType, Guid? AggregateId, JsonElement Payload)
-{
-    public const string Type = "billing.invoice.status_changed.v1";
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        MaxDepth = 24
-    };
-    public bool Valid() => EventId != Guid.Empty && EventType == Type && PayloadVersion == 1 && ProducerService == "billing-payment-service" && AggregateType == "Invoice" && AggregateId is { } id && id != Guid.Empty && OccurredAt != default && OccurredAt.Offset == TimeSpan.Zero && OccurredAt <= DateTimeOffset.UtcNow.AddSeconds(30) && Payload.ValueKind == JsonValueKind.Object;
-}
 
 // Only the authenticated broker adapter and its durable retry invoke this boundary.
 public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMachineClient billing, MediatR.ISender mediator, TimeProvider clock, ISubscriptionInvoiceSynchronization? synchronization = null) : IBillingInboxTransport
@@ -88,7 +80,7 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
         var row = await db.InboxMessages.SingleOrDefaultAsync(x => x.EventId == envelope.EventId, ct);
         if (row is null)
         {
-            row = InboxMessage.Receive(envelope.EventId, envelope.EventType, envelope.ProducerService, envelope.AggregateType, envelope.AggregateId, 1, raw, envelope.OccurredAt, clock.GetUtcNow());
+            row = InboxMessageRules.Receive(envelope.EventId, envelope.EventType, envelope.ProducerService, envelope.AggregateType, envelope.AggregateId, 1, raw, envelope.OccurredAt, clock.GetUtcNow());
             db.InboxMessages.Add(row);
         }
 
@@ -103,7 +95,7 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
         var raw = JsonSerializer.Serialize(envelope, BillingInvoiceEnvelope.Json);
         if (row is null)
         {
-            row = InboxMessage.Receive(envelope.EventId, envelope.EventType, envelope.ProducerService, envelope.AggregateType, envelope.AggregateId, 1, raw, envelope.OccurredAt, clock.GetUtcNow());
+            row = InboxMessageRules.Receive(envelope.EventId, envelope.EventType, envelope.ProducerService, envelope.AggregateType, envelope.AggregateId, 1, raw, envelope.OccurredAt, clock.GetUtcNow());
             db.InboxMessages.Add(row);
         }
 

@@ -1,14 +1,15 @@
-using BizConnect.PlatformTenant.Domain.Entities;
-using System.Text.RegularExpressions;
-using BizConnect.PlatformTenant.Application.Common;
 using MediatR;
+using BizConnect.PlatformTenant.Domain.Rules;
+
+using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantSites.Commands.SaveTenantLanding;
-public sealed class SaveTenantLandingCommandHandler(ITenantSiteSettings settings, BizConnect.PlatformTenant.Application.Features.TenantAccess.ITenantAccessAuthorizer authorizer, TimeProvider clock, ITenantSiteWriteStore writes) : IRequestHandler<SaveTenantLandingCommand, LandingSettingsView>
+public sealed class SaveTenantLandingCommandHandler(ITenantAccessAuthorizer authorizer, TimeProvider clock, ITenantSiteWriteStore writes) : IRequestHandler<SaveTenantLandingCommand, LandingSettingsView>
 {
     public async Task<LandingSettingsView> Handle(SaveTenantLandingCommand message, CancellationToken ct)
     {
-        authorizer.EnsureTenantAccess(message.TenantId, BizConnect.PlatformTenant.Application.Features.TenantAccess.TenantPermissions.BrandingUpdate);
+        authorizer.EnsureTenantAccess(message.TenantId, TenantPermissions.BrandingUpdate);
         var tenantId = message.TenantId;
         var request = message.Request;
         var now = clock.GetUtcNow();
@@ -20,7 +21,7 @@ public sealed class SaveTenantLandingCommandHandler(ITenantSiteSettings settings
         {
             if (request.ExpectedVersion is not null)
                 throw new ConflictException("Cài đặt trang giới thiệu vừa thay đổi. Hãy tải lại rồi thử lại.");
-            settings = TenantLandingSettings.Create(tenantId);
+            settings = TenantLandingSettingsRules.Create(tenantId);
             writes.Add(settings);
         }
         else if (request.ExpectedVersion != settings.Version)

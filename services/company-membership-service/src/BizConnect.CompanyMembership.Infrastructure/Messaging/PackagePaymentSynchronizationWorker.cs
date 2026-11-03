@@ -1,11 +1,12 @@
-using BizConnect.CompanyMembership.Domain.Enums;
-using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusReconcilePurchase;
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListPendingPayments;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 /// <summary>Repairs delayed Billing deliveries using current, authenticated invoice evidence.</summary>
 public sealed class PackagePaymentSynchronizationWorker(IServiceScopeFactory scopes, TenantWorkScopes tenants, ILogger<PackagePaymentSynchronizationWorker> logger) : BackgroundService

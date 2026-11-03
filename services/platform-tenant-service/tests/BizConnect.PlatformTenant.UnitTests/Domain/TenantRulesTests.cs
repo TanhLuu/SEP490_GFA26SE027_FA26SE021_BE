@@ -1,0 +1,34 @@
+using BizConnect.PlatformTenant.UnitTests.Common;
+using BizConnect.Testing;
+using Xunit;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Domain.Rules;
+
+namespace BizConnect.PlatformTenant.UnitTests.Domain;
+
+// FN-013-02 Suspend, restore or reactivate
+// FN-013-03 Start closing and close an association
+public sealed class TenantRulesTests
+{
+
+    [Fact, UnitCase("FN-013-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Suspend ACTIVE tenant with reason",
+        Return = "State, version and history changed once", Exception = "None")]
+    public void FN013_02_UTCID01_SuspensionAddsOneReasonedHistoryEntry()
+    {
+        var tenant = TestData.Tenant();
+        var version = tenant.Version;
+        tenant.Suspend(TestData.AccountId, "Review", TestData.Now);
+
+        Assert.Equal((TenantStatus.SUSPENDED, version + 1, "Review"), (tenant.Status, tenant.Version, tenant.StatusHistory.Last().Reason));
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID01", "A", Pre = "Valid stored state", Input = "Close ACTIVE tenant directly",
+        Return = "State unchanged", Exception = "DomainValidationException")]
+    public void FN013_03_UTCID01_ActiveTenantCannotSkipClosing()
+    {
+        var tenant = TestData.Tenant();
+
+        Assert.Throws<DomainValidationException>(() => tenant.Close(TestData.AccountId, TestData.Now));
+        Assert.Equal(TenantStatus.ACTIVE, tenant.Status);
+    }
+}

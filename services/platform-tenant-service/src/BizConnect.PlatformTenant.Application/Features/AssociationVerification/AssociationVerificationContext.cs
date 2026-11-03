@@ -1,13 +1,14 @@
+using BizConnect.Storage;
 using static BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules;
 using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
 using System.Text.Json;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Rules;
+using BizConnect.PlatformTenant.Domain.Enums;
+
+using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.Storage;
-using MediatR;
-using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
 
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 /// <summary>Shared dossier transaction, view and decision mechanics; public use cases live in handlers.</summary>
@@ -60,7 +61,7 @@ public abstract class AssociationVerificationContext(IAssociationVerificationRea
         var documents = await files.DocumentsAsync(ids, ct);
         var history = await files.HistoryAsync(ids, ct);
         AssociationVerificationView View(LegalVerificationCase item) => new(item, documents.Where(d => d.VerificationId == item.VerificationId).Select(d => new AssociationVerificationDocumentView(d.DocumentId, d.VerificationId, d.DocumentTypeCode, d.DocumentTypeName, d.Required, d.FileName, d.ContentType, d.Size, d.UploadedAt, item.SubmittedAt is { } submitted && d.UploadedAt <= submitted)).ToArray(), history.Where(h => h.VerificationId == item.VerificationId).Select(h => new AssociationVerificationHistoryView(h.FromStatus, h.ToStatus, h.Reason, h.ChangedAt)).ToArray(), item.IsOverdue(now));
-        var open = cases.FirstOrDefault(x => x.IsOpen);
+        var open = cases.FirstOrDefault(x => x.IsOpen());
         var current = open ?? cases.FirstOrDefault();
         var openDocuments = open is null ? [] : documents.Where(d => d.VerificationId == open.VerificationId).ToArray();
         var checklist = (open?.Kind == AssociationVerificationKind.REVERIFICATION ? open.RequestedDocumentTypes.Select(code => types.FirstOrDefault(t => t.Code == code) ?? new AssociationDocumentType(code, openDocuments.FirstOrDefault(d => d.DocumentTypeCode == code)?.DocumentTypeName ?? code, null, true)).Select(t => t with { Required = true }) : types).Select(t => new AssociationDocumentChecklistItem(t.Code, t.Name, t.Description, t.Required, openDocuments.Any(d => d.DocumentTypeCode == t.Code))).ToArray();
@@ -74,8 +75,8 @@ public abstract class AssociationVerificationContext(IAssociationVerificationRea
 
     protected void History(LegalVerificationCase item, AssociationVerificationStatus? from, AssociationVerificationStatus to, string? reason, DateTimeOffset now) => writer.AddHistory(new AssociationVerificationHistory { HistoryId = Guid.NewGuid(), VerificationId = item.VerificationId, FromStatus = from, ToStatus = to, Reason = reason, ChangedByAccountId = account.AccountId, ChangedAt = now });
     /// <summary>In-app notice: "SA" when the association submits, "AA" when the platform decides or asks for documents.</summary>
-    protected void Notice(LegalVerificationCase item, string side, DateTimeOffset now) => writer.AddOutbox(OutboxMessage.Create(Guid.NewGuid(), NoticeEvent, "LegalVerificationCase", item.VerificationId, 1, JsonSerializer.Serialize(new { tenantId = item.TenantId, verificationId = item.VerificationId, status = item.Status.ToString(), kind = item.Kind.ToString(), side }), now));
-    protected void StatusNotice(Tenant tenant, string reason, DateTimeOffset now) => writer.AddOutbox(OutboxMessage.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenant.TenantId, 1, JsonSerializer.Serialize(new { tenantId = tenant.TenantId, status = tenant.Status.ToString(), reason }), now));
+    protected void Notice(LegalVerificationCase item, string side, DateTimeOffset now) => writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), NoticeEvent, "LegalVerificationCase", item.VerificationId, 1, JsonSerializer.Serialize(new { tenantId = item.TenantId, verificationId = item.VerificationId, status = item.Status.ToString(), kind = item.Kind.ToString(), side }), now));
+    protected void StatusNotice(Tenant tenant, string reason, DateTimeOffset now) => writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenant.TenantId, 1, JsonSerializer.Serialize(new { tenantId = tenant.TenantId, status = tenant.Status.ToString(), reason }), now));
     protected void Restore(LegalVerificationCase dossier, Tenant tenant, string reason, DateTimeOffset now)
     {
         if (dossier.RestoreOwnedSuspension(tenant, Actor, reason, now))

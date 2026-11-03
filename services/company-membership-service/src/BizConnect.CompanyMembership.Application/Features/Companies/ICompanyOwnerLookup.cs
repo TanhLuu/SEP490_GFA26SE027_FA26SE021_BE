@@ -1,5 +1,6 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Companies;
 public interface ICompanyOwnerLookup
 {

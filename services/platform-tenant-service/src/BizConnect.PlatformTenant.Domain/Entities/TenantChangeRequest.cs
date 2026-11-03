@@ -7,6 +7,11 @@ namespace BizConnect.PlatformTenant.Domain.Entities;
 /// current ones only when a Super Admin approves. Status: AWAITING_TENANT (drafting or supplementing), SUBMITTED,
 /// APPROVED, REJECTED or CANCELLED; at most one open request per association.
 /// </summary>
+/// <summary>
+/// An association asks the platform to change its verified identity or contact values. The proposed values replace the
+/// current ones only when a Super Admin approves. Status: AWAITING_TENANT (drafting or supplementing), SUBMITTED,
+/// APPROVED, REJECTED or CANCELLED; at most one open request per association.
+/// </summary>
 public sealed class TenantChangeRequest
 {
     public Guid RequestId { get; set; }
@@ -29,36 +34,4 @@ public sealed class TenantChangeRequest
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public long Version { get; set; }
-}
-
-/// <summary>Evidence attached to a change request (stored in the database, like support attachments).</summary>
-public sealed class TenantChangeAttachment
-{
-    public Guid AttachmentId { get; set; }
-    public Guid RequestId { get; set; }
-    public Guid UploadedByAccountId { get; set; }
-    /// <summary>The association document type (Super Admin catalog) this file proves; null on attachments made before types existed.</summary>
-    public string? DocumentTypeCode { get; set; }
-    public string? DocumentTypeName { get; set; }
-    public string FileName { get; set; } = "";
-    public string ContentType { get; set; } = "";
-    public string ObjectKey { get; set; } = "";
-    public string ChecksumSha256 { get; set; } = "";
-    public int Size { get; set; }
-    public DateTimeOffset CreatedAt { get; set; }
-}
-
-/// <summary>Append-only record of one changed association value (the database refuses UPDATE, DELETE and TRUNCATE).</summary>
-public sealed class TenantProfileChange
-{
-    public Guid ChangeId { get; set; }
-    public Guid TenantId { get; set; }
-    public string Field { get; set; } = "";
-    public string? OldValue { get; set; }
-    public string? NewValue { get; set; }
-    /// <summary>TENANT_EDIT (a freely editable value) or REQUEST_APPROVED (a value the platform approved).</summary>
-    public TenantProfileChangeSource Source { get; set; }
-    public Guid? RequestId { get; set; }
-    public Guid ChangedByAccountId { get; set; }
-    public DateTimeOffset ChangedAt { get; set; }
 }

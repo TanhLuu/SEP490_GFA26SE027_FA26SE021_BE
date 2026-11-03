@@ -1,13 +1,14 @@
-using System.Text.Json;
+
+using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
+
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+
+using System.Text.Json;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
 public sealed class BillingInvoiceWorker(IServiceScopeFactory scopes, RabbitMqOptions options, IHostEnvironment environment, ILogger<BillingInvoiceWorker> logger) : BackgroundService

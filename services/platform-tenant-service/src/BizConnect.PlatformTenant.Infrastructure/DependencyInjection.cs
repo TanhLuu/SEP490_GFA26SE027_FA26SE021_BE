@@ -1,17 +1,39 @@
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using BizConnect.Persistence;
-using BizConnect.Storage;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
+using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
+
+using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
+
+using BizConnect.PlatformTenant.Application.Features.Tenants;
+using BizConnect.PlatformTenant.Application.Features.TenantProvisioning;
+using BizConnect.PlatformTenant.Application.Features.TenantOperations;
+using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests;
+
+using BizConnect.PlatformTenant.Application.Features.SupportRequests;
+
+using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+
+using BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPayments;
+using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
+using BizConnect.PlatformTenant.Application.Features.AiEntitlements;
+
 using BizConnect.PlatformTenant.Application.Common;
+
+using BizConnect.PlatformTenant.Application.Policies;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+
+using BizConnect.Storage;
+
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 using BizConnect.PlatformTenant.Infrastructure.External;
 using BizConnect.PlatformTenant.Infrastructure.Messaging;
-using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 using BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
-using Microsoft.EntityFrameworkCore;
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -66,7 +88,7 @@ public static class DependencyInjection
         // Keep the existing outbox transport deadline/lease unchanged.
         services.AddHttpClient("IamAdministratorProvisioning", client => client.Timeout = TimeSpan.FromSeconds(110)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddScoped<IIamTenantAccessService>(provider => provider.GetRequiredService<PlatformMachineClient>());
-        services.AddScoped<BizConnect.PlatformTenant.Application.IntegrationEvents.ITenantStorageProvisioner, ServiceTenantStorage>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.IntegrationEvents.ITenantStorageProvisioner, ServiceTenantStorage>();
         services.AddScoped<ITenantStore, TenantStore>();
         services.AddScoped<SubscriptionStore>();
         services.AddScoped<ISubscriptionReadStore>((provider) => provider.GetRequiredService<SubscriptionStore>());
@@ -74,9 +96,9 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionWriteStore>((provider) => provider.GetRequiredService<SubscriptionStore>());
         services.AddScoped<ISubscriptionSessionStore>((provider) => provider.GetRequiredService<SubscriptionStore>());
         services.AddScoped<ISubscriptionMaintenanceStore>((provider) => provider.GetRequiredService<SubscriptionStore>());
-        services.AddScoped<BizConnect.PlatformTenant.Application.IntegrationEvents.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.IntegrationEvents.ISubscriptionInvoiceCancellation, SubscriptionInvoiceCancellation>();
         services.AddScoped<IPlatformListStore, PlatformListStore>();
-        services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantSupportRequests.IAssociationSupportInbox, AssociationSupportStore>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SupportRequests.IAssociationSupportInbox, AssociationSupportStore>();
         services.AddScoped<TenantActivationStore>();
         services.AddScoped<ITenantActivationStore>((provider) => provider.GetRequiredService<TenantActivationStore>());
         services.AddScoped<IActivationSessionStore>((provider) => provider.GetRequiredService<TenantActivationStore>());
@@ -90,7 +112,7 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantSites.ITenantSiteStore>(provider => provider.GetRequiredService<TenantSiteStore>());
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantSites.ITenantSiteWriteStore>(provider => provider.GetRequiredService<TenantSiteStore>());
         services.AddSingleton<BizConnect.PlatformTenant.Application.Features.TenantSites.ITenantSiteSettings, ConfiguredTenantSiteSettings>();
-        services.AddScoped<ITenantOperationalGate, BizConnect.PlatformTenant.Application.Features.TenantAccess.TenantOperationalGate>();
+        services.AddScoped<ITenantOperationalGate, BizConnect.PlatformTenant.Application.Policies.TenantOperationalPolicy>();
         services.AddScoped<ITenantPolicyStore, TenantPolicyStore>();
         services.AddScoped<OutboxMessageStore>();
         services.AddScoped<IOutboxMessageRepository>(p => p.GetRequiredService<OutboxMessageStore>());
@@ -106,14 +128,28 @@ public static class DependencyInjection
         services.AddScoped<IAiEntitlementSettings, AiEntitlementSettings>();
         services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.AiAdministration.IAiAdministrationClient, AiAdministrationClient>(client => client.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpClient<IAiEntitlementClient, AiEntitlementClient>(client => client.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
+        // Both act with the caller's own bearer token (ICallerAuthorization is provided by the host).
+        services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.SupportRequests.ICompanySupportRelations, CompanySupportRelations>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize = 1048576;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog, AssociationDocumentCatalogClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize = 262144;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddScoped<ISupportRequestStore, SupportRequestStore>();
         services.AddScoped<SupportConversationStore>();
         services.AddScoped<ISupportMessageStore>((provider) => provider.GetRequiredService<SupportConversationStore>());
         services.AddScoped<ISupportAttachmentStore>((provider) => provider.GetRequiredService<SupportConversationStore>());
         services.AddScoped<ISupportWriteStore>((provider) => provider.GetRequiredService<SupportConversationStore>());
         services.AddHttpClient("SupportNotifications", client => client.Timeout = TimeSpan.FromSeconds(10)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
-        services.AddScoped<SupportNoticeDispatcher>();
-        services.AddScoped<ISupportNoticeTransport>((provider) => provider.GetRequiredService<SupportNoticeDispatcher>());
+        services.AddScoped<SupportNoticeStore>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SupportNotifications.ISupportNoticeOutbox>(provider => provider.GetRequiredService<SupportNoticeStore>());
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SupportNotifications.ISupportNoticeReader>(provider => provider.GetRequiredService<SupportNoticeStore>());
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SupportNotifications.ISupportNoticeRecipients, SupportNoticeRecipients>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SupportNotifications.IInAppNoticeSender, InAppNoticeSender>();
         services.AddHostedService<SupportWorkflowWorker>();
         services.AddScoped<IOutboxDispatcher, IamOutboxDispatcher>();
         services.AddHostedService<IamOutboxBackgroundService>();
@@ -126,8 +162,9 @@ public static class DependencyInjection
         services.AddHostedService<SubscriptionTermWorker>();
         services.AddHostedService<AiEntitlementSyncWorker>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.Insights.IInsightsStore, Persistence.Stores.InsightsStore>();
-        services.AddScoped<BizConnect.PlatformTenant.Application.IntegrationEvents.ISubscriptionInvoiceSynchronization, External.SubscriptionInvoiceSynchronization>();
-        services.AddScoped<ITenantAccessAuthorizer, TenantAccessAuthorizer>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceSource, SubscriptionInvoiceSource>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceCancellationStore, SubscriptionInvoiceCancellationStore>();
+        services.AddScoped<ITenantAccessAuthorizer, TenantAccessPolicy>();
         services.TryAddScoped<ITenantStorageProvisioner, SharedTenantStorage>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantAvailability.ITenantAvailabilityStore, TenantAvailabilityStore>();
         return services;

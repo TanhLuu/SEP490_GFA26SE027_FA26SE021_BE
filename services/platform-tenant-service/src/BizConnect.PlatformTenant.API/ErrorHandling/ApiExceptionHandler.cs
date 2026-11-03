@@ -1,6 +1,7 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Domain.Exceptions;
+
+using BizConnect.PlatformTenant.Domain.Rules;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

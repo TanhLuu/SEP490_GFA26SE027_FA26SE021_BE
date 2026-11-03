@@ -2,6 +2,8 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipQuota.Queries.GetMembershipQuotaUsage;
 public sealed class GetMembershipQuotaUsageQueryHandler(ICompanyDataStore store, ICompanyQueryStore queries, IBusinessActor actor, IPlatformMembershipQuota policy) : IRequestHandler<GetMembershipQuotaUsageQuery, MembershipQuotaUsage>
 {

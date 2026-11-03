@@ -3,6 +3,8 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Infrastructure.External;
 namespace BizConnect.CompanyMembership.API.Security;
 public sealed class AssistantAccountToolAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, AiAssistantAccountTickets tickets) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {

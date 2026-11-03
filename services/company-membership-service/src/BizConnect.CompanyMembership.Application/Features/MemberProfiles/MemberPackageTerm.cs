@@ -1,5 +1,4 @@
 using BizConnect.CompanyMembership.Domain.Enums;
-using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
 namespace BizConnect.CompanyMembership.Application.Features.MemberProfiles;

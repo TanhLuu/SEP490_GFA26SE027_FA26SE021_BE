@@ -1,9 +1,10 @@
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.TenantUsage.Queries.GetTenantUsage;
+using MediatR;
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Route("api/internal/tenant-usage/{tenantId:guid}")]
 [Authorize(AuthenticationSchemes = PlatformStorageAuthentication.SchemeName)]

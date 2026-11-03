@@ -1,6 +1,7 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementSignals;
 namespace BizConnect.CompanyMembership.Application.Features.Insights;
 /// <summary>Membership eligibility and renewal are separate from activity points.</summary>
 public sealed record EngagementSignals(Guid TenantId, Guid CompanyId, DateTimeOffset WindowStart, DateTimeOffset WindowEnd, DateTimeOffset CapturedAt, IReadOnlyDictionary<string, decimal> Signals, Guid? MembershipId = null, IReadOnlyDictionary<string, bool>? Availability = null, MembershipRenewal? Renewal = null, IReadOnlyList<EngagementMembershipPeriod>? MembershipPeriods = null);

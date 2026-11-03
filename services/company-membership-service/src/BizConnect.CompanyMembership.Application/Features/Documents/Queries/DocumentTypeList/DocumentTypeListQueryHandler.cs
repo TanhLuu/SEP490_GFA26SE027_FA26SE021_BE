@@ -1,13 +1,20 @@
+using BizConnect.CompanyMembership.Application.Features.Documents;
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Documents.Queries.DocumentTypeList;
-public sealed class DocumentTypeListQueryHandler(ICompanyDataStore store, IBusinessActor actor, ICompanyQueryStore queries, MediatR.ISender mediator, BizConnect.Caching.IReadCache? cache = null) : DocumentTypeCatalogContext(store, actor, queries, mediator, cache), IRequestHandler<DocumentTypeListQuery, MembershipPage<RegistrationDocumentType>>
+public sealed class DocumentTypeListQueryHandler(IBusinessActor actor, ICompanyQueryStore queries, BizConnect.Caching.IReadCache? cache = null) : IRequestHandler<DocumentTypeListQuery, MembershipPage<RegistrationDocumentTypeView>>
 {
-    public async Task<MembershipPage<RegistrationDocumentType>> Handle(DocumentTypeListQuery request, CancellationToken ct)
+    public async Task<MembershipPage<RegistrationDocumentTypeView>> Handle(DocumentTypeListQuery request, CancellationToken ct)
+    {
+        var r = await HandleCoreAsync(request, ct);
+        return new(r.Items.Select(RegistrationDocumentTypeView.From).ToArray(), r.Page, r.PageSize, r.Total);
+    }
+
+    private async Task<MembershipPage<RegistrationDocumentType>> HandleCoreAsync(DocumentTypeListQuery request, CancellationToken ct)
     {
         var search = request.search;
         var status = request.status;

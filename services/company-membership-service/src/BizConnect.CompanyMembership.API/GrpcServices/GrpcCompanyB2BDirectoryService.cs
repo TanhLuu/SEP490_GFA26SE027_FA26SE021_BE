@@ -5,6 +5,8 @@ using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
+using BizConnect.CompanyMembership.Application.Features.B2B.Queries.GetB2BCompanyPage;
+using BizConnect.CompanyMembership.Application.Features.B2B.Queries.GetB2BCompanySnapshot;
 namespace BizConnect.CompanyMembership.API.GrpcServices;
 [Authorize(AuthenticationSchemes = B2BLookupAuthentication.SchemeName)]
 public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : CompanyB2BDirectoryService.CompanyB2BDirectoryServiceBase

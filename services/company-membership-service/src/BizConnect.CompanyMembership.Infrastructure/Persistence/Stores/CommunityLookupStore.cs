@@ -3,6 +3,7 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
+using BizConnect.CompanyMembership.Application.Features.Community;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 public sealed class CommunityLookupStore(CompanyMembershipDbContext db) : ICommunityLookupReader
 {

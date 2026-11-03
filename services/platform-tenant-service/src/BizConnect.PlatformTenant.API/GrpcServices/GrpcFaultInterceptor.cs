@@ -1,7 +1,7 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Common;
+
 using Grpc.Core;
 using Grpc.Core.Interceptors;
-using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.API.GrpcServices;
 // Transport representation only; application authorization and lifecycle remain authoritative.

@@ -1,6 +1,7 @@
 using MediatR;
 using BizConnect.CompanyMembership.Application.Abstractions.Messaging;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Behaviors;
 // Read access remains available; every tenant-scoped CQRS mutation checks Platform availability.
 public sealed class TenantOperationalBehavior<TRequest, TResponse>(ITargetTenantValidation tenants) : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull

@@ -1,12 +1,12 @@
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
-using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Commands.AdvanceMembershipTerms;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 public sealed class MembershipTermExpiryWorker(IServiceScopeFactory scopes, TenantWorkScopes tenants, ILogger<MembershipTermExpiryWorker> logger) : BackgroundService
 {

@@ -1,7 +1,15 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Documents;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Domain.Rules;
+using System.Text.Json;
 namespace BizConnect.CompanyMembership.Application.Features.Registrations.Commands.TransitionRegistration;
-public sealed class TransitionRegistrationCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, ICompanyQueryStore queries, IRegistrationStore registrationStore, MediatR.ISender mediator) : RegistrationContext(store, actor, clock, storage, queries, registrationStore, mediator), IRequestHandler<TransitionRegistrationCommand, RegistrationView>
+public sealed class TransitionRegistrationCommandHandler(RegistrationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, ICompanyQueryStore queries) : IRequestHandler<TransitionRegistrationCommand, RegistrationView>
 {
     public async Task<RegistrationView> Handle(TransitionRegistrationCommand request, CancellationToken cancellationToken)
     {
@@ -11,16 +19,16 @@ public sealed class TransitionRegistrationCommandHandler(ICompanyDataStore store
         var admin = request.Admin;
         var resubmit = request.Resubmit;
         var ct = cancellationToken;
-        return await store.SerializedAsync(DocumentTypeCatalogContext.LockId, async () =>
+        return await store.SerializedAsync(DocumentTypeCatalogActions.LockId, async () =>
         {
-            var registration = await LoadAsync(id, admin, ct);
+            var registration = await actions.LoadAsync(id, admin, ct);
             Rules.Version(registration.Version, input.Version);
             // Separate routes cannot become an arbitrary workflow command.
             Rules.Require(admin ? target is BusinessRegistrationStatus.UNDER_REVIEW or BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED : target == BusinessRegistrationStatus.SUBMITTED && (resubmit ? registration.Status is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED : registration.Status == BusinessRegistrationStatus.DRAFT), 409, "INVALID_REGISTRATION_TRANSITION");
-            Rules.Require(Rules.Transition(registration.Status, target), 409, "INVALID_REGISTRATION_TRANSITION");
+            Rules.Require(BusinessRegistrationRules.Transition(registration.Status, target), 409, "INVALID_REGISTRATION_TRANSITION");
             if (target == BusinessRegistrationStatus.NEED_MORE_INFO)
                 Rules.Require(!string.IsNullOrWhiteSpace(input.Reason), 400, "REASON_REQUIRED");
-            var company = await CompanyAsync(registration, ct);
+            var company = await actions.CompanyAsync(registration, ct);
             if (resubmit)
             {
                 var history = await store.ListAsync<BusinessRegistrationHistory>(x => x.RegistrationId == id, ct);
@@ -70,7 +78,7 @@ public sealed class TransitionRegistrationCommandHandler(ICompanyDataStore store
             }
 
             await store.SaveAsync(ct);
-            return await ViewAsync(registration, company, ct);
+            return await actions.ViewAsync(registration, company, ct);
         }, ct);
     }
 }

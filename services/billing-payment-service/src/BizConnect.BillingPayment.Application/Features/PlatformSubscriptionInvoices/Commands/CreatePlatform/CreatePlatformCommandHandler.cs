@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.Common;
 using MediatR;
 using BizConnect.BillingPayment.Domain.Entities;
@@ -10,7 +11,7 @@ using System.Text.Json;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.PlatformSubscriptionInvoices.Commands.CreatePlatform;
-public sealed class CreatePlatformCommandHandler(MediatR.IMediator mediator, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<CreatePlatformCommand, PaymentLaunch>
+public sealed class CreatePlatformCommandHandler(PaymentCheckoutActions checkout, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<CreatePlatformCommand, PaymentLaunch>
 {
     public Task<PaymentLaunch> Handle(CreatePlatformCommand command, CancellationToken ct)
     {
@@ -20,6 +21,6 @@ public sealed class CreatePlatformCommandHandler(MediatR.IMediator mediator, Tim
         var request = command.Request;
         caller.PlatformCaller(tenant, "billing.platform-subscription.pay");
         BillingActor.Require(subscription != Guid.Empty, 400, "INVALID_SOURCE_ID");
-        return mediator.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCreateCore.PaymentCreateCoreCommand(invoiceId, request, tenant, subscription), ct);
+        return checkout.CreateAsync(invoiceId, request, tenant, subscription, ct);
     }
 }

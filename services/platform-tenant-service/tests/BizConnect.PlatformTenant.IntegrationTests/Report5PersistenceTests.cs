@@ -1,5 +1,6 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -13,7 +14,7 @@ public sealed partial class Report5PersistenceTests(Report5Fixture fixture) : IC
     {
         var now = DateTimeOffset.UtcNow;
         var account = Guid.NewGuid();
-        var request = SupportRequest.CreateForCompany(Guid.NewGuid(), account, "Kiểm thử", "Nội dung hỗ trợ", now);
+        var request = SupportRequestRules.CreateForCompany(Guid.NewGuid(), account, "Kiểm thử", "Nội dung hỗ trợ", now);
         var clientId = Guid.NewGuid();
         SupportMessage Message() => new()
         {

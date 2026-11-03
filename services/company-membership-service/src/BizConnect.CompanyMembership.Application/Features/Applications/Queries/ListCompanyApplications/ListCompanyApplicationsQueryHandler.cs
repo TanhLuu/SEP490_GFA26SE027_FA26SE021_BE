@@ -1,10 +1,18 @@
+using BizConnect.CompanyMembership.Application.Features.Memberships;
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Applications.Queries.ListCompanyApplications;
-public sealed class ListCompanyApplicationsQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, IDocumentStorage storage, IMembershipStore memberships, MediatR.ISender mediator) : MembershipApplicationContext(store, actor, clock, tenantValidation, storage, memberships, mediator), IRequestHandler<ListCompanyApplicationsQuery, MembershipPage<MembershipApplication>>
+public sealed class ListCompanyApplicationsQueryHandler(ICompanyDataStore store, IBusinessActor actor) : IRequestHandler<ListCompanyApplicationsQuery, MembershipPage<MembershipApplicationSummary>>
 {
-    public async Task<MembershipPage<MembershipApplication>> Handle(ListCompanyApplicationsQuery request, CancellationToken cancellationToken)
+    public async Task<MembershipPage<MembershipApplicationSummary>> Handle(ListCompanyApplicationsQuery request, CancellationToken cancellationToken)
+    {
+        var r = await HandleCoreAsync(request, cancellationToken);
+        return new(r.Items.Select(x => new MembershipApplicationSummary(x, null)).ToArray(), r.Page, r.PageSize, r.Total);
+    }
+
+    private async Task<MembershipPage<MembershipApplication>> HandleCoreAsync(ListCompanyApplicationsQuery request, CancellationToken cancellationToken)
     {
         var companyId = request.CompanyId;
         var status = request.Status;

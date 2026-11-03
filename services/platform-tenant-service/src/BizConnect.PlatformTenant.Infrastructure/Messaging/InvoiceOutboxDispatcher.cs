@@ -1,7 +1,9 @@
 using System.Text.Json;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 using Microsoft.Extensions.Options;
+
+using BizConnect.PlatformTenant.Infrastructure.External;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
 public sealed class InvoiceOutboxDispatcher(OutboxMessageStore repository, PlatformMachineClient billing, TimeProvider clock, IOptions<OutboxProcessorOptions> options) : IInvoiceOutboxTransport

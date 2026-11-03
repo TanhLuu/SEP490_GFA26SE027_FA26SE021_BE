@@ -1,11 +1,13 @@
-using BizConnect.CompanyMembership.Domain.Enums;
-using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListOverduePurchases;
+using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageExpireOverdue;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 /// <summary>
 /// Cancels package purchases still unpaid after their due date, through Billing like the business cancelling them. A

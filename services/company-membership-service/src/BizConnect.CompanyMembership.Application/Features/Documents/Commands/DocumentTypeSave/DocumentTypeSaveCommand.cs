@@ -1,8 +1,7 @@
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Documents;
 namespace BizConnect.CompanyMembership.Application.Features.Documents.Commands.DocumentTypeSave;
-public sealed record DocumentTypeSaveCommand(Guid? id, DocumentTypeInput input) : IRequest<RegistrationDocumentType>;
+public sealed record DocumentTypeSaveCommand(Guid? id, DocumentTypeInput input) : IRequest<RegistrationDocumentTypeView>;

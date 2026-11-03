@@ -1,17 +1,19 @@
+using Grpc.Core;
+using Grpc.Net.Client;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+using BizConnect.PlatformTenant.Application.Features.AiEntitlements;
 using System.Text.Json;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using BizConnect.Contracts.Ai.V1;
-using BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
-using Grpc.Core;
-using Grpc.Net.Client;
+
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
-public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock, BizConnect.PlatformTenant.Application.Features.AdminTenants.ITenantStore? tenants = null) : IAiEntitlementClient
+public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock, BizConnect.PlatformTenant.Application.Features.Tenants.ITenantStore? tenants = null) : IAiEntitlementClient
 {
     public const string Subject = "platform-tenant-service";
     public async Task SendAsync(AiEntitlementSnapshot snapshot, CancellationToken ct)

@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
+using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
 using MediatR;
 using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
 using BizConnect.BillingPayment.Application.Common;
@@ -9,7 +10,7 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 using static BizConnect.BillingPayment.Application.Common.BillingConfigurationRules;
 
 namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Commands.Default;
-public sealed class DefaultCommandHandler(MediatR.IMediator mediator, ITenantPaymentConfigurationStore storeTenantPaymentConfigurationStore, IBillingActor actor, TimeProvider clock, IMerchantReadiness? readiness = null) : IRequestHandler<DefaultCommand, TenantConfigurationView>
+public sealed class DefaultCommandHandler(TenantConfigurationActions configurations, ITenantPaymentConfigurationStore storeTenantPaymentConfigurationStore, IBillingActor actor, TimeProvider clock, IMerchantReadiness? readiness = null) : IRequestHandler<DefaultCommand, TenantConfigurationView>
 {
     public Task<TenantConfigurationView> Handle(DefaultCommand command, CancellationToken ct)
     {
@@ -18,8 +19,8 @@ public sealed class DefaultCommandHandler(MediatR.IMediator mediator, ITenantPay
         actor.Association(tenantId);
         return storeTenantPaymentConfigurationStore.InTenantTransactionAsync(tenantId, async () =>
         {
-            var c = await mediator.Send(new BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Queries.BillingConfigurationConfiguration.BillingConfigurationConfigurationQuery(tenantId, id), ct);
-            var channel = await mediator.Send(new BizConnect.BillingPayment.Application.Features.PaymentChannels.Commands.BillingConfigurationTenantChannel.BillingConfigurationTenantChannelCommand(c.PaymentChannelId), ct);
+            var c = await configurations.ConfigurationAsync(tenantId, id, ct);
+            var channel = await configurations.ChannelAsync(c.PaymentChannelId, ct);
             Require(c.Status == ActiveStatus.ACTIVE, 409, "DEFAULT_CONFIGURATION_NOT_ACTIVE");
             if (readiness is not null)
                 await readiness.TenantAsync(c, channel.ProviderCode, ct);

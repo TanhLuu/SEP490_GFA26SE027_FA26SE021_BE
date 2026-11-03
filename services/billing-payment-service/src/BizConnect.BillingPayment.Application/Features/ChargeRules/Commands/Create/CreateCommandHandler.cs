@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.ChargeRules;
+using BizConnect.BillingPayment.Application.Features.ChargeRules;
 using MediatR;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Entities;
@@ -8,7 +9,7 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 using static BizConnect.BillingPayment.Application.Common.BillingConfigurationRules;
 
 namespace BizConnect.BillingPayment.Application.Features.ChargeRules.Commands.Create;
-public sealed class CreateCommandHandler(MediatR.IMediator mediator, IChargeRuleStore storeChargeRuleStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<CreateCommand, ChargeRuleView>
+public sealed class CreateCommandHandler(ChargeRuleActions rules, IChargeRuleStore storeChargeRuleStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<CreateCommand, ChargeRuleView>
 {
     public Task<ChargeRuleView> Handle(CreateCommand command, CancellationToken ct)
     {
@@ -32,7 +33,7 @@ public sealed class CreateCommandHandler(MediatR.IMediator mediator, IChargeRule
                 Status = ActiveStatus.ACTIVE,
                 CreatedAt = clock.GetUtcNow()
             };
-            await mediator.Send(new BizConnect.BillingPayment.Application.Features.ChargeRules.Commands.BillingConfigurationNoOverlap.BillingConfigurationNoOverlapCommand(rule), ct);
+            await rules.EnsureNoOverlapAsync(rule, ct);
             storeChargeRuleStore.AddRule(rule);
             await storeChargeRuleStore.SaveAsync(ct);
             return View(rule);

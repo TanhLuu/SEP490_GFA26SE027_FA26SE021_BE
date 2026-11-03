@@ -1,9 +1,9 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Domain.Enums;
 using System.Text.Json;
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
 public static class SubscriptionImmediateChangeRules
@@ -40,7 +40,7 @@ public static class SubscriptionImmediateChangeRules
         if (next.Status != TenantSubscriptionStatus.PENDING_PAYMENT)
             throw new ConflictException("Kỳ đã thanh toán không còn chờ áp dụng.");
         var current = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now);
-        var end = TenantSubscription.CalculateEndsAt(now, next.PlanVersion.BillingPeriod);
+        var end = TenantSubscriptionRules.CalculateEndsAt(now, next.PlanVersion.BillingPeriod);
         if (tenant.Subscriptions.Any(s => s.SubscriptionId != current?.SubscriptionId && s.SubscriptionId != next.SubscriptionId && s.Status == TenantSubscriptionStatus.ACTIVE && s.StartsAt < end && s.EndsAt > now))
             throw new ConflictException("Kỳ đổi gói sẽ trùng với một kỳ đã có hiệu lực.");
         current?.EndForReplacement(now);

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
+
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence;
 public sealed class PlatformTenantDbContextFactory : IDesignTimeDbContextFactory<PlatformTenantDbContext>
 {

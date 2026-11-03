@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Features.PublicLanding.Queries.GetPublicLanding;
 namespace BizConnect.CompanyMembership.API.Controllers;
 /// <summary>Anonymous association portal (landing page): only public offers, an aggregate count and consenting members.</summary>
 [ApiController, AllowAnonymous, Route("api/public/tenants/{tenantId:guid}/landing")]

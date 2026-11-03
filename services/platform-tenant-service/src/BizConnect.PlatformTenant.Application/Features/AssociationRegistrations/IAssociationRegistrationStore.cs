@@ -1,5 +1,4 @@
 using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 
 namespace BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 public interface IAssociationRegistrationStore

@@ -5,6 +5,8 @@ using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightEvidence;
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightSnapshot;
 namespace BizConnect.CompanyMembership.API.GrpcServices;
 [Authorize(AuthenticationSchemes = "InsightsRead")]
 public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncService.InsightsSyncServiceBase

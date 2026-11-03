@@ -3,6 +3,7 @@ using BizConnect.Protection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using BizConnect.CompanyMembership.Application.Features.Companies;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
 public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
 {

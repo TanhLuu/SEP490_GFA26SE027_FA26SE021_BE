@@ -2,8 +2,12 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageActivateNow;
-public sealed class PackageActivateNowCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, MediatR.ISender quota, ITargetTenantValidation tenants, MediatR.ISender promotions, IMembershipStore memberships, MediatR.ISender mediator, MediatR.ISender? allowances = null) : MembershipPackageContext(store, actor, clock, billing, quota, tenants, promotions, memberships, mediator, allowances), IRequestHandler<PackageActivateNowCommand, PackageSubscriptionView>
+public sealed class PackageActivateNowCommandHandler(MembershipPackageActions actions, ICompanyDataStore store, TimeProvider clock, IBillingMembershipFeeClient billing, ITargetTenantValidation tenants, IMembershipStore memberships) : IRequestHandler<PackageActivateNowCommand, PackageSubscriptionView>
 {
     public async Task<PackageSubscriptionView> Handle(PackageActivateNowCommand request, CancellationToken ct)
     {
@@ -12,7 +16,7 @@ public sealed class PackageActivateNowCommandHandler(ICompanyDataStore store, IB
         var subscriptionId = request.subscriptionId;
         var input = request.input;
         Rules.Require(input.AcceptRemainingTimeLoss, 400, "REMAINING_TIME_LOSS_ACCEPTANCE_REQUIRED");
-        var original = await OwnerAsync(company, memberId, ct);
+        var original = await actions.OwnerAsync(company, memberId, ct);
         return await store.SerializedAsync(original.TenantId, async () =>
         {
             var member = await memberships.LockMembershipAsync(memberId, original.TenantId, ct) ?? throw new BusinessException(404, "MEMBERSHIP_NOT_FOUND");
@@ -23,7 +27,7 @@ public sealed class PackageActivateNowCommandHandler(ICompanyDataStore store, IB
             var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct) ?? throw new BusinessException(409, "PACKAGE_VERSION_MISSING");
             if (member.BillingInvoiceId == term.BillingInvoiceId && term.StartsAt <= clock.GetUtcNow())
                 return new PackageSubscriptionView(term, offer);
-            var reference = await ReferenceAsync(memberId, ct);
+            var reference = await actions.ReferenceAsync(memberId, ct);
             Rules.Require(reference is { ReplacedAt: null } && reference.StartsAt <= clock.GetUtcNow() && reference.EndsAt > clock.GetUtcNow(), 409, "PACKAGE_CHANGE_NOT_ALLOWED");
             Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.Status == PackageSubscriptionStatus.PENDING, ct)is null, 409, "PENDING_PACKAGE_PURCHASE_EXISTS");
             var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct) ?? throw new BusinessException(503, "BILLING_INVOICE_NOT_FOUND");

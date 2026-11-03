@@ -3,8 +3,10 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeDelete;
-public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgeDeleteCommand>
+public sealed class KnowledgeDeleteCommandHandler(AssociationKnowledgeActions actions, ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock) : IRequestHandler<KnowledgeDeleteCommand>
 {
     public async Task Handle(KnowledgeDeleteCommand request, CancellationToken ct)
     {
@@ -18,7 +20,7 @@ public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusi
             Rules.Version(row.Version, version);
             Rules.Require(row.Status != KnowledgeDocumentStatus.PROCESSING || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(), 409, "KNOWLEDGE_DOCUMENT_PROCESSING");
             row.Status = KnowledgeDocumentStatus.INACTIVE;
-            row.FailureCode = DeletePending;
+            row.FailureCode = AssociationKnowledgeActions.DeletePending;
             row.UpdatedAt = clock.GetUtcNow();
             await store.SaveAsync(ct);
             return true;
@@ -32,9 +34,9 @@ public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusi
             await store.SerializedAsync(tenant, async () =>
             {
                 var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, CancellationToken.None);
-                if (row is not null && Deleting(row))
+                if (row is not null && AssociationKnowledgeActions.Deleting(row))
                 {
-                    row.FailureCode = DeleteIncomplete;
+                    row.FailureCode = AssociationKnowledgeActions.DeleteIncomplete;
                     row.UpdatedAt = clock.GetUtcNow();
                     await store.SaveAsync(CancellationToken.None);
                 }
@@ -43,7 +45,7 @@ public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusi
             }, CancellationToken.None);
             if (error is OperationCanceledException && ct.IsCancellationRequested)
                 throw;
-            throw new BusinessException(503, DeleteIncomplete);
+            throw new BusinessException(503, AssociationKnowledgeActions.DeleteIncomplete);
         }
 
         try
@@ -51,7 +53,7 @@ public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusi
             await store.SerializedAsync(tenant, async () =>
             {
                 var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, CancellationToken.None);
-                if (row is not null && Deleting(row))
+                if (row is not null && AssociationKnowledgeActions.Deleting(row))
                 {
                     store.Remove(row);
                     await store.SaveAsync(CancellationToken.None);
@@ -64,7 +66,7 @@ public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusi
         {
             // AI already removed the data (and left its tombstone). The row keeps its "delete pending" mark, so the
             // administrator sees an unfinished deletion and retrying completes it: the AI purge is idempotent.
-            throw new BusinessException(503, DeleteIncomplete);
+            throw new BusinessException(503, AssociationKnowledgeActions.DeleteIncomplete);
         }
     }
 }

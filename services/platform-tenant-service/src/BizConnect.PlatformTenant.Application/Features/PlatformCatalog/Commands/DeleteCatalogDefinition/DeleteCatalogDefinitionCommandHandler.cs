@@ -1,9 +1,6 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
 using MediatR;
-using static BizConnect.PlatformTenant.Application.Features.PlatformCatalog.PlatformCatalogRules;
+
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.DeleteCatalogDefinition;
 public sealed class DeleteCatalogDefinitionCommandHandler(ICatalogWriteStore writer, IFeatureCatalogStore featureStore, IQuotaCatalogStore quotaStore) : IRequestHandler<DeleteCatalogDefinitionCommand>

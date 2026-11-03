@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguration config, IHostEnvironment environment, TimeProvider clock, string? correlationId = null) : IPlatformMembershipQuota, IDisposable
 {

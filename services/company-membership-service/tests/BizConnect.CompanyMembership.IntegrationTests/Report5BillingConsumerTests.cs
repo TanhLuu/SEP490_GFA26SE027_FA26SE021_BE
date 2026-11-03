@@ -1,12 +1,15 @@
-using MediatR;
-using Microsoft.Extensions.DependencyInjection;
 using BizConnect.CompanyMembership.Application.Common;
-using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
 using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling;
-using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
-using System.Text.Json;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Infrastructure.Messaging;
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -106,9 +109,10 @@ public sealed class Report5BillingConsumerTests(Report5Fixture fixture) : IClass
         var store = new CompanyStore(db);
         var services = new ServiceCollection();
         services.AddSingleton<ICompanyDataStore>(store);
-        services.AddSingleton<IMembershipStore>(store);
+        services.AddSingleton<IMembershipStore>(new MembershipStore(db, store));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IBillingMembershipFeeClient>(new Billing(p.Invoice));
+        services.AddScoped<BizConnect.CompanyMembership.Application.Features.MembershipBilling.BillingInvoiceStatusHandlerActions>();
         services.AddMediatR(c => c.RegisterServicesFromAssembly(typeof(BillingStatusHandleVerifiedBillingCommand).Assembly));
         using var provider = services.BuildServiceProvider();
         return await provider.GetRequiredService<IMediator>().Send(new BillingStatusHandleVerifiedBillingCommand(message), default);

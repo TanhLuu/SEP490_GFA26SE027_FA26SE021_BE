@@ -3,8 +3,10 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgePolicy;
-public sealed class KnowledgePolicyQueryHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgePolicyQuery, AiPolicyView>
+public sealed class KnowledgePolicyQueryHandler(AssociationKnowledgeActions associationKnowledgeActions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<KnowledgePolicyQuery, AiPolicyView>
 {
     public async Task<AiPolicyView> Handle(KnowledgePolicyQuery request, CancellationToken ct)
     {
@@ -18,6 +20,6 @@ public sealed class KnowledgePolicyQueryHandler(ICompanyDataStore store, IBusine
         }
         else
             await actor.AssociationAsync(tenant, ct);
-        return await mediator.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeResolvePolicy.KnowledgeResolvePolicyQuery(tenant), ct);
+        return await associationKnowledgeActions.KnowledgeResolvePolicyAsync(tenant, ct);
     }
 }

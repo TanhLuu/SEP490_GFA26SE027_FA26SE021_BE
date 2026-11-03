@@ -1,7 +1,15 @@
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.Applications.Commands.ApproveApplication;
-public sealed class ApproveApplicationCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, MediatR.ISender quota, IMembershipStore memberships, MediatR.ISender mediator) : MembershipApprovalContext(store, actor, clock, quota, memberships, mediator), IRequestHandler<ApproveApplicationCommand, MembershipApprovalResult>
+public sealed class ApproveApplicationCommandHandler(MembershipQuotaGuardActions membershipQuotaGuardActions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IMembershipStore memberships) : IRequestHandler<ApproveApplicationCommand, MembershipApprovalResult>
 {
     public async Task<MembershipApprovalResult> Handle(ApproveApplicationCommand request, CancellationToken cancellationToken)
     {
@@ -14,14 +22,14 @@ public sealed class ApproveApplicationCommandHandler(ICompanyDataStore store, IB
         {
             var app = await store.FindAsync<MembershipApplication>(x => x.ApplicationId == applicationId && x.TenantId == tenantId, ct) ?? throw new BusinessException(404, "APPLICATION_NOT_FOUND");
             Rules.Version(app.Version, input.Version);
-            Rules.Require(MembershipRules.Transition(app.Status, MembershipApplicationStatus.APPROVED), 409, "INVALID_APPLICATION_TRANSITION");
+            Rules.Require(MembershipApplicationRules.Transition(app.Status, MembershipApplicationStatus.APPROVED), 409, "INVALID_APPLICATION_TRANSITION");
             var company = await store.FindAsync<Company>(x => x.CompanyId == app.CompanyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
             await ApprovedBusinessProfile.RequireAsync(store, company.CompanyId, ct);
             var previous = await store.FindAsync<Membership>(x => x.TenantId == tenantId && x.CompanyId == app.CompanyId, ct);
             Rules.Require(previous is null || previous.Status == MembershipStatus.CANCELLED, 409, "MEMBERSHIP_ALREADY_EXISTS");
             var now = clock.GetUtcNow();
-            await quota.Send(new BizConnect.CompanyMembership.Application.Features.MembershipQuota.Queries.QuotaEnsureAvailable.QuotaEnsureAvailableQuery(tenantId), ct);
+            await membershipQuotaGuardActions.QuotaEnsureAvailableAsync(tenantId, ct);
             app.Status = MembershipApplicationStatus.APPROVED;
             app.ReviewedByAccountId = actor.AccountId;
             app.ReviewedAt = now;

@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
 namespace BizConnect.CompanyMembership.Application.Features.Companies;
 public static class CompanyProfileRules
 {

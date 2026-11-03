@@ -1,10 +1,11 @@
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeDownload;
-public sealed class KnowledgeDownloadQueryHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgeDownloadQuery, KnowledgeFileDownload>
+public sealed class KnowledgeDownloadQueryHandler(ICompanyDataStore store, IBusinessActor actor) : IRequestHandler<KnowledgeDownloadQuery, KnowledgeFileDownload>
 {
     public async Task<KnowledgeFileDownload> Handle(KnowledgeDownloadQuery request, CancellationToken ct)
     {

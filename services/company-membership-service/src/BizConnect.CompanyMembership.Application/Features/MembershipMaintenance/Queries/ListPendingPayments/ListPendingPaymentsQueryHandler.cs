@@ -1,5 +1,6 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListPendingPayments;
 public sealed class ListPendingPaymentsQueryHandler(IMembershipMaintenanceStore store) : IRequestHandler<ListPendingPaymentsQuery, Guid[]>
 {

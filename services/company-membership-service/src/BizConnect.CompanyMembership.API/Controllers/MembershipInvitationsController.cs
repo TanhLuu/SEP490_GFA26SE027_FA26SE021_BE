@@ -11,10 +11,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/membership-invitations"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AssociationMembershipInvitationsController(IMediator mediator, MediatR.ISender names) : ControllerBase
+public sealed class AssociationMembershipInvitationsController(IMediator mediator) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<MembershipInvitationView>> Create(Guid tenantId, InvitationCreateInput input, CancellationToken ct)
@@ -24,17 +27,17 @@ public sealed class AssociationMembershipInvitationsController(IMediator mediato
     }
 
     [HttpGet]
-    public async Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => await names.Send(new BizConnect.CompanyMembership.Application.Features.Memberships.Queries.DisplayInvitations.DisplayInvitationsQuery(await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct)), ct);
+    public async Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct);
     [HttpPost("{invitationId:guid}/cancel")]
     public Task<MembershipInvitationView> Cancel(Guid tenantId, Guid invitationId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) => mediator.Send(new CancelInvitationCommand(tenantId, invitationId), ct);
 }
 
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/membership-invitations"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class BusinessMembershipInvitationsController(IMediator mediator, MediatR.ISender names) : ControllerBase
+public sealed class BusinessMembershipInvitationsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public async Task<MembershipPage<MembershipInvitationView>> List(Guid companyId, CancellationToken ct, [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => await names.Send(new BizConnect.CompanyMembership.Application.Features.Memberships.Queries.DisplayInvitations.DisplayInvitationsQuery(await mediator.Send(new ListCompanyInvitationsQuery(companyId, status, page, pageSize), ct)), ct);
+    public async Task<MembershipPage<MembershipInvitationView>> List(Guid companyId, CancellationToken ct, [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => await mediator.Send(new ListCompanyInvitationsQuery(companyId, status, page, pageSize), ct);
     [HttpPost("{invitationId:guid}/accept")]
     public Task<InvitationAcceptanceView> Accept(Guid companyId, Guid invitationId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) => mediator.Send(new AcceptInvitationCommand(companyId, invitationId), ct);
     [HttpPost("{invitationId:guid}/decline")]

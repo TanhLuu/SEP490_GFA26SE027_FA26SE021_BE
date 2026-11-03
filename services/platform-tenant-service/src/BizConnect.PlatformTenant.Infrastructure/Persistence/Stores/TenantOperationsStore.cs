@@ -1,7 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using BizConnect.PlatformTenant.Application.Common;
+
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class TenantOperationsStore(PlatformTenantDbContext db) : ITenantOperationsReader, ITenantOperationsWriter

@@ -3,10 +3,18 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive;
-public sealed class KnowledgeSetActiveCommandHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgeSetActiveCommand, AssociationKnowledgeDocument>
+public sealed class KnowledgeSetActiveCommandHandler(AssociationKnowledgeActions actions, ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, TimeProvider clock) : IRequestHandler<KnowledgeSetActiveCommand, KnowledgeDocumentView>
 {
-    public async Task<AssociationKnowledgeDocument> Handle(KnowledgeSetActiveCommand request, CancellationToken ct)
+    public async Task<KnowledgeDocumentView> Handle(KnowledgeSetActiveCommand request, CancellationToken ct)
+    {
+        var r = await HandleCoreAsync(request, ct);
+        return KnowledgeDocumentView.From(r);
+    }
+
+    private async Task<AssociationKnowledgeDocument> HandleCoreAsync(KnowledgeSetActiveCommand request, CancellationToken ct)
     {
         var tenant = request.tenant;
         var document = request.document;
@@ -18,7 +26,7 @@ public sealed class KnowledgeSetActiveCommandHandler(ICompanyDataStore store, IB
         {
             var row = await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == document, ct) ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND");
             Rules.Version(row.Version, version);
-            Rules.Require(!Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
+            Rules.Require(!AssociationKnowledgeActions.Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
             Rules.Require(row.Status is KnowledgeDocumentStatus.ACTIVE or KnowledgeDocumentStatus.INACTIVE || !active && row.Status == KnowledgeDocumentStatus.FAILED, 409, "KNOWLEDGE_DOCUMENT_NOT_READY");
             previousStatus = row.Status;
             row.Status = KnowledgeDocumentStatus.PROCESSING;
@@ -45,17 +53,17 @@ public sealed class KnowledgeSetActiveCommandHandler(ICompanyDataStore store, IB
         }
         catch (BusinessException error)
         {
-            await RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, error.Code);
+            await actions.RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, error.Code);
             throw;
         }
         catch (OperationCanceledException)
         {
-            await RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, "AI_DOCUMENT_SYNC_UNAVAILABLE");
+            await actions.RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, "AI_DOCUMENT_SYNC_UNAVAILABLE");
             throw;
         }
         catch (Exception)
         {
-            await RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, "AI_DOCUMENT_SYNC_UNAVAILABLE");
+            await actions.RestoreActivationAsync(tenant, document, sourceVersion, pendingVersion, previousStatus, "AI_DOCUMENT_SYNC_UNAVAILABLE");
             throw;
         }
     }

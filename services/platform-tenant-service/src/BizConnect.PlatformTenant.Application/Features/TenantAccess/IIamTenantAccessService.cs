@@ -1,7 +1,9 @@
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+
 namespace BizConnect.PlatformTenant.Application.Features.TenantAccess;
 public interface IIamTenantAccessService
 {
-    Task ExecuteAsync(BizConnect.PlatformTenant.Application.IntegrationEvents.AssociationAdminAccessCommand command, string action, CancellationToken ct) => action switch
+    Task ExecuteAsync(AssociationAdminAccessCommand command, string action, CancellationToken ct) => action switch
     {
         "PREPARE" => PrepareAssociationAdminAccessAsync(command.CommandId, command.AccountId, command.TenantId, ct),
         "ACTIVATE" => ActivateAssociationAdminAccessAsync(command.CommandId, command.AccountId, command.TenantId, ct),

@@ -1,7 +1,10 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.Companies.Queries.ListVerifiedCompanies;
-public sealed class ListVerifiedCompaniesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyDirectoryStore directoryStore, MediatR.ISender mediator, ICompanyRepresentativeLookup? representatives = null) : CompanyProfileContext(store, actor, clock, directoryStore, mediator, representatives), IRequestHandler<ListVerifiedCompaniesQuery, AdminCompanyPage>
+public sealed class ListVerifiedCompaniesQueryHandler(IBusinessActor actor, ICompanyDirectoryStore directoryStore) : IRequestHandler<ListVerifiedCompaniesQuery, AdminCompanyPage>
 {
     public async Task<AdminCompanyPage> Handle(ListVerifiedCompaniesQuery request, CancellationToken cancellationToken)
     {

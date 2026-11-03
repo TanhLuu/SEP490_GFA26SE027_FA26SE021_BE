@@ -1,0 +1,218 @@
+﻿oldFn,oldUid,oldMethod,newFn,newUid,newMethod,reason
+FN-043-01,UTCID01,FN043_01_UTCID01_AcceptsOpaqueStorageReference,FN-043-01,UTCID01,FN043_01_UTCID01_AcceptsOpaqueStorageReference,retained
+FN-043-01,UTCID02,FN043_01_UTCID02_RejectsTraversalStorageReference,FN-043-01,UTCID02,FN043_01_UTCID02_RejectsTraversalStorageReference,retained
+FN-043-01,UTCID03,FN043_01_UTCID03_DeletesOnlyExpiredUnusedFiles,FN-043-01,UTCID03,FN043_01_UTCID03_DeletesOnlyExpiredUnusedFiles,retained
+FN-043-01,UTCID04,FN043_01_UTCID04_StoresDraft,FN-043-01,UTCID04,FN043_01_UTCID04_StoresDraft,retained
+FN-043-01,UTCID05,FN043_01_UTCID05_RejectsForeignUpload,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID06,FN043_01_UTCID06_RejectsPermission,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID07,FN043_01_UTCID07_DeletesDraft,FN-043-01,UTCID05,FN043_01_UTCID05_DeletesDraft,renumbered after per-FN cap
+FN-043-01,UTCID08,FN043_01_UTCID08_PreservesPublishedArticle,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID09,FN043_01_UTCID09_CapturesRevisionBeforeEdit,FN-043-01,UTCID06,FN043_01_UTCID06_CapturesRevisionBeforeEdit,renumbered after per-FN cap
+FN-043-01,UTCID10,FN043_01_UTCID10_RejectsStaleVersion,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID11,FN043_01_UTCID11_PreservesArchivedArticle,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID12,FN043_01_UTCID12_StoresSignedPdf,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID13,FN043_01_UTCID13_RejectsSpoofedSignature,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID14,FN043_01_UTCID14_AllowsAdministratorBaselinePermission,,,,removed: at most 6 cases per FN
+FN-043-01,UTCID15,FN043_01_UTCID15_RejectsCrossTenantPermission,,,,removed: at most 6 cases per FN
+FN-043-02,UTCID01,FN043_02_UTCID01_TransitionsAndPersists,FN-043-02,UTCID01,FN043_02_UTCID01_TransitionsAndPersists,retained
+FN-043-02,UTCID02,FN043_02_UTCID02_RejectsStaleVersion,FN-043-02,UTCID02,FN043_02_UTCID02_RejectsStaleVersion,retained
+FN-043-02,UTCID03,FN043_02_UTCID03_TransitionsAndPersists,FN-043-02,UTCID03,FN043_02_UTCID03_TransitionsAndPersists,retained
+FN-043-02,UTCID04,FN043_02_UTCID04_RejectsStaleVersion,FN-043-02,UTCID04,FN043_02_UTCID04_RejectsStaleVersion,retained
+FN-043-02,UTCID05,FN043_02_UTCID05_TransitionsAndPersists,FN-043-02,UTCID05,FN043_02_UTCID05_TransitionsAndPersists,retained
+FN-043-02,UTCID06,FN043_02_UTCID06_RejectsStaleVersion,FN-043-02,UTCID06,FN043_02_UTCID06_RejectsStaleVersion,retained
+FN-043-03,UTCID01,FN043_03_UTCID01_ReadsThroughManagementBoundary,FN-043-03,UTCID01,FN043_03_UTCID01_ReadsThroughManagementBoundary,retained
+FN-043-03,UTCID02,FN043_03_UTCID02_ReadsThroughManagementBoundary,FN-043-03,UTCID02,FN043_03_UTCID02_ReadsThroughManagementBoundary,retained
+FN-043-03,UTCID03,FN043_03_UTCID03_ReadsThroughManagementBoundary,FN-043-03,UTCID03,FN043_03_UTCID03_ReadsThroughManagementBoundary,retained
+FN-043-04,UTCID01,FN043_04_UTCID01_DeliversAndQueuesStableContinuation,FN-043-04,UTCID01,FN043_04_UTCID01_DeliversAndQueuesStableContinuation,retained
+FN-043-04,UTCID02,FN043_04_UTCID02_SuppressesWithdrawnArticle,FN-043-04,UTCID02,FN043_04_UTCID02_SuppressesWithdrawnArticle,retained
+FN-043-04,UTCID03,FN043_04_UTCID03_SchedulesRetryWithoutLeakingError,FN-043-04,UTCID03,FN043_04_UTCID03_SchedulesRetryWithoutLeakingError,retained
+FN-043-04,UTCID04,FN043_04_UTCID04_DeliversToMemberOwnersOnce,FN-043-04,UTCID04,FN043_04_UTCID04_DeliversToMemberOwnersOnce,retained
+FN-043-04,UTCID05,FN043_04_UTCID05_RetriesBrokerOutage,,,,removed: at most 6 cases per FN
+FN-043-04,UTCID06,FN043_04_UTCID06_DeliversRegistrationNotice,FN-043-04,UTCID05,FN043_04_UTCID05_DeliversRegistrationNotice,renumbered after per-FN cap
+FN-043-04,UTCID07,FN043_04_UTCID07_RetriesDeliveryFailure,,,,removed: at most 6 cases per FN
+FN-043-04,UTCID08,FN043_04_UTCID08_DeliversAudienceAndCompletesPage,FN-043-04,UTCID06,FN043_04_UTCID06_DeliversAudienceAndCompletesPage,renumbered after per-FN cap
+FN-043-04,UTCID09,FN043_04_UTCID09_SuppressesClosedSurvey,,,,removed: at most 6 cases per FN
+FN-043-04,UTCID10,FN043_04_UTCID10_QueuesNextAudiencePageWithStableId,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID01,FN044_01_UTCID01_HidesCrossTenantArticle,FN-044-01,UTCID01,FN044_01_UTCID01_HidesCrossTenantArticle,retained
+FN-044-01,UTCID02,FN044_01_UTCID02_ReturnsManagementDetail,FN-044-01,UTCID02,FN044_01_UTCID02_ReturnsManagementDetail,retained
+FN-044-01,UTCID03,FN044_01_UTCID03_HidesOtherTenant,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID04,FN044_01_UTCID04_ForwardsFilterAndPage,FN-044-01,UTCID03,FN044_01_UTCID03_ForwardsFilterAndPage,renumbered after per-FN cap
+FN-044-01,UTCID05,FN044_01_UTCID05_ReadsPublishedPublicWithoutMembershipLookup,FN-044-01,UTCID04,FN044_01_UTCID04_ReadsPublishedPublicWithoutMembershipLookup,renumbered after per-FN cap
+FN-044-01,UTCID06,FN044_01_UTCID06_HidesMembersOnlyFromInactiveReader,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID07,FN044_01_UTCID07_HidesUnpublishedDraft,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID08,FN044_01_UTCID08_ResolvesMembershipBeforePaging,FN-044-01,UTCID05,FN044_01_UTCID05_ResolvesMembershipBeforePaging,renumbered after per-FN cap
+FN-044-01,UTCID09,FN044_01_UTCID09_UsesAnonymousReadBoundary,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID10,FN044_01_UTCID10_ReturnsVerifiedContext,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID11,FN044_01_UTCID11_RejectsMismatchedBoundaryIdentity,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID12,FN044_01_UTCID12_ReturnsAnonymousArticlePage,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID13,FN044_01_UTCID13_RejectsPageSizeBeyondPublicLimit,FN-044-01,UTCID06,FN044_01_UTCID06_RejectsPageSizeBeyondPublicLimit,renumbered after per-FN cap
+FN-044-01,UTCID14,FN044_01_UTCID14_ReturnsPublicContent,,,,removed: at most 6 cases per FN
+FN-044-01,UTCID15,FN044_01_UTCID15_ClampsRequestedLimits,,,,removed: at most 6 cases per FN
+FN-044-02,UTCID01,FN044_02_UTCID01_RecordsOneReaderOnly,FN-044-02,UTCID01,FN044_02_UTCID01_RecordsOneReaderOnly,retained
+FN-044-02,UTCID02,FN044_02_UTCID02_DoesNotRecordDeniedRead,FN-044-02,UTCID02,FN044_02_UTCID02_DoesNotRecordDeniedRead,retained
+FN-044-02,UTCID03,FN044_02_UTCID03_DownloadsAuthorizedFile,FN-044-02,UTCID03,FN044_02_UTCID03_DownloadsAuthorizedFile,retained
+FN-044-02,UTCID04,FN044_02_UTCID04_RejectsUnrelatedFile,FN-044-02,UTCID04,FN044_02_UTCID04_RejectsUnrelatedFile,retained
+FN-044-02,UTCID05,FN044_02_UTCID05_DownloadsAuthorizedFile,FN-044-02,UTCID05,FN044_02_UTCID05_DownloadsAuthorizedFile,retained
+FN-044-02,UTCID06,FN044_02_UTCID06_RejectsUnrelatedFile,,,,removed: at most 6 cases per FN
+FN-044-02,UTCID07,FN044_02_UTCID07_ReadsPublishedPublicWithoutMembershipLookup,FN-044-02,UTCID06,FN044_02_UTCID06_ReadsPublishedPublicWithoutMembershipLookup,renumbered after per-FN cap
+FN-044-02,UTCID08,FN044_02_UTCID08_HidesMembersOnlyFromInactiveReader,,,,removed: at most 6 cases per FN
+FN-044-02,UTCID09,FN044_02_UTCID09_HidesMemberArticleFromAnonymousRequest,,,,removed: at most 6 cases per FN
+FN-045-01,UTCID01,FN045_01_UTCID01_RejectsDuplicateChoiceLabels,FN-045-01,UTCID01,FN045_01_UTCID01_RejectsDuplicateChoiceLabels,retained
+FN-045-01,UTCID02,FN045_01_UTCID02_PersistsValidDraft,FN-045-01,UTCID02,FN045_01_UTCID02_PersistsValidDraft,retained
+FN-045-01,UTCID03,FN045_01_UTCID03_RejectsForeignAudience,FN-045-01,UTCID03,FN045_01_UTCID03_RejectsForeignAudience,retained
+FN-045-01,UTCID04,FN045_01_UTCID04_UpdatesDraftUnderLock,FN-045-01,UTCID04,FN045_01_UTCID04_UpdatesDraftUnderLock,retained
+FN-045-01,UTCID05,FN045_01_UTCID05_DoesNotPersistFailedPreflight,FN-045-01,UTCID05,FN045_01_UTCID05_DoesNotPersistFailedPreflight,retained
+FN-045-02,UTCID01,FN045_02_UTCID01_PersistsLifecycleTransition,FN-045-02,UTCID01,FN045_02_UTCID01_PersistsLifecycleTransition,retained
+FN-045-02,UTCID02,FN045_02_UTCID02_RejectsInvalidState,FN-045-02,UTCID02,FN045_02_UTCID02_RejectsInvalidState,retained
+FN-045-02,UTCID03,FN045_02_UTCID03_PersistsLifecycleTransition,FN-045-02,UTCID03,FN045_02_UTCID03_PersistsLifecycleTransition,retained
+FN-045-02,UTCID04,FN045_02_UTCID04_RejectsInvalidState,FN-045-02,UTCID04,FN045_02_UTCID04_RejectsInvalidState,retained
+FN-045-02,UTCID05,FN045_02_UTCID05_PersistsLifecycleTransition,FN-045-02,UTCID05,FN045_02_UTCID05_PersistsLifecycleTransition,retained
+FN-045-02,UTCID06,FN045_02_UTCID06_RejectsInvalidState,FN-045-02,UTCID06,FN045_02_UTCID06_RejectsInvalidState,retained
+FN-045-02,UTCID07,FN045_02_UTCID07_RejectsConcurrentAudienceChange,,,,removed: at most 6 cases per FN
+FN-045-03,UTCID01,FN045_03_UTCID01_SubmitsAnonymousResponseOncePerCompany,FN-045-03,UTCID01,FN045_03_UTCID01_SubmitsAnonymousResponseOncePerCompany,retained
+FN-045-03,UTCID02,FN045_03_UTCID02_RejectsIneligibleReader,FN-045-03,UTCID02,FN045_03_UTCID02_RejectsIneligibleReader,retained
+FN-045-03,UTCID03,FN045_03_UTCID03_RejectsMissingRequiredAnswer,,,,removed: at most 6 cases per FN
+FN-045-03,UTCID04,FN045_03_UTCID04_RejectsAtClosingBoundary,FN-045-03,UTCID03,FN045_03_UTCID03_RejectsAtClosingBoundary,renumbered after per-FN cap
+FN-045-03,UTCID05,FN045_03_UTCID05_PassesVerifiedReaderToStore,FN-045-03,UTCID04,FN045_03_UTCID04_PassesVerifiedReaderToStore,renumbered after per-FN cap
+FN-045-03,UTCID06,FN045_03_UTCID06_ReturnsUnsubmittedQuestionnaire,FN-045-03,UTCID05,FN045_03_UTCID05_ReturnsUnsubmittedQuestionnaire,renumbered after per-FN cap
+FN-045-03,UTCID07,FN045_03_UTCID07_HidesQuestionsForSubmittedCompany,,,,removed: at most 6 cases per FN
+FN-045-03,UTCID08,FN045_03_UTCID08_ReturnsQuestionnaire,FN-045-03,UTCID06,FN045_03_UTCID06_ReturnsQuestionnaire,renumbered after per-FN cap
+FN-045-03,UTCID09,FN045_03_UTCID09_FiltersManagementStatus,,,,removed: at most 6 cases per FN
+FN-045-03,UTCID10,FN045_03_UTCID10_ReturnsActiveMembership,,,,removed: at most 6 cases per FN
+FN-045-03,UTCID11,FN045_03_UTCID11_RejectsInactiveMembership,,,,removed: at most 6 cases per FN
+FN-045-03,UTCID12,FN045_03_UTCID12_RejectsBoundaryCompanyMismatch,,,,removed: at most 6 cases per FN
+FN-045-04,UTCID01,FN045_04_UTCID01_AggregatesParticipation,FN-045-04,UTCID01,FN045_04_UTCID01_AggregatesParticipation,retained
+FN-045-04,UTCID02,FN045_04_UTCID02_KeepsHistoricalResultsWhenDirectoryUnavailable,FN-045-04,UTCID02,FN045_04_UTCID02_KeepsHistoricalResultsWhenDirectoryUnavailable,retained
+FN-045-04,UTCID03,FN045_04_UTCID03_ReturnsTextAnswersWithoutIdentities,FN-045-04,UTCID03,FN045_04_UTCID03_ReturnsTextAnswersWithoutIdentities,retained
+FN-045-04,UTCID04,FN045_04_UTCID04_RejectsUnknownQuestion,FN-045-04,UTCID04,FN045_04_UTCID04_RejectsUnknownQuestion,retained
+FN-046-01,UTCID01,FN046_01_UTCID01_PersistsLifecycleChange,FN-046-01,UTCID01,FN046_01_UTCID01_PersistsLifecycleChange,retained
+FN-046-01,UTCID02,FN046_01_UTCID02_RejectsInvalidState,FN-046-01,UTCID02,FN046_01_UTCID02_RejectsInvalidState,retained
+FN-046-01,UTCID03,FN046_01_UTCID03_PersistsLifecycleChange,FN-046-01,UTCID03,FN046_01_UTCID03_PersistsLifecycleChange,retained
+FN-046-01,UTCID04,FN046_01_UTCID04_RejectsInvalidState,,,,removed: at most 6 cases per FN
+FN-046-01,UTCID05,FN046_01_UTCID05_CreatesDraft,FN-046-01,UTCID04,FN046_01_UTCID04_CreatesDraft,renumbered after per-FN cap
+FN-046-01,UTCID06,FN046_01_UTCID06_RejectsDisabledFeature,,,,removed: at most 6 cases per FN
+FN-046-01,UTCID07,FN046_01_UTCID07_SnapshotsDistinctEligibleMembers,FN-046-01,UTCID05,FN046_01_UTCID05_SnapshotsDistinctEligibleMembers,renumbered after per-FN cap
+FN-046-01,UTCID08,FN046_01_UTCID08_DetectsConcurrentDraftEdit,,,,removed: at most 6 cases per FN
+FN-046-01,UTCID09,FN046_01_UTCID09_DoesNotOpenWhenDirectoryUnavailable,,,,removed: at most 6 cases per FN
+FN-046-01,UTCID10,FN046_01_UTCID10_UpdatesDraft,FN-046-01,UTCID06,FN046_01_UTCID06_UpdatesDraft,renumbered after per-FN cap
+FN-046-01,UTCID11,FN046_01_UTCID11_FreezesOpenedConfiguration,,,,removed: at most 6 cases per FN
+FN-046-01,UTCID12,FN046_01_UTCID12_ReadsHistoryWithoutFeatureEntitlement,,,,removed: at most 6 cases per FN
+FN-046-01,UTCID13,FN046_01_UTCID13_FiltersManagementList,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID01,FN046_02_UTCID01_PassesResolvedMembershipAndOptionToBallotBoundary,FN-046-02,UTCID01,FN046_02_UTCID01_PassesResolvedMembershipAndOptionToBallotBoundary,retained
+FN-046-02,UTCID02,FN046_02_UTCID02_RecordsSingleBallotAndParticipation,FN-046-02,UTCID02,FN046_02_UTCID02_RecordsSingleBallotAndParticipation,retained
+FN-046-02,UTCID03,FN046_02_UTCID03_RejectsSecondVote,FN-046-02,UTCID03,FN046_02_UTCID03_RejectsSecondVote,retained
+FN-046-02,UTCID04,FN046_02_UTCID04_RejectsNonSnapshotMember,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID05,FN046_02_UTCID05_RejectsAtClosingInstant,FN-046-02,UTCID04,FN046_02_UTCID04_RejectsAtClosingInstant,renumbered after per-FN cap
+FN-046-02,UTCID06,FN046_02_UTCID06_ListsSnapshotMemberSessions,FN-046-02,UTCID05,FN046_02_UTCID05_ListsSnapshotMemberSessions,renumbered after per-FN cap
+FN-046-02,UTCID07,FN046_02_UTCID07_EnrichesCompanyName,FN-046-02,UTCID06,FN046_02_UTCID06_EnrichesCompanyName,renumbered after per-FN cap
+FN-046-02,UTCID08,FN046_02_UTCID08_ReturnsSnapshotParticipation,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID09,FN046_02_UTCID09_RejectsMemberOutsideSnapshot,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID10,FN046_02_UTCID10_ReturnsCurrentRepresentative,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID11,FN046_02_UTCID11_RejectsDisabledActiveFeature,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID12,FN046_02_UTCID12_AllowsHistoricalReadAfterFeatureDisabled,,,,removed: at most 6 cases per FN
+FN-046-02,UTCID13,FN046_02_UTCID13_RejectsIdentityFromOtherCompany,,,,removed: at most 6 cases per FN
+FN-046-03,UTCID01,FN046_03_UTCID01_AggregatesHistoricalResultsUnderReadLock,FN-046-03,UTCID01,FN046_03_UTCID01_AggregatesHistoricalResultsUnderReadLock,retained
+FN-046-03,UTCID02,FN046_03_UTCID02_RequiresQuorumBeforeRecognizingDecision,FN-046-03,UTCID02,FN046_03_UTCID02_RequiresQuorumBeforeRecognizingDecision,retained
+FN-046-03,UTCID03,FN046_03_UTCID03_ExcludesExactHalfFromSimpleMajority,FN-046-03,UTCID03,FN046_03_UTCID03_ExcludesExactHalfFromSimpleMajority,retained
+FN-046-04,UTCID01,FN046_04_UTCID01_PersistsLifecycleChange,FN-046-04,UTCID01,FN046_04_UTCID01_PersistsLifecycleChange,retained
+FN-046-04,UTCID02,FN046_04_UTCID02_RejectsInvalidState,FN-046-04,UTCID02,FN046_04_UTCID02_RejectsInvalidState,retained
+FN-046-04,UTCID03,FN046_04_UTCID03_ReturnsPublishedResultsToSnapshotMember,FN-046-04,UTCID03,FN046_04_UTCID03_ReturnsPublishedResultsToSnapshotMember,retained
+FN-046-04,UTCID04,FN046_04_UTCID04_HidesUnpublishedResults,FN-046-04,UTCID04,FN046_04_UTCID04_HidesUnpublishedResults,retained
+FN-046-04,UTCID05,FN046_04_UTCID05_RejectsViewerOutsideEligibilitySnapshot,FN-046-04,UTCID05,FN046_04_UTCID05_RejectsViewerOutsideEligibilitySnapshot,retained
+FN-047-01,UTCID01,FN047_01_UTCID01_StopsWhenPackageRejectsRequest,FN-047-01,UTCID01,FN047_01_UTCID01_StopsWhenPackageRejectsRequest,retained
+FN-047-01,UTCID02,FN047_01_UTCID02_InvokesNextForAllowedTenant,FN-047-01,UTCID02,FN047_01_UTCID02_InvokesNextForAllowedTenant,retained
+FN-047-01,UTCID03,FN047_01_UTCID03_RejectsScheduleOutsideEvent,FN-047-01,UTCID03,FN047_01_UTCID03_RejectsScheduleOutsideEvent,retained
+FN-047-01,UTCID04,FN047_01_UTCID04_CannotEditPublishedConfiguration,,,,removed: at most 6 cases per FN
+FN-047-01,UTCID05,FN047_01_UTCID05_CreatesWithinMonthlyLimit,FN-047-01,UTCID04,FN047_01_UTCID04_CreatesWithinMonthlyLimit,renumbered after per-FN cap
+FN-047-01,UTCID06,FN047_01_UTCID06_RejectsAtQuotaBoundary,FN-047-01,UTCID05,FN047_01_UTCID05_RejectsAtQuotaBoundary,renumbered after per-FN cap
+FN-047-01,UTCID07,FN047_01_UTCID07_RejectsMalformedQuota,,,,removed: at most 6 cases per FN
+FN-047-01,UTCID08,FN047_01_UTCID08_PersistsValidTransition,FN-047-01,UTCID06,FN047_01_UTCID06_PersistsValidTransition,renumbered after per-FN cap
+FN-047-01,UTCID09,FN047_01_UTCID09_RejectsStaleVersion,,,,removed: at most 6 cases per FN
+FN-047-01,UTCID10,FN047_01_UTCID10_ReadsVietnamCalendarMonthUsage,,,,removed: at most 6 cases per FN
+FN-047-02,UTCID01,FN047_02_UTCID01_PersistsValidTransition,FN-047-02,UTCID01,FN047_02_UTCID01_PersistsValidTransition,retained
+FN-047-02,UTCID02,FN047_02_UTCID02_RejectsStaleVersion,FN-047-02,UTCID02,FN047_02_UTCID02_RejectsStaleVersion,retained
+FN-047-02,UTCID03,FN047_02_UTCID03_PersistsValidTransition,FN-047-02,UTCID03,FN047_02_UTCID03_PersistsValidTransition,retained
+FN-047-02,UTCID04,FN047_02_UTCID04_RejectsStaleVersion,FN-047-02,UTCID04,FN047_02_UTCID04_RejectsStaleVersion,retained
+FN-047-02,UTCID05,FN047_02_UTCID05_PersistsValidTransition,FN-047-02,UTCID05,FN047_02_UTCID05_PersistsValidTransition,retained
+FN-047-02,UTCID06,FN047_02_UTCID06_RejectsStaleVersion,FN-047-02,UTCID06,FN047_02_UTCID06_RejectsStaleVersion,retained
+FN-047-02,UTCID07,FN047_02_UTCID07_RequiresBillingConfigurationForPaidEvent,,,,removed: at most 6 cases per FN
+FN-047-03,UTCID01,FN047_03_UTCID01_PersistsValidTransition,FN-047-03,UTCID01,FN047_03_UTCID01_PersistsValidTransition,retained
+FN-047-03,UTCID02,FN047_03_UTCID02_RejectsStaleVersion,FN-047-03,UTCID02,FN047_03_UTCID02_RejectsStaleVersion,retained
+FN-047-03,UTCID03,FN047_03_UTCID03_PreservesEventWhenBillingRejectsCancellation,FN-047-03,UTCID03,FN047_03_UTCID03_PreservesEventWhenBillingRejectsCancellation,retained
+FN-047-03,UTCID04,FN047_03_UTCID04_PersistsValidTransition,FN-047-03,UTCID04,FN047_03_UTCID04_PersistsValidTransition,retained
+FN-047-03,UTCID05,FN047_03_UTCID05_RejectsStaleVersion,FN-047-03,UTCID05,FN047_03_UTCID05_RejectsStaleVersion,retained
+FN-047-03,UTCID06,FN047_03_UTCID06_RejectsUnsettledPayments,FN-047-03,UTCID06,FN047_03_UTCID06_RejectsUnsettledPayments,retained
+FN-048-01,UTCID01,FN048_01_UTCID01_ConfirmsFreeRegistration,FN-048-01,UTCID01,FN048_01_UTCID01_ConfirmsFreeRegistration,retained
+FN-048-01,UTCID02,FN048_01_UTCID02_RejectsDuplicateRegistration,FN-048-01,UTCID02,FN048_01_UTCID02_RejectsDuplicateRegistration,retained
+FN-048-01,UTCID03,FN048_01_UTCID03_WaitlistsAtCapacity,FN-048-01,UTCID03,FN048_01_UTCID03_WaitlistsAtCapacity,retained
+FN-048-01,UTCID04,FN048_01_UTCID04_CommitsPaidHoldBeforeProvisioning,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID05,FN048_01_UTCID05_RejectsIneligibleMember,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID06,FN048_01_UTCID06_RejectsInactiveMemberForPrivateEvent,FN-048-01,UTCID04,FN048_01_UTCID04_RejectsInactiveMemberForPrivateEvent,renumbered after per-FN cap
+FN-048-01,UTCID07,FN048_01_UTCID07_ForwardsVerifiedParticipantAndView,FN-048-01,UTCID05,FN048_01_UTCID05_ForwardsVerifiedParticipantAndView,renumbered after per-FN cap
+FN-048-01,UTCID08,FN048_01_UTCID08_ReturnsCommittedInvoiceState,FN-048-01,UTCID06,FN048_01_UTCID06_ReturnsCommittedInvoiceState,renumbered after per-FN cap
+FN-048-01,UTCID09,FN048_01_UTCID09_ReturnsManagementDraft,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID10,FN048_01_UTCID10_HidesDraftFromParticipant,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID11,FN048_01_UTCID11_ReturnsFilteredManagementPage,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID12,FN048_01_UTCID12_ReturnsOwnRegistration,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID13,FN048_01_UTCID13_HidesRegistrationAfterCompanyChange,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID14,FN048_01_UTCID14_ReturnsVerifiedBusinessOwner,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID15,FN048_01_UTCID15_RejectsWrongTenant,,,,removed: at most 6 cases per FN
+FN-048-01,UTCID16,FN048_01_UTCID16_RejectsBoundaryIdentityMismatch,,,,removed: at most 6 cases per FN
+FN-048-02,UTCID01,FN048_02_UTCID01_CancelsOwnPaidHold,FN-048-02,UTCID01,FN048_02_UTCID01_CancelsOwnPaidHold,retained
+FN-048-02,UTCID02,FN048_02_UTCID02_HidesOtherCompanyRegistration,FN-048-02,UTCID02,FN048_02_UTCID02_HidesOtherCompanyRegistration,retained
+FN-048-02,UTCID03,FN048_02_UTCID03_RejectsStaleRegistrationVersion,FN-048-02,UTCID03,FN048_02_UTCID03_RejectsStaleRegistrationVersion,retained
+FN-048-03,UTCID01,FN048_03_UTCID01_PromotesOldestWaitingEntry,FN-048-03,UTCID01,FN048_03_UTCID01_PromotesOldestWaitingEntry,retained
+FN-048-03,UTCID02,FN048_03_UTCID02_LeavesWaitlistWhenFull,FN-048-03,UTCID02,FN048_03_UTCID02_LeavesWaitlistWhenFull,retained
+FN-048-03,UTCID03,FN048_03_UTCID03_EnrichesParticipantNames,FN-048-03,UTCID03,FN048_03_UTCID03_EnrichesParticipantNames,retained
+FN-048-04,UTCID01,FN048_04_UTCID01_RejectsConfirmationBeyondCapacity,FN-048-04,UTCID01,FN048_04_UTCID01_RejectsConfirmationBeyondCapacity,retained
+FN-048-04,UTCID02,FN048_04_UTCID02_RecordsInvoiceAndCompletesDurableRequest,FN-048-04,UTCID02,FN048_04_UTCID02_RecordsInvoiceAndCompletesDurableRequest,retained
+FN-048-04,UTCID03,FN048_04_UTCID03_RetainsRequestOnBillingFailure,FN-048-04,UTCID03,FN048_04_UTCID03_RetainsRequestOnBillingFailure,retained
+FN-048-04,UTCID04,FN048_04_UTCID04_DoesNotInvoiceCancelledRegistration,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID05,FN048_04_UTCID05_AppliesAndDeduplicatesTrustedNotice,FN-048-04,UTCID04,FN048_04_UTCID04_AppliesAndDeduplicatesTrustedNotice,renumbered after per-FN cap
+FN-048-04,UTCID06,FN048_04_UTCID06_RejectsReboundDelivery,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID07,FN048_04_UTCID07_RejectsWrongRegistrationOwner,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID08,FN048_04_UTCID08_AppliesAndDeduplicatesTrustedNotice,FN-048-04,UTCID05,FN048_04_UTCID05_AppliesAndDeduplicatesTrustedNotice,renumbered after per-FN cap
+FN-048-04,UTCID09,FN048_04_UTCID09_RejectsReboundDelivery,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID10,FN048_04_UTCID10_RejectsWrongRegistrationOwner,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID11,FN048_04_UTCID11_AppliesAndDeduplicatesTrustedNotice,FN-048-04,UTCID06,FN048_04_UTCID06_AppliesAndDeduplicatesTrustedNotice,renumbered after per-FN cap
+FN-048-04,UTCID12,FN048_04_UTCID12_RejectsReboundDelivery,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID13,FN048_04_UTCID13_RejectsWrongRegistrationOwner,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID14,FN048_04_UTCID14_AppliesAndDeduplicatesTrustedNotice,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID15,FN048_04_UTCID15_RejectsReboundDelivery,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID16,FN048_04_UTCID16_RejectsWrongRegistrationOwner,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID17,FN048_04_UTCID17_KeepsCancelledRegistrationAfterLatePayment,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID18,FN048_04_UTCID18_RejectsPaymentForUnrelatedInvoice,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID19,FN048_04_UTCID19_SendsDeterministicPaidOutcome,,,,removed: at most 6 cases per FN
+FN-048-04,UTCID20,FN048_04_UTCID20_IgnoresUnmatchedInvoice,,,,removed: at most 6 cases per FN
+FN-049-01,UTCID01,FN049_01_UTCID01_IssuesRotatingCodeForStaff,FN-049-01,UTCID01,FN049_01_UTCID01_IssuesRotatingCodeForStaff,retained
+FN-049-01,UTCID02,FN049_01_UTCID02_RejectsMissingSigningKey,FN-049-01,UTCID02,FN049_01_UTCID02_RejectsMissingSigningKey,retained
+FN-049-01,UTCID03,FN049_01_UTCID03_ExpiresAfterTwoWindows,FN-049-01,UTCID03,FN049_01_UTCID03_ExpiresAfterTwoWindows,retained
+FN-049-01,UTCID04,FN049_01_UTCID04_RejectsForgedSignature,FN-049-01,UTCID04,FN049_01_UTCID04_RejectsForgedSignature,retained
+FN-049-02,UTCID01,FN049_02_UTCID01_RecordsConfirmedAttendanceOnce,FN-049-02,UTCID01,FN049_02_UTCID01_RecordsConfirmedAttendanceOnce,retained
+FN-049-02,UTCID02,FN049_02_UTCID02_RejectsUnconfirmedRegistration,FN-049-02,UTCID02,FN049_02_UTCID02_RejectsUnconfirmedRegistration,retained
+FN-049-02,UTCID03,FN049_02_UTCID03_RejectsBeforeEventStarts,FN-049-02,UTCID03,FN049_02_UTCID03_RejectsBeforeEventStarts,retained
+FN-049-02,UTCID04,FN049_02_UTCID04_ReplaysSameOfflineOperationWithoutRecordingAgain,FN-049-02,UTCID04,FN049_02_UTCID04_ReplaysSameOfflineOperationWithoutRecordingAgain,retained
+FN-049-02,UTCID05,FN049_02_UTCID05_RejectsReboundOperationId,FN-049-02,UTCID05,FN049_02_UTCID05_RejectsReboundOperationId,retained
+FN-049-02,UTCID06,FN049_02_UTCID06_RejectsRegistrationOutsideTenant,,,,removed: at most 6 cases per FN
+FN-049-02,UTCID07,FN049_02_UTCID07_StoresRejectedReceiptForInvalidClientWindow,,,,removed: at most 6 cases per FN
+FN-049-02,UTCID08,FN049_02_UTCID08_ChecksOwnRegistrationWithValidVenueCode,FN-049-02,UTCID06,FN049_02_UTCID06_ChecksOwnRegistrationWithValidVenueCode,renumbered after per-FN cap
+FN-049-02,UTCID09,FN049_02_UTCID09_RejectsCodeFromAnotherEvent,,,,removed: at most 6 cases per FN
+FN-049-02,UTCID10,FN049_02_UTCID10_RejectsOtherCompanyRegistration,,,,removed: at most 6 cases per FN
+FN-049-03,UTCID01,FN049_03_UTCID01_PassesStaffIdentityToAttendanceBoundary,FN-049-03,UTCID01,FN049_03_UTCID01_PassesStaffIdentityToAttendanceBoundary,retained
+FN-049-03,UTCID02,FN049_03_UTCID02_RejectsStaffWithoutPermission,FN-049-03,UTCID02,FN049_03_UTCID02_RejectsStaffWithoutPermission,retained
+FN-049-03,UTCID03,FN049_03_UTCID03_EnrichesCheckInRegister,FN-049-03,UTCID03,FN049_03_UTCID03_EnrichesCheckInRegister,retained
+FN-049-03,UTCID04,FN049_03_UTCID04_FiltersAttendanceByMethod,FN-049-03,UTCID04,FN049_03_UTCID04_FiltersAttendanceByMethod,retained
+FN-049-03,UTCID05,FN049_03_UTCID05_ReturnsOwnAttendance,FN-049-03,UTCID05,FN049_03_UTCID05_ReturnsOwnAttendance,retained
+FN-049-03,UTCID06,FN049_03_UTCID06_RejectsOtherCompany,FN-049-03,UTCID06,FN049_03_UTCID06_RejectsOtherCompany,retained
+FN-049-04,UTCID01,FN049_04_UTCID01_MapsDistinctParticipationAndOpportunityTotals,FN-049-04,UTCID01,FN049_04_UTCID01_MapsDistinctParticipationAndOpportunityTotals,retained
+FN-049-04,UTCID02,FN049_04_UTCID02_ReturnsBoundedPageWithOwnerCursor,FN-049-04,UTCID02,FN049_04_UTCID02_ReturnsBoundedPageWithOwnerCursor,retained
+FN-049-04,UTCID03,FN049_04_UTCID03_RejectsUnscopedEvidence,FN-049-04,UTCID03,FN049_04_UTCID03_RejectsUnscopedEvidence,retained
+FN-049-04,UTCID04,FN049_04_UTCID04_CombinesDailyAndCurrentMetrics,FN-049-04,UTCID04,FN049_04_UTCID04_CombinesDailyAndCurrentMetrics,retained
+FN-049-04,UTCID05,FN049_04_UTCID05_ExcludesCurrentTotalsFromHistoricalDay,,,,removed: at most 6 cases per FN
+FN-049-04,UTCID06,FN049_04_UTCID06_RejectsNonVietnamDayBoundary,FN-049-04,UTCID05,FN049_04_UTCID05_RejectsNonVietnamDayBoundary,renumbered after per-FN cap
+FN-049-04,UTCID07,FN049_04_UTCID07_ClosesDueVotingAndContinuesAfterOneEventFailure,FN-049-04,UTCID06,FN049_04_UTCID06_ClosesDueVotingAndContinuesAfterOneEventFailure,renumbered after per-FN cap
+FN-049-04,UTCID08,FN049_04_UTCID08_CancelsExpiredUnpaidHold,,,,removed: at most 6 cases per FN
+FN-049-04,UTCID09,FN049_04_UTCID09_KeepsSeatWhenPaymentStillProcessing,,,,removed: at most 6 cases per FN
+FN-049-04,UTCID10,FN049_04_UTCID10_ConfirmsPaidInvoiceBeforeExpiringHold,,,,removed: at most 6 cases per FN
+FN-049-04,UTCID11,FN049_04_UTCID11_ClosesRegistrationAtEventStart,,,,removed: at most 6 cases per FN
+FN-049-04,UTCID12,FN049_04_UTCID12_ClosesOnlyExpiredOpenSurveys,,,,removed: at most 6 cases per FN

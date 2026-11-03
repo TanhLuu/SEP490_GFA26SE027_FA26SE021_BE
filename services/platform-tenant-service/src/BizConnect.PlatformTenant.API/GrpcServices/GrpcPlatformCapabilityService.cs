@@ -1,8 +1,9 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.Community.Queries.GetVotingCapability;
+using BizConnect.PlatformTenant.Application.Features.B2B.Queries.GetReferralCapability;
+
 using BizConnect.Contracts.Platform.V1;
 using BizConnect.PlatformTenant.API.Authentication;
-using BizConnect.PlatformTenant.Application.Features.B2B;
-using BizConnect.PlatformTenant.Application.Features.Community.Queries;
+
 using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

@@ -1,7 +1,14 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+using System.Text.Json;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Commands.CreateInvitation;
-public sealed class CreateInvitationCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, MediatR.ISender applications, ICompanyOwnerLookup owners, IMembershipInvitationDelivery delivery, ICompanyQueryStore queries, IMembershipStore memberships, MediatR.ISender mediator) : MembershipInvitationContext(store, actor, clock, applications, owners, delivery, queries, memberships, mediator), IRequestHandler<CreateInvitationCommand, MembershipInvitationView>
+public sealed class CreateInvitationCommandHandler(MembershipInvitationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyOwnerLookup owners, IMembershipInvitationDelivery delivery) : IRequestHandler<CreateInvitationCommand, MembershipInvitationView>
 {
     public async Task<MembershipInvitationView> Handle(CreateInvitationCommand request, CancellationToken cancellationToken)
     {
@@ -18,11 +25,11 @@ public sealed class CreateInvitationCommandHandler(ICompanyDataStore store, IBus
             if (existing is not null)
             {
                 Rules.Require(existing.TenantId == tenantId && existing.CompanyId == input.CompanyId && existing.InvitedByAccountId == actor.AccountId && existing.ExpiresAt == input.ExpiresAt?.ToUniversalTime(), 409, "INVITATION_REQUEST_ID_CONFLICT");
-                return View(existing);
+                return actions.View(existing);
             }
 
             Rules.Require(input.CompanyId != Guid.Empty, 400, "INVALID_COMPANY_ID");
-            var company = await CompanyAsync(input.CompanyId, ct);
+            var company = await actions.CompanyAsync(input.CompanyId, ct);
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
             Rules.Require((await owners.LookupAsync(tenantId, [company.CompanyId], ct)).Count > 0, 409, "BUSINESS_OWNER_REQUIRED");
             var now = clock.GetUtcNow();
@@ -40,7 +47,7 @@ public sealed class CreateInvitationCommandHandler(ICompanyDataStore store, IBus
             store.Add(invitation);
             store.Add(new OutboxMessage { EventId = invitation.InvitationId, EventType = MembershipInvitationDelivery.EventType, AggregateType = "MembershipInvitation", AggregateId = invitation.InvitationId, PayloadVersion = 1, Payload = System.Text.Json.JsonSerializer.Serialize(new { invitationId = invitation.InvitationId, tenantId = invitation.TenantId }), OccurredAt = now, Status = OutboxStatus.PENDING });
             await store.SaveAsync(ct);
-            return View(invitation);
+            return actions.View(invitation);
         }, ct);
         // Invitation is durable before any delivery. Failed delivery leaves it discoverable.
         try

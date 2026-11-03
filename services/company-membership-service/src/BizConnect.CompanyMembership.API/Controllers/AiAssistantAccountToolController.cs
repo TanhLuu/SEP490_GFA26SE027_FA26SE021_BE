@@ -4,6 +4,10 @@ using System.Text.Json;
 using System.Security.Claims;
 using BizConnect.CompanyMembership.API.Security;
 
+using BizConnect.CompanyMembership.Application.Features.AiAssistant;
+using BizConnect.CompanyMembership.Application.Features.AiAssistantAccount;
+using BizConnect.CompanyMembership.Application.Features.AiAssistantAccount.Commands.AccountFactsRead;
+using MediatR;
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Authorize(AuthenticationSchemes = AssistantAccountToolAuthentication.SchemeName), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AiAssistantAccountToolController(MediatR.ISender reader) : ControllerBase

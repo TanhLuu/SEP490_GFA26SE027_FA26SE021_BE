@@ -1,10 +1,11 @@
-using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
 namespace BizConnect.CompanyMembership.Application.Features.Applications.Queries.ListTenantApplications;
-public sealed class ListTenantApplicationsQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenantValidation, IDocumentStorage storage, IMembershipStore memberships, MediatR.ISender mediator) : MembershipApplicationContext(store, actor, clock, tenantValidation, storage, memberships, mediator), IRequestHandler<ListTenantApplicationsQuery, MembershipPage<MembershipApplication>>
+public sealed class ListTenantApplicationsQueryHandler(MembershipDisplayReaderActions display, IBusinessActor actor, IMembershipStore memberships) : IRequestHandler<ListTenantApplicationsQuery, MembershipPage<MembershipApplicationSummary>>
 {
-    public async Task<MembershipPage<MembershipApplication>> Handle(ListTenantApplicationsQuery request, CancellationToken cancellationToken)
+    public async Task<MembershipPage<MembershipApplicationSummary>> Handle(ListTenantApplicationsQuery request, CancellationToken cancellationToken)
     {
         var tenantId = request.TenantId;
         var status = request.Status;
@@ -16,6 +17,6 @@ public sealed class ListTenantApplicationsQueryHandler(ICompanyDataStore store, 
         Rules.Page(page, size);
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
         Rules.Require(search is null || search.Length <= 255, 400, "INVALID_SEARCH");
-        return await memberships.ApplicationsAsync(tenantId, status, search, page, size, ct);
+        return await display.ApplicationsAsync(await memberships.ApplicationsAsync(tenantId, status, search, page, size, ct), ct);
     }
 }

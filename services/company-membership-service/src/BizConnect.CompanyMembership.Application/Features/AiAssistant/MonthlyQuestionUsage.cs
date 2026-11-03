@@ -1,6 +1,7 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.AiAssistant;
 /// <summary>Question month follows the original consumption time, including compensations posted later.
 

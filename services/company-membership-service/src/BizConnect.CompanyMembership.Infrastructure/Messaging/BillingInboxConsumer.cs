@@ -7,6 +7,11 @@ using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingIssuedHandle;
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 public sealed class BillingInboxConsumer(IServiceScopeFactory scopes, RabbitMqOptions options, TimeProvider clock, ILogger<BillingInboxConsumer> logger)
 {
@@ -21,7 +26,7 @@ public sealed class BillingInboxConsumer(IServiceScopeFactory scopes, RabbitMqOp
         await channel.QueueBindAsync(options.DeadLetterQueue, options.DeadLetterExchange, options.Queue, cancellationToken: ct);
         await channel.QueueDeclareAsync(options.Queue, true, false, false, new Dictionary<string, object?> { ["x-dead-letter-exchange"] = options.DeadLetterExchange, ["x-dead-letter-routing-key"] = options.Queue }, cancellationToken: ct);
         await channel.QueueBindAsync(options.Queue, options.Exchange, RabbitMqOptions.EventType, cancellationToken: ct);
-        await channel.QueueBindAsync(options.Queue, options.Exchange, BillingInvoiceIssuedHandlerContext.EventType, cancellationToken: ct);
+        await channel.QueueBindAsync(options.Queue, options.Exchange, BillingInvoiceIssuedHandlerActions.EventType, cancellationToken: ct);
         await channel.BasicQosAsync(0, options.Prefetch, false, ct);
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, args) => await ReceiveAsync(channel, args.Body, args.BasicProperties, args.RoutingKey, args.DeliveryTag, args.Redelivered, ct);
@@ -62,7 +67,7 @@ public sealed class BillingInboxConsumer(IServiceScopeFactory scopes, RabbitMqOp
                     throw new BizConnect.Tenancy.TenantStorageUnavailableException(tenant ?? Guid.Empty);
             }
 
-            result = message.EventType == BillingInvoiceIssuedHandlerContext.EventType ? await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingIssuedHandle.BillingIssuedHandleCommand(message), ct) : await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling.BillingStatusHandleVerifiedBillingCommand(message), ct);
+            result = message.EventType == BillingInvoiceIssuedHandlerActions.EventType ? await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingIssuedHandle.BillingIssuedHandleCommand(message), ct) : await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling.BillingStatusHandleVerifiedBillingCommand(message), ct);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {

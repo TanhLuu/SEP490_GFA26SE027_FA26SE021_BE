@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
+using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
 using MediatR;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Entities;
@@ -8,7 +9,7 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 using static BizConnect.BillingPayment.Application.Common.BillingConfigurationRules;
 
 namespace BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Commands.Create;
-public sealed class CreateCommandHandler(MediatR.IMediator mediator, ITenantPaymentConfigurationStore storeTenantPaymentConfigurationStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<CreateCommand, TenantConfigurationView>
+public sealed class CreateCommandHandler(TenantConfigurationActions configurations, ITenantPaymentConfigurationStore storeTenantPaymentConfigurationStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<CreateCommand, TenantConfigurationView>
 {
     public Task<TenantConfigurationView> Handle(CreateCommand command, CancellationToken ct)
     {
@@ -18,7 +19,7 @@ public sealed class CreateCommandHandler(MediatR.IMediator mediator, ITenantPaym
         Metadata(input.DestinationReference, input.SecretReference, input.VerificationMethod);
         return storeTenantPaymentConfigurationStore.InTenantTransactionAsync(input.TenantId, async () =>
         {
-            var channel = await mediator.Send(new BizConnect.BillingPayment.Application.Features.PaymentChannels.Commands.BillingConfigurationTenantChannel.BillingConfigurationTenantChannelCommand(input.PaymentChannelId), ct);
+            var channel = await configurations.ChannelAsync(input.PaymentChannelId, ct);
             var now = clock.GetUtcNow();
             var c = new TenantPaymentConfiguration
             {

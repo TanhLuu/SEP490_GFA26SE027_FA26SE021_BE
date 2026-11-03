@@ -4,8 +4,11 @@ using System.Text.Json.Serialization;
 using System.Text.Json;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling;
-public sealed class BillingStatusHandleVerifiedBillingCommandHandler(ICompanyDataStore store, TimeProvider clock, IBillingMembershipFeeClient billing, IMembershipStore memberships, MediatR.ISender mediator) : BillingInvoiceStatusHandlerContext(store, clock, billing, memberships, mediator), IRequestHandler<BillingStatusHandleVerifiedBillingCommand, BillingEventResult>
+public sealed class BillingStatusHandleVerifiedBillingCommandHandler(BillingInvoiceStatusHandlerActions actions, ICompanyDataStore store, TimeProvider clock, IBillingMembershipFeeClient billing) : IRequestHandler<BillingStatusHandleVerifiedBillingCommand, BillingEventResult>
 {
     public Task<BillingEventResult> Handle(BillingStatusHandleVerifiedBillingCommand request, CancellationToken ct)
     {
@@ -22,7 +25,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandler(ICompanyDat
                 {
                     if (string.IsNullOrWhiteSpace(message.Payload) || message.Payload.Length > 16384)
                         throw new JsonException();
-                    payload = JsonSerializer.Deserialize<InvoiceStatusChangedV1>(message.Payload, Json);
+                    payload = JsonSerializer.Deserialize<InvoiceStatusChangedV1>(message.Payload, BillingInvoiceStatusHandlerActions.Json);
                 }
                 catch (JsonException)
                 {
@@ -38,7 +41,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandler(ICompanyDat
             }
 
             // Invalid/unrecognized input is not retained wholesale in JSON or diagnostics.
-            var safePayload = error is null ? JsonSerializer.Serialize(payload, Json) : "{}";
+            var safePayload = error is null ? JsonSerializer.Serialize(payload, BillingInvoiceStatusHandlerActions.Json) : "{}";
             var inbox = await store.FindAsync<InboxMessage>(x => x.EventId == message.EventId, ct);
             // Compare under the existing advisory transaction lock: concurrent retry workers
             // cannot consume the same retry slot or defeat durable backoff.
@@ -46,7 +49,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandler(ICompanyDat
                 return new(false, true, "RETRY_ALREADY_CLAIMED");
             if (inbox is not null && inbox.Status == InboxStatus.PROCESSED)
             {
-                var original = JsonSerializer.Deserialize<InvoiceStatusChangedV1>(inbox.Payload, Json);
+                var original = JsonSerializer.Deserialize<InvoiceStatusChangedV1>(inbox.Payload, BillingInvoiceStatusHandlerActions.Json);
                 return error is null && original == payload ? new(true, true, null) : new(false, true, "EVENT_ID_CONFLICT");
             }
 
@@ -71,7 +74,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandler(ICompanyDat
             {
                 // A failed correlation may be retried after invoice provisioning commits; do not
                 // accept changed material facts under an already retained event identity.
-                if (inbox.Payload != "{}" && (error is not null || JsonSerializer.Deserialize<InvoiceStatusChangedV1>(inbox.Payload, Json) != payload))
+                if (inbox.Payload != "{}" && (error is not null || JsonSerializer.Deserialize<InvoiceStatusChangedV1>(inbox.Payload, BillingInvoiceStatusHandlerActions.Json) != payload))
                     return new(false, true, "EVENT_ID_CONFLICT");
                 inbox.RetryCount++;
                 inbox.Payload = safePayload;
@@ -81,7 +84,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandler(ICompanyDat
             {
                 var term = await store.FindAsync<MembershipPackageSubscription>(x => x.SubscriptionId == payload!.SourceId, ct);
                 if (term is not null)
-                    error = await ApplyPackagePaymentAsync(term, payload!, ct);
+                    error = await actions.ApplyPackagePaymentAsync(term, payload!, ct);
                 else
                     error = "BILLING_EVENT_CORRELATION_MISMATCH";
             }

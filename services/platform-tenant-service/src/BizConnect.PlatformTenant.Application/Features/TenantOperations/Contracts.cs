@@ -1,3 +1,4 @@
+using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
 using BizConnect.PlatformTenant.Domain.Entities;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantOperations;
@@ -10,7 +11,7 @@ public interface ITenantOperationsReader
     Task<TenantSetting[]> PreferencesAsync(Guid tenantId, CancellationToken ct);
     Task<PlanVersionQuota[]> PlanQuotasAsync(Guid planVersionId, CancellationToken ct);
     Task<Guid?> OwnerAsync(Guid tenantId, CancellationToken ct);
-    Task<BizConnect.PlatformTenant.Domain.Entities.AssociationVerification[]> OwnedSuspensionsAsync(Guid tenantId, CancellationToken ct);
+    Task<LegalVerificationCase[]> OwnedSuspensionsAsync(Guid tenantId, CancellationToken ct);
 }
 
 public interface ITenantOperationsWriter

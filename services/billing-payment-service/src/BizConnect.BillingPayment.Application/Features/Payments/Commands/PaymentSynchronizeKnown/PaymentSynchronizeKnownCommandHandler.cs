@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
@@ -10,7 +11,7 @@ using MediatR;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentSynchronizeKnown;
-public sealed class PaymentSynchronizeKnownCommandHandler(MediatR.IMediator mediator, IPaymentStore storePaymentStore, TimeProvider clock) : IRequestHandler<PaymentSynchronizeKnownCommand, MediatR.Unit>
+public sealed class PaymentSynchronizeKnownCommandHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, TimeProvider clock) : IRequestHandler<PaymentSynchronizeKnownCommand, MediatR.Unit>
 {
     private DateTimeOffset Now => InvoiceRules.Utc(clock.GetUtcNow());
 
@@ -20,7 +21,7 @@ public sealed class PaymentSynchronizeKnownCommandHandler(MediatR.IMediator medi
         var intent = await storePaymentStore.IntentAsync(id, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
         try
         {
-            await mediator.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentRefreshCore.PaymentRefreshCoreCommand(intent), ct);
+            await settlement.RefreshAsync(intent, ct);
         }
         catch
         {

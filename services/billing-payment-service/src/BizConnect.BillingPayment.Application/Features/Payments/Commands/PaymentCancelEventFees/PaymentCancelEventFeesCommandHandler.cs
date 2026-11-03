@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.IntegrationEvents;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Entities;
@@ -11,7 +12,7 @@ using MediatR;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelEventFees;
-public sealed class PaymentCancelEventFeesCommandHandler(MediatR.IMediator mediator, IPaymentStore storePaymentStore, IPaymentSettlementStore storePaymentSettlementStore, IEventFeeCancellationStore storeEventFeeCancellationStore, IPayOsClient payOs, TimeProvider clock, MediatR.IMediator destinations) : IRequestHandler<PaymentCancelEventFeesCommand, MediatR.Unit>
+public sealed class PaymentCancelEventFeesCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IPaymentSettlementStore storePaymentSettlementStore, IEventFeeCancellationStore storeEventFeeCancellationStore, IPayOsClient payOs, TimeProvider clock) : IRequestHandler<PaymentCancelEventFeesCommand, MediatR.Unit>
 {
     private DateTimeOffset Now => InvoiceRules.Utc(clock.GetUtcNow());
 
@@ -31,13 +32,13 @@ public sealed class PaymentCancelEventFeesCommandHandler(MediatR.IMediator media
             // Source creation is serialized by Community's event lock; reload invoice state after financial locks.
             foreach (var row in known.OrderBy(i => i.InvoiceId))
             {
-                var invoice = await mediator.Send(new BizConnect.BillingPayment.Application.Features.Payments.Queries.PaymentInvoice.PaymentInvoiceQuery(row.InvoiceId), ct);
+                var invoice = await settlement.InvoiceAsync(row.InvoiceId, ct);
                 BillingActor.Require(invoice.PayerType == PayerType.COMPANY && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == tenant, 409, "EVENT_INVOICE_SOURCE_MISMATCH");
                 BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status != InvoiceStatus.PAID, 409, "EVENT_PAYMENT_ALREADY_COLLECTED");
                 foreach (var intent in await storePaymentStore.InvoiceIntentsAsync(invoice.InvoiceId, ct))
                 {
                     // Failed intents are queried too: a local failure is not evidence that no bank transfer occurred.
-                    var destination = await destinations.Send(new BizConnect.BillingPayment.Application.Features.Payments.Queries.PaymentDestinationResolve.PaymentDestinationResolveQuery(intent), ct);
+                    var destination = await destinations.ResolveAsync(intent, ct);
                     var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
                     ValidateCancellation(intent, state);
                     if (state.Status is not ("CANCELLED" or "EXPIRED"))

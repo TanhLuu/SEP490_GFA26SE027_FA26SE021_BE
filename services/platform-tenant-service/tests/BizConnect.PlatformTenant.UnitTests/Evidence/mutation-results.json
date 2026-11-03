@@ -1,0 +1,194 @@
+[
+  {
+    "id": "M01",
+    "rule": "Support reply ignores stale version",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/SupportRequests/SupportRequestsActions.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "373",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.SupportRequestsActionsTests.FN018_02_UTCID18_StaleVersionIsRejectedBeforeMutation"
+    ],
+    "sourceHash": "9ca5f5bc1c5876b777ad0229dece94c07af5341a87d2ffb5975e3b1ba5c08a94"
+  },
+  {
+    "id": "M02",
+    "rule": "Renewal permits another pending purchase",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/TenantSubscriptions/SubscriptionRules.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "373",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.RenewTenantSubscriptionTests.FN016_02_UTCID05_ExistingPendingPurchaseBlocksDuplicateInvoice"
+    ],
+    "sourceHash": "80422ce59ecd37790070595ac39c302b1e824296837d837f6b432da45cf4df17"
+  },
+  {
+    "id": "M03",
+    "rule": "Description update ignores stale timestamp",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/TenantWorkspace/TenantWorkspaceActions.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "373",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.TenantWorkspace.Commands.UpdateTenantProfileTests.FN014_01_UTCID21_RejectsStaleProfile"
+    ],
+    "sourceHash": "99666675aa1f880384fa9b138b1ac13aefed96c429fa51ecce448378994d0bf4"
+  },
+  {
+    "id": "M04",
+    "rule": "Chat grants access without question allowance",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/AiEntitlements/AiEntitlementsActions.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "373",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.AiEntitlements.AiEntitlementsActionsTests.FN017_04_UTCID02_MissingQuestionAllowanceCannotGrantChat"
+    ],
+    "sourceHash": "f41381b1bfb064efa69e79999a4e7a655aa1ef46b172cf489d43a34785f86eb6"
+  },
+  {
+    "id": "M05",
+    "rule": "Initial plan does not require legal approval",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/Tenants/Commands/SelectInitialSubscriptionPlan/SelectInitialSubscriptionPlanCommandHandler.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "373",
+      "failed": "1",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.Tenants.Commands.SelectInitialSubscriptionPlanTests.FN012_02_UTCID03_UnapprovedLegalDossierBlocksPurchase"
+    ],
+    "sourceHash": "875a41f0af72ee3c950de07b1fc9d0e17648ba8747161b5edd4f0cfc59bc3dc4"
+  },
+  {
+    "id": "M06",
+    "rule": "Shared AI authorization is bypassed",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/AiAdministration/AiAdministrationActions.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "372",
+      "failed": "2",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.AiAdministration.AiAdministrationActionsTests.FN017_03_UTCID06_RejectsUnauthenticatedAccount",
+      "BizConnect.PlatformTenant.UnitTests.Features.AiAdministration.AiAdministrationActionsTests.FN017_03_UTCID05_RejectsNonAdministrator"
+    ],
+    "sourceHash": "b1968b7e0e1f4649e4475f39a60553df0140c1054bd7dcacc4f77f0a5820b30d"
+  },
+  {
+    "id": "M07",
+    "rule": "Lifecycle replay emits duplicate access events",
+    "file": "services/platform-tenant-service/src/BizConnect.PlatformTenant.Application/Features/TenantOperations/TenantOperationsContext.cs",
+    "counts": {
+      "total": "374",
+      "executed": "374",
+      "passed": "371",
+      "failed": "3",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "failed": [
+      "BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.ReactivateTenantTests.FN013_02_UTCID05_AppliesLifecycleAndEmitsAccessEventOnlyOnce",
+      "BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.CloseTenantTests.FN013_03_UTCID02_AppliesLifecycleAndEmitsAccessEventOnlyOnce",
+      "BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.StartTenantClosingTests.FN013_03_UTCID04_AppliesLifecycleAndEmitsAccessEventOnlyOnce"
+    ],
+    "sourceHash": "4b0836a3cb41636d9ea37ec7fa2de292ca467b1d2f6d7aa2deb61bb15790700c"
+  }
+]

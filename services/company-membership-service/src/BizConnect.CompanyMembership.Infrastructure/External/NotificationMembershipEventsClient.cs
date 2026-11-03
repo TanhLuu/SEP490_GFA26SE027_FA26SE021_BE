@@ -3,6 +3,10 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Infrastructure.Messaging;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 /// <summary>
 /// Company → Notification producer client (in-app notifications, renewal reminder email). Uses the same

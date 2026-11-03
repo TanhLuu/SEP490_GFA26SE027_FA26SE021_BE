@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiAssistant;
+using BizConnect.CompanyMembership.Application.Features.AiAssistant.Commands.AiAssistant;
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Authorize, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AiAssistantController(IMediator mediator, IOptions<JsonOptions> json) : ControllerBase

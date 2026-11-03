@@ -1,10 +1,10 @@
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeDocuments;
-public sealed class KnowledgeDocumentsQueryHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgeDocumentsQuery, IReadOnlyList<KnowledgeDocumentView>>
+public sealed class KnowledgeDocumentsQueryHandler(IBusinessActor actor, IKnowledgeDocumentStore knowledgeStore) : IRequestHandler<KnowledgeDocumentsQuery, IReadOnlyList<KnowledgeDocumentView>>
 {
     public async Task<IReadOnlyList<KnowledgeDocumentView>> Handle(KnowledgeDocumentsQuery request, CancellationToken ct)
     {

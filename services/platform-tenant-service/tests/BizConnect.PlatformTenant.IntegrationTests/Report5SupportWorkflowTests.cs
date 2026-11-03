@@ -1,10 +1,13 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
-using BizConnect.PlatformTenant.Application.Features.TenantSupportRequests;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
+
 using BizConnect.PlatformTenant.Application.Common;
+
+using BizConnect.PlatformTenant.Application.Features.SupportRequests;
+
+using BizConnect.PlatformTenant.Domain.Rules;
+using BizConnect.PlatformTenant.Domain.Enums;
+
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-using BizConnect.Storage;
+
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -14,7 +17,8 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
     private static Task<SupportRequestResponse> ApplyAsync(BizConnect.PlatformTenant.Infrastructure.Persistence.PlatformTenantDbContext db, Guid id, Guid actor, string role, string action, SupportReplyInput input, DateTimeOffset now)
     {
         var store = new SupportConversationStore(db);
-        return new BizConnect.PlatformTenant.Application.Features.TenantSupportRequests.Commands.ApplySupportAction.ApplySupportActionCommandHandler(store, store, store).Handle(new(null, id, actor, role, action, input, now), default);
+        return new SupportRequestsActions(store, store, store, null!, null!, null!, null!)
+            .ApplySupportActionAsync(null, id, actor, role, action, input, now, default);
     }
 
     [Fact(DisplayName = "IT-PLATFORM-004: Reply replay is durable; changed payload and stale version create no extra message or event")]
@@ -22,7 +26,7 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
     {
         var now = DateTimeOffset.UtcNow;
         var actor = Guid.NewGuid();
-        var request = SupportRequest.CreateForCompany(Guid.NewGuid(), actor, "Support", "Details", now);
+        var request = SupportRequestRules.CreateForCompany(Guid.NewGuid(), actor, "Support", "Details", now);
         await using (var db = fixture.Open())
         {
             db.Add(request);
@@ -50,7 +54,7 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
     public async Task Outbox_failure_rolls_back_reply()
     {
         var now = DateTimeOffset.UtcNow;
-        var request = SupportRequest.CreateForCompany(Guid.NewGuid(), Guid.NewGuid(), "Support", "Details", now);
+        var request = SupportRequestRules.CreateForCompany(Guid.NewGuid(), Guid.NewGuid(), "Support", "Details", now);
         await using (var db = fixture.Open())
         {
             db.Add(request);
@@ -83,7 +87,7 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
     {
         var now = DateTimeOffset.UtcNow;
         var actor = Guid.NewGuid();
-        var request = SupportRequest.CreateForCompany(Guid.NewGuid(), actor, "Support", "Details", now);
+        var request = SupportRequestRules.CreateForCompany(Guid.NewGuid(), actor, "Support", "Details", now);
         await using (var db = fixture.Open())
         {
             db.Add(request);

@@ -3,10 +3,18 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeUpload;
-public sealed class KnowledgeUploadCommandHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries, IKnowledgeDocumentStore knowledgeStore, MediatR.ISender mediator) : AssociationKnowledgeContext(store, actor, client, options, clock, queries, knowledgeStore, mediator), IRequestHandler<KnowledgeUploadCommand, AssociationKnowledgeDocument>
+public sealed class KnowledgeUploadCommandHandler(AssociationKnowledgeActions actions, ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock, ICompanyQueryStore queries) : IRequestHandler<KnowledgeUploadCommand, KnowledgeDocumentView>
 {
-    public async Task<AssociationKnowledgeDocument> Handle(KnowledgeUploadCommand request, CancellationToken ct)
+    public async Task<KnowledgeDocumentView> Handle(KnowledgeUploadCommand request, CancellationToken ct)
+    {
+        var r = await HandleCoreAsync(request, ct);
+        return KnowledgeDocumentView.From(r);
+    }
+
+    private async Task<AssociationKnowledgeDocument> HandleCoreAsync(KnowledgeUploadCommand request, CancellationToken ct)
     {
         var tenant = request.tenant;
         var document = request.document;
@@ -17,7 +25,7 @@ public sealed class KnowledgeUploadCommandHandler(ICompanyDataStore store, IBusi
         var bytes = request.bytes;
         var stream = request.stream;
         await actor.AssociationAsync(tenant, ct);
-        await mediator.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeValidateUpload.KnowledgeValidateUploadCommand(title, filename, bytes), default);
+        await actions.KnowledgeValidateUploadAsync(title, filename, bytes, default);
         // Retain the exact bytes, including text encoding and DOCX formatting. Bound the
         // actual stream too; never rely on a caller-supplied length to allocate/read freely.
         using var original = new MemoryStream();
@@ -41,7 +49,7 @@ public sealed class KnowledgeUploadCommandHandler(ICompanyDataStore store, IBusi
             };
             if (document is not null)
                 Rules.Version(row.Version, version);
-            Rules.Require(!Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
+            Rules.Require(!AssociationKnowledgeActions.Deleting(row), 409, "KNOWLEDGE_DOCUMENT_DELETING");
             Rules.Require(row.Status != KnowledgeDocumentStatus.PROCESSING || row.UpdatedAt + options.ProcessingLease <= clock.GetUtcNow(), 409, "KNOWLEDGE_DOCUMENT_PROCESSING");
             if (document is null)
                 Rules.Require(await queries.CountAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant, ct) < options.MaxDocumentsPerTenant, 409, "KNOWLEDGE_DOCUMENT_LIMIT_REACHED");
@@ -81,12 +89,12 @@ public sealed class KnowledgeUploadCommandHandler(ICompanyDataStore store, IBusi
         }
         catch (BusinessException error)
         {
-            await FailAsync(tenant, pending.DocumentId, sourceVersion, error.Code, CancellationToken.None);
+            await actions.FailAsync(tenant, pending.DocumentId, sourceVersion, error.Code, CancellationToken.None);
             throw;
         }
         catch (OperationCanceledException)
         {
-            await FailAsync(tenant, pending.DocumentId, sourceVersion, "KNOWLEDGE_DOCUMENT_UPLOAD_INTERRUPTED", CancellationToken.None);
+            await actions.FailAsync(tenant, pending.DocumentId, sourceVersion, "KNOWLEDGE_DOCUMENT_UPLOAD_INTERRUPTED", CancellationToken.None);
             throw;
         }
     }

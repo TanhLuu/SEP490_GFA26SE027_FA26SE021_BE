@@ -1,4 +1,3 @@
-using static BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules;
 using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;

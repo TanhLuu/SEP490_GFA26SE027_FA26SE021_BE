@@ -1,0 +1,105 @@
+using BizConnect.PlatformTenant.UnitTests.Common;
+using BizConnect.Testing;
+using Xunit;
+using System.Text.Json;
+using BizConnect.PlatformTenant.Application.Features.SupportRequests;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications.Commands.DispatchSupportNotice;
+
+namespace BizConnect.PlatformTenant.UnitTests.Features.SupportNotifications.Commands;
+
+// FN-018-06 Deliver support and lifecycle notifications
+public sealed class DispatchSupportNoticeTests
+{
+    private readonly FakeSupportNotices _store = new();
+    private readonly TestClock _clock = new();
+
+    private Task<bool> Dispatch(CancellationToken ct = default) =>
+        new DispatchSupportNoticeCommandHandler(_store, _store, _store, _store, _clock).Handle(new(), ct);
+    private OutboxMessage Support() => _store.Add(SupportRules.NoticeEvent, JsonSerializer.Serialize(new { TenantId = TestData.TenantId, RequestId = Guid.NewGuid(), MessageId = Guid.NewGuid(), Side = "SA" }));
+
+    [Fact, UnitCase("FN-018-06", "UTCID01", "N", Pre = "Due support update and configured notification target", Input = "Dispatch tick; then replay the same request",
+        Return = "One notice sent and lease acknowledged; replay does not repeat the state change or side effects", Exception = "None")]
+    public async Task FN018_06_UTCID01_PublishesSupportUpdateAndAcknowledgesOnlyOnce()
+    {
+        var row = Support();
+
+        Assert.True(await Dispatch());
+        Assert.Equal(("SUPPORT_UPDATED", "SUPPORT_REQUEST"), (Assert.Single(_store.Sent).TopicCode, _store.Sent[0].ObjectType));
+        Assert.Equal(OutboxMessageStatus.PUBLISHED, row.Status);
+        Assert.Null(row.ClaimToken);
+        Assert.Null(Assert.Single(_store.Completions).Error);
+        Assert.False(await Dispatch());
+        Assert.Single(_store.Sent);
+        Assert.Single(_store.Completions);
+    }
+
+    [Fact, UnitCase("FN-018-06", "UTCID02", "A", Pre = "Notification target not configured", Input = "Dispatch tick",
+        Return = "Notice remains available for later delivery", Exception = "None")]
+    public async Task FN018_06_UTCID02_UnconfiguredSenderDoesNotClaimWork()
+    {
+        Support();
+        _store.Configured = false;
+
+        Assert.False(await Dispatch());
+        Assert.Equal(0, _store.Claims);
+        Assert.Empty(_store.Completions);
+    }
+
+    [Fact, UnitCase("FN-018-06", "UTCID03", "N", Pre = "Company support reply targets the business requester", Input = "Support reply event",
+        Return = "Only original account receives notice", Exception = "None")]
+    public async Task FN018_06_UTCID03_CompanyReplyNotifiesOnlyOriginalRequester()
+    {
+        var requester = Guid.NewGuid();
+        _store.Add(SupportRules.NoticeEvent, JsonSerializer.Serialize(new { TenantId = (Guid? )null, RequestId = Guid.NewGuid(), MessageId = Guid.NewGuid(), Side = "BUSINESS", CompanyId = TestData.CompanyId, RequesterAccountId = requester }));
+
+        await Dispatch();
+
+        Assert.Equal(requester, Assert.Single(Assert.Single(_store.Sent).RecipientAccountIds));
+        Assert.Empty(_store.RecipientCalls);
+    }
+
+    [Fact, UnitCase("FN-018-06", "UTCID04", "N", Pre = "Association is not operating and has no tenant grants yet", Input = "Legal approval notice for AA",
+        Return = "Assigned administrator notified without tenant grant lookup", Exception = "None")]
+    public async Task FN018_06_UTCID04_NewLegalDossierUsesAssignedAdministrator()
+    {
+        _store.Tenant.Status = TenantStatus.PENDING;
+        _store.Add(AssociationVerificationRules.NoticeEvent, JsonSerializer.Serialize(new { TenantId = TestData.TenantId, VerificationId = Guid.NewGuid(), Status = "APPROVED", Kind = "INITIAL", Side = "AA" }));
+
+        await Dispatch();
+        var sent = Assert.Single(_store.Sent);
+
+        Assert.Null(sent.TenantId);
+        Assert.Equal(_store.Accounts, sent.RecipientAccountIds);
+        Assert.Empty(_store.RecipientCalls);
+    }
+
+    [Fact, UnitCase("FN-018-06", "UTCID05", "N", Pre = "Valid stored state", Input = "Tenant suspension event",
+        Return = "Tenant-scoped status notification", Exception = "None")]
+    public async Task FN018_06_UTCID05_PublishesTenantStatusChange()
+    {
+        _store.Add("platform.tenant.status_changed.v1", JsonSerializer.Serialize(new { TenantId = TestData.TenantId, Status = "SUSPENDED", Reason = "Legal review" }));
+
+        await Dispatch();
+        var sent = Assert.Single(_store.Sent);
+
+        Assert.Equal(("TENANT_STATUS_CHANGED", "TENANT", TestData.TenantId), (sent.TopicCode, sent.ObjectType, sent.ObjectId));
+        Assert.Contains("Legal review", sent.Body);
+    }
+
+    [Fact, UnitCase("FN-018-06", "UTCID06", "N", Pre = "Current active term ends in 24 hours; no paid successor", Input = "One-day reminder",
+        Return = "Renewal notification sent", Exception = "None")]
+    public async Task FN018_06_UTCID06_SendsCurrentRenewalReminder()
+    {
+        var term = _store.Tenant.Subscriptions[0];
+        term.EndsAt = _clock.Now.AddDays(1);
+        _store.Add(SubscriptionRenewalNotice.EventType, JsonSerializer.Serialize(new { term.TenantId, term.SubscriptionId, term.EndsAt, Days = 1 }));
+
+        await Dispatch();
+
+        Assert.Equal(SubscriptionRenewalNotice.Topic, Assert.Single(_store.Sent).TopicCode);
+    }
+}

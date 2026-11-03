@@ -6,6 +6,26 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiAssistant;
+using BizConnect.CompanyMembership.Application.Features.AiContext;
+using BizConnect.CompanyMembership.Application.Features.B2B;
+using BizConnect.CompanyMembership.Application.Features.Community;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Documents;
+using BizConnect.CompanyMembership.Application.Features.Insights;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance;
+using BizConnect.CompanyMembership.Application.Features.MembershipNotices;
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.Features.PublicLanding;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
+using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Infrastructure.External;
+using BizConnect.CompanyMembership.Infrastructure.Messaging;
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 namespace BizConnect.CompanyMembership.Infrastructure;
 public static class MembershipTenantCutover
 {
@@ -44,11 +64,11 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.IMembershipMaintenanceStore, MembershipMaintenanceStore>();
         services.AddScoped<ICompanyDataStore>(sp => sp.GetRequiredService<CompanyStore>());
         services.AddScoped<ICompanyQueryStore>(sp => sp.GetRequiredService<CompanyStore>());
-        services.AddScoped<IRegistrationStore>(sp => sp.GetRequiredService<CompanyStore>());
-        services.AddScoped<IVerificationStore>(sp => sp.GetRequiredService<CompanyStore>());
-        services.AddScoped<ICompanyDirectoryStore>(sp => sp.GetRequiredService<CompanyStore>());
-        services.AddScoped<IMembershipStore>(sp => sp.GetRequiredService<CompanyStore>());
-        services.AddScoped<IKnowledgeDocumentStore>(sp => sp.GetRequiredService<CompanyStore>());
+        services.AddScoped<IRegistrationStore, RegistrationStore>();
+        services.AddScoped<IVerificationStore, VerificationStore>();
+        services.AddScoped<ICompanyDirectoryStore, CompanyDirectoryStore>();
+        services.AddScoped<IMembershipStore, MembershipStore>();
+        services.AddScoped<IKnowledgeDocumentStore, KnowledgeDocumentStore>();
         services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.MembershipTermExpiryWorker>();
         services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.PackagePurchaseOverdueWorker>();
         services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.PackagePaymentSynchronizationWorker>();

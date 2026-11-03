@@ -1,7 +1,6 @@
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using BizConnect.PlatformTenant.Domain.Entities;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
 public sealed class SupportRequestConfiguration : IEntityTypeConfiguration<SupportRequest>

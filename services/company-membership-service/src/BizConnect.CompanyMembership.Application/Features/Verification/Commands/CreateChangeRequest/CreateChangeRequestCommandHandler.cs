@@ -2,8 +2,10 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Verification;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Commands.CreateChangeRequest;
-public sealed class CreateChangeRequestCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, MediatR.ISender suspensions, ICompanyQueryStore queries, IRegistrationStore registrationStore, IVerificationStore verificationStore, MediatR.ISender mediator) : CompanyVerificationContext(store, actor, clock, storage, suspensions, queries, registrationStore, verificationStore, mediator), IRequestHandler<CreateChangeRequestCommand, VerificationCaseView>
+public sealed class CreateChangeRequestCommandHandler(CompanyVerificationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<CreateChangeRequestCommand, VerificationCaseView>
 {
     public async Task<VerificationCaseView> Handle(CreateChangeRequestCommand request, CancellationToken ct)
     {
@@ -12,9 +14,9 @@ public sealed class CreateChangeRequestCommandHandler(ICompanyDataStore store, I
         await actor.OwnerAsync(companyId, ct);
         return await store.SerializedAsync(companyId, async () =>
         {
-            var company = await CompanyAsync(companyId, ct);
+            var company = await actions.CompanyAsync(companyId, ct);
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
-            Rules.Require(await OpenCaseAsync(companyId, VerificationCaseKind.CHANGE_REQUEST, ct)is null, 409, "VERIFICATION_CASE_ALREADY_OPEN");
+            Rules.Require(await actions.OpenCaseAsync(companyId, VerificationCaseKind.CHANGE_REQUEST, ct)is null, 409, "VERIFICATION_CASE_ALREADY_OPEN");
             var now = clock.GetUtcNow();
             var item = new CompanyVerificationCase
             {
@@ -26,11 +28,11 @@ public sealed class CreateChangeRequestCommandHandler(ICompanyDataStore store, I
                 CreatedAt = now,
                 UpdatedAt = now
             };
-            await ProposeAsync(item, company, input, ct);
+            await actions.ProposeAsync(item, company, input, ct);
             store.Add(item);
-            AddHistory(item, null, VerificationCaseStatus.AWAITING_OWNER, null, now);
+            actions.AddHistory(item, null, VerificationCaseStatus.AWAITING_OWNER, null, now);
             await store.SaveAsync(ct);
-            return await ViewAsync(item, company, ct);
+            return await actions.ViewAsync(item, company, ct);
         }, ct);
     }
 }

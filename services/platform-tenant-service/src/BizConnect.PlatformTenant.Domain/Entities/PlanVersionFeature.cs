@@ -1,26 +1,11 @@
-using BizConnect.PlatformTenant.Domain.Common;
+
 
 namespace BizConnect.PlatformTenant.Domain.Entities;
 
 public sealed class PlanVersionFeature
 {
-    private PlanVersionFeature()
-    {
-    }
-
-    internal PlanVersionFeature(Guid planVersionId, Guid featureId)
-    {
-        Guard.NotEmpty(planVersionId, nameof(PlanVersionId));
-        Guard.NotEmpty(featureId, nameof(FeatureId));
-        PlanVersionId = planVersionId;
-        FeatureId = featureId;
-    }
-
-    public Guid PlanVersionId { get; private set; }
-
-    public Guid FeatureId { get; private set; }
-
-    public PlanVersion PlanVersion { get; private set; } = null!;
-
-    public FeatureDefinition Feature { get; private set; } = null!;
+    public Guid PlanVersionId { get; set; }
+    public Guid FeatureId { get; set; }
+    public PlanVersion PlanVersion { get; set; } = null!;
+    public FeatureDefinition Feature { get; set; } = null!;
 }

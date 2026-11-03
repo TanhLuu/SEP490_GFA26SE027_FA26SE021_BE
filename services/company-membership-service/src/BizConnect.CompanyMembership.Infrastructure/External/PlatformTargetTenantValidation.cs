@@ -1,3 +1,5 @@
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class PlatformTargetTenantValidation(IPlatformMembershipQuota source) : ITargetTenantValidation
 {

@@ -1,7 +1,8 @@
 using BizConnect.Protection;
-using BizConnect.PlatformTenant.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+using BizConnect.PlatformTenant.Domain.Entities;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
 public sealed class TenantProfileConfiguration : IEntityTypeConfiguration<TenantProfile>

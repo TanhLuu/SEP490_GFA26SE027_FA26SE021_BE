@@ -4,6 +4,10 @@ using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
+using BizConnect.CompanyMembership.Application.Features.Community;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCommunityEligibility;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCommunityMembership;
+using BizConnect.CompanyMembership.Application.Features.Community.Queries.ValidateCommunityTargets;
 namespace BizConnect.CompanyMembership.API.GrpcServices;
 [Authorize(AuthenticationSchemes = CommunityLookupAuthentication.SchemeName)]
 public sealed class GrpcCompanyMembershipContextService(IMediator mediator) : CompanyMembershipContextService.CompanyMembershipContextServiceBase

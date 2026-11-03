@@ -2,8 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
-public sealed record ServiceCapabilityManifest(int SchemaVersion, string ServiceCode, IReadOnlyList<CatalogCapability> Features, IReadOnlyList<CatalogCapability> Quotas);
-public sealed record ServiceCatalogDefinition(IReadOnlyList<CatalogCapability> Features, IReadOnlyList<CatalogCapability> Quotas);
 // Versioned service declarations are embedded at build time. This is not live discovery,
 // and an unreachable backend must not change which purchased capabilities are supported.
 public static class ServiceCapabilityCatalog

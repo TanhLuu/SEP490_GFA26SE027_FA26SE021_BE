@@ -1,8 +1,11 @@
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
+
 using System.Text.Json;
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using BizConnect.PlatformTenant.Infrastructure.External;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
 public sealed class IamOutboxDispatcher(IOutboxMessageRepository repository, IIamTenantAccessService iamTenantAccessService, TimeProvider timeProvider, IOptions<OutboxProcessorOptions> options, ILogger<IamOutboxDispatcher> logger, IOptions<IamTransportOptions>? iamOptions = null) : IOutboxDispatcher

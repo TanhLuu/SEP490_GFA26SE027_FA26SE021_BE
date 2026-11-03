@@ -1,5 +1,7 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Community;
 namespace BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCommunityEligibility;
 public sealed class GetCommunityEligibilityQueryHandler(ICommunityLookupReader reader) : IRequestHandler<GetCommunityEligibilityQuery, EligibilityResult>
 {

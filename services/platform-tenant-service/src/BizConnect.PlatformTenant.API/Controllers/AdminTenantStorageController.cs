@@ -1,6 +1,7 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+
+
 using BizConnect.PlatformTenant.API.Authentication;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,9 +14,9 @@ public sealed class AdminTenantStorageController(MediatR.IMediator mediator) : C
 {
     /// <summary>Reads each service's state; nothing is created.</summary>
     [HttpGet]
-    public Task<Application.Features.TenantStorage.TenantStorageResponse> Get(Guid tenantId, CancellationToken ct) => mediator.Send(new Application.Features.TenantStorage.Queries.GetStorageStatus.GetStorageStatusQuery(tenantId), ct);
+    public Task<Application.Features.TenantStorage.TenantStorageResponse> Get(Guid tenantId, CancellationToken ct) => mediator.Send(new Application.Features.TenantStorage.Queries.GetTenantStorageStatus.GetTenantStorageStatusQuery(tenantId), ct);
     /// <summary>Retries making the storage ready in every enabled service (idempotent), then reports each state. An
     /// association whose payment is verified is activated by the integration worker once every service is ready.</summary>
     [HttpPost("ensure")]
-    public Task<Application.Features.TenantStorage.TenantStorageResponse> Ensure(Guid tenantId, CancellationToken ct) => mediator.Send(new Application.Features.TenantStorage.Commands.EnsureStorage.EnsureStorageCommand(tenantId), ct);
+    public Task<Application.Features.TenantStorage.TenantStorageResponse> Ensure(Guid tenantId, CancellationToken ct) => mediator.Send(new Application.Features.TenantStorage.Commands.EnsureTenantStorage.EnsureTenantStorageCommand(tenantId), ct);
 }

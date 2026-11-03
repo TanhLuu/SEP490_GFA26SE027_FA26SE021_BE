@@ -1,5 +1,6 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListOverduePurchases;
 public sealed class ListOverduePurchasesQueryHandler(IMembershipMaintenanceStore store) : IRequestHandler<ListOverduePurchasesQuery, Guid[]>
 {

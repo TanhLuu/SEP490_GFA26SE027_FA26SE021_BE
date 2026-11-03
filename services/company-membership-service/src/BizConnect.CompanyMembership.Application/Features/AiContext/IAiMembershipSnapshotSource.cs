@@ -1,5 +1,6 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Domain.Entities;
 namespace BizConnect.CompanyMembership.Application.Features.AiContext;
 public interface IAiMembershipSnapshotSource
 {

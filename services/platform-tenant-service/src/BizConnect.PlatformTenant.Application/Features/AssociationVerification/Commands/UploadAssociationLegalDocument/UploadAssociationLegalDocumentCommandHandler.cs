@@ -1,14 +1,14 @@
-using static BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules;
-using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
-using System.Text.Json;
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.TenantAccess;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.Storage;
 using MediatR;
+using static BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules;
+using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Rules;
+using BizConnect.PlatformTenant.Domain.Enums;
+
 using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
 public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<UploadAssociationLegalDocumentCommand, AssociationLegalView>
@@ -65,7 +65,7 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
                 {
                     if (current.Version != version)
                         throw Stale();
-                    if (!current.IsEditable)
+                    if (!current.IsEditable())
                         throw Rule("LEGAL_VERIFICATION_NOT_EDITABLE");
                     Touch(current, now);
                 }

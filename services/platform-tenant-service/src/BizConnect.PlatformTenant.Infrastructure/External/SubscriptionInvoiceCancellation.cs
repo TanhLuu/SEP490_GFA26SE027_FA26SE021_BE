@@ -1,6 +1,7 @@
-using System.Net;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
+using System.Net;
+
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
 public sealed class SubscriptionInvoiceCancellation(PlatformMachineClient billing) : ISubscriptionInvoiceCancellation

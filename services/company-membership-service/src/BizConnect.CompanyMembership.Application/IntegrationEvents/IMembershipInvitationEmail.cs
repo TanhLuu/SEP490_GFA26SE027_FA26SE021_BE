@@ -1,6 +1,7 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Companies;
 namespace BizConnect.CompanyMembership.Application.IntegrationEvents;
 public interface IMembershipInvitationEmail
 {

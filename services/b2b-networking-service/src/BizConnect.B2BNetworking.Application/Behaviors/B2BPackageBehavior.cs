@@ -9,7 +9,7 @@ public sealed class B2BPackageBehavior<TRequest, TResponse>(IB2BPackageAccess ac
 {
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
     {
-        if (request is ISystemRequest) return await next();
+        if (request is ISystemRequest or IPackageExemptRequest) return await next();
         var type = typeof(TRequest);
         if (type.Namespace?.StartsWith("BizConnect.B2BNetworking.Application", StringComparison.Ordinal) == true
             && !type.Name.Contains("Projection", StringComparison.Ordinal) && type.Name is not ("ResolveBusinessCardQrQuery" or "GetPersonalBusinessCardQuery")

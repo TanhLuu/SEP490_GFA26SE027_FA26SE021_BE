@@ -6,6 +6,8 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Configuration;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class IamCompanyOwnerClient(HttpClient client, JwtIamCompanyOwnerCredentials credentials, IConfiguration configuration) : IIamCompanyOwnerClient, IDisposable
 {

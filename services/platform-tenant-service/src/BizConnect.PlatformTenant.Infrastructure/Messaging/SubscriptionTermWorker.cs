@@ -1,4 +1,5 @@
-using BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
+
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -20,7 +21,7 @@ public sealed class SubscriptionTermWorker(IServiceScopeFactory scopes, IConfigu
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                var changed = await scope.ServiceProvider.GetRequiredService<MediatR.IMediator>().Send(new BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Commands.SubscriptionTransitionDue.SubscriptionTransitionDueCommand(batch), stoppingToken);
+                var changed = await scope.ServiceProvider.GetRequiredService<MediatR.IMediator>().Send(new BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Commands.ProcessDueSubscriptionTransitions.ProcessDueSubscriptionTransitionsCommand(batch), stoppingToken);
                 if (changed > 0)
                     logger.LogInformation("Transitioned {Count} subscription terms.", changed);
             }

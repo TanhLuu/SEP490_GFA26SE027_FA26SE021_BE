@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Memberships;
 public interface IMembershipStore
 {

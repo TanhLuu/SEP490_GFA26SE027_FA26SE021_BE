@@ -1,0 +1,2 @@
+namespace BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
+public sealed record SubscriptionChangeResponse(SubscriptionResponse Subscription, IReadOnlyList<QuotaChangeWarning> Warnings);

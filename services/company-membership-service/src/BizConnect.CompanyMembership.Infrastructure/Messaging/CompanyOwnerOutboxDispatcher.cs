@@ -8,6 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.CompanyOwnership.Commands.DispatchCompanyOwnerOutbox;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 public sealed class CompanyOwnerOutboxDispatcher(CompanyMembershipDbContext db, IIamCompanyOwnerClient iam, TimeProvider clock) : ICompanyOwnerOutboxPublisher
 {

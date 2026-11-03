@@ -1,5 +1,6 @@
-using Microsoft.Extensions.Configuration;
 using RabbitMQ.Client;
+using Microsoft.Extensions.Configuration;
+
 using System.Net.Security;
 using System.Security.Authentication;
 
@@ -69,14 +70,4 @@ public sealed class RabbitMqOptions
             CheckCertificateRevocation = true
         }
     };
-}
-
-public sealed class RabbitMqBinding
-{
-    public string EventType { get; set; } = "";
-    public int PayloadVersion { get; set; }
-    public string ProducerService { get; set; } = "";
-    // RabbitMQ validates BasicProperties.UserId against the authenticated publisher.
-    // Deployment MUST prohibit the impersonator tag and enforce per-service publish ACLs.
-    public string AuthenticatedUser { get; set; } = "";
 }

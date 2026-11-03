@@ -1,6 +1,7 @@
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Application.Common;
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Rules;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence;
 public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbContext> options, ICurrentAccount? currentAccount = null) : DbContext(options)

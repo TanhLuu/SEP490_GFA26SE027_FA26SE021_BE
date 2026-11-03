@@ -1,8 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using BizConnect.PlatformTenant.Application.Common;
+
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Domain.Exceptions;
-using Microsoft.EntityFrameworkCore;
+
 using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;

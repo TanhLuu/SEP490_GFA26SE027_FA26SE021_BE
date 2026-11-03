@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable

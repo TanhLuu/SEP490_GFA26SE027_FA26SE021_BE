@@ -1,6 +1,7 @@
 using SkiaSharp;
 using UglyToad.PdfPig;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public static class RegistrationFileValidation
 {

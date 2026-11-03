@@ -1,6 +1,7 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.Insights.Queries.ReadInsightEvidence;
+
 using BizConnect.Contracts.Insights.V1;
-using BizConnect.PlatformTenant.Application.Features.Insights;
+
 using Grpc.Core;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

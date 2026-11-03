@@ -1,4 +1,3 @@
-using BizConnect.PlatformTenant.Application.IntegrationEvents;
 using BizConnect.PlatformTenant.Domain.Entities;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantProvisioning;

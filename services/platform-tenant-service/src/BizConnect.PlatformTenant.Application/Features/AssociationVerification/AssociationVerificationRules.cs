@@ -1,5 +1,5 @@
-using BizConnect.PlatformTenant.Application.Common;
 using LegalVerificationCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 public static class AssociationVerificationRules

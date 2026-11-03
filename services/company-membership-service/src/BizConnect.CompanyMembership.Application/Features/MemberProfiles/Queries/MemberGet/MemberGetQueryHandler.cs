@@ -1,15 +1,17 @@
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MemberProfiles;
 namespace BizConnect.CompanyMembership.Application.Features.MemberProfiles.Queries.MemberGet;
-public sealed class MemberGetQueryHandler(ICompanyDataStore store, IBusinessActor actor, ICompanyOwnerLookup owners, IDocumentStorage storage, MediatR.ISender mediator) : MemberProfileContext(store, actor, owners, storage, mediator), IRequestHandler<MemberGetQuery, MemberProfile>
+public sealed class MemberGetQueryHandler(MemberProfileActions actions, ICompanyDataStore store, ICompanyOwnerLookup owners) : IRequestHandler<MemberGetQuery, MemberProfile>
 {
     public async Task<MemberProfile> Handle(MemberGetQuery request, CancellationToken ct)
     {
         var tenant = request.tenant;
         var id = request.id;
-        var member = await MemberAsync(tenant, id, ct);
+        var member = await actions.MemberAsync(tenant, id, ct);
         var company = await store.FindAsync<Company>(x => x.CompanyId == member.CompanyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
         var links = await store.ListAsync<CompanyIndustry>(x => x.CompanyId == company.CompanyId, ct);
         var ids = links.Select(x => x.IndustryId).ToArray();

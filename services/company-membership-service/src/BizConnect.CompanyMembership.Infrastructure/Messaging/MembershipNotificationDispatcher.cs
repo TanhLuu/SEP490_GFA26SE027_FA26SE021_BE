@@ -9,6 +9,15 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Commands.DispatchMembershipOutbox;
+using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Commands.QueueRenewalReminders;
+using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Commands.QueueVerificationReminders;
+using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
+using BizConnect.CompanyMembership.Application.Features.MembershipReminders;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 /// <summary>
 /// Delivers committed membership facts to Notification for Business Owners or association admins. One short claim
@@ -198,7 +207,7 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
                 if (membership.Status != MembershipStatus.ACTIVE || membership.EndsAt != endsAt)
                     return;
                 var reminderPolicy = await db.MembershipReminderPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == membership.TenantId, ct);
-                var activeDays = reminderPolicy?.DaysBefore ?? MembershipReminderContext.DefaultDaysBefore;
+                var activeDays = reminderPolicy?.DaysBefore ?? MembershipReminderActions.DefaultDaysBefore;
                 // Disabling/changing the policy also stops not-yet-delivered reminders
                 // queued under an old threshold. Already delivered mail is not resent.
                 if (!activeDays.Any(day => MembershipNotifications.RenewalReminder(membership, TimeSpan.FromDays(day), clock.GetUtcNow()).EventId == message.EventId))

@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMigrations;

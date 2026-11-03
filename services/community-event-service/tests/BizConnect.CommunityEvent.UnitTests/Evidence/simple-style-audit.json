@@ -1,0 +1,10 @@
+{
+  "service": "community-event",
+  "total": 217,
+  "passed": 217,
+  "metadataUnchanged": true,
+  "protectedSourceUnchanged": true,
+  "changes": {
+    "extract named handler call": 53
+  }
+}

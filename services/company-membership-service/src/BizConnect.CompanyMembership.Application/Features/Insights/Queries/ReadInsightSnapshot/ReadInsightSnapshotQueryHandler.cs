@@ -1,6 +1,7 @@
 using MediatR;
 using BizConnect.CompanyMembership.Domain.Enums;
 
+using BizConnect.CompanyMembership.Application.Features.Insights;
 namespace BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightSnapshot;
 public sealed class ReadInsightSnapshotQueryHandler(IInsightsStore store) : IRequestHandler<ReadInsightSnapshotQuery, IReadOnlyList<InsightMetric>>
 {

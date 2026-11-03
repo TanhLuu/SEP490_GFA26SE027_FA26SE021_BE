@@ -27,30 +27,7 @@ public interface IAiAdministrationDeletionGuard
     Task<bool> IsReferencedAsync(string providerCode, string? modelCode, CancellationToken ct);
 }
 
-public enum AiAdminOperation
-{
-    Statistics,
-    TestProvider,
-    TestModel,
-    Providers,
-    PutProvider,
-    Models,
-    PutModel,
-    TenantUsage,
-    DeleteProvider,
-    DeleteModel,
-    AvailableModels,
-    UsagePolicy,
-    PutUsagePolicy
-}
-
 public interface IAiAdministrationClient
 {
     Task<object> SendAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct);
-}
-
-public sealed class AiAdministrationFailure(int status, string code) : Exception("AI administration request failed.")
-{
-    public int Status { get; } = status;
-    public string Code { get; } = code;
 }

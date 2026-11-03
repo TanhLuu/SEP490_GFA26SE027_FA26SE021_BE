@@ -1,14 +1,21 @@
+using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance;
+using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Commands.AdvanceMembershipTerms;
-public sealed class AdvanceMembershipTermsCommandHandler(IMembershipMaintenanceStore maintenance, ICompanyDataStore store, IMembershipStore memberships, TimeProvider clock, ISender mediator) : IRequestHandler<AdvanceMembershipTermsCommand>
+public sealed class AdvanceMembershipTermsCommandHandler(BillingInvoiceStatusHandlerActions billingInvoiceStatusHandlerActions, IMembershipMaintenanceStore maintenance, ICompanyDataStore store, IMembershipStore memberships, TimeProvider clock) : IRequestHandler<AdvanceMembershipTermsCommand>
 {
     public async Task Handle(AdvanceMembershipTermsCommand request, CancellationToken stoppingToken)
     {
         var now = clock.GetUtcNow();
         var scheduled = await maintenance.ScheduledAsync(now, stoppingToken);
         foreach (var row in scheduled)
-            await mediator.Send(new BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusAdvanceScheduled.BillingStatusAdvanceScheduledCommand(row.MembershipId, row.TenantId), stoppingToken);
+            await billingInvoiceStatusHandlerActions.BillingStatusAdvanceScheduledAsync(row.MembershipId, row.TenantId, stoppingToken);
         var expired = await maintenance.ExpiredAsync(now, stoppingToken);
         foreach (var row in expired)
             await store.SerializedAsync(row.TenantId, async () =>

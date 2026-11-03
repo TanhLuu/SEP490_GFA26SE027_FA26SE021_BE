@@ -1,8 +1,8 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using MediatR;
+
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.SupportRequests;
+
+using BizConnect.PlatformTenant.Domain.Entities;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class SupportConversationStore(PlatformTenantDbContext db) : ISupportMessageStore, ISupportAttachmentStore, ISupportWriteStore

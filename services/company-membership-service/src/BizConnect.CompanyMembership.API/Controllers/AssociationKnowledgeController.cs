@@ -1,11 +1,22 @@
 using BizConnect.CompanyMembership.API.Filters;
 using System.ComponentModel.DataAnnotations;
-using BizConnect.CompanyMembership.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeDelete;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeResetPolicy;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSavePolicy;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeUpload;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeDocuments;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeDownload;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeLimits;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgePolicy;
+using MediatR;
 namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class KnowledgeUploadInput
 {
@@ -34,21 +45,21 @@ public sealed class AssociationKnowledgeController(MediatR.ISender knowledge) : 
     [HttpGet("limits")]
     public Task<object> Limits([FromQuery] Guid tenantId, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeLimits.KnowledgeLimitsQuery(tenantId), ct);
     [HttpPost, ServiceFilter(typeof(KnowledgeUploadBudget))]
-    public async Task<AssociationKnowledgeDocument> Upload([FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
+    public async Task<KnowledgeDocumentView> Upload([FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
     {
         await using var stream = input.File.OpenReadStream();
         return await knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeUpload.KnowledgeUploadCommand(tenantId, null, null, input.Title, input.File.FileName, input.File.ContentType, input.File.Length, stream), ct);
     }
 
     [HttpPost("{documentId:guid}/versions"), ServiceFilter(typeof(KnowledgeUploadBudget))]
-    public async Task<AssociationKnowledgeDocument> Replace(Guid documentId, [FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
+    public async Task<KnowledgeDocumentView> Replace(Guid documentId, [FromQuery] Guid tenantId, [FromForm] KnowledgeUploadInput input, CancellationToken ct)
     {
         await using var stream = input.File.OpenReadStream();
         return await knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeUpload.KnowledgeUploadCommand(tenantId, documentId, input.Version, input.Title, input.File.FileName, input.File.ContentType, input.File.Length, stream), ct);
     }
 
     [HttpPost("{documentId:guid}/activate")]
-    public Task<AssociationKnowledgeDocument> Activate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive.KnowledgeSetActiveCommand(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), true), ct);
+    public Task<KnowledgeDocumentView> Activate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive.KnowledgeSetActiveCommand(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), true), ct);
     /// <summary>Permanent deletion (original file, every version, passages and vectors); frees a place in the limit.</summary>
     [HttpPost("{documentId:guid}/purge")]
     public async Task<IActionResult> Purge(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct)
@@ -58,7 +69,7 @@ public sealed class AssociationKnowledgeController(MediatR.ISender knowledge) : 
     }
 
     [HttpDelete("{documentId:guid}")]
-    public Task<AssociationKnowledgeDocument> Deactivate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive.KnowledgeSetActiveCommand(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), false), ct);
+    public Task<KnowledgeDocumentView> Deactivate(Guid documentId, [FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive.KnowledgeSetActiveCommand(tenantId, documentId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED"), false), ct);
 }
 
 [ApiController, Authorize, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

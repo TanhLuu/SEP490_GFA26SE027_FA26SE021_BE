@@ -1,12 +1,12 @@
-using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
-using BizConnect.PlatformTenant.Application.Features.TenantOperations.Queries.ResolveTenantFeatures;
-using BizConnect.PlatformTenant.Application.Features.TenantOperations.Queries.ResolveTenantQuotas;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Domain.Enums;
-using MediatR;
-using System.Data;
+
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
+
+using BizConnect.PlatformTenant.Domain.Entities;
+
+using BizConnect.PlatformTenant.Domain.Enums;
+
+using System.Data;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class TenantPolicyStore(PlatformTenantDbContext db) : ITenantPolicyStore

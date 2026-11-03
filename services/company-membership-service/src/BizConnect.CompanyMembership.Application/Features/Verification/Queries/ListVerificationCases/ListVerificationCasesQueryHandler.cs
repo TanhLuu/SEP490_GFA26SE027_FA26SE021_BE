@@ -1,9 +1,9 @@
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Verification;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListVerificationCases;
-public sealed class ListVerificationCasesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, MediatR.ISender suspensions, ICompanyQueryStore queries, IRegistrationStore registrationStore, IVerificationStore verificationStore, MediatR.ISender mediator) : CompanyVerificationContext(store, actor, clock, storage, suspensions, queries, registrationStore, verificationStore, mediator), IRequestHandler<ListVerificationCasesQuery, VerificationCasePage>
+public sealed class ListVerificationCasesQueryHandler(IBusinessActor actor, TimeProvider clock, IVerificationStore verificationStore) : IRequestHandler<ListVerificationCasesQuery, VerificationCasePage>
 {
     public async Task<VerificationCasePage> Handle(ListVerificationCasesQuery request, CancellationToken ct)
     {

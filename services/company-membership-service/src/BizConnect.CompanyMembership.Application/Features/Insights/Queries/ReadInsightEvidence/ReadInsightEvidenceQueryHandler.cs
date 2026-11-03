@@ -1,6 +1,7 @@
 using MediatR;
-using BizConnect.CompanyMembership.Domain.Enums;
 
+using BizConnect.CompanyMembership.Application.Features.Insights;
+using BizConnect.CompanyMembership.Domain.Entities;
 namespace BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightEvidence;
 public sealed class ReadInsightEvidenceQueryHandler(IInsightsStore store) : IRequestHandler<ReadInsightEvidenceQuery, InsightEvidencePage>
 {

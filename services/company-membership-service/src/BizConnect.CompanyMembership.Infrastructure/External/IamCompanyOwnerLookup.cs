@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerCredentials credentials, IConfiguration configuration) : ICompanyOwnerLookup, ICompanyRepresentativeLookup, IDisposable
 {

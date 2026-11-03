@@ -1,6 +1,6 @@
 using BizConnect.CompanyMembership.Application.Abstractions.Messaging;
-using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Features.Memberships;
 namespace BizConnect.CompanyMembership.Application.Features.Memberships.Queries.GetTenantMembership;
-public sealed record GetTenantMembershipQuery(Guid TenantId, Guid MembershipId) : IQuery<Membership>;
+public sealed record GetTenantMembershipQuery(Guid TenantId, Guid MembershipId) : IQuery<MembershipSummary>;

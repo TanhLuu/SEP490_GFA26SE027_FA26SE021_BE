@@ -1,5 +1,7 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementSignals;
 namespace BizConnect.CompanyMembership.Application.Features.Insights;
 public static class EngagementSignalRules
 {

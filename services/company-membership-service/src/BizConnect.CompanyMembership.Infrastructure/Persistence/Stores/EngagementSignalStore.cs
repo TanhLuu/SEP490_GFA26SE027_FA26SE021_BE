@@ -5,6 +5,7 @@ using BizConnect.CompanyMembership.Application.Features.Insights;
 using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementSignals;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 // Membership standing informs renewal and eligibility, never activity points.
 // Association data: read in the association's scope (its schema when storage is isolated).

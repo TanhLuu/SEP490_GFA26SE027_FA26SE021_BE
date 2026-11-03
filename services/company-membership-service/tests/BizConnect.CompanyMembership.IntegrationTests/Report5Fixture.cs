@@ -1,6 +1,5 @@
-using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
-using Microsoft.EntityFrameworkCore;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using BizConnect.Report5;
 
 namespace BizConnect.CompanyMembership.IntegrationTests;

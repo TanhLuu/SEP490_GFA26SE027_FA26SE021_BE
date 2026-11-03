@@ -1,17 +1,27 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.Companies.Commands.UpdateCompanyProfile;
-public sealed class UpdateCompanyProfileCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyDirectoryStore directoryStore, MediatR.ISender mediator, ICompanyRepresentativeLookup? representatives = null) : CompanyProfileContext(store, actor, clock, directoryStore, mediator, representatives), IRequestHandler<UpdateCompanyProfileCommand, Company>
+public sealed class UpdateCompanyProfileCommandHandler(CompanyProfileActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<UpdateCompanyProfileCommand, CompanyView>
 {
-    public Task<Company> Handle(UpdateCompanyProfileCommand request, CancellationToken cancellationToken)
+    public async Task<CompanyView> Handle(UpdateCompanyProfileCommand request, CancellationToken cancellationToken)
+    {
+        var r = await HandleCoreAsync(request, cancellationToken);
+        return CompanyView.From(r);
+    }
+
+    private Task<Company> HandleCoreAsync(UpdateCompanyProfileCommand request, CancellationToken cancellationToken)
     {
         var id = request.CompanyId;
         var input = request.Input;
         var ct = cancellationToken;
-        return WriteAsync(id, input.Version, async () =>
+        return actions.WriteAsync(id, input.Version, async () =>
         {
-            var company = Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
+            var company = CompanyProfileActions.Found(await store.FindAsync<Company>(x => x.CompanyId == id, ct));
             // Identity and contact values change only through a verification case the platform approves.
             CompanyProfileRules.ValidateFree(input.Description, input.LogoObjectKey);
             var description = input.Description!.Trim();

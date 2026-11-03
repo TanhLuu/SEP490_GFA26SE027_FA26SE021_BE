@@ -1,7 +1,6 @@
 using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
-public sealed record IamDispatchFailure(bool Retryable, string ErrorCode, string SafeMessage);
 public static class IamTenantAccessFailureClassifier
 {
     public static IamDispatchFailure Classify(Exception exception) => exception switch

@@ -1,3 +1,5 @@
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -5,8 +7,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration;
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
 public sealed class AiAdministrationClient(HttpClient http, IConfiguration config, TimeProvider clock) : IAiAdministrationClient

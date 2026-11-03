@@ -1,0 +1,316 @@
+﻿oldFn,oldUid,oldMethod,newFn,newUid,newMethod,reason
+FN-019-01,UTCID01,FN019_01_UTCID01_DeletesDraftEvidenceAfterMetadataCommit,FN-019-01,UTCID01,FN019_01_UTCID01_DeletesDraftEvidenceAfterMetadataCommit,retained
+FN-019-01,UTCID02,FN019_01_UTCID02_ApprovedDossierDocumentsCannotBeDeleted,FN-019-01,UTCID02,FN019_01_UTCID02_ApprovedDossierDocumentsCannotBeDeleted,retained
+FN-019-01,UTCID03,FN019_01_UTCID03_UploadsVettedDocumentAndAdvancesDossierVersion,FN-019-01,UTCID03,FN019_01_UTCID03_UploadsVettedDocumentAndAdvancesDossierVersion,retained
+FN-019-01,UTCID04,FN019_01_UTCID04_DuplicateDocumentTypeDoesNotWriteAnotherBinary,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID05,FN019_01_UTCID05_FailedMetadataSaveRemovesUploadedBinary,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID06,FN019_01_UTCID06_AssociationReadsSubmittedBusinessDossier,FN-019-01,UTCID04,FN019_01_UTCID04_AssociationReadsSubmittedBusinessDossier,renumbered after per-FN cap
+FN-019-01,UTCID07,FN019_01_UTCID07_DraftDossierIsPrivateToBusinessOwner,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID08,FN019_01_UTCID08_DownloadsOwnedEvidence,FN-019-01,UTCID05,FN019_01_UTCID05_DownloadsOwnedEvidence,renumbered after per-FN cap
+FN-019-01,UTCID09,FN019_01_UTCID09_AnotherApplicantCannotReadPrivateBinary,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID10,FN019_01_UTCID10_CreatesOnePendingCompanyAndDraftDossier,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID11,FN019_01_UTCID11_OneAccountCannotCreateSecondRegistration,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID12,FN019_01_UTCID12_TaxIdAlreadyInUseCannotBeRegistered,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID13,FN019_01_UTCID13_ShortDescriptionIsRejected,FN-019-01,UTCID06,FN019_01_UTCID06_ShortDescriptionIsRejected,renumbered after per-FN cap
+FN-019-01,UTCID14,FN019_01_UTCID14_EditsDraftAndAdvancesBothVersions,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID15,FN019_01_UTCID15_UnchangedSaveDoesNotCountAsSupplement,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID16,FN019_01_UTCID16_ApprovedIdentityCannotBeEdited,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID17,FN019_01_UTCID17_AnotherApplicantCannotEdit,,,,removed: at most 6 cases per FN
+FN-019-01,UTCID18,FN019_01_UTCID18_MapsPrivateDocumentMetadataWithTypeName,,,,removed: at most 6 cases per FN
+FN-019-02,UTCID01,FN019_02_UTCID01_ApprovalRequiresAnAdministrativeReview,FN-019-02,UTCID01,FN019_02_UTCID01_ApprovalRequiresAnAdministrativeReview,retained
+FN-019-02,UTCID02,FN019_02_UTCID02_LegacyRejectedDossierCanBeCorrected,,,,removed: at most 6 cases per FN
+FN-019-02,UTCID03,FN019_02_UTCID03_ApplicantSubmitsCompleteDraft,FN-019-02,UTCID02,FN019_02_UTCID02_ApplicantSubmitsCompleteDraft,renumbered after per-FN cap
+FN-019-02,UTCID04,FN019_02_UTCID04_MissingRequiredDocumentBlocksSubmission,FN-019-02,UTCID03,FN019_02_UTCID03_MissingRequiredDocumentBlocksSubmission,renumbered after per-FN cap
+FN-019-02,UTCID05,FN019_02_UTCID05_ApplicantCannotApproveOwnDossier,,,,removed: at most 6 cases per FN
+FN-019-02,UTCID06,FN019_02_UTCID06_ResubmissionRequiresActualCorrection,,,,removed: at most 6 cases per FN
+FN-019-02,UTCID07,FN019_02_UTCID07_ReturnsChronologicalAuditHistory,FN-019-02,UTCID04,FN019_02_UTCID04_ReturnsChronologicalAuditHistory,renumbered after per-FN cap
+FN-019-02,UTCID08,FN019_02_UTCID08_ReturnsOwnDossier,FN-019-02,UTCID05,FN019_02_UTCID05_ReturnsOwnDossier,renumbered after per-FN cap
+FN-019-02,UTCID09,FN019_02_UTCID09_AnotherApplicantCannotRead,,,,removed: at most 6 cases per FN
+FN-019-02,UTCID10,FN019_02_UTCID10_ListsOnlyAuthenticatedApplicantsDossier,FN-019-02,UTCID06,FN019_02_UTCID06_ListsOnlyAuthenticatedApplicantsDossier,renumbered after per-FN cap
+FN-019-02,UTCID11,FN019_02_UTCID11_ReturnsSubmittedReviewQueue,,,,removed: at most 6 cases per FN
+FN-019-02,UTCID12,FN019_02_UTCID12_NonAdminCannotListReviewQueue,,,,removed: at most 6 cases per FN
+FN-019-03,UTCID01,FN019_03_UTCID01_ApprovalActivatesCompanyAndWritesOwnershipOutbox,FN-019-03,UTCID01,FN019_03_UTCID01_ApprovalActivatesCompanyAndWritesOwnershipOutbox,retained
+FN-019-03,UTCID02,FN019_03_UTCID02_AdministrativeReturnRecordsReasonAndHistory,FN-019-03,UTCID02,FN019_03_UTCID02_AdministrativeReturnRecordsReasonAndHistory,retained
+FN-019-04,UTCID01,FN019_04_UTCID01_DispatchesThroughTransportPort,FN-019-04,UTCID01,FN019_04_UTCID01_DispatchesThroughTransportPort,retained
+FN-020-01,UTCID01,FN020_01_UTCID01_UpdatesFreeFieldsAndRecordsAudit,FN-020-01,UTCID01,FN020_01_UTCID01_UpdatesFreeFieldsAndRecordsAudit,retained
+FN-020-01,UTCID02,FN020_01_UTCID02_OtherOwnerCannotEdit,FN-020-01,UTCID02,FN020_01_UTCID02_OtherOwnerCannotEdit,retained
+FN-020-01,UTCID03,FN020_01_UTCID03_StaleVersionCannotOverwriteProfile,FN-020-01,UTCID03,FN020_01_UTCID03_StaleVersionCannotOverwriteProfile,retained
+FN-020-01,UTCID04,FN020_01_UTCID04_SuspendedOwnerCannotWrite,,,,removed: at most 6 cases per FN
+FN-020-01,UTCID05,FN020_01_UTCID05_ReturnsOwnedProfileAndOwnedApprovedDossier,FN-020-01,UTCID04,FN020_01_UTCID04_ReturnsOwnedProfileAndOwnedApprovedDossier,renumbered after per-FN cap
+FN-020-01,UTCID06,FN020_01_UTCID06_SuspendedOwnerCanReadSuspensionReason,,,,removed: at most 6 cases per FN
+FN-020-01,UTCID07,FN020_01_UTCID07_NewOwnerCannotSeePreviousApplicantsDossier,,,,removed: at most 6 cases per FN
+FN-020-01,UTCID08,FN020_01_UTCID08_ReturnsAuthoritativeCompanyStatusAndVersion,FN-020-01,UTCID05,FN020_01_UTCID05_ReturnsAuthoritativeCompanyStatusAndVersion,renumbered after per-FN cap
+FN-020-01,UTCID09,FN020_01_UTCID09_ReturnsOwnProfileAuditWithoutModification,FN-020-01,UTCID06,FN020_01_UTCID06_ReturnsOwnProfileAuditWithoutModification,renumbered after per-FN cap
+FN-020-02,UTCID01,FN020_02_UTCID01_AssignsIndustryAndAuditsOnlyOnce,FN-020-02,UTCID01,FN020_02_UTCID01_AssignsIndustryAndAuditsOnlyOnce,retained
+FN-020-02,UTCID02,FN020_02_UTCID02_InactiveIndustryCannotBeAssigned,FN-020-02,UTCID02,FN020_02_UTCID02_InactiveIndustryCannotBeAssigned,retained
+FN-020-02,UTCID03,FN020_02_UTCID03_UpdatesAssignmentAndAudit,FN-020-02,UTCID03,FN020_02_UTCID03_UpdatesAssignmentAndAudit,retained
+FN-020-02,UTCID04,FN020_02_UTCID04_OtherOwnerCannotRemoveAssignment,FN-020-02,UTCID04,FN020_02_UTCID04_OtherOwnerCannotRemoveAssignment,retained
+FN-020-03,UTCID01,FN020_03_UTCID01_ProjectsCompanyAndMembershipOwnerVersions,FN-020-03,UTCID01,FN020_03_UTCID01_ProjectsCompanyAndMembershipOwnerVersions,retained
+FN-020-03,UTCID02,FN020_03_UTCID02_OversizedPageIsRejected,FN-020-03,UTCID02,FN020_03_UTCID02_OversizedPageIsRejected,retained
+FN-020-03,UTCID03,FN020_03_UTCID03_ProjectsCompanyAndMembershipOwnerVersions,FN-020-03,UTCID03,FN020_03_UTCID03_ProjectsCompanyAndMembershipOwnerVersions,retained
+FN-020-03,UTCID04,FN020_03_UTCID04_SavesExplicitVisibilityAndAudit,FN-020-03,UTCID04,FN020_03_UTCID04_SavesExplicitVisibilityAndAudit,retained
+FN-020-03,UTCID05,FN020_03_UTCID05_EmptyFieldCannotBeMadePublic,FN-020-03,UTCID05,FN020_03_UTCID05_EmptyFieldCannotBeMadePublic,retained
+FN-020-03,UTCID06,FN020_03_UTCID06_RedactsFieldsWithoutExplicitConsent,FN-020-03,UTCID06,FN020_03_UTCID06_RedactsFieldsWithoutExplicitConsent,retained
+FN-020-03,UTCID07,FN020_03_UTCID07_SuspendedCompanyHasNoPublicProfile,,,,removed: at most 6 cases per FN
+FN-020-03,UTCID08,FN020_03_UTCID08_IdentityFailureDoesNotExposeGuessedRepresentative,,,,removed: at most 6 cases per FN
+FN-020-03,UTCID09,FN020_03_UTCID09_ReturnsAnonymousPackageAndMemberProjection,,,,removed: at most 6 cases per FN
+FN-020-03,UTCID10,FN020_03_UTCID10_FeaturedMemberLimitIsClamped,,,,removed: at most 6 cases per FN
+FN-021-01,UTCID01,FN021_01_UTCID01_ReturnsVerifiedCompanyAndMembershipHistory,FN-021-01,UTCID01,FN021_01_UTCID01_ReturnsVerifiedCompanyAndMembershipHistory,retained
+FN-021-01,UTCID02,FN021_01_UTCID02_UnverifiedCompanyIsHidden,FN-021-01,UTCID02,FN021_01_UTCID02_UnverifiedCompanyIsHidden,retained
+FN-021-01,UTCID03,FN021_01_UTCID03_ForwardsValidatedDirectoryFilters,FN-021-01,UTCID03,FN021_01_UTCID03_ForwardsValidatedDirectoryFilters,retained
+FN-021-01,UTCID04,FN021_01_UTCID04_NonAdminCannotReadDirectory,FN-021-01,UTCID04,FN021_01_UTCID04_NonAdminCannotReadDirectory,retained
+FN-021-02,UTCID01,FN021_02_UTCID01_SuspendsVerifiedCompanyAndNotifiesOwners,FN-021-02,UTCID01,FN021_02_UTCID01_SuspendsVerifiedCompanyAndNotifiesOwners,retained
+FN-021-02,UTCID02,FN021_02_UTCID02_RestoreAppliesDeferredPaidMembership,FN-021-02,UTCID02,FN021_02_UTCID02_RestoreAppliesDeferredPaidMembership,retained
+FN-021-02,UTCID03,FN021_02_UTCID03_NonAdminCannotChangeCompanyStatus,FN-021-02,UTCID03,FN021_02_UTCID03_NonAdminCannotChangeCompanyStatus,retained
+FN-021-02,UTCID04,FN021_02_UTCID04_StaleAdministrativeVersionCannotSuspend,FN-021-02,UTCID04,FN021_02_UTCID04_StaleAdministrativeVersionCannotSuspend,retained
+FN-022-01,UTCID01,FN022_01_UTCID01_CreatesProposalWithoutChangingVerifiedIdentity,FN-022-01,UTCID01,FN022_01_UTCID01_CreatesProposalWithoutChangingVerifiedIdentity,retained
+FN-022-01,UTCID02,FN022_01_UTCID02_OpenChangeRequestPreventsDuplicate,FN-022-01,UTCID02,FN022_01_UTCID02_OpenChangeRequestPreventsDuplicate,retained
+FN-022-01,UTCID03,FN022_01_UTCID03_UnchangedProposalCannotCreateCase,FN-022-01,UTCID03,FN022_01_UTCID03_UnchangedProposalCannotCreateCase,retained
+FN-022-01,UTCID04,FN022_01_UTCID04_SubmitsChangedDisplayNameWithoutLegalEvidence,FN-022-01,UTCID04,FN022_01_UTCID04_SubmitsChangedDisplayNameWithoutLegalEvidence,retained
+FN-022-01,UTCID05,FN022_01_UTCID05_LegalIdentityChangeNeedsEvidence,FN-022-01,UTCID05,FN022_01_UTCID05_LegalIdentityChangeNeedsEvidence,retained
+FN-022-01,UTCID06,FN022_01_UTCID06_RequestedReverificationTypesMustBePresent,FN-022-01,UTCID06,FN022_01_UTCID06_RequestedReverificationTypesMustBePresent,retained
+FN-022-01,UTCID07,FN022_01_UTCID07_ReturnedCaseRequiresActualSupplement,,,,removed: at most 6 cases per FN
+FN-022-02,UTCID01,FN022_02_UTCID01_OpensRequestedChecklistAndDeadline,FN-022-02,UTCID01,FN022_02_UTCID01_OpensRequestedChecklistAndDeadline,retained
+FN-022-02,UTCID02,FN022_02_UTCID02_SuspendingCaseOwnsOnlyItsOwnSuspension,FN-022-02,UTCID02,FN022_02_UTCID02_SuspendingCaseOwnsOnlyItsOwnSuspension,retained
+FN-022-02,UTCID03,FN022_02_UTCID03_DeadlineBeyondNinetyDaysIsRejected,FN-022-02,UTCID03,FN022_02_UTCID03_DeadlineBeyondNinetyDaysIsRejected,retained
+FN-022-03,UTCID01,FN022_03_UTCID01_MovesOwnedChangeRequest,FN-022-03,UTCID01,FN022_03_UTCID01_MovesOwnedChangeRequest,retained
+FN-022-03,UTCID02,FN022_03_UTCID02_OwnerCannotWithdrawPlatformReverification,FN-022-03,UTCID02,FN022_03_UTCID02_OwnerCannotWithdrawPlatformReverification,retained
+FN-022-03,UTCID03,FN022_03_UTCID03_DeletesUnsubmittedEvidenceAfterSavingMetadata,FN-022-03,UTCID03,FN022_03_UTCID03_DeletesUnsubmittedEvidenceAfterSavingMetadata,retained
+FN-022-03,UTCID04,FN022_03_UTCID04_ReviewedEvidenceCannotBeRemoved,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID05,FN022_03_UTCID05_MovesOwnedChangeRequest,FN-022-03,UTCID04,FN022_03_UTCID04_MovesOwnedChangeRequest,renumbered after per-FN cap
+FN-022-03,UTCID06,FN022_03_UTCID06_OwnerCannotWithdrawPlatformReverification,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID07,FN022_03_UTCID07_ReplacesEditableProposalAndAdvancesVersion,FN-022-03,UTCID05,FN022_03_UTCID05_ReplacesEditableProposalAndAdvancesVersion,renumbered after per-FN cap
+FN-022-03,UTCID08,FN022_03_UTCID08_StaleProposalCannotOverwrite,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID09,FN022_03_UTCID09_AddsEvidenceAndAdvancesCaseVersion,FN-022-03,UTCID06,FN022_03_UTCID06_AddsEvidenceAndAdvancesCaseVersion,renumbered after per-FN cap
+FN-022-03,UTCID10,FN022_03_UTCID10_StaleUploadRemovesUncommittedBinary,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID11,FN022_03_UTCID11_DuplicateTypeInSameRoundIsRejected,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID12,FN022_03_UTCID12_OwnerDownloadsScopedEvidence,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID13,FN022_03_UTCID13_AnotherCompanyCaseIsHidden,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID14,FN022_03_UTCID14_ReturnsAuthorizedCaseWithCurrentValues,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID15,FN022_03_UTCID15_ReturnsOnlyActiveBusinessTypes,,,,removed: at most 6 cases per FN
+FN-022-03,UTCID16,FN022_03_UTCID16_ListsOwnCasesNewestFirst,,,,removed: at most 6 cases per FN
+FN-022-04,UTCID01,FN022_04_UTCID01_ReturnsReverificationAndRestartsDeadline,FN-022-04,UTCID01,FN022_04_UTCID01_ReturnsReverificationAndRestartsDeadline,retained
+FN-022-04,UTCID02,FN022_04_UTCID02_NonAdminCannotReturnDossier,FN-022-04,UTCID02,FN022_04_UTCID02_NonAdminCannotReturnDossier,retained
+FN-022-04,UTCID03,FN022_04_UTCID03_ApprovalAppliesVerifiedChangeAndAuditsIt,FN-022-04,UTCID03,FN022_04_UTCID03_ApprovalAppliesVerifiedChangeAndAuditsIt,retained
+FN-022-04,UTCID04,FN022_04_UTCID04_StartsReviewWithoutApplyingProposal,,,,removed: at most 6 cases per FN
+FN-022-04,UTCID05,FN022_04_UTCID05_RejectionKeepsOriginalIdentity,,,,removed: at most 6 cases per FN
+FN-022-04,UTCID06,FN022_04_UTCID06_WithdrawalRestoresCaseOwnedSuspension,,,,removed: at most 6 cases per FN
+FN-022-04,UTCID07,FN022_04_UTCID07_StaleReviewCannotApplyChange,,,,removed: at most 6 cases per FN
+FN-022-04,UTCID08,FN022_04_UTCID08_CountsReviewAndOverdueQueues,FN-022-04,UTCID04,FN022_04_UTCID04_CountsReviewAndOverdueQueues,renumbered after per-FN cap
+FN-022-04,UTCID09,FN022_04_UTCID09_ReturnsAuthorizedCaseWithCurrentValues,FN-022-04,UTCID05,FN022_04_UTCID05_ReturnsAuthorizedCaseWithCurrentValues,renumbered after per-FN cap
+FN-022-04,UTCID10,FN022_04_UTCID10_PrioritizesOldestSubmittedCasesBeforeDrafts,FN-022-04,UTCID06,FN022_04_UTCID06_PrioritizesOldestSubmittedCasesBeforeDrafts,renumbered after per-FN cap
+FN-022-04,UTCID11,FN022_04_UTCID11_NonAdminCannotReadVerificationQueue,,,,removed: at most 6 cases per FN
+FN-023-01,UTCID01,FN023_01_UTCID01_CreatesCanonicalIndustry,FN-023-01,UTCID01,FN023_01_UTCID01_CreatesCanonicalIndustry,retained
+FN-023-01,UTCID02,FN023_01_UTCID02_CannotRenameIndustryCode,FN-023-01,UTCID02,FN023_01_UTCID02_CannotRenameIndustryCode,retained
+FN-023-01,UTCID03,FN023_01_UTCID03_RenamingIndustryAdvancesLinkedCompanyVersion,,,,removed: at most 6 cases per FN
+FN-023-01,UTCID04,FN023_01_UTCID04_RejectsDuplicateIndustryCode,,,,removed: at most 6 cases per FN
+FN-023-01,UTCID05,FN023_01_UTCID05_ReturnsIndustryDto,FN-023-01,UTCID03,FN023_01_UTCID03_ReturnsIndustryDto,renumbered after per-FN cap
+FN-023-01,UTCID06,FN023_01_UTCID06_NonAdminCannotReadCatalogRecord,,,,removed: at most 6 cases per FN
+FN-023-01,UTCID07,FN023_01_UTCID07_FiltersAndMapsCatalogPage,FN-023-01,UTCID04,FN023_01_UTCID04_FiltersAndMapsCatalogPage,renumbered after per-FN cap
+FN-023-01,UTCID08,FN023_01_UTCID08_InvalidPageIsRejectedBeforeRead,FN-023-01,UTCID05,FN023_01_UTCID05_InvalidPageIsRejectedBeforeRead,renumbered after per-FN cap
+FN-023-01,UTCID09,FN023_01_UTCID09_ReturnsActiveIndustriesForApplicant,FN-023-01,UTCID06,FN023_01_UTCID06_ReturnsActiveIndustriesForApplicant,renumbered after per-FN cap
+FN-023-02,UTCID01,FN023_02_UTCID01_DeletesUnusedIndustry,FN-023-02,UTCID01,FN023_02_UTCID01_DeletesUnusedIndustry,retained
+FN-023-02,UTCID02,FN023_02_UTCID02_UsedIndustryCannotBeDeleted,FN-023-02,UTCID02,FN023_02_UTCID02_UsedIndustryCannotBeDeleted,retained
+FN-024-01,UTCID01,FN024_01_UTCID01_ReturnsOnlyActiveAssociationTypesRequiredFirst,FN-024-01,UTCID01,FN024_01_UTCID01_ReturnsOnlyActiveAssociationTypesRequiredFirst,retained
+FN-024-01,UTCID02,FN024_01_UTCID02_CreatesTypeWithServerGeneratedCode,FN-024-01,UTCID02,FN024_01_UTCID02_CreatesTypeWithServerGeneratedCode,retained
+FN-024-01,UTCID03,FN024_01_UTCID03_RequiredTypeCannotBeDeactivated,FN-024-01,UTCID03,FN024_01_UTCID03_RequiredTypeCannotBeDeactivated,retained
+FN-024-01,UTCID04,FN024_01_UTCID04_RejectsStaleCatalogVersion,FN-024-01,UTCID04,FN024_01_UTCID04_RejectsStaleCatalogVersion,retained
+FN-024-01,UTCID05,FN024_01_UTCID05_FiltersTypesByAudience,FN-024-01,UTCID05,FN024_01_UTCID05_FiltersTypesByAudience,retained
+FN-024-01,UTCID06,FN024_01_UTCID06_UnknownAudienceIsRejected,FN-024-01,UTCID06,FN024_01_UTCID06_UnknownAudienceIsRejected,retained
+FN-024-02,UTCID01,FN024_02_UTCID01_DeletesUnusedOptionalType,FN-024-02,UTCID01,FN024_02_UTCID01_DeletesUnusedOptionalType,retained
+FN-024-02,UTCID02,FN024_02_UTCID02_RequiredTypeIsProtected,FN-024-02,UTCID02,FN024_02_UTCID02_RequiredTypeIsProtected,retained
+FN-024-02,UTCID03,FN024_02_UTCID03_UsedTypeCannotBeDeleted,FN-024-02,UTCID03,FN024_02_UTCID03_UsedTypeCannotBeDeleted,retained
+FN-025-01,UTCID01,FN025_01_UTCID01_CreatesDraftFromApprovedBusinessIdentity,FN-025-01,UTCID01,FN025_01_UTCID01_CreatesDraftFromApprovedBusinessIdentity,retained
+FN-025-01,UTCID02,FN025_01_UTCID02_DuplicateOpenApplicationIsRejected,FN-025-01,UTCID02,FN025_01_UTCID02_DuplicateOpenApplicationIsRejected,retained
+FN-025-01,UTCID03,FN025_01_UTCID03_InactiveAssociationCannotReceiveNewApplication,,,,removed: at most 6 cases per FN
+FN-025-01,UTCID04,FN025_01_UTCID04_SubmitsOwnedDraftWithApprovedDossier,FN-025-01,UTCID03,FN025_01_UTCID03_SubmitsOwnedDraftWithApprovedDossier,renumbered after per-FN cap
+FN-025-01,UTCID05,FN025_01_UTCID05_OtherOwnerCannotSubmit,,,,removed: at most 6 cases per FN
+FN-025-01,UTCID06,FN025_01_UTCID06_StaleDraftCannotBeSubmitted,,,,removed: at most 6 cases per FN
+FN-025-01,UTCID07,FN025_01_UTCID07_ExistingMembershipTakesPrecedenceOverOpenDraft,FN-025-01,UTCID04,FN025_01_UTCID04_ExistingMembershipTakesPrecedenceOverOpenDraft,renumbered after per-FN cap
+FN-025-01,UTCID08,FN025_01_UTCID08_OwnerReadsApplicationAndApprovedEvidence,FN-025-01,UTCID05,FN025_01_UTCID05_OwnerReadsApplicationAndApprovedEvidence,renumbered after per-FN cap
+FN-025-01,UTCID09,FN025_01_UTCID09_OtherOwnerCannotReadApplication,,,,removed: at most 6 cases per FN
+FN-025-01,UTCID10,FN025_01_UTCID10_ReturnsOwnedApplicationPage,FN-025-01,UTCID06,FN025_01_UTCID06_ReturnsOwnedApplicationPage,renumbered after per-FN cap
+FN-025-02,UTCID01,FN025_02_UTCID01_ApprovalReservesMembershipWithoutGrantingPaidAccess,FN-025-02,UTCID01,FN025_02_UTCID01_ApprovalReservesMembershipWithoutGrantingPaidAccess,retained
+FN-025-02,UTCID02,FN025_02_UTCID02_ReservedSlotsCountTowardApprovalLimit,FN-025-02,UTCID02,FN025_02_UTCID02_ReservedSlotsCountTowardApprovalLimit,retained
+FN-025-02,UTCID03,FN025_02_UTCID03_DraftCannotBeApproved,FN-025-02,UTCID03,FN025_02_UTCID03_DraftCannotBeApproved,retained
+FN-025-02,UTCID04,FN025_02_UTCID04_RejoinReusesCancelledMembershipIdentity,,,,removed: at most 6 cases per FN
+FN-025-02,UTCID05,FN025_02_UTCID05_RejectionStoresReasonAndOwnerNotice,FN-025-02,UTCID04,FN025_02_UTCID04_RejectionStoresReasonAndOwnerNotice,renumbered after per-FN cap
+FN-025-02,UTCID06,FN025_02_UTCID06_MissingReasonCannotRejectApplication,,,,removed: at most 6 cases per FN
+FN-025-02,UTCID07,FN025_02_UTCID07_AssociationCannotSeeDossierBeforeSubmission,FN-025-02,UTCID05,FN025_02_UTCID05_AssociationCannotSeeDossierBeforeSubmission,renumbered after per-FN cap
+FN-025-02,UTCID08,FN025_02_UTCID08_ReturnsNamedAssociationReviewPage,FN-025-02,UTCID06,FN025_02_UTCID06_ReturnsNamedAssociationReviewPage,renumbered after per-FN cap
+FN-026-01,UTCID01,FN026_01_UTCID01_CancelsPendingInvitationUnderScopedLock,FN-026-01,UTCID01,FN026_01_UTCID01_CancelsPendingInvitationUnderScopedLock,retained
+FN-026-01,UTCID02,FN026_01_UTCID02_OtherAssociationCannotCancel,FN-026-01,UTCID02,FN026_01_UTCID02_OtherAssociationCannotCancel,retained
+FN-026-01,UTCID03,FN026_01_UTCID03_CreatesAndDeliversOneDurableInvitationAcrossReplay,FN-026-01,UTCID03,FN026_01_UTCID03_CreatesAndDeliversOneDurableInvitationAcrossReplay,retained
+FN-026-01,UTCID04,FN026_01_UTCID04_DeliveryFailureLeavesDiscoverableInvitation,,,,removed: at most 6 cases per FN
+FN-026-01,UTCID05,FN026_01_UTCID05_CompanyWithoutLiveOwnerCannotBeInvited,,,,removed: at most 6 cases per FN
+FN-026-01,UTCID06,FN026_01_UTCID06_DispatchesThroughTransportPort,FN-026-01,UTCID04,FN026_01_UTCID04_DispatchesThroughTransportPort,renumbered after per-FN cap
+FN-026-01,UTCID07,FN026_01_UTCID07_ReturnsScopedInvitationWithCompanyName,FN-026-01,UTCID05,FN026_01_UTCID05_ReturnsScopedInvitationWithCompanyName,renumbered after per-FN cap
+FN-026-01,UTCID08,FN026_01_UTCID08_SearchesOwnedCompaniesAndMasksPartialEmail,,,,removed: at most 6 cases per FN
+FN-026-01,UTCID09,FN026_01_UTCID09_ShortSearchDoesNotEnumerateDirectory,FN-026-01,UTCID06,FN026_01_UTCID06_ShortSearchDoesNotEnumerateDirectory,renumbered after per-FN cap
+FN-026-02,UTCID01,FN026_02_UTCID01_AcceptsAndSubmitsApprovedDossierAtomically,FN-026-02,UTCID01,FN026_02_UTCID01_AcceptsAndSubmitsApprovedDossierAtomically,retained
+FN-026-02,UTCID02,FN026_02_UTCID02_ExpiredInvitationIsPersistedBeforeRejection,FN-026-02,UTCID02,FN026_02_UTCID02_ExpiredInvitationIsPersistedBeforeRejection,retained
+FN-026-02,UTCID03,FN026_02_UTCID03_AnotherOwnerCannotAccept,FN-026-02,UTCID03,FN026_02_UTCID03_AnotherOwnerCannotAccept,retained
+FN-026-02,UTCID04,FN026_02_UTCID04_RecordsOwnerDeclineWithoutApplication,FN-026-02,UTCID04,FN026_02_UTCID04_RecordsOwnerDeclineWithoutApplication,retained
+FN-026-02,UTCID05,FN026_02_UTCID05_AcceptedInvitationCannotBeDeclined,FN-026-02,UTCID05,FN026_02_UTCID05_AcceptedInvitationCannotBeDeclined,retained
+FN-026-02,UTCID06,FN026_02_UTCID06_ReturnsScopedInvitationWithCompanyName,FN-026-02,UTCID06,FN026_02_UTCID06_ReturnsScopedInvitationWithCompanyName,retained
+FN-027-01,UTCID01,FN027_01_UTCID01_CreatesCatalogAndImmutableOffer,FN-027-01,UTCID01,FN027_01_UTCID01_CreatesCatalogAndImmutableOffer,retained
+FN-027-01,UTCID02,FN027_01_UTCID02_ChangingPricePreservesPurchasedVersion,,,,removed: at most 6 cases per FN
+FN-027-01,UTCID03,FN027_01_UTCID03_BillingCycleCannotChangeForExistingPackage,FN-027-01,UTCID02,FN027_01_UTCID02_BillingCycleCannotChangeForExistingPackage,renumbered after per-FN cap
+FN-027-01,UTCID04,FN027_01_UTCID04_QuestionsCannotExceedPurchasedSaasCeiling,FN-027-01,UTCID03,FN027_01_UTCID03_QuestionsCannotExceedPurchasedSaasCeiling,renumbered after per-FN cap
+FN-027-01,UTCID05,FN027_01_UTCID05_UnavailableSaasQuotaPreventsAiPackageSale,,,,removed: at most 6 cases per FN
+FN-027-01,UTCID06,FN027_01_UTCID06_ReturnsPaidOptionsForVerifiedBusiness,FN-027-01,UTCID04,FN027_01_UTCID04_ReturnsPaidOptionsForVerifiedBusiness,renumbered after per-FN cap
+FN-027-01,UTCID07,FN027_01_UTCID07_UnavailableAssociationCannotOfferMembership,,,,removed: at most 6 cases per FN
+FN-027-01,UTCID08,FN027_01_UTCID08_HydratesAllowancesFromImmutableOffer,FN-027-01,UTCID05,FN027_01_UTCID05_HydratesAllowancesFromImmutableOffer,renumbered after per-FN cap
+FN-027-01,UTCID09,FN027_01_UTCID09_ReturnsTenantPackagePageWithPurchasedAllowances,FN-027-01,UTCID06,FN027_01_UTCID06_ReturnsTenantPackagePageWithPurchasedAllowances,renumbered after per-FN cap
+FN-027-02,UTCID01,FN027_02_UTCID01_DeactivatesCatalogWithoutChangingOffer,FN-027-02,UTCID01,FN027_02_UTCID01_DeactivatesCatalogWithoutChangingOffer,retained
+FN-027-02,UTCID02,FN027_02_UTCID02_OtherAssociationCannotDeactivatePackage,FN-027-02,UTCID02,FN027_02_UTCID02_OtherAssociationCannotDeactivatePackage,retained
+FN-028-01,UTCID01,FN028_01_UTCID01_AppliesPrepaidTermAndPreservesOriginalPaidDates,FN-028-01,UTCID01,FN028_01_UTCID01_AppliesPrepaidTermAndPreservesOriginalPaidDates,retained
+FN-028-01,UTCID02,FN028_01_UTCID02_ConsentIsRequiredBeforeLosingRemainingPeriod,FN-028-01,UTCID02,FN028_01_UTCID02_ConsentIsRequiredBeforeLosingRemainingPeriod,retained
+FN-028-01,UTCID03,FN028_01_UTCID03_CreatesChangePurchaseWithoutActivatingBeforePayment,FN-028-01,UTCID03,FN028_01_UTCID03_CreatesChangePurchaseWithoutActivatingBeforePayment,retained
+FN-028-01,UTCID04,FN028_01_UTCID04_RemainingTimeLossRequiresExplicitConsent,FN-028-01,UTCID04,FN028_01_UTCID04_RemainingTimeLossRequiresExplicitConsent,retained
+FN-028-01,UTCID05,FN028_01_UTCID05_CreatesImmutablePurchaseAndInvoiceOnlyOnce,FN-028-01,UTCID05,FN028_01_UTCID05_CreatesImmutablePurchaseAndInvoiceOnlyOnce,retained
+FN-028-01,UTCID06,FN028_01_UTCID06_SecondPendingPurchaseIsRejected,,,,removed: at most 6 cases per FN
+FN-028-01,UTCID07,FN028_01_UTCID07_BillingFailureLeavesRetryablePurchase,,,,removed: at most 6 cases per FN
+FN-028-01,UTCID08,FN028_01_UTCID08_RenewalUsesLatestOfferWithoutChangingCurrentInvoice,FN-028-01,UTCID06,FN028_01_UTCID06_RenewalUsesLatestOfferWithoutChangingCurrentInvoice,renumbered after per-FN cap
+FN-028-01,UTCID09,FN028_01_UTCID09_StaleRenewalPreviewCannotBuy,,,,removed: at most 6 cases per FN
+FN-028-02,UTCID01,FN028_02_UTCID01_VerifiedBillingPaymentActivatesPendingPurchase,FN-028-02,UTCID01,FN028_02_UTCID01_VerifiedBillingPaymentActivatesPendingPurchase,retained
+FN-028-02,UTCID02,FN028_02_UTCID02_OtherCompanyCannotReconcilePayment,FN-028-02,UTCID02,FN028_02_UTCID02_OtherCompanyCannotReconcilePayment,retained
+FN-028-02,UTCID03,FN028_02_UTCID03_ReturnsPurchasedSnapshotAndPeriod,FN-028-02,UTCID03,FN028_02_UTCID03_ReturnsPurchasedSnapshotAndPeriod,retained
+FN-028-02,UTCID04,FN028_02_UTCID04_ComparesPurchasedAndLatestOfferWithoutWriting,FN-028-02,UTCID04,FN028_02_UTCID04_ComparesPurchasedAndLatestOfferWithoutWriting,retained
+FN-028-03,UTCID01,FN028_03_UTCID01_VoidsUnpaidPurchaseAfterBillingConfirms,FN-028-03,UTCID01,FN028_03_UTCID01_VoidsUnpaidPurchaseAfterBillingConfirms,retained
+FN-028-03,UTCID02,FN028_03_UTCID02_CollectedPaymentCannotBeCancelledLocally,FN-028-03,UTCID02,FN028_03_UTCID02_CollectedPaymentCannotBeCancelledLocally,retained
+FN-028-03,UTCID03,FN028_03_UTCID03_VoidsUnpaidPurchaseAfterBillingConfirms,FN-028-03,UTCID03,FN028_03_UTCID03_VoidsUnpaidPurchaseAfterBillingConfirms,retained
+FN-028-03,UTCID04,FN028_03_UTCID04_CollectedPaymentCannotBeCancelledLocally,FN-028-03,UTCID04,FN028_03_UTCID04_CollectedPaymentCannotBeCancelledLocally,retained
+FN-028-03,UTCID05,FN028_03_UTCID05_ExpiresOverdueUnpaidPurchaseIdempotently,FN-028-03,UTCID05,FN028_03_UTCID05_ExpiresOverdueUnpaidPurchaseIdempotently,retained
+FN-028-03,UTCID06,FN028_03_UTCID06_CollectedInvoiceIsLeftForPaymentReconciliation,,,,removed: at most 6 cases per FN
+FN-028-03,UTCID07,FN028_03_UTCID07_ProvisionsRetainedIntentFromSavedPrice,FN-028-03,UTCID06,FN028_03_UTCID06_ProvisionsRetainedIntentFromSavedPrice,renumbered after per-FN cap
+FN-028-03,UTCID08,FN028_03_UTCID08_MismatchedInvoiceDoesNotAttachToPurchase,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID01,FN028_04_UTCID01_LaterCompensationBelongsToOriginalConsumptionMonth,FN-028-04,UTCID01,FN028_04_UTCID01_LaterCompensationBelongsToOriginalConsumptionMonth,retained
+FN-028-04,UTCID02,FN028_04_UTCID02_ConsumesPurchasedAllowanceExactlyOnce,FN-028-04,UTCID02,FN028_04_UTCID02_ConsumesPurchasedAllowanceExactlyOnce,retained
+FN-028-04,UTCID03,FN028_04_UTCID03_OverLimitDecisionDoesNotChargeUsage,FN-028-04,UTCID03,FN028_04_UTCID03_OverLimitDecisionDoesNotChargeUsage,retained
+FN-028-04,UTCID04,FN028_04_UTCID04_WrongSourceServiceCannotConsumeBenefit,FN-028-04,UTCID04,FN028_04_UTCID04_WrongSourceServiceCannotConsumeBenefit,retained
+FN-028-04,UTCID05,FN028_04_UTCID05_SameIdempotencyKeyCannotChangeRequestedQuantity,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID06,FN028_04_UTCID06_AiAllowanceIsCappedByPurchasedPlatformCeiling,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID07,FN028_04_UTCID07_ActiveMembershipWithoutPaidTermCannotConsume,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID08,FN028_04_UTCID08_ImportsExistingResourceOnlyOnce,FN-028-04,UTCID05,FN028_04_UTCID05_ImportsExistingResourceOnlyOnce,renumbered after per-FN cap
+FN-028-04,UTCID09,FN028_04_UTCID09_ClosedResourceCannotBeResurrectedByStaleSnapshot,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID10,FN028_04_UTCID10_ReleasesConsumedQuantityOnce,FN-028-04,UTCID06,FN028_04_UTCID06_ReleasesConsumedQuantityOnce,renumbered after per-FN cap
+FN-028-04,UTCID11,FN028_04_UTCID11_PartialReleaseQuantityIsRejected,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID12,FN028_04_UTCID12_ClosingUnreconciledConcurrentResourceLeavesTombstone,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID13,FN028_04_UTCID13_ReadsAuthoritativeAssociationCeiling,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID14,FN028_04_UTCID14_ReturnsOnlyImplementedAllowanceFields,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID15,FN028_04_UTCID15_ReportsPurchasedAllowanceAndActualConsumption,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID16,FN028_04_UTCID16_ReportsPurchasedAllowanceAndActualConsumption,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID17,FN028_04_UTCID17_AnotherOwnerCannotReadUsage,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID18,FN028_04_UTCID18_CountsPendingFeeAsReservedQuota,,,,removed: at most 6 cases per FN
+FN-028-04,UTCID19,FN028_04_UTCID19_SeparatesActiveAndReservedMembersInVietnamMonth,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID01,FN028_05_UTCID01_AcknowledgesIssuedInvoiceIdempotentlyWithoutPaidAccess,FN-028-05,UTCID01,FN028_05_UTCID01_AcknowledgesIssuedInvoiceIdempotentlyWithoutPaidAccess,retained
+FN-028-05,UTCID02,FN028_05_UTCID02_DifferentPersistedTimestampIsRejected,FN-028-05,UTCID02,FN028_05_UTCID02_DifferentPersistedTimestampIsRejected,retained
+FN-028-05,UTCID03,FN028_05_UTCID03_ActivatesPaidMembershipOnceAcrossSameAndNewDeliveryIds,FN-028-05,UTCID03,FN028_05_UTCID03_ActivatesPaidMembershipOnceAcrossSameAndNewDeliveryIds,retained
+FN-028-05,UTCID04,FN028_05_UTCID04_EventCannotOverrideCurrentBillingEvidence,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID05,FN028_05_UTCID05_ReusedEventIdCannotChangeMaterialFacts,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID06,FN028_05_UTCID06_MalformedPayloadIsNotRetainedInInbox,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID07,FN028_05_UTCID07_StaleRetrySlotCannotBeClaimed,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID08,FN028_05_UTCID08_AppliesCurrentPaidInvoiceThroughReconciliation,FN-028-05,UTCID04,FN028_05_UTCID04_AppliesCurrentPaidInvoiceThroughReconciliation,renumbered after per-FN cap
+FN-028-05,UTCID09,FN028_05_UTCID09_ExpiresMembershipAtPaidPeriodEnd,FN-028-05,UTCID05,FN028_05_UTCID05_ExpiresMembershipAtPaidPeriodEnd,renumbered after per-FN cap
+FN-028-05,UTCID10,FN028_05_UTCID10_UnpaidRenewalRetainsReservedSlotWithoutActiveAccess,FN-028-05,UTCID06,FN028_05_UTCID06_UnpaidRenewalRetainsReservedSlotWithoutActiveAccess,renumbered after per-FN cap
+FN-028-05,UTCID11,FN028_05_UTCID11_SwitchesToPrepaidTermAtItsScheduledStart,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID12,FN028_05_UTCID12_ReturnsMaintenanceCandidates,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID13,FN028_05_UTCID13_ReturnsMaintenanceCandidates,,,,removed: at most 6 cases per FN
+FN-028-05,UTCID14,FN028_05_UTCID14_ReturnsMaintenanceCandidates,,,,removed: at most 6 cases per FN
+FN-029-01,UTCID01,FN029_01_UTCID01_PercentageDiscountRespectsMonetaryCap,FN-029-01,UTCID01,FN029_01_UTCID01_PercentageDiscountRespectsMonetaryCap,retained
+FN-029-01,UTCID02,FN029_01_UTCID02_EndBoundaryIsExclusive,FN-029-01,UTCID02,FN029_01_UTCID02_EndBoundaryIsExclusive,retained
+FN-029-01,UTCID03,FN029_01_UTCID03_CreatesPromotionWithValidatedTerms,FN-029-01,UTCID03,FN029_01_UTCID03_CreatesPromotionWithValidatedTerms,retained
+FN-029-01,UTCID04,FN029_01_UTCID04_RunningPromotionTermsCannotBeRepriced,FN-029-01,UTCID04,FN029_01_UTCID04_RunningPromotionTermsCannotBeRepriced,retained
+FN-029-01,UTCID05,FN029_01_UTCID05_OverlappingPromotionIsRejected,FN-029-01,UTCID05,FN029_01_UTCID05_OverlappingPromotionIsRejected,retained
+FN-029-01,UTCID06,FN029_01_UTCID06_DiscountCannotDropPaymentBelowMinimum,,,,removed: at most 6 cases per FN
+FN-029-01,UTCID07,FN029_01_UTCID07_ReturnsTenantPromotionsWithCurrentState,FN-029-01,UTCID06,FN029_01_UTCID06_ReturnsTenantPromotionsWithCurrentState,renumbered after per-FN cap
+FN-029-02,UTCID01,FN029_02_UTCID01_DeletesUnusedScheduledPromotion,FN-029-02,UTCID01,FN029_02_UTCID01_DeletesUnusedScheduledPromotion,retained
+FN-029-02,UTCID02,FN029_02_UTCID02_RunningPromotionCannotBeDeleted,FN-029-02,UTCID02,FN029_02_UTCID02_RunningPromotionCannotBeDeleted,retained
+FN-029-02,UTCID03,FN029_02_UTCID03_EndsRunningPromotionImmediately,FN-029-02,UTCID03,FN029_02_UTCID03_EndsRunningPromotionImmediately,retained
+FN-029-02,UTCID04,FN029_02_UTCID04_ScheduledPromotionCannotBeEndedAsRunning,FN-029-02,UTCID04,FN029_02_UTCID04_ScheduledPromotionCannotBeEndedAsRunning,retained
+FN-030-01,UTCID01,FN030_01_UTCID01_ReturnsMemberCompanyAndApprovedRegistration,FN-030-01,UTCID01,FN030_01_UTCID01_ReturnsMemberCompanyAndApprovedRegistration,retained
+FN-030-01,UTCID02,FN030_01_UTCID02_MembershipFromAnotherAssociationIsHidden,FN-030-01,UTCID02,FN030_01_UTCID02_MembershipFromAnotherAssociationIsHidden,retained
+FN-030-01,UTCID03,FN030_01_UTCID03_UsesPurchasedVersionNameAndPaidPeriod,FN-030-01,UTCID03,FN030_01_UTCID03_UsesPurchasedVersionNameAndPaidPeriod,retained
+FN-030-01,UTCID04,FN030_01_UTCID04_ReadsApprovedDocumentInMembersDossier,FN-030-01,UTCID04,FN030_01_UTCID04_ReadsApprovedDocumentInMembersDossier,retained
+FN-030-01,UTCID05,FN030_01_UTCID05_UnrelatedDocumentCannotBeRead,,,,removed: at most 6 cases per FN
+FN-030-01,UTCID06,FN030_01_UTCID06_ReturnsChronologicalRelationshipHistory,FN-030-01,UTCID05,FN030_01_UTCID05_ReturnsChronologicalRelationshipHistory,renumbered after per-FN cap
+FN-030-01,UTCID07,FN030_01_UTCID07_ReturnsNamedMembershipAndCurrentPaidPeriod,FN-030-01,UTCID06,FN030_01_UTCID06_ReturnsNamedMembershipAndCurrentPaidPeriod,renumbered after per-FN cap
+FN-030-01,UTCID08,FN030_01_UTCID08_AnotherTenantRelationshipIsHidden,,,,removed: at most 6 cases per FN
+FN-030-01,UTCID09,FN030_01_UTCID09_ReturnsAuthorizedMembershipPage,,,,removed: at most 6 cases per FN
+FN-030-02,UTCID01,FN030_02_UTCID01_InactiveTenantBlocksMutation,FN-030-02,UTCID01,FN030_02_UTCID01_InactiveTenantBlocksMutation,retained
+FN-030-02,UTCID02,FN030_02_UTCID02_ReadPassesThrough,FN-030-02,UTCID02,FN030_02_UTCID02_ReadPassesThrough,retained
+FN-030-02,UTCID03,FN030_02_UTCID03_RestoresUnexpiredPaidMembership,FN-030-02,UTCID03,FN030_02_UTCID03_RestoresUnexpiredPaidMembership,retained
+FN-030-02,UTCID04,FN030_02_UTCID04_ExpiredRestoreDoesNotGrantUnpaidAccess,FN-030-02,UTCID04,FN030_02_UTCID04_ExpiredRestoreDoesNotGrantUnpaidAccess,retained
+FN-030-02,UTCID05,FN030_02_UTCID05_CollectedDeferredPaymentActivatesOnRestore,,,,removed: at most 6 cases per FN
+FN-030-02,UTCID06,FN030_02_UTCID06_QuotaMustBeAvailableBeforeRestoringActiveAccess,FN-030-02,UTCID05,FN030_02_UTCID05_QuotaMustBeAvailableBeforeRestoringActiveAccess,renumbered after per-FN cap
+FN-030-02,UTCID07,FN030_02_UTCID07_StaleRestoreCannotApply,,,,removed: at most 6 cases per FN
+FN-030-02,UTCID08,FN030_02_UTCID08_SuspendsMemberWithVersionedAuditAndNotice,FN-030-02,UTCID06,FN030_02_UTCID06_SuspendsMemberWithVersionedAuditAndNotice,renumbered after per-FN cap
+FN-030-02,UTCID09,FN030_02_UTCID09_TerminatesExistingRelationship,,,,removed: at most 6 cases per FN
+FN-030-02,UTCID10,FN030_02_UTCID10_CannotSuspendWhilePaymentIsPending,,,,removed: at most 6 cases per FN
+FN-030-02,UTCID11,FN030_02_UTCID11_StaleVersionCannotChangeMembership,,,,removed: at most 6 cases per FN
+FN-030-03,UTCID01,FN030_03_UTCID01_OwnerLeavesWithoutChangingHistoricalPaidPeriod,FN-030-03,UTCID01,FN030_03_UTCID01_OwnerLeavesWithoutChangingHistoricalPaidPeriod,retained
+FN-030-03,UTCID02,FN030_03_UTCID02_OpenPaymentMustBeCancelledExplicitly,FN-030-03,UTCID02,FN030_03_UTCID02_OpenPaymentMustBeCancelledExplicitly,retained
+FN-030-03,UTCID03,FN030_03_UTCID03_ExplicitConsentCancelsPurchaseBeforeLeaving,FN-030-03,UTCID03,FN030_03_UTCID03_ExplicitConsentCancelsPurchaseBeforeLeaving,retained
+FN-030-03,UTCID04,FN030_03_UTCID04_ReturnsNamedMembershipAndCurrentPaidPeriod,FN-030-03,UTCID04,FN030_03_UTCID04_ReturnsNamedMembershipAndCurrentPaidPeriod,retained
+FN-030-03,UTCID05,FN030_03_UTCID05_ReturnsAuthorizedMembershipPage,FN-030-03,UTCID05,FN030_03_UTCID05_ReturnsAuthorizedMembershipPage,retained
+FN-030-03,UTCID06,FN030_03_UTCID06_ReturnsChronologicalRelationshipHistory,FN-030-03,UTCID06,FN030_03_UTCID06_ReturnsChronologicalRelationshipHistory,retained
+FN-030-04,UTCID01,FN030_04_UTCID01_StoresCanonicalDescendingThresholds,FN-030-04,UTCID01,FN030_04_UTCID01_StoresCanonicalDescendingThresholds,retained
+FN-030-04,UTCID02,FN030_04_UTCID02_RejectsDayBeyondSixty,FN-030-04,UTCID02,FN030_04_UTCID02_RejectsDayBeyondSixty,retained
+FN-030-04,UTCID03,FN030_04_UTCID03_StalePolicyCannotOverwriteThresholds,FN-030-04,UTCID03,FN030_04_UTCID03_StalePolicyCannotOverwriteThresholds,retained
+FN-030-04,UTCID04,FN030_04_UTCID04_OtherTenantAdministratorCannotSave,FN-030-04,UTCID04,FN030_04_UTCID04_OtherTenantAdministratorCannotSave,retained
+FN-030-04,UTCID05,FN030_04_UTCID05_ReturnsDefaultsWithoutCreatingPolicy,FN-030-04,UTCID05,FN030_04_UTCID05_ReturnsDefaultsWithoutCreatingPolicy,retained
+FN-030-05,UTCID01,FN030_05_UTCID01_DispatchesThroughTransportPort,FN-030-05,UTCID01,FN030_05_UTCID01_DispatchesThroughTransportPort,retained
+FN-030-05,UTCID02,FN030_05_UTCID02_QueuesDueReminderOnceAcrossRepeatedScans,FN-030-05,UTCID02,FN030_05_UTCID02_QueuesDueReminderOnceAcrossRepeatedScans,retained
+FN-030-05,UTCID03,FN030_05_UTCID03_QueuesDueReminderOnceAcrossRepeatedScans,FN-030-05,UTCID03,FN030_05_UTCID03_QueuesDueReminderOnceAcrossRepeatedScans,retained
+FN-030-06,UTCID01,FN030_06_UTCID01_CombinesScopedCompanyAndOwnerNames,FN-030-06,UTCID01,FN030_06_UTCID01_CombinesScopedCompanyAndOwnerNames,retained
+FN-030-06,UTCID02,FN030_06_UTCID02_EmptyDirectoryRequestIsRejected,FN-030-06,UTCID02,FN030_06_UTCID02_EmptyDirectoryRequestIsRejected,retained
+FN-030-06,UTCID03,FN030_06_UTCID03_ReturnsTenantScopedEligibleMemberships,FN-030-06,UTCID03,FN030_06_UTCID03_ReturnsTenantScopedEligibleMemberships,retained
+FN-030-06,UTCID04,FN030_06_UTCID04_TooManyEligibleMembersFailClosed,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID05,FN030_06_UTCID05_ReturnsActiveMembershipContext,FN-030-06,UTCID04,FN030_06_UTCID04_ReturnsActiveMembershipContext,renumbered after per-FN cap
+FN-030-06,UTCID06,FN030_06_UTCID06_InactiveMembershipRetainsHistoricalIdentity,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID07,FN030_06_UTCID07_ResolvesOwnersOfActiveMembers,FN-030-06,UTCID05,FN030_06_UTCID05_ResolvesOwnersOfActiveMembers,renumbered after per-FN cap
+FN-030-06,UTCID08,FN030_06_UTCID08_ValidatesCompanyOnlyInItsAssociation,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID09,FN030_06_UTCID09_UnknownTargetTypeIsRejected,FN-030-06,UTCID06,FN030_06_UTCID06_UnknownTargetTypeIsRejected,renumbered after per-FN cap
+FN-030-06,UTCID10,FN030_06_UTCID10_ReturnsPaidAssessmentMemberships,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID11,FN030_06_UTCID11_UsesPaidTermHistoryForAvailability,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID12,FN030_06_UTCID12_MapsMembershipAuditToStableEvidence,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID13,FN030_06_UTCID13_UnsupportedEvidenceChannelIsRejected,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID14,FN030_06_UTCID14_ReportsCurrentVietnamDayAndPackageDimensions,,,,removed: at most 6 cases per FN
+FN-030-06,UTCID15,FN030_06_UTCID15_UtcMidnightIsNotVietnamDayBoundary,,,,removed: at most 6 cases per FN
+FN-031-01,UTCID01,FN031_01_UTCID01_RetainsExactFileAndActivatesIndexedVersion,FN-031-01,UTCID01,FN031_01_UTCID01_RetainsExactFileAndActivatesIndexedVersion,retained
+FN-031-01,UTCID02,FN031_01_UTCID02_ActualStreamMustMatchDeclaredLength,FN-031-01,UTCID02,FN031_01_UTCID02_ActualStreamMustMatchDeclaredLength,retained
+FN-031-01,UTCID03,FN031_01_UTCID03_TenantDocumentLimitPreventsAiUpload,FN-031-01,UTCID03,FN031_01_UTCID03_TenantDocumentLimitPreventsAiUpload,retained
+FN-031-01,UTCID04,FN031_01_UTCID04_AiFailureMarksRetainedFileAsFailed,FN-031-01,UTCID04,FN031_01_UTCID04_AiFailureMarksRetainedFileAsFailed,retained
+FN-031-01,UTCID05,FN031_01_UTCID05_StaleReplacementCannotOverwriteOriginal,FN-031-01,UTCID05,FN031_01_UTCID05_StaleReplacementCannotOverwriteOriginal,retained
+FN-031-02,UTCID01,FN031_02_UTCID01_AllowsExactFilePlusMultipartBudget,FN-031-02,UTCID01,FN031_02_UTCID01_AllowsExactFilePlusMultipartBudget,retained
+FN-031-02,UTCID02,FN031_02_UTCID02_RejectsRequestOneByteOverBudget,FN-031-02,UTCID02,FN031_02_UTCID02_RejectsRequestOneByteOverBudget,retained
+FN-031-02,UTCID03,FN031_02_UTCID03_ReturnsTenantDocumentMetadataAndBinaryAvailability,FN-031-02,UTCID03,FN031_02_UTCID03_ReturnsTenantDocumentMetadataAndBinaryAvailability,retained
+FN-031-02,UTCID04,FN031_02_UTCID04_DownloadsExactOriginalWithSafeContentType,FN-031-02,UTCID04,FN031_02_UTCID04_DownloadsExactOriginalWithSafeContentType,retained
+FN-031-02,UTCID05,FN031_02_UTCID05_OtherTenantDocumentCannotBeDownloaded,FN-031-02,UTCID05,FN031_02_UTCID05_OtherTenantDocumentCannotBeDownloaded,retained
+FN-031-02,UTCID06,FN031_02_UTCID06_ReturnsEffectiveLimitsThroughRealQueryHandler,FN-031-02,UTCID06,FN031_02_UTCID06_ReturnsEffectiveLimitsThroughRealQueryHandler,retained
+FN-031-03,UTCID01,FN031_03_UTCID01_PurgesAiVersionsBeforeRemovingSourceRow,FN-031-03,UTCID01,FN031_03_UTCID01_PurgesAiVersionsBeforeRemovingSourceRow,retained
+FN-031-03,UTCID02,FN031_03_UTCID02_FailedPurgeRetainsInactiveRetryableDocument,FN-031-03,UTCID02,FN031_03_UTCID02_FailedPurgeRetainsInactiveRetryableDocument,retained
+FN-031-03,UTCID03,FN031_03_UTCID03_ProcessingLeasePreventsConcurrentDeletion,FN-031-03,UTCID03,FN031_03_UTCID03_ProcessingLeasePreventsConcurrentDeletion,retained
+FN-031-03,UTCID04,FN031_03_UTCID04_DeactivatesIndexedVersionAfterAiAcknowledges,FN-031-03,UTCID04,FN031_03_UTCID04_DeactivatesIndexedVersionAfterAiAcknowledges,retained
+FN-031-03,UTCID05,FN031_03_UTCID05_AiFailureRestoresLastConfirmedState,FN-031-03,UTCID05,FN031_03_UTCID05_AiFailureRestoresLastConfirmedState,retained
+FN-031-03,UTCID06,FN031_03_UTCID06_StaleDecisionDoesNotCallAi,FN-031-03,UTCID06,FN031_03_UTCID06_StaleDecisionDoesNotCallAi,retained
+FN-031-04,UTCID01,FN031_04_UTCID01_RemovesOnlyAssociationOverride,FN-031-04,UTCID01,FN031_04_UTCID01_RemovesOnlyAssociationOverride,retained
+FN-031-04,UTCID02,FN031_04_UTCID02_StaleResetCannotDeleteOverride,FN-031-04,UTCID02,FN031_04_UTCID02_StaleResetCannotDeleteOverride,retained
+FN-031-04,UTCID03,FN031_04_UTCID03_CreatesTenantOverrideWithPlatformFallbackMessage,FN-031-04,UTCID03,FN031_04_UTCID03_CreatesTenantOverrideWithPlatformFallbackMessage,retained
+FN-031-04,UTCID04,FN031_04_UTCID04_StalePolicyCannotOverwriteTenantMessages,FN-031-04,UTCID04,FN031_04_UTCID04_StalePolicyCannotOverwriteTenantMessages,retained
+FN-031-04,UTCID05,FN031_04_UTCID05_InheritsPlatformMessagesWhenNoTenantOverride,FN-031-04,UTCID05,FN031_04_UTCID05_InheritsPlatformMessagesWhenNoTenantOverride,retained
+FN-031-04,UTCID06,FN031_04_UTCID06_OwnerWithoutActiveMembershipCannotReadTenantPolicy,FN-031-04,UTCID06,FN031_04_UTCID06_OwnerWithoutActiveMembershipCannotReadTenantPolicy,retained
+FN-031-05,UTCID01,FN031_05_UTCID01_SendsAuthoritativeSnapshotAndFinishesShortPage,FN-031-05,UTCID01,FN031_05_UTCID01_SendsAuthoritativeSnapshotAndFinishesShortPage,retained
+FN-031-05,UTCID02,FN031_05_UTCID02_BoundedFullPageReturnsContinuation,FN-031-05,UTCID02,FN031_05_UTCID02_BoundedFullPageReturnsContinuation,retained
+FN-031-05,UTCID03,FN031_05_UTCID03_ProjectionFailurePropagatesWithoutSourceWrite,FN-031-05,UTCID03,FN031_05_UTCID03_ProjectionFailurePropagatesWithoutSourceWrite,retained
+FN-031-05,UTCID04,FN031_05_UTCID04_InactiveMemberSnapshotRedactsProfile,FN-031-05,UTCID04,FN031_05_UTCID04_InactiveMemberSnapshotRedactsProfile,retained
+FN-031-06,UTCID01,FN031_06_UTCID01_AnswersWithTrustedOwnerScopeAndOneQuestionCharge,FN-031-06,UTCID01,FN031_06_UTCID01_AnswersWithTrustedOwnerScopeAndOneQuestionCharge,retained
+FN-031-06,UTCID02,FN031_06_UTCID02_FailedAnswerCompensatesQuestionCharge,FN-031-06,UTCID02,FN031_06_UTCID02_FailedAnswerCompensatesQuestionCharge,retained
+FN-031-06,UTCID03,FN031_06_UTCID03_FailedReplayCannotRefundPreviouslySuccessfulAnswer,FN-031-06,UTCID03,FN031_06_UTCID03_FailedReplayCannotRefundPreviouslySuccessfulAnswer,retained
+FN-031-06,UTCID04,FN031_06_UTCID04_NoEvidenceAnswerDoesNotCostQuestion,FN-031-06,UTCID04,FN031_06_UTCID04_NoEvidenceAnswerDoesNotCostQuestion,retained
+FN-031-06,UTCID05,FN031_06_UTCID05_OversizedQuestionIsRejectedBeforeReservation,FN-031-06,UTCID05,FN031_06_UTCID05_OversizedQuestionIsRejectedBeforeReservation,retained
+FN-031-06,UTCID06,FN031_06_UTCID06_OtherOwnerCannotAskForCompany,,,,removed: at most 6 cases per FN
+FN-031-06,UTCID07,FN031_06_UTCID07_ReturnsVerifiedCurrentPackageAndBillingStatus,FN-031-06,UTCID06,FN031_06_UTCID06_ReturnsVerifiedCurrentPackageAndBillingStatus,renumbered after per-FN cap
+FN-031-06,UTCID08,FN031_06_UTCID08_UnavailableBillingStaysUnknown,,,,removed: at most 6 cases per FN
+FN-031-06,UTCID09,FN031_06_UTCID09_MissingPlatformPolicyFailsClosed,,,,removed: at most 6 cases per FN

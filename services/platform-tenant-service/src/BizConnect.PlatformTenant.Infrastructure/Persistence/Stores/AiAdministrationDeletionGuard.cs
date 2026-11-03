@@ -1,8 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration;
-using BizConnect.PlatformTenant.Domain.Entities;
-using BizConnect.PlatformTenant.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+
+using BizConnect.PlatformTenant.Domain.ValueObjects;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class AiAdministrationDeletionGuard(PlatformTenantDbContext database) : IAiAdministrationDeletionGuard

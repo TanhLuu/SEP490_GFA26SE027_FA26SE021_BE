@@ -1,5 +1,7 @@
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.AiContext;
 namespace BizConnect.CompanyMembership.Application.Features.AiContext.Commands.SyncAiContext;
 public sealed class SyncAiContextCommandHandler(IAiMembershipSnapshotSource source, IAiMembershipProjectionClient client) : IRequestHandler<SyncAiContextCommand, AiContextSyncResult>
 {

@@ -1,13 +1,13 @@
-using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.TenantAccess;
-using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.TenantOperationsChangeSuspension;
+
+using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.ChangeTenantSuspension;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-using BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
+
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -19,7 +19,7 @@ public sealed partial class Report5PersistenceTests
     {
         var now = DateTimeOffset.UtcNow;
         var actor = Guid.NewGuid();
-        var tenant = Tenant.CreatePending(Guid.NewGuid(), "CLN_" + Guid.NewGuid().ToString("N"), "Cleanup association", actor, now.AddDays(-3));
+        var tenant = TenantRules.CreatePending(Guid.NewGuid(), "CLN_" + Guid.NewGuid().ToString("N"), "Cleanup association", actor, now.AddDays(-3));
         tenant.StartProvisioning(now.AddDays(-2));
         tenant.Activate(now.AddDays(-2));
         tenant.Suspend(actor, "Original legal suspension", now.AddDays(-1));
@@ -61,7 +61,7 @@ public sealed partial class Report5PersistenceTests
     private static Task<TenantLifecycleResponse> ChangeSuspensionAsync(PlatformTenantDbContext db, Guid tenantId, Guid actor, bool suspend, TenantSuspensionRequest request, DateTimeOffset now, CancellationToken ct)
     {
         var store = new TenantOperationsStore(db);
-        return new TenantOperationsChangeSuspensionCommandHandler(store, store, new SuspensionAccount(actor), new SuspensionClock(now)).Handle(new(tenantId, suspend, request), ct);
+        return new ChangeTenantSuspensionCommandHandler(store, store, new SuspensionAccount(actor), new SuspensionClock(now)).Handle(new(tenantId, suspend, request), ct);
     }
 
     private sealed class SuspensionClock(DateTimeOffset now) : TimeProvider

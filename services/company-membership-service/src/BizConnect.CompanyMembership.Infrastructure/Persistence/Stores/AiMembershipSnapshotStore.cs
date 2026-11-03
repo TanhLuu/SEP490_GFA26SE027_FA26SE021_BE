@@ -4,6 +4,7 @@ using BizConnect.CompanyMembership.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using BizConnect.Tenancy;
 
+using BizConnect.CompanyMembership.Application.Features.AiContext;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 public sealed class AiMembershipSnapshotStore(CompanyMembershipDbContext db) : IAiMembershipSnapshotSource
 {

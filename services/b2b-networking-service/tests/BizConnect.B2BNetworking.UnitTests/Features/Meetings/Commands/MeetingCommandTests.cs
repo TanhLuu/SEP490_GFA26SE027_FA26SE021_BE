@@ -1,0 +1,72 @@
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AcceptMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CancelMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.DeclineMeeting;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Enums;
+using BizConnect.B2BNetworking.Domain.Rules;
+using BizConnect.B2BNetworking.UnitTests.Common;
+using BizConnect.Testing;
+using Xunit;
+
+namespace BizConnect.B2BNetworking.UnitTests.Features.Meetings.Commands;
+
+public sealed class MeetingCommandTests
+{
+    private readonly NetworkWorld _w = new();
+
+    /// <summary>Meeting tomorrow proposed by A's owner, with B's owner invited; the caller becomes B's owner.</summary>
+    private (Meeting Meeting, MeetingParticipant Invitee) ProposedToB()
+    {
+        var connection = _w.Connection(ConnectionStatus.CONNECTED);
+        var creator = _w.Actor.AccountId!.Value;
+        var meeting = MeetingRules.Create(connection.ConnectionId, creator, "Họp giao thương", null, "ONLINE", null, "https://meet.com/xyz",
+            TestData.T0.AddDays(1), TestData.T0.AddDays(1).AddHours(1), TestData.T0);
+        _w.Meetings.Meetings.Add(meeting);
+        _w.Meetings.Participants.Add(MeetingParticipantRules.Invite(meeting.MeetingId, _w.A, creator, TestData.T0));
+        var invitee = _w.ActAs(_w.B);
+        var participant = MeetingParticipantRules.Invite(meeting.MeetingId, _w.B, invitee.AccountId!.Value);
+        _w.Meetings.Participants.Add(participant);
+        return (meeting, participant);
+    }
+
+    // FN-040-02 Accept, decline or propose a reschedule
+    [Fact, UnitCase("FN-040-02", "UTCID04", "N", Pre = "Meeting tomorrow proposed by A; B invited", Input = "B accepts", Return = "Meeting CONFIRMED; history recorded")]
+    public async Task FN040_02_UTCID04_AcceptConfirmsMeeting()
+    {
+        var (meeting, _) = ProposedToB();
+
+        var view = await new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId), default);
+
+        Assert.Equal("CONFIRMED", view.Status);
+        Assert.Single(_w.Meetings.History);
+    }
+
+    [Fact, UnitCase("FN-040-02", "UTCID05", "N", Pre = "Meeting proposed by A; B invited", Input = "B declines", Return = "Meeting CANCELLED")]
+    public async Task FN040_02_UTCID05_DeclineCancelsMeeting()
+    {
+        var (meeting, _) = ProposedToB();
+
+        Assert.Equal("CANCELLED", (await new DeclineMeetingCommandHandler(_w.MeetingActions()).Handle(new DeclineMeetingCommand(_w.B, meeting.MeetingId), default)).Status);
+    }
+
+    [Fact, UnitCase("FN-040-02", "UTCID06", "A", Pre = "Another account of company B was not invited", Input = "that account accepts", Return = "Unchanged",
+        Exception = "RequestFailure 403 MEETING_OWN_PARTICIPANT_REQUIRED")]
+    public Task FN040_02_UTCID06_OnlyInviteeAnswers()
+    {
+        var (meeting, _) = ProposedToB();
+        _w.ActAs(_w.B);
+        return Expect.Failure(() => new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId), default), "MEETING_OWN_PARTICIPANT_REQUIRED");
+    }
+
+    // FN-040-03 Cancel or complete a meeting
+    [Fact, UnitCase("FN-040-03", "UTCID04", "N", Pre = "Meeting PROPOSED (version 0)", Input = "cancel", Return = "CANCELLED; MeetingCancelled event")]
+    public async Task FN040_03_UTCID04_CancelsMeeting()
+    {
+        var (meeting, _) = ProposedToB();
+
+        var view = await new CancelMeetingCommandHandler(_w.MeetingActions()).Handle(new CancelMeetingCommand(_w.B, meeting.MeetingId, 0), default);
+
+        Assert.Equal("CANCELLED", view.Status);
+        Assert.NotEmpty(_w.Outbox.Messages);
+    }
+}

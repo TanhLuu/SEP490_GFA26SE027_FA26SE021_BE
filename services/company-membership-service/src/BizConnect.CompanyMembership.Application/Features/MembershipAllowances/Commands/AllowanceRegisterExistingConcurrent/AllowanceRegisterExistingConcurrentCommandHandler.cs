@@ -1,11 +1,13 @@
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.Security.Cryptography;
 using System.Text;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipAllowances;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRegisterExistingConcurrent;
-public sealed class AllowanceRegisterExistingConcurrentCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenants, MediatR.ISender mediator, IPlatformMembershipQuota? platformQuota = null, IAiAssistantClient? assistant = null) : MembershipAllowanceContext(store, actor, clock, tenants, mediator, platformQuota, assistant), IRequestHandler<AllowanceRegisterExistingConcurrentCommand, int>
+public sealed class AllowanceRegisterExistingConcurrentCommandHandler(MembershipAllowanceActions actions, ICompanyDataStore store, TimeProvider clock) : IRequestHandler<AllowanceRegisterExistingConcurrentCommand, int>
 {
     public Task<int> Handle(AllowanceRegisterExistingConcurrentCommand request, CancellationToken ct)
     {
@@ -14,7 +16,7 @@ public sealed class AllowanceRegisterExistingConcurrentCommandHandler(ICompanyDa
         {
             var references = input.SourceReferences ?? throw new BusinessException(400, "INVALID_BENEFIT_REQUEST");
             Rules.Require(references.All(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 200), 400, "INVALID_BENEFIT_REQUEST");
-            var(member, term) = await ActiveAsync(input.TenantId, input.CompanyId, ct);
+            var(member, term) = await actions.ActiveAsync(input.TenantId, input.CompanyId, ct);
             var rule = PackageAllowances.Find(input.BenefitCode) ?? throw new BusinessException(400, "INVALID_PACKAGE_ALLOWANCE");
             Rules.Require(rule.SourceService == input.SourceService && rule.IsConcurrent, 403, "BENEFIT_CALLER_FORBIDDEN");
             var period = MembershipAllowanceFields.Period(rule, member, clock.GetUtcNow());
@@ -26,7 +28,7 @@ public sealed class AllowanceRegisterExistingConcurrentCommandHandler(ICompanyDa
                     continue;
                 // Source-owned resources already ACTIVE before rollout are accounted for even above a new limit.
                 // Never remove in-flight reservations while reconciling a source snapshot.
-                var operation = OperationKey(input.SourceService, $"baseline:{input.TenantId:N}:{input.CompanyId:N}:{input.BenefitCode}:{reference}");
+                var operation = MembershipAllowanceActions.OperationKey(input.SourceService, $"baseline:{input.TenantId:N}:{input.CompanyId:N}:{input.BenefitCode}:{reference}");
                 var row = new MembershipAllowanceUsage
                 {
                     Id = Guid.NewGuid(),

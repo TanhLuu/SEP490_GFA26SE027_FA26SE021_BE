@@ -1,13 +1,20 @@
+using BizConnect.CompanyMembership.Application.Features.Industries;
 using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Application.Features.Industries.Queries.IndustryList;
-public sealed class IndustryListQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyQueryStore queries, MediatR.ISender mediator, BizConnect.Caching.IReadCache? cache = null) : IndustryCatalogContext(store, actor, clock, queries, mediator, cache), IRequestHandler<IndustryListQuery, MembershipPage<Industry>>
+public sealed class IndustryListQueryHandler(IBusinessActor actor, ICompanyQueryStore queries, BizConnect.Caching.IReadCache? cache = null) : IRequestHandler<IndustryListQuery, MembershipPage<IndustryCatalogView>>
 {
-    public async Task<MembershipPage<Industry>> Handle(IndustryListQuery request, CancellationToken ct)
+    public async Task<MembershipPage<IndustryCatalogView>> Handle(IndustryListQuery request, CancellationToken ct)
+    {
+        var r = await HandleCoreAsync(request, ct);
+        return new(r.Items.Select(IndustryCatalogView.From).ToArray(), r.Page, r.PageSize, r.Total);
+    }
+
+    private async Task<MembershipPage<Industry>> HandleCoreAsync(IndustryListQuery request, CancellationToken ct)
     {
         var search = request.search;
         var status = request.status;

@@ -2,9 +2,6 @@ using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
-public sealed record CatalogCapability(string Code, string Name, string Description, string? Unit, string Consumer, string? FeatureCode = null, bool IsCore = false, bool Required = false, string? GroupTitle = null, string? InputLabel = null, bool RequiresAiModels = false);
-public sealed record BillingPeriodOption(BillingPeriod Code, string Name);
-public sealed record ImplementedCatalogResponse(IReadOnlyList<CatalogCapability> Features, IReadOnlyList<CatalogCapability> Quotas, IReadOnlyList<BillingPeriodOption> BillingPeriods);
 // Codes represent enforced operations, never arbitrary administrator-entered flags.
 public static class ImplementedCatalog
 {

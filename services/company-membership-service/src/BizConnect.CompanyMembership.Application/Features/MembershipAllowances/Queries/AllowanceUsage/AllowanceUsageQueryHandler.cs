@@ -1,11 +1,11 @@
-using BizConnect.CompanyMembership.Domain.Entities;
-using BizConnect.CompanyMembership.Domain.Enums;
 using System.Security.Cryptography;
 using System.Text;
 using MediatR;
 
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.MembershipAllowances;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceUsage;
-public sealed class AllowanceUsageQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenants, MediatR.ISender mediator, IPlatformMembershipQuota? platformQuota = null, IAiAssistantClient? assistant = null) : MembershipAllowanceContext(store, actor, clock, tenants, mediator, platformQuota, assistant), IRequestHandler<AllowanceUsageQuery, MembershipAllowancesView>
+public sealed class AllowanceUsageQueryHandler(MembershipAllowanceActions membershipAllowanceActions, IBusinessActor actor) : IRequestHandler<AllowanceUsageQuery, MembershipAllowancesView>
 {
     public async Task<MembershipAllowancesView> Handle(AllowanceUsageQuery request, CancellationToken ct)
     {
@@ -16,6 +16,6 @@ public sealed class AllowanceUsageQueryHandler(ICompanyDataStore store, IBusines
             await actor.AssociationAsync(tenant, ct);
         else
             await actor.OwnerAsync(company, ct);
-        return await mediator.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceReadUsage.AllowanceReadUsageQuery(tenant, company), ct);
+        return await membershipAllowanceActions.AllowanceReadUsageAsync(tenant, company, ct);
     }
 }

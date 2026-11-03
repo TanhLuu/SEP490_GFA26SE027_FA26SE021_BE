@@ -3,6 +3,10 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementMembers;
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementSignals;
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightEvidence;
+using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightSnapshot;
 namespace BizConnect.CompanyMembership.API.Controllers;
 // Private, machine-only, metadata-only read projection. Public Gateway blocks /api/internal.
 [ApiController, Authorize(AuthenticationSchemes = "InsightsRead"), Route("api/internal/insights")]
