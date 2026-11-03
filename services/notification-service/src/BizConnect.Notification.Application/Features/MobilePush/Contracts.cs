@@ -50,3 +50,29 @@ public interface IFcmRuntimeConfigurationSource
     Task<FcmState> GetStateAsync(CancellationToken ct);
     Task<FcmRuntimeConfiguration> GetRuntimeAsync(CancellationToken ct);
 }
+
+/// <summary>What a push job points at, read under the job's lock. Null parts no longer exist.</summary>
+public sealed record MobilePushTarget(string? ProjectId, Guid RecipientId, PushDeviceState? Device, PushNotificationState? Notification);
+public sealed record PushDeviceState(Guid AccountId, bool ActiveAndroid, DateTimeOffset LastSeenAt);
+public sealed record PushNotificationState(Guid AccountId, bool Unread, bool OptedOut, string? TopicCode, string? Title, string? Body);
+
+/// <summary>One claimed push job, locked with its device until <see cref="SaveAsync"/> commits or disposal rolls back.</summary>
+public interface IMobilePushLease : IAsyncDisposable
+{
+    DateTimeOffset OccurredAt { get; }
+    /// <summary>Jobs written before project tagging use <paramref name="defaultProjectId"/>. Throws JsonException when the payload is malformed.</summary>
+    Task<MobilePushTarget> LoadTargetAsync(string? defaultProjectId, CancellationToken ct);
+    /// <summary>The device's FCM token; throws CryptographicException when the protection key is unavailable.</summary>
+    string DeviceToken();
+    void MarkDeviceInvalid();
+    void Complete(string? skippedReason, DateTimeOffset now);
+    /// <summary>Records a failed attempt; a final failure is never retried.</summary>
+    void Fail(string code, bool final = false);
+    Task SaveAsync(CancellationToken ct);
+}
+
+public interface IMobilePushQueue
+{
+    /// <summary>Claims the next pending push job, or a failed one whose backoff has elapsed; null when none is due.</summary>
+    Task<IMobilePushLease?> ClaimNextAsync(int attemptLimit, DateTimeOffset now, CancellationToken ct);
+}

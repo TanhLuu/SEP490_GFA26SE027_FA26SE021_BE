@@ -1,6 +1,5 @@
 using BizConnect.Notification.Domain.Rules;
 using BizConnect.Notification.Domain.Entities;
-using BizConnect.Notification.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 

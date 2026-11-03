@@ -1,3 +1,4 @@
+using BizConnect.Notification.Application.Features.EmailConfigurations;
 using BizConnect.Notification.Application.Common;
 using BizConnect.Notification.Domain.Enums;
 using MediatR;
@@ -17,7 +18,10 @@ public sealed class DeliverEmailCommandHandler(IEmailDeliveryStore store, SafeTe
             var identity = new DeliveryIdentity(request.RequestId, request.RecipientAccountId, request.TemplateCode);
             var existing = await store.FindAsync(identity, ct);
             if (existing is not null) return existing;
-            var configuration = await store.GetActiveConfigurationAsync(ct);
+            var active = await store.GetActiveConfigurationAsync(ct) ?? throw new AdminFault(409, "EMAIL_CONFIGURATION_NOT_ACTIVE");
+            EmailConfigurationRules.Configuration(active);
+            // The platform SMTP sender is the only provider; an ACTIVE configuration is what enables it.
+            var configuration = EmailConnection.From(active);
             var template = await store.GetActiveTemplateAsync(request.TemplateCode, ct);
             var message = renderer.Render(template, request);
             var claim = await store.ClaimAsync(new(request.RequestId, request.RecipientAccountId, request.TemplateCode,

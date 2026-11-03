@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using BizConnect.Caching;
 using BizConnect.Notification.Application.Features.EmailConfigurations;
 using BizConnect.Notification.Application.Features.EmailDeliveries;
@@ -70,7 +71,8 @@ public static class DependencyInjection
         services.AddScoped<IMobilePushDeviceStore, MobilePushDeviceStore>();
         services.AddSingleton<IFcmRuntimeConfigurationSource, ServerFcmConfiguration>();
         services.AddSingleton<IMobilePushTransport, FirebaseMobilePushTransport>();
-        services.AddScoped<MobilePushDispatcher>();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<FcmOptions>>().Value);
+        services.AddScoped<IMobilePushQueue, MobilePushQueue>();
         services.AddHostedService<MobilePushWorker>();
         services.AddHostedService<NotificationBrokerWorker>();
         services.Replace(ServiceDescriptor.Singleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()

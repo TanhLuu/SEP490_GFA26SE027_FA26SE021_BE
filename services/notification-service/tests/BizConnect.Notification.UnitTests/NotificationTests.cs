@@ -295,8 +295,13 @@ public sealed partial class NotificationTests
         public EmailTransportResult? Completed;
         public int Claims;
         public Task<EmailDeliveryResult?> FindAsync(DeliveryIdentity identity, CancellationToken ct) => Task.FromResult(Done.GetValueOrDefault(identity.RequestId));
-        public Task<EmailConnection> GetActiveConfigurationAsync(CancellationToken ct) => Task.FromResult(new EmailConnection(Guid.NewGuid(), Guid.NewGuid(),
-            "smtp.bizconnect.vn", 587, SmtpSecurityMode.STARTTLS, EmailAuthType.APP_PASSWORD, "noreply@bizconnect.vn", new byte[48], "k1", "noreply@bizconnect.vn", "BizConnect", null));
+        public Task<EmailConfiguration?> GetActiveConfigurationAsync(CancellationToken ct) => Task.FromResult<EmailConfiguration?>(new EmailConfiguration
+        {
+            EmailConfigurationId = Guid.NewGuid(), SmtpHost = "smtp.bizconnect.vn", SmtpPort = 587, SecurityMode = SmtpSecurityMode.STARTTLS,
+            AuthType = EmailAuthType.APP_PASSWORD, Username = "noreply@bizconnect.vn", CredentialCiphertext = new byte[48], CredentialKeyVersion = "k1",
+            FromEmail = "noreply@bizconnect.vn", FromDisplayName = "BizConnect", Status = CatalogStatus.ACTIVE, IsDefault = true,
+            CreatedByAccountId = Guid.NewGuid(), CreatedAt = T0, UpdatedAt = T0
+        });
         public Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct) => Task.FromResult(new ActiveEmailTemplate(
             "ACCOUNT", Guid.NewGuid(), Guid.NewGuid(), "PASSWORD_RESET_EMAIL", "Reset your password", "<p>Hi {{displayName}}</p><a href=\"{{actionUrl}}\">Reset</a> before {{expiresAt}}"));
         public Task<(Guid? ClaimedAttemptId, EmailDeliveryResult? Existing)> ClaimAsync(DeliveryClaim claim, CancellationToken ct)

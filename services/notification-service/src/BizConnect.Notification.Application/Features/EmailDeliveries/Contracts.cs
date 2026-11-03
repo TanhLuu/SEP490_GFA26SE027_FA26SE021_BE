@@ -69,7 +69,8 @@ public sealed record DeliveryClaim(Guid RequestId, Guid? RecipientAccountId, str
 public interface IEmailDeliveryStore
 {
     Task<EmailDeliveryResult?> FindAsync(DeliveryIdentity identity, CancellationToken ct);
-    Task<EmailConnection> GetActiveConfigurationAsync(CancellationToken ct);
+    /// <summary>The ACTIVE platform sender configuration, or null when none is active.</summary>
+    Task<EmailConfiguration?> GetActiveConfigurationAsync(CancellationToken ct);
     Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct);
     Task<(Guid? ClaimedAttemptId, EmailDeliveryResult? Existing)> ClaimAsync(DeliveryClaim claim, CancellationToken ct);
     Task CompleteAsync(Guid attemptId, EmailTransportResult transportResult, CancellationToken ct);

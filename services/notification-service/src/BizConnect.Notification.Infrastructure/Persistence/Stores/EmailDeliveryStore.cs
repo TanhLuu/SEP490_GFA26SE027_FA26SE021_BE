@@ -1,5 +1,4 @@
 ﻿using BizConnect.Notification.Application.Common;
-using BizConnect.Notification.Application.Features.EmailConfigurations;
 using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Domain.Entities;
 using BizConnect.Notification.Domain.Enums;
@@ -31,14 +30,8 @@ public sealed class EmailDeliveryStore(NotificationDbContext db, TimeProvider cl
             _ => SafeError(attempt.ErrorCode)
         });
     }
-    public async Task<EmailConnection> GetActiveConfigurationAsync(CancellationToken ct)
-    {
-        var config = await db.EmailConfigurations.AsNoTracking().SingleOrDefaultAsync(e => e.Status == CatalogStatus.ACTIVE, ct)
-            ?? throw new AdminFault(409, "EMAIL_CONFIGURATION_NOT_ACTIVE");
-        EmailConfigurationRules.Configuration(config);
-        // The platform SMTP sender is the only provider; an ACTIVE configuration is what enables it.
-        return EmailConnection.From(config);
-    }
+    public Task<EmailConfiguration?> GetActiveConfigurationAsync(CancellationToken ct) =>
+        db.EmailConfigurations.AsNoTracking().SingleOrDefaultAsync(e => e.Status == CatalogStatus.ACTIVE, ct);
     public async Task<ActiveEmailTemplate> GetActiveTemplateAsync(string logicalCode, CancellationToken ct)
     {
         var code = DeliveryPolicy.PersistedCode(logicalCode);
