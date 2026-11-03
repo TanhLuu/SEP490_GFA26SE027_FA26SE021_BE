@@ -1,10 +1,19 @@
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.DismissNeedRecommendation;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.MarkNeedRecommendationsSeen;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.RestoreNeedRecommendation;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Queries.GetNeedRecommendations;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Queries.GetNeedRecommendationsOverview;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Queries.GetNewRecommendationsCount;
+using BizConnect.B2BNetworking.Application.Features.Matching.Commands.ExplainRecommendation;
+using BizConnect.B2BNetworking.Application.Features.Matching.Commands.GenerateNeedRecommendations;
+using BizConnect.B2BNetworking.Application.Features.Directory;
 using System.Text.Json.Serialization;
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.Matching;
-using BizConnect.B2BNetworking.Application.Recommendations;
+using BizConnect.B2BNetworking.Application.Features.Matching;
+using BizConnect.B2BNetworking.Application.Features.Recommendations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

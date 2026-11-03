@@ -1,7 +1,9 @@
+using BizConnect.B2BNetworking.Application.Features.Directory.Queries.SearchCompanies;
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.Directory;
 using System.Reflection;
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.BusinessCards;
-using BizConnect.B2BNetworking.Application.Meetings;
+using BizConnect.B2BNetworking.Application.Features.BusinessCards;
+using BizConnect.B2BNetworking.Application.Features.Meetings;
 
 namespace BizConnect.B2BNetworking.UnitTests;
 
@@ -43,7 +45,7 @@ public class Stub<T> : DispatchProxy where T : class
             : throw new NotSupportedException($"{typeof(T).Name}.{targetMethod.Name} is not configured in this test.");
 }
 
-public sealed class Directory(bool member = true) : ICompanyDirectoryRepository
+public sealed class Directory(bool member = true) : ICompanyDirectoryStore
 {
     public readonly List<CompanyView> Companies = new();
     public Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken) => Task.FromResult(member);

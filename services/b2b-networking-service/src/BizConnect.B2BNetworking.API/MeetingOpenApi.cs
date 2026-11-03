@@ -1,7 +1,9 @@
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Domain.Rules;
+using BizConnect.B2BNetworking.Domain.Enums;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
+
 namespace BizConnect.B2BNetworking.API;
 
 public sealed class MeetingSchemaFilter : ISchemaFilter

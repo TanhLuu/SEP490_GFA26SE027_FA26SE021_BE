@@ -1,9 +1,13 @@
+using BizConnect.B2BNetworking.Application.Features.BusinessCards.Commands.RequestConnectionFromBusinessCard;
+using BizConnect.B2BNetworking.Application.Features.BusinessCards.Queries.GetPersonalBusinessCard;
+using BizConnect.B2BNetworking.Application.Features.BusinessCards.Queries.ResolveBusinessCardQr;
 using System.ComponentModel.DataAnnotations;
-using BizConnect.B2BNetworking.Application.BusinessCards;
-using BizConnect.B2BNetworking.Application.Networking;
+using BizConnect.B2BNetworking.Application.Features.BusinessCards;
+using BizConnect.B2BNetworking.Application.Features.Networking;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 public sealed record ResolveBusinessCardInput([Required, MaxLength(80)] string QrData);

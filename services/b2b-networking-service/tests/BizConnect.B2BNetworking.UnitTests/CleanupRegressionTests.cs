@@ -1,6 +1,7 @@
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.BusinessCards;
-using BizConnect.B2BNetworking.Application.Networking;
+using BizConnect.B2BNetworking.Application.Features.Networking.Queries.GetConnections;
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Behaviors;
+using BizConnect.B2BNetworking.Application.Features.BusinessCards;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;

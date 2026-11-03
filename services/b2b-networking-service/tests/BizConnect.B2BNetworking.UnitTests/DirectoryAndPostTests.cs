@@ -1,6 +1,11 @@
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.BusinessNeeds;
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Application.Features.Directory.Queries.GetCompanyDirectoryProfile;
+using BizConnect.B2BNetworking.Application.Features.Directory.Queries.SearchCompanies;
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.Directory;
+using BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Rules;
+using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.Testing;
 using Xunit;
 
@@ -27,28 +32,28 @@ public sealed partial class DirectoryAndPostTests
         Return = "2 other companies (caller excluded)")]
     public async Task FN032_01_UTCID01_SearchMembers()
     {
-        var page = await new SearchCompaniesHandler(TestActor.Owner(_me), DirectoryWith()).Handle(new SearchCompaniesQuery(_tenant), default);
+        var page = await new SearchCompaniesQueryHandler(TestActor.Owner(_me), DirectoryWith()).Handle(new SearchCompaniesQuery(_tenant), default);
         Assert.Equal(2, page.TotalCount);
     }
 
     [Fact, UnitCase("FN-032-01", "UTCID02", "N", Pre = "Eligible member", Input = "keyword='logistics'",
         Return = "Only Logistics Viet")]
     public async Task FN032_01_UTCID02_SearchByKeyword()
-        => Assert.Equal("Logistics Viet", Assert.Single((await new SearchCompaniesHandler(TestActor.Owner(_me), DirectoryWith())
+        => Assert.Equal("Logistics Viet", Assert.Single((await new SearchCompaniesQueryHandler(TestActor.Owner(_me), DirectoryWith())
             .Handle(new SearchCompaniesQuery(_tenant, "logistics"), default)).Items).DisplayName);
 
     [Fact, UnitCase("FN-032-01", "UTCID03", "A", Pre = "Company has no active membership in T1", Input = "search T1",
         Return = "No data", Exception = "RequestFailure 403 ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED")]
     public async Task FN032_01_UTCID03_NotMember()
     {
-        var ex = await Assert.ThrowsAsync<RequestFailure>(() => new SearchCompaniesHandler(TestActor.Owner(_me), DirectoryWith(member: false)).Handle(new SearchCompaniesQuery(_tenant), default));
+        var ex = await Assert.ThrowsAsync<RequestFailure>(() => new SearchCompaniesQueryHandler(TestActor.Owner(_me), DirectoryWith(member: false)).Handle(new SearchCompaniesQuery(_tenant), default));
         Assert.Equal("ELIGIBLE_TENANT_MEMBERSHIP_REQUIRED", ex.Code);
     }
 
     [Fact, UnitCase("FN-032-01", "UTCID04", "B", Pre = "Eligible member", Input = "keyword of 201 characters (max 200)",
         Return = "No data", Exception = "RequestFailure 400 INVALID_SEARCH_FILTER")]
     public async Task FN032_01_UTCID04_KeywordTooLong()
-        => Assert.Equal("INVALID_SEARCH_FILTER", (await Assert.ThrowsAsync<RequestFailure>(() => new SearchCompaniesHandler(TestActor.Owner(_me), DirectoryWith())
+        => Assert.Equal("INVALID_SEARCH_FILTER", (await Assert.ThrowsAsync<RequestFailure>(() => new SearchCompaniesQueryHandler(TestActor.Owner(_me), DirectoryWith())
             .Handle(new SearchCompaniesQuery(_tenant, new string('k', 201)), default))).Code);
 
     [Fact, UnitCase("FN-032-01", "UTCID05", "A", Pre = "Actor is an association admin (no B2B permission)", Input = "search T1",
@@ -56,7 +61,7 @@ public sealed partial class DirectoryAndPostTests
     public async Task FN032_01_UTCID05_AssociationAdminNoAccess()
     {
         var actor = new TestActor { Role = "ASSOCIATION_ADMIN", ScopeType = "TENANT", TenantId = _tenant };
-        Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new SearchCompaniesHandler(actor, DirectoryWith()).Handle(new SearchCompaniesQuery(_tenant), default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new SearchCompaniesQueryHandler(actor, DirectoryWith()).Handle(new SearchCompaniesQuery(_tenant), default))).Status);
     }
 
     // FN-032-02 View partner company profile
@@ -66,25 +71,25 @@ public sealed partial class DirectoryAndPostTests
     {
         var directory = DirectoryWith();
         var partner = directory.Companies[1];
-        var view = await new GetCompanyDirectoryProfileHandler(TestActor.Owner(_me), directory).Handle(new GetCompanyDirectoryProfileQuery(_tenant, partner.CompanyId), default);
+        var view = await new GetCompanyDirectoryProfileQueryHandler(TestActor.Owner(_me), directory).Handle(new GetCompanyDirectoryProfileQuery(_tenant, partner.CompanyId), default);
         Assert.Equal("Van tai", Assert.Single(view.Industries).IndustryName);
     }
 
     [Fact, UnitCase("FN-032-02", "UTCID02", "A", Pre = "Company not in T1 directory", Input = "random company id",
         Return = "No data", Exception = "RequestFailure 404 COMPANY_NOT_FOUND")]
     public async Task FN032_02_UTCID02_UnknownCompany()
-        => Assert.Equal("COMPANY_NOT_FOUND", (await Assert.ThrowsAsync<RequestFailure>(() => new GetCompanyDirectoryProfileHandler(TestActor.Owner(_me), DirectoryWith())
+        => Assert.Equal("COMPANY_NOT_FOUND", (await Assert.ThrowsAsync<RequestFailure>(() => new GetCompanyDirectoryProfileQueryHandler(TestActor.Owner(_me), DirectoryWith())
             .Handle(new GetCompanyDirectoryProfileQuery(_tenant, Guid.NewGuid()), default))).Code);
 
     [Fact, UnitCase("FN-032-02", "UTCID03", "A", Pre = "Request without trusted account", Input = "profile query",
         Return = "No data", Exception = "RequestFailure 401 TRUSTED_ACTOR_REQUIRED")]
     public async Task FN032_02_UTCID03_NoActor()
-        => Assert.Equal(401, (await Assert.ThrowsAsync<RequestFailure>(() => new GetCompanyDirectoryProfileHandler(new TestActor { AccountId = null }, DirectoryWith())
+        => Assert.Equal(401, (await Assert.ThrowsAsync<RequestFailure>(() => new GetCompanyDirectoryProfileQueryHandler(new TestActor { AccountId = null }, DirectoryWith())
             .Handle(new GetCompanyDirectoryProfileQuery(_tenant, Guid.NewGuid()), default))).Status);
 
     // FN-033-01 Compose and edit BUY/SELL posts
     private BusinessNeed Draft(DateTimeOffset? expiresAt = null, string kind = "BUY")
-        => BusinessNeed.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Can mua 500 thung carton", "Giao tai Ha Noi trong thang 11", kind), [_tenant], T0, expiresAt);
+        => BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Can mua 500 thung carton", "Giao tai Ha Noi trong thang 11", kind), [_tenant], T0, expiresAt);
 
     [Fact, UnitCase("FN-033-01", "UTCID01", "N", Pre = "Owner; one eligible association scope", Input = "title='Can mua 500 thung carton'; type=BUY; scope=[T1]",
         Return = "Post DRAFT, version 0")]
@@ -166,7 +171,7 @@ public sealed partial class DirectoryAndPostTests
         Return = "Unchanged", Exception = "BusinessNeedRuleViolation NEED_DISPLAY_ENDED")]
     public void FN033_03_UTCID03_ChangeAfterEnded()
     {
-        var need = BusinessNeed.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Tieu de", "Mo ta", "BUY"), [_tenant], T0.AddDays(-31), T0.AddDays(-1));
+        var need = BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Tieu de", "Mo ta", "BUY"), [_tenant], T0.AddDays(-31), T0.AddDays(-1));
         need.Activate(0, T0.AddDays(-31));
         Assert.Equal("NEED_DISPLAY_ENDED", Assert.Throws<BusinessNeedRuleViolation>(() => need.ChangeExpiry(1, T0.AddDays(30), T0)).Message);
     }
@@ -215,7 +220,7 @@ public sealed partial class DirectoryAndPostTests
         Return = "Unit 'Tấn' with generated code DVT-…")]
     public void FN042_01_UTCID01_Create()
     {
-        var unit = MeasurementUnit.Create("  Tấn  ", true, T0);
+        var unit = MeasurementUnitRules.Create("  Tấn  ", true, T0);
         Assert.Equal("Tấn", unit.Name);
         Assert.StartsWith("DVT-", unit.Code);
     }
@@ -224,15 +229,15 @@ public sealed partial class DirectoryAndPostTests
         Return = "100 accepted; 101 rejected", Exception = "BusinessNeedRuleViolation INVALID_MEASUREMENT_UNIT (101)")]
     public void FN042_01_UTCID02_NameBoundary()
     {
-        Assert.Equal(100, MeasurementUnit.Create(new string('k', 100), true, T0).Name.Length);
-        Assert.Equal("INVALID_MEASUREMENT_UNIT", Assert.Throws<BusinessNeedRuleViolation>(() => MeasurementUnit.Create(new string('k', 101), true, T0)).Message);
+        Assert.Equal(100, MeasurementUnitRules.Create(new string('k', 100), true, T0).Name.Length);
+        Assert.Equal("INVALID_MEASUREMENT_UNIT", Assert.Throws<BusinessNeedRuleViolation>(() => MeasurementUnitRules.Create(new string('k', 101), true, T0)).Message);
     }
 
     [Fact, UnitCase("FN-042-01", "UTCID03", "A", Pre = "Unit updated once (version 1)", Input = "update with version=0",
         Return = "Unchanged", Exception = "BusinessNeedRuleViolation MEASUREMENT_UNIT_VERSION_CONFLICT")]
     public void FN042_01_UTCID03_StaleVersion()
     {
-        var unit = MeasurementUnit.Create("Kg", true, T0);
+        var unit = MeasurementUnitRules.Create("Kg", true, T0);
         unit.Update("Kilogram", true, 0, T0.AddMinutes(1));
         Assert.Equal("MEASUREMENT_UNIT_VERSION_CONFLICT", Assert.Throws<BusinessNeedRuleViolation>(() => unit.Update("Kilo", false, 0, T0.AddMinutes(2))).Message);
     }
@@ -244,13 +249,13 @@ public sealed partial class DirectoryAndPostTests
             .SaveAsync(null, new MeasurementUnitInput("Tan"), default))).Code);
 
     // FN-042-02 Look up and choose measurement units
-    private sealed class UnitRepository : IMeasurementUnitRepository
+    private sealed class UnitStore : IMeasurementUnitStore
     {
         public bool? LastActiveFilter;
         public Task<PagedResult<MeasurementUnit>> ListAsync(string? search, bool? active, int page, int pageSize, CancellationToken ct)
         {
             LastActiveFilter = active;
-            var units = new[] { MeasurementUnit.Create("Tấn", true, T0), MeasurementUnit.Create("Kg", true, T0) };
+            var units = new[] { MeasurementUnitRules.Create("Tấn", true, T0), MeasurementUnitRules.Create("Kg", true, T0) };
             return Task.FromResult(new PagedResult<MeasurementUnit>(units, page, pageSize, units.Length));
         }
         public Task<MeasurementUnit> SaveAsync(Guid? id, MeasurementUnitInput input, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
@@ -261,7 +266,7 @@ public sealed partial class DirectoryAndPostTests
         Return = "Active units only (filter forced to active=true)")]
     public async Task FN042_02_UTCID01_BusinessSeesActiveOnly()
     {
-        var repo = new UnitRepository();
+        var repo = new UnitStore();
         var page = await new MeasurementUnitCatalog(repo, TestActor.Owner(_me), new FixedClock()).ListAsync(null, false, 1, 20, false, default);
         Assert.Equal(2, page.TotalCount);
         Assert.True(repo.LastActiveFilter);
@@ -270,12 +275,12 @@ public sealed partial class DirectoryAndPostTests
     [Fact, UnitCase("FN-042-02", "UTCID02", "B", Pre = "Business owner", Input = "search of 201 characters",
         Return = "No data", Exception = "RequestFailure 400 INVALID_SEARCH")]
     public async Task FN042_02_UTCID02_SearchTooLong()
-        => Assert.Equal("INVALID_SEARCH", (await Assert.ThrowsAsync<RequestFailure>(() => new MeasurementUnitCatalog(new UnitRepository(), TestActor.Owner(_me), new FixedClock())
+        => Assert.Equal("INVALID_SEARCH", (await Assert.ThrowsAsync<RequestFailure>(() => new MeasurementUnitCatalog(new UnitStore(), TestActor.Owner(_me), new FixedClock())
             .ListAsync(new string('s', 201), null, 1, 20, false, default))).Code);
 
     [Fact, UnitCase("FN-042-02", "UTCID03", "A", Pre = "Business owner", Input = "admin list (admin=true)",
         Return = "Refused", Exception = "RequestFailure 403 MEASUREMENT_UNIT_ADMIN_REQUIRED")]
     public async Task FN042_02_UTCID03_AdminListForbidden()
-        => Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new MeasurementUnitCatalog(new UnitRepository(), TestActor.Owner(_me), new FixedClock())
+        => Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() => new MeasurementUnitCatalog(new UnitStore(), TestActor.Owner(_me), new FixedClock())
             .ListAsync(null, null, 1, 20, true, default))).Status);
 }

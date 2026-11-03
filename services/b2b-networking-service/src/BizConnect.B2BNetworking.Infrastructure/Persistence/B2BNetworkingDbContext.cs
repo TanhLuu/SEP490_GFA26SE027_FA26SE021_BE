@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Rules;
+using BizConnect.B2BNetworking.Domain.Enums;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 

@@ -1,4 +1,5 @@
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
@@ -25,7 +26,7 @@ public static class BusinessNeedModel
         need.Property(x => x.PublishedAt).HasColumnType("timestamp with time zone");
         need.HasIndex(x => new { x.CompanyId, x.PublishedAt });
         need.HasIndex(x => new { x.Status, x.ExpiresAt });
-        need.Ignore(x => x.Details); need.Ignore(x => x.Trade);
+
         need.Property(x => x.PriceBasis).HasMaxLength(20).HasDefaultValue("TOTAL");
         need.Property(x => x.Price).HasPrecision(18, 2);
         need.Property(x => x.Quantity).HasPrecision(15, 3); need.Property(x => x.Location).HasMaxLength(300);

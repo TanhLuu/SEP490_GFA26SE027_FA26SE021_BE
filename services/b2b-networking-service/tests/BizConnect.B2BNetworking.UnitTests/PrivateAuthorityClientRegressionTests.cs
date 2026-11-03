@@ -1,8 +1,9 @@
+using BizConnect.B2BNetworking.Application.Common;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Infrastructure.Integration;
+using BizConnect.B2BNetworking.Infrastructure.External;
+using BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;

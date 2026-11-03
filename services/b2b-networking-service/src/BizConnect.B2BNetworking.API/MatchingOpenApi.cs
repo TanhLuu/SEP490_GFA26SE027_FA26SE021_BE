@@ -1,6 +1,7 @@
-using BizConnect.B2BNetworking.Application.Matching;
+using BizConnect.B2BNetworking.Application.Features.Matching;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
+
 namespace BizConnect.B2BNetworking.API;
 
 public sealed class MatchingSchemaFilter(MatchingLimits limits) : ISchemaFilter

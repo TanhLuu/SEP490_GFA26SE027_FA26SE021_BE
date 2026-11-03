@@ -1,5 +1,6 @@
+using BizConnect.B2BNetworking.Application.Features.Insights.Queries.GetInsightSnapshot;
+using BizConnect.B2BNetworking.Application.Features.Insights.Queries.GetInsightEvidence;
 using System.Globalization;
-using BizConnect.B2BNetworking.Application.Insights;
 using BizConnect.Contracts.Insights.V1;
 using Grpc.Core;
 using MediatR;
@@ -40,7 +41,7 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_PERIOD_ALIGNMENT"));
         }
 
-        var metrics = await mediator.Send(new ReadInsightSnapshot(tenantId, start, end), context.CancellationToken);
+        var metrics = await mediator.Send(new GetInsightSnapshotQuery(tenantId, start, end), context.CancellationToken);
         var response = new GetDailySnapshotsResponse();
 
         foreach (var m in metrics)
@@ -80,7 +81,7 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_CHANNEL_OR_SIZE"));
         }
 
-        var page = await mediator.Send(new ReadInsightEvidence(tenantId, request.Channel, after, size), context.CancellationToken);
+        var page = await mediator.Send(new GetInsightEvidenceQuery(tenantId, request.Channel, after, size), context.CancellationToken);
         var response = new GetEvidencePageResponse
         {
             Next = page.Next?.ToString("D") ?? string.Empty

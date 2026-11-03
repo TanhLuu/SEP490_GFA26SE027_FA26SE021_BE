@@ -1,4 +1,4 @@
-using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 

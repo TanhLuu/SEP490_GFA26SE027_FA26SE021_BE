@@ -1,6 +1,7 @@
+using BizConnect.B2BNetworking.Application.Common;
 using Grpc.Core;
 using Grpc.Core.Interceptors;
-using BizConnect.B2BNetworking.Application;
+
 namespace BizConnect.B2BNetworking.API.GrpcServices;
 // Transport representation only; application authorization and lifecycle remain authoritative.
 public sealed class GrpcFaultInterceptor : Interceptor

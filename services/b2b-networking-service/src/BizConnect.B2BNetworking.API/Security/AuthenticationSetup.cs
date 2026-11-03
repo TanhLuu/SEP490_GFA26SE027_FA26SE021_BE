@@ -1,7 +1,7 @@
+using BizConnect.B2BNetworking.Application.Common;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using BizConnect.B2BNetworking.Application;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -15,7 +15,7 @@ public static class AuthenticationSetup
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, HttpCurrentActor>();
         services.AddSingleton<MessagingActorMapper>();
-        services.AddSingleton<BizConnect.B2BNetworking.Application.Messaging.IRealtimeActorMapper>(s => s.GetRequiredService<MessagingActorMapper>());
+        services.AddSingleton<BizConnect.B2BNetworking.Application.Features.Messaging.IRealtimeActorMapper>(s => s.GetRequiredService<MessagingActorMapper>());
         services.AddHttpClient<IamUserAuthority>(client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions, IamAuthentication>("IAM", _ => { });
@@ -62,7 +62,7 @@ public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOption
     }
 }
 public sealed class HttpCurrentActor(IHttpContextAccessor accessor) : PrincipalCurrentActor(accessor.HttpContext?.User);
-public sealed class MessagingActorMapper : BizConnect.B2BNetworking.Application.Messaging.IRealtimeActorMapper
+public sealed class MessagingActorMapper : BizConnect.B2BNetworking.Application.Features.Messaging.IRealtimeActorMapper
 {
     public ICurrentActor Map(ClaimsPrincipal? principal) => new PrincipalCurrentActor(principal);
 }

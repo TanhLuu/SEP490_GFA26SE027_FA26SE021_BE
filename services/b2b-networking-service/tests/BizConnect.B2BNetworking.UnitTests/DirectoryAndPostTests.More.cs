@@ -1,6 +1,8 @@
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.BusinessNeeds;
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Rules;
+using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.Testing;
 using Xunit;
 
@@ -64,7 +66,7 @@ public sealed partial class DirectoryAndPostTests
     [Fact, UnitCase("FN-033-01", "UTCID11", "A", Pre = "Owner", Input = "companyId = Guid.Empty",
         Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_OWNER")]
     public void FN033_01_UTCID11_EmptyOwner()
-        => Assert.Equal("INVALID_NEED_OWNER", Violation(() => BusinessNeed.Create(Guid.Empty, Guid.NewGuid(), new BusinessNeedDetails("Tieu de", "Mo ta", "BUY"), [_tenant], T0)));
+        => Assert.Equal("INVALID_NEED_OWNER", Violation(() => BusinessNeedRules.Create(Guid.Empty, Guid.NewGuid(), new BusinessNeedDetails("Tieu de", "Mo ta", "BUY"), [_tenant], T0)));
 
     [Fact, UnitCase("FN-033-01", "UTCID12", "B", Pre = "Post version 0", Input = "CheckVersion(-1)",
         Return = "Refused", Exception = "BusinessNeedRuleViolation INVALID_EXPECTED_VERSION")]
@@ -81,7 +83,7 @@ public sealed partial class DirectoryAndPostTests
         Return = "Status DRAFT", Exception = "BusinessNeedRuleViolation NEED_DELIVERY_WINDOW_ELAPSED")]
     public void FN033_02_UTCID06_DeliveryWindowElapsed()
     {
-        var need = BusinessNeed.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Tieu de", "Mo ta", "BUY", new BusinessNeedTradeDetails(RequiredUntil: T0.AddDays(-1))), [_tenant], T0.AddDays(-5));
+        var need = BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Tieu de", "Mo ta", "BUY", new BusinessNeedTradeDetails(RequiredUntil: T0.AddDays(-1))), [_tenant], T0.AddDays(-5));
         Assert.Equal("NEED_DELIVERY_WINDOW_ELAPSED", Violation(() => need.Activate(0, T0)));
         Assert.Equal(BusinessNeedStatus.DRAFT, need.Status);
     }
@@ -202,7 +204,7 @@ public sealed partial class DirectoryAndPostTests
     [Fact, UnitCase("FN-042-02", "UTCID04", "A", Pre = "Request without trusted account", Input = "list units",
         Return = "No data", Exception = "RequestFailure 401 TRUSTED_ACTOR_REQUIRED")]
     public async Task FN042_02_UTCID04_NoActor()
-        => Assert.Equal("TRUSTED_ACTOR_REQUIRED", (await Assert.ThrowsAsync<RequestFailure>(() => new MeasurementUnitCatalog(new UnitRepository(), new TestActor { AccountId = null }, new FixedClock())
+        => Assert.Equal("TRUSTED_ACTOR_REQUIRED", (await Assert.ThrowsAsync<RequestFailure>(() => new MeasurementUnitCatalog(new UnitStore(), new TestActor { AccountId = null }, new FixedClock())
             .ListAsync(null, null, 1, 20, false, default))).Code);
     [Fact, UnitCase("FN-033-01", "UTCID13", "A", Pre = "Description must not contain control characters", Input = "description contains \u0007 (bell)",
         Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_BUSINESS_NEED")]

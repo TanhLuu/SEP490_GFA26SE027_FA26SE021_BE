@@ -1,5 +1,6 @@
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.BusinessNeeds;
+using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Queries.GetRecommendedPosts;
+using BizConnect.B2BNetworking.Application.Features.Directory;
+using BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

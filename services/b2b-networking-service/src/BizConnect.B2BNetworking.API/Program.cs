@@ -81,7 +81,7 @@ app.UseAuthorization();
 app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.B2BNetworking.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
-app.MapHub<BizConnect.B2BNetworking.Infrastructure.Realtime.B2BMessagesHub>("/hubs/b2b-messages",
+app.MapHub<BizConnect.B2BNetworking.Infrastructure.Messaging.B2BMessagesHub>("/hubs/b2b-messages",
     options => options.CloseOnAuthenticationExpiration = true);
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });

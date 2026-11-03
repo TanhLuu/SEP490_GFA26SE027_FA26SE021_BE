@@ -1,4 +1,6 @@
-using BizConnect.B2BNetworking.Application;
+using BizConnect.B2BNetworking.Application.Features.Directory.Queries.GetCompanyDirectoryProfile;
+using BizConnect.B2BNetworking.Application.Features.Directory.Queries.SearchCompanies;
+using BizConnect.B2BNetworking.Application.Features.Directory;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

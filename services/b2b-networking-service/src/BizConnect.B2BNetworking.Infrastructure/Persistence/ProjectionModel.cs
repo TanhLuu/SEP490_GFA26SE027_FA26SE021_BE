@@ -1,4 +1,4 @@
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;

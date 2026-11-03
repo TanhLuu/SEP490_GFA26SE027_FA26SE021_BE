@@ -1,9 +1,21 @@
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AcceptMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AddMeetingParticipant;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CancelMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CompleteMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CreateMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.DeclineMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.RescheduleMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetConnectionParticipants;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetMeeting;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetMeetingHistory;
+using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetMeetings;
+using BizConnect.B2BNetworking.Application.Features.Directory;
 using System.ComponentModel.DataAnnotations;
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.Meetings;
+using BizConnect.B2BNetworking.Application.Features.Meetings;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 public sealed record CreateMeetingInput([Required, MaxLength(250)] string Title, string? Description, [Required] string MeetingType,

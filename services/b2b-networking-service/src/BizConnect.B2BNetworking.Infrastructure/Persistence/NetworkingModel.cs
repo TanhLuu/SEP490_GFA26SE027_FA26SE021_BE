@@ -1,5 +1,7 @@
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence;
 
 public static class NetworkingModel
@@ -14,7 +16,6 @@ public static class NetworkingModel
         intro.HasOne<BusinessNeed>().WithMany().HasForeignKey(x => x.BusinessNeedId).OnDelete(DeleteBehavior.Restrict);
         var connection = model.Entity<Connection>();
         connection.ToTable("Connection"); connection.HasKey(x => x.ConnectionId);
-        connection.Ignore(x => x.Pair);
         connection.Property(x => x.Status).HasMaxLength(20).IsRequired();
         connection.Property(x => x.Version).HasColumnType("bigint").HasDefaultValue(0L).IsConcurrencyToken();
         connection.HasIndex(x => new { x.CompanyAId, x.CompanyBId }).IsUnique();

@@ -1,7 +1,8 @@
-using BizConnect.B2BNetworking.Application;
-using BizConnect.B2BNetworking.Application.Matching;
-using BizConnect.B2BNetworking.Application.Networking;
-using BizConnect.B2BNetworking.Domain;
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.Matching;
+using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Rules;
+using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.Testing;
 using Xunit;
 
@@ -55,19 +56,19 @@ public sealed partial class NetworkingTests
     [Fact, UnitCase("FN-037-01", "UTCID04", "A", Pre = "Introducer", Input = "introducer type 'ROBOT'",
         Return = "No introduction", Exception = "NetworkingRuleViolation INVALID_INTRODUCTION")]
     public void FN037_01_UTCID04_UnknownIntroducerType()
-        => Assert.Equal("INVALID_INTRODUCTION", Rule(() => BusinessIntroduction.Send("ROBOT", Guid.NewGuid(), _a, _b, null, null, T0)));
+        => Assert.Equal("INVALID_INTRODUCTION", Rule(() => BusinessIntroductionRules.Send("ROBOT", Guid.NewGuid(), _a, _b, null, null, T0)));
 
     [Fact, UnitCase("FN-037-01", "UTCID05", "N", Pre = "Introducer", Input = "message='   ' (blank)",
         Return = "Introduction SENT without message")]
     public void FN037_01_UTCID05_BlankMessage()
-        => Assert.Null(BusinessIntroduction.Send("BUSINESS", Guid.NewGuid(), _a, _b, null, "   ", T0).Message);
+        => Assert.Null(BusinessIntroductionRules.Send("BUSINESS", Guid.NewGuid(), _a, _b, null, "   ", T0).Message);
 
     // FN-037-02
     [Fact, UnitCase("FN-037-02", "UTCID04", "N", Pre = "Introduction SENT to B", Input = "B declines",
         Return = "Status DECLINED")]
     public void FN037_02_UTCID04_Decline()
     {
-        var intro = BusinessIntroduction.Send("BUSINESS", Guid.NewGuid(), _a, _b, null, "x", T0);
+        var intro = BusinessIntroductionRules.Send("BUSINESS", Guid.NewGuid(), _a, _b, null, "x", T0);
         intro.Respond(_b, accept: false);
         Assert.Equal(IntroductionStatus.DECLINED, intro.Status);
     }
@@ -76,7 +77,7 @@ public sealed partial class NetworkingTests
         Return = "Status SENT", Exception = "NetworkingRuleViolation INTRODUCTION_RECIPIENT_REQUIRED")]
     public void FN037_02_UTCID05_ThirdParty()
     {
-        var intro = BusinessIntroduction.Send("BUSINESS", Guid.NewGuid(), _a, _b, null, "x", T0);
+        var intro = BusinessIntroductionRules.Send("BUSINESS", Guid.NewGuid(), _a, _b, null, "x", T0);
         Assert.Equal("INTRODUCTION_RECIPIENT_REQUIRED", Rule(() => intro.Respond(Guid.NewGuid(), true)));
         Assert.Equal(IntroductionStatus.SENT, intro.Status);
     }
@@ -85,7 +86,7 @@ public sealed partial class NetworkingTests
     [Fact, UnitCase("FN-038-01", "UTCID05", "A", Pre = "PENDING request from A", Input = "B tries to withdraw it",
         Return = "Status PENDING", Exception = "NetworkingRuleViolation CONNECTION_REQUESTER_REQUIRED")]
     public void FN038_01_UTCID05_RecipientWithdraws()
-        => Assert.Equal("CONNECTION_REQUESTER_REQUIRED", Rule(() => Connection.Request(_a, _b, T0).Transition(_b, ConnectionStatus.CANCELLED, 0, T0)));
+        => Assert.Equal("CONNECTION_REQUESTER_REQUIRED", Rule(() => ConnectionRules.Request(_a, _b, T0).Transition(_b, ConnectionStatus.CANCELLED, 0, T0)));
 
     [Fact, UnitCase("FN-038-01", "UTCID06", "A", Pre = "Connection source DIRECT", Input = "Context(tenant, 'DIRECT', reference=need id)",
         Return = "Refused", Exception = "NetworkingRuleViolation INVALID_CONNECTION_CONTEXT")]
@@ -101,7 +102,7 @@ public sealed partial class NetworkingTests
     [Fact, UnitCase("FN-038-02", "UTCID06", "A", Pre = "PENDING request A -> B", Input = "company C accepts",
         Return = "Status PENDING", Exception = "NetworkingRuleViolation CONNECTION_PARTICIPANT_REQUIRED")]
     public void FN038_02_UTCID06_Outsider()
-        => Assert.Equal("CONNECTION_PARTICIPANT_REQUIRED", Rule(() => Connection.Request(_a, _b, T0).Transition(Guid.NewGuid(), ConnectionStatus.CONNECTED, 0, T0)));
+        => Assert.Equal("CONNECTION_PARTICIPANT_REQUIRED", Rule(() => ConnectionRules.Request(_a, _b, T0).Transition(Guid.NewGuid(), ConnectionStatus.CONNECTED, 0, T0)));
 
     // FN-038-03
     [Fact, UnitCase("FN-038-03", "UTCID04", "A", Pre = "Connection still CONNECTED", Input = "A resends a request",
@@ -112,7 +113,7 @@ public sealed partial class NetworkingTests
     [Fact, UnitCase("FN-038-03", "UTCID05", "A", Pre = "Connection PENDING", Input = "A closes it",
         Return = "Status PENDING", Exception = "NetworkingRuleViolation CONNECTION_STATE_CONFLICT")]
     public void FN038_03_UTCID05_ClosePending()
-        => Assert.Equal("CONNECTION_STATE_CONFLICT", Rule(() => Connection.Request(_a, _b, T0).Transition(_a, ConnectionStatus.CLOSED, 0, T0)));
+        => Assert.Equal("CONNECTION_STATE_CONFLICT", Rule(() => ConnectionRules.Request(_a, _b, T0).Transition(_a, ConnectionStatus.CLOSED, 0, T0)));
 
     [Fact, UnitCase("FN-038-03", "UTCID06", "N", Pre = "Connection ended (CLOSED) at T0", Input = "A resends at T0+8d (cooldown 7d)",
         Return = "PENDING again; ClosedAt cleared")]
@@ -135,7 +136,7 @@ public sealed partial class NetworkingTests
         Return = "BLOCKED by B; ClosedAt set")]
     public void FN038_04_UTCID04_BlockPending()
     {
-        var c = Connection.Request(_a, _b, T0);
+        var c = ConnectionRules.Request(_a, _b, T0);
         c.Transition(_b, ConnectionStatus.BLOCKED, 0, T0);
         Assert.Equal(_b, c.BlockedByCompanyId);
         Assert.NotNull(c.ClosedAt);
@@ -150,7 +151,7 @@ public sealed partial class NetworkingTests
         Return = "Still BLOCKED", Exception = "NetworkingRuleViolation CONNECTION_VERSION_CONFLICT")]
     public void FN038_04_UTCID06_UnblockStale()
     {
-        var c = Connection.Request(_a, _b, T0);
+        var c = ConnectionRules.Request(_a, _b, T0);
         c.Transition(_a, ConnectionStatus.BLOCKED, 0, T0);
         Assert.Equal("CONNECTION_VERSION_CONFLICT", Rule(() => c.Unblock(_a, 0, T0)));
     }
@@ -159,7 +160,7 @@ public sealed partial class NetworkingTests
         Return = "Still BLOCKED", Exception = "NetworkingRuleViolation CONNECTION_PARTICIPANT_REQUIRED")]
     public void FN038_04_UTCID07_OutsiderUnblocks()
     {
-        var c = Connection.Request(_a, _b, T0);
+        var c = ConnectionRules.Request(_a, _b, T0);
         c.Transition(_a, ConnectionStatus.BLOCKED, 0, T0);
         Assert.Equal("CONNECTION_PARTICIPANT_REQUIRED", Rule(() => c.Unblock(Guid.NewGuid(), 1, T0)));
     }
@@ -170,7 +171,7 @@ public sealed partial class NetworkingTests
     public void FN039_01_UTCID04_Reopen()
     {
         var c = Connected();
-        var conversation = Conversation.Open(c, _a, T0);
+        var conversation = ConversationRules.Open(c, _a, T0);
         conversation.Close();
         conversation.Reopen(c);
         Assert.Equal(ConversationStatus.ACTIVE, conversation.Status);
@@ -181,7 +182,7 @@ public sealed partial class NetworkingTests
     public void FN039_01_UTCID05_ReopenClosedConnection()
     {
         var c = Connected();
-        var conversation = Conversation.Open(c, _a, T0);
+        var conversation = ConversationRules.Open(c, _a, T0);
         conversation.Close();
         c.Transition(_a, ConnectionStatus.CLOSED, 1, T0);
         Assert.Equal("CONNECTION_NOT_CONNECTED", Assert.Throws<MessagingRuleViolation>(() => conversation.Reopen(c)).Message);
@@ -191,7 +192,7 @@ public sealed partial class NetworkingTests
         Return = "Still CLOSED", Exception = "MessagingRuleViolation CONNECTION_NOT_CONNECTED")]
     public void FN039_01_UTCID06_ReopenOtherConnection()
     {
-        var conversation = Conversation.Open(Connected(), _a, T0);
+        var conversation = ConversationRules.Open(Connected(), _a, T0);
         conversation.Close();
         Assert.Throws<MessagingRuleViolation>(() => conversation.Reopen(Connected()));
         Assert.Equal(ConversationStatus.CLOSED, conversation.Status);
@@ -202,7 +203,7 @@ public sealed partial class NetworkingTests
     public void FN039_01_UTCID07_OpenByEitherSide()
     {
         var c = Connected();
-        var conversation = Conversation.Open(c, _b, T0);
+        var conversation = ConversationRules.Open(c, _b, T0);
         Assert.Equal(c.CompanyAId, conversation.CompanyAId);
         Assert.Equal(c.CompanyBId, conversation.CompanyBId);
     }
@@ -212,7 +213,7 @@ public sealed partial class NetworkingTests
         Return = "Still ACCEPTED", Exception = "MeetingRuleViolation MEETING_RESPONSE_CONFLICT")]
     public void FN040_02_UTCID04_RespondTwice()
     {
-        var p = MeetingParticipant.Invite(Guid.NewGuid(), _b, Guid.NewGuid());
+        var p = MeetingParticipantRules.Invite(Guid.NewGuid(), _b, Guid.NewGuid());
         p.Respond(p.AccountId, true, T0);
         Assert.Equal("MEETING_RESPONSE_CONFLICT", Assert.Throws<MeetingRuleViolation>(() => p.Respond(p.AccountId, false, T0)).Message);
     }
@@ -222,10 +223,10 @@ public sealed partial class NetworkingTests
     public void FN040_02_UTCID05_DeclineKeepsProposed()
     {
         var meeting = NewMeeting(Guid.NewGuid());
-        var p1 = MeetingParticipant.Invite(meeting.MeetingId, _a, Guid.NewGuid(), T0);
-        var p2 = MeetingParticipant.Invite(meeting.MeetingId, _b, Guid.NewGuid());
+        var p1 = MeetingParticipantRules.Invite(meeting.MeetingId, _a, Guid.NewGuid(), T0);
+        var p2 = MeetingParticipantRules.Invite(meeting.MeetingId, _b, Guid.NewGuid());
         p2.Respond(p2.AccountId, false, T0);
-        Assert.False(meeting.ConfirmIfReady([p1, p2], CompanyPair.Create(_a, _b)));
+        Assert.False(meeting.ConfirmIfReady([p1, p2], CompanyPairRules.Create(_a, _b)));
         Assert.Equal(MeetingStatus.PROPOSED, meeting.Status);
     }
 
@@ -234,7 +235,7 @@ public sealed partial class NetworkingTests
     public void FN040_02_UTCID06_RescheduleByOutsider()
     {
         var meeting = NewMeeting(Guid.NewGuid());
-        var p1 = MeetingParticipant.Invite(meeting.MeetingId, _a, Guid.NewGuid(), T0);
+        var p1 = MeetingParticipantRules.Invite(meeting.MeetingId, _a, Guid.NewGuid(), T0);
         Assert.Equal("MEETING_OWN_PARTICIPANT_REQUIRED", Assert.Throws<MeetingRuleViolation>(() =>
             meeting.Reschedule(Guid.NewGuid(), 0, T0.AddDays(2), T0.AddDays(2).AddHours(1), T0, [p1])).Message);
     }
@@ -245,7 +246,7 @@ public sealed partial class NetworkingTests
     {
         var creator = Guid.NewGuid();
         var meeting = NewMeeting(creator);
-        var p1 = MeetingParticipant.Invite(meeting.MeetingId, _a, creator, T0);
+        var p1 = MeetingParticipantRules.Invite(meeting.MeetingId, _a, creator, T0);
         Assert.Equal("MEETING_VERSION_CONFLICT", Assert.Throws<MeetingRuleViolation>(() =>
             meeting.Reschedule(creator, 3, T0.AddDays(2), T0.AddDays(2).AddHours(1), T0, [p1])).Message);
     }
@@ -256,8 +257,8 @@ public sealed partial class NetworkingTests
     {
         var creator = Guid.NewGuid();
         var meeting = NewMeeting(creator);
-        var p1 = MeetingParticipant.Invite(meeting.MeetingId, _a, creator, T0);
-        var p2 = MeetingParticipant.Invite(meeting.MeetingId, _b, Guid.NewGuid());
+        var p1 = MeetingParticipantRules.Invite(meeting.MeetingId, _a, creator, T0);
+        var p2 = MeetingParticipantRules.Invite(meeting.MeetingId, _b, Guid.NewGuid());
         p2.Respond(p2.AccountId, true, T0);
         meeting.Reschedule(creator, 0, T0.AddDays(2), T0.AddDays(2).AddHours(1), T0, [p1, p2]);
         Assert.Equal(MeetingResponseStatus.PENDING, p2.ResponseStatus);

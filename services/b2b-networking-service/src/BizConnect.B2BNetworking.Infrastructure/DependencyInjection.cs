@@ -1,7 +1,12 @@
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.Persistence;
 using BizConnect.Caching;
 using BizConnect.Tenancy;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
+using BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
+using BizConnect.B2BNetworking.Infrastructure.External;
+using BizConnect.B2BNetworking.Infrastructure.Messaging;
 using BizConnect.B2BNetworking.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -26,71 +31,71 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         var retryCooldown = configuration.GetValue<int?>("Networking:RetryCooldownSeconds") ?? 86400;
         if (retryCooldown is < 1 or > 604800) throw new InvalidOperationException("Networking retry cooldown must be between 1 and 604800 seconds.");
-        services.AddSingleton(new Application.Networking.NetworkingOptions(retryCooldown));
-        services.AddHttpClient<Application.BusinessCards.IBusinessCardOwnerProfile, Integration.BusinessCardOwnerProfile>(client =>
+        services.AddSingleton(new Application.Features.Networking.NetworkingOptions(retryCooldown));
+        services.AddHttpClient<Application.Features.BusinessCards.IBusinessCardOwnerProfile, BusinessCardOwnerProfile>(client =>
             { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 65536; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        services.AddHttpClient<Application.BusinessCards.IBusinessCardProfiles, Integration.BusinessCardProfiles>(client =>
+        services.AddHttpClient<Application.Features.BusinessCards.IBusinessCardProfiles, BusinessCardProfiles>(client =>
             { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 262144; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        services.AddScoped<IProjectionRepository, ProjectionRepository>();
+        services.AddScoped<IProjectionStore, ProjectionStore>();
         services.AddScoped<IIntegrationEventProcessor, IntegrationEventProcessor>();
-        services.AddScoped<ICompanyDirectoryRepository, CompanyDirectoryRepository>();
-        services.AddScoped<IOutboxRepository, OutboxRepository>();
-        services.AddScoped<Application.BusinessNeeds.IBusinessNeedRepository, BusinessNeedRepository>();
-        services.AddScoped<Application.BusinessNeeds.IMeasurementUnitRepository, MeasurementUnitRepository>();
-        services.AddScoped<Application.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();
-        services.AddScoped<Application.BusinessNeeds.IRecommendedPostRepository, RecommendedPostRepository>();
-        services.AddScoped<Application.Networking.INetworkingRepository, NetworkingRepository>();
-        services.AddScoped<Application.Networking.INetworkingUnitOfWork, NetworkingUnitOfWork>();
-        services.AddScoped<Application.Messaging.IMessagingRepository, MessagingRepository>();
-        services.AddScoped<Application.Messaging.IMessagingUnitOfWork, MessagingUnitOfWork>();
-        services.AddScoped<Application.Meetings.IMeetingRepository, MeetingRepository>();
-        services.AddScoped<Application.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
-        services.AddScoped<Application.Matching.IMatchingContextRepository, MatchingContextRepository>();
-        services.AddSingleton<Matching.IAiCandidateSyncStore, Matching.DbAiCandidateSyncStore>();
-        services.AddHttpClient<Application.Matching.IB2BMatchingAiClient, Matching.AiB2BMatchingClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
+        services.AddScoped<ICompanyDirectoryStore, CompanyDirectoryStore>();
+        services.AddScoped<IOutboxStore, OutboxStore>();
+        services.AddScoped<Application.Features.BusinessNeeds.IBusinessNeedStore, BusinessNeedStore>();
+        services.AddScoped<Application.Features.BusinessNeeds.IMeasurementUnitStore, MeasurementUnitStore>();
+        services.AddScoped<Application.Features.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();
+        services.AddScoped<Application.Features.BusinessNeeds.IRecommendedPostStore, RecommendedPostStore>();
+        services.AddScoped<Application.Features.Networking.INetworkingStore, NetworkingStore>();
+        services.AddScoped<Application.Features.Networking.INetworkingUnitOfWork, NetworkingUnitOfWork>();
+        services.AddScoped<Application.Features.Messaging.IMessagingStore, MessagingStore>();
+        services.AddScoped<Application.Features.Messaging.IMessagingUnitOfWork, MessagingUnitOfWork>();
+        services.AddScoped<Application.Features.Meetings.IMeetingStore, MeetingStore>();
+        services.AddScoped<Application.Features.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
+        services.AddScoped<Application.Features.Matching.IMatchingContextStore, MatchingContextStore>();
+        services.AddSingleton<IAiCandidateSyncStore, DbAiCandidateSyncStore>();
+        services.AddHttpClient<Application.Features.Matching.IB2BMatchingAiClient, AiB2BMatchingClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        var matchingLimits = configuration.GetSection("Matching").Get<Application.Matching.MatchingLimits>() ?? new();
+        var matchingLimits = configuration.GetSection("Matching").Get<Application.Features.Matching.MatchingLimits>() ?? new();
         matchingLimits.Validate();
         services.AddSingleton(matchingLimits);
-        services.AddScoped<Application.Recommendations.IRecommendationRepository, RecommendationRepository>();
-        services.AddScoped<Application.Recommendations.IRecommendationNotifier, Realtime.SignalRRecommendationNotifier>();
-        var recommendationOptions = configuration.GetSection("PartnerRecommendations").Get<Application.Recommendations.RecommendationRefreshOptions>() ?? new();
+        services.AddScoped<Application.Features.Recommendations.IRecommendationStore, RecommendationStore>();
+        services.AddScoped<Application.Features.Recommendations.IRecommendationNotifier, SignalRRecommendationNotifier>();
+        var recommendationOptions = configuration.GetSection("PartnerRecommendations").Get<Application.Features.Recommendations.RecommendationRefreshOptions>() ?? new();
         recommendationOptions.Validate();
         services.AddSingleton(recommendationOptions);
-        if (recommendationOptions.Enabled) services.AddHostedService<Matching.PartnerRecommendationWorker>();
-        var messagingLimits = configuration.GetSection("Messaging").Get<Application.Messaging.MessagingLimits>() ?? new();
+        if (recommendationOptions.Enabled) services.AddHostedService<PartnerRecommendationWorker>();
+        var messagingLimits = configuration.GetSection("Messaging").Get<Application.Features.Messaging.MessagingLimits>() ?? new();
         messagingLimits.Validate();
         services.AddSingleton(messagingLimits);
-        services.AddScoped<Application.Messaging.IPrivateMessageAttachmentStore, Messaging.PrivateMessageAttachmentStore>();
+        services.AddScoped<Application.Features.Messaging.IPrivateMessageAttachmentStore, PrivateMessageAttachmentStore>();
         services.AddSignalR(options => { options.EnableDetailedErrors = false; options.MaximumReceiveMessageSize = 4096; });
-        services.AddScoped<Application.Messaging.IRealtimeMessagePublisher, Realtime.SignalRMessagePublisher>();
-        services.AddScoped<Application.Messaging.IRealtimeDeliveryDiagnostics, Realtime.RealtimeDeliveryDiagnostics>();
+        services.AddScoped<Application.Features.Messaging.IRealtimeMessagePublisher, SignalRMessagePublisher>();
+        services.AddScoped<Application.Features.Messaging.IRealtimeDeliveryDiagnostics, RealtimeDeliveryDiagnostics>();
         services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("b2b_database", tags: ["ready"]);
-        services.AddHttpClient<Integration.PrivateAuthorityClient>(client => client.Timeout = TimeSpan.FromSeconds(5))
+        services.AddHttpClient<PrivateAuthorityClient>(client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        services.AddScoped<ICompanyAuthority, Integration.CompanyAuthority>();
-        services.AddScoped<IB2BPackageAccess, Integration.B2BPackageAccess>();
-        services.AddScoped<Application.Meetings.IMeetingParticipantVerifier, Integration.MeetingParticipantVerifier>();
-        services.AddScoped<Application.Meetings.ICompanyRepresentativeDirectory, Integration.CompanyRepresentativeDirectory>();
-        services.AddHttpClient<Integration.B2BNotificationSender>(client => client.Timeout = TimeSpan.FromSeconds(10))
+        services.AddScoped<ICompanyAuthority, CompanyAuthority>();
+        services.AddScoped<IB2BPackageAccess, B2BPackageAccess>();
+        services.AddScoped<Application.Features.Meetings.IMeetingParticipantVerifier, MeetingParticipantVerifier>();
+        services.AddScoped<Application.Features.Meetings.ICompanyRepresentativeDirectory, CompanyRepresentativeDirectory>();
+        services.AddHttpClient<B2BNotificationSender>(client => client.Timeout = TimeSpan.FromSeconds(10))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        services.AddScoped<Integration.B2BNotificationDispatcher>();
+        services.AddScoped<B2BNotificationDispatcher>();
         if (!string.IsNullOrWhiteSpace(configuration["NotificationInApp:BaseUrl"]))
-            services.AddHostedService<Integration.B2BNotificationWorker>();
-        services.AddScoped<Application.Networking.IMemberReferralFeatureGate, Integration.MemberReferralFeatureGate>();
-        services.AddHttpClient<Application.MembershipBenefits.IMemberBenefitBoundary, Integration.MemberBenefitClient>(client =>
+            services.AddHostedService<B2BNotificationWorker>();
+        services.AddScoped<Application.Features.Networking.IMemberReferralFeatureGate, MemberReferralFeatureGate>();
+        services.AddHttpClient<Application.Features.MembershipBenefits.IMemberBenefitBoundary, MemberBenefitClient>(client =>
             { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 65536; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        services.AddScoped<Application.MembershipBenefits.MemberBenefitGate>();
-        services.AddScoped<Integration.B2BLifecycleMaintenance>();
-        services.AddHostedService<Integration.B2BLifecycleWorker>();
-        services.AddSingleton<Application.MembershipBenefits.IMemberBenefitReleaseQueue, Integration.MemberBenefitReleaseQueue>();
-        services.AddHostedService<Integration.MemberBenefitReleaseWorker>();
-        services.AddHostedService<Integration.MemberBenefitBaselineWorker>();
-        services.AddScoped<BizConnect.B2BNetworking.Application.Insights.IInsightsReader,Persistence.InsightsReader>();
-        services.AddScoped<BizConnect.B2BNetworking.Application.Insights.IEngagementSignalReader,Persistence.EngagementSignalReader>();
+        services.AddScoped<Application.Features.MembershipBenefits.MemberBenefitGate>();
+        services.AddScoped<B2BLifecycleMaintenance>();
+        services.AddHostedService<B2BLifecycleWorker>();
+        services.AddSingleton<Application.Features.MembershipBenefits.IMemberBenefitReleaseQueue, MemberBenefitReleaseQueue>();
+        services.AddHostedService<MemberBenefitReleaseWorker>();
+        services.AddHostedService<MemberBenefitBaselineWorker>();
+        services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IInsightsReader,InsightsReader>();
+        services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IEngagementSignalReader,EngagementSignalReader>();
         return services;
     }
 }

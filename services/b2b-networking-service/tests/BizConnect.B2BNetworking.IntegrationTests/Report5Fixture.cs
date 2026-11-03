@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using BizConnect.Report5;
+
 namespace BizConnect.B2BNetworking.IntegrationTests;
 
 public sealed class Report5Fixture : Report5Postgres<B2BNetworkingDbContext>
