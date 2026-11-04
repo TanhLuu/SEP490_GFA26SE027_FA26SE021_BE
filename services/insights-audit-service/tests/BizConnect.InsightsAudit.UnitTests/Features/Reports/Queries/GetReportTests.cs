@@ -23,4 +23,11 @@ public sealed class GetReportTests
         Exception = "InsightsFailure 400 INVALID_FILTER")]
     public Task FN059_01_UTCID03_PeriodLongerThanAYearIsRejected() =>
         Expect.Failure(() => Get("MEMBERSHIP", new PeriodFilter(TestData.T0, TestData.T0.AddDays(367))), 400, "INVALID_FILTER");
+
+    [Fact, UnitCase("FN-059-01", "UTCID04", "A", Pre = "Association admin with report access", Input = "report family 'SALES' (not offered)", Return = "Rejected", Exception = "InsightsFailure 400 REPORT_NOT_SUPPORTED")]
+    public Task FN059_01_UTCID04_UnknownReportIsRejected() => Expect.Failure(() => Get("SALES", TestData.Month), 400, "REPORT_NOT_SUPPORTED");
+
+    [Fact, UnitCase("FN-059-01", "UTCID05", "B", Pre = "Association admin with report access", Input = "MEMBERSHIP report over exactly 366 days (the maximum)", Return = "Report rows for the period")]
+    public async Task FN059_01_UTCID05_LongestPeriodIsAllowed() =>
+        Assert.Single((await Get("MEMBERSHIP", new PeriodFilter(TestData.T0, TestData.T0.AddDays(366)))).Current);
 }

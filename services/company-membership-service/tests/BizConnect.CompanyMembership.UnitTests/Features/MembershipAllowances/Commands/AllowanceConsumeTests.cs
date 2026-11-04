@@ -62,4 +62,32 @@ public sealed class AllowanceConsumeTests
         Assert.Empty(_w.Store.Rows<MembershipAllowanceUsage>());
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-028-04", "UTCID05", "A", Pre = "Key already consumed one unit", Input = "Same key, quantity 2",
+        Return = "Original charge retained", Exception = "BusinessException:409")]
+    public async Task FN028_04_UTCID05_SameIdempotencyKeyCannotChangeRequestedQuantity()
+    {
+        _w.Seed();
+
+        await Consume();
+
+        await Expect.Failure(() => Consume(_w.Input(quantity: 2)), "BENEFIT_IDEMPOTENCY_CONFLICT");
+        Assert.Equal(1, _w.Store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
+        Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-028-04", "UTCID06", "B", Pre = "Membership allows 10 questions; platform ceiling 5", Input = "Consume 6 questions",
+        Return = "Lower authoritative ceiling enforced", Exception = "None")]
+    public async Task FN028_04_UTCID06_AiAllowanceIsCappedByPurchasedPlatformCeiling()
+    {
+        _w.Seed();
+        _w.Quota.Questions = 5;
+
+        var result = await Consume(_w.Input(quantity: 6, code: PackageAllowances.AiQuestions));
+
+        Assert.False(result.Allowed);
+        Assert.Equal(5, result.Limit);
+        Assert.Equal(0, result.Used);
+        Assert.Equal(0, Assert.Single(_w.Store.Rows<MembershipAllowanceUsage>()).Quantity);
+    }
 }

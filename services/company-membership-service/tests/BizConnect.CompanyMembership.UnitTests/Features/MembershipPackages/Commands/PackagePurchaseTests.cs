@@ -45,4 +45,32 @@ public sealed class PackagePurchaseTests
         Assert.Single(_w.Billing.Creates);
         Assert.Equal(2, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-028-01", "UTCID06", "A", Pre = "Unpaid purchase already pending", Input = "Different client ID",
+        Return = "No second invoice", Exception = "BusinessException:409")]
+    public async Task FN028_01_UTCID06_SecondPendingPurchaseIsRejected()
+    {
+        var member = PendingMember();
+
+        await Purchase(member);
+
+        await Expect.Failure(() => Purchase(member, Guid.NewGuid()), "PENDING_PACKAGE_PURCHASE_EXISTS");
+        Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
+        Assert.Single(_w.Billing.Creates);
+    }
+
+    [Fact, UnitCase("FN-028-01", "UTCID07", "A", Pre = "Billing invoice creation unavailable", Input = "Valid request",
+        Return = "Unpaid intent retained for retry", Exception = "None")]
+    public async Task FN028_01_UTCID07_BillingFailureLeavesRetryablePurchase()
+    {
+        var member = PendingMember();
+        _w.Billing.CreateFailure = new BusinessException(503, "BILLING_UNAVAILABLE");
+
+        var result = await Purchase(member);
+
+        Assert.Equal("BILLING_UNAVAILABLE", result.InvoiceProvisioningStatus);
+        Assert.Null(_w.Store.Rows<MembershipPackageSubscription>().Single().BillingInvoiceId);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
+        Assert.Equal(1, _w.Store.Saves);
+    }
 }

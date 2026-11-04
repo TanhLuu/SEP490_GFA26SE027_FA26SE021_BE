@@ -42,4 +42,27 @@ public sealed class IndustryDeleteTests
         Assert.Empty(_store.Removed);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-023-02", "UTCID03", "A", Pre = "Caller is not a Super Admin", Input = "Delete an unused industry",
+        Return = "Industry retained", Exception = "BusinessException:403 SUPER_ADMIN_REQUIRED")]
+    public async Task FN023_02_UTCID03_OnlySuperAdminDeletes()
+    {
+        var row = _store.Seed(TestData.Industry());
+        _actor.SuperAdmin = false;
+
+        await Expect.Failure(() => Delete(row.IndustryId), "SUPER_ADMIN_REQUIRED", 403);
+        Assert.Single(_store.Rows<Industry>());
+        Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-023-02", "UTCID04", "A", Pre = "Catalog has one industry", Input = "Unknown industry id",
+        Return = "Nothing removed", Exception = "BusinessException:404 INDUSTRY_NOT_FOUND")]
+    public async Task FN023_02_UTCID04_UnknownIndustryIsNotFound()
+    {
+        _store.Seed(TestData.Industry());
+
+        await Expect.Failure(() => Delete(Guid.NewGuid()), "INDUSTRY_NOT_FOUND", 404);
+        Assert.Empty(_store.Removed);
+        Assert.Equal(0, _store.Saves);
+    }
 }

@@ -63,4 +63,43 @@ public sealed class KnowledgeSetActiveTests
         Assert.Empty(Client().Activations);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    private Task<KnowledgeDocumentView> Activate(AssociationKnowledgeDocument row) =>
+        new KnowledgeSetActiveCommandHandler(Actions(), _w.Store, _w.Actor, Client(), _w.Clock).Handle(new(TestData.TenantId, row.DocumentId, row.Version, true), default);
+
+    [Fact, UnitCase("FN-031-03", "UTCID10", "N", Pre = "Indexed INACTIVE document", Input = "Activate",
+        Return = "ACTIVE after AI acknowledges the same source version", Exception = "None")]
+    public async Task FN031_03_UTCID10_ActivatesInactiveDocument()
+    {
+        var row = Seed(KnowledgeDocumentStatus.INACTIVE);
+
+        var result = await Activate(row);
+
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, result.Status);
+        Assert.Equal((TestData.TenantId, row.DocumentId, 1, true), Assert.Single(Client().Activations));
+        Assert.Null(_w.Store.Rows<AssociationKnowledgeDocument>().Single().FailureCode);
+    }
+
+    [Fact, UnitCase("FN-031-03", "UTCID11", "A", Pre = "Document FAILED during indexing", Input = "Activate",
+        Return = "No AI call; status unchanged", Exception = "BusinessException:409 KNOWLEDGE_DOCUMENT_NOT_READY")]
+    public async Task FN031_03_UTCID11_FailedDocumentCannotBeActivated()
+    {
+        var row = Seed(KnowledgeDocumentStatus.FAILED);
+
+        await Expect.Failure(() => Activate(row), "KNOWLEDGE_DOCUMENT_NOT_READY", 409);
+        Assert.Empty(Client().Activations);
+        Assert.Equal(KnowledgeDocumentStatus.FAILED, row.Status);
+    }
+
+    [Fact, UnitCase("FN-031-03", "UTCID12", "A", Pre = "Document has an unfinished deletion", Input = "Activate",
+        Return = "No AI call", Exception = "BusinessException:409 KNOWLEDGE_DOCUMENT_DELETING")]
+    public async Task FN031_03_UTCID12_DocumentBeingDeletedCannotBeActivated()
+    {
+        var row = Seed(KnowledgeDocumentStatus.INACTIVE);
+        row.FailureCode = AssociationKnowledgeActions.DeleteIncomplete;
+
+        await Expect.Failure(() => Activate(row), "KNOWLEDGE_DOCUMENT_DELETING", 409);
+        Assert.Empty(Client().Activations);
+        Assert.Equal(0, _w.Store.Saves);
+    }
 }

@@ -15,9 +15,9 @@ public sealed class AllowanceRegisterExistingConcurrentTests
     private Task<int> Register() =>
         new AllowanceRegisterExistingConcurrentCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(new(TestData.TenantId, TestData.CompanyId, PackageAllowances.OpenNeeds, "b2b-networking-service", ["resource-1", "resource-1"])), default);
 
-    [Fact, UnitCase("FN-028-04", "UTCID05", "N", Pre = "Source repeats same active resource", Input = "Two baseline reconciliations",
+    [Fact, UnitCase("FN-028-04", "UTCID07", "N", Pre = "Source repeats same active resource", Input = "Two baseline reconciliations",
         Return = "One slot accounted", Exception = "None")]
-    public async Task FN028_04_UTCID05_ImportsExistingResourceOnlyOnce()
+    public async Task FN028_04_UTCID07_ImportsExistingResourceOnlyOnce()
     {
         _w.Seed();
 

@@ -28,4 +28,16 @@ public sealed class GetSubscriptionRenewalPreviewTests
         Assert.True(result.PriceChanged);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-016-01", "UTCID06", "A", Pre = "Package no longer for sale", Input = "Renewal preview",
+        Return = "Renewal refused", Exception = "ApplicationValidationException")]
+    public async Task FN016_01_UTCID06_UnavailablePackageCannotBeRenewed()
+    {
+        _store.Target.Plan.Status = CatalogStatus.INACTIVE;
+
+        var error = await Assert.ThrowsAsync<ApplicationValidationException>(() => new GetSubscriptionRenewalPreviewQueryHandler(_store, _store, Access(), _clock).Handle(new(TestData.TenantId), default));
+
+        Assert.Equal("SUBSCRIPTION_RENEWAL_UNAVAILABLE", error.Code);
+        Assert.Equal(0, _store.Saves);
+    }
 }

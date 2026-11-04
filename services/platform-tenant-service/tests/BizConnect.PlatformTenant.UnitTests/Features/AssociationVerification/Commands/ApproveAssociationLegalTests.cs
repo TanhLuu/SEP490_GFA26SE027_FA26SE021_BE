@@ -45,4 +45,20 @@ public sealed class ApproveAssociationLegalTests
         Assert.Empty(_w.Store.Outbox);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-012-05", "UTCID03", "N", Pre = "Dossier owns the tenant suspension", Input = "Approve supplementary dossier",
+        Return = "Tenant restored and status notice emitted", Exception = "None")]
+    public async Task FN012_05_UTCID03_RestoresOnlySuspensionOwnedByThisDossier()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
+        row.SuspendedByCase = true;
+        _w.Store.Tenant.Suspend(TestData.AccountId, "Overdue legal dossier", TestData.Now.AddDays(-1));
+
+        await Approve(row);
+
+        Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
+        Assert.False(row.SuspendedByCase);
+        Assert.Contains(_w.Store.Outbox, m => m.EventType == "platform.tenant.status_changed.v1");
+    }
 }

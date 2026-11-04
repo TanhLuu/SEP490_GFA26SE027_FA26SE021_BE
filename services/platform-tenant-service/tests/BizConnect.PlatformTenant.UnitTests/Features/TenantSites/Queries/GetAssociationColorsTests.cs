@@ -32,4 +32,7 @@ public sealed class GetAssociationColorsTests
 
         await Assert.ThrowsAsync<NotFoundException>(() => Read(new(TestData.TenantId)));
     }
+
+    [Fact, UnitCase("FN-011-01", "UTCID09", "A", Pre = "Valid stored state", Input = "Unknown tenant id", Return = "No branding disclosed", Exception = "NotFoundException")]
+    public Task FN011_01_UTCID09_UnknownAssociationIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(new(Guid.NewGuid())));
 }

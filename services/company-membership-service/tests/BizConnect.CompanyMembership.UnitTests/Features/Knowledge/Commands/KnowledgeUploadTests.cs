@@ -83,4 +83,17 @@ public sealed class KnowledgeUploadTests
         Assert.Empty(Client().Uploads);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-031-01", "UTCID06", "N", Pre = "Active document at version 2, source version 1", Input = "Replacement file with current version",
+        Return = "Same document re-indexed as source version 2", Exception = "None")]
+    public async Task FN031_01_UTCID06_ReplacementBumpsSourceVersionOfSameDocument()
+    {
+        var row = Seed();
+
+        var result = await Upload(id: row.DocumentId, version: 2);
+
+        Assert.Equal((row.DocumentId, 2, KnowledgeDocumentStatus.ACTIVE), (result.DocumentId, result.SourceVersion, result.Status));
+        Assert.Single(_w.Store.Rows<AssociationKnowledgeDocument>());
+        Assert.Equal(2, Assert.Single(Client().Uploads).Version);
+    }
 }

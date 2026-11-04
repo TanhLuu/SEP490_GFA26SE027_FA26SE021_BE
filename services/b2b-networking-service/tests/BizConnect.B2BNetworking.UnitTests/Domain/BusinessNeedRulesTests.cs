@@ -133,4 +133,38 @@ public sealed class BusinessNeedRulesTests
 
     [Fact, UnitCase("FN-034-02", "UTCID03", "A", Pre = "Caller no longer a member", Input = "can the caller open it?", Return = "No")]
     public void FN034_02_UTCID03_FormerMemberCannotOpen() => Assert.False(BusinessNeedPolicy.CanDiscover(BusinessNeedStatus.ACTIVE, true, true, false, true));
+
+    [Fact, UnitCase("FN-033-03", "UTCID05", "A", Pre = "ACTIVE post already shown 30 days ahead", Input = "extend to the default period", Return = "Unchanged",
+        Exception = "BusinessNeedRuleViolation NEED_DISPLAY_EXTENSION_NOT_NEEDED")]
+    public void FN033_03_UTCID05_NothingToExtend() => Assert.Equal("NEED_DISPLAY_EXTENSION_NOT_NEEDED", Violation(() => Published().ChangeExpiry(1, null, T0)));
+
+    [Fact, UnitCase("FN-033-03", "UTCID06", "N", Pre = "ACTIVE post shown until T0+5d", Input = "extend to the default period at T0+1d", Return = "Shown until T0+31d (30 days from now)")]
+    public void FN033_03_UTCID06_ExtendToDefaultPeriod()
+    {
+        var need = Published(T0.AddDays(5));
+        need.ChangeExpiry(1, null, T0.AddDays(1));
+
+        Assert.Equal(T0.AddDays(31), need.ExpiresAt);
+    }
+
+    [Fact, UnitCase("FN-033-03", "UTCID07", "N", Pre = "DRAFT post with an end date", Input = "clear the end date", Return = "No end date until it is published")]
+    public void FN033_03_UTCID07_DraftCanClearEndDate()
+    {
+        var need = Draft(T0.AddDays(10));
+        need.ChangeExpiry(0, null, T0);
+
+        Assert.Null(need.ExpiresAt);
+    }
+
+    [Fact, UnitCase("FN-033-03", "UTCID08", "A", Pre = "Post CLOSED", Input = "change end to T0+10d", Return = "Unchanged", Exception = "BusinessNeedRuleViolation NEED_TERMINAL_STATE")]
+    public void FN033_03_UTCID08_ClosedPostIsFinal()
+    {
+        var need = Published();
+        need.Close(1, T0);
+
+        Assert.Equal("NEED_TERMINAL_STATE", Violation(() => need.ChangeExpiry(2, T0.AddDays(10), T0)));
+    }
+
+    [Fact, UnitCase("FN-033-03", "UTCID09", "A", Pre = "Composing a post", Input = "end date one hour in the past", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_EXPIRY")]
+    public void FN033_03_UTCID09_EndDateMustBeInTheFuture() => Assert.Equal("INVALID_NEED_EXPIRY", Violation(() => Draft(T0.AddHours(-1))));
 }

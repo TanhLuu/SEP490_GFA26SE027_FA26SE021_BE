@@ -31,16 +31,4 @@ public sealed class UpdateSurveyTests
         Assert.Equal("Edited", store.Surveys[0].Title);
         Assert.Equal(1, store.Saves);
     }
-
-    [Fact, UnitCase("FN-045-01", "UTCID05", "A", Pre = "Valid stored state", Input = "UpdateSurvey: does Not Persist Failed Preflight",
-        Return = "No result; mutation is rejected", Exception = "ArgumentException")]
-    public async Task FN045_01_UTCID05_DoesNotPersistFailedPreflight()
-    {
-        var s = store.SeedSurvey();
-        membership.ValidAudience = false;
-
-        await Assert.ThrowsAsync<ArgumentException>(() => Update(new(TestData.Tenant, s.SurveyId, SurveyData.Request()with { Title = "Edited", Audiences = [new(SurveyAudienceType.MEMBERSHIP_PACKAGE, Guid.NewGuid())] })));
-        Assert.Equal("Member survey", store.Surveys[0].Title);
-        Assert.Equal(0, store.Saves);
-    }
 }

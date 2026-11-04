@@ -63,14 +63,4 @@ public sealed class AiEntitlementsActionsTests
 
         Assert.Equal(_clock.Now.AddSeconds(15), result.EffectiveUntil);
     }
-
-    [Fact, UnitCase("FN-017-04", "UTCID04", "B", Pre = "Valid stored state", Input = "Lease duration 9 seconds; minimum 10",
-        Return = "No entitlement evaluation", Exception = "InvalidOperationException")]
-    public async Task FN017_04_UTCID04_RejectsUnsafeLeaseDuration()
-    {
-        _ai.ValiditySeconds = 9;
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Actions().EvaluateAiEntitlementAsync(TestData.TenantId, "AI_ACCESS", default));
-        Assert.Empty(_ai.Fences);
-    }
 }

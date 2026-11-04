@@ -27,9 +27,9 @@ public sealed class SupportRequestsActionsTests
     private Task<SupportRequestResponse> Reply(SupportReplyInput input, string action = "REPLY", Guid? tenant = null) =>
         new ApplySupportConversationActionCommandHandler(_w.Access(), _w.Actor, _w.Clock, _w.Actions()).Handle(new(tenant, _request.SupportRequestId, action, input), default);
 
-    [Fact, UnitCase("FN-018-02", "UTCID06", "A", Pre = "Valid stored state", Input = "Wrong expected version",
+    [Fact, UnitCase("FN-018-02", "UTCID04", "A", Pre = "Valid stored state", Input = "Wrong expected version",
         Return = "Request untouched", Exception = "ConflictException")]
-    public async Task FN018_02_UTCID06_StaleVersionIsRejectedBeforeMutation()
+    public async Task FN018_02_UTCID04_StaleVersionIsRejectedBeforeMutation()
     {
         await Assert.ThrowsAsync<ConflictException>(() => Reply(new(Guid.NewGuid(), 99, "Reply")));
         Assert.Equal(0, _request.Version);
@@ -65,5 +65,41 @@ public sealed class SupportRequestsActionsTests
         Assert.Null(result.ResolvedAt);
         Assert.Null(result.ResolutionText);
         Assert.Equal(SupportMessageKind.REOPEN, Assert.Single(_w.Store.Messages).Kind);
+    }
+
+    [Fact, UnitCase("FN-018-04", "UTCID03", "A", Pre = "Request still OPEN (no reply yet)", Input = "Resolution with current version", Return = "Not resolved; nothing saved", Exception = "ConflictException")]
+    public async Task FN018_04_UTCID03_RequestMustBeHandledBeforeResolving()
+    {
+        await Assert.ThrowsAsync<ConflictException>(() => Reply(new(Guid.NewGuid(), 0, "Solved"), "RESOLVE"));
+        Assert.Equal(SupportRequestStatus.OPEN, _request.Status);
+        Assert.Empty(_w.Store.Messages);
+    }
+
+    [Fact, UnitCase("FN-018-04", "UTCID04", "A", Pre = "Caller is not a Super Admin", Input = "Resolution in the platform workspace", Return = "Not resolved", Exception = "ForbiddenException")]
+    public async Task FN018_04_UTCID04_OnlySuperAdminResolvesPlatformRequests()
+    {
+        _request.Reply(true);
+        _w.Actor.IsSuperAdmin = false;
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Reply(new(Guid.NewGuid(), 0, "Solved"), "RESOLVE"));
+        Assert.Equal(SupportRequestStatus.IN_PROGRESS, _request.Status);
+    }
+
+    [Fact, UnitCase("FN-018-04", "UTCID05", "B", Pre = "Request IN_PROGRESS", Input = "Resolution text of 8001 characters (max 8000)", Return = "Not resolved", Exception = "ApplicationValidationException")]
+    public async Task FN018_04_UTCID05_ResolutionOver8000IsRejected()
+    {
+        _request.Reply(true);
+
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Reply(new(Guid.NewGuid(), 0, new string('r', 8001)), "RESOLVE"));
+        Assert.Equal(SupportRequestStatus.IN_PROGRESS, _request.Status);
+    }
+
+    [Fact, UnitCase("FN-018-04", "UTCID06", "A", Pre = "Request IN_PROGRESS at version 0", Input = "Resolution with version 5 (stale)", Return = "Not resolved", Exception = "ConflictException")]
+    public async Task FN018_04_UTCID06_StaleResolutionIsRejected()
+    {
+        _request.Reply(true);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Reply(new(Guid.NewGuid(), 5, "Solved"), "RESOLVE"));
+        Assert.Equal(SupportRequestStatus.IN_PROGRESS, _request.Status);
     }
 }

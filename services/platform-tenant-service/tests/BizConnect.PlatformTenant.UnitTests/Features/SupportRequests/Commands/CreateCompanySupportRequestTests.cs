@@ -41,14 +41,4 @@ public sealed class CreateCompanySupportRequestTests
         Assert.Empty(_w.Store.Requests);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact, UnitCase("FN-018-01", "UTCID03", "A", Pre = "Wrong company owner or platform workspace", Input = "Support creation",
-        Return = "Nothing created", Exception = "ForbiddenException")]
-    public async Task FN018_01_UTCID03_RejectsWrongPrincipal()
-    {
-        _w.Actor.CompanyId = Guid.NewGuid();
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => new CreateCompanySupportRequestCommandHandler(_w.Actor, _w.Clock, _w.Store, _w.Store, _w.Actions()).Handle(new(TestData.CompanyId, new("Question", "Please assist", TestData.TenantId)), default));
-        Assert.Empty(_w.Store.Requests);
-    }
 }

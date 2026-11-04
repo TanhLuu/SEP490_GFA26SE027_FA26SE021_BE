@@ -94,4 +94,18 @@ public sealed class AiAssistantTests
         Assert.Empty(_store.Rows<MembershipAllowanceUsage>());
         Assert.Empty(_client.Calls);
     }
+
+    [Fact, UnitCase("FN-031-06", "UTCID06", "A", Pre = "Caller owns another company", Input = "Valid request",
+        Return = "No AI request or quota use", Exception = "BusinessException:403")]
+    public async Task FN031_06_UTCID06_OtherOwnerCannotAskForCompany()
+    {
+        Seed();
+        _actor.Company = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<BusinessException>(() => Execute());
+
+        Assert.Equal(403, error.Status);
+        Assert.Empty(_client.Calls);
+        Assert.Empty(_store.Rows<MembershipAllowanceUsage>());
+    }
 }

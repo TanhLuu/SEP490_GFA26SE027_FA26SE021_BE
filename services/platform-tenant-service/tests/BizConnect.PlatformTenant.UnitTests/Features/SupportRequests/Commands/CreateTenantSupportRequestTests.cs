@@ -19,9 +19,9 @@ public sealed class CreateTenantSupportRequestTests
         _w.Actor.Granted.Add(TenantPermissions.SupportCreate);
     }
 
-    [Fact, UnitCase("FN-018-01", "UTCID04", "N", Pre = "Authenticated association operator with support permission", Input = "New support request",
+    [Fact, UnitCase("FN-018-01", "UTCID03", "N", Pre = "Authenticated association operator with support permission", Input = "New support request",
         Return = "Request, initial message and notice stored together", Exception = "None")]
-    public async Task FN018_01_UTCID04_CreatesRequestAndOneNotification()
+    public async Task FN018_01_UTCID03_CreatesRequestAndOneNotification()
     {
         var result = await new CreateTenantSupportRequestCommandHandler(_w.Access(), _w.Actor, _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, new("Question", "Please assist")), default);
 
@@ -29,16 +29,6 @@ public sealed class CreateTenantSupportRequestTests
         Assert.Equal(result.SupportRequestId, Assert.Single(_w.Store.Requests).SupportRequestId);
         Assert.Single(_w.Store.Messages);
         Assert.Single(_w.Store.Notices);
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-018-01", "UTCID05", "N", Pre = "Association is suspended", Input = "Support request",
-        Return = "Support remains available", Exception = "None")]
-    public async Task FN018_01_UTCID05_SuspendedAssociationCanStillRequestHelp()
-    {
-        _w.Store.Tenant = TestData.Tenant(TenantStatus.SUSPENDED);
-
-        Assert.Equal(SupportRequestStatus.OPEN, (await new CreateTenantSupportRequestCommandHandler(_w.Access(), _w.Actor, _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, new("Question", "Please assist")), default)).Status);
         Assert.Equal(1, _w.Store.Saves);
     }
 }

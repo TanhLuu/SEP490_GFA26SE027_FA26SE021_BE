@@ -15,9 +15,9 @@ public sealed class GetAvailableSurveysTests
     private readonly TestRequests requests = new();
     public GetAvailableSurveysTests() { requests.Returns(membership.Reader); }
 
-    [Fact, UnitCase("FN-045-03", "UTCID04", "N", Pre = "Valid stored state", Input = "GetAvailableSurveys: passes Verified Reader To Store",
+    [Fact, UnitCase("FN-045-03", "UTCID05", "N", Pre = "Valid stored state", Input = "GetAvailableSurveys: passes Verified Reader To Store",
         Return = "Passes Verified Reader To Store", Exception = "None")]
-    public async Task FN045_03_UTCID04_PassesVerifiedReaderToStore()
+    public async Task FN045_03_UTCID05_PassesVerifiedReaderToStore()
     {
         store.Surveys.Add(SurveyData.Survey(SurveyStatus.OPEN));
 

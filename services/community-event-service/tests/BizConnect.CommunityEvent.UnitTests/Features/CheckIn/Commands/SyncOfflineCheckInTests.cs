@@ -59,4 +59,17 @@ public sealed class SyncOfflineCheckInTests
         Assert.Single(store.Operations);
         Assert.Single(requests.Calls.OfType<RecordAttendanceCommand>());
     }
+
+    [Fact, UnitCase("FN-049-02", "UTCID06", "A", Pre = "Valid stored state", Input = "SyncOfflineCheckIn: rejects Registration Outside Tenant",
+        Return = "No result; mutation is rejected", Exception = "NotFoundException")]
+    public async Task FN049_02_UTCID06_RejectsRegistrationOutsideTenant()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        var r = events.SeedRegistration(e);
+        clock.Now = e.StartsAt;
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Execute(new(TestData.Tenant, e.EventId, new(Guid.NewGuid(), Guid.NewGuid(), "device", clock.Now))));
+        Assert.Empty(store.Operations);
+        Assert.Empty(requests.Calls.OfType<RecordAttendanceCommand>());
+    }
 }

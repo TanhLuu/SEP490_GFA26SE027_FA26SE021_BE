@@ -128,4 +128,50 @@ public sealed class CreatePaymentTests
         _w.Receiving();
         Assert.Equal(PaymentIntentStatus.PENDING, (await Pay(_w.MemberInvoice(due: TestData.T0.AddSeconds(1)))).Intent.Status);
     }
+
+    [Fact, UnitCase("FN-053-01", "UTCID08", "A", Pre = "Owner of C1", Input = "empty request id", Return = "No checkout", Exception = "BillingException 400 INVALID_PAYMENT_REQUEST")]
+    public Task FN053_01_UTCID08_RequestIdIsRequired() => Expect.Failure(() => Pay(_w.MemberInvoice(), request: Guid.Empty), "INVALID_PAYMENT_REQUEST");
+
+    [Fact, UnitCase("FN-053-01", "UTCID09", "N", Pre = "Owner of C1; receiving account ready", Input = "return path '/business/invoices'", Return = "Intent PENDING")]
+    public async Task FN053_01_UTCID09_InternalReturnPathIsAccepted()
+    {
+        _w.Receiving();
+
+        Assert.Equal(PaymentIntentStatus.PENDING, (await Pay(_w.MemberInvoice(), returnPath: "/business/invoices")).Intent.Status);
+    }
+
+    [Fact, UnitCase("FN-053-03", "UTCID07", "A", Pre = "Two checkouts of the invoice still PENDING", Input = "pay again", Return = "No new checkout; PayOS not called",
+        Exception = "BillingException 409 PAYMENT_REQUIRES_RECONCILIATION")]
+    public async Task FN053_03_UTCID07_TwoOpenCheckoutsNeedReconciliation()
+    {
+        _w.Receiving();
+        var invoice = _w.MemberInvoice();
+        _w.Attempt(invoice);
+        _w.Attempt(invoice);
+
+        await Expect.Failure(() => Pay(invoice), "PAYMENT_REQUIRES_RECONCILIATION");
+        Assert.Empty(_w.PayOs.Created);
+    }
+
+    [Fact, UnitCase("FN-053-03", "UTCID08", "N", Pre = "Previous checkout FAILED, no money received", Input = "pay again", Return = "New intent PENDING")]
+    public async Task FN053_03_UTCID08_RetryAfterFailedCheckout()
+    {
+        _w.Receiving();
+        var invoice = _w.MemberInvoice();
+        _w.Attempt(invoice, PaymentIntentStatus.FAILED);
+
+        Assert.Equal(PaymentIntentStatus.PENDING, (await Pay(invoice)).Intent.Status);
+    }
+
+    [Fact, UnitCase("FN-053-03", "UTCID09", "N", Pre = "Previous checkout EXPIRED", Input = "pay again", Return = "New intent PENDING; PayOS called once")]
+    public async Task FN053_03_UTCID09_RetryAfterExpiredCheckout()
+    {
+        _w.Receiving();
+        var invoice = _w.MemberInvoice();
+        _w.Attempt(invoice, PaymentIntentStatus.EXPIRED);
+
+        await Pay(invoice);
+
+        Assert.Single(_w.PayOs.Created);
+    }
 }

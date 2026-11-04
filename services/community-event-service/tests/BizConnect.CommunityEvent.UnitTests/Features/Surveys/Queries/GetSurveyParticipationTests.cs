@@ -21,9 +21,9 @@ public sealed class GetSurveyParticipationTests
     private Task<SurveyParticipationDto> Read(GetSurveyParticipationQuery request, CancellationToken ct = default) =>
         new GetSurveyParticipationQueryHandler(requests, store, clock, actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-045-03", "UTCID05", "N", Pre = "Valid stored state", Input = "GetSurveyParticipation: returns Unsubmitted Questionnaire",
+    [Fact, UnitCase("FN-045-03", "UTCID06", "N", Pre = "Valid stored state", Input = "GetSurveyParticipation: returns Unsubmitted Questionnaire",
         Return = "Returns Unsubmitted Questionnaire", Exception = "None")]
-    public async Task FN045_03_UTCID05_ReturnsUnsubmittedQuestionnaire()
+    public async Task FN045_03_UTCID06_ReturnsUnsubmittedQuestionnaire()
     {
         var s = store.SeedSurvey(SurveyStatus.OPEN);
 

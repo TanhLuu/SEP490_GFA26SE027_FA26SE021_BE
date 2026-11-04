@@ -16,9 +16,9 @@ public sealed class AllowanceReleaseTests
     private Task<AllowanceDecision> Release(AllowanceConsumeInput input) =>
         new AllowanceReleaseCommandHandler(_w.Actions()).Handle(new(input), default);
 
-    [Fact, UnitCase("FN-028-04", "UTCID06", "N", Pre = "One consumed unit", Input = "Same compensation twice",
+    [Fact, UnitCase("FN-028-04", "UTCID08", "N", Pre = "One consumed unit", Input = "Same compensation twice",
         Return = "One negative ledger row; no double release", Exception = "None")]
-    public async Task FN028_04_UTCID06_ReleasesConsumedQuantityOnce()
+    public async Task FN028_04_UTCID08_ReleasesConsumedQuantityOnce()
     {
         _w.Seed();
         var input = _w.Input();

@@ -12,9 +12,22 @@ public sealed class ListAssociationLegalQueueTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-012-05", "UTCID06", "B", Pre = "Valid stored state", Input = "Noncanonical status",
+    [Fact, UnitCase("FN-012-05", "UTCID11", "N", Pre = "Valid stored state", Input = "Valid request",
+        Return = "Expected result and side effects", Exception = "None")]
+    public async Task FN012_05_UTCID11_DefaultQueueContainsSubmittedDossiers()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
+
+        var result = await new ListAssociationLegalQueueQueryHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(null), default);
+
+        Assert.Equal(row.VerificationId, Assert.Single(result).VerificationId);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-012-05", "UTCID12", "B", Pre = "Valid stored state", Input = "Noncanonical status",
         Return = "No queue response", Exception = "ApplicationValidationException")]
-    public async Task FN012_05_UTCID06_RejectsUnknownQueueStatus()
+    public async Task FN012_05_UTCID12_RejectsUnknownQueueStatus()
     {
         _w.Actor.IsSuperAdmin = true;
 

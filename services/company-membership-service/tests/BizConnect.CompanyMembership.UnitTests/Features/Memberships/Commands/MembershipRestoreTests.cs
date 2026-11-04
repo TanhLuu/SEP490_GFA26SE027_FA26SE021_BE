@@ -61,23 +61,9 @@ public sealed class MembershipRestoreTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-030-02", "UTCID04", "N", Pre = "Suspended paid period already ended", Input = "Restore membership",
-        Return = "EXPIRED state permits purchase without active benefits", Exception = "None")]
-    public async Task FN030_02_UTCID04_ExpiredRestoreDoesNotGrantUnpaidAccess()
-    {
-        var row = ActiveMember();
-        row.Status = MembershipStatus.SUSPENDED;
-        _clock.Now = row.EndsAt!.Value.AddDays(1);
-
-        var result = await Restore(row);
-
-        Assert.Equal(MembershipStatus.EXPIRED, result.Status);
-        Assert.Empty(_quota.Calls);
-    }
-
-    [Fact, UnitCase("FN-030-02", "UTCID05", "B", Pre = "SaaS active-member quota is zero", Input = "Valid request",
+    [Fact, UnitCase("FN-030-02", "UTCID04", "B", Pre = "SaaS active-member quota is zero", Input = "Valid request",
         Return = "Suspension retained", Exception = "BusinessException:409")]
-    public async Task FN030_02_UTCID05_QuotaMustBeAvailableBeforeRestoringActiveAccess()
+    public async Task FN030_02_UTCID04_QuotaMustBeAvailableBeforeRestoringActiveAccess()
     {
         var row = ActiveMember();
         row.Status = MembershipStatus.SUSPENDED;

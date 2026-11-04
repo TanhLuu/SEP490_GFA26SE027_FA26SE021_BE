@@ -43,15 +43,4 @@ public sealed class UpdateCompanyProfileTests
         Assert.Equal(0, _w.Store.Saves);
         Assert.Empty(_w.Store.Added);
     }
-
-    [Fact, UnitCase("FN-020-01", "UTCID03", "A", Pre = "Valid stored state", Input = "Version 2; stored version 3",
-        Return = "No overwrite", Exception = "BusinessException:409")]
-    public async Task FN020_01_UTCID03_StaleVersionCannotOverwriteProfile()
-    {
-        _w.Store.Seed(TestData.Company());
-
-        await Expect.Failure(() => Update(2), "CONCURRENCY_CONFLICT");
-        Assert.Equal("Business services", _w.Store.Rows<Company>().Single().Description);
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

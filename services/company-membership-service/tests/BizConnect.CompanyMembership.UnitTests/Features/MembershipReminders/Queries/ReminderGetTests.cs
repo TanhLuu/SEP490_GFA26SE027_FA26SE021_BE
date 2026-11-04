@@ -15,9 +15,9 @@ public sealed class ReminderGetTests
     private readonly FakeTenantValidation _tenants=new();
     private MembershipReminderActions Actions() => new(_store,_actor,_clock,_tenants);
 
-    [Fact, UnitCase("FN-030-04", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-030-04", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_04_UTCID05_ReturnsDefaultsWithoutCreatingPolicy()
+    public async Task FN030_04_UTCID04_ReturnsDefaultsWithoutCreatingPolicy()
     {
         var result = await new ReminderGetQueryHandler(Actions(), _store, _actor).Handle(new(TestData.TenantId), default);
 

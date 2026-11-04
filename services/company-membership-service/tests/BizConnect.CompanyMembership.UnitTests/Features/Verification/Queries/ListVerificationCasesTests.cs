@@ -21,9 +21,9 @@ public sealed class ListVerificationCasesTests
         return _store.Seed(new CompanyVerificationCase { CaseId=Guid.NewGuid(),CompanyId=TestData.CompanyId,Kind=kind,Status=status,Reason="Update verified business information",ProposedDisplayName=kind==VerificationCaseKind.CHANGE_REQUEST ? "New business name" : null,RequestedDocumentTypes=kind==VerificationCaseKind.REVERIFICATION ? ["ESTABLISHMENT"] : [],OpenedByAccountId=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-2),UpdatedAt=TestData.Now.AddDays(-2),SubmittedAt=status==VerificationCaseStatus.SUBMITTED ? TestData.Now.AddDays(-1) : null,Version=2 });
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-04", "UTCID10", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_04_UTCID06_PrioritizesOldestSubmittedCasesBeforeDrafts()
+    public async Task FN022_04_UTCID10_PrioritizesOldestSubmittedCasesBeforeDrafts()
     {
         var draft = Seed();
         draft.UpdatedAt = TestData.Now;
@@ -36,5 +36,18 @@ public sealed class ListVerificationCasesTests
         Assert.Equal(new[] { submitted.CaseId, draft.CaseId }, result.Items.Select(i => i.CaseId));
         Assert.Equal(2, result.Total);
         Assert.Equal(1, source.Reads);
+    }
+
+    [Fact, UnitCase("FN-022-04", "UTCID11", "A", Pre = "Caller not Super Admin", Input = "Valid request",
+        Return = "No queue query", Exception = "BusinessException:403")]
+    public async Task FN022_04_UTCID11_NonAdminCannotReadVerificationQueue()
+    {
+        _actor.SuperAdmin = false;
+        var source = new FakeVerifications(_store);
+
+        var error = await Assert.ThrowsAsync<BusinessException>(() => new ListVerificationCasesQueryHandler(_actor, _clock, source).Handle(new(null, null, false, null, 1, 10), default));
+
+        Assert.Equal(403, error.Status);
+        Assert.Equal(0, source.Reads);
     }
 }

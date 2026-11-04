@@ -31,4 +31,18 @@ public sealed class SuspendOverdueAssociationLegalTests
         Assert.True(row.SuspendedByCase);
         Assert.Equal("platform.tenant.status_changed.v1", Assert.Single(_w.Store.Outbox).EventType);
     }
+
+    [Fact, UnitCase("FN-014-05", "UTCID07", "B", Pre = "Deadline tomorrow", Input = "Valid request",
+        Return = "Tenant remains active", Exception = "ConflictException")]
+    public async Task FN014_05_UTCID07_DeadlineNotReachedCannotSuspend()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = Overdue();
+        row.DueAt = TestData.Now.AddDays(1);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Suspend(row));
+        Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
+        Assert.Empty(_w.Store.Outbox);
+        Assert.Equal(0, _w.Store.Saves);
+    }
 }

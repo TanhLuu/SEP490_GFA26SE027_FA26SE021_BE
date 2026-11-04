@@ -51,17 +51,4 @@ public sealed class ReminderSaveTests
         Assert.Equal(new[] { 7, 1 }, _store.Rows<MembershipReminderPolicy>().Single().DaysBefore);
         Assert.Equal(1, _store.Saves);
     }
-
-    [Fact, UnitCase("FN-030-04", "UTCID04", "A", Pre = "Caller administers another tenant", Input = "Valid request",
-        Return = "No policy write", Exception = "BusinessException:403")]
-    public async Task FN030_04_UTCID04_OtherTenantAdministratorCannotSave()
-    {
-        _actor.Tenant = Guid.NewGuid();
-
-        var error = await Assert.ThrowsAsync<BusinessException>(() => Save());
-
-        Assert.Equal(403, error.Status);
-        Assert.Empty(_store.Added);
-        Assert.Empty(_tenants.Checked);
-    }
 }

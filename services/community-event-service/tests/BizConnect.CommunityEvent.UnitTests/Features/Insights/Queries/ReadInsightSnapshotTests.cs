@@ -8,6 +8,7 @@ namespace BizConnect.CommunityEvent.UnitTests.Features.Insights.Queries;
 // FN-049-04 Maintain lifecycle and read engagement evidence
 public sealed class ReadInsightSnapshotTests
 {
+
     [Fact, UnitCase("FN-049-04", "UTCID04", "N", Pre = "Valid stored state", Input = "ReadInsightSnapshot: combines Daily And Current Metrics",
         Return = "Combines Daily And Current Metrics", Exception = "None")]
     public async Task FN049_04_UTCID04_CombinesDailyAndCurrentMetrics()
@@ -22,9 +23,22 @@ public sealed class ReadInsightSnapshotTests
         Assert.All(result, m => Assert.Equal(TestData.Now, m.CapturedAt));
     }
 
-    [Fact, UnitCase("FN-049-04", "UTCID05", "B", Pre = "Valid stored state", Input = "ReadInsightSnapshot: rejects Non Vietnam Day Boundary",
+    [Fact, UnitCase("FN-049-04", "UTCID05", "N", Pre = "Valid stored state", Input = "ReadInsightSnapshot: excludes Current Totals From Historical Day",
+        Return = "Excludes Current Totals From Historical Day", Exception = "None")]
+    public async Task FN049_04_UTCID05_ExcludesCurrentTotalsFromHistoricalDay()
+    {
+        var store = new InsightStore();
+        var start = new DateTimeOffset(2026, 11, 1, 17, 0, 0, TimeSpan.Zero);
+
+        var result = await new ReadInsightSnapshotQueryHandler(store).Handle(new(TestData.Tenant, start, start.AddDays(1)), default);
+
+        Assert.Equal(3, result.Count);
+        Assert.DoesNotContain("total", store.Reads);
+    }
+
+    [Fact, UnitCase("FN-049-04", "UTCID06", "B", Pre = "Valid stored state", Input = "ReadInsightSnapshot: rejects Non Vietnam Day Boundary",
         Return = "No result; mutation is rejected", Exception = "ArgumentException")]
-    public async Task FN049_04_UTCID05_RejectsNonVietnamDayBoundary()
+    public async Task FN049_04_UTCID06_RejectsNonVietnamDayBoundary()
     {
         var store = new InsightStore();
 

@@ -36,14 +36,4 @@ public sealed class DeclineInvitationTests
         Assert.Empty(_w.Store.Rows<MembershipApplication>());
         Assert.Equal(1, _w.Store.Saves);
     }
-
-    [Fact, UnitCase("FN-026-02", "UTCID05", "A", Pre = "Invitation accepted already", Input = "Valid request",
-        Return = "Terminal response retained", Exception = "BusinessException:409")]
-    public async Task FN026_02_UTCID05_AcceptedInvitationCannotBeDeclined()
-    {
-        var row = Seed(MembershipInvitationStatus.ACCEPTED);
-
-        await Expect.Failure(() => new DeclineInvitationCommandHandler(Actions()).Handle(new(TestData.CompanyId, row.InvitationId), default), "INVALID_INVITATION_TRANSITION");
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

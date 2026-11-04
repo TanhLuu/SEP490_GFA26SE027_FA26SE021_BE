@@ -51,4 +51,16 @@ public sealed class SubmitVerificationCaseTests
         Assert.Empty(_w.Store.Rows<CompanyVerificationHistory>());
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-022-01", "UTCID07", "A", Pre = "Platform returned case; no newer edit or file", Input = "Valid request",
+        Return = "No unchanged resubmission", Exception = "BusinessException:400")]
+    public async Task FN022_01_UTCID07_ReturnedCaseRequiresActualSupplement()
+    {
+        var row = _w.Seed();
+        row.SubmittedAt = TestData.Now.AddDays(-1);
+        _w.Store.Seed(new CompanyVerificationHistory { HistoryId = Guid.NewGuid(), CaseId = row.CaseId, ToStatus = VerificationCaseStatus.AWAITING_OWNER, Reason = "Please supplement", ChangedAt = TestData.Now.AddHours(-1) });
+
+        await Expect.Failure(() => Submit(row), "VERIFICATION_SUPPLEMENT_REQUIRED");
+        Assert.Equal(0, _w.Store.Saves);
+    }
 }

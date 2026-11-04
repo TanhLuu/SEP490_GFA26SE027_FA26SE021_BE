@@ -49,4 +49,24 @@ public sealed class ReactivateTenantTests
         Assert.Equal(0, _store.Saves);
         Assert.Empty(_store.Added);
     }
+
+    [Fact, UnitCase("FN-013-02", "UTCID11", "B", Pre = "Tenant already ACTIVE", Input = "ReactivateTenant", Return = "Reported as already applied; no version change or event", Exception = "None")]
+    public async Task FN013_02_UTCID11_ActiveTenantIsAlreadyReactivated()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.ACTIVE);
+        var version = _store.Row.Version;
+
+        Assert.True((await Execute()).WasAlreadyApplied);
+        Assert.Equal(version, _store.Row.Version);
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-013-02", "UTCID12", "A", Pre = "Signed-in principal has no account id", Input = "ReactivateTenant", Return = "No write or event", Exception = "ForbiddenException")]
+    public async Task FN013_02_UTCID12_AccountIsRequired()
+    {
+        _actor.AccountId = null;
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Execute());
+        Assert.Equal(0, _store.Saves);
+    }
 }

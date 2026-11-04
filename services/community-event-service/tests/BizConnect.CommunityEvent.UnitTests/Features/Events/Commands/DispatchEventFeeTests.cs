@@ -52,4 +52,21 @@ public sealed class DispatchEventFeeTests
         Assert.Null(r.BillingInvoiceId);
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
     }
+
+    [Fact, UnitCase("FN-048-04", "UTCID04", "A", Pre = "Valid stored state", Input = "DispatchEventFee: does Not Invoice Cancelled Registration",
+        Return = "Does Not Invoice Cancelled Registration", Exception = "None")]
+    public async Task FN048_04_UTCID04_DoesNotInvoiceCancelledRegistration()
+    {
+        var e = store.Events.SeedEvent(EventStatus.OPEN, true);
+        var r = store.Events.SeedRegistration(e);
+        var m = EventFeeMessages.Request(e, r);
+        store.Messages.Add(m);
+        var billing = new EventBoundary();
+        EventRegistrationRules.CancelFailedPayment(r, TestData.Now);
+
+        await new DispatchEventFeeCommandHandler(store, store.Events, billing, unit, clock).Handle(new(m.EventId), default);
+
+        Assert.Empty(billing.Creations);
+        Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
+    }
 }

@@ -1,54 +1,52 @@
 # PlatformTenant: reduced unit-test suite
 
-## Per-FN cap (2026-11-03, second reduction)
+## 70 test cases per KLOC (2026-11-03)
 
-The suite was cut to **at most 6 cases per FN** to match the density of the other rewritten services. Per FN the selection keeps the first A and first B case, then takes cases round-robin across that FN's test files (N first). Test files left without cases were deleted; shared fixtures were not changed.
+The suite now holds **248 cases (248/248 passed)**, sized so each FN reaches the Report 5 norm of 70 test cases per KLOC: the target per FN is ceil(LOC x 70 / 1000). Cases came from the original suite (374 cases) first, keeping the mutation killers listed under *Mutation proof*; the remainder were written new with the same hand-written fakes.
 
-| Measure | Before | After |
+| Measure | Original | Now |
 | --- | ---: | ---: |
-| Facts / UnitCases | 374 | **174/174 passed** |
-| Test files with cases | | 100 |
+| Facts / UnitCases | 374 | **248/248 passed** |
+| Test files with cases | | 120 |
 
-UTCIDs were renumbered contiguously within each FN (attribute and method name). [case-id-changes.csv](case-id-changes.csv) maps every previous case to its new id or marks it removed; [test-cases.csv](test-cases.csv) lists the current cases. Current run: [TRX](Evidence/platform-capped.trx).
+UTCIDs are contiguous within each FN (attribute and method name). [case-id-changes.csv](case-id-changes.csv) maps every original case to its current id or marks it removed; [test-cases.csv](test-cases.csv) lists the current cases. Current run: [TRX](Evidence/platform-70kloc.trx).
 
-Every mutation listed under *Mutation proof* below still has at least one killing test in the reduced suite; tests needed for that were kept within the cap. Sections below this one describe the previous state; their case counts, UTCIDs and evidence files refer to that state.
+Sections below this one describe earlier states; their counts, UTCIDs and evidence files refer to those states.
 
-| FN | Before | After |
-| --- | ---: | ---: |
-| FN-011-01 | 4 | 4 |
-| FN-011-02 | 4 | 4 |
-| FN-012-01 | 4 | 4 |
-| FN-012-02 | 4 | 4 |
-| FN-012-03 | 30 | 6 |
-| FN-012-04 | 16 | 6 |
-| FN-012-05 | 18 | 6 |
-| FN-013-01 | 11 | 6 |
-| FN-013-02 | 6 | 6 |
-| FN-013-03 | 5 | 5 |
-| FN-014-01 | 37 | 6 |
-| FN-014-02 | 22 | 6 |
-| FN-014-03 | 6 | 6 |
-| FN-014-04 | 11 | 6 |
-| FN-014-05 | 7 | 6 |
-| FN-015-01 | 16 | 6 |
-| FN-015-02 | 6 | 6 |
-| FN-015-03 | 18 | 6 |
-| FN-016-01 | 10 | 6 |
-| FN-016-02 | 6 | 6 |
-| FN-016-03 | 14 | 6 |
-| FN-016-04 | 5 | 5 |
-| FN-017-01 | 10 | 6 |
-| FN-017-02 | 8 | 6 |
-| FN-017-03 | 24 | 6 |
-| FN-017-04 | 7 | 6 |
-| FN-018-01 | 7 | 6 |
-| FN-018-02 | 19 | 6 |
-| FN-018-03 | 26 | 6 |
-| FN-018-04 | 2 | 2 |
-| FN-018-05 | 2 | 2 |
-| FN-018-06 | 9 | 6 |
-
-Updated 2026-11-03 on `feature/capstone-completion`. Permanent edits are confined to this UnitTests project. No commit, bulk staging, source refactor, FE/API contract change, integration-test edit, shared-test edit or csproj edit.
+| FN | LOC | Target (LOC x 70 / 1000) | Cases |
+| --- | ---: | ---: | ---: |
+| FN-011-01 | 125 | 9 | 9 |
+| FN-011-02 | 42 | 3 | 4 |
+| FN-012-01 | 48 | 4 | 4 |
+| FN-012-02 | 38 | 3 | 4 |
+| FN-012-03 | 190 | 14 | 14 |
+| FN-012-04 | 164 | 12 | 12 |
+| FN-012-05 | 184 | 13 | 13 |
+| FN-013-01 | 99 | 7 | 7 |
+| FN-013-02 | 169 | 12 | 12 |
+| FN-013-03 | 148 | 11 | 11 |
+| FN-014-01 | 153 | 11 | 11 |
+| FN-014-02 | 115 | 9 | 9 |
+| FN-014-03 | 47 | 4 | 4 |
+| FN-014-04 | 65 | 5 | 5 |
+| FN-014-05 | 119 | 9 | 9 |
+| FN-015-01 | 104 | 8 | 8 |
+| FN-015-02 | 256 | 18 | 18 |
+| FN-015-03 | 99 | 7 | 7 |
+| FN-016-01 | 156 | 11 | 11 |
+| FN-016-02 | 69 | 5 | 5 |
+| FN-016-03 | 189 | 14 | 14 |
+| FN-016-04 | 33 | 3 | 4 |
+| FN-017-01 | 19 | 2 | 4 |
+| FN-017-02 | 20 | 2 | 4 |
+| FN-017-03 | 105 | 8 | 8 |
+| FN-017-04 | 5 | 1 | 4 |
+| FN-018-01 | 45 | 4 | 4 |
+| FN-018-02 | 44 | 4 | 4 |
+| FN-018-03 | 73 | 6 | 6 |
+| FN-018-04 | 72 | 6 | 6 |
+| FN-018-05 | 70 | 5 | 5 |
+| FN-018-06 | 110 | 8 | 8 |
 
 ## Verified result
 

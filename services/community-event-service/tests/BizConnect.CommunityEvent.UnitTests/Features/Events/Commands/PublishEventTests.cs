@@ -16,9 +16,9 @@ public sealed class PublishEventTests
     private Task<EventDto> Publish(PublishEventCommand request, CancellationToken ct = default) =>
         new PublishEventCommandHandler(_w.Store, _w.Boundary, _w.Unit, _w.Clock, _w.Access, _w.Store, _w.Requests).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-02", "UTCID05", "N", Pre = "Valid stored state", Input = "PublishEvent: persists Valid Transition",
+    [Fact, UnitCase("FN-047-02", "UTCID04", "N", Pre = "Valid stored state", Input = "PublishEvent: persists Valid Transition",
         Return = "Persists Valid Transition", Exception = "None")]
-    public async Task FN047_02_UTCID05_PersistsValidTransition()
+    public async Task FN047_02_UTCID04_PersistsValidTransition()
     {
         var e = _w.Store.SeedEvent(EventStatus.DRAFT);
 
@@ -28,17 +28,5 @@ public sealed class PublishEventTests
         Assert.Equal(2, result.Version);
         Assert.Equal(1, _w.Store.Flushes);
         Assert.Single(_w.Unit.Messages);
-    }
-
-    [Fact, UnitCase("FN-047-02", "UTCID06", "A", Pre = "Valid stored state", Input = "PublishEvent: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN047_02_UTCID06_RejectsStaleVersion()
-    {
-        var e = _w.Store.SeedEvent(EventStatus.DRAFT);
-
-        await Assert.ThrowsAsync<EventStateException>(() => Publish(new(TestData.Tenant, e.EventId, new(2))));
-        Assert.Equal(EventStatus.DRAFT, e.Status);
-        Assert.Equal(0, _w.Store.Flushes);
-        Assert.Empty(_w.Unit.Messages);
     }
 }

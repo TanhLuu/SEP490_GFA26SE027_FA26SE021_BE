@@ -56,9 +56,20 @@ public sealed class SubmitSurveyResponseTests
         Assert.Equal(0, store.Saves);
     }
 
-    [Fact, UnitCase("FN-045-03", "UTCID03", "B", Pre = "Valid stored state", Input = "SubmitSurveyResponse: rejects At Closing Boundary",
+    [Fact, UnitCase("FN-045-03", "UTCID03", "A", Pre = "Valid stored state", Input = "SubmitSurveyResponse: rejects Missing Required Answer",
+        Return = "No result; mutation is rejected", Exception = "ArgumentException")]
+    public async Task FN045_03_UTCID03_RejectsMissingRequiredAnswer()
+    {
+        var s = store.SeedSurvey(SurveyStatus.OPEN);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Submit(new(TestData.Tenant, s.SurveyId, new([]))));
+        Assert.Empty(store.Responses);
+        Assert.Empty(store.Participations);
+    }
+
+    [Fact, UnitCase("FN-045-03", "UTCID04", "B", Pre = "Valid stored state", Input = "SubmitSurveyResponse: rejects At Closing Boundary",
         Return = "No result; mutation is rejected", Exception = "SurveyStateException")]
-    public async Task FN045_03_UTCID03_RejectsAtClosingBoundary()
+    public async Task FN045_03_UTCID04_RejectsAtClosingBoundary()
     {
         var s = store.SeedSurvey(SurveyStatus.OPEN);
         clock.Now = s.ClosesAt!.Value;

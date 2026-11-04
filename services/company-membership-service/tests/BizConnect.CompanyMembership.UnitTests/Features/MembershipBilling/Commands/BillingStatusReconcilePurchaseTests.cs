@@ -35,9 +35,9 @@ public sealed class BillingStatusReconcilePurchaseTests
         _billing.Invoices[term.SubscriptionId]=new(term.BillingInvoiceId.Value,TestData.TenantId,"MEMBERSHIP_FEE",term.SubscriptionId,"COMPANY",TestData.CompanyId,"TENANT",TestData.TenantId,term.DueAt,status);
     }
 
-    [Fact, UnitCase("FN-028-05", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-028-05", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_05_UTCID04_AppliesCurrentPaidInvoiceThroughReconciliation()
+    public async Task FN028_05_UTCID05_AppliesCurrentPaidInvoiceThroughReconciliation()
     {
         var term = PendingPurchase();
         Invoice(term, "PAID");

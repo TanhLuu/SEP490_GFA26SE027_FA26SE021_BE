@@ -19,9 +19,9 @@ public sealed class NotificationRulesTests
             InAppStatus = RecipientStatus.UNREAD, ReadAt = TestData.T0, CreatedAt = TestData.T0
         }));
 
-    [Fact, UnitCase("FN-057-02", "UTCID05", "A", Pre = "None", Input = "active version without an activation time", Return = "Refused",
+    [Fact, UnitCase("FN-057-02", "UTCID08", "A", Pre = "None", Input = "active version without an activation time", Return = "Refused",
         Exception = "ArgumentException")]
-    public void FN057_02_UTCID05_ActiveVersionNeedsActivationTime()
+    public void FN057_02_UTCID08_ActiveVersionNeedsActivationTime()
     {
         var version = TestData.Version(TestData.Template(), 1, active: true);
         version.ActivatedAt = null;

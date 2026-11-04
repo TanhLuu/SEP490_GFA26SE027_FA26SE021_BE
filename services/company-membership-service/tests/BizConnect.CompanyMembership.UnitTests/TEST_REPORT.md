@@ -1,64 +1,62 @@
 # CompanyMembership: reduced unit-test suite
 
-## Per-FN cap (2026-11-03, second reduction)
+## 70 test cases per KLOC (2026-11-03)
 
-The suite was cut to **at most 6 cases per FN** to match the density of the other rewritten services. Per FN the selection keeps the first A and first B case, then takes cases round-robin across that FN's test files (N first). Test files left without cases were deleted; shared fixtures were not changed.
+The suite now holds **269 cases (269/269 passed)**, sized so each FN reaches the Report 5 norm of 70 test cases per KLOC: the target per FN is ceil(LOC x 70 / 1000). Cases came from the original suite (315 cases) first, keeping the mutation killers listed under *Mutation proof*; the remainder were written new with the same hand-written fakes.
 
-| Measure | Before | After |
+| Measure | Original | Now |
 | --- | ---: | ---: |
-| Facts / UnitCases | 315 | **212/212 passed** |
-| Test files with cases | | 127 |
+| Facts / UnitCases | 315 | **269/269 passed** |
+| Test files with cases | | 130 |
 
-UTCIDs were renumbered contiguously within each FN (attribute and method name). [case-id-changes.csv](case-id-changes.csv) maps every previous case to its new id or marks it removed; [test-cases.csv](test-cases.csv) lists the current cases. Current run: [TRX](Evidence/company-capped.trx).
+UTCIDs are contiguous within each FN (attribute and method name). [case-id-changes.csv](case-id-changes.csv) maps every original case to its current id or marks it removed; [test-cases.csv](test-cases.csv) lists the current cases. Current run: [TRX](Evidence/company-70kloc.trx).
 
-Every mutation listed under *Mutation proof* below still has at least one killing test in the reduced suite; tests needed for that were kept within the cap. Sections below this one describe the previous state; their case counts, UTCIDs and evidence files refer to that state.
+Sections below this one describe earlier states; their counts, UTCIDs and evidence files refer to those states.
 
-| FN | Before | After |
-| --- | ---: | ---: |
-| FN-019-01 | 18 | 6 |
-| FN-019-02 | 12 | 6 |
-| FN-019-03 | 2 | 2 |
-| FN-019-04 | 1 | 1 |
-| FN-020-01 | 9 | 6 |
-| FN-020-02 | 4 | 4 |
-| FN-020-03 | 10 | 6 |
-| FN-021-01 | 4 | 4 |
-| FN-021-02 | 4 | 4 |
-| FN-022-01 | 7 | 6 |
-| FN-022-02 | 3 | 3 |
-| FN-022-03 | 16 | 6 |
-| FN-022-04 | 11 | 6 |
-| FN-023-01 | 9 | 6 |
-| FN-023-02 | 2 | 2 |
-| FN-024-01 | 6 | 6 |
-| FN-024-02 | 3 | 3 |
-| FN-025-01 | 10 | 6 |
-| FN-025-02 | 8 | 6 |
-| FN-026-01 | 9 | 6 |
-| FN-026-02 | 6 | 6 |
-| FN-027-01 | 9 | 6 |
-| FN-027-02 | 2 | 2 |
-| FN-028-01 | 9 | 6 |
-| FN-028-02 | 4 | 4 |
-| FN-028-03 | 8 | 6 |
-| FN-028-04 | 19 | 6 |
-| FN-028-05 | 14 | 6 |
-| FN-029-01 | 7 | 6 |
-| FN-029-02 | 4 | 4 |
-| FN-030-01 | 9 | 6 |
-| FN-030-02 | 11 | 6 |
-| FN-030-03 | 6 | 6 |
-| FN-030-04 | 5 | 5 |
-| FN-030-05 | 3 | 3 |
-| FN-030-06 | 15 | 6 |
-| FN-031-01 | 5 | 5 |
-| FN-031-02 | 6 | 6 |
-| FN-031-03 | 6 | 6 |
-| FN-031-04 | 6 | 6 |
-| FN-031-05 | 4 | 4 |
-| FN-031-06 | 9 | 6 |
-
-Updated 2026-11-03 on `feature/capstone-completion`. Permanent edits are confined to this UnitTests project. No commit, bulk staging, source refactor, FE/API contract change, integration-test edit, shared-test edit or csproj edit.
+| FN | LOC | Target (LOC x 70 / 1000) | Cases |
+| --- | ---: | ---: | ---: |
+| FN-019-01 | 65 | 5 | 5 |
+| FN-019-02 | 86 | 7 | 7 |
+| FN-019-03 | 86 | 7 | 7 |
+| FN-019-04 | 5 | 1 | 1 |
+| FN-020-01 | 43 | 4 | 4 |
+| FN-020-02 | 38 | 3 | 4 |
+| FN-020-03 | 72 | 6 | 6 |
+| FN-021-01 | 22 | 2 | 4 |
+| FN-021-02 | 47 | 4 | 4 |
+| FN-022-01 | 163 | 12 | 12 |
+| FN-022-02 | 71 | 5 | 5 |
+| FN-022-03 | 258 | 19 | 19 |
+| FN-022-04 | 319 | 23 | 23 |
+| FN-023-01 | 39 | 3 | 4 |
+| FN-023-02 | 49 | 4 | 4 |
+| FN-024-01 | 46 | 4 | 4 |
+| FN-024-02 | 38 | 3 | 3 |
+| FN-025-01 | 77 | 6 | 6 |
+| FN-025-02 | 69 | 5 | 5 |
+| FN-026-01 | 85 | 6 | 6 |
+| FN-026-02 | 30 | 3 | 4 |
+| FN-027-01 | 59 | 5 | 5 |
+| FN-027-02 | 13 | 1 | 2 |
+| FN-028-01 | 126 | 9 | 9 |
+| FN-028-02 | 22 | 2 | 4 |
+| FN-028-03 | 150 | 11 | 11 |
+| FN-028-04 | 137 | 10 | 10 |
+| FN-028-05 | 152 | 11 | 11 |
+| FN-029-01 | 62 | 5 | 5 |
+| FN-029-02 | 56 | 4 | 4 |
+| FN-030-01 | 13 | 1 | 4 |
+| FN-030-02 | 55 | 4 | 4 |
+| FN-030-03 | 58 | 5 | 5 |
+| FN-030-04 | 32 | 3 | 4 |
+| FN-030-05 | 46 | 4 | 4 |
+| FN-030-06 | 123 | 9 | 9 |
+| FN-031-01 | 76 | 6 | 6 |
+| FN-031-02 | 97 | 7 | 7 |
+| FN-031-03 | 165 | 12 | 12 |
+| FN-031-04 | 39 | 3 | 4 |
+| FN-031-05 | 27 | 2 | 4 |
+| FN-031-06 | 103 | 8 | 8 |
 
 ## Verified result
 

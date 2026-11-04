@@ -20,9 +20,9 @@ public sealed class GetCompanySupportRecipientsTests
         _store.Requests.Add(_request);
     }
 
-    [Fact, UnitCase("FN-018-01", "UTCID06", "N", Pre = "Company has one active association relationship", Input = "Support recipient query",
+    [Fact, UnitCase("FN-018-01", "UTCID04", "N", Pre = "Company has one active association relationship", Input = "Support recipient query",
         Return = "Only eligible association", Exception = "None")]
-    public async Task FN018_01_UTCID06_ListsOnlyRelatedAssociations()
+    public async Task FN018_01_UTCID04_ListsOnlyRelatedAssociations()
     {
         var result = await new GetCompanySupportRecipientsQueryHandler(_actor, _store, _store).Handle(new(TestData.CompanyId), default);
 

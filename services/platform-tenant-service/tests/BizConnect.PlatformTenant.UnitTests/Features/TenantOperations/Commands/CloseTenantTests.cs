@@ -49,4 +49,31 @@ public sealed class CloseTenantTests
         Assert.Equal(0, _store.Saves);
         Assert.Empty(_store.Added);
     }
+
+    [Fact, UnitCase("FN-013-03", "UTCID06", "A", Pre = "Tenant is SUSPENDED (closing not started)", Input = "CloseTenant", Return = "No write or event", Exception = "ConflictException")]
+    public async Task FN013_03_UTCID06_ClosingMustStartFirst()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Close());
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID07", "B", Pre = "Tenant already CLOSED", Input = "CloseTenant", Return = "Reported as already applied; no event", Exception = "None")]
+    public async Task FN013_03_UTCID07_ClosedTenantIsAlreadyClosed()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.CLOSED);
+
+        Assert.True((await Close()).WasAlreadyApplied);
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID08", "A", Pre = "Tenant id unknown", Input = "CloseTenant", Return = "No write or event", Exception = "NotFoundException")]
+    public async Task FN013_03_UTCID08_UnknownTenant()
+    {
+        _store.Row = null;
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Close());
+        Assert.Equal(0, _store.Saves);
+    }
 }

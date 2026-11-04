@@ -11,9 +11,9 @@ namespace BizConnect.CommunityEvent.UnitTests.Features.Maintenance.Commands;
 public sealed class AdvanceCommunityLifecycleTests
 {
 
-    [Fact, UnitCase("FN-049-04", "UTCID06", "N", Pre = "Valid stored state", Input = "AdvanceCommunityLifecycle: closes Due Voting And Continues After One Event Failure",
+    [Fact, UnitCase("FN-049-04", "UTCID07", "N", Pre = "Valid stored state", Input = "AdvanceCommunityLifecycle: closes Due Voting And Continues After One Event Failure",
         Return = "Closes Due Voting And Continues After One Event Failure", Exception = "None")]
-    public async Task FN049_04_UTCID06_ClosesDueVotingAndContinuesAfterOneEventFailure()
+    public async Task FN049_04_UTCID07_ClosesDueVotingAndContinuesAfterOneEventFailure()
     {
         var store = new MaintenanceStore();
         var voting = new VotingStore();

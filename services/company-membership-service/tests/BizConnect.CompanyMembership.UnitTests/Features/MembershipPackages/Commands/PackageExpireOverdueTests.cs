@@ -46,4 +46,20 @@ public sealed class PackageExpireOverdueTests
         Assert.Single(_w.Billing.Cancellations);
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
+
+    [Fact, UnitCase("FN-028-03", "UTCID06", "A", Pre = "Overdue purchase has collected payment", Input = "Valid request",
+        Return = "No cancellation", Exception = "None")]
+    public async Task FN028_03_UTCID06_CollectedInvoiceIsLeftForPaymentReconciliation()
+    {
+        var term = PendingPurchase();
+        _w.Clock.Now = TestData.Now.AddDays(2);
+        _w.Billing.Invoices[term.SubscriptionId] = _w.Billing.Invoices[term.SubscriptionId] with
+        {
+            Status = "PAID"
+        };
+
+        Assert.False(await Expire(term));
+        Assert.Equal(PackageSubscriptionStatus.PENDING, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
+        Assert.Equal(0, _w.Store.Saves);
+    }
 }

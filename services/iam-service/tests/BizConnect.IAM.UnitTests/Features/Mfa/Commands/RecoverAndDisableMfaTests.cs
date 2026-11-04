@@ -114,4 +114,60 @@ public sealed class RecoverAndDisableMfaTests
 
         Assert.Equal(8, (await f.Regenerate()).RecoveryCodes.Count);
     }
+
+    [Fact, UnitCase("FN-004-02", "UTCID07", "A", Pre = "ACTIVE authenticator; recent MFA", Input = "disable with a wrong password", Return = "Stays ACTIVE", Exception = "IamException CURRENT_PASSWORD_INVALID")]
+    public async Task FN004_02_UTCID07_DisableNeedsPassword()
+    {
+        var f = new MfaFlow(recentMfa: true);
+        var factor = f.ActiveFactor();
+
+        await Expect.Failure(() => f.Disable("Wrong1!x"), "CURRENT_PASSWORD_INVALID");
+        Assert.Equal(MfaFactorStatus.ACTIVE, factor.Status);
+    }
+
+    [Fact, UnitCase("FN-004-02", "UTCID08", "A", Pre = "Account without MFA", Input = "disable with password", Return = "Nothing changes", Exception = "IamException MFA_NOT_ENABLED")]
+    public Task FN004_02_UTCID08_NothingToDisable() => Expect.Failure(() => new MfaFlow(recentMfa: true).Disable(), "MFA_NOT_ENABLED");
+
+    [Fact, UnitCase("FN-004-02", "UTCID09", "B", Pre = "MFA verified exactly 10 minutes ago (window 10 min)", Input = "disable with password", Return = "Authenticator REVOKED (still recent)")]
+    public async Task FN004_02_UTCID09_WindowEdgeStillAllowsDisable()
+    {
+        var f = new MfaFlow();
+        f.Session.MfaVerifiedAt = FixedClock.T0.AddMinutes(-10);
+        var factor = f.ActiveFactor();
+
+        await f.Disable();
+
+        Assert.Equal(MfaFactorStatus.REVOKED, factor.Status);
+    }
+
+    [Fact, UnitCase("FN-004-02", "UTCID10", "A", Pre = "Reset started (new PENDING authenticator); old one ACTIVE", Input = "confirm reset with wrong code 000000", Return = "Old authenticator stays ACTIVE",
+        Exception = "IamException MFA_INVALID_CODE")]
+    public async Task FN004_02_UTCID10_WrongCodeKeepsOldAuthenticator()
+    {
+        var f = new MfaFlow(recentMfa: true);
+        var old = f.ActiveFactor();
+        var setup = await f.Setup(reset: true);
+
+        await Expect.Failure(() => f.Confirm(setup.FactorId, "000000", reset: true), "MFA_INVALID_CODE");
+        Assert.Equal(MfaFactorStatus.ACTIVE, old.Status);
+    }
+
+    [Fact, UnitCase("FN-004-02", "UTCID11", "B", Pre = "ACTIVE authenticator; sign-in at the MFA step", Input = "blank recovery code", Return = "No tokens", Exception = "IamException MFA_RECOVERY_CODE_INVALID")]
+    public Task FN004_02_UTCID11_BlankRecoveryCodeIsRefused()
+    {
+        var f = new MfaFlow();
+        f.ActiveFactor();
+        f.ChallengeIssued();
+        return Expect.Failure(() => f.VerifyRecovery("   "), "MFA_RECOVERY_CODE_INVALID");
+    }
+
+    [Fact, UnitCase("FN-004-03", "UTCID05", "B", Pre = "MFA verified 10 minutes 1 second ago (window 10 min)", Input = "regenerate with password", Return = "No new codes",
+        Exception = "IamException MFA_REAUTHENTICATION_REQUIRED")]
+    public Task FN004_03_UTCID05_JustOutsideWindowNeedsRecheck()
+    {
+        var f = new MfaFlow();
+        f.Session.MfaVerifiedAt = FixedClock.T0.AddMinutes(-10).AddSeconds(-1);
+        f.ActiveFactor();
+        return Expect.Failure(() => f.Regenerate(), "MFA_REAUTHENTICATION_REQUIRED");
+    }
 }

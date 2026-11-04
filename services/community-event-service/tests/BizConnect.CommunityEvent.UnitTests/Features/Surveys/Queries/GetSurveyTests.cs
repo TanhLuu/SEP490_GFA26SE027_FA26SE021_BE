@@ -15,9 +15,9 @@ public sealed class GetSurveyTests
     private readonly TestRequests requests = new();
     public GetSurveyTests() { requests.Returns(membership.Reader); }
 
-    [Fact, UnitCase("FN-045-03", "UTCID06", "N", Pre = "Valid stored state", Input = "GetSurvey: returns Questionnaire",
+    [Fact, UnitCase("FN-045-03", "UTCID07", "N", Pre = "Valid stored state", Input = "GetSurvey: returns Questionnaire",
         Return = "Returns Questionnaire", Exception = "None")]
-    public async Task FN045_03_UTCID06_ReturnsQuestionnaire()
+    public async Task FN045_03_UTCID07_ReturnsQuestionnaire()
     {
         var s = store.SeedSurvey();
 

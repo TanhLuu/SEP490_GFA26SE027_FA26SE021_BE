@@ -73,4 +73,8 @@ public sealed class RecommendationTests
     [Fact, UnitCase("FN-036-02", "UTCID03", "A", Pre = "AI answer", Input = "cosine score 1.2 (above 1)", Return = "Rejected", Exception = "RequestFailure 502")]
     public void FN036_02_UTCID03_CosineAboveOneIsRejected() => Assert.Equal(502, Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(), Result(new AiCompanyRecommendation(Partner, 1, 1.2, ScoreKind: "EMBEDDING_COSINE")))).Status);
+
+    [Fact, UnitCase("FN-036-02", "UTCID04", "A", Pre = "AI answer", Input = "answer issued for another association", Return = "Rejected", Exception = "RequestFailure 502 AI_MATCHING_INVALID_RESPONSE")]
+    public void FN036_02_UTCID04_AnswerForAnotherAssociationIsRejected() => Assert.Equal("AI_MATCHING_INVALID_RESPONSE", Assert.Throws<RequestFailure>(() =>
+        MatchingResponseValidation.Validate(Context(), Context(), new AiMatchingResult(Guid.NewGuid(), "BUSINESS_NEED", Subject, [new AiCompanyRecommendation(Partner, 1, 0.5)]))).Code);
 }

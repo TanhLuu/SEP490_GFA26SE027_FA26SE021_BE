@@ -61,4 +61,28 @@ public sealed class OpenReverificationTests
         Assert.Empty(_store.Rows<CompanyVerificationCase>());
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-022-02", "UTCID04", "B", Pre = "Approved active company", Input = "Reason of 9 characters (min 10)",
+        Return = "No case", Exception = "BusinessException:400 VERIFICATION_REASON_REQUIRED")]
+    public async Task FN022_02_UTCID04_ReasonShorterThanTenIsRejected()
+    {
+        TestData.ApprovedBusiness(_store);
+
+        await Expect.Failure(() => new OpenReverificationCommandHandler(Suspension(), Actions(), _store, _actor, _clock)
+            .Handle(new(TestData.CompanyId, new() { Reason = "Too short", DocumentTypes = ["ESTABLISHMENT"], DueDays = 14, Severity = VerificationSeverity.NOTICE }), default), "VERIFICATION_REASON_REQUIRED", 400);
+        Assert.Empty(_store.Rows<CompanyVerificationCase>());
+    }
+
+    [Fact, UnitCase("FN-022-02", "UTCID05", "A", Pre = "A reverification case is already awaiting the owner", Input = "Open another reverification",
+        Return = "Only the first case exists", Exception = "BusinessException:409 VERIFICATION_CASE_ALREADY_OPEN")]
+    public async Task FN022_02_UTCID05_SecondOpenCaseIsRejected()
+    {
+        TestData.ApprovedBusiness(_store);
+        _store.Seed(TestData.DocumentType());
+        await Open();
+
+        await Expect.Failure(() => Open(), "VERIFICATION_CASE_ALREADY_OPEN", 409);
+        Assert.Single(_store.Rows<CompanyVerificationCase>());
+        Assert.Equal(1, _store.Saves);
+    }
 }

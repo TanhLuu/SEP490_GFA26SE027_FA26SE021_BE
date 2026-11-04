@@ -49,4 +49,31 @@ public sealed class StartTenantClosingTests
         Assert.Equal(0, _store.Saves);
         Assert.Empty(_store.Added);
     }
+
+    [Fact, UnitCase("FN-013-03", "UTCID09", "A", Pre = "Tenant is SUSPENDED", Input = "StartTenantClosing", Return = "No write or event", Exception = "ConflictException")]
+    public async Task FN013_03_UTCID09_OnlyActiveTenantStartsClosing()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Execute());
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID10", "B", Pre = "Tenant already CLOSING", Input = "StartTenantClosing", Return = "Reported as already applied; no event", Exception = "None")]
+    public async Task FN013_03_UTCID10_ClosingTenantIsAlreadyClosing()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.CLOSING);
+
+        Assert.True((await Execute()).WasAlreadyApplied);
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID11", "A", Pre = "Signed-in principal has no account id", Input = "StartTenantClosing", Return = "No write or event", Exception = "ForbiddenException")]
+    public async Task FN013_03_UTCID11_AccountIsRequired()
+    {
+        _actor.AccountId = null;
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Execute());
+        Assert.Equal(0, _store.Saves);
+    }
 }

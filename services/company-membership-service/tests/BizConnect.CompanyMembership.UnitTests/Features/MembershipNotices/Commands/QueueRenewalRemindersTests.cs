@@ -27,4 +27,15 @@ public sealed class QueueRenewalRemindersTests
         Assert.Equal(MembershipNotifications.RenewalDue, Assert.Single(scan.Notices).EventType);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-030-05", "UTCID04", "B", Pre = "Default thresholds 7 and 1 days; membership ends in 8 days", Input = "Scanner tick",
+        Return = "Nothing queued yet", Exception = "None")]
+    public async Task FN030_05_UTCID04_MembershipBeyondWidestThresholdIsNotReminded()
+    {
+        _store.Seed(new Membership { MembershipId = Guid.NewGuid(), TenantId = TestData.TenantId, CompanyId = TestData.CompanyId, Status = MembershipStatus.ACTIVE, StartsAt = TestData.Now.AddMonths(-1), EndsAt = TestData.Now.AddDays(8), CreatedAt = TestData.Now.AddMonths(-1), UpdatedAt = TestData.Now, Version = 1 });
+        var scan = new FakeMaintenance(_store);
+
+        Assert.Equal(0, await new QueueRenewalRemindersCommandHandler(scan, _clock).Handle(new(), default));
+        Assert.Empty(scan.Notices);
+    }
 }

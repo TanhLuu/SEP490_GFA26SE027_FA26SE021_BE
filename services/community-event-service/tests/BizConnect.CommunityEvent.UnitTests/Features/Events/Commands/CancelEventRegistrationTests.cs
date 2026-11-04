@@ -58,4 +58,54 @@ public sealed class CancelEventRegistrationTests
         Assert.Empty(_w.Boundary.Cancellations);
         Assert.Equal(0, _w.Store.Flushes);
     }
+
+    [Fact, UnitCase("FN-048-02", "UTCID04", "A", Pre = "Confirmed registration; event started one hour ago", Input = "CancelEventRegistration with current version",
+        Return = "Registration stays CONFIRMED", Exception = "EventStateException")]
+    public async Task FN048_02_UTCID04_CancellationClosesAtEventStart()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN);
+        var r = _w.Store.SeedRegistration(e);
+        _w.Clock.Now = e.StartsAt.AddHours(1);
+
+        await Assert.ThrowsAsync<EventStateException>(() => Cancel(new(TestData.Tenant, e.EventId, new(1))));
+        Assert.Equal(EventRegistrationStatus.CONFIRMED, r.Status);
+        Assert.Equal(0, _w.Store.Flushes);
+    }
+
+    [Fact, UnitCase("FN-048-02", "UTCID05", "A", Pre = "Registration already CANCELLED", Input = "CancelEventRegistration again",
+        Return = "No second cancellation", Exception = "EventStateException")]
+    public async Task FN048_02_UTCID05_CancelledRegistrationCannotBeCancelledAgain()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN);
+        var r = _w.Store.SeedRegistration(e);
+        r.Status = EventRegistrationStatus.CANCELLED;
+
+        await Assert.ThrowsAsync<EventStateException>(() => Cancel(new(TestData.Tenant, e.EventId, new(1))));
+        Assert.Empty(_w.Unit.Messages);
+        Assert.Equal(0, _w.Store.Flushes);
+    }
+
+    [Fact, UnitCase("FN-048-02", "UTCID06", "N", Pre = "Confirmed registration of a free event", Input = "CancelEventRegistration with current version",
+        Return = "CANCELLED; no billing call; lifecycle message queued", Exception = "None")]
+    public async Task FN048_02_UTCID06_FreeEventCancellationSkipsBilling()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN);
+        _w.Store.SeedRegistration(e);
+
+        var result = await Cancel(new(TestData.Tenant, e.EventId, new(1)));
+
+        Assert.Equal((EventRegistrationStatus.CANCELLED, TestData.Now), (result.Status, result.CancelledAt));
+        Assert.Empty(_w.Boundary.Cancellations);
+        Assert.Single(_w.Unit.Messages);
+    }
+
+    [Fact, UnitCase("FN-048-02", "UTCID07", "A", Pre = "One open event", Input = "CancelEventRegistration for an unknown event id",
+        Return = "Nothing changed", Exception = "NotFoundException")]
+    public async Task FN048_02_UTCID07_UnknownEventIsNotFound()
+    {
+        _w.Store.SeedEvent(EventStatus.OPEN);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Cancel(new(TestData.Tenant, Guid.NewGuid(), new(1))));
+        Assert.Equal(0, _w.Store.Flushes);
+    }
 }

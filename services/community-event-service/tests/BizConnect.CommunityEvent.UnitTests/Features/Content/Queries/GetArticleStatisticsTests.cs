@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using BizConnect.Testing;
 using Xunit;
@@ -23,6 +24,17 @@ public sealed class GetArticleStatisticsTests
         var result = await new GetArticleStatisticsQueryHandler(requests, store).Handle(new(TestData.Tenant, a.ArticleId), default);
 
         Assert.Equal(0, result.UniqueReaders);
+        Assert.Single(requests.Calls);
+    }
+
+    [Fact, UnitCase("FN-043-03", "UTCID06", "A", Pre = "Caller cannot manage this article", Input = "GetArticleStatistics",
+        Return = "No statistics disclosed", Exception = "ForbiddenException")]
+    public async Task FN043_03_UTCID06_StatisticsRequireManagementAccess()
+    {
+        var a = TestData.Article();
+        requests.Failure = new ForbiddenException();
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => new GetArticleStatisticsQueryHandler(requests, store).Handle(new(TestData.Tenant, a.ArticleId), default));
         Assert.Single(requests.Calls);
     }
 }

@@ -17,9 +17,9 @@ public sealed class CreateRegistrationTests
     private Task<RegistrationView> Create(RegistrationInput? input = null) =>
         new CreateRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Store, _w.Queries()).Handle(new(input ?? Input()), default);
 
-    [Fact, UnitCase("FN-019-01", "UTCID06", "B", Pre = "Valid stored state", Input = "Description shorter than 10 characters",
+    [Fact, UnitCase("FN-019-01", "UTCID05", "B", Pre = "Valid stored state", Input = "Description shorter than 10 characters",
         Return = "No company created", Exception = "BusinessException:400")]
-    public async Task FN019_01_UTCID06_ShortDescriptionIsRejected()
+    public async Task FN019_01_UTCID05_ShortDescriptionIsRejected()
     {
         await Expect.Failure(() => Create(Input("short")), "COMPANY_DESCRIPTION_INVALID");
         Assert.Empty(_w.Store.Rows<Company>());

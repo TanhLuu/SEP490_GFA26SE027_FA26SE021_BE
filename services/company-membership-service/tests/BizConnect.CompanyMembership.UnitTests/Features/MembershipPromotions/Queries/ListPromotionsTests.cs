@@ -10,9 +10,9 @@ public sealed class ListPromotionsTests
 {
     private readonly MembershipPromotionsWorld _w = new();
 
-    [Fact, UnitCase("FN-029-01", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-029-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN029_01_UTCID06_ReturnsTenantPromotionsWithCurrentState()
+    public async Task FN029_01_UTCID05_ReturnsTenantPromotionsWithCurrentState()
     {
         var package = TestData.Package(_w.Store);
         var row = _w.Seed(package);

@@ -30,4 +30,14 @@ public sealed class KnowledgeDocumentsTests
         Assert.True(result[0].HasOriginalFile);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-031-02", "UTCID07", "A", Pre = "Caller administers another association", Input = "List this association's documents",
+        Return = "No metadata disclosed", Exception = "BusinessException:403 ASSOCIATION_ADMIN_REQUIRED")]
+    public async Task FN031_02_UTCID07_OtherAssociationCannotListDocuments()
+    {
+        Seed();
+        _actor.Tenant = Guid.NewGuid();
+
+        await Expect.Failure(() => new KnowledgeDocumentsQueryHandler(_actor, Client()).Handle(new(TestData.TenantId), default), "ASSOCIATION_ADMIN_REQUIRED", 403);
+    }
 }

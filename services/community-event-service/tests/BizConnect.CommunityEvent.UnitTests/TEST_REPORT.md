@@ -1,47 +1,45 @@
 # CommunityEvent: reduced unit-test suite
 
-## Per-FN cap (2026-11-03, second reduction)
+## 70 test cases per KLOC (2026-11-03)
 
-The suite was cut to **at most 6 cases per FN** to match the density of the other rewritten services. Per FN the selection keeps the first A and first B case, then takes cases round-robin across that FN's test files (N first). Test files left without cases were deleted; shared fixtures were not changed.
+The suite now holds **178 cases (178/178 passed)**, sized so each FN reaches the Report 5 norm of 70 test cases per KLOC: the target per FN is ceil(LOC x 70 / 1000). Cases came from the original suite (217 cases) first, keeping the mutation killers listed under *Mutation proof*; the remainder were written new with the same hand-written fakes.
 
-| Measure | Before | After |
+| Measure | Original | Now |
 | --- | ---: | ---: |
-| Facts / UnitCases | 217 | **132/132 passed** |
-| Test files with cases | | 84 |
+| Facts / UnitCases | 217 | **178/178 passed** |
+| Test files with cases | | 89 |
 
-UTCIDs were renumbered contiguously within each FN (attribute and method name). [case-id-changes.csv](case-id-changes.csv) maps every previous case to its new id or marks it removed; [test-cases.csv](test-cases.csv) lists the current cases. Current run: [TRX](Evidence/community-capped.trx).
+UTCIDs are contiguous within each FN (attribute and method name). [case-id-changes.csv](case-id-changes.csv) maps every original case to its current id or marks it removed; [test-cases.csv](test-cases.csv) lists the current cases. Current run: [TRX](Evidence/community-70kloc.trx).
 
-Every mutation listed under *Mutation proof* below still has at least one killing test in the reduced suite; tests needed for that were kept within the cap. Sections below this one describe the previous state; their case counts, UTCIDs and evidence files refer to that state.
+Sections below this one describe earlier states; their counts, UTCIDs and evidence files refer to those states.
 
-| FN | Before | After |
-| --- | ---: | ---: |
-| FN-043-01 | 15 | 6 |
-| FN-043-02 | 6 | 6 |
-| FN-043-03 | 3 | 3 |
-| FN-043-04 | 10 | 6 |
-| FN-044-01 | 15 | 6 |
-| FN-044-02 | 9 | 6 |
-| FN-045-01 | 5 | 5 |
-| FN-045-02 | 7 | 6 |
-| FN-045-03 | 12 | 6 |
-| FN-045-04 | 4 | 4 |
-| FN-046-01 | 13 | 6 |
-| FN-046-02 | 13 | 6 |
-| FN-046-03 | 3 | 3 |
-| FN-046-04 | 5 | 5 |
-| FN-047-01 | 10 | 6 |
-| FN-047-02 | 7 | 6 |
-| FN-047-03 | 6 | 6 |
-| FN-048-01 | 16 | 6 |
-| FN-048-02 | 3 | 3 |
-| FN-048-03 | 3 | 3 |
-| FN-048-04 | 20 | 6 |
-| FN-049-01 | 4 | 4 |
-| FN-049-02 | 10 | 6 |
-| FN-049-03 | 6 | 6 |
-| FN-049-04 | 12 | 6 |
-
-Updated 2026-11-03 on `feature/capstone-completion`. Permanent edits are confined to this UnitTests project. No commit, bulk staging, source refactor, FE/API contract change, integration-test edit, shared-test edit or csproj edit.
+| FN | LOC | Target (LOC x 70 / 1000) | Cases |
+| --- | ---: | ---: | ---: |
+| FN-043-01 | 61 | 5 | 5 |
+| FN-043-02 | 66 | 5 | 5 |
+| FN-043-03 | 74 | 6 | 6 |
+| FN-043-04 | 187 | 14 | 14 |
+| FN-044-01 | 75 | 6 | 6 |
+| FN-044-02 | 72 | 6 | 6 |
+| FN-045-01 | 51 | 4 | 4 |
+| FN-045-02 | 62 | 5 | 5 |
+| FN-045-03 | 86 | 7 | 7 |
+| FN-045-04 | 89 | 7 | 7 |
+| FN-046-01 | 74 | 6 | 6 |
+| FN-046-02 | 88 | 7 | 7 |
+| FN-046-03 | 76 | 6 | 6 |
+| FN-046-04 | 65 | 5 | 5 |
+| FN-047-01 | 50 | 4 | 4 |
+| FN-047-02 | 50 | 4 | 4 |
+| FN-047-03 | 50 | 4 | 4 |
+| FN-048-01 | 106 | 8 | 8 |
+| FN-048-02 | 88 | 7 | 7 |
+| FN-048-03 | 94 | 7 | 7 |
+| FN-048-04 | 318 | 23 | 23 |
+| FN-049-01 | 30 | 3 | 4 |
+| FN-049-02 | 119 | 9 | 9 |
+| FN-049-03 | 110 | 8 | 8 |
+| FN-049-04 | 150 | 11 | 11 |
 
 ## Verified result
 

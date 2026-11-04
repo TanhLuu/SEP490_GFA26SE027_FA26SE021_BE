@@ -73,4 +73,35 @@ public sealed class SetTemplateVersionActiveTests
         _v2.BodyTemplate = "<p><a href=\"{{actionUrl}}\">Đặt lại</a></p>";
         return Rejected(400, "TEMPLATE_PLACEHOLDER_INVALID");
     }
+
+    [Fact, UnitCase("FN-057-02", "UTCID05", "A", Pre = "No template with this id", Input = "activate a version of it", Return = "Rejected", Exception = "AdminFault 404 EMAIL_TEMPLATE_NOT_FOUND")]
+    public async Task FN057_02_UTCID05_UnknownTemplate()
+    {
+        var error = await Assert.ThrowsAsync<AdminFault>(() => new SetTemplateVersionActiveCommandHandler(_store, _clock).Handle(
+            new SetTemplateVersionActiveCommand(Guid.NewGuid(), _v2.TemplateVersionId, new ActivateTemplateVersion(_v1.TemplateVersionId)), default));
+
+        Assert.Equal((404, "EMAIL_TEMPLATE_NOT_FOUND"), (error.Status, error.Code));
+    }
+
+    [Fact, UnitCase("FN-057-02", "UTCID06", "A", Pre = "Template exists", Input = "activate an unknown version", Return = "Rejected; v1 stays active",
+        Exception = "AdminFault 404 EMAIL_TEMPLATE_VERSION_NOT_FOUND")]
+    public async Task FN057_02_UTCID06_UnknownVersion()
+    {
+        var error = await Assert.ThrowsAsync<AdminFault>(() => Activate(Guid.NewGuid(), _v1.TemplateVersionId));
+
+        Assert.Equal((404, "EMAIL_TEMPLATE_VERSION_NOT_FOUND"), (error.Status, error.Code));
+        Assert.True(_v1.IsActive);
+    }
+
+    [Fact, UnitCase("FN-057-02", "UTCID07", "B", Pre = "Version 1 already active", Input = "activate v1 again, expected active v1", Return = "Nothing changes; v1 keeps its activation time")]
+    public async Task FN057_02_UTCID07_ActivatingTheActiveVersionChangesNothing()
+    {
+        var activatedAt = _v1.ActivatedAt;
+
+        var view = await Activate(_v1.TemplateVersionId, _v1.TemplateVersionId);
+
+        Assert.True(view.IsActive);
+        Assert.Equal(activatedAt, _v1.ActivatedAt);
+        Assert.False(_v2.IsActive);
+    }
 }

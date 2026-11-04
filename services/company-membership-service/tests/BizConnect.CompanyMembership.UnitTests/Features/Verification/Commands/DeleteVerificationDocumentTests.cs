@@ -32,4 +32,19 @@ public sealed class DeleteVerificationDocumentTests
         Assert.Contains(file.ObjectKey, _w.Files.Deleted);
         Assert.Equal(1, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-022-03", "UTCID04", "A", Pre = "File was submitted in previous round", Input = "Valid request",
+        Return = "Evidence retained", Exception = "BusinessException:409")]
+    public async Task FN022_03_UTCID04_ReviewedEvidenceCannotBeRemoved()
+    {
+        var row = _w.Seed();
+
+        var file = await Evidence(row);
+        row.SubmittedAt = file.UploadedAt;
+
+        await Expect.Failure(() => Delete(row, file), "DOCUMENT_ALREADY_SUBMITTED");
+        Assert.Single(_w.Store.Rows<CompanyVerificationDocument>());
+        Assert.Empty(_w.Files.Deleted);
+        Assert.Equal(0, _w.Store.Saves);
+    }
 }

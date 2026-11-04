@@ -31,4 +31,19 @@ public sealed class DeleteAssociationLegalDocumentTests
         Assert.Contains(file.ObjectKey, _w.Files.Deleted);
         Assert.Equal(1, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-012-04", "UTCID04", "A", Pre = "Evidence already submitted", Input = "Valid request",
+        Return = "Reviewed evidence retained", Exception = "ConflictException")]
+    public async Task FN012_04_UTCID04_RetainsPreviouslySubmittedEvidence()
+    {
+        var row = _w.Store.Seed(AssociationVerificationStatus.NEED_MORE_INFO);
+
+        var file = await _w.Store.SeedDocument(row, _w.Files);
+        row.SubmittedAt = file.UploadedAt;
+
+        await Assert.ThrowsAsync<ConflictException>(() => Delete(row, file));
+        Assert.Single(_w.Store.Documents);
+        Assert.Empty(_w.Files.Deleted);
+        Assert.Equal(0, _w.Store.Saves);
+    }
 }

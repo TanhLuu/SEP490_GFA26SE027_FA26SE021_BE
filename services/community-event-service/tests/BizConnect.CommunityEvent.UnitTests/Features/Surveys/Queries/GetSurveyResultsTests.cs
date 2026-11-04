@@ -50,4 +50,38 @@ public sealed class GetSurveyResultsTests
         Assert.Null(result.EligibleCompanies);
         Assert.Null(result.ParticipationRate);
     }
+
+    [Fact, UnitCase("FN-045-04", "UTCID05", "A", Pre = "One closed survey", Input = "GetSurveyResults for an unknown survey id",
+        Return = "No results", Exception = "NotFoundException")]
+    public async Task FN045_04_UTCID05_UnknownSurveyIsNotFound()
+    {
+        store.SeedSurvey(SurveyStatus.CLOSED);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Read(new(TestData.Tenant, Guid.NewGuid())));
+    }
+
+    [Fact, UnitCase("FN-045-04", "UTCID06", "A", Pre = "Caller lacks SURVEY_READ", Input = "GetSurveyResults",
+        Return = "No aggregate read", Exception = "ForbiddenException")]
+    public async Task FN045_04_UTCID06_ResultsRequireSurveyReadPermission()
+    {
+        var s = store.SeedSurvey(SurveyStatus.CLOSED);
+        access.Failure = new ForbiddenException();
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Read(new(TestData.Tenant, s.SurveyId)));
+        Assert.Equal(0, store.ReadLocks);
+    }
+
+    [Fact, UnitCase("FN-045-04", "UTCID07", "N", Pre = "Anonymous survey with legacy responses lacking company identity (1 of 3 known)", Input = "GetSurveyResults",
+        Return = "Total shown; participation reported as unknown", Exception = "None")]
+    public async Task FN045_04_UTCID07_LegacyAnonymousParticipationIsUnknown()
+    {
+        var s = store.SeedSurvey(SurveyStatus.CLOSED, anonymous: true);
+        store.Result = new(3, new Dictionary<Guid, SurveyAnswerAggregate>(), new Dictionary<Guid, long>(), 1, 1);
+
+        var result = await Read(new(TestData.Tenant, s.SurveyId));
+
+        Assert.Equal(3, result.TotalResponses);
+        Assert.Null(result.ParticipatingCompanies);
+        Assert.Null(result.ParticipationRate);
+    }
 }

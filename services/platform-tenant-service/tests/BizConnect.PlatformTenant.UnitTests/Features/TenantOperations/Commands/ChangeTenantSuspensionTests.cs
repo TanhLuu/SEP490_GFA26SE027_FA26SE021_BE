@@ -52,4 +52,38 @@ public sealed class ChangeTenantSuspensionTests
         Assert.Empty(_store.Added);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-013-02", "UTCID07", "A", Pre = "Tenant id unknown", Input = "Suspend with a reason", Return = "No lifecycle change", Exception = "NotFoundException")]
+    public async Task FN013_02_UTCID07_UnknownTenant()
+    {
+        _store.Row = null;
+
+        await Assert.ThrowsAsync<NotFoundException>(() => new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock)
+            .Handle(new(TestData.TenantId, true, new() { Version = 1, Reason = "Manual platform review" }), default));
+        Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-013-02", "UTCID08", "A", Pre = "Valid stored state", Input = "Suspend without a version", Return = "No lifecycle change", Exception = "ConflictException")]
+    public async Task FN013_02_UTCID08_VersionIsRequired()
+    {
+        await Assert.ThrowsAsync<ConflictException>(() => new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock)
+            .Handle(new(TestData.TenantId, true, new() { Version = null, Reason = "Manual platform review" }), default));
+        Assert.Equal(TenantStatus.ACTIVE, _store.Row!.Status);
+    }
+
+    [Fact, UnitCase("FN-013-02", "UTCID09", "A", Pre = "Tenant already SUSPENDED", Input = "Suspend again with current version", Return = "No event", Exception = "ConflictException")]
+    public async Task FN013_02_UTCID09_SuspendedTenantCannotBeSuspendedAgain()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Change());
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-013-02", "UTCID10", "A", Pre = "Tenant ACTIVE", Input = "Restore with current version", Return = "No event", Exception = "ConflictException")]
+    public async Task FN013_02_UTCID10_ActiveTenantHasNothingToRestore()
+    {
+        await Assert.ThrowsAsync<ConflictException>(() => Change(suspend: false));
+        Assert.Empty(_store.Added);
+    }
 }

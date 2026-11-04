@@ -1,3 +1,5 @@
+using BizConnect.IAM.Application.Features.Authorization.Commands.RevokeRoleAssignment;
+using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Staff;
 using BizConnect.IAM.Application.Features.Staff.Commands.ReinstateStaff;
 using BizConnect.IAM.Application.Features.Staff.Commands.ReissueTemporaryPassword;
@@ -129,4 +131,60 @@ public sealed class StaffAccountTests
 
         await Expect.Failure(() => Reissue(created.AccountId, Guid.NewGuid()), "STAFF_ACCOUNT_NOT_FOUND");
     }
+
+    private Task<AssignmentView> Revoke(Guid assignment, string reason = "Nghỉ việc", long? version = 0) =>
+        new RevokeRoleAssignmentCommandHandler(H.Rbac, _w.Roles(), H.Scopes, H.Clock).Handle(new(assignment, new RevokeRoleRequest { Reason = reason, Version = version }), default);
+
+    [Fact, UnitCase("FN-009-02", "UTCID06", "A", Pre = "Staff role at version 0", Input = "revoke with version 1 (stale)", Return = "Role stays ACTIVE", Exception = "IamException CONCURRENCY_CONFLICT")]
+    public async Task FN009_02_UTCID06_StaleRevokeIsRejected()
+    {
+        var created = await _w.CreateStaff();
+
+        await Expect.Failure(() => Revoke(created.AssignmentId, version: 1), "CONCURRENCY_CONFLICT");
+    }
+
+    [Fact, UnitCase("FN-009-02", "UTCID07", "B", Pre = "Staff role ACTIVE", Input = "revoke without version", Return = "Role stays ACTIVE", Exception = "IamException VERSION_REQUIRED")]
+    public async Task FN009_02_UTCID07_RevokeNeedsVersion()
+    {
+        var created = await _w.CreateStaff();
+
+        await Expect.Failure(() => Revoke(created.AssignmentId, version: null), "VERSION_REQUIRED");
+    }
+
+    [Fact, UnitCase("FN-009-02", "UTCID08", "A", Pre = "No role assignment with this id", Input = "revoke it", Return = "Nothing revoked", Exception = "IamException RESOURCE_NOT_FOUND")]
+    public Task FN009_02_UTCID08_UnknownAssignment() => Expect.Failure(() => Revoke(Guid.NewGuid()), "RESOURCE_NOT_FOUND");
+
+    [Fact, UnitCase("FN-009-02", "UTCID09", "B", Pre = "Staff role ACTIVE", Input = "reason of 501 characters (max 500)", Return = "Role stays ACTIVE", Exception = "IamException INVALID_REVOKE_REASON")]
+    public async Task FN009_02_UTCID09_ReasonOver500IsRejected()
+    {
+        var created = await _w.CreateStaff();
+
+        await Expect.Failure(() => Revoke(created.AssignmentId, new string('r', 501)), "INVALID_REVOKE_REASON");
+    }
+
+    [Fact, UnitCase("FN-009-02", "UTCID10", "A", Pre = "Former staff; role OLD_ROLE is INACTIVE", Input = "reinstate with OLD_ROLE", Return = "Nothing granted", Exception = "IamException STAFF_ROLE_INVALID")]
+    public Task FN009_02_UTCID10_ReinstateNeedsActiveRole()
+    {
+        var former = H.Accounts.Seed("former@hiephoi.vn");
+        H.Rbac.Assign(former.AccountId, _w.Editor, ScopeType.TENANT, _w.Tenant, RoleAssignmentStatus.REVOKED);
+        var inactive = H.Rbac.SeedCustom(_w.Tenant, "OLD_ROLE", RoleStatus.INACTIVE);
+        return Expect.Failure(() => new ReinstateStaffCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Clock)
+            .Handle(new(former.AccountId, new ReinstateStaffRequest { RoleId = inactive.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = _w.Tenant }), default), "STAFF_ROLE_INVALID");
+    }
+
+    [Fact, UnitCase("FN-009-02", "UTCID11", "B", Pre = "Staff list of T1", Input = "page 0", Return = "No list", Exception = "IamException INVALID_PAGINATION")]
+    public Task FN009_02_UTCID11_PageZeroIsRejected() =>
+        Expect.Failure(() => new ListStaffAccountsQueryHandler(H.Rbac, _w.Staff).Handle(new(_w.InTenant(), null, 0, 20), default), "INVALID_PAGINATION");
+
+    [Fact, UnitCase("FN-009-03", "UTCID04", "A", Pre = "Staff created, then SUSPENDED", Input = "reissue", Return = "Unchanged", Exception = "IamException STAFF_ACCOUNT_NOT_FOUND")]
+    public async Task FN009_03_UTCID04_SuspendedStaffGetsNoNewPassword()
+    {
+        var created = await _w.CreateStaff();
+        H.Accounts.Accounts[created.AccountId].Status = AccountStatus.SUSPENDED;
+
+        await Expect.Failure(() => Reissue(created.AccountId), "STAFF_ACCOUNT_NOT_FOUND");
+    }
+
+    [Fact, UnitCase("FN-009-03", "UTCID05", "A", Pre = "No account with this id", Input = "reissue", Return = "Nothing sent", Exception = "IamException STAFF_ACCOUNT_NOT_FOUND")]
+    public Task FN009_03_UTCID05_UnknownAccount() => Expect.Failure(() => Reissue(Guid.NewGuid()), "STAFF_ACCOUNT_NOT_FOUND");
 }

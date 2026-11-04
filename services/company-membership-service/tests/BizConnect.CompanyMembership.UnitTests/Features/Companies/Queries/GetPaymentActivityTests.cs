@@ -10,9 +10,9 @@ public sealed class GetPaymentActivityTests
 {
     private readonly FakeCompanyStore _store=new();
 
-    [Fact, UnitCase("FN-020-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-020-01", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN020_01_UTCID05_ReturnsAuthoritativeCompanyStatusAndVersion()
+    public async Task FN020_01_UTCID04_ReturnsAuthoritativeCompanyStatusAndVersion()
     {
         _store.Seed(TestData.Company());
 

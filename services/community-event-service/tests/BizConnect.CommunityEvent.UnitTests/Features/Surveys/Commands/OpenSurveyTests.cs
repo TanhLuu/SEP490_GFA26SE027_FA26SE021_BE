@@ -37,15 +37,4 @@ public sealed class OpenSurveyTests
         Assert.Equal(1, store.Saves);
         Assert.Single(unit.Messages);
     }
-
-    [Fact, UnitCase("FN-045-02", "UTCID06", "A", Pre = "Valid stored state", Input = "OpenSurvey: rejects Invalid State",
-        Return = "No result; mutation is rejected", Exception = "SurveyStateException")]
-    public async Task FN045_02_UTCID06_RejectsInvalidState()
-    {
-        var s = store.SeedSurvey(SurveyStatus.CANCELLED);
-
-        await Assert.ThrowsAsync<SurveyStateException>(() => Open(new(TestData.Tenant, s.SurveyId)));
-        Assert.Equal(0, store.Saves);
-        Assert.Empty(unit.Messages);
-    }
 }

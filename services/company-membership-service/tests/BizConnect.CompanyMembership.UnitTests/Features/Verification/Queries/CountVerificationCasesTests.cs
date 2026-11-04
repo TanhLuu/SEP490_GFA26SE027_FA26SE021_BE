@@ -20,9 +20,9 @@ public sealed class CountVerificationCasesTests
         return _store.Seed(new CompanyVerificationCase { CaseId=Guid.NewGuid(),CompanyId=TestData.CompanyId,Kind=kind,Status=status,Reason="Update verified business information",ProposedDisplayName=kind==VerificationCaseKind.CHANGE_REQUEST ? "New business name" : null,RequestedDocumentTypes=kind==VerificationCaseKind.REVERIFICATION ? ["ESTABLISHMENT"] : [],OpenedByAccountId=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-2),UpdatedAt=TestData.Now.AddDays(-2),SubmittedAt=status==VerificationCaseStatus.SUBMITTED ? TestData.Now.AddDays(-1) : null,Version=2 });
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-04", "UTCID08", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_04_UTCID04_CountsReviewAndOverdueQueues()
+    public async Task FN022_04_UTCID08_CountsReviewAndOverdueQueues()
     {
         Seed(VerificationCaseStatus.SUBMITTED);
         var overdue = Seed(kind: VerificationCaseKind.REVERIFICATION);

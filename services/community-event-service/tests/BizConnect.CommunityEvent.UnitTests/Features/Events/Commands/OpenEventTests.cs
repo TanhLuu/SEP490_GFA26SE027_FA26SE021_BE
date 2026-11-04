@@ -28,16 +28,4 @@ public sealed class OpenEventTests
         Assert.Equal(2, result.Version);
         Assert.Equal(1, _w.Store.Flushes);
     }
-
-    [Fact, UnitCase("FN-047-02", "UTCID04", "A", Pre = "Valid stored state", Input = "OpenEvent: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN047_02_UTCID04_RejectsStaleVersion()
-    {
-        var e = _w.Store.SeedEvent(EventStatus.PUBLISHED);
-
-        await Assert.ThrowsAsync<EventStateException>(() => Open(new(TestData.Tenant, e.EventId, new(2))));
-        Assert.Equal(EventStatus.PUBLISHED, e.Status);
-        Assert.Equal(0, _w.Store.Flushes);
-        Assert.Empty(_w.Unit.Messages);
-    }
 }

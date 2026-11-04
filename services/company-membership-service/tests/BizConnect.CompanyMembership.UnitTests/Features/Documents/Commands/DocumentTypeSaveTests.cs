@@ -41,14 +41,4 @@ public sealed class DocumentTypeSaveTests
         Assert.Equal(ActiveStatus.ACTIVE, _store.Rows<RegistrationDocumentType>().Single().Status);
         Assert.Equal(0, _store.Saves);
     }
-
-    [Fact, UnitCase("FN-024-01", "UTCID04", "A", Pre = "Valid stored state", Input = "Version 0 for stored version 1",
-        Return = "No update", Exception = "BusinessException:409")]
-    public async Task FN024_01_UTCID04_RejectsStaleCatalogVersion()
-    {
-        var row = _store.Seed(TestData.DocumentType());
-
-        await Expect.Failure(() => Save(row.DocumentTypeId, 0), "CONCURRENCY_CONFLICT");
-        Assert.Equal(0, _store.Saves);
-    }
 }

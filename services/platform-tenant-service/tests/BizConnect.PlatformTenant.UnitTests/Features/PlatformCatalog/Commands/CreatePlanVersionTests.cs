@@ -66,4 +66,75 @@ public sealed class CreatePlanVersionTests
         await Assert.ThrowsAsync<ConflictException>(() => Create(Request()with { EffectiveFrom = _store.Versions.Single().EffectiveFrom }));
         Assert.Empty(_store.Added);
     }
+
+    [Fact, UnitCase("FN-015-02", "UTCID07", "A", Pre = "Valid stored state", Input = "Features not sent (null)", Return = "No snapshot", Exception = "ApplicationValidationException")]
+    public async Task FN015_02_UTCID07_FeatureListIsRequired()
+    {
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { Features = null! }));
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID08", "A", Pre = "Valid stored state", Input = "Billing period not sent", Return = "No snapshot", Exception = "ApplicationValidationException")]
+    public async Task FN015_02_UTCID08_BillingPeriodIsRequired()
+    {
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { BillingPeriod = null }));
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID09", "B", Pre = "Valid stored state", Input = "VersionNo -1", Return = "No snapshot", Exception = "ApplicationValidationException")]
+    public Task FN015_02_UTCID09_NegativeVersionNumberIsRejected() =>
+        Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { VersionNo = -1 }));
+
+    [Fact, UnitCase("FN-015-02", "UTCID10", "B", Pre = "Price range 1,000 to 50,000,000 VND", Input = "Price 999", Return = "No snapshot", Exception = "ApplicationValidationException PLAN_PRICE_OUT_OF_RANGE")]
+    public async Task FN015_02_UTCID10_PriceBelowMinimumIsRejected()
+    {
+        var error = await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { PriceAmount = 999 }));
+        Assert.Equal("PLAN_PRICE_OUT_OF_RANGE", error.Code);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID11", "B", Pre = "Price range 1,000 to 50,000,000 VND", Input = "Price 1,000", Return = "Version 2 created at 1,000", Exception = "None")]
+    public async Task FN015_02_UTCID11_MinimumPriceIsAccepted() => Assert.Equal(1_000m, (await Create(Request() with { PriceAmount = 1_000 })).PriceAmount);
+
+    [Fact, UnitCase("FN-015-02", "UTCID12", "B", Pre = "Price range 1,000 to 50,000,000 VND", Input = "Price 50,000,001", Return = "No snapshot", Exception = "ApplicationValidationException PLAN_PRICE_OUT_OF_RANGE")]
+    public async Task FN015_02_UTCID12_PriceAboveMaximumIsRejected()
+    {
+        var error = await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { PriceAmount = 50_000_001 }));
+        Assert.Equal("PLAN_PRICE_OUT_OF_RANGE", error.Code);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID13", "N", Pre = "Version 1 exists", Input = "Explicit version 5, later effective date", Return = "Version 5 created as requested", Exception = "None")]
+    public async Task FN015_02_UTCID13_ExplicitVersionNumberIsKept() => Assert.Equal(5, (await Create(Request() with { VersionNo = 5 })).VersionNo);
+
+    [Fact, UnitCase("FN-015-02", "UTCID14", "A", Pre = "Valid stored state", Input = "Unknown plan id", Return = "No snapshot", Exception = "NotFoundException")]
+    public async Task FN015_02_UTCID14_UnknownPlan()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => new CreatePlanVersionCommandHandler(_store, _store, _store, _store, _clock, _ai).Handle(new(Guid.NewGuid(), Request()), default));
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID15", "A", Pre = "Valid stored state", Input = "Unknown quota id", Return = "No snapshot", Exception = "NotFoundException")]
+    public async Task FN015_02_UTCID15_UnknownQuota()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => Create(Request() with { Quotas = [new(Guid.NewGuid(), 10)] }));
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID16", "A", Pre = "Feature exists but is INACTIVE", Input = "Version including that feature", Return = "No snapshot", Exception = "ApplicationValidationException")]
+    public async Task FN015_02_UTCID16_InactiveFeatureCannotBeSold()
+    {
+        var spec = ImplementedCatalog.Definition.Features[0];
+        var inactive = BizConnect.PlatformTenant.Domain.Rules.FeatureDefinitionRules.Create(spec.Code, spec.Name, spec.Description, CatalogStatus.INACTIVE);
+        _store.Features.Add(inactive);
+
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { Features = [new(inactive.FeatureId)] }));
+        Assert.Empty(_store.Added);
+    }
+
+    [Fact, UnitCase("FN-015-02", "UTCID17", "B", Pre = "Valid stored state", Input = "Quota limit -1", Return = "No snapshot", Exception = "ApplicationValidationException")]
+    public Task FN015_02_UTCID17_NegativeLimitIsRejected() =>
+        Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { Quotas = [new(_store.Quotas[0].QuotaId, -1)] }));
+
+    [Fact, UnitCase("FN-015-02", "UTCID18", "A", Pre = "Valid stored state", Input = "Quota limit 2.5", Return = "No snapshot", Exception = "ApplicationValidationException")]
+    public Task FN015_02_UTCID18_FractionalLimitIsRejected() =>
+        Assert.ThrowsAsync<ApplicationValidationException>(() => Create(Request() with { Quotas = [new(_store.Quotas[0].QuotaId, 2.5m)] }));
 }

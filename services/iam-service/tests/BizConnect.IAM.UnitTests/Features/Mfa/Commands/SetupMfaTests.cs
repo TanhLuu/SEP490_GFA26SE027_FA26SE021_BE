@@ -115,4 +115,21 @@ public sealed class SetupMfaTests
         Assert.True(status.Enabled);
         Assert.Equal(2, status.RecoveryCodesRemaining);
     }
+
+    [Fact, UnitCase("FN-004-01", "UTCID10", "A", Pre = "Signed-in account without MFA", Input = "wrong current password", Return = "No authenticator", Exception = "IamException CURRENT_PASSWORD_INVALID")]
+    public async Task FN004_01_UTCID10_SetupNeedsPassword()
+    {
+        await Expect.Failure(() => _f.Setup("Wrong1!x"), "CURRENT_PASSWORD_INVALID");
+        Assert.Empty(_f.H.Mfa.Factors);
+    }
+
+    [Fact, UnitCase("FN-004-01", "UTCID11", "B", Pre = "PENDING authenticator", Input = "code 654321 from the next 30-second window", Return = "Authenticator ACTIVE (clock drift allowed)")]
+    public async Task FN004_01_UTCID11_NextWindowCodeIsAccepted()
+    {
+        var setup = await _f.Setup();
+
+        await _f.Confirm(setup.FactorId, "654321");
+
+        Assert.Equal(MfaFactorStatus.ACTIVE, _f.H.Mfa.Factors.Single().Status);
+    }
 }

@@ -10,9 +10,9 @@ public sealed class GetCompanyMembershipTests
 {
     private readonly MembershipsWorld _w = new();
 
-    [Fact, UnitCase("FN-030-03", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-030-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_03_UTCID04_ReturnsNamedMembershipAndCurrentPaidPeriod()
+    public async Task FN030_03_UTCID03_ReturnsNamedMembershipAndCurrentPaidPeriod()
     {
         var row = _w.ActiveMember();
 

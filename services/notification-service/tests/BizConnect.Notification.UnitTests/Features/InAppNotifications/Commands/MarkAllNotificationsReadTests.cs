@@ -27,4 +27,15 @@ public sealed class MarkAllNotificationsReadTests
         Assert.Equal(2, count);
         Assert.Null(_store.Rows.Single(r => r.AccountId == other).View.ReadAt);
     }
+
+    [Fact, UnitCase("FN-055-02", "UTCID06", "B", Pre = "Every notification of the account is already read", Input = "account id", Return = "0; nothing changes")]
+    public async Task FN055_02_UTCID06_NothingUnreadMarksNothing()
+    {
+        _store.Add(_me, TestData.T0, readAt: TestData.T0);
+
+        var count = await new MarkAllNotificationsReadCommandHandler(_store, new TestClock(TestData.T0.AddHours(1)))
+            .Handle(new MarkAllNotificationsReadCommand(_me), default);
+
+        Assert.Equal(0, count);
+    }
 }

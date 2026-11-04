@@ -170,4 +170,34 @@ public sealed class SignInTests
         PendingInitial().Session.IdleExpiresAt = FixedClock.T0;
         return Expect.Failure(() => CompleteInitial("MyOwn2@pass"), "MFA_CHALLENGE_INVALID");
     }
+
+    [Fact, UnitCase("FN-002-01", "UTCID09", "A", Pre = "Any state", Input = "email 'not-an-email'", Return = "Same error as a wrong password; dummy hash still computed",
+        Exception = "IamException INVALID_CREDENTIALS")]
+    public async Task FN002_01_UTCID09_MalformedEmailGivesSameError()
+    {
+        await Expect.Failure(() => _h.Login(Credentials("not-an-email")), "INVALID_CREDENTIALS");
+        Assert.Equal(1, _h.Dummy.Calls);
+    }
+
+    [Fact, UnitCase("FN-002-01", "UTCID10", "A", Pre = "Account PENDING_VERIFICATION", Input = "correct password", Return = "No session", Exception = "IamException EMAIL_VERIFICATION_REQUIRED")]
+    public Task FN002_01_UTCID10_UnverifiedAccountIsRefused()
+    {
+        _h.Accounts.Seed(status: AccountStatus.PENDING_VERIFICATION, verified: false);
+        return Expect.Failure(() => _h.Login(Credentials()), "EMAIL_VERIFICATION_REQUIRED");
+    }
+
+    [Fact, UnitCase("FN-002-01", "UTCID11", "A", Pre = "Account DEACTIVATED", Input = "correct password", Return = "No session", Exception = "IamException ACCOUNT_DEACTIVATED")]
+    public Task FN002_01_UTCID11_DeactivatedAccountIsRefused()
+    {
+        _h.Accounts.Seed(status: AccountStatus.DEACTIVATED);
+        return Expect.Failure(() => _h.Login(Credentials()), "ACCOUNT_DEACTIVATED");
+    }
+
+    [Fact, UnitCase("FN-002-01", "UTCID12", "B", Pre = "Account locked until exactly T0", Input = "correct password at T0", Return = "Signed in (lock has ended)")]
+    public async Task FN002_01_UTCID12_LockEndingNowAllowsSignIn()
+    {
+        _h.Accounts.States[_h.Accounts.Seed().AccountId].LockedUntil = FixedClock.T0;
+
+        Assert.IsType<TokenPair>(await _h.Login(Credentials()));
+    }
 }

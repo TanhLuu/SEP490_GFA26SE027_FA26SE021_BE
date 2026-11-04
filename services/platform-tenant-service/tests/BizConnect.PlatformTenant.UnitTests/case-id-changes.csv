@@ -18,78 +18,78 @@ FN-012-02,UTCID04,FN012_02_UTCID04_OperatingTenantCannotBuyInitialTerm,FN-012-02
 FN-012-03,UTCID01,FN012_03_UTCID01_ReturnsOwnRegistration,FN-012-03,UTCID01,FN012_03_UTCID01_ReturnsOwnRegistration,retained
 FN-012-03,UTCID02,FN012_03_UTCID02_HidesAnotherAccountsRegistration,FN-012-03,UTCID02,FN012_03_UTCID02_HidesAnotherAccountsRegistration,retained
 FN-012-03,UTCID03,FN012_03_UTCID03_ProcessesPayloadOnce,FN-012-03,UTCID03,FN012_03_UTCID03_ProcessesPayloadOnce,retained
-FN-012-03,UTCID04,FN012_03_UTCID04_RecordsTransientFailureForRetry,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID05,FN012_03_UTCID05_DoesNotSwallowCallerCancellation,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID06,FN012_03_UTCID06_RunsRecoveryOnce,FN-012-03,UTCID04,FN012_03_UTCID04_RunsRecoveryOnce,renumbered after per-FN cap
-FN-012-03,UTCID07,FN012_03_UTCID07_CancelsInitialTermAndReleasesSelectedPlan,FN-012-03,UTCID05,FN012_03_UTCID05_CancelsInitialTermAndReleasesSelectedPlan,renumbered after per-FN cap
-FN-012-03,UTCID08,FN012_03_UTCID08_AnotherAccountCannotCancelInitialPurchase,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID09,FN012_03_UTCID09_ForwardsOnlyOwnedInitialPurchase,FN-012-03,UTCID06,FN012_03_UTCID06_ForwardsOnlyOwnedInitialPurchase,renumbered after per-FN cap
-FN-012-03,UTCID10,FN012_03_UTCID10_RejectsAnotherAccountBeforeBilling,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID11,FN012_03_UTCID11_RejectsMissingRequestIdentity,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID12,FN012_03_UTCID12_ForwardsOnlyOwnedInitialPurchase,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID13,FN012_03_UTCID13_RejectsAnotherAccountBeforeBilling,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID14,FN012_03_UTCID14_RejectsMissingRequestIdentity,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID15,FN012_03_UTCID15_ForwardsOnlyOwnedInitialPurchase,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID16,FN012_03_UTCID16_RejectsAnotherAccountBeforeBilling,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID17,FN012_03_UTCID17_MapsBillingFailureToUnavailable,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID18,FN012_03_UTCID18_ReturnsDispatcherOutcome,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID19,FN012_03_UTCID19_ForwardsAccountToExistingRegistrationContract,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID20,FN012_03_UTCID20_ActivatesPreparedTenantAndReplaysWithoutSecondEvent,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID21,FN012_03_UTCID21_StorageFailureLeavesTenantProvisioning,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID22,FN012_03_UTCID22_UnapprovedDossierBlocksActivation,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID23,FN012_03_UTCID23_IncompleteAdministratorPreparationBlocksActivation,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID24,FN012_03_UTCID24_RecordsVerifiedInvoiceAndDeduplicatesReplay,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID25,FN012_03_UTCID25_ReusedEventIdWithDifferentPayloadIsRejected,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID26,FN012_03_UTCID26_WrongSubscriptionOwnerRecordsFailedInbox,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID27,FN012_03_UTCID27_DispatchesInvoicesAndCompletesReadyTenant,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID28,FN012_03_UTCID28_UnpreparedTenantIsNotActivated,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID29,FN012_03_UTCID29_EnsuresAndReportsStorage,,,,removed: at most 6 cases per FN
-FN-012-03,UTCID30,FN012_03_UTCID30_ReportsUnavailableOwner,,,,removed: at most 6 cases per FN
+FN-012-03,UTCID04,FN012_03_UTCID04_RecordsTransientFailureForRetry,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID05,FN012_03_UTCID05_DoesNotSwallowCallerCancellation,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID06,FN012_03_UTCID06_RunsRecoveryOnce,FN-012-03,UTCID04,FN012_03_UTCID04_RunsRecoveryOnce,renumbered
+FN-012-03,UTCID07,FN012_03_UTCID07_CancelsInitialTermAndReleasesSelectedPlan,FN-012-03,UTCID05,FN012_03_UTCID05_CancelsInitialTermAndReleasesSelectedPlan,renumbered
+FN-012-03,UTCID08,FN012_03_UTCID08_AnotherAccountCannotCancelInitialPurchase,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID09,FN012_03_UTCID09_ForwardsOnlyOwnedInitialPurchase,FN-012-03,UTCID06,FN012_03_UTCID06_ForwardsOnlyOwnedInitialPurchase,renumbered
+FN-012-03,UTCID10,FN012_03_UTCID10_RejectsAnotherAccountBeforeBilling,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID11,FN012_03_UTCID11_RejectsMissingRequestIdentity,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID12,FN012_03_UTCID12_ForwardsOnlyOwnedInitialPurchase,FN-012-03,UTCID07,FN012_03_UTCID07_ForwardsOnlyOwnedInitialPurchase,renumbered
+FN-012-03,UTCID13,FN012_03_UTCID13_RejectsAnotherAccountBeforeBilling,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID14,FN012_03_UTCID14_RejectsMissingRequestIdentity,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID15,FN012_03_UTCID15_ForwardsOnlyOwnedInitialPurchase,FN-012-03,UTCID08,FN012_03_UTCID08_ForwardsOnlyOwnedInitialPurchase,renumbered
+FN-012-03,UTCID16,FN012_03_UTCID16_RejectsAnotherAccountBeforeBilling,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID17,FN012_03_UTCID17_MapsBillingFailureToUnavailable,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID18,FN012_03_UTCID18_ReturnsDispatcherOutcome,FN-012-03,UTCID09,FN012_03_UTCID09_ReturnsDispatcherOutcome,renumbered
+FN-012-03,UTCID19,FN012_03_UTCID19_ForwardsAccountToExistingRegistrationContract,FN-012-03,UTCID10,FN012_03_UTCID10_ForwardsAccountToExistingRegistrationContract,renumbered
+FN-012-03,UTCID20,FN012_03_UTCID20_ActivatesPreparedTenantAndReplaysWithoutSecondEvent,FN-012-03,UTCID11,FN012_03_UTCID11_ActivatesPreparedTenantAndReplaysWithoutSecondEvent,renumbered
+FN-012-03,UTCID21,FN012_03_UTCID21_StorageFailureLeavesTenantProvisioning,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID22,FN012_03_UTCID22_UnapprovedDossierBlocksActivation,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID23,FN012_03_UTCID23_IncompleteAdministratorPreparationBlocksActivation,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID24,FN012_03_UTCID24_RecordsVerifiedInvoiceAndDeduplicatesReplay,FN-012-03,UTCID12,FN012_03_UTCID12_RecordsVerifiedInvoiceAndDeduplicatesReplay,renumbered
+FN-012-03,UTCID25,FN012_03_UTCID25_ReusedEventIdWithDifferentPayloadIsRejected,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID26,FN012_03_UTCID26_WrongSubscriptionOwnerRecordsFailedInbox,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID27,FN012_03_UTCID27_DispatchesInvoicesAndCompletesReadyTenant,FN-012-03,UTCID13,FN012_03_UTCID13_DispatchesInvoicesAndCompletesReadyTenant,renumbered
+FN-012-03,UTCID28,FN012_03_UTCID28_UnpreparedTenantIsNotActivated,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-03,UTCID29,FN012_03_UTCID29_EnsuresAndReportsStorage,FN-012-03,UTCID14,FN012_03_UTCID14_EnsuresAndReportsStorage,renumbered
+FN-012-03,UTCID30,FN012_03_UTCID30_ReportsUnavailableOwner,,,,removed: not needed for the 70 cases/KLOC target
 FN-012-04,UTCID01,FN012_04_UTCID01_AllowsOwnTenantProfileUpdate,FN-012-04,UTCID01,FN012_04_UTCID01_AllowsOwnTenantProfileUpdate,retained
 FN-012-04,UTCID02,FN012_04_UTCID02_RejectsCrossTenantAccess,FN-012-04,UTCID02,FN012_04_UTCID02_RejectsCrossTenantAccess,retained
 FN-012-04,UTCID03,FN012_04_UTCID03_DeletesUnsubmittedEvidence,FN-012-04,UTCID03,FN012_04_UTCID03_DeletesUnsubmittedEvidence,retained
-FN-012-04,UTCID04,FN012_04_UTCID04_RetainsPreviouslySubmittedEvidence,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID05,FN012_04_UTCID05_SubmitsCompleteChecklistAndNotifiesPlatform,FN-012-04,UTCID04,FN012_04_UTCID04_SubmitsCompleteChecklistAndNotifiesPlatform,renumbered after per-FN cap
-FN-012-04,UTCID06,FN012_04_UTCID06_MissingRequiredTypePreventsSubmission,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID07,FN012_04_UTCID07_ReverificationRequiresFreshEvidence,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID08,FN012_04_UTCID08_StartsInitialDossierAndStoresEvidence,FN-012-04,UTCID05,FN012_04_UTCID05_StartsInitialDossierAndStoresEvidence,renumbered after per-FN cap
-FN-012-04,UTCID09,FN012_04_UTCID09_RejectsStaleDossierBeforeStorage,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID10,FN012_04_UTCID10_CompensatesBinaryWhenDatabaseCommitFails,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID11,FN012_04_UTCID11_RejectsTwentyFirstDocument,FN-012-04,UTCID06,FN012_04_UTCID06_RejectsTwentyFirstDocument,renumbered after per-FN cap
-FN-012-04,UTCID12,FN012_04_UTCID12_ReturnsDossierAndChecklist,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID13,FN012_04_UTCID13_ResolvesAssignedAdministratorsTenant,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID14,FN012_04_UTCID14_AnotherAccountCannotResolveRegistration,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID15,FN012_04_UTCID15_ReturnsScopedDocumentBytes,,,,removed: at most 6 cases per FN
-FN-012-04,UTCID16,FN012_04_UTCID16_AnotherTenantDocumentIsHidden,,,,removed: at most 6 cases per FN
+FN-012-04,UTCID04,FN012_04_UTCID04_RetainsPreviouslySubmittedEvidence,FN-012-04,UTCID04,FN012_04_UTCID04_RetainsPreviouslySubmittedEvidence,retained
+FN-012-04,UTCID05,FN012_04_UTCID05_SubmitsCompleteChecklistAndNotifiesPlatform,FN-012-04,UTCID05,FN012_04_UTCID05_SubmitsCompleteChecklistAndNotifiesPlatform,retained
+FN-012-04,UTCID06,FN012_04_UTCID06_MissingRequiredTypePreventsSubmission,FN-012-04,UTCID06,FN012_04_UTCID06_MissingRequiredTypePreventsSubmission,retained
+FN-012-04,UTCID07,FN012_04_UTCID07_ReverificationRequiresFreshEvidence,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-04,UTCID08,FN012_04_UTCID08_StartsInitialDossierAndStoresEvidence,FN-012-04,UTCID07,FN012_04_UTCID07_StartsInitialDossierAndStoresEvidence,renumbered
+FN-012-04,UTCID09,FN012_04_UTCID09_RejectsStaleDossierBeforeStorage,FN-012-04,UTCID08,FN012_04_UTCID08_RejectsStaleDossierBeforeStorage,renumbered
+FN-012-04,UTCID10,FN012_04_UTCID10_CompensatesBinaryWhenDatabaseCommitFails,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-04,UTCID11,FN012_04_UTCID11_RejectsTwentyFirstDocument,FN-012-04,UTCID09,FN012_04_UTCID09_RejectsTwentyFirstDocument,renumbered
+FN-012-04,UTCID12,FN012_04_UTCID12_ReturnsDossierAndChecklist,FN-012-04,UTCID10,FN012_04_UTCID10_ReturnsDossierAndChecklist,renumbered
+FN-012-04,UTCID13,FN012_04_UTCID13_ResolvesAssignedAdministratorsTenant,FN-012-04,UTCID11,FN012_04_UTCID11_ResolvesAssignedAdministratorsTenant,renumbered
+FN-012-04,UTCID14,FN012_04_UTCID14_AnotherAccountCannotResolveRegistration,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-04,UTCID15,FN012_04_UTCID15_ReturnsScopedDocumentBytes,FN-012-04,UTCID12,FN012_04_UTCID12_ReturnsScopedDocumentBytes,renumbered
+FN-012-04,UTCID16,FN012_04_UTCID16_AnotherTenantDocumentIsHidden,,,,removed: not needed for the 70 cases/KLOC target
 FN-012-05,UTCID01,FN012_05_UTCID01_RecordsDecisionAndNotification,FN-012-05,UTCID01,FN012_05_UTCID01_RecordsDecisionAndNotification,retained
 FN-012-05,UTCID02,FN012_05_UTCID02_RejectsStaleDecision,FN-012-05,UTCID02,FN012_05_UTCID02_RejectsStaleDecision,retained
-FN-012-05,UTCID03,FN012_05_UTCID03_AssociationAdministratorCannotDecide,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID04,FN012_05_UTCID04_RestoresOnlySuspensionOwnedByThisDossier,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID05,FN012_05_UTCID05_RecordsDecisionAndNotification,FN-012-05,UTCID03,FN012_05_UTCID03_RecordsDecisionAndNotification,renumbered after per-FN cap
-FN-012-05,UTCID06,FN012_05_UTCID06_RejectsStaleDecision,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID07,FN012_05_UTCID07_AssociationAdministratorCannotDecide,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID08,FN012_05_UTCID08_RecordsDecisionAndNotification,FN-012-05,UTCID04,FN012_05_UTCID04_RecordsDecisionAndNotification,renumbered after per-FN cap
-FN-012-05,UTCID09,FN012_05_UTCID09_RejectsStaleDecision,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID10,FN012_05_UTCID10_AssociationAdministratorCannotDecide,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID11,FN012_05_UTCID11_RecordsDecisionAndNotification,FN-012-05,UTCID05,FN012_05_UTCID05_RecordsDecisionAndNotification,renumbered after per-FN cap
-FN-012-05,UTCID12,FN012_05_UTCID12_RejectsStaleDecision,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID13,FN012_05_UTCID13_AssociationAdministratorCannotDecide,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID14,FN012_05_UTCID14_ReturnsDossierAndChecklist,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID15,FN012_05_UTCID15_DefaultQueueContainsSubmittedDossiers,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID16,FN012_05_UTCID16_RejectsUnknownQueueStatus,FN-012-05,UTCID06,FN012_05_UTCID06_RejectsUnknownQueueStatus,renumbered after per-FN cap
-FN-012-05,UTCID17,FN012_05_UTCID17_ReturnsScopedDocumentBytes,,,,removed: at most 6 cases per FN
-FN-012-05,UTCID18,FN012_05_UTCID18_AnotherTenantDocumentIsHidden,,,,removed: at most 6 cases per FN
+FN-012-05,UTCID03,FN012_05_UTCID03_AssociationAdministratorCannotDecide,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-05,UTCID04,FN012_05_UTCID04_RestoresOnlySuspensionOwnedByThisDossier,FN-012-05,UTCID03,FN012_05_UTCID03_RestoresOnlySuspensionOwnedByThisDossier,renumbered
+FN-012-05,UTCID05,FN012_05_UTCID05_RecordsDecisionAndNotification,FN-012-05,UTCID04,FN012_05_UTCID04_RecordsDecisionAndNotification,renumbered
+FN-012-05,UTCID06,FN012_05_UTCID06_RejectsStaleDecision,FN-012-05,UTCID05,FN012_05_UTCID05_RejectsStaleDecision,renumbered
+FN-012-05,UTCID07,FN012_05_UTCID07_AssociationAdministratorCannotDecide,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-05,UTCID08,FN012_05_UTCID08_RecordsDecisionAndNotification,FN-012-05,UTCID06,FN012_05_UTCID06_RecordsDecisionAndNotification,renumbered
+FN-012-05,UTCID09,FN012_05_UTCID09_RejectsStaleDecision,FN-012-05,UTCID07,FN012_05_UTCID07_RejectsStaleDecision,renumbered
+FN-012-05,UTCID10,FN012_05_UTCID10_AssociationAdministratorCannotDecide,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-05,UTCID11,FN012_05_UTCID11_RecordsDecisionAndNotification,FN-012-05,UTCID08,FN012_05_UTCID08_RecordsDecisionAndNotification,renumbered
+FN-012-05,UTCID12,FN012_05_UTCID12_RejectsStaleDecision,FN-012-05,UTCID09,FN012_05_UTCID09_RejectsStaleDecision,renumbered
+FN-012-05,UTCID13,FN012_05_UTCID13_AssociationAdministratorCannotDecide,,,,removed: not needed for the 70 cases/KLOC target
+FN-012-05,UTCID14,FN012_05_UTCID14_ReturnsDossierAndChecklist,FN-012-05,UTCID10,FN012_05_UTCID10_ReturnsDossierAndChecklist,renumbered
+FN-012-05,UTCID15,FN012_05_UTCID15_DefaultQueueContainsSubmittedDossiers,FN-012-05,UTCID11,FN012_05_UTCID11_DefaultQueueContainsSubmittedDossiers,renumbered
+FN-012-05,UTCID16,FN012_05_UTCID16_RejectsUnknownQueueStatus,FN-012-05,UTCID12,FN012_05_UTCID12_RejectsUnknownQueueStatus,renumbered
+FN-012-05,UTCID17,FN012_05_UTCID17_ReturnsScopedDocumentBytes,FN-012-05,UTCID13,FN012_05_UTCID13_ReturnsScopedDocumentBytes,renumbered
+FN-012-05,UTCID18,FN012_05_UTCID18_AnotherTenantDocumentIsHidden,,,,removed: not needed for the 70 cases/KLOC target
 FN-013-01,UTCID01,FN013_01_UTCID01_ReturnsStableEvidenceIdentity,FN-013-01,UTCID01,FN013_01_UTCID01_ReturnsStableEvidenceIdentity,retained
 FN-013-01,UTCID02,FN013_01_UTCID02_RejectsUnboundedPage,FN-013-01,UTCID02,FN013_01_UTCID02_RejectsUnboundedPage,retained
 FN-013-01,UTCID03,FN013_01_UTCID03_OwnerSeesSuspensionReason,FN-013-01,UTCID03,FN013_01_UTCID03_OwnerSeesSuspensionReason,retained
 FN-013-01,UTCID04,FN013_01_UTCID04_PublicCallerCannotSeeAdministrativeReason,FN-013-01,UTCID04,FN013_01_UTCID04_PublicCallerCannotSeeAdministrativeReason,retained
 FN-013-01,UTCID05,FN013_01_UTCID05_ReturnsCurrentPaymentResourceState,FN-013-01,UTCID05,FN013_01_UTCID05_ReturnsCurrentPaymentResourceState,retained
-FN-013-01,UTCID06,FN013_01_UTCID06_UnverifiedInitialTenantIsOnHold,,,,removed: at most 6 cases per FN
-FN-013-01,UTCID07,FN013_01_UTCID07_ReadsWithoutProvisioning,FN-013-01,UTCID06,FN013_01_UTCID06_ReadsWithoutProvisioning,renumbered after per-FN cap
-FN-013-01,UTCID08,FN013_01_UTCID08_ReturnsDetailAndCurrentTerm,,,,removed: at most 6 cases per FN
-FN-013-01,UTCID09,FN013_01_UTCID09_MissingTenantIsNotDisclosed,,,,removed: at most 6 cases per FN
-FN-013-01,UTCID10,FN013_01_UTCID10_ReturnsFilteredPage,,,,removed: at most 6 cases per FN
-FN-013-01,UTCID11,FN013_01_UTCID11_RejectsOversizedPageBeforeReading,,,,removed: at most 6 cases per FN
+FN-013-01,UTCID06,FN013_01_UTCID06_UnverifiedInitialTenantIsOnHold,,,,removed: not needed for the 70 cases/KLOC target
+FN-013-01,UTCID07,FN013_01_UTCID07_ReadsWithoutProvisioning,FN-013-01,UTCID06,FN013_01_UTCID06_ReadsWithoutProvisioning,renumbered
+FN-013-01,UTCID08,FN013_01_UTCID08_ReturnsDetailAndCurrentTerm,FN-013-01,UTCID07,FN013_01_UTCID07_ReturnsDetailAndCurrentTerm,renumbered
+FN-013-01,UTCID09,FN013_01_UTCID09_MissingTenantIsNotDisclosed,,,,removed: not needed for the 70 cases/KLOC target
+FN-013-01,UTCID10,FN013_01_UTCID10_ReturnsFilteredPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-013-01,UTCID11,FN013_01_UTCID11_RejectsOversizedPageBeforeReading,,,,removed: not needed for the 70 cases/KLOC target
 FN-013-02,UTCID01,FN013_02_UTCID01_SuspensionAddsOneReasonedHistoryEntry,FN-013-02,UTCID01,FN013_02_UTCID01_SuspensionAddsOneReasonedHistoryEntry,retained
 FN-013-02,UTCID02,FN013_02_UTCID02_SuspendsWithoutRevokingIamGrants,FN-013-02,UTCID02,FN013_02_UTCID02_SuspendsWithoutRevokingIamGrants,retained
 FN-013-02,UTCID03,FN013_02_UTCID03_RestoresSuspendedTenant,FN-013-02,UTCID03,FN013_02_UTCID03_RestoresSuspendedTenant,retained
@@ -104,102 +104,102 @@ FN-013-03,UTCID05,FN013_03_UTCID05_RejectsInvalidSourceState,FN-013-03,UTCID05,F
 FN-014-01,UTCID01,FN014_01_UTCID01_ReturnsScopedHistory,FN-014-01,UTCID01,FN014_01_UTCID01_ReturnsScopedHistory,retained
 FN-014-01,UTCID02,FN014_01_UTCID02_FirstSaveCreatesTenantOwnedSettings,FN-014-01,UTCID02,FN014_01_UTCID02_FirstSaveCreatesTenantOwnedSettings,retained
 FN-014-01,UTCID03,FN014_01_UTCID03_StaleSettingsAreNotOverwritten,FN-014-01,UTCID03,FN014_01_UTCID03_StaleSettingsAreNotOverwritten,retained
-FN-014-01,UTCID04,FN014_01_UTCID04_AnotherTenantCannotWrite,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID05,FN014_01_UTCID05_NormalizesAndPersistsLabel,FN-014-01,UTCID04,FN014_01_UTCID04_NormalizesAndPersistsLabel,renumbered after per-FN cap
-FN-014-01,UTCID06,FN014_01_UTCID06_RejectsStaleVersion,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID07,FN014_01_UTCID07_RejectsOccupiedLabel,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID08,FN014_01_UTCID08_RejectsReservedLabel,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID09,FN014_01_UTCID09_RejectsInactiveAssociation,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID10,FN014_01_UTCID10_SuggestsWithoutAssigningPortal,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID11,FN014_01_UTCID11_MissingTenantIsNotFound,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID12,FN014_01_UTCID12_RemovesVietnameseDiacritics,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID13,FN014_01_UTCID13_ClearsMetadataThenDeletesOldObject,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID14,FN014_01_UTCID14_CleanupFailureDoesNotUndoCommittedDeletion,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID15,FN014_01_UTCID15_AnotherTenantCannotDeleteImage,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID16,FN014_01_UTCID16_SavesColorsWithoutReplacingImageKeys,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID17,FN014_01_UTCID17_RejectsInvalidColorBeforeSaving,FN-014-01,UTCID05,FN014_01_UTCID05_RejectsInvalidColorBeforeSaving,renumbered after per-FN cap
-FN-014-01,UTCID18,FN014_01_UTCID18_AnotherTenantCannotChangeBranding,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID19,FN014_01_UTCID19_UpdatesDescriptionAndRecordsHistory,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID20,FN014_01_UTCID20_AnotherTenantCannotEdit,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID21,FN014_01_UTCID21_RejectsStaleProfile,FN-014-01,UTCID06,FN014_01_UTCID06_RejectsStaleProfile,renumbered after per-FN cap
-FN-014-01,UTCID22,FN014_01_UTCID22_SuspensionBlocksWorkspaceWrites,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID23,FN014_01_UTCID23_StoresImageMetadataAndAudit,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID24,FN014_01_UTCID24_AnotherTenantCannotUpload,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID25,FN014_01_UTCID25_StaleWriteDeletesOnlyTheUnreferencedUpload,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID26,FN014_01_UTCID26_StorageFailureDoesNotSaveMetadata,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID27,FN014_01_UTCID27_RejectsSvgBeforeWriting,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID28,FN014_01_UTCID28_RejectsLogoOverTwoMegabytes,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID29,FN014_01_UTCID29_ReadsBoundImmutableObject,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID30,FN014_01_UTCID30_InactivePortalDoesNotExposeImages,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID31,FN014_01_UTCID31_ReadsBoundImmutableObject,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID32,FN014_01_UTCID32_AnotherTenantCannotReadImage,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID33,FN014_01_UTCID33_MissingStorageObjectMapsToNotFound,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID34,FN014_01_UTCID34_ReturnsAuthorizedWorkspaceView,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID35,FN014_01_UTCID35_AnotherTenantCannotReadWorkspace,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID36,FN014_01_UTCID36_ReturnsAuthorizedWorkspaceView,,,,removed: at most 6 cases per FN
-FN-014-01,UTCID37,FN014_01_UTCID37_AnotherTenantCannotReadWorkspace,,,,removed: at most 6 cases per FN
+FN-014-01,UTCID04,FN014_01_UTCID04_AnotherTenantCannotWrite,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID05,FN014_01_UTCID05_NormalizesAndPersistsLabel,FN-014-01,UTCID04,FN014_01_UTCID04_NormalizesAndPersistsLabel,renumbered
+FN-014-01,UTCID06,FN014_01_UTCID06_RejectsStaleVersion,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID07,FN014_01_UTCID07_RejectsOccupiedLabel,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID08,FN014_01_UTCID08_RejectsReservedLabel,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID09,FN014_01_UTCID09_RejectsInactiveAssociation,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID10,FN014_01_UTCID10_SuggestsWithoutAssigningPortal,FN-014-01,UTCID05,FN014_01_UTCID05_SuggestsWithoutAssigningPortal,renumbered
+FN-014-01,UTCID11,FN014_01_UTCID11_MissingTenantIsNotFound,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID12,FN014_01_UTCID12_RemovesVietnameseDiacritics,FN-014-01,UTCID06,FN014_01_UTCID06_RemovesVietnameseDiacritics,renumbered
+FN-014-01,UTCID13,FN014_01_UTCID13_ClearsMetadataThenDeletesOldObject,FN-014-01,UTCID07,FN014_01_UTCID07_ClearsMetadataThenDeletesOldObject,renumbered
+FN-014-01,UTCID14,FN014_01_UTCID14_CleanupFailureDoesNotUndoCommittedDeletion,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID15,FN014_01_UTCID15_AnotherTenantCannotDeleteImage,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID16,FN014_01_UTCID16_SavesColorsWithoutReplacingImageKeys,FN-014-01,UTCID08,FN014_01_UTCID08_SavesColorsWithoutReplacingImageKeys,renumbered
+FN-014-01,UTCID17,FN014_01_UTCID17_RejectsInvalidColorBeforeSaving,FN-014-01,UTCID09,FN014_01_UTCID09_RejectsInvalidColorBeforeSaving,renumbered
+FN-014-01,UTCID18,FN014_01_UTCID18_AnotherTenantCannotChangeBranding,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID19,FN014_01_UTCID19_UpdatesDescriptionAndRecordsHistory,FN-014-01,UTCID10,FN014_01_UTCID10_UpdatesDescriptionAndRecordsHistory,renumbered
+FN-014-01,UTCID20,FN014_01_UTCID20_AnotherTenantCannotEdit,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID21,FN014_01_UTCID21_RejectsStaleProfile,FN-014-01,UTCID11,FN014_01_UTCID11_RejectsStaleProfile,renumbered
+FN-014-01,UTCID22,FN014_01_UTCID22_SuspensionBlocksWorkspaceWrites,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID23,FN014_01_UTCID23_StoresImageMetadataAndAudit,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID24,FN014_01_UTCID24_AnotherTenantCannotUpload,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID25,FN014_01_UTCID25_StaleWriteDeletesOnlyTheUnreferencedUpload,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID26,FN014_01_UTCID26_StorageFailureDoesNotSaveMetadata,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID27,FN014_01_UTCID27_RejectsSvgBeforeWriting,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID28,FN014_01_UTCID28_RejectsLogoOverTwoMegabytes,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID29,FN014_01_UTCID29_ReadsBoundImmutableObject,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID30,FN014_01_UTCID30_InactivePortalDoesNotExposeImages,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID31,FN014_01_UTCID31_ReadsBoundImmutableObject,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID32,FN014_01_UTCID32_AnotherTenantCannotReadImage,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID33,FN014_01_UTCID33_MissingStorageObjectMapsToNotFound,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID34,FN014_01_UTCID34_ReturnsAuthorizedWorkspaceView,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID35,FN014_01_UTCID35_AnotherTenantCannotReadWorkspace,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID36,FN014_01_UTCID36_ReturnsAuthorizedWorkspaceView,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-01,UTCID37,FN014_01_UTCID37_AnotherTenantCannotReadWorkspace,,,,removed: not needed for the 70 cases/KLOC target
 FN-014-02,UTCID01,FN014_02_UTCID01_CreatesDraftWithoutChangingVerifiedProfile,FN-014-02,UTCID01,FN014_02_UTCID01_CreatesDraftWithoutChangingVerifiedProfile,retained
 FN-014-02,UTCID02,FN014_02_UTCID02_RefusesSecondOpenRequest,FN-014-02,UTCID02,FN014_02_UTCID02_RefusesSecondOpenRequest,retained
-FN-014-02,UTCID03,FN014_02_UTCID03_RequiresActualChangedValue,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID04,FN014_02_UTCID04_AnotherTenantCannotDraft,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID05,FN014_02_UTCID05_DeletesDraftFileAndStoredObject,FN-014-02,UTCID03,FN014_02_UTCID03_DeletesDraftFileAndStoredObject,renumbered after per-FN cap
-FN-014-02,UTCID06,FN014_02_UTCID06_PreviouslySubmittedEvidenceIsRetained,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID07,FN014_02_UTCID07_ChangesRequestWithCurrentVersion,FN-014-02,UTCID04,FN014_02_UTCID04_ChangesRequestWithCurrentVersion,renumbered after per-FN cap
-FN-014-02,UTCID08,FN014_02_UTCID08_RejectsStaleVersion,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID09,FN014_02_UTCID09_LegalNameChangeNeedsEvidence,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID10,FN014_02_UTCID10_ChangesRequestWithCurrentVersion,FN-014-02,UTCID05,FN014_02_UTCID05_ChangesRequestWithCurrentVersion,renumbered after per-FN cap
-FN-014-02,UTCID11,FN014_02_UTCID11_RejectsStaleVersion,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID12,FN014_02_UTCID12_TerminalRequestCannotChange,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID13,FN014_02_UTCID13_StoresTypedEvidenceAndTouchesDraft,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID14,FN014_02_UTCID14_SixthAttachmentIsRejectedBeforeStorage,FN-014-02,UTCID06,FN014_02_UTCID06_SixthAttachmentIsRejectedBeforeStorage,renumbered after per-FN cap
-FN-014-02,UTCID15,FN014_02_UTCID15_RejectsDisguisedFile,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID16,FN014_02_UTCID16_CatalogFailureStopsUpload,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID17,FN014_02_UTCID17_ReadsOwnedEvidenceWithIntegrityMetadata,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID18,FN014_02_UTCID18_AnotherTenantCannotDownload,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID19,FN014_02_UTCID19_ReturnsAcceptedDocumentTypes,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID20,FN014_02_UTCID20_ReturnsScopedHistory,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID21,FN014_02_UTCID21_HidesAnotherTenantRequest,,,,removed: at most 6 cases per FN
-FN-014-02,UTCID22,FN014_02_UTCID22_ReturnsScopedHistory,,,,removed: at most 6 cases per FN
+FN-014-02,UTCID03,FN014_02_UTCID03_RequiresActualChangedValue,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID04,FN014_02_UTCID04_AnotherTenantCannotDraft,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID05,FN014_02_UTCID05_DeletesDraftFileAndStoredObject,FN-014-02,UTCID03,FN014_02_UTCID03_DeletesDraftFileAndStoredObject,renumbered
+FN-014-02,UTCID06,FN014_02_UTCID06_PreviouslySubmittedEvidenceIsRetained,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID07,FN014_02_UTCID07_ChangesRequestWithCurrentVersion,FN-014-02,UTCID04,FN014_02_UTCID04_ChangesRequestWithCurrentVersion,renumbered
+FN-014-02,UTCID08,FN014_02_UTCID08_RejectsStaleVersion,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID09,FN014_02_UTCID09_LegalNameChangeNeedsEvidence,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID10,FN014_02_UTCID10_ChangesRequestWithCurrentVersion,FN-014-02,UTCID05,FN014_02_UTCID05_ChangesRequestWithCurrentVersion,renumbered
+FN-014-02,UTCID11,FN014_02_UTCID11_RejectsStaleVersion,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID12,FN014_02_UTCID12_TerminalRequestCannotChange,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID13,FN014_02_UTCID13_StoresTypedEvidenceAndTouchesDraft,FN-014-02,UTCID06,FN014_02_UTCID06_StoresTypedEvidenceAndTouchesDraft,renumbered
+FN-014-02,UTCID14,FN014_02_UTCID14_SixthAttachmentIsRejectedBeforeStorage,FN-014-02,UTCID07,FN014_02_UTCID07_SixthAttachmentIsRejectedBeforeStorage,renumbered
+FN-014-02,UTCID15,FN014_02_UTCID15_RejectsDisguisedFile,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID16,FN014_02_UTCID16_CatalogFailureStopsUpload,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID17,FN014_02_UTCID17_ReadsOwnedEvidenceWithIntegrityMetadata,FN-014-02,UTCID08,FN014_02_UTCID08_ReadsOwnedEvidenceWithIntegrityMetadata,renumbered
+FN-014-02,UTCID18,FN014_02_UTCID18_AnotherTenantCannotDownload,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID19,FN014_02_UTCID19_ReturnsAcceptedDocumentTypes,FN-014-02,UTCID09,FN014_02_UTCID09_ReturnsAcceptedDocumentTypes,renumbered
+FN-014-02,UTCID20,FN014_02_UTCID20_ReturnsScopedHistory,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID21,FN014_02_UTCID21_HidesAnotherTenantRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-02,UTCID22,FN014_02_UTCID22_ReturnsScopedHistory,,,,removed: not needed for the 70 cases/KLOC target
 FN-014-03,UTCID01,FN014_03_UTCID01_ChangesRequestWithCurrentVersion,FN-014-03,UTCID01,FN014_03_UTCID01_ChangesRequestWithCurrentVersion,retained
 FN-014-03,UTCID02,FN014_03_UTCID02_RejectsStaleVersion,FN-014-03,UTCID02,FN014_03_UTCID02_RejectsStaleVersion,retained
 FN-014-03,UTCID03,FN014_03_UTCID03_TerminalRequestCannotChange,FN-014-03,UTCID03,FN014_03_UTCID03_TerminalRequestCannotChange,retained
 FN-014-03,UTCID04,FN014_03_UTCID04_ChangesRequestWithCurrentVersion,FN-014-03,UTCID04,FN014_03_UTCID04_ChangesRequestWithCurrentVersion,retained
-FN-014-03,UTCID05,FN014_03_UTCID05_RejectsStaleVersion,FN-014-03,UTCID05,FN014_03_UTCID05_RejectsStaleVersion,retained
-FN-014-03,UTCID06,FN014_03_UTCID06_TerminalRequestCannotChange,FN-014-03,UTCID06,FN014_03_UTCID06_TerminalRequestCannotChange,retained
+FN-014-03,UTCID05,FN014_03_UTCID05_RejectsStaleVersion,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-03,UTCID06,FN014_03_UTCID06_TerminalRequestCannotChange,,,,removed: not needed for the 70 cases/KLOC target
 FN-014-04,UTCID01,FN014_04_UTCID01_RecordsAdministrativeDecision,FN-014-04,UTCID01,FN014_04_UTCID01_RecordsAdministrativeDecision,retained
 FN-014-04,UTCID02,FN014_04_UTCID02_TenantAdministratorCannotDecide,FN-014-04,UTCID02,FN014_04_UTCID02_TenantAdministratorCannotDecide,retained
-FN-014-04,UTCID03,FN014_04_UTCID03_RejectsStaleReview,,,,removed: at most 6 cases per FN
-FN-014-04,UTCID04,FN014_04_UTCID04_RecordsAdministrativeDecision,FN-014-04,UTCID03,FN014_04_UTCID03_RecordsAdministrativeDecision,renumbered after per-FN cap
-FN-014-04,UTCID05,FN014_04_UTCID05_TenantAdministratorCannotDecide,,,,removed: at most 6 cases per FN
-FN-014-04,UTCID06,FN014_04_UTCID06_RejectsStaleReview,,,,removed: at most 6 cases per FN
-FN-014-04,UTCID07,FN014_04_UTCID07_RecordsAdministrativeDecision,FN-014-04,UTCID04,FN014_04_UTCID04_RecordsAdministrativeDecision,renumbered after per-FN cap
-FN-014-04,UTCID08,FN014_04_UTCID08_TenantAdministratorCannotDecide,,,,removed: at most 6 cases per FN
-FN-014-04,UTCID09,FN014_04_UTCID09_RejectsStaleReview,,,,removed: at most 6 cases per FN
-FN-014-04,UTCID10,FN014_04_UTCID10_ReturnsScopedHistory,FN-014-04,UTCID05,FN014_04_UTCID05_ReturnsScopedHistory,renumbered after per-FN cap
-FN-014-04,UTCID11,FN014_04_UTCID11_RejectsUnknownStatus,FN-014-04,UTCID06,FN014_04_UTCID06_RejectsUnknownStatus,renumbered after per-FN cap
+FN-014-04,UTCID03,FN014_04_UTCID03_RejectsStaleReview,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-04,UTCID04,FN014_04_UTCID04_RecordsAdministrativeDecision,FN-014-04,UTCID03,FN014_04_UTCID03_RecordsAdministrativeDecision,renumbered
+FN-014-04,UTCID05,FN014_04_UTCID05_TenantAdministratorCannotDecide,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-04,UTCID06,FN014_04_UTCID06_RejectsStaleReview,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-04,UTCID07,FN014_04_UTCID07_RecordsAdministrativeDecision,FN-014-04,UTCID04,FN014_04_UTCID04_RecordsAdministrativeDecision,renumbered
+FN-014-04,UTCID08,FN014_04_UTCID08_TenantAdministratorCannotDecide,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-04,UTCID09,FN014_04_UTCID09_RejectsStaleReview,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-04,UTCID10,FN014_04_UTCID10_ReturnsScopedHistory,,,,removed: not needed for the 70 cases/KLOC target
+FN-014-04,UTCID11,FN014_04_UTCID11_RejectsUnknownStatus,FN-014-04,UTCID05,FN014_04_UTCID05_RejectsUnknownStatus,renumbered
 FN-014-05,UTCID01,FN014_05_UTCID01_DeadlineOnlyAppliesToEditableDossier,FN-014-05,UTCID01,FN014_05_UTCID01_DeadlineOnlyAppliesToEditableDossier,retained
 FN-014-05,UTCID02,FN014_05_UTCID02_ManualSuspensionIsNotAutomaticallyRestored,FN-014-05,UTCID02,FN014_05_UTCID02_ManualSuspensionIsNotAutomaticallyRestored,retained
 FN-014-05,UTCID03,FN014_05_UTCID03_CreatesDeadlineAndNotifiesAssociation,FN-014-05,UTCID03,FN014_05_UTCID03_CreatesDeadlineAndNotifiesAssociation,retained
 FN-014-05,UTCID04,FN014_05_UTCID04_DoesNotOpenSecondDossier,FN-014-05,UTCID04,FN014_05_UTCID04_DoesNotOpenSecondDossier,retained
 FN-014-05,UTCID05,FN014_05_UTCID05_RejectsDeadlineBeyondNinetyDays,FN-014-05,UTCID05,FN014_05_UTCID05_RejectsDeadlineBeyondNinetyDays,retained
 FN-014-05,UTCID06,FN014_05_UTCID06_SuspendsOverdueAssociationOnce,FN-014-05,UTCID06,FN014_05_UTCID06_SuspendsOverdueAssociationOnce,retained
-FN-014-05,UTCID07,FN014_05_UTCID07_DeadlineNotReachedCannotSuspend,,,,removed: at most 6 cases per FN
+FN-014-05,UTCID07,FN014_05_UTCID07_DeadlineNotReachedCannotSuspend,FN-014-05,UTCID07,FN014_05_UTCID07_DeadlineNotReachedCannotSuspend,retained
 FN-015-01,UTCID01,FN015_01_UTCID01_CreatesPlanMetadata,FN-015-01,UTCID01,FN015_01_UTCID01_CreatesPlanMetadata,retained
 FN-015-01,UTCID02,FN015_01_UTCID02_DuplicateCodeIsNotInserted,FN-015-01,UTCID02,FN015_01_UTCID02_DuplicateCodeIsNotInserted,retained
-FN-015-01,UTCID03,FN015_01_UTCID03_ConfiguredPlanCreatesImmutableVersion,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID04,FN015_01_UTCID04_RejectsPriceBelowPaymentMinimum,FN-015-01,UTCID03,FN015_01_UTCID03_RejectsPriceBelowPaymentMinimum,renumbered after per-FN cap
-FN-015-01,UTCID05,FN015_01_UTCID05_AiCapabilityCannotBeSoldWithoutModels,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID06,FN015_01_UTCID06_DisabledAiProviderCannotBeSold,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID07,FN015_01_UTCID07_UpdatesMetadataWithoutReplacingPurchasedSnapshot,FN-015-01,UTCID04,FN015_01_UTCID04_UpdatesMetadataWithoutReplacingPurchasedSnapshot,renumbered after per-FN cap
-FN-015-01,UTCID08,FN015_01_UTCID08_RejectsStaleConfigurationIdentity,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID09,FN015_01_UTCID09_ConfigurationEditCreatesSuccessor,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID10,FN015_01_UTCID10_ReturnsPlanVersions,FN-015-01,UTCID05,FN015_01_UTCID05_ReturnsPlanVersions,renumbered after per-FN cap
-FN-015-01,UTCID11,FN015_01_UTCID11_UnavailablePlanIsNotFound,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID12,FN015_01_UTCID12_ReturnsPlanVersions,FN-015-01,UTCID06,FN015_01_UTCID06_ReturnsPlanVersions,renumbered after per-FN cap
-FN-015-01,UTCID13,FN015_01_UTCID13_UnavailablePlanIsNotFound,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID14,FN015_01_UTCID14_ListsOnlyCurrentlySelectableVersions,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID15,FN015_01_UTCID15_ExpiredVersionIsNotSold,,,,removed: at most 6 cases per FN
-FN-015-01,UTCID16,FN015_01_UTCID16_ReturnsSortedCatalogRows,,,,removed: at most 6 cases per FN
+FN-015-01,UTCID03,FN015_01_UTCID03_ConfiguredPlanCreatesImmutableVersion,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID04,FN015_01_UTCID04_RejectsPriceBelowPaymentMinimum,FN-015-01,UTCID03,FN015_01_UTCID03_RejectsPriceBelowPaymentMinimum,renumbered
+FN-015-01,UTCID05,FN015_01_UTCID05_AiCapabilityCannotBeSoldWithoutModels,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID06,FN015_01_UTCID06_DisabledAiProviderCannotBeSold,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID07,FN015_01_UTCID07_UpdatesMetadataWithoutReplacingPurchasedSnapshot,FN-015-01,UTCID04,FN015_01_UTCID04_UpdatesMetadataWithoutReplacingPurchasedSnapshot,renumbered
+FN-015-01,UTCID08,FN015_01_UTCID08_RejectsStaleConfigurationIdentity,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID09,FN015_01_UTCID09_ConfigurationEditCreatesSuccessor,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID10,FN015_01_UTCID10_ReturnsPlanVersions,FN-015-01,UTCID05,FN015_01_UTCID05_ReturnsPlanVersions,renumbered
+FN-015-01,UTCID11,FN015_01_UTCID11_UnavailablePlanIsNotFound,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID12,FN015_01_UTCID12_ReturnsPlanVersions,FN-015-01,UTCID06,FN015_01_UTCID06_ReturnsPlanVersions,renumbered
+FN-015-01,UTCID13,FN015_01_UTCID13_UnavailablePlanIsNotFound,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID14,FN015_01_UTCID14_ListsOnlyCurrentlySelectableVersions,FN-015-01,UTCID07,FN015_01_UTCID07_ListsOnlyCurrentlySelectableVersions,renumbered
+FN-015-01,UTCID15,FN015_01_UTCID15_ExpiredVersionIsNotSold,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-01,UTCID16,FN015_01_UTCID16_ReturnsSortedCatalogRows,FN-015-01,UTCID08,FN015_01_UTCID08_ReturnsSortedCatalogRows,renumbered
 FN-015-02,UTCID01,FN015_02_UTCID01_DuplicateFeatureMappingIsRejected,FN-015-02,UTCID01,FN015_02_UTCID01_DuplicateFeatureMappingIsRejected,retained
 FN-015-02,UTCID02,FN015_02_UTCID02_NumbersSuccessorAndClosesPredecessor,FN-015-02,UTCID02,FN015_02_UTCID02_NumbersSuccessorAndClosesPredecessor,retained
 FN-015-02,UTCID03,FN015_02_UTCID03_RejectsDuplicateVersionNumber,FN-015-02,UTCID03,FN015_02_UTCID03_RejectsDuplicateVersionNumber,retained
@@ -209,167 +209,167 @@ FN-015-02,UTCID06,FN015_02_UTCID06_OverlappingHistoryIsNotReordered,FN-015-02,UT
 FN-015-03,UTCID01,FN015_03_UTCID01_CreatesSupportedDefinition,FN-015-03,UTCID01,FN015_03_UTCID01_CreatesSupportedDefinition,retained
 FN-015-03,UTCID02,FN015_03_UTCID02_RejectsDuplicateDefinition,FN-015-03,UTCID02,FN015_03_UTCID02_RejectsDuplicateDefinition,retained
 FN-015-03,UTCID03,FN015_03_UTCID03_CreatesSupportedDefinition,FN-015-03,UTCID03,FN015_03_UTCID03_CreatesSupportedDefinition,retained
-FN-015-03,UTCID04,FN015_03_UTCID04_RejectsDuplicateDefinition,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID05,FN015_03_UTCID05_DeletesUnusedDefinition,FN-015-03,UTCID04,FN015_03_UTCID04_DeletesUnusedDefinition,renumbered after per-FN cap
-FN-015-03,UTCID06,FN015_03_UTCID06_PurchasedDefinitionIsRetained,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID07,FN015_03_UTCID07_CoreMembershipCannotBeDeleted,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID08,FN015_03_UTCID08_UpdatesFeatureMetadata,FN-015-03,UTCID05,FN015_03_UTCID05_UpdatesFeatureMetadata,renumbered after per-FN cap
-FN-015-03,UTCID09,FN015_03_UTCID09_CoreMembershipCannotBeDisabled,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID10,FN015_03_UTCID10_PreservesCanonicalQuotaUnit,FN-015-03,UTCID06,FN015_03_UTCID06_PreservesCanonicalQuotaUnit,renumbered after per-FN cap
-FN-015-03,UTCID11,FN015_03_UTCID11_MissingQuotaIsNotSaved,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID12,FN015_03_UTCID12_ReturnsSortedCatalogRows,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID13,FN015_03_UTCID13_ReturnsAuthoritativeManifest,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID14,FN015_03_UTCID14_ReadsServiceBoundCapability,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID15,FN015_03_UTCID15_WrongTokenSubjectCannotReadCapability,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID16,FN015_03_UTCID16_ReturnsPurchasedQuotaWithinShortLease,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID17,FN015_03_UTCID17_SuspendedTenantCannotConsumeQuota,,,,removed: at most 6 cases per FN
-FN-015-03,UTCID18,FN015_03_UTCID18_ReturnsSortedCatalogRows,,,,removed: at most 6 cases per FN
+FN-015-03,UTCID04,FN015_03_UTCID04_RejectsDuplicateDefinition,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID05,FN015_03_UTCID05_DeletesUnusedDefinition,FN-015-03,UTCID04,FN015_03_UTCID04_DeletesUnusedDefinition,renumbered
+FN-015-03,UTCID06,FN015_03_UTCID06_PurchasedDefinitionIsRetained,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID07,FN015_03_UTCID07_CoreMembershipCannotBeDeleted,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID08,FN015_03_UTCID08_UpdatesFeatureMetadata,FN-015-03,UTCID05,FN015_03_UTCID05_UpdatesFeatureMetadata,renumbered
+FN-015-03,UTCID09,FN015_03_UTCID09_CoreMembershipCannotBeDisabled,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID10,FN015_03_UTCID10_PreservesCanonicalQuotaUnit,FN-015-03,UTCID06,FN015_03_UTCID06_PreservesCanonicalQuotaUnit,renumbered
+FN-015-03,UTCID11,FN015_03_UTCID11_MissingQuotaIsNotSaved,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID12,FN015_03_UTCID12_ReturnsSortedCatalogRows,FN-015-03,UTCID07,FN015_03_UTCID07_ReturnsSortedCatalogRows,renumbered
+FN-015-03,UTCID13,FN015_03_UTCID13_ReturnsAuthoritativeManifest,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID14,FN015_03_UTCID14_ReadsServiceBoundCapability,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID15,FN015_03_UTCID15_WrongTokenSubjectCannotReadCapability,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID16,FN015_03_UTCID16_ReturnsPurchasedQuotaWithinShortLease,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID17,FN015_03_UTCID17_SuspendedTenantCannotConsumeQuota,,,,removed: not needed for the 70 cases/KLOC target
+FN-015-03,UTCID18,FN015_03_UTCID18_ReturnsSortedCatalogRows,,,,removed: not needed for the 70 cases/KLOC target
 FN-016-01,UTCID01,FN016_01_UTCID01_ReturnsTenantScopedSubscriptionPage,FN-016-01,UTCID01,FN016_01_UTCID01_ReturnsTenantScopedSubscriptionPage,retained
 FN-016-01,UTCID02,FN016_01_UTCID02_RejectsOversizedPage,FN-016-01,UTCID02,FN016_01_UTCID02_RejectsOversizedPage,retained
 FN-016-01,UTCID03,FN016_01_UTCID03_ReturnsCurrentEffectiveTerm,FN-016-01,UTCID03,FN016_01_UTCID03_ReturnsCurrentEffectiveTerm,retained
 FN-016-01,UTCID04,FN016_01_UTCID04_OverlappingActiveTermsFailVisibly,FN-016-01,UTCID04,FN016_01_UTCID04_OverlappingActiveTermsFailVisibly,retained
 FN-016-01,UTCID05,FN016_01_UTCID05_ShowsLatestSelectableRenewalWithoutChangingCurrentTerm,FN-016-01,UTCID05,FN016_01_UTCID05_ShowsLatestSelectableRenewalWithoutChangingCurrentTerm,retained
-FN-016-01,UTCID06,FN016_01_UTCID06_UnavailablePackageCannotBeRenewed,,,,removed: at most 6 cases per FN
-FN-016-01,UTCID07,FN016_01_UTCID07_ReturnsOwnedTermWithVerifiedPayment,FN-016-01,UTCID06,FN016_01_UTCID06_ReturnsOwnedTermWithVerifiedPayment,renumbered after per-FN cap
-FN-016-01,UTCID08,FN016_01_UTCID08_UnknownSubscriptionIsNotFound,,,,removed: at most 6 cases per FN
-FN-016-01,UTCID09,FN016_01_UTCID09_ReturnsTenantScopedSubscriptionPage,,,,removed: at most 6 cases per FN
-FN-016-01,UTCID10,FN016_01_UTCID10_RejectsOversizedPage,,,,removed: at most 6 cases per FN
+FN-016-01,UTCID06,FN016_01_UTCID06_UnavailablePackageCannotBeRenewed,FN-016-01,UTCID06,FN016_01_UTCID06_UnavailablePackageCannotBeRenewed,retained
+FN-016-01,UTCID07,FN016_01_UTCID07_ReturnsOwnedTermWithVerifiedPayment,FN-016-01,UTCID07,FN016_01_UTCID07_ReturnsOwnedTermWithVerifiedPayment,retained
+FN-016-01,UTCID08,FN016_01_UTCID08_UnknownSubscriptionIsNotFound,FN-016-01,UTCID08,FN016_01_UTCID08_UnknownSubscriptionIsNotFound,retained
+FN-016-01,UTCID09,FN016_01_UTCID09_ReturnsTenantScopedSubscriptionPage,FN-016-01,UTCID09,FN016_01_UTCID09_ReturnsTenantScopedSubscriptionPage,retained
+FN-016-01,UTCID10,FN016_01_UTCID10_RejectsOversizedPage,FN-016-01,UTCID10,FN016_01_UTCID10_RejectsOversizedPage,retained
 FN-016-02,UTCID01,FN016_02_UTCID01_CreatesChangeInstructionWithoutEndingUnpaidCurrentTerm,FN-016-02,UTCID01,FN016_02_UTCID01_CreatesChangeInstructionWithoutEndingUnpaidCurrentTerm,retained
 FN-016-02,UTCID02,FN016_02_UTCID02_RequiresConsentBeforeCreatingAnything,FN-016-02,UTCID02,FN016_02_UTCID02_RequiresConsentBeforeCreatingAnything,retained
 FN-016-02,UTCID03,FN016_02_UTCID03_WarnsWhenUsageExceedsNewQuota,FN-016-02,UTCID03,FN016_02_UTCID03_WarnsWhenUsageExceedsNewQuota,retained
 FN-016-02,UTCID04,FN016_02_UTCID04_CreatesUnpaidRenewalAfterCurrentTerm,FN-016-02,UTCID04,FN016_02_UTCID04_CreatesUnpaidRenewalAfterCurrentTerm,retained
 FN-016-02,UTCID05,FN016_02_UTCID05_ExistingPendingPurchaseBlocksDuplicateInvoice,FN-016-02,UTCID05,FN016_02_UTCID05_ExistingPendingPurchaseBlocksDuplicateInvoice,retained
-FN-016-02,UTCID06,FN016_02_UTCID06_StalePreviewCannotBuyDifferentPrice,FN-016-02,UTCID06,FN016_02_UTCID06_StalePreviewCannotBuyDifferentPrice,retained
+FN-016-02,UTCID06,FN016_02_UTCID06_StalePreviewCannotBuyDifferentPrice,,,,removed: not needed for the 70 cases/KLOC target
 FN-016-03,UTCID01,FN016_03_UTCID01_SameVerifiedInvoiceDoesNotReactivateTerm,FN-016-03,UTCID01,FN016_03_UTCID01_SameVerifiedInvoiceDoesNotReactivateTerm,retained
 FN-016-03,UTCID02,FN016_03_UTCID02_DifferentInvoiceCannotRebindPayment,FN-016-03,UTCID02,FN016_03_UTCID02_DifferentInvoiceCannotRebindPayment,retained
 FN-016-03,UTCID03,FN016_03_UTCID03_MonthlyTermPreservesVietnamLeapDay,FN-016-03,UTCID03,FN016_03_UTCID03_MonthlyTermPreservesVietnamLeapDay,retained
 FN-016-03,UTCID04,FN016_03_UTCID04_AppliesPaidReplacementWithoutRewritingPurchasedPeriod,FN-016-03,UTCID04,FN016_03_UTCID04_AppliesPaidReplacementWithoutRewritingPurchasedPeriod,retained
-FN-016-03,UTCID05,FN016_03_UTCID05_UnpaidTermCannotReplaceCurrent,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID06,FN016_03_UTCID06_MissingConsentDoesNotAcquireWriteLock,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID07,FN016_03_UTCID07_CancelsBillingBeforeCommittingUnpaidTerm,FN-016-03,UTCID05,FN016_03_UTCID05_CancelsBillingBeforeCommittingUnpaidTerm,renumbered after per-FN cap
-FN-016-03,UTCID08,FN016_03_UTCID08_VerifiedPaymentCannotBeCancelledAsUnpaid,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID09,FN016_03_UTCID09_BillingFailureRollsBackPlatformCancellation,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID10,FN016_03_UTCID10_ExpiresOldAndActivatesVerifiedScheduledTerm,FN-016-03,UTCID06,FN016_03_UTCID06_ExpiresOldAndActivatesVerifiedScheduledTerm,renumbered after per-FN cap
-FN-016-03,UTCID11,FN016_03_UTCID11_OverdueUnpaidPurchaseIsVoided,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID12,FN016_03_UTCID12_UnavailableBillingLeavesOverduePurchaseForRetry,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID13,FN016_03_UTCID13_SynchronizesBeforeReadingSubscription,,,,removed: at most 6 cases per FN
-FN-016-03,UTCID14,FN016_03_UTCID14_WrongTenantCannotTriggerSynchronization,,,,removed: at most 6 cases per FN
+FN-016-03,UTCID05,FN016_03_UTCID05_UnpaidTermCannotReplaceCurrent,FN-016-03,UTCID05,FN016_03_UTCID05_UnpaidTermCannotReplaceCurrent,retained
+FN-016-03,UTCID06,FN016_03_UTCID06_MissingConsentDoesNotAcquireWriteLock,FN-016-03,UTCID06,FN016_03_UTCID06_MissingConsentDoesNotAcquireWriteLock,retained
+FN-016-03,UTCID07,FN016_03_UTCID07_CancelsBillingBeforeCommittingUnpaidTerm,FN-016-03,UTCID07,FN016_03_UTCID07_CancelsBillingBeforeCommittingUnpaidTerm,retained
+FN-016-03,UTCID08,FN016_03_UTCID08_VerifiedPaymentCannotBeCancelledAsUnpaid,FN-016-03,UTCID08,FN016_03_UTCID08_VerifiedPaymentCannotBeCancelledAsUnpaid,retained
+FN-016-03,UTCID09,FN016_03_UTCID09_BillingFailureRollsBackPlatformCancellation,FN-016-03,UTCID09,FN016_03_UTCID09_BillingFailureRollsBackPlatformCancellation,retained
+FN-016-03,UTCID10,FN016_03_UTCID10_ExpiresOldAndActivatesVerifiedScheduledTerm,FN-016-03,UTCID10,FN016_03_UTCID10_ExpiresOldAndActivatesVerifiedScheduledTerm,retained
+FN-016-03,UTCID11,FN016_03_UTCID11_OverdueUnpaidPurchaseIsVoided,FN-016-03,UTCID11,FN016_03_UTCID11_OverdueUnpaidPurchaseIsVoided,retained
+FN-016-03,UTCID12,FN016_03_UTCID12_UnavailableBillingLeavesOverduePurchaseForRetry,FN-016-03,UTCID12,FN016_03_UTCID12_UnavailableBillingLeavesOverduePurchaseForRetry,retained
+FN-016-03,UTCID13,FN016_03_UTCID13_SynchronizesBeforeReadingSubscription,FN-016-03,UTCID13,FN016_03_UTCID13_SynchronizesBeforeReadingSubscription,retained
+FN-016-03,UTCID14,FN016_03_UTCID14_WrongTenantCannotTriggerSynchronization,FN-016-03,UTCID14,FN016_03_UTCID14_WrongTenantCannotTriggerSynchronization,retained
 FN-016-04,UTCID01,FN016_04_UTCID01_VoidedInvoiceCancelsUnpaidTermIdempotently,FN-016-04,UTCID01,FN016_04_UTCID01_VoidedInvoiceCancelsUnpaidTermIdempotently,retained
 FN-016-04,UTCID02,FN016_04_UTCID02_RejectsForeignTenantInvoice,FN-016-04,UTCID02,FN016_04_UTCID02_RejectsForeignTenantInvoice,retained
 FN-016-04,UTCID03,FN016_04_UTCID03_CollectedInvoiceCannotCancelTerm,FN-016-04,UTCID03,FN016_04_UTCID03_CollectedInvoiceCannotCancelTerm,retained
-FN-016-04,UTCID04,FN016_04_UTCID04_RejectsMismatchedInvoiceAmount,FN-016-04,UTCID04,FN016_04_UTCID04_RejectsMismatchedInvoiceAmount,retained
-FN-016-04,UTCID05,FN016_04_UTCID05_PaidInvoiceDoesNotOpenCancellationTransaction,FN-016-04,UTCID05,FN016_04_UTCID05_PaidInvoiceDoesNotOpenCancellationTransaction,retained
+FN-016-04,UTCID04,FN016_04_UTCID04_RejectsMismatchedInvoiceAmount,,,,removed: not needed for the 70 cases/KLOC target
+FN-016-04,UTCID05,FN016_04_UTCID05_PaidInvoiceDoesNotOpenCancellationTransaction,FN-016-04,UTCID04,FN016_04_UTCID04_PaidInvoiceDoesNotOpenCancellationTransaction,renumbered
 FN-017-01,UTCID01,FN017_01_UTCID01_ReturnsPurchasedOperationalCapability,FN-017-01,UTCID01,FN017_01_UTCID01_ReturnsPurchasedOperationalCapability,retained
 FN-017-01,UTCID02,FN017_01_UTCID02_SuspensionDisablesCapability,FN-017-01,UTCID02,FN017_01_UTCID02_SuspensionDisablesCapability,retained
 FN-017-01,UTCID03,FN017_01_UTCID03_ReturnsPurchasedOperationalCapability,FN-017-01,UTCID03,FN017_01_UTCID03_ReturnsPurchasedOperationalCapability,retained
-FN-017-01,UTCID04,FN017_01_UTCID04_SuspensionDisablesCapability,,,,removed: at most 6 cases per FN
-FN-017-01,UTCID05,FN017_01_UTCID05_ReturnsPurchasedEffectiveValues,FN-017-01,UTCID04,FN017_01_UTCID04_ReturnsPurchasedEffectiveValues,renumbered after per-FN cap
-FN-017-01,UTCID06,FN017_01_UTCID06_AnotherTenantCannotReadEntitlements,,,,removed: at most 6 cases per FN
-FN-017-01,UTCID07,FN017_01_UTCID07_ReturnsPurchasedEffectiveValues,FN-017-01,UTCID05,FN017_01_UTCID05_ReturnsPurchasedEffectiveValues,renumbered after per-FN cap
-FN-017-01,UTCID08,FN017_01_UTCID08_AnotherTenantCannotReadEntitlements,,,,removed: at most 6 cases per FN
-FN-017-01,UTCID09,FN017_01_UTCID09_UsesAuthoritativeConsumptionAndPurchasedLimit,,,,removed: at most 6 cases per FN
-FN-017-01,UTCID10,FN017_01_UTCID10_RejectsInvertedUsagePeriod,FN-017-01,UTCID06,FN017_01_UTCID06_RejectsInvertedUsagePeriod,renumbered after per-FN cap
+FN-017-01,UTCID04,FN017_01_UTCID04_SuspensionDisablesCapability,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-01,UTCID05,FN017_01_UTCID05_ReturnsPurchasedEffectiveValues,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-01,UTCID06,FN017_01_UTCID06_AnotherTenantCannotReadEntitlements,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-01,UTCID07,FN017_01_UTCID07_ReturnsPurchasedEffectiveValues,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-01,UTCID08,FN017_01_UTCID08_AnotherTenantCannotReadEntitlements,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-01,UTCID09,FN017_01_UTCID09_UsesAuthoritativeConsumptionAndPurchasedLimit,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-01,UTCID10,FN017_01_UTCID10_RejectsInvertedUsagePeriod,FN-017-01,UTCID04,FN017_01_UTCID04_RejectsInvertedUsagePeriod,renumbered
 FN-017-02,UTCID01,FN017_02_UTCID01_AllowsOnlyGrantedTenantPermission,FN-017-02,UTCID01,FN017_02_UTCID01_AllowsOnlyGrantedTenantPermission,retained
 FN-017-02,UTCID02,FN017_02_UTCID02_RoleNameAloneDoesNotGrantAccess,FN-017-02,UTCID02,FN017_02_UTCID02_RoleNameAloneDoesNotGrantAccess,retained
 FN-017-02,UTCID03,FN017_02_UTCID03_AllowsActivePaidTerm,FN-017-02,UTCID03,FN017_02_UTCID03_AllowsActivePaidTerm,retained
 FN-017-02,UTCID04,FN017_02_UTCID04_ExpiredSubscriptionCannotOperate,FN-017-02,UTCID04,FN017_02_UTCID04_ExpiredSubscriptionCannotOperate,retained
-FN-017-02,UTCID05,FN017_02_UTCID05_StoresCanonicalTenantPreference,FN-017-02,UTCID05,FN017_02_UTCID05_StoresCanonicalTenantPreference,retained
-FN-017-02,UTCID06,FN017_02_UTCID06_PreferenceCannotGrantUnpurchasedFeature,,,,removed: at most 6 cases per FN
-FN-017-02,UTCID07,FN017_02_UTCID07_CoreMembershipCannotBeDisabled,,,,removed: at most 6 cases per FN
-FN-017-02,UTCID08,FN017_02_UTCID08_ReturnsOperationalFeatureSettings,FN-017-02,UTCID06,FN017_02_UTCID06_ReturnsOperationalFeatureSettings,renumbered after per-FN cap
+FN-017-02,UTCID05,FN017_02_UTCID05_StoresCanonicalTenantPreference,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-02,UTCID06,FN017_02_UTCID06_PreferenceCannotGrantUnpurchasedFeature,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-02,UTCID07,FN017_02_UTCID07_CoreMembershipCannotBeDisabled,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-02,UTCID08,FN017_02_UTCID08_ReturnsOperationalFeatureSettings,,,,removed: not needed for the 70 cases/KLOC target
 FN-017-03,UTCID01,FN017_03_UTCID01_RejectsInvalidProviderCode,FN-017-03,UTCID01,FN017_03_UTCID01_RejectsInvalidProviderCode,retained
 FN-017-03,UTCID02,FN017_03_UTCID02_RejectsUnknownTenant,FN-017-03,UTCID02,FN017_03_UTCID02_RejectsUnknownTenant,retained
 FN-017-03,UTCID03,FN017_03_UTCID03_RejectsMissingUsagePolicyIdentity,FN-017-03,UTCID03,FN017_03_UTCID03_RejectsMissingUsagePolicyIdentity,retained
-FN-017-03,UTCID04,FN017_03_UTCID04_PropagatesProviderFailure,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID05,FN017_03_UTCID05_RejectsNonAdministrator,FN-017-03,UTCID04,FN017_03_UTCID04_RejectsNonAdministrator,renumbered after per-FN cap
-FN-017-03,UTCID06,FN017_03_UTCID06_RejectsUnauthenticatedAccount,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID07,FN017_03_UTCID07_ForwardsAuthorizedRequest,FN-017-03,UTCID05,FN017_03_UTCID05_ForwardsAuthorizedRequest,renumbered after per-FN cap
-FN-017-03,UTCID08,FN017_03_UTCID08_ProtectsPurchasedModelReferences,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID09,FN017_03_UTCID09_ForwardsAuthorizedRequest,FN-017-03,UTCID06,FN017_03_UTCID06_ForwardsAuthorizedRequest,renumbered after per-FN cap
-FN-017-03,UTCID10,FN017_03_UTCID10_ProtectsPurchasedModelReferences,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID11,FN017_03_UTCID11_PushesAllCapabilitiesForRequestedTenant,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID12,FN017_03_UTCID12_OnlySuperAdminMayForceSynchronization,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID13,FN017_03_UTCID13_MapsAiFailureToUnavailable,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID14,FN017_03_UTCID14_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID15,FN017_03_UTCID15_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID16,FN017_03_UTCID16_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID17,FN017_03_UTCID17_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID18,FN017_03_UTCID18_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID19,FN017_03_UTCID19_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID20,FN017_03_UTCID20_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID21,FN017_03_UTCID21_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID22,FN017_03_UTCID22_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID23,FN017_03_UTCID23_ForwardsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-017-03,UTCID24,FN017_03_UTCID24_UsesAuthoritativeChatUsage,,,,removed: at most 6 cases per FN
+FN-017-03,UTCID04,FN017_03_UTCID04_PropagatesProviderFailure,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID05,FN017_03_UTCID05_RejectsNonAdministrator,FN-017-03,UTCID04,FN017_03_UTCID04_RejectsNonAdministrator,renumbered
+FN-017-03,UTCID06,FN017_03_UTCID06_RejectsUnauthenticatedAccount,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID07,FN017_03_UTCID07_ForwardsAuthorizedRequest,FN-017-03,UTCID05,FN017_03_UTCID05_ForwardsAuthorizedRequest,renumbered
+FN-017-03,UTCID08,FN017_03_UTCID08_ProtectsPurchasedModelReferences,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID09,FN017_03_UTCID09_ForwardsAuthorizedRequest,FN-017-03,UTCID06,FN017_03_UTCID06_ForwardsAuthorizedRequest,renumbered
+FN-017-03,UTCID10,FN017_03_UTCID10_ProtectsPurchasedModelReferences,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID11,FN017_03_UTCID11_PushesAllCapabilitiesForRequestedTenant,FN-017-03,UTCID07,FN017_03_UTCID07_PushesAllCapabilitiesForRequestedTenant,renumbered
+FN-017-03,UTCID12,FN017_03_UTCID12_OnlySuperAdminMayForceSynchronization,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID13,FN017_03_UTCID13_MapsAiFailureToUnavailable,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID14,FN017_03_UTCID14_ForwardsAuthorizedRequest,FN-017-03,UTCID08,FN017_03_UTCID08_ForwardsAuthorizedRequest,renumbered
+FN-017-03,UTCID15,FN017_03_UTCID15_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID16,FN017_03_UTCID16_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID17,FN017_03_UTCID17_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID18,FN017_03_UTCID18_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID19,FN017_03_UTCID19_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID20,FN017_03_UTCID20_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID21,FN017_03_UTCID21_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID22,FN017_03_UTCID22_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID23,FN017_03_UTCID23_ForwardsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-03,UTCID24,FN017_03_UTCID24_UsesAuthoritativeChatUsage,,,,removed: not needed for the 70 cases/KLOC target
 FN-017-04,UTCID01,FN017_04_UTCID01_GrantsOnlyPurchasedAiCapability,FN-017-04,UTCID01,FN017_04_UTCID01_GrantsOnlyPurchasedAiCapability,retained
 FN-017-04,UTCID02,FN017_04_UTCID02_MissingQuestionAllowanceCannotGrantChat,FN-017-04,UTCID02,FN017_04_UTCID02_MissingQuestionAllowanceCannotGrantChat,retained
 FN-017-04,UTCID03,FN017_04_UTCID03_LeaseNeverOutlivesPaidTerm,FN-017-04,UTCID03,FN017_04_UTCID03_LeaseNeverOutlivesPaidTerm,retained
-FN-017-04,UTCID04,FN017_04_UTCID04_RejectsUnsafeLeaseDuration,FN-017-04,UTCID04,FN017_04_UTCID04_RejectsUnsafeLeaseDuration,retained
-FN-017-04,UTCID05,FN017_04_UTCID05_SendsEveryCapabilityWithIncreasingRevision,FN-017-04,UTCID05,FN017_04_UTCID05_SendsEveryCapabilityWithIncreasingRevision,retained
-FN-017-04,UTCID06,FN017_04_UTCID06_OneFailedTenantDoesNotStarveTheNext,FN-017-04,UTCID06,FN017_04_UTCID06_OneFailedTenantDoesNotStarveTheNext,retained
-FN-017-04,UTCID07,FN017_04_UTCID07_RejectsUnboundedSynchronization,,,,removed: at most 6 cases per FN
+FN-017-04,UTCID04,FN017_04_UTCID04_RejectsUnsafeLeaseDuration,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-04,UTCID05,FN017_04_UTCID05_SendsEveryCapabilityWithIncreasingRevision,FN-017-04,UTCID04,FN017_04_UTCID04_SendsEveryCapabilityWithIncreasingRevision,renumbered
+FN-017-04,UTCID06,FN017_04_UTCID06_OneFailedTenantDoesNotStarveTheNext,,,,removed: not needed for the 70 cases/KLOC target
+FN-017-04,UTCID07,FN017_04_UTCID07_RejectsUnboundedSynchronization,,,,removed: not needed for the 70 cases/KLOC target
 FN-018-01,UTCID01,FN018_01_UTCID01_CreatesRequestAndOneNotification,FN-018-01,UTCID01,FN018_01_UTCID01_CreatesRequestAndOneNotification,retained
 FN-018-01,UTCID02,FN018_01_UTCID02_UnrelatedAssociationCannotReceiveCompanyRequest,FN-018-01,UTCID02,FN018_01_UTCID02_UnrelatedAssociationCannotReceiveCompanyRequest,retained
-FN-018-01,UTCID03,FN018_01_UTCID03_RejectsWrongPrincipal,FN-018-01,UTCID03,FN018_01_UTCID03_RejectsWrongPrincipal,retained
-FN-018-01,UTCID04,FN018_01_UTCID04_CreatesRequestAndOneNotification,FN-018-01,UTCID04,FN018_01_UTCID04_CreatesRequestAndOneNotification,retained
-FN-018-01,UTCID05,FN018_01_UTCID05_SuspendedAssociationCanStillRequestHelp,FN-018-01,UTCID05,FN018_01_UTCID05_SuspendedAssociationCanStillRequestHelp,retained
-FN-018-01,UTCID06,FN018_01_UTCID06_RejectsWrongPrincipal,,,,removed: at most 6 cases per FN
-FN-018-01,UTCID07,FN018_01_UTCID07_ListsOnlyRelatedAssociations,FN-018-01,UTCID06,FN018_01_UTCID06_ListsOnlyRelatedAssociations,renumbered after per-FN cap
+FN-018-01,UTCID03,FN018_01_UTCID03_RejectsWrongPrincipal,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-01,UTCID04,FN018_01_UTCID04_CreatesRequestAndOneNotification,FN-018-01,UTCID03,FN018_01_UTCID03_CreatesRequestAndOneNotification,renumbered
+FN-018-01,UTCID05,FN018_01_UTCID05_SuspendedAssociationCanStillRequestHelp,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-01,UTCID06,FN018_01_UTCID06_RejectsWrongPrincipal,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-01,UTCID07,FN018_01_UTCID07_ListsOnlyRelatedAssociations,FN-018-01,UTCID04,FN018_01_UTCID04_ListsOnlyRelatedAssociations,renumbered
 FN-018-02,UTCID01,FN018_02_UTCID01_ReturnsAuthorizedRequest,FN-018-02,UTCID01,FN018_02_UTCID01_ReturnsAuthorizedRequest,retained
 FN-018-02,UTCID02,FN018_02_UTCID02_WrongPrincipalCannotRead,FN-018-02,UTCID02,FN018_02_UTCID02_WrongPrincipalCannotRead,retained
-FN-018-02,UTCID03,FN018_02_UTCID03_ReturnsTenantScopedPage,FN-018-02,UTCID03,FN018_02_UTCID03_ReturnsTenantScopedPage,retained
-FN-018-02,UTCID04,FN018_02_UTCID04_UnknownTenantDoesNotQueryRequests,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID05,FN018_02_UTCID05_MapsOwnedRequestToResponse,FN-018-02,UTCID04,FN018_02_UTCID04_MapsOwnedRequestToResponse,renumbered after per-FN cap
-FN-018-02,UTCID06,FN018_02_UTCID06_ForeignRequestIsNotFound,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID07,FN018_02_UTCID07_MapsRecipientScopedPage,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID08,FN018_02_UTCID08_MapsOwnedRequestToResponse,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID09,FN018_02_UTCID09_ForeignRequestIsNotFound,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID10,FN018_02_UTCID10_ReturnsAuthorizedRequest,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID11,FN018_02_UTCID11_WrongPrincipalCannotRead,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID12,FN018_02_UTCID12_ReturnsTenantScopedPage,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID13,FN018_02_UTCID13_UnknownTenantDoesNotQueryRequests,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID14,FN018_02_UTCID14_NormalizesSupportedImageFilename,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID15,FN018_02_UTCID15_RejectsFourthMultipartImage,FN-018-02,UTCID05,FN018_02_UTCID05_RejectsFourthMultipartImage,renumbered after per-FN cap
-FN-018-02,UTCID16,FN018_02_UTCID16_ReplyReplayDoesNotDuplicateMessageOrNotice,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID17,FN018_02_UTCID17_ChangedPayloadCannotReuseReplyIdentity,,,,removed: at most 6 cases per FN
-FN-018-02,UTCID18,FN018_02_UTCID18_StaleVersionIsRejectedBeforeMutation,FN-018-02,UTCID06,FN018_02_UTCID06_StaleVersionIsRejectedBeforeMutation,renumbered after per-FN cap
-FN-018-02,UTCID19,FN018_02_UTCID19_ForeignPendingAttachmentIsRejected,,,,removed: at most 6 cases per FN
+FN-018-02,UTCID03,FN018_02_UTCID03_ReturnsTenantScopedPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID04,FN018_02_UTCID04_UnknownTenantDoesNotQueryRequests,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID05,FN018_02_UTCID05_MapsOwnedRequestToResponse,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID06,FN018_02_UTCID06_ForeignRequestIsNotFound,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID07,FN018_02_UTCID07_MapsRecipientScopedPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID08,FN018_02_UTCID08_MapsOwnedRequestToResponse,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID09,FN018_02_UTCID09_ForeignRequestIsNotFound,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID10,FN018_02_UTCID10_ReturnsAuthorizedRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID11,FN018_02_UTCID11_WrongPrincipalCannotRead,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID12,FN018_02_UTCID12_ReturnsTenantScopedPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID13,FN018_02_UTCID13_UnknownTenantDoesNotQueryRequests,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID14,FN018_02_UTCID14_NormalizesSupportedImageFilename,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID15,FN018_02_UTCID15_RejectsFourthMultipartImage,FN-018-02,UTCID03,FN018_02_UTCID03_RejectsFourthMultipartImage,renumbered
+FN-018-02,UTCID16,FN018_02_UTCID16_ReplyReplayDoesNotDuplicateMessageOrNotice,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID17,FN018_02_UTCID17_ChangedPayloadCannotReuseReplyIdentity,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-02,UTCID18,FN018_02_UTCID18_StaleVersionIsRejectedBeforeMutation,FN-018-02,UTCID04,FN018_02_UTCID04_StaleVersionIsRejectedBeforeMutation,renumbered
+FN-018-02,UTCID19,FN018_02_UTCID19_ForeignPendingAttachmentIsRejected,,,,removed: not needed for the 70 cases/KLOC target
 FN-018-03,UTCID01,FN018_03_UTCID01_RecordsAuthorizedReplyAndNotice,FN-018-03,UTCID01,FN018_03_UTCID01_RecordsAuthorizedReplyAndNotice,retained
 FN-018-03,UTCID02,FN018_03_UTCID02_WrongPrincipalCannotChangeConversation,FN-018-03,UTCID02,FN018_03_UTCID02_WrongPrincipalCannotChangeConversation,retained
 FN-018-03,UTCID03,FN018_03_UTCID03_RecordsAuthorizedReplyAndNotice,FN-018-03,UTCID03,FN018_03_UTCID03_RecordsAuthorizedReplyAndNotice,retained
-FN-018-03,UTCID04,FN018_03_UTCID04_WrongPrincipalCannotChangeConversation,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID05,FN018_03_UTCID05_RecordsAuthorizedReplyAndNotice,FN-018-03,UTCID04,FN018_03_UTCID04_RecordsAuthorizedReplyAndNotice,renumbered after per-FN cap
-FN-018-03,UTCID06,FN018_03_UTCID06_WrongPrincipalCannotChangeConversation,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID07,FN018_03_UTCID07_RemovesOnlyExpiredUnsentImages,FN-018-03,UTCID05,FN018_03_UTCID05_RemovesOnlyExpiredUnsentImages,renumbered after per-FN cap
-FN-018-03,UTCID08,FN018_03_UTCID08_StoresPendingImageForThisRequest,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID09,FN018_03_UTCID09_WrongPrincipalCannotUpload,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID10,FN018_03_UTCID10_StoresPendingImageForThisRequest,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID11,FN018_03_UTCID11_WrongPrincipalCannotUpload,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID12,FN018_03_UTCID12_LimitsPendingImagesPerAuthor,FN-018-03,UTCID06,FN018_03_UTCID06_LimitsPendingImagesPerAuthor,renumbered after per-FN cap
-FN-018-03,UTCID13,FN018_03_UTCID13_StoresPendingImageForThisRequest,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID14,FN018_03_UTCID14_WrongPrincipalCannotUpload,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID15,FN018_03_UTCID15_ReadsOnlyAfterResourceAuthorization,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID16,FN018_03_UTCID16_WrongPrincipalCannotReadImage,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID17,FN018_03_UTCID17_ReadsOnlyAfterResourceAuthorization,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID18,FN018_03_UTCID18_WrongPrincipalCannotReadImage,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID19,FN018_03_UTCID19_ReadsOnlyAfterResourceAuthorization,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID20,FN018_03_UTCID20_WrongPrincipalCannotReadImage,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID21,FN018_03_UTCID21_ReturnsScopedConversationPage,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID22,FN018_03_UTCID22_WrongPrincipalCannotReadConversation,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID23,FN018_03_UTCID23_ReturnsScopedConversationPage,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID24,FN018_03_UTCID24_WrongPrincipalCannotReadConversation,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID25,FN018_03_UTCID25_ReturnsScopedConversationPage,,,,removed: at most 6 cases per FN
-FN-018-03,UTCID26,FN018_03_UTCID26_WrongPrincipalCannotReadConversation,,,,removed: at most 6 cases per FN
+FN-018-03,UTCID04,FN018_03_UTCID04_WrongPrincipalCannotChangeConversation,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID05,FN018_03_UTCID05_RecordsAuthorizedReplyAndNotice,FN-018-03,UTCID04,FN018_03_UTCID04_RecordsAuthorizedReplyAndNotice,renumbered
+FN-018-03,UTCID06,FN018_03_UTCID06_WrongPrincipalCannotChangeConversation,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID07,FN018_03_UTCID07_RemovesOnlyExpiredUnsentImages,FN-018-03,UTCID05,FN018_03_UTCID05_RemovesOnlyExpiredUnsentImages,renumbered
+FN-018-03,UTCID08,FN018_03_UTCID08_StoresPendingImageForThisRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID09,FN018_03_UTCID09_WrongPrincipalCannotUpload,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID10,FN018_03_UTCID10_StoresPendingImageForThisRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID11,FN018_03_UTCID11_WrongPrincipalCannotUpload,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID12,FN018_03_UTCID12_LimitsPendingImagesPerAuthor,FN-018-03,UTCID06,FN018_03_UTCID06_LimitsPendingImagesPerAuthor,renumbered
+FN-018-03,UTCID13,FN018_03_UTCID13_StoresPendingImageForThisRequest,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID14,FN018_03_UTCID14_WrongPrincipalCannotUpload,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID15,FN018_03_UTCID15_ReadsOnlyAfterResourceAuthorization,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID16,FN018_03_UTCID16_WrongPrincipalCannotReadImage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID17,FN018_03_UTCID17_ReadsOnlyAfterResourceAuthorization,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID18,FN018_03_UTCID18_WrongPrincipalCannotReadImage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID19,FN018_03_UTCID19_ReadsOnlyAfterResourceAuthorization,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID20,FN018_03_UTCID20_WrongPrincipalCannotReadImage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID21,FN018_03_UTCID21_ReturnsScopedConversationPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID22,FN018_03_UTCID22_WrongPrincipalCannotReadConversation,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID23,FN018_03_UTCID23_ReturnsScopedConversationPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID24,FN018_03_UTCID24_WrongPrincipalCannotReadConversation,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID25,FN018_03_UTCID25_ReturnsScopedConversationPage,,,,removed: not needed for the 70 cases/KLOC target
+FN-018-03,UTCID26,FN018_03_UTCID26_WrongPrincipalCannotReadConversation,,,,removed: not needed for the 70 cases/KLOC target
 FN-018-04,UTCID01,FN018_04_UTCID01_RequesterCannotResolveOwnRequest,FN-018-04,UTCID01,FN018_04_UTCID01_RequesterCannotResolveOwnRequest,retained
 FN-018-04,UTCID02,FN018_04_UTCID02_ReceiverResolvesInProgressRequest,FN-018-04,UTCID02,FN018_04_UTCID02_ReceiverResolvesInProgressRequest,retained
 FN-018-05,UTCID01,FN018_05_UTCID01_ListsOnlyCurrentCompanyRequests,FN-018-05,UTCID01,FN018_05_UTCID01_ListsOnlyCurrentCompanyRequests,retained
 FN-018-05,UTCID02,FN018_05_UTCID02_RequesterReopensResolvedRequest,FN-018-05,UTCID02,FN018_05_UTCID02_RequesterReopensResolvedRequest,retained
 FN-018-06,UTCID01,FN018_06_UTCID01_PublishesSupportUpdateAndAcknowledgesOnlyOnce,FN-018-06,UTCID01,FN018_06_UTCID01_PublishesSupportUpdateAndAcknowledgesOnlyOnce,retained
 FN-018-06,UTCID02,FN018_06_UTCID02_UnconfiguredSenderDoesNotClaimWork,FN-018-06,UTCID02,FN018_06_UTCID02_UnconfiguredSenderDoesNotClaimWork,retained
-FN-018-06,UTCID03,FN018_06_UTCID03_FailedDeliverySchedulesRetry,,,,removed: at most 6 cases per FN
-FN-018-06,UTCID04,FN018_06_UTCID04_EmptyRecipientSetIsNotBroadcast,,,,removed: at most 6 cases per FN
-FN-018-06,UTCID05,FN018_06_UTCID05_CompanyReplyNotifiesOnlyOriginalRequester,FN-018-06,UTCID03,FN018_06_UTCID03_CompanyReplyNotifiesOnlyOriginalRequester,renumbered after per-FN cap
-FN-018-06,UTCID06,FN018_06_UTCID06_NewLegalDossierUsesAssignedAdministrator,FN-018-06,UTCID04,FN018_06_UTCID04_NewLegalDossierUsesAssignedAdministrator,renumbered after per-FN cap
-FN-018-06,UTCID07,FN018_06_UTCID07_PublishesTenantStatusChange,FN-018-06,UTCID05,FN018_06_UTCID05_PublishesTenantStatusChange,renumbered after per-FN cap
-FN-018-06,UTCID08,FN018_06_UTCID08_SendsCurrentRenewalReminder,FN-018-06,UTCID06,FN018_06_UTCID06_SendsCurrentRenewalReminder,renumbered after per-FN cap
-FN-018-06,UTCID09,FN018_06_UTCID09_ObsoleteReminderIsAcknowledgedSilently,,,,removed: at most 6 cases per FN
+FN-018-06,UTCID03,FN018_06_UTCID03_FailedDeliverySchedulesRetry,FN-018-06,UTCID03,FN018_06_UTCID03_FailedDeliverySchedulesRetry,retained
+FN-018-06,UTCID04,FN018_06_UTCID04_EmptyRecipientSetIsNotBroadcast,FN-018-06,UTCID04,FN018_06_UTCID04_EmptyRecipientSetIsNotBroadcast,retained
+FN-018-06,UTCID05,FN018_06_UTCID05_CompanyReplyNotifiesOnlyOriginalRequester,FN-018-06,UTCID05,FN018_06_UTCID05_CompanyReplyNotifiesOnlyOriginalRequester,retained
+FN-018-06,UTCID06,FN018_06_UTCID06_NewLegalDossierUsesAssignedAdministrator,FN-018-06,UTCID06,FN018_06_UTCID06_NewLegalDossierUsesAssignedAdministrator,retained
+FN-018-06,UTCID07,FN018_06_UTCID07_PublishesTenantStatusChange,FN-018-06,UTCID07,FN018_06_UTCID07_PublishesTenantStatusChange,retained
+FN-018-06,UTCID08,FN018_06_UTCID08_SendsCurrentRenewalReminder,FN-018-06,UTCID08,FN018_06_UTCID08_SendsCurrentRenewalReminder,retained
+FN-018-06,UTCID09,FN018_06_UTCID09_ObsoleteReminderIsAcknowledgedSilently,,,,removed: not needed for the 70 cases/KLOC target

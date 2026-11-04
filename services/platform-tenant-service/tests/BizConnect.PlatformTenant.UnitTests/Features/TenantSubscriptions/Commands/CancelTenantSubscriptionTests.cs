@@ -16,9 +16,9 @@ public sealed class CancelTenantSubscriptionTests
     private Task<SubscriptionResponse> Cancel(Guid id) =>
         new CancelTenantSubscriptionCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, id), default);
 
-    [Fact, UnitCase("FN-016-03", "UTCID05", "N", Pre = "Unpaid renewal and matching immutable invoice request", Input = "Cancel purchase",
+    [Fact, UnitCase("FN-016-03", "UTCID07", "N", Pre = "Unpaid renewal and matching immutable invoice request", Input = "Cancel purchase",
         Return = "Billing cancellation acknowledged; Platform cancellation committed", Exception = "None")]
-    public async Task FN016_03_UTCID05_CancelsBillingBeforeCommittingUnpaidTerm()
+    public async Task FN016_03_UTCID07_CancelsBillingBeforeCommittingUnpaidTerm()
     {
         var pending = _w.Store.Pending();
 
@@ -27,5 +27,29 @@ public sealed class CancelTenantSubscriptionTests
         Assert.Equal(TenantSubscriptionStatus.CANCELLED, result.Status);
         Assert.Equal(pending.SubscriptionId, Assert.Single(_w.Store.CancellationCalls).Source.SubscriptionId);
         Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-016-03", "UTCID08", "A", Pre = "Future term has verified payment", Input = "Cancel purchase",
+        Return = "Paid entitlement retained", Exception = "ConflictException")]
+    public async Task FN016_03_UTCID08_VerifiedPaymentCannotBeCancelledAsUnpaid()
+    {
+        var pending = _w.Store.Pending(paid: true);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Cancel(pending.SubscriptionId));
+        Assert.Empty(_w.Store.CancellationCalls);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-016-03", "UTCID09", "A", Pre = "Billing cannot void the invoice", Input = "Cancel unpaid purchase",
+        Return = "Platform transaction rolled back", Exception = "ServiceUnavailableException")]
+    public async Task FN016_03_UTCID09_BillingFailureRollsBackPlatformCancellation()
+    {
+        var pending = _w.Store.Pending();
+        _w.Store.CancellationFailure = new ServiceUnavailableException("Billing offline");
+
+        await Assert.ThrowsAsync<ServiceUnavailableException>(() => Cancel(pending.SubscriptionId));
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _w.Store.Row!.Subscriptions.Single(s => s.SubscriptionId == pending.SubscriptionId).Status);
+        Assert.Equal(0, _w.Store.Saves);
+        Assert.Empty(_w.Store.CancelledInvoices);
     }
 }

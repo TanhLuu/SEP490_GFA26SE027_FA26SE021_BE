@@ -71,4 +71,19 @@ public sealed class BillingStatusHandleVerifiedBillingTests
         Assert.Single(_store.Rows<MembershipHistory>());
         Assert.Equal(2, _store.Rows<InboxMessage>().Count());
     }
+
+    [Fact, UnitCase("FN-028-05", "UTCID04", "A", Pre = "Event says PAID but authoritative invoice is ISSUED", Input = "Valid request",
+        Return = "No paid entitlement; failed inbox retained", Exception = "None")]
+    public async Task FN028_05_UTCID04_EventCannotOverrideCurrentBillingEvidence()
+    {
+        var term = PendingPurchase();
+
+        var result = await Apply(Message(term));
+
+        Assert.False(result.Processed);
+        Assert.Equal("BILLING_CURRENT_PAID_EVIDENCE_REQUIRED", result.ErrorCode);
+        Assert.Equal(InboxStatus.FAILED, Assert.Single(_store.Rows<InboxMessage>()).Status);
+        Assert.Equal(MembershipStatus.PENDING_FEE, _store.Rows<Membership>().Single().Status);
+        Assert.Empty(_store.Rows<OutboxMessage>());
+    }
 }

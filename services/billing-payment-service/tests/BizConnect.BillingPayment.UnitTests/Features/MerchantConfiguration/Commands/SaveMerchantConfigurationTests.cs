@@ -92,4 +92,22 @@ public sealed class SaveMerchantConfigurationTests
         Exception = "BillingException 400 INVALID_MERCHANT_ID")]
     public Task FN051_01_UTCID05_MerchantIdOf101IsRejected() =>
         Expect.Failure(() => Save(Who.Association(_tenant), _tenant, Keys(new string('M', 101))), "INVALID_MERCHANT_ID");
+
+    [Fact, UnitCase("FN-050-01", "UTCID06", "A", Pre = "Super admin", Input = "unknown payment channel id", Return = "Nothing saved", Exception = "BillingException 404 PAYMENT_CHANNEL_NOT_FOUND")]
+    public Task FN050_01_UTCID06_UnknownChannel() =>
+        Expect.Failure(() => new SaveMerchantConfigurationCommandHandler(Who.Actor(Who.SuperAdmin()), _merchants, _merchants, new FakeCipher(), new FixedClock())
+            .Handle(new SaveMerchantConfigurationCommand(Guid.NewGuid(), null, Keys()), default), "PAYMENT_CHANNEL_NOT_FOUND");
+
+    [Fact, UnitCase("FN-050-01", "UTCID07", "N", Pre = "Platform merchant MERCHANT-01 saved", Input = "save MERCHANT-01 again with its version and empty keys",
+        Return = "New current credential keeps the old keys; previous one no longer current")]
+    public async Task FN050_01_UTCID07_UpdateKeepsExistingKeys()
+    {
+        var first = await Save(Who.SuperAdmin(), null, Keys());
+
+        await Save(Who.SuperAdmin(), null, Keys(api: null, checksum: null, version: first.Version));
+
+        Assert.Equal(2, _merchants.Credentials.Count);
+        Assert.False(_merchants.Credentials[0].IsCurrent);
+        Assert.Equal("api-key-01", new FakeCipher().Unprotect(_merchants.Credentials[1]).ApiKey);
+    }
 }

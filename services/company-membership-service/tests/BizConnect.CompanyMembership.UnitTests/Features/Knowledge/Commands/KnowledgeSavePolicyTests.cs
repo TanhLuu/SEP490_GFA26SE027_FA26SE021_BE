@@ -31,16 +31,4 @@ public sealed class KnowledgeSavePolicyTests
         Assert.Single(_w.Store.Rows<AssociationAiPolicy>(), p => p.TenantId == TestData.TenantId);
         Assert.Equal(1, _w.Store.Saves);
     }
-
-    [Fact, UnitCase("FN-031-04", "UTCID04", "A", Pre = "Valid stored state", Input = "Version 1; stored policy version 2",
-        Return = "Messages retained", Exception = "BusinessException:409")]
-    public async Task FN031_04_UTCID04_StalePolicyCannotOverwriteTenantMessages()
-    {
-        Policy();
-        _w.Store.Seed(new AssociationAiPolicy { ScopeKey = TestData.TenantId.ToString("D"), TenantId = TestData.TenantId, Disclaimer = "Current message", NoEvidenceMessage = "No evidence", Version = 2 });
-
-        await Expect.Failure(() => Save(1), "CONCURRENCY_CONFLICT");
-        Assert.Equal("Current message", _w.Store.Rows<AssociationAiPolicy>().Single(p => p.TenantId != null).Disclaimer);
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

@@ -115,4 +115,27 @@ public sealed class RegistrationTests
 
         Assert.Single(_h.Sender.Sent);
     }
+
+    [Fact, UnitCase("FN-001-02", "UTCID06", "A", Pre = "No code with this value", Input = "well-formed 43-character code never issued", Return = "Nothing changed",
+        Exception = "IamException INVALID_ACTION_TOKEN")]
+    public Task FN001_02_UTCID06_UnknownCodeIsRejected() => Expect.Failure(() => Verify(new string('a', 43)), "INVALID_ACTION_TOKEN");
+
+    [Fact, UnitCase("FN-001-02", "UTCID07", "B", Pre = "Account PENDING_VERIFICATION", Input = "code of 42 characters (required 43)", Return = "Still PENDING_VERIFICATION",
+        Exception = "IamException INVALID_ACTION_TOKEN")]
+    public async Task FN001_02_UTCID07_ShortCodeIsRejected()
+    {
+        var registered = await Register();
+
+        await Expect.Failure(() => Verify(_h.Sender.Sent[0].Token[..42]), "INVALID_ACTION_TOKEN");
+        Assert.Equal(AccountStatus.PENDING_VERIFICATION, _h.Accounts.Accounts[registered.AccountId].Status);
+    }
+
+    [Fact, UnitCase("FN-001-02", "UTCID08", "A", Pre = "No account with this email", Input = "resend for unknown@bizconnect.test", Return = "Nothing sent, no error")]
+    public async Task FN001_02_UTCID08_ResendToUnknownEmailIsSilent()
+    {
+        await Resend("unknown@bizconnect.test");
+
+        Assert.Empty(_h.Sender.Sent);
+        Assert.Empty(_h.Accounts.Tokens);
+    }
 }

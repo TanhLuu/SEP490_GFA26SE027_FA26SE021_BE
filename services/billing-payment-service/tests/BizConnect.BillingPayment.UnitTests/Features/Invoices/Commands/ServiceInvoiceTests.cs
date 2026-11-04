@@ -106,4 +106,10 @@ public sealed class ServiceInvoiceTests
         () => new PlatformInvoice.CreateCommandHandler(_ledger, _ledger, Services.Platform(_tenant), _clock).Handle(new PlatformInvoice.CreateCommand(
             new PlatformSubscriptionInvoiceRequestV1(Guid.NewGuid(), _tenant, Guid.NewGuid(), 2000000m, "WEEKLY", "INITIAL", TestData.T0.AddDays(7))), default),
         "INVALID_PLATFORM_SUBSCRIPTION_REQUEST");
+
+    [Fact, UnitCase("FN-052-04", "UTCID10", "A", Pre = "Caller is the membership service", Input = "event fee registration", Return = "Nothing issued", Exception = "BillingException 403 EVENT_FEE_CALLER_FORBIDDEN")]
+    public Task FN052_04_UTCID10_OnlyEventServiceIssuesEventFees() => Expect.Failure(
+        () => new CreateEventFeeInvoiceCommandHandler(_ledger, _ledger, Services.Caller("company-membership-service", _tenant, "billing.event-fee.create"), _clock)
+            .Handle(new CreateEventFeeInvoiceCommand(new EventFeeInvoiceRequestV1(_tenant, Guid.NewGuid(), Guid.NewGuid(), _company, TestData.T0.AddDays(1))), default),
+        "EVENT_FEE_CALLER_FORBIDDEN");
 }

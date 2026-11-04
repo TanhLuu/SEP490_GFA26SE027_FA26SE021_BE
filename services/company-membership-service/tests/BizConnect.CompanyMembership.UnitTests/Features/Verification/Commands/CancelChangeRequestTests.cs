@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Application.Features.Verification;
 using BizConnect.CompanyMembership.UnitTests.Common;
 using BizConnect.Testing;
 using Xunit;
@@ -34,5 +35,41 @@ public sealed class CancelChangeRequestTests
         await Expect.Failure(() => new CancelChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = row.Version }), default), "INVALID_VERIFICATION_TRANSITION");
         Assert.Empty(_w.Store.Rows<CompanyVerificationHistory>());
         Assert.Equal(0, _w.Store.Saves);
+    }
+
+    private Task<VerificationCaseView> Cancel(CompanyVerificationCase row, long? version = null) =>
+        new CancelChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = version ?? row.Version }), default);
+
+    [Fact, UnitCase("FN-022-03", "UTCID17", "N", Pre = "Change request SUBMITTED, not yet decided", Input = "Owner withdraws",
+        Return = "Case CANCELLED", Exception = "None")]
+    public async Task FN022_03_UTCID17_SubmittedRequestCanStillBeWithdrawn()
+    {
+        var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
+
+        var result = await Cancel(row);
+
+        Assert.Equal(VerificationCaseStatus.CANCELLED, result.Case.Status);
+        Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-022-03", "UTCID18", "A", Pre = "Change request already APPROVED", Input = "Owner withdraws",
+        Return = "Decision kept", Exception = "BusinessException:409 INVALID_VERIFICATION_TRANSITION")]
+    public async Task FN022_03_UTCID18_DecidedRequestCannotBeWithdrawn()
+    {
+        var row = _w.Seed(VerificationCaseStatus.APPROVED);
+
+        await Expect.Failure(() => Cancel(row), "INVALID_VERIFICATION_TRANSITION", 409);
+        Assert.Equal(VerificationCaseStatus.APPROVED, row.Status);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-022-03", "UTCID19", "A", Pre = "Change request at version 2", Input = "Withdraw with version 1 (stale)",
+        Return = "Case unchanged", Exception = "BusinessException:409 CONCURRENCY_CONFLICT")]
+    public async Task FN022_03_UTCID19_StaleWithdrawalIsRejected()
+    {
+        var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER);
+
+        await Expect.Failure(() => Cancel(row, 1), "CONCURRENCY_CONFLICT", 409);
+        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, row.Status);
     }
 }

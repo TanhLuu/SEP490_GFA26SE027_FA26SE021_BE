@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using BizConnect.Testing;
 using Xunit;
@@ -24,5 +25,16 @@ public sealed class GetArticleRevisionTests
 
         Assert.Equal(a.ArticleId, result.Content.ArticleId);
         Assert.Single(requests.Calls);
+    }
+
+    [Fact, UnitCase("FN-043-03", "UTCID04", "A", Pre = "Article has one captured revision", Input = "GetArticleRevision with an unknown revision id",
+        Return = "No revision returned", Exception = "NotFoundException")]
+    public async Task FN043_03_UTCID04_UnknownRevisionIsNotFound()
+    {
+        var a = TestData.Article();
+        requests.Returns(a);
+        store.AddRevision(ArticleRevisionRules.Capture(a, TestData.Account, TestData.Now));
+
+        await Assert.ThrowsAsync<NotFoundException>(() => new GetArticleRevisionQueryHandler(requests, store).Handle(new(TestData.Tenant, a.ArticleId, Guid.NewGuid()), default));
     }
 }

@@ -20,9 +20,9 @@ public sealed class AccountFactsReadTests
     private Task<AiAssistantAccountSnapshot> Execute() =>
         new AccountFactsReadCommandHandler(_store, _clock, _billing, _quota).Handle(new(TestData.TenantId, TestData.AccountId, new(TestData.CompanyId)), default);
 
-    [Fact, UnitCase("FN-031-06", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-031-06", "UTCID07", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_06_UTCID06_ReturnsVerifiedCurrentPackageAndBillingStatus()
+    public async Task FN031_06_UTCID07_ReturnsVerifiedCurrentPackageAndBillingStatus()
     {
         Seed();
         var term = _store.Rows<MembershipPackageSubscription>().Single();
@@ -33,5 +33,19 @@ public sealed class AccountFactsReadTests
         Assert.Equal(("Standard", "PAID", TestData.CompanyId), (result.PackageName, result.MembershipFeeStatus, result.CompanyId));
         Assert.NotEmpty(result.Packages!);
         Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-031-06", "UTCID08", "A", Pre = "Billing lookup unavailable", Input = "Valid request",
+        Return = "Package returned; payment status unknown", Exception = "None")]
+    public async Task FN031_06_UTCID08_UnavailableBillingStaysUnknown()
+    {
+        Seed();
+        _billing.ReadFailure = new BusinessException(503, "BILLING_UNAVAILABLE");
+
+        var result = await Execute();
+
+        Assert.Null(result.MembershipFeeStatus);
+        Assert.Equal("Standard", result.PackageName);
+        Assert.Single(_billing.Reads);
     }
 }

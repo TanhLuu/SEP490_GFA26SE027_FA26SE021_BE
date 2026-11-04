@@ -20,9 +20,9 @@ public sealed class ProcessDueSubscriptionTransitionsTests
     private Task<int> Process() =>
         new ProcessDueSubscriptionTransitionsCommandHandler(_store, _store, _store, _store, _clock, Actions()).Handle(new(100), default);
 
-    [Fact, UnitCase("FN-016-03", "UTCID06", "N", Pre = "Current term ends now and next scheduled term is verified", Input = "Maintenance tick",
+    [Fact, UnitCase("FN-016-03", "UTCID10", "N", Pre = "Current term ends now and next scheduled term is verified", Input = "Maintenance tick",
         Return = "Two transitions applied without overlap", Exception = "None")]
-    public async Task FN016_03_UTCID06_ExpiresOldAndActivatesVerifiedScheduledTerm()
+    public async Task FN016_03_UTCID10_ExpiresOldAndActivatesVerifiedScheduledTerm()
     {
         _store.Row!.Subscriptions[0].EndsAt = _clock.Now;
         var next = _store.Pending(paid: true);
@@ -32,5 +32,34 @@ public sealed class ProcessDueSubscriptionTransitionsTests
         Assert.Equal(2, result);
         Assert.Equal(TenantSubscriptionStatus.EXPIRED, _store.Row.Subscriptions[0].Status);
         Assert.Equal(TenantSubscriptionStatus.ACTIVE, next.Status);
+    }
+
+    [Fact, UnitCase("FN-016-03", "UTCID11", "N", Pre = "Unpaid purchase past immutable payment deadline", Input = "Maintenance tick",
+        Return = "Billing and Platform cancellation applied", Exception = "None")]
+    public async Task FN016_03_UTCID11_OverdueUnpaidPurchaseIsVoided()
+    {
+        var pending = _store.Pending();
+        pending.CreatedAt = _clock.Now.AddDays(-2);
+        _store.Outbox.Clear();
+        _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
+
+        Assert.Equal(1, await Process());
+        Assert.Equal(TenantSubscriptionStatus.CANCELLED, pending.Status);
+        Assert.Single(_store.CancelledInvoices);
+    }
+
+    [Fact, UnitCase("FN-016-03", "UTCID12", "A", Pre = "Expired unpaid purchase; Billing unavailable", Input = "Maintenance tick",
+        Return = "Unpaid term retained for next sweep", Exception = "None")]
+    public async Task FN016_03_UTCID12_UnavailableBillingLeavesOverduePurchaseForRetry()
+    {
+        var pending = _store.Pending();
+        pending.CreatedAt = _clock.Now.AddDays(-2);
+        _store.Outbox.Clear();
+        _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
+        _store.CancellationFailure = new ServiceUnavailableException("Billing offline");
+
+        Assert.Equal(0, await Process());
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _store.Row!.Subscriptions.Single(s => s.SubscriptionId == pending.SubscriptionId).Status);
+        Assert.Equal(0, _store.Saves);
     }
 }

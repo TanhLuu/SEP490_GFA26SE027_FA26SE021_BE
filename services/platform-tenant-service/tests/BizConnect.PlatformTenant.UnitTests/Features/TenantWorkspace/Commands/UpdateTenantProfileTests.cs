@@ -26,9 +26,21 @@ public sealed class UpdateTenantProfileTests
     private Task<TenantProfileResponse> Update(DateTimeOffset? version = null) =>
         new UpdateTenantProfileCommandHandler(Access(), _clock, Gate(), _actor, Actions()).Handle(new(TestData.TenantId, new("Business network", version ?? TestData.Now)), default);
 
-    [Fact, UnitCase("FN-014-01", "UTCID06", "A", Pre = "Valid stored state", Input = "Old profile timestamp",
+    [Fact, UnitCase("FN-014-01", "UTCID10", "N", Pre = "Valid stored state", Input = "New description; current profile timestamp",
+        Return = "Description saved, identity retained, audit row added", Exception = "None")]
+    public async Task FN014_01_UTCID10_UpdatesDescriptionAndRecordsHistory()
+    {
+        var result = await Update();
+
+        Assert.Equal(("Business network", _clock.Now), (result.Description, result.UpdatedAt));
+        Assert.Equal("office@example.com", _store.Row!.Profile!.ContactEmail);
+        Assert.Equal(("DESCRIPTION", "Business network"), (_store.Added.OfType<TenantProfileChange>().Single().Field, _store.Row.Profile.Description));
+        Assert.Equal(1, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-014-01", "UTCID11", "A", Pre = "Valid stored state", Input = "Old profile timestamp",
         Return = "Stored description unchanged", Exception = "ConflictException")]
-    public async Task FN014_01_UTCID06_RejectsStaleProfile()
+    public async Task FN014_01_UTCID11_RejectsStaleProfile()
     {
         await Assert.ThrowsAsync<ConflictException>(() => Update(TestData.Now.AddDays(-1)));
         Assert.Null(_store.Row!.Profile!.Description);

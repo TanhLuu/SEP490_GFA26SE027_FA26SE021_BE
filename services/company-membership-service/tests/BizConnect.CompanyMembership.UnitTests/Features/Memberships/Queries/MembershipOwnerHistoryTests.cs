@@ -11,9 +11,9 @@ public sealed class MembershipOwnerHistoryTests
 {
     private readonly MembershipsWorld _w = new();
 
-    [Fact, UnitCase("FN-030-03", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-030-03", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_03_UTCID06_ReturnsChronologicalRelationshipHistory()
+    public async Task FN030_03_UTCID05_ReturnsChronologicalRelationshipHistory()
     {
         var row = _w.ActiveMember();
         _w.Store.Seed(new MembershipHistory { HistoryId = Guid.NewGuid(), MembershipId = row.MembershipId, EventType = "RESTORED", OccurredAt = TestData.Now });

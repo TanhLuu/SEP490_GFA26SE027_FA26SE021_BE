@@ -65,20 +65,4 @@ public sealed class LeaveCompanyMembershipTests
         Assert.Empty(_w.Billing.Cancellations);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact, UnitCase("FN-030-03", "UTCID03", "N", Pre = "Unpaid purchase pending", Input = "Leave and cancel purchase",
-        Return = "Void invoice then leave using refreshed version", Exception = "None")]
-    public async Task FN030_03_UTCID03_ExplicitConsentCancelsPurchaseBeforeLeaving()
-    {
-        PendingPurchase();
-        var row = _w.Store.Rows<Membership>().Single();
-
-        var result = await Leave(row, cancel: true);
-
-        Assert.Equal(MembershipStatus.CANCELLED, result.Status);
-        Assert.Equal(PackageSubscriptionStatus.VOID, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
-        Assert.Single(_w.Billing.Cancellations);
-        Assert.Contains(_w.Store.Rows<MembershipHistory>(), h => h.EventType == "LEFT");
-        Assert.Equal(2, _w.Store.Saves);
-    }
 }

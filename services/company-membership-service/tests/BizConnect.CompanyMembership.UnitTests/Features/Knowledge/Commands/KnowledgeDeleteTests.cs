@@ -66,4 +66,41 @@ public sealed class KnowledgeDeleteTests
         Assert.Empty(Client().Purges);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-031-03", "UTCID07", "A", Pre = "Caller administers another association", Input = "Delete this association's document",
+        Return = "No purge or deletion", Exception = "BusinessException:403 ASSOCIATION_ADMIN_REQUIRED")]
+    public async Task FN031_03_UTCID07_OtherAssociationCannotDelete()
+    {
+        var row = Seed();
+        _w.Actor.Tenant = Guid.NewGuid();
+
+        await Expect.Failure(() => Delete(row), "ASSOCIATION_ADMIN_REQUIRED", 403);
+        Assert.Empty(Client().Purges);
+        Assert.Single(_w.Store.Rows<AssociationKnowledgeDocument>());
+    }
+
+    [Fact, UnitCase("FN-031-03", "UTCID08", "A", Pre = "Association has one document", Input = "Unknown document id",
+        Return = "No purge", Exception = "BusinessException:404 KNOWLEDGE_DOCUMENT_NOT_FOUND")]
+    public async Task FN031_03_UTCID08_UnknownDocumentIsNotFound()
+    {
+        Seed();
+
+        await Expect.Failure(() => new KnowledgeDeleteCommandHandler(Actions(), _w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock)
+            .Handle(new(TestData.TenantId, Guid.NewGuid(), 2), default), "KNOWLEDGE_DOCUMENT_NOT_FOUND", 404);
+        Assert.Empty(Client().Purges);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-031-03", "UTCID09", "B", Pre = "PROCESSING document whose 3-minute lease has just expired", Input = "Delete",
+        Return = "AI purged and source row removed", Exception = "None")]
+    public async Task FN031_03_UTCID09_ExpiredProcessingLeaseAllowsDeletion()
+    {
+        var row = Seed(KnowledgeDocumentStatus.PROCESSING);
+        row.UpdatedAt = TestData.Now - KnowledgeWorld.Options.ProcessingLease;
+
+        await Delete(row);
+
+        Assert.Single(Client().Purges);
+        Assert.Empty(_w.Store.Rows<AssociationKnowledgeDocument>());
+    }
 }

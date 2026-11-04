@@ -53,4 +53,26 @@ public sealed class OpenAssociationReverificationTests
         Assert.Empty(_w.Store.Cases);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-014-05", "UTCID08", "B", Pre = "Valid stored state", Input = "DueDays=90 (the maximum)", Return = "Dossier due in 90 days", Exception = "None")]
+    public async Task FN014_05_UTCID08_NinetyDayDeadlineIsAllowed()
+    {
+        _w.Actor.IsSuperAdmin = true;
+
+        Assert.Equal(TestData.Now.AddDays(90), (await Open(90)).Current!.Verification.DueAt);
+    }
+
+    [Fact, UnitCase("FN-014-05", "UTCID09", "A", Pre = "Valid stored state", Input = "Same document type listed twice", Return = "No dossier created",
+        Exception = "ApplicationValidationException LEGAL_DOCUMENT_TYPES_INVALID")]
+    public async Task FN014_05_UTCID09_DuplicateDocumentTypesAreRejected()
+    {
+        _w.Actor.IsSuperAdmin = true;
+
+        var error = await Assert.ThrowsAsync<ApplicationValidationException>(() =>
+            new OpenAssociationReverificationCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog)
+                .Handle(new(TestData.TenantId, new() { DocumentTypes = ["ESTABLISHMENT", "ESTABLISHMENT"], Reason = "Please renew legal evidence", DueDays = 14 }), default));
+
+        Assert.Equal("LEGAL_DOCUMENT_TYPES_INVALID", error.Code);
+        Assert.Empty(_w.Store.Cases);
+    }
 }

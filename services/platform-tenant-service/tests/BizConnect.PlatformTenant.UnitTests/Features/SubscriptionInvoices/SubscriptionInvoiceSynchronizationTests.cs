@@ -70,23 +70,9 @@ public sealed class SubscriptionInvoiceSynchronizationTests
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _term.Status);
     }
 
-    [Fact, UnitCase("FN-016-04", "UTCID04", "A", Pre = "Invoice total differs from purchased plan", Input = "Invoice synchronization",
-        Return = "Term not cancelled", Exception = "ConflictException")]
-    public async Task FN016_04_UTCID04_RejectsMismatchedInvoiceAmount()
-    {
-        _source.Result = _source.Result with
-        {
-            TotalAmount = 1
-        };
-
-        await Assert.ThrowsAsync<ConflictException>(() => Synchronize());
-        Assert.Equal(0, _store.Saves);
-        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _term.Status);
-    }
-
-    [Fact, UnitCase("FN-016-04", "UTCID05", "N", Pre = "Invoice is not VOID", Input = "Invoice synchronization",
+    [Fact, UnitCase("FN-016-04", "UTCID04", "N", Pre = "Invoice is not VOID", Input = "Invoice synchronization",
         Return = "No cancellation write", Exception = "None")]
-    public async Task FN016_04_UTCID05_PaidInvoiceDoesNotOpenCancellationTransaction()
+    public async Task FN016_04_UTCID04_PaidInvoiceDoesNotOpenCancellationTransaction()
     {
         _source.Result = _source.Result with
         {

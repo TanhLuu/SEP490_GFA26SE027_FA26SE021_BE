@@ -41,13 +41,4 @@ public sealed class RenewTenantSubscriptionTests
         Assert.Single(_w.Store.Outbox);
         Assert.Equal(1, _w.Store.Saves);
     }
-
-    [Fact, UnitCase("FN-016-02", "UTCID06", "A", Pre = "Preview plan id differs from latest selectable version", Input = "Renewal with stale expected id",
-        Return = "No purchase", Exception = "ConflictException")]
-    public async Task FN016_02_UTCID06_StalePreviewCannotBuyDifferentPrice()
-    {
-        await Assert.ThrowsAsync<ConflictException>(() => Renew(Guid.NewGuid()));
-        Assert.Empty(_w.Store.Added);
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

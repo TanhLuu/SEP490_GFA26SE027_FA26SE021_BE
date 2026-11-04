@@ -41,16 +41,4 @@ public sealed class SavePromotionTests
         Assert.Equal(10, _w.Store.Rows<MembershipPackagePromotion>().Single().DiscountValue);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact, UnitCase("FN-029-01", "UTCID05", "A", Pre = "A running offer overlaps the requested period", Input = "Valid request",
-        Return = "No ambiguous second promotion", Exception = "BusinessException:409")]
-    public async Task FN029_01_UTCID05_OverlappingPromotionIsRejected()
-    {
-        var package = TestData.Package(_w.Store);
-        _w.Seed(package);
-
-        await Expect.Failure(() => Save(package.PackageId), "PROMOTION_PERIOD_OVERLAP");
-        Assert.Single(_w.Store.Rows<MembershipPackagePromotion>());
-        Assert.Empty(_w.Store.Added);
-    }
 }

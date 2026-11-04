@@ -13,9 +13,9 @@ public sealed class HandleEventFeePaymentFailedTests
 {
     private readonly EventsWorld _w = new();
 
-    [Fact, UnitCase("FN-048-04", "UTCID06", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: applies And Deduplicates Trusted Notice",
+    [Fact, UnitCase("FN-048-04", "UTCID11", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: applies And Deduplicates Trusted Notice",
         Return = "Applies And Deduplicates Trusted Notice", Exception = "None")]
-    public async Task FN048_04_UTCID06_AppliesAndDeduplicatesTrustedNotice()
+    public async Task FN048_04_UTCID11_AppliesAndDeduplicatesTrustedNotice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -32,5 +32,38 @@ public sealed class HandleEventFeePaymentFailedTests
         Assert.Equal(EventRegistrationStatus.CANCELLED, r.Status);
         Assert.Equal(version, r.Version);
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
+    }
+
+    [Fact, UnitCase("FN-048-04", "UTCID12", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Rebound Delivery",
+        Return = "No result; mutation is rejected", Exception = "ConflictException")]
+    public async Task FN048_04_UTCID12_RejectsReboundDelivery()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
+        var r = _w.Store.SeedRegistration(e);
+        var invoice = Guid.NewGuid();
+        r.BillingInvoiceId = invoice;
+        var notice = new EventFeeNotice(Guid.NewGuid(), "EventFeePaymentFailed", 1, TestData.Tenant, e.EventId, r.RegistrationId, r.AccountId, r.CompanyId, invoice, TestData.Now);
+        var h = new HandleEventFeePaymentFailedCommandHandler(_w.Clock, _w.Store, _w.Store, _w.Store, _w.Requests, _w.Unit);
+
+        await h.Handle(new(notice), default);
+
+        await Assert.ThrowsAsync<ConflictException>(() => h.Handle(new(notice with { CompanyId = Guid.NewGuid() }), default));
+        Assert.Single(_w.Store.Inbox);
+    }
+
+    [Fact, UnitCase("FN-048-04", "UTCID13", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Wrong Registration Owner",
+        Return = "No result; mutation is rejected", Exception = "ConflictException")]
+    public async Task FN048_04_UTCID13_RejectsWrongRegistrationOwner()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
+        var r = _w.Store.SeedRegistration(e);
+        var invoice = Guid.NewGuid();
+        r.BillingInvoiceId = invoice;
+        var notice = new EventFeeNotice(Guid.NewGuid(), "EventFeePaymentFailed", 1, TestData.Tenant, e.EventId, r.RegistrationId, r.AccountId, r.CompanyId, invoice, TestData.Now);
+
+        await Assert.ThrowsAsync<ConflictException>(() => new HandleEventFeePaymentFailedCommandHandler(_w.Clock, _w.Store, _w.Store, _w.Store, _w.Requests, _w.Unit).Handle(new(notice with { AccountId = Guid.NewGuid() }), default));
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
+        Assert.Empty(_w.Store.Inbox);
+        Assert.Equal(0, _w.Store.Flushes);
     }
 }

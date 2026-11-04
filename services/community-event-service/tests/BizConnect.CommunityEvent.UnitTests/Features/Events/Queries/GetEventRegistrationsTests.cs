@@ -28,4 +28,14 @@ public sealed class GetEventRegistrationsTests
         Assert.Equal("Business", row.CompanyName);
         Assert.Equal("Owner", row.AccountName);
     }
+
+    [Fact, UnitCase("FN-048-03", "UTCID07", "A", Pre = "Open event with one registration", Input = "GetEventRegistrations with status filter UNKNOWN",
+        Return = "No page returned", Exception = "ArgumentException")]
+    public async Task FN048_03_UTCID07_UnknownStatusFilterIsRejected()
+    {
+        var e = store.SeedEvent(EventStatus.OPEN);
+        store.Registrations.Add(TestData.Registration(e));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => new GetEventRegistrationsQueryHandler(new ParticipantDirectory(), store, store, access).Handle(new(TestData.Tenant, e.EventId, new(), "UNKNOWN"), default));
+    }
 }

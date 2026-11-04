@@ -25,9 +25,9 @@ public sealed class VenueCheckInTests
     private Task<CheckInReceipt> Execute(VenueCheckInCommand request, CancellationToken ct = default) =>
         new VenueCheckInCommandHandler(events, requests, actor, key, clock, events, unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-049-02", "UTCID06", "N", Pre = "Valid stored state", Input = "VenueCheckIn: checks Own Registration With Valid Venue Code",
+    [Fact, UnitCase("FN-049-02", "UTCID07", "N", Pre = "Valid stored state", Input = "VenueCheckIn: checks Own Registration With Valid Venue Code",
         Return = "Checks Own Registration With Valid Venue Code", Exception = "None")]
-    public async Task FN049_02_UTCID06_ChecksOwnRegistrationWithValidVenueCode()
+    public async Task FN049_02_UTCID07_ChecksOwnRegistrationWithValidVenueCode()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);
@@ -42,5 +42,34 @@ public sealed class VenueCheckInTests
         Assert.Equal(r.RegistrationId, q.R.RegistrationId);
         Assert.Equal(AttendanceMethod.QR, q.Method);
         Assert.Null(q.Staff);
+    }
+
+    [Fact, UnitCase("FN-049-02", "UTCID08", "A", Pre = "Valid stored state", Input = "VenueCheckIn: rejects Code From Another Event",
+        Return = "No result; mutation is rejected", Exception = "ForbiddenException")]
+    public async Task FN049_02_UTCID08_RejectsCodeFromAnotherEvent()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        var r = events.SeedRegistration(e);
+        clock.Now = e.StartsAt;
+        var code = VenueCodes.Issue(key.Key!, TestData.Tenant, Guid.NewGuid(), clock.Now);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Execute(new(TestData.Tenant, e.EventId, new(code.Code))));
+        Assert.Empty(requests.Calls);
+        Assert.Equal(0, events.Flushes);
+    }
+
+    [Fact, UnitCase("FN-049-02", "UTCID09", "A", Pre = "Valid stored state", Input = "VenueCheckIn: rejects Other Company Registration",
+        Return = "No result; mutation is rejected", Exception = "ForbiddenException")]
+    public async Task FN049_02_UTCID09_RejectsOtherCompanyRegistration()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        var r = events.SeedRegistration(e);
+        clock.Now = e.StartsAt;
+        r.CompanyId = Guid.NewGuid();
+        var code = VenueCodes.Issue(key.Key!, TestData.Tenant, e.EventId, clock.Now);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Execute(new(TestData.Tenant, e.EventId, new(code.Code))));
+        Assert.Empty(requests.Calls.OfType<RecordAttendanceCommand>());
+        Assert.Equal(0, events.Flushes);
     }
 }

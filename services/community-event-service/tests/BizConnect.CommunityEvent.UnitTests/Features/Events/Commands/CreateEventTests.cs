@@ -22,21 +22,9 @@ public sealed class CreateEventTests
     private Task<EventDto> Create(CreateEventCommand request, CancellationToken ct = default) =>
         new CreateEventCommandHandler(store, store, boundary, access, actor, clock).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-01", "UTCID04", "N", Pre = "Valid stored state", Input = "CreateEvent: creates Within Monthly Limit",
-        Return = "Creates Within Monthly Limit", Exception = "None")]
-    public async Task FN047_01_UTCID04_CreatesWithinMonthlyLimit()
-    {
-        var result = await Create(new(TestData.Tenant, TestData.EventConfig()));
-
-        Assert.Equal(EventStatus.DRAFT, result.Status);
-        Assert.Single(store.Events);
-        Assert.Equal(1, store.TenantLocks);
-        Assert.Equal(1, store.Flushes);
-    }
-
-    [Fact, UnitCase("FN-047-01", "UTCID05", "B", Pre = "Valid stored state", Input = "CreateEvent: rejects At Quota Boundary",
+    [Fact, UnitCase("FN-047-01", "UTCID04", "B", Pre = "Valid stored state", Input = "CreateEvent: rejects At Quota Boundary",
         Return = "No result; mutation is rejected", Exception = "EventQuotaExceededException")]
-    public async Task FN047_01_UTCID05_RejectsAtQuotaBoundary()
+    public async Task FN047_01_UTCID04_RejectsAtQuotaBoundary()
     {
         boundary.Limit = 0;
 

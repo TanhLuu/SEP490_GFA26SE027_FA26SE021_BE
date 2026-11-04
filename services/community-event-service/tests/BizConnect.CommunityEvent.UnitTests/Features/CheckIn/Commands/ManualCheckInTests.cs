@@ -57,4 +57,28 @@ public sealed class ManualCheckInTests
         Assert.Empty(requests.Calls);
         Assert.Equal(0, events.Flushes);
     }
+
+    [Fact, UnitCase("FN-049-03", "UTCID07", "A", Pre = "Open event with one registration", Input = "ManualCheckIn for an unknown registration id",
+        Return = "No attendance recorded; nothing flushed", Exception = "NotFoundException")]
+    public async Task FN049_03_UTCID07_UnknownRegistrationIsNotFound()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        events.SeedRegistration(e);
+        clock.Now = e.StartsAt;
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Execute(new(TestData.Tenant, e.EventId, Guid.NewGuid())));
+        Assert.Empty(requests.Calls.OfType<RecordAttendanceCommand>());
+        Assert.Equal(0, events.Flushes);
+    }
+
+    [Fact, UnitCase("FN-049-03", "UTCID08", "A", Pre = "Registration exists under another event", Input = "ManualCheckIn for an unknown event id",
+        Return = "No attendance recorded", Exception = "NotFoundException")]
+    public async Task FN049_03_UTCID08_UnknownEventIsNotFound()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        var r = events.SeedRegistration(e);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Execute(new(TestData.Tenant, Guid.NewGuid(), r.RegistrationId)));
+        Assert.Empty(requests.Calls);
+    }
 }

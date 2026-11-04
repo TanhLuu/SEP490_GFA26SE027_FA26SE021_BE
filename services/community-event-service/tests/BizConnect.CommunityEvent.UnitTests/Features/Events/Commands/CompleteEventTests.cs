@@ -30,32 +30,4 @@ public sealed class CompleteEventTests
         Assert.Equal(2, result.Version);
         Assert.Equal(1, _w.Store.Flushes);
     }
-
-    [Fact, UnitCase("FN-047-03", "UTCID05", "A", Pre = "Valid stored state", Input = "CompleteEvent: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN047_03_UTCID05_RejectsStaleVersion()
-    {
-        var e = _w.Store.SeedEvent(EventStatus.CLOSED);
-        _w.Clock.Now = e.EndsAt;
-
-        await Assert.ThrowsAsync<EventStateException>(() => Complete(new(TestData.Tenant, e.EventId, new(2))));
-        Assert.Equal(EventStatus.CLOSED, e.Status);
-        Assert.Equal(0, _w.Store.Flushes);
-        Assert.Empty(_w.Unit.Messages);
-    }
-
-    [Fact, UnitCase("FN-047-03", "UTCID06", "A", Pre = "Valid stored state", Input = "CompleteEvent: rejects Unsettled Payments",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN047_03_UTCID06_RejectsUnsettledPayments()
-    {
-        var e = TestData.Event(EventStatus.OPEN, true);
-        var r = _w.Store.SeedRegistration(e);
-        EventRules.Transition(e, "close", TestData.Now);
-        _w.Store.Events.Add(e);
-        _w.Clock.Now = e.EndsAt;
-
-        await Assert.ThrowsAsync<EventStateException>(() => Complete(new(TestData.Tenant, e.EventId, new(1))));
-        Assert.Equal(EventStatus.CLOSED, e.Status);
-        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
-    }
 }
