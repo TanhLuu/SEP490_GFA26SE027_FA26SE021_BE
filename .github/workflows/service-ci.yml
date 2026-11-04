@@ -1,0 +1,194 @@
+name: Service CI/CD
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        required: true
+        type: string
+      solution:
+        default: ""
+        type: string
+      unit_project:
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  validate:
+    name: Build, Unit and Integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      SERVICE: ${{ inputs.service }}
+      SOLUTION: ${{ inputs.solution }}
+      UNIT_PROJECT: ${{ inputs.unit_project }}
+      RESULTS: ${{ github.workspace }}/.artifacts/${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        if: inputs.service != 'ai'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Cache NuGet packages
+        if: inputs.service != 'ai'
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ inputs.service }}-${{ hashFiles('Directory.Build.*', '**/*.csproj') }}
+          restore-keys: ${{ runner.os }}-nuget-${{ inputs.service }}-
+
+      - name: Restore and build Release
+        if: inputs.service != 'ai'
+        run: |
+          dotnet restore "$SOLUTION"
+          dotnet build "$SOLUTION" --configuration Release --no-restore
+
+      - name: Unit tests
+        if: inputs.service != 'ai' && inputs.service != 'gateway'
+        run: dotnet test "$UNIT_PROJECT" --configuration Release --no-build --no-restore --logger "trx;LogFileName=unit.trx" --results-directory "$RESULTS/unit"
+
+      - name: Set up Python
+        if: inputs.service == 'ai'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        if: inputs.service == 'ai'
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            services/ai-service/uv.lock
+            tests/requirements-python.txt
+
+      - name: Install and check AI dependencies
+        if: inputs.service == 'ai'
+        working-directory: services/ai-service
+        run: |
+          uv sync --locked --python 3.12
+          uv pip install -r ../../tests/requirements-python.txt
+          uv pip check
+          uvx ruff check . --select E9,F63,F7,F82 --output-format github
+
+      - name: AI Unit tests
+        if: inputs.service == 'ai'
+        working-directory: services/ai-service
+        env:
+          AI_ENVIRONMENT: Test
+        run: uv run --no-sync python -m pytest tests/test_report5_units.py -q --junitxml="$RESULTS/unit/ai-unit.xml"
+
+      - name: Integration tests for this service
+        shell: pwsh
+        run: |
+          $options = @{
+              Service = $env:SERVICE
+              Configuration = "Release"
+              ResultsDirectory = "$env:RESULTS/integration"
+              NoBuild = $true
+          }
+          if ($env:SERVICE -eq "ai") {
+              $options.Python = "$env:GITHUB_WORKSPACE/services/ai-service/.venv/bin/python"
+          }
+          ./tests/report5-integration/run.ps1 @options
+
+      - name: Preserve test results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ inputs.service }}
+          path: .artifacts/${{ inputs.service }}/
+          if-no-files-found: warn
+
+  image:
+    name: Build and publish AMD64 image
+    needs: validate
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SERVICE: ${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve image and Dockerfile
+        id: image
+        run: |
+          case "$SERVICE" in
+            gateway)
+              context=.
+              dockerfile=gateway/src/BizConnect.Gateway/Dockerfile
+              ;;
+            ai)
+              context=services/ai-service
+              dockerfile=services/ai-service/Dockerfile
+              ;;
+            iam|platform-tenant|company-membership|billing-payment|community-event|b2b-networking|notification|insights-audit)
+              context=.
+              dockerfile="services/$SERVICE-service/Dockerfile"
+              ;;
+            *) echo "Unknown service: $SERVICE" >&2; exit 1 ;;
+          esac
+          echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-$SERVICE" >> "$GITHUB_OUTPUT"
+          echo "context=$context" >> "$GITHUB_OUTPUT"
+          echo "dockerfile=$dockerfile" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch,prefix=branch-
+            type=sha,format=long
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build and publish
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ steps.image.outputs.context }}
+          file: ${{ steps.image.outputs.dockerfile }}
+          target: ${{ inputs.service != 'ai' && 'final' || '' }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=bizconnect-${{ inputs.service }}
+          cache-to: type=gha,mode=max,scope=bizconnect-${{ inputs.service }}
+
+      - name: Published image summary
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          printf '### Published image\n\n```text\n%s\n```\n\nDigest: `%s`\n' "$IMAGE_TAGS" "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"

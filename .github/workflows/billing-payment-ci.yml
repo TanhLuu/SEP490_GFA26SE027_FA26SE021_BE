@@ -1,114 +1,25 @@
 name: Billing & Payment CI/CD
 
-# Persistence tests create isolated disposable databases using the non-admin billing_payment_user.
-# Multi-tenant and transaction features are tested against disposable PostgreSQL and RabbitMQ test instances.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
+    branches: ["**"]
     paths:
       - "services/billing-payment-service/**"
-      - "deploy/postgres/init/**"
-      - "Directory.Build.props"
-      - "Directory.Build.targets"
-      - "building-blocks/**"
-      - ".dockerignore"
-      - ".github/workflows/billing-payment-ci.yml"
-  pull_request:
-    paths:
-      - "services/billing-payment-service/**"
-      - "deploy/postgres/init/**"
-      - "Directory.Build.props"
-      - "Directory.Build.targets"
-      - "building-blocks/**"
-      - ".dockerignore"
       - ".github/workflows/billing-payment-ci.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
-  group: billing-payment-ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DOTNET_NOLOGO: "true"
-  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
-  SOLUTION: services/billing-payment-service/BizConnect.BillingPayment.sln
-
 jobs:
-  build-test:
-    name: Build and test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-
-      - name: Restore
-        run: dotnet restore "$SOLUTION"
-
-      - name: Check formatting (legacy style advisory)
-        continue-on-error: true
-        run: dotnet format "$SOLUTION" --verify-no-changes
-
-      - name: Build
-        run: dotnet build "$SOLUTION" --configuration Release --no-restore
-
-      - name: Test
-        run: dotnet test services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/BizConnect.BillingPayment.UnitTests.csproj --configuration Release --no-build --no-restore
-
-  image:
-    # Image validation/publication: runs only after build-test succeeds. Pull requests and other branches validate that the canonical
-    # production image builds (no push, no registry login); only a push to main publishes to GHCR.
-    name: Docker image
-    needs: build-test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    env:
-      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Resolve image name
-        id: image
-        # GHCR repository names must be lowercase; the owner is derived from the repository.
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-billing-payment" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Image metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=long
-
-      - name: Build production image (push only on main)
-        # Build context: repository root (same as deploy/docker-compose*.yml).
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: services/billing-payment-service/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=bizconnect-billing-payment
-          cache-to: type=gha,mode=max,scope=bizconnect-billing-payment
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: billing-payment
+      solution: services/billing-payment-service/BizConnect.BillingPayment.sln
+      unit_project: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/BizConnect.BillingPayment.UnitTests.csproj

@@ -1,112 +1,23 @@
 name: AI CI/CD
 
-# Python 3.12 / FastAPI: locked runtime, lint and the planned AI Unit suite.
 on:
   push:
-    branches: [main, develop, "integration/**", "feature/integration_BackendCoreExperiences-final", "feature/capstone-completion"]
+    branches: ["**"]
     paths:
       - "services/ai-service/**"
-      - "deploy/postgres/init/**"
-      - ".github/workflows/ai-ci.yml"
-  pull_request:
-    paths:
-      - "services/ai-service/**"
-      - "deploy/postgres/init/**"
       - ".github/workflows/ai-ci.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
-  group: ai-ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: services/ai-service
-
 jobs:
-  test:
-    name: Install and lint
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - uses: astral-sh/setup-uv@v6
-
-      - name: Install locked dependencies
-        run: |
-          uv sync --locked --python 3.12
-          uv pip install -r ../../tests/requirements-python.txt
-
-      - name: Unit tests
-        env:
-          AI_ENVIRONMENT: Test
-        run: uv run --no-sync python -m pytest tests/test_report5_units.py -q
-
-      - name: Check installed dependencies
-        run: uv pip check
-
-      - name: Check Python correctness
-        run: uvx ruff check . --select E9,F63,F7,F82 --output-format github
-
-      - name: Check Python style (legacy advisory)
-        continue-on-error: true
-        run: uvx ruff check . --output-format github
-
-  image:
-    # Image validation/publication: runs only after the test job succeeds. Pull requests and other branches validate that the canonical
-    # production image builds (no push, no registry login); only a push to main publishes to GHCR.
-    name: Docker image
-    needs: test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    env:
-      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Resolve image name
-        id: image
-        # GHCR repository names must be lowercase; the owner is derived from the repository.
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-ai" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Image metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=long
-
-      - name: Build production image (push only on main)
-        uses: docker/build-push-action@v6
-        with:
-          context: services/ai-service
-          file: services/ai-service/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=bizconnect-ai
-          cache-to: type=gha,mode=max,scope=bizconnect-ai
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: ai

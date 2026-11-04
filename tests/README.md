@@ -38,9 +38,31 @@ AI được chọn rõ từng đường dẫn: `tests/test_report5_units.py` cho
 
 ## CI/CD
 
-Workflow `backend-ci.yml` build các solution và chạy riêng 1392 Unit .NET. Job tiếp theo cài dependencies AI và test đã chốt trong `requirements-python.txt`, chạy 57 Unit AI, rồi gọi runner cho 46 Integration với PostgreSQL tạm. Job image của workflow này phụ thuộc cả bước validate và Integration. Các workflow service chọn project Unit cụ thể để không vô tình chạy Integration khi chưa có DB fixture.
+CI/CD tự động chạy riêng theo service trên **mọi nhánh**: mỗi workflow chỉ nhận push có thay đổi trong thư mục service của nó (`services/<service>/**`, hoặc `gateway/**`) và file workflow tương ứng. Ví dụ chỉ sửa Billing thì chỉ chạy `billing-payment-ci.yml`; sửa Billing và IAM thì chạy đúng hai workflow đó. Không có trigger pull request riêng để tránh chạy hai lần cho cùng commit push trong repo. Không tự chạy CI cho PR từ fork.
 
-Trên Linux runner dùng `pwsh -File tests/run-tests.ps1 ...` và Python của môi trường AI đã cài. Log TRX/XML được lưu thành artifact của GitHub Actions; kết quả remote cần xem ở từng lượt chạy sau khi push.
+Mười workflow service gọi chung `service-ci.yml`, gồm đúng hai job:
+
+1. **validate**: checkout, cài runtime và cache dependencies, build Release (.NET) hoặc kiểm tra dependencies/correctness (AI), chạy Unit rồi Integration của đúng service. Gateway không có Unit riêng và chạy Integration HTTP không cần PostgreSQL. Các service có DB dùng PostgreSQL/pgvector tạm, chỉ dọn container khi nhãn ownership khớp. Kết quả TRX/XML và log được upload kể cả khi test lỗi; thiếu kết quả hoặc không tìm thấy test sẽ làm runner Integration thất bại.
+2. **image**: chỉ chạy sau validate thành công; build **linux/amd64**, đăng nhập GHCR bằng `GITHUB_TOKEN` và publish image. Không build ARM64/QEMU. Docker dùng cache và summary ghi các tag/digest đã publish.
+
+Mỗi image có tag `branch-<tên-nhánh-đã-chuẩn-hóa>` và `sha-<commit-đầy-đủ>`; chỉ nhánh `main` có thêm `latest`. Ví dụ `feature/capstone-completion` tạo `branch-feature-capstone-completion`. Tiền tố `branch-` tách namespace tag nhánh khỏi `latest` và tag SHA. Push và chạy thủ công trên một nhánh đều publish sau khi test đạt. Push tag Git không kích hoạt các workflow này; không publish từ ref tag hoặc sự kiện PR. Publish GHCR chưa tự deploy lên server.
+
+Workflow `backend-ci.yml` chỉ chạy thủ công bằng **Actions → Backend Validation → Run workflow**, để không tự build/test lại toàn bộ BE mỗi lần sửa một service. Workflow này build các solution và chạy Unit .NET, sau đó chạy AI Unit và toàn bộ Integration với PostgreSQL tạm. Workflow tổng không build/publish image trùng với các service. Khi cần publish một service thủ công, chọn workflow của service đó và nhánh cần dùng.
+
+Thay đổi chỉ ở phần dùng chung như `building-blocks/**`, `contracts/**`, `tests/shared/**`, `tests/requirements-python.txt`, `Directory.Build.props`, `Directory.Build.targets`, `.dockerignore`, `service-ci.yml`, runner Integration hoặc hạ tầng deploy không tự kích hoạt các service. Khi sửa các phần này, chạy thủ công workflow service bị ảnh hưởng hoặc **Backend Validation** để kiểm tra toàn bộ. Full Integration vẫn là thủ công; Integration từng service chạy tự động trước publish.
+
+Chạy Integration từng service tại local bằng runner:
+
+```powershell
+# .NET: không cần Python. Gateway còn không cần Docker.
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/report5-integration/run.ps1 -Service billing-payment
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/report5-integration/run.ps1 -Service gateway
+
+# AI: cần Python 3.12 đã cài runtime AI và dependencies test.
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/report5-integration/run.ps1 -Service ai -Python services/ai-service/.venv/Scripts/python.exe
+```
+
+Tham số `-Service` nhận `iam`, `platform-tenant`, `company-membership`, `billing-payment`, `community-event`, `b2b-networking`, `notification`, `insights-audit`, `gateway`, `ai`; mặc định `All` giữ cách chạy toàn bộ trước đây. CI truyền `-NoBuild` sau khi build solution để tránh build/restore lại .NET. Local mặc định vẫn build/restore; chỉ dùng `-NoBuild` sau khi đã build đúng configuration. Trên Linux gọi cùng runner bằng `pwsh`; chỉ AI/All cần truyền Python của môi trường AI. Kết quả remote cần xem ở từng lượt GitHub Actions sau khi push.
 
 Kế hoạch Integration đã rà 195 dòng thành 122 kịch bản nằm ở [bảng đối chiếu](report5-integration/audit-195.md). Bộ 46 test hiện có chưa hoàn thành toàn bộ kế hoạch đó. Báo cáo `KET-QUA.md` trong thư mục Integration ghi nhận lượt kiểm tra trước khi ghép; kết quả mới phải lấy từ lượt chạy trên nhánh chung.
 

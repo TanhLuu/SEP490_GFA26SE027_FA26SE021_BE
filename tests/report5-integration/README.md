@@ -22,7 +22,7 @@ Rà đủ **195 ca dự kiến → 122 kịch bản Integration + 2 ca chuyển 
 
 ## Chạy Integration riêng
 
-Cần .NET 8, Docker Desktop và Python 3.12 đã cài dependencies AI + pytest. Từ gốc repo BE:
+Có thể chọn đúng một service bằng `-Service`; xem [CI/CD và ví dụ chạy từng service](../README.md#cicd). Service .NET không cần Python; Gateway không cần PostgreSQL/Docker. AI cần Python 3.12 đã cài runtime AI + pytest. Bỏ `-Service` (mặc định `All`) để chạy toàn bộ với .NET 8, Docker và Python như trước. Từ gốc repo BE:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File ./tests/report5-integration/run.ps1 `
