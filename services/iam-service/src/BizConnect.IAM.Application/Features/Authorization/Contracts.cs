@@ -58,7 +58,7 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_BRANDING_READ", "Xem nhận diện thương hiệu", "Xem logo và màu thương hiệu.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_BRANDING_UPDATE", "Cập nhật nhận diện thương hiệu", "Đổi logo, biểu tượng và màu thương hiệu.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_FEATURE_READ", "Xem tính năng", "Xem các tính năng đang bật của hiệp hội.", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", "Bật/tắt tính năng", "Bật hoặc tắt các tính năng có trong gói.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", "Quản lý tính năng từng hiệp hội", "SA bật hoặc tắt tính năng trong phạm vi gói của từng hiệp hội.", false, ScopeType.PLATFORM),
         new PermissionDefinition("TENANT_QUOTA_READ", "Xem hạn mức", "Xem hạn mức của gói nền tảng.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_USAGE_READ", "Xem mức sử dụng", "Xem mức đã dùng so với hạn mức.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUBSCRIPTION_READ", "Xem gói nền tảng", "Xem gói đang dùng và thời hạn.", true, ScopeType.TENANT),

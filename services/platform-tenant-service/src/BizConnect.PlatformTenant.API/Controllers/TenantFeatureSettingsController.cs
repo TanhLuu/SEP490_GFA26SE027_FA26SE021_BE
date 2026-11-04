@@ -20,7 +20,4 @@ public sealed class TenantFeatureSettingsController(IMediator mediator) : Contro
 {
     [HttpGet]
     public async Task<ActionResult<EffectiveEntitlementsResponse>> Get(Guid tenantId, CancellationToken cancellationToken) => Ok(await mediator.Send(new CQRS.TenantFeatureSettings.Queries.GetTenantFeatureSettings.GetTenantFeatureSettingsQuery(tenantId), cancellationToken));
-    [HttpPut("{featureCode}")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<EffectiveFeatureResponse>> Set(Guid tenantId, string featureCode, UpdateTenantFeaturePreferenceRequest request, CancellationToken cancellationToken) => Ok(await mediator.Send(new CQRS.TenantFeatureSettings.Commands.SetTenantFeatureSetting.SetTenantFeatureSettingCommand(tenantId, featureCode, request), cancellationToken));
 }

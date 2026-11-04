@@ -8,7 +8,7 @@ public sealed class GetTenantFeatureSettingsQueryHandler(ITenantAccessAuthorizer
 {
     public Task<EffectiveEntitlementsResponse> Handle(GetTenantFeatureSettingsQuery message, CancellationToken ct)
     {
-        accessAuthorizer.EnsureTenantAccess(message.TenantId, TenantPermissions.FeatureConfigure);
+        accessAuthorizer.EnsureTenantAccess(message.TenantId, TenantPermissions.FeatureRead);
         return tenantOperationsActions.ResolveTenantFeaturesAsync(message.TenantId, timeProvider.GetUtcNow(), ct);
     }
 }

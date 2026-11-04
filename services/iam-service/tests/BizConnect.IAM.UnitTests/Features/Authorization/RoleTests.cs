@@ -81,6 +81,14 @@ public sealed class RoleTests
     [Fact, UnitCase("FN-010-02", "UTCID02", "A", Pre = "AA of T1", Input = "iam.accounts.manage (platform only)", Return = "Unchanged", Exception = "IamException PERMISSION_NOT_ASSIGNABLE")]
     public Task FN010_02_UTCID02_PlatformPermissionCannotBeDelegated() => Expect.Failure(() => Permissions("iam.accounts.manage"), "PERMISSION_NOT_ASSIGNABLE");
 
+    [Fact, UnitCase("FN-010-02", "UTCID07", "A", Pre = "AA manages a custom tenant role", Input = "Assign TENANT_FEATURE_CONFIGURE", Return = "Role grants unchanged", Exception = "IamException PERMISSION_NOT_ASSIGNABLE")]
+    public async Task FN010_02_UTCID07_CannotDelegateAssociationFeatureControl()
+    {
+        var before = H.Rbac.RolePermissionCodes[Editor].ToArray();
+        await Expect.Failure(() => Permissions("TENANT_FEATURE_CONFIGURE"), "PERMISSION_NOT_ASSIGNABLE");
+        Assert.Equal(before, H.Rbac.RolePermissionCodes[Editor].ToArray());
+    }
+
     [Fact, UnitCase("FN-010-02", "UTCID03", "A", Pre = "AA lacks COMMUNITY_SURVEY_MANAGE", Input = "COMMUNITY_SURVEY_MANAGE", Return = "Unchanged (cannot give more than own rights)",
         Exception = "IamException FORBIDDEN")]
     public Task FN010_02_UTCID03_CannotGiveMoreThanOwnRights() => Expect.Failure(() => Permissions("COMMUNITY_SURVEY_MANAGE"), "FORBIDDEN");
@@ -125,6 +133,7 @@ public sealed class RoleTests
         var permissions = await new ListPermissionsQueryHandler(H.Rbac, _w.Roles()).Handle(new(ScopeType.TENANT, _w.Tenant), default);
 
         Assert.DoesNotContain(permissions, p => p.Code is "iam.roles.manage" or "iam.accounts.manage");
+        Assert.DoesNotContain(permissions, p => p.Code == "TENANT_FEATURE_CONFIGURE");
         Assert.Contains(permissions, p => p.Code == "COMMUNITY_CONTENT_MANAGE");
     }
 

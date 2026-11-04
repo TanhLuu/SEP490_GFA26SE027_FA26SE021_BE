@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IMfaStore, MfaStore>();
         services.AddScoped<IMfaRequirementEvaluator, MfaStore>();
         services.AddScoped<IAuthorizationStore, AuthorizationStore>();
+        services.AddScoped<IRoleHolderReader, RoleHolderReader>();
         services.AddScoped<IAuthorizationSeeder, AuthorizationSeeder>();
         services.AddHostedService<AuthorizationSeedStartup>();
         services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
