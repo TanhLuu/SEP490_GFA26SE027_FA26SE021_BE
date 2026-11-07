@@ -31,6 +31,13 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
         var unit = await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct)
             ?? throw new RequestFailure(400, "MEASUREMENT_UNIT_NOT_FOUND");
         if (!unit.IsActive && previous?.UnitId != id) throw new RequestFailure(409, "MEASUREMENT_UNIT_INACTIVE");
+        if (trade.PackContentUnitId is not { } content) return;
+        var contentUnit = await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == content, ct)
+            ?? throw new RequestFailure(400, "MEASUREMENT_UNIT_NOT_FOUND");
+        if (!contentUnit.IsActive && previous?.PackContentUnitId != content) throw new RequestFailure(409, "MEASUREMENT_UNIT_INACTIVE");
+        // Standard units (tấn, kg…) already convert; packaging is only for units such as thùng or bao.
+        if (unit.BaseUnitId is not null || await db.MeasurementUnits.AnyAsync(x => x.BaseUnitId == id, ct))
+            throw new RequestFailure(400, "NEED_PACKAGING_NOT_ALLOWED_FOR_STANDARD_UNIT");
     }
     public void Add(BusinessNeed need) => db.BusinessNeeds.Add(need);
     public async Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>

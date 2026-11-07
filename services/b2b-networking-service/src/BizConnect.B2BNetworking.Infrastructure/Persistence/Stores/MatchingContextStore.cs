@@ -37,13 +37,14 @@ public sealed class MatchingContextStore(B2BNetworkingDbContext db, Application.
                 .Select(x => new { x.CompanyId, x.IndustryId, x.IndustryName }).ToListAsync(ct))
                 (industries.TryGetValue(row.CompanyId, out var list) ? list : industries[row.CompanyId] = [])
                     .Add(new(row.IndustryId, limits.Text(row.IndustryName)));
-            foreach (var row in await db.BusinessNeeds.AsNoTracking().Include(x => x.Unit).Where(x => batch.Contains(x.CompanyId) &&
+            foreach (var row in await db.BusinessNeeds.AsNoTracking().Include(x => x.Unit).Include(x => x.PackContentUnit).Where(x => batch.Contains(x.CompanyId) &&
                     x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now && (x.NeedType == NeedType.BUY || x.NeedType == NeedType.SELL) &&
                             x.Scopes.Any(scope => scope.TenantId == tenant))
                 .OrderBy(x => x.BusinessNeedId)
                 .ToListAsync(ct))
                 (posts.TryGetValue(row.CompanyId, out var list) ? list : posts[row.CompanyId] = [])
-                    .Add(new(row.BusinessNeedId, row.NeedType.ToString(), row.Title, MatchingText.Limit(row.Description, 4000), row.Trade(), row.Unit?.Name, row.Version));
+                    .Add(new(row.BusinessNeedId, row.NeedType.ToString(), row.Title, MatchingText.Limit(row.Description, 4000), row.Trade(), row.Unit?.Name, row.Version,
+                        row.PackContentUnit?.Name));
         }
         return companies.Select(x => new MatchingCompany(x.CompanyId, limits.Text(x.DisplayName), limits.Text(x.Description), x.SourceVersion,
             (industries.GetValueOrDefault(x.CompanyId) ?? []).OrderBy(i => i.IndustryId).Take(limits.MaxIndustriesPerCompany).ToArray(),
@@ -59,4 +60,9 @@ public sealed class MatchingContextStore(B2BNetworkingDbContext db, Application.
             .Select(x => x.RecommendedCompanyId).ToListAsync(ct);
         return blocked.Concat(dismissed).Append(owner).ToHashSet();
     }
+
+    public async Task<IReadOnlyDictionary<Guid, MatchingUnit>> UnitsAsync(CancellationToken ct) =>
+        await db.MeasurementUnits.AsNoTracking()
+            .Select(x => new MatchingUnit(x.MeasurementUnitId, x.Name, x.BaseUnitId, x.FactorToBase))
+            .ToDictionaryAsync(x => x.UnitId, ct);
 }

@@ -17,7 +17,8 @@ public sealed class ListMeasurementUnitsQueryHandler(IMeasurementUnitStore repos
         async Task<PagedResult<MeasurementUnitItem>> Source(CancellationToken token)
         {
             var result = await repository.ListAsync(q.Search, requiredActive, q.Page, q.PageSize, token);
-            return new(result.Items.Select(MeasurementUnitItem.From).ToArray(), result.Page, result.PageSize, result.TotalCount);
+            var bases = await repository.BaseUnitIdsAsync(token);
+            return new(result.Items.Select(x => MeasurementUnitItem.From(x, bases)).ToArray(), result.Page, result.PageSize, result.TotalCount);
         }
         return cache is null ? Source(ct)
             : cache.ReadAsync("platform", "measurement-units", new { search = q.Search, active = requiredActive, page = q.Page, pageSize = q.PageSize }, 120,

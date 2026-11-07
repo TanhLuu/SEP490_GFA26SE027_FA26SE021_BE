@@ -1,71 +1,127 @@
-using System.Globalization;
 using BizConnect.B2BNetworking.Domain.Entities;
-using BizConnect.B2BNetworking.Domain.Rules;
+using static BizConnect.B2BNetworking.Application.Features.Matching.TradeFormat;
 
 namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
-/// <summary>One trade term of a recommendation compared with the related post: Code is PRICE, QUANTITY or TIME; Status is MET, NOT_MET or UNKNOWN; Detail explains it in Vietnamese.</summary>
+/// <summary>One trade term of a recommendation compared with the related post: Code is PRICE, QUANTITY, MIN_ORDER or TIME; Status is MET, NOT_MET or UNKNOWN; Detail explains it in Vietnamese.</summary>
 public sealed record TradeCondition(string Code, string Status, string Detail);
 
 /// <summary>
-/// Compares the structured trade terms of a post with the opposite-direction post of a recommended partner. Shown
-/// next to the content relevance, never merged into one "match percentage". Only comparable values are compared:
-/// missing data, a different pricing basis or a different unit is UNKNOWN, never NOT_MET. Places are not compared.
+/// Compares the structured trade terms of a post with the opposite-direction post of a recommended partner, from the
+/// point of view of the post's owner: a buyer asks whether the seller covers the need, a seller whether the buyer takes
+/// the whole offer. Shown next to the content relevance, never merged into one "match percentage". Quantities and unit
+/// prices are converted through packaging and standard units (<see cref="UnitConversion"/>); values that still cannot be
+/// compared (missing data, a different pricing basis, units of another kind) are UNKNOWN, never NOT_MET. A lot price
+/// (TOTAL) is never split into a unit price. Places are not compared.
 /// </summary>
 public static class TradeConditions
 {
     public const string Met = "MET", NotMet = "NOT_MET", Unknown = "UNKNOWN";
-    private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
     public static IReadOnlyList<TradeCondition> Evaluate(string subjectDirection, BusinessNeedTradeDetails? subject,
-        string? subjectUnit, MatchingPost? post)
+        string? subjectUnit, MatchingPost? post, IReadOnlyDictionary<Guid, MatchingUnit>? units = null)
     {
         if (post is null || subjectDirection is not ("BUY" or "SELL")) return [];
-        var buying = subjectDirection == "BUY";
-        var buy = buying ? subject : post.Trade;
-        var sell = buying ? post.Trade : subject;
-        var buyUnit = buying ? subjectUnit : post.UnitName;
-        return [Price(buy, sell, buyUnit), Quantity(buy, sell, buyUnit), Time(buy, sell)];
+        var catalog = units ?? UnitConversion.NoUnits;
+        var view = new Sides(subjectDirection == "BUY", subject, subjectUnit, post.Trade, post.UnitName, catalog);
+        var conditions = new List<TradeCondition> { Price(view), Quantity(view) };
+        if (MinOrder(view) is { } minimum) conditions.Add(minimum);
+        conditions.Add(Time(view.Buy, view.Sell));
+        return conditions;
     }
 
-    private static bool SameUnit(BusinessNeedTradeDetails buy, BusinessNeedTradeDetails sell) =>
-        buy.UnitId is { } unit && unit == sell.UnitId;
-
-    private static TradeCondition Price(BusinessNeedTradeDetails? buy, BusinessNeedTradeDetails? sell, string? unit)
+    /// <summary>The viewer's post ("mine") and the partner's ("theirs"), with the buyer/seller roles they play.</summary>
+    private sealed record Sides(bool Buying, BusinessNeedTradeDetails? Mine, string? MyUnit, BusinessNeedTradeDetails? Theirs,
+        string? TheirUnit, IReadOnlyDictionary<Guid, MatchingUnit> Units)
     {
+        public BusinessNeedTradeDetails? Buy => Buying ? Mine : Theirs;
+        public BusinessNeedTradeDetails? Sell => Buying ? Theirs : Mine;
+        public string? BuyUnit => Buying ? MyUnit : TheirUnit;
+        /// <summary>How many of my units one of the partner's units equals.</summary>
+        public decimal? Ratio => UnitConversion.Ratio(Theirs, Mine, Units);
+        /// <summary>The partner's amount in my unit, with the original amount when it was converted.</summary>
+        public string TheirAmount(decimal amount, decimal ratio) => UnitConversion.Converted(Theirs!, Mine!, ratio)
+            ? $"{Amount(amount, TheirUnit)} (= {Amount(amount * ratio, MyUnit)})" : Amount(amount * ratio, MyUnit);
+    }
+
+    private static TradeCondition Price(Sides view)
+    {
+        var (buy, sell) = (view.Buy, view.Sell);
         if (buy?.Price is not { } budget || sell?.Price is not { } offer)
             return new("PRICE", Unknown, "Chưa đủ thông tin giá của hai bên để so sánh.");
+        // One seller unit equals this many buyer units.
+        var sellToBuy = UnitConversion.Ratio(sell, buy, view.Units);
         if (buy.PriceBasis == "TOTAL" && sell.PriceBasis == "PER_UNIT")
         {
-            if (buy.Quantity is not { } amount || !SameUnit(buy, sell))
-                return new("PRICE", Unknown, "Cần số lượng mua và cùng đơn vị để tính tổng từ đơn giá bán.");
-            var total = offer * amount;
-            return new("PRICE", total <= budget ? Met : NotMet,
-                $"Chi phí theo đơn giá bán cho {Number(amount)} {unit}: {Money(total)}; ngân sách tổng {Money(budget)}.");
+            if (buy.Quantity is not { } amount || sellToBuy is not { } ratio)
+                return new("PRICE", Unknown, "Cần số lượng mua và đơn vị quy đổi được để tính tổng từ đơn giá bán.");
+            var total = offer / ratio * amount;
+            return total <= budget
+                ? new("PRICE", Met, $"Chi phí theo đơn giá bán cho {Amount(amount, view.BuyUnit)}: {Money(total)}; ngân sách tổng {Money(budget)}.")
+                : new("PRICE", NotMet, $"Chi phí theo đơn giá bán cho {Amount(amount, view.BuyUnit)}: {Money(total)}; ngân sách tổng {Money(budget)} (vượt {Percent(total - budget, budget)}%).");
         }
         if (buy.PriceBasis != sell.PriceBasis)
             return new("PRICE", Unknown, "Hai bên tính giá khác nhau (giá tổng và giá theo đơn vị).");
-        if (buy.PriceBasis == "PER_UNIT" && !SameUnit(buy, sell))
-            return new("PRICE", Unknown, "Hai bên dùng đơn vị tính giá khác nhau.");
-        // A total price is only comparable for the same quantity in the same unit.
-        if (buy.PriceBasis == "TOTAL" && (buy.Quantity is null || sell.Quantity is null || buy.Quantity != sell.Quantity || !SameUnit(buy, sell)))
+        if (buy.PriceBasis == "PER_UNIT")
+        {
+            if (view.Ratio is not { } ratio)
+                return new("PRICE", Unknown, "Hai bên dùng đơn vị tính giá khác nhau, chưa quy đổi được.");
+            // Both unit prices in the viewer's unit; the partner's original price is kept when it was converted.
+            var theirs = view.Theirs!.Price!.Value / ratio;
+            var (myOffer, myBudget) = view.Buying ? (theirs, budget) : (offer, theirs);
+            var per = string.IsNullOrWhiteSpace(view.MyUnit) ? "" : "/" + view.MyUnit;
+            var original = UnitConversion.Converted(view.Theirs, view.Mine!, ratio) && !string.IsNullOrWhiteSpace(view.TheirUnit)
+                ? $" (giá gốc {Money(view.Theirs.Price.Value)}/{view.TheirUnit})" : "";
+            var offerText = view.Buying ? $"Giá chào {Money(myOffer)}{per}{original}" : $"Giá chào {Money(myOffer)}{per}";
+            var budgetText = view.Buying ? $"ngân sách {Money(myBudget)}{per}" : $"ngân sách {Money(myBudget)}{per}{original}";
+            return myOffer <= myBudget
+                ? new("PRICE", Met, $"{offerText} nằm trong {budgetText}.")
+                : new("PRICE", NotMet, $"{offerText} vượt {budgetText} (vượt {Percent(myOffer - myBudget, myBudget)}%).");
+        }
+        // Two lot prices are only comparable for the same quantity once converted.
+        if (buy.Quantity is not { } wanted || sell.Quantity is not { } offered || sellToBuy is not { } lotRatio || offered * lotRatio != wanted)
             return new("PRICE", Unknown, "Chưa xác nhận hai giá tổng áp dụng cho cùng số lượng và đơn vị.");
-        var per = buy.PriceBasis == "PER_UNIT" && !string.IsNullOrWhiteSpace(unit) ? "/" + unit : "";
         return offer <= budget
-            ? new("PRICE", Met, $"Giá chào {Money(offer)}{per} nằm trong ngân sách {Money(budget)}{per}.")
-            : new("PRICE", NotMet, $"Giá chào {Money(offer)}{per} vượt ngân sách {Money(budget)}{per}.");
+            ? new("PRICE", Met, $"Giá chào {Money(offer)} nằm trong ngân sách {Money(budget)}.")
+            : new("PRICE", NotMet, $"Giá chào {Money(offer)} vượt ngân sách {Money(budget)} (vượt {Percent(offer - budget, budget)}%).");
     }
 
-    private static TradeCondition Quantity(BusinessNeedTradeDetails? buy, BusinessNeedTradeDetails? sell, string? unit)
+    private static TradeCondition Quantity(Sides view)
     {
-        if (buy?.Quantity is not { } wanted || sell?.Quantity is not { } offered)
+        if (view.Mine?.Quantity is not { } mine || view.Theirs?.Quantity is not { } theirs)
             return new("QUANTITY", Unknown, "Chưa đủ thông tin số lượng của hai bên để so sánh.");
-        if (!SameUnit(buy, sell))
-            return new("QUANTITY", Unknown, "Hai bên dùng đơn vị tính số lượng khác nhau.");
-        var name = string.IsNullOrWhiteSpace(unit) ? "" : " " + unit;
-        return offered >= wanted
-            ? new("QUANTITY", Met, $"Bên bán có {Number(offered)}{name}, đáp ứng nhu cầu {Number(wanted)}{name}.")
-            : new("QUANTITY", NotMet, $"Bên bán có {Number(offered)}{name}, ít hơn nhu cầu {Number(wanted)}{name}.");
+        if (view.Ratio is not { } ratio)
+            return new("QUANTITY", Unknown, "Hai bên dùng đơn vị khác nhau, chưa quy đổi được.");
+        var converted = theirs * ratio;
+        var their = view.TheirAmount(theirs, ratio);
+        if (view.Buying)
+            return converted >= mine
+                ? new("QUANTITY", Met, $"Bên bán có {their}, đáp ứng nhu cầu {Amount(mine, view.MyUnit)}.")
+                : new("QUANTITY", NotMet, $"Bên bán có {their}, đáp ứng {Percent(converted, mine)}% nhu cầu {Amount(mine, view.MyUnit)}.");
+        return converted >= mine
+            ? new("QUANTITY", Met, $"Bên mua cần {their}, đủ để mua hết {Amount(mine, view.MyUnit)} của bạn.")
+            : new("QUANTITY", NotMet, $"Bên mua cần {their}; bạn bán được {Percent(converted, mine)}%, còn dư {Amount(mine - converted, view.MyUnit)}.");
+    }
+
+    /// <summary>Only when the selling post states a minimum order; no UNKNOWN noise otherwise.</summary>
+    private static TradeCondition? MinOrder(Sides view)
+    {
+        if (view.Sell?.MinOrderQuantity is not { } minimum) return null;
+        if (view.Buy?.Quantity is null)
+            return new("MIN_ORDER", Unknown, "Bên mua chưa ghi số lượng để so với đơn tối thiểu.");
+        if (view.Ratio is not { } ratio)
+            return new("MIN_ORDER", Unknown, "Hai bên dùng đơn vị khác nhau, chưa quy đổi được.");
+        // Both values in the viewer's unit.
+        var moq = view.Buying ? minimum * ratio : minimum;
+        var wanted = view.Buying ? view.Mine!.Quantity!.Value : view.Theirs!.Quantity!.Value * ratio;
+        var (moqText, wantedText) = (Amount(moq, view.MyUnit), Amount(wanted, view.MyUnit));
+        if (view.Buying)
+            return wanted >= moq
+                ? new("MIN_ORDER", Met, $"Bên bán nhận đơn từ {moqText}; bạn cần {wantedText}.")
+                : new("MIN_ORDER", NotMet, $"Bên bán chỉ nhận đơn từ {moqText}; bạn cần {wantedText}.");
+        return wanted >= moq
+            ? new("MIN_ORDER", Met, $"Bên mua cần {wantedText}, đạt đơn tối thiểu {moqText} của bạn.")
+            : new("MIN_ORDER", NotMet, $"Bên mua cần {wantedText}, thấp hơn đơn tối thiểu {moqText} của bạn.");
     }
 
     private static TradeCondition Time(BusinessNeedTradeDetails? buy, BusinessNeedTradeDetails? sell)
@@ -80,7 +136,4 @@ public static class TradeConditions
             ? new("TIME", Met, "Khoảng thời gian của hai bên có giao nhau.")
             : new("TIME", NotMet, "Khoảng thời gian của hai bên không giao nhau.");
     }
-
-    private static string Money(decimal value) => value.ToString("#,##0.##", Vietnamese) + " đ";
-    private static string Number(decimal value) => value.ToString("#,##0.###", Vietnamese);
 }

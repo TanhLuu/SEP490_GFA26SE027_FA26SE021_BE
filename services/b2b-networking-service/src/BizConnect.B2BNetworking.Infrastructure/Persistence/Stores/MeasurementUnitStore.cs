@@ -12,24 +12,40 @@ public sealed class MeasurementUnitStore(B2BNetworkingDbContext db) : IMeasureme
 {
     public async Task<PagedResult<MeasurementUnit>> ListAsync(string? search, bool? active, int page, int pageSize, CancellationToken ct)
     {
-        var query = db.MeasurementUnits.AsNoTracking().AsQueryable();
+        var query = db.MeasurementUnits.AsNoTracking().Include(x => x.BaseUnit).AsQueryable();
         if (active.HasValue) query = query.Where(x => x.IsActive == active);
         if (!string.IsNullOrWhiteSpace(search)) { var term = search.Trim().ToLowerInvariant(); query = query.Where(x => x.Code.ToLower().Contains(term) || x.Name.ToLower().Contains(term)); }
         return new(await query.OrderBy(x => x.Name).ThenBy(x => x.MeasurementUnitId).Skip(new Pagination(page, pageSize).Offset).Take(pageSize).ToListAsync(ct), page, pageSize, await query.CountAsync(ct));
     }
     public async Task<MeasurementUnit> SaveAsync(Guid? id, MeasurementUnitInput input, DateTimeOffset now, CancellationToken ct)
     {
-        var item = id.HasValue ? await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND") : MeasurementUnitRules.Create(input.Name, input.IsActive, now);
-        if (id.HasValue) item.Update(input.Name, input.IsActive, input.ExpectedVersion ?? -1, now); else db.MeasurementUnits.Add(item);
-        await SaveAsync(ct); return item;
+        var item = id.HasValue ? await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND")
+            : MeasurementUnitRules.Create(input.Name, input.IsActive, now, input.BaseUnitId, input.FactorToBase);
+        if (id.HasValue) item.Update(input.Name, input.IsActive, input.ExpectedVersion ?? -1, now, input.BaseUnitId, input.FactorToBase); else db.MeasurementUnits.Add(item);
+        await ValidateConversionAsync(item, ct);
+        await SaveAsync(ct);
+        if (item.BaseUnitId is { } baseId) item.BaseUnit = await db.MeasurementUnits.AsNoTracking().SingleAsync(x => x.MeasurementUnitId == baseId, ct);
+        return item;
+    }
+    /// <summary>Conversions are one level deep: the base exists and has no base, and a unit that is a base gets none.</summary>
+    private async Task ValidateConversionAsync(MeasurementUnit item, CancellationToken ct)
+    {
+        if (item.BaseUnitId is not { } baseId) return;
+        var baseUnit = await db.MeasurementUnits.AsNoTracking().SingleOrDefaultAsync(x => x.MeasurementUnitId == baseId, ct);
+        if (baseUnit is null || baseUnit.BaseUnitId is not null ||
+            await db.MeasurementUnits.AnyAsync(x => x.BaseUnitId == item.MeasurementUnitId, ct))
+            throw new RequestFailure(400, "INVALID_MEASUREMENT_UNIT_CONVERSION");
     }
     public async Task DeleteAsync(Guid id, long version, CancellationToken ct)
     {
         var item = await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND");
         if (item.Version != version) throw new RequestFailure(409, "MEASUREMENT_UNIT_VERSION_CONFLICT");
-        if (await db.BusinessNeeds.AnyAsync(x => x.UnitId == id, ct)) throw new RequestFailure(409, "MEASUREMENT_UNIT_IN_USE");
+        if (await db.BusinessNeeds.AnyAsync(x => x.UnitId == id || x.PackContentUnitId == id, ct) ||
+            await db.MeasurementUnits.AnyAsync(x => x.BaseUnitId == id, ct)) throw new RequestFailure(409, "MEASUREMENT_UNIT_IN_USE");
         db.MeasurementUnits.Remove(item); await SaveAsync(ct);
     }
+    public async Task<IReadOnlySet<Guid>> BaseUnitIdsAsync(CancellationToken ct) =>
+        (await db.MeasurementUnits.AsNoTracking().Where(x => x.BaseUnitId != null).Select(x => x.BaseUnitId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
     private async Task SaveAsync(CancellationToken ct)
     {
         try { await db.SaveChangesAsync(ct); }

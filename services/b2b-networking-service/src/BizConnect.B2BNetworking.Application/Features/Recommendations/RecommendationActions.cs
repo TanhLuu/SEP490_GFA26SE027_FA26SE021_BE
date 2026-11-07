@@ -46,19 +46,27 @@ public sealed class RecommendationActions(MatchingContextBuilder builder, IMatch
             && MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType.ToString(), posts) is not null;
         var stale = subjectChanged || set.Items.Any(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && !HasEvidence(x));
         if (stale) await store.MarkDirtyAsync([new(type, subject, tenant)], clock.UtcNow, ct);
-        var items = set.Items.Where(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && HasEvidence(x))
+        var units = await matching.UnitsAsync(ct);
+        var subjectView = MatchingEvidence.Subject(need);
+        // Every valid stored item (up to MaxTopK) is evaluated; the plan uses them all, the response returns the top k.
+        var valid = set.Items.Where(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && HasEvidence(x))
             .OrderByDescending(x => x.LexicalScore).ThenBy(x => x.CompanyId.ToString("D"), StringComparer.Ordinal)
-            .Take(k).Select((x, index) =>
+            .Select((x, index) =>
             {
                 var company = current[x.CompanyId];
                 var state = feedback is not null && feedback.TryGetValue(x.CompanyId, out var found) ? found : null;
                 var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType.ToString(), company.Posts);
-                return new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
+                return (View: new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                     company.Industries, index + 1, x.LexicalScore,
                     state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind, MatchingEvidence.View(related),
-                    TradeConditions.Evaluate(need.NeedType.ToString(), need.Trade(), need.Unit?.Name, related));
+                    TradeConditions.Evaluate(need.NeedType.ToString(), subjectView.Trade, subjectView.UnitName, related, units)), Post: related);
             }).ToArray();
-        return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", set.GeneratedAt is null || stale && items.Length == 0 ? "PENDING" : "READY", set.GeneratedAt,
-            set.DirtySince is not null || stale, set.LastErrorCode, items);
+        var items = valid.Take(k).Select(x => x.View).ToArray();
+        var status = set.GeneratedAt is null || stale && items.Length == 0 ? "PENDING" : "READY";
+        var plan = status == "PENDING" ? null : SupplyPlans.Build(subjectView,
+            valid.Where(x => x.Post is not null).Select(x => new SupplyCandidate(x.View.CompanyId, x.View.DisplayName, x.View.Rank, x.Post!, x.View.Conditions ?? [])),
+            units, limits.SupplyPlanCandidates);
+        return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", status, set.GeneratedAt,
+            set.DirtySince is not null || stale, set.LastErrorCode, items, plan);
     }
 }

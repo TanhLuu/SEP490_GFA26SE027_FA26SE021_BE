@@ -167,4 +167,55 @@ public sealed class BusinessNeedRulesTests
 
     [Fact, UnitCase("FN-033-03", "UTCID09", "A", Pre = "Composing a post", Input = "end date one hour in the past", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_EXPIRY")]
     public void FN033_03_UTCID09_EndDateMustBeInTheFuture() => Assert.Equal("INVALID_NEED_EXPIRY", Violation(() => Draft(T0.AddHours(-1))));
+
+    private static readonly Guid Thung = Guid.NewGuid(), Cai = Guid.NewGuid();
+
+    private BusinessNeed Post(string direction, BusinessNeedTradeDetails trade) =>
+        BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Ly giấy", "Ly giấy in logo", direction, trade), [_tenant], T0);
+
+    [Fact, UnitCase("FN-033-01", "UTCID10", "N", Pre = "Owner composing a SELL post", Input = "1.000 thùng, spec ' Ly giấy 12oz ', minimum 100 thùng, 1 thùng = 50 cái",
+        Return = "Specification trimmed; minimum order and packaging saved")]
+    public void FN033_01_UTCID10_SellPostKeepsSpecificationMinimumAndPackaging()
+    {
+        var need = Post("SELL", new(Quantity: 1000, UnitId: Thung, Specification: " Ly giấy 12oz ", MinOrderQuantity: 100, PackContentQuantity: 50, PackContentUnitId: Cai));
+
+        Assert.Equal(("Ly giấy 12oz", 100m, 50m, Cai), (need.Specification, need.MinOrderQuantity, need.PackContentQuantity, need.PackContentUnitId));
+        Assert.Equal(need.Specification, need.Trade().Specification);
+    }
+
+    [Fact, UnitCase("FN-033-01", "UTCID11", "A", Pre = "Owner composing a BUY post", Input = "minimum order 100", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_MIN_ORDER")]
+    public void FN033_01_UTCID11_MinimumOrderIsForSellPostsOnly() =>
+        Assert.Equal("INVALID_NEED_MIN_ORDER", Violation(() => Post("BUY", new(Quantity: 1000, UnitId: Thung, MinOrderQuantity: 100))));
+
+    [Fact, UnitCase("FN-033-01", "UTCID12", "A", Pre = "SELL post of 1.000 thùng", Input = "minimum order 1.001", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_MIN_ORDER")]
+    public void FN033_01_UTCID12_MinimumAboveQuantityIsRejected() =>
+        Assert.Equal("INVALID_NEED_MIN_ORDER", Violation(() => Post("SELL", new(Quantity: 1000, UnitId: Thung, MinOrderQuantity: 1001))));
+
+    [Fact, UnitCase("FN-033-01", "UTCID13", "B", Pre = "SELL post of 1.000 thùng", Input = "minimum order 1.000 (equal)", Return = "Post saved with the minimum")]
+    public void FN033_01_UTCID13_MinimumEqualToQuantityIsAccepted() =>
+        Assert.Equal(1000m, Post("SELL", new(Quantity: 1000, UnitId: Thung, MinOrderQuantity: 1000)).MinOrderQuantity);
+
+    [Fact, UnitCase("FN-033-01", "UTCID14", "A", Pre = "SELL post in thùng", Input = "packaging quantity 50 without its unit", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_PACKAGING")]
+    public void FN033_01_UTCID14_PackagingNeedsBothParts() =>
+        Assert.Equal("INVALID_NEED_PACKAGING", Violation(() => Post("SELL", new(Quantity: 1000, UnitId: Thung, PackContentQuantity: 50))));
+
+    [Fact, UnitCase("FN-033-01", "UTCID15", "A", Pre = "SELL post in thùng", Input = "1 thùng = 50 thùng", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_PACKAGING")]
+    public void FN033_01_UTCID15_PackagingInTheSameUnitIsRejected() =>
+        Assert.Equal("INVALID_NEED_PACKAGING", Violation(() => Post("SELL", new(Quantity: 1000, UnitId: Thung, PackContentQuantity: 50, PackContentUnitId: Thung))));
+
+    [Fact, UnitCase("FN-033-01", "UTCID16", "B", Pre = "Specification max 300 characters", Input = "specification of 301 characters", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_SPECIFICATION")]
+    public void FN033_01_UTCID16_SpecificationOver300IsRejected() =>
+        Assert.Equal("INVALID_NEED_SPECIFICATION", Violation(() => Post("BUY", new(Specification: new string('x', 301)))));
+
+    [Fact, UnitCase("FN-033-01", "UTCID17", "N", Pre = "SELL post with specification, packaging and minimum", Input = "text projected to AI matching",
+        Return = "Text names the specification, the packaging and the minimum order")]
+    public void FN033_01_UTCID17_MatchingTextCarriesNewTerms()
+    {
+        var text = new BusinessNeedTradeDetails(Quantity: 1000, UnitId: Thung, Specification: "Ly giấy 12oz", MinOrderQuantity: 100, PackContentQuantity: 50, PackContentUnitId: Cai)
+            .EvidenceText("thùng", includeLocation: false, "cái");
+
+        Assert.Contains("Quy cách: Ly giấy 12oz", text);
+        Assert.Contains("Đóng gói: 1 thùng = 50 cái", text);
+        Assert.Contains("Đơn tối thiểu: 100 thùng", text);
+    }
 }

@@ -7,7 +7,8 @@ public static class BusinessNeedRules
 {
     /// <summary>A published post without a chosen end date is shown for this many days.</summary>
     public const int DefaultLifetimeDays = 30;
-    public static BusinessNeedTradeDetails Trade(this BusinessNeed businessNeed) => new(businessNeed.Price, businessNeed.PriceBasis, businessNeed.Quantity, businessNeed.UnitId, businessNeed.Location, businessNeed.RequiredFrom, businessNeed.RequiredUntil);
+    public static BusinessNeedTradeDetails Trade(this BusinessNeed businessNeed) => new(businessNeed.Price, businessNeed.PriceBasis, businessNeed.Quantity, businessNeed.UnitId, businessNeed.Location, businessNeed.RequiredFrom, businessNeed.RequiredUntil,
+        businessNeed.Specification, businessNeed.MinOrderQuantity, businessNeed.PackContentQuantity, businessNeed.PackContentUnitId);
     public static BusinessNeed Create(Guid companyId, Guid accountId, BusinessNeedDetails details,
         IReadOnlyCollection<Guid> scopes, DateTimeOffset now, DateTimeOffset? expiresAt = null)
     {
@@ -119,9 +120,12 @@ public static class BusinessNeedRules
         businessNeed.Description = details.Description.Trim();
         businessNeed.NeedType = DomainEnum.TryParse<NeedType>(details.NeedType, out var needType) ? needType : throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");
         var trade = (details.Trade ?? new()).Normalize();
+        if (trade.MinOrderQuantity.HasValue && needType != NeedType.SELL) throw new BusinessNeedRuleViolation("INVALID_NEED_MIN_ORDER");
         businessNeed.PriceBasis = trade.PriceBasis; businessNeed.Price = trade.Price;
         businessNeed.Quantity = trade.Quantity; businessNeed.UnitId = trade.UnitId; businessNeed.Location = trade.Location;
         businessNeed.RequiredFrom = trade.RequiredFrom; businessNeed.RequiredUntil = trade.RequiredUntil;
+        businessNeed.Specification = trade.Specification; businessNeed.MinOrderQuantity = trade.MinOrderQuantity;
+        businessNeed.PackContentQuantity = trade.PackContentQuantity; businessNeed.PackContentUnitId = trade.PackContentUnitId;
     }
     private static void ReplaceScopes(this BusinessNeed businessNeed, Guid[] desired, DateTimeOffset now)
     {

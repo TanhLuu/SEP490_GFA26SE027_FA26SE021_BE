@@ -12,6 +12,6 @@ public sealed class SaveMeasurementUnitCommandHandler(IMeasurementUnitStore repo
         MeasurementUnitAccess.RequireAdmin(actor);
         if (r.Input.Name is null || r.Id.HasValue && r.Input.ExpectedVersion is null or < 0) throw new RequestFailure(400, "INVALID_MEASUREMENT_UNIT");
         var unit = await BusinessNeedExecution.RunAsync(() => repository.SaveAsync(r.Id, r.Input, clock.UtcNow, ct));
-        return MeasurementUnitItem.From(unit);
+        return MeasurementUnitItem.From(unit, await repository.BaseUnitIdsAsync(ct));
     }
 }

@@ -49,4 +49,48 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
     [Fact(DisplayName = "IT-B2B-004: Anonymous clients cannot read personal cards or admin measurement units")]
     public async Task Api_protects_private_networking()
     { await using var api = fixture.Api(); await api.AssertAnonymousDenied($"/api/companies/{Guid.NewGuid()}/b2b/business-cards/personal", "/api/admin/measurement-units"); }
+
+    [Fact(DisplayName = "IT-B2B-005: Migration seeds the standard unit catalog once, with one-level conversions")]
+    public async Task Standard_units_are_seeded()
+    {
+        Assert.Equal(1000m, await fixture.Scalar("""SELECT u."FactorToBase" FROM "MeasurementUnit" u JOIN "MeasurementUnit" b ON b."MeasurementUnitId" = u."BaseUnitId" WHERE u."Code" = 'DVT-STD-TAN' AND b."Code" = 'DVT-STD-KG'"""));
+        Assert.Equal(2m, await fixture.Scalar("""SELECT "FactorToBase" FROM "MeasurementUnit" WHERE "Code" = 'DVT-STD-C40'"""));
+        Assert.Equal(0L, await fixture.Scalar("""SELECT count(*) FROM (SELECT lower("Name") FROM "MeasurementUnit" GROUP BY 1 HAVING count(*) > 1) d"""));
+        Assert.Equal(0L, await fixture.Scalar("""SELECT count(*) FROM "MeasurementUnit" u JOIN "MeasurementUnit" b ON b."MeasurementUnitId" = u."BaseUnitId" WHERE b."BaseUnitId" IS NOT NULL"""));
+        Assert.Equal(0L, await fixture.Scalar("""SELECT count(*) FROM "MeasurementUnit" WHERE lower("Name") IN ('chục', 'sào', 'lạng') AND "Code" LIKE 'DVT-STD-%'"""));
+    }
+
+    [Fact(DisplayName = "IT-B2B-006: PostgreSQL rejects half conversions and removing a base unit")]
+    public async Task Conversion_constraints_hold()
+    {
+        await using var db = fixture.Open();
+        var tan = await db.MeasurementUnits.SingleAsync(x => x.Code == "DVT-STD-TAN");
+        tan.FactorToBase = null;
+        await Report5Fixture.Reject(() => db.SaveChangesAsync(), PostgresErrorCodes.CheckViolation);
+        await using var other = fixture.Open();
+        other.MeasurementUnits.Remove(await other.MeasurementUnits.SingleAsync(x => x.Code == "DVT-STD-KG"));
+        await Report5Fixture.Reject(() => other.SaveChangesAsync(), PostgresErrorCodes.RestrictViolation);
+    }
+
+    [Fact(DisplayName = "IT-B2B-007: Stores refuse two-level conversions, deleting a base and packaging on a standard unit")]
+    public async Task Stores_guard_unit_conversions()
+    {
+        await using var db = fixture.Open();
+        var units = new MeasurementUnitStore(db);
+        var tan = await db.MeasurementUnits.AsNoTracking().SingleAsync(x => x.Code == "DVT-STD-TAN");
+        var kg = await db.MeasurementUnits.AsNoTracking().SingleAsync(x => x.Code == "DVT-STD-KG");
+        var twoLevels = await Assert.ThrowsAsync<BizConnect.B2BNetworking.Application.Common.RequestFailure>(() =>
+            units.SaveAsync(null, new("kiloton", true, null, tan.MeasurementUnitId, 1000), DateTimeOffset.UtcNow, default));
+        Assert.Equal("INVALID_MEASUREMENT_UNIT_CONVERSION", twoLevels.Code);
+        await using var deleting = fixture.Open();
+        var inUse = await Assert.ThrowsAsync<BizConnect.B2BNetworking.Application.Common.RequestFailure>(() =>
+            new MeasurementUnitStore(deleting).DeleteAsync(kg.MeasurementUnitId, kg.Version, default));
+        Assert.Equal("MEASUREMENT_UNIT_IN_USE", inUse.Code);
+        var carton = await db.MeasurementUnits.AsNoTracking().SingleAsync(x => x.Code == "DVT-STD-CARTON");
+        var piece = await db.MeasurementUnits.AsNoTracking().SingleAsync(x => x.Code == "DVT-STD-CAI");
+        await new BusinessNeedStore(db, null!).ValidateTradeReferencesAsync(new(Quantity: 10, UnitId: carton.MeasurementUnitId, PackContentQuantity: 50, PackContentUnitId: piece.MeasurementUnitId), null, default);
+        var standard = await Assert.ThrowsAsync<BizConnect.B2BNetworking.Application.Common.RequestFailure>(() => new BusinessNeedStore(db, null!)
+            .ValidateTradeReferencesAsync(new(Quantity: 10, UnitId: tan.MeasurementUnitId, PackContentQuantity: 1000, PackContentUnitId: piece.MeasurementUnitId), null, default));
+        Assert.Equal("NEED_PACKAGING_NOT_ALLOWED_FOR_STANDARD_UNIT", standard.Code);
+    }
 }

@@ -24,6 +24,14 @@ public sealed class MatchingSchemaFilter(MatchingLimits limits) : ISchemaFilter
                 "Items are re-checked against current membership/visibility/blocking/dismissal; rank is 1..n by stored relevance score.";
         if (context.Type.Name == "StoredCompanyRecommendationView" && schema.Properties.TryGetValue("firstRecommendedAt", out var first))
             first.Description = "When this partner was first recommended for the need; use it to highlight new suggestions.";
+        if (context.Type.Name == "TradeCondition")
+            schema.Description = "code: PRICE | QUANTITY | MIN_ORDER (only when the selling post states a minimum) | TIME. status: MET | NOT_MET | UNKNOWN, " +
+                "judged for the post owner (a buyer: is the need covered; a seller: is the whole offer taken). Units convert through packaging and " +
+                "standard catalog conversions; incomparable values are UNKNOWN. A lot price (TOTAL) is never split into a unit price.";
+        if (context.Type.Name == "SupplyPlanView")
+            schema.Description = $"Advisory plan over the {limits.SupplyPlanCandidates} most relevant valid items. mode: BUYER_SOURCING (BUY post) | SELLER_DISTRIBUTION (SELL post). " +
+                "status: NOT_APPLICABLE (reason: MISSING_QUANTITY | MISSING_UNIT | LOT_PRICE | NO_COMPARABLE_PARTNER) | SINGLE_PARTNER | COMBINED | PARTIAL. " +
+                "Quantities and prices are in the post owner's unit; notes are complete Vietnamese sentences. Nothing is ordered, reserved or sent.";
     }
 }
 public sealed class MatchingOperationFilter : IOperationFilter

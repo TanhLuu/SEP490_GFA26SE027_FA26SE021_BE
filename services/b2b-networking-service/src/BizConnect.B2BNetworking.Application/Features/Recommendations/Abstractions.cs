@@ -94,9 +94,10 @@ public sealed record StoredCompanyRecommendationView(Guid CompanyId, string Disp
 /// <param name="Status">READY when a list has been generated, PENDING while the first run is outstanding.</param>
 /// <param name="Refreshing">A newer list is being computed (the subject or association members changed).</param>
 /// <param name="LastErrorCode">Why the latest refresh attempt failed; the previous list is still shown.</param>
+/// <param name="SupplyPlan">Advisory sourcing (BUY) or distribution (SELL) plan over the valid stored items; null while PENDING.</param>
 public sealed record StoredRecommendationsView(Guid TenantId, string SubjectType, Guid SubjectId, string RankingMethod,
     string ExplanationStatus, string Status, DateTimeOffset? GeneratedAt, bool Refreshing, string? LastErrorCode,
-    IReadOnlyList<StoredCompanyRecommendationView> Items);
+    IReadOnlyList<StoredCompanyRecommendationView> Items, SupplyPlanView? SupplyPlan = null);
 
 public sealed record NeedRecommendationsSummary(Guid BusinessNeedId, string Title, string NeedType, int NewCount,
     StoredRecommendationsView Recommendations);

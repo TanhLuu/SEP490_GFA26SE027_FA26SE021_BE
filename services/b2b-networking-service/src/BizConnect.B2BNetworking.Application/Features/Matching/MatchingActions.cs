@@ -24,7 +24,7 @@ public sealed class MatchingActions(MatchingContextBuilder builder, IB2BMatching
     {
         var result = await CallAsync(token => ai.RecommendCompaniesForNeedAsync(context, token), ct);
         var current = await fresh(context.Candidates.Select(x => x.CompanyId).ToArray());
-        var view = MatchingResponseValidation.Validate(context, current, result);
+        var view = MatchingResponseValidation.Validate(context, current, result, limits.SupplyPlanCandidates);
         try { await PersistAsync(context, result.RecommendationRunId, view, notify: !interactive, ct); }
         catch (Exception error) when (interactive && error is not OperationCanceledException)
         {

@@ -64,8 +64,9 @@ public sealed class MatchingContextBuilder(IMatchingContextStore repository, ICu
         var excluded = await repository.ExcludedForNeedAsync(need.CompanyId, need.BusinessNeedId, ct);
         var members = await repository.TenantCandidatesAsync(tenant, limits, restrictTo, ct);
         excluded = MatchingPolicy.PreferredExclusions(need.NeedType.ToString(), members, excluded);
+        var units = await repository.UnitsAsync(ct);
         return new(tenant, subject, k, members.Where(x => !excluded.Contains(x.CompanyId)).ToArray(),
             members.Where(x => excluded.Contains(x.CompanyId)).ToArray(),
-            restrictTo is null ? MatchingText.CandidateSetVersion(members, excluded) : null, need.CompanyId);
+            restrictTo is null ? MatchingText.CandidateSetVersion(members, excluded) : null, need.CompanyId, units);
     }
 }

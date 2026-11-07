@@ -24,5 +24,13 @@ public sealed class BusinessNeed
     public string? Location { get; set; }
     public DateTimeOffset? RequiredFrom { get; set; }
     public DateTimeOffset? RequiredUntil { get; set; }
+    /// <summary>Short product specification shown beside partner posts; never compared automatically.</summary>
+    public string? Specification { get; set; }
+    /// <summary>Smallest order a SELL post accepts, in <see cref="UnitId"/>.</summary>
+    public decimal? MinOrderQuantity { get; set; }
+    /// <summary>Packaging: one <see cref="UnitId"/> contains <see cref="PackContentQuantity"/> of <see cref="PackContentUnitId"/>.</summary>
+    public decimal? PackContentQuantity { get; set; }
+    public Guid? PackContentUnitId { get; set; }
+    public MeasurementUnit? PackContentUnit { get; set; }
     public List<BusinessNeedScope> Scopes { get; set; } = [];
 }

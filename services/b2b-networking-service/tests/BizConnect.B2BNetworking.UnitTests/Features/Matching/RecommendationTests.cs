@@ -74,6 +74,28 @@ public sealed class RecommendationTests
     public void FN036_02_UTCID03_CosineAboveOneIsRejected() => Assert.Equal(502, Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(), Result(new AiCompanyRecommendation(Partner, 1, 1.2, ScoreKind: "EMBEDDING_COSINE")))).Status);
 
+    [Fact, UnitCase("FN-036-01", "UTCID53", "N", Pre = "BUY 500 thùng; partner SELL 300 thùng", Input = "valid AI answer, plan over the top 10",
+        Return = "View carries a PARTIAL sourcing plan")]
+    public void FN036_01_UTCID53_ValidatedViewCarriesSupplyPlan()
+    {
+        var unit = Guid.NewGuid();
+        var trade = new BizConnect.B2BNetworking.Domain.Entities.BusinessNeedTradeDetails(Quantity: 500, UnitId: unit);
+        var context = Context() with
+        {
+            Subject = Context().Subject with { Trade = trade, UnitName = "thùng" },
+            Candidates = [new MatchingCompany(Partner, "Bao Bì Minh Phát", "Sản xuất bao bì", 3, [],
+                [new MatchingPost(PartnerPost, "SELL", "Bán thùng carton", "Giá sỉ", trade with { Quantity = 300 }, "thùng", 2)])]
+        };
+        var view = MatchingResponseValidation.Validate(context, context,
+            Result(new AiCompanyRecommendation(Partner, 1, 0.82, ScoreKind: "EMBEDDING_COSINE", MatchedPostId: PartnerPost, MatchedPostVersion: 2)), 10);
+
+        Assert.Equal(("BUYER_SOURCING", "PARTIAL", 300m), (view.SupplyPlan!.Mode, view.SupplyPlan.Status, view.SupplyPlan.AllocatedQuantity));
+    }
+
+    [Fact, UnitCase("FN-036-01", "UTCID54", "B", Pre = "Caller asks for no plan", Input = "valid AI answer without plan size", Return = "View without plan (null)")]
+    public void FN036_01_UTCID54_NoPlanWhenNotRequested() => Assert.Null(MatchingResponseValidation.Validate(Context(), Context(),
+        Result(new AiCompanyRecommendation(Partner, 1, 0.82, MatchedPostId: PartnerPost, MatchedPostVersion: 2))).SupplyPlan);
+
     [Fact, UnitCase("FN-036-02", "UTCID04", "A", Pre = "AI answer", Input = "answer issued for another association", Return = "Rejected", Exception = "RequestFailure 502 AI_MATCHING_INVALID_RESPONSE")]
     public void FN036_02_UTCID04_AnswerForAnotherAssociationIsRejected() => Assert.Equal("AI_MATCHING_INVALID_RESPONSE", Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(), new AiMatchingResult(Guid.NewGuid(), "BUSINESS_NEED", Subject, [new AiCompanyRecommendation(Partner, 1, 0.5)]))).Code);

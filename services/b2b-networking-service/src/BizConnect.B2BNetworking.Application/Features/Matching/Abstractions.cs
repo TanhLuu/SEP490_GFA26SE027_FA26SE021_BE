@@ -14,10 +14,13 @@ public sealed class MatchingLimits
     public int MaxTextCharacters { get; set; } = 2000;
     public int MaxIndustriesPerCompany { get; set; } = 10;
     public int TimeoutSeconds { get; set; } = 60;
+    /// <summary>How many of the most relevant recommendations a sourcing or distribution plan may combine.</summary>
+    public int SupplyPlanCandidates { get; set; } = 10;
     public void Validate()
     {
         if (MaxCandidates is < 1 or > 20000 || MaxTopK < 1 || MaxTopK > Math.Min(MaxCandidates, 100) ||
             DefaultTopK < 1 || DefaultTopK > MaxTopK || MaxTextCharacters is < 1 or > 20000 ||
+            SupplyPlanCandidates < 1 || SupplyPlanCandidates > MaxTopK ||
             MaxIndustriesPerCompany is < 1 or > 100 ||
             TimeoutSeconds is < 1 or > 300)
             throw new InvalidOperationException("Invalid Matching implementation limits.");
@@ -41,22 +44,29 @@ public sealed record MatchingIndustry(Guid IndustryId, string IndustryName);
 public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string Description, long SourceVersion,
     IReadOnlyList<MatchingIndustry> Industries,
     IReadOnlyList<MatchingPost>? Posts = null);
-public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, long SourceVersion = 0);
-public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction);
+public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, long SourceVersion = 0,
+    string? PackContentUnitName = null);
+/// <param name="Specification">The partner's own product specification, shown beside the subject's; not compared.</param>
+public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null);
+/// <summary>A catalog unit with its standard conversion (one unit = <paramref name="FactorToBase"/> base units).</summary>
+public sealed record MatchingUnit(Guid UnitId, string Name, Guid? BaseUnitId = null, decimal? FactorToBase = null);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
 public sealed record MatchingSubject(string SubjectType, Guid SubjectId, string Title, string Description,
     string Classification,
-    long SubjectVersion = 0, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null);
+    long SubjectVersion = 0, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, string? PackContentUnitName = null);
 /// <summary>
 /// One matching request. <paramref name="Candidates"/> are the members that may be recommended for this subject;
 /// <paramref name="Excluded"/> are other eligible members of the association that must not be recommended for it
 /// (the need owner, blocked or dismissed partners). Both are projected to AI so the association's candidate pool
-/// stays complete; only <paramref name="Candidates"/> can be returned.
+/// stays complete; only <paramref name="Candidates"/> can be returned. <paramref name="Units"/> is the unit catalog used
+/// to compare quantities and prices in different units.
 /// </summary>
 public sealed record MatchingContext(Guid TenantId, MatchingSubject Subject, int TopK, IReadOnlyList<MatchingCompany> Candidates,
-    IReadOnlyList<MatchingCompany>? Excluded = null, string? CandidateSetVersion = null, Guid? OwnerCompanyId = null)
+    IReadOnlyList<MatchingCompany>? Excluded = null, string? CandidateSetVersion = null, Guid? OwnerCompanyId = null,
+    IReadOnlyDictionary<Guid, MatchingUnit>? Units = null)
 {
     public IReadOnlyList<MatchingCompany> ExcludedCompanies => Excluded ?? [];
+    public IReadOnlyDictionary<Guid, MatchingUnit> UnitCatalog => Units ?? UnitConversion.NoUnits;
 }
 // Application boundary; Infrastructure.Matching.AiB2BMatchingClient maps it to the AI Service internal matching API.
 public sealed record AiCompanyRecommendation(Guid CompanyId, int Rank, double LexicalScore, string? Explanation = null, Guid? RecommendationResultId = null, string ScoreKind = "LEXICAL_FTS", Guid? MatchedPostId = null, long? MatchedPostVersion = null);
@@ -79,13 +89,16 @@ public interface IMatchingContextStore
         IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct);
     /// <summary>Companies a need's owner must not be offered: itself, blocked partners and partners dismissed for this need.</summary>
     Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct);
+    /// <summary>The whole unit catalog with standard conversions (a small table, read in one query).</summary>
+    Task<IReadOnlyDictionary<Guid, MatchingUnit>> UnitsAsync(CancellationToken ct);
 }
 /// <param name="Conditions">Trade terms compared with <paramref name="RelatedPost"/>; kept apart from the relevance score.</param>
 public sealed record CompanyRecommendationView(Guid CompanyId, string DisplayName, string Description,
     IReadOnlyList<MatchingIndustry> Industries, int Rank, double LexicalScore, string ScoreKind = "LEXICAL_FTS", RelatedBusinessPost? RelatedPost = null,
     IReadOnlyList<TradeCondition>? Conditions = null);
+/// <param name="SupplyPlan">Advisory sourcing (BUY) or distribution (SELL) plan over the most relevant items; null when not computed.</param>
 public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid SubjectId, string RankingMethod,
-    string ExplanationStatus, IReadOnlyList<CompanyRecommendationView> Items);
+    string ExplanationStatus, IReadOnlyList<CompanyRecommendationView> Items, SupplyPlanView? SupplyPlan = null);
 
 /// <summary>Text projected to the AI Service; shared by the AI client and change detection.</summary>
 public static class MatchingText
@@ -100,17 +113,17 @@ public static class MatchingText
     }
 
     public static string Post(MatchingCompany company, MatchingPost post) =>
-        $"{post.Direction}: {post.Title}\n{Profile(company)}\n{post.Trade?.EvidenceText(post.UnitName, includeLocation: false)}{post.Description}";
+        $"{post.Direction}: {post.Title}\n{Profile(company)}\n{post.Trade?.EvidenceText(post.UnitName, includeLocation: false, post.PackContentUnitName)}{post.Description}";
 
     public static string Query(MatchingSubject subject)
     {
         var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Classification).Append('\n');
-        text.Append(subject.Trade?.EvidenceText(subject.UnitName, includeLocation: false)).Append(subject.Description);
+        text.Append(subject.Trade?.EvidenceText(subject.UnitName, includeLocation: false, subject.PackContentUnitName)).Append(subject.Description);
         return Limit(text.ToString(), 8000);
     }
 
     /// <summary>Changes when the company's projected profile text changes.</summary>
-    public static string ProfileVersion(MatchingCompany company) => $"profile7.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
+    public static string ProfileVersion(MatchingCompany company) => $"profile8.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
             .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{Post(company, x)}")))[..16]}";
 
     /// <summary>

@@ -111,9 +111,11 @@ public sealed class UnitStore : IMeasurementUnitStore
     }
     public Task<MeasurementUnit> SaveAsync(Guid? id, MeasurementUnitInput input, DateTimeOffset now, CancellationToken ct)
     {
-        var unit = MeasurementUnitRules.Create(input.Name, input.IsActive, now);
+        var unit = MeasurementUnitRules.Create(input.Name, input.IsActive, now, input.BaseUnitId, input.FactorToBase);
         Units.Add(unit);
         return Task.FromResult(unit);
     }
     public Task DeleteAsync(Guid id, long version, CancellationToken ct) { Deleted = id; return Task.CompletedTask; }
+    public Task<IReadOnlySet<Guid>> BaseUnitIdsAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlySet<Guid>>(Units.Where(x => x.BaseUnitId.HasValue).Select(x => x.BaseUnitId!.Value).ToHashSet());
 }

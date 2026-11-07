@@ -11,12 +11,13 @@ namespace BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
 public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid CreatedByAccountId,
     string Title, string Description, string NeedType, string Status,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    long Version, IReadOnlyList<Guid> AssociationScopeTenantIds, BusinessNeedTradeDetails? Trade = null, string? UnitName = null, DateTimeOffset? ExpiresAt = null)
+    long Version, IReadOnlyList<Guid> AssociationScopeTenantIds, BusinessNeedTradeDetails? Trade = null, string? UnitName = null, DateTimeOffset? ExpiresAt = null,
+    string? PackContentUnitName = null)
 {
     public static BusinessNeedView From(BusinessNeed need, DateTimeOffset? now = null) => new(need.BusinessNeedId, need.CompanyId,
         need.CreatedByAccountId, need.Title, need.Description, need.NeedType.ToString(), BusinessNeedPolicy.EffectiveStatus(need.Status, need.ExpiresAt, now ?? DateTimeOffset.UtcNow).ToString(),
         need.CreatedAt, need.UpdatedAt, need.Version,
-        need.Scopes.Select(x => x.TenantId).Order().ToArray(), need.Trade(), need.Unit?.Name, need.ExpiresAt);
+        need.Scopes.Select(x => x.TenantId).Order().ToArray(), need.Trade(), need.Unit?.Name, need.ExpiresAt, need.PackContentUnit?.Name);
 }
 
 public interface IBusinessNeedStore

@@ -1,6 +1,6 @@
 # Ghép đối tác B2B cho bài muốn mua / muốn bán
 
-Cập nhật ngày 20/10/2026.
+Cập nhật ngày 07/11/2026 (quy cách, đơn tối thiểu, quy đổi đơn vị, góc nhìn chủ bài, phương án gom nguồn cung / phân phối lô hàng).
 
 ## Tập bài được xét
 
@@ -11,9 +11,9 @@ Cập nhật ngày 20/10/2026.
 
 ## Dữ liệu và xếp hạng
 
-`MatchingText.Profile` phiên bản `profile7` chỉ chứa tiêu đề hồ sơ doanh nghiệp: tên, ngành nghề và giới thiệu.
+`MatchingText.Profile` phiên bản `profile8` chỉ chứa tiêu đề hồ sơ doanh nghiệp: tên, ngành nghề và giới thiệu.
 Bài đăng được gửi riêng qua `posts`: mã bài, BUY/SELL, phiên bản bài và toàn bộ nội dung. Mỗi bài đặt tiêu đề,
-thông tin doanh nghiệp, giá/số lượng/thời gian và mô tả trong văn bản tìm kiếm. Địa điểm giao nhận vẫn lưu để xem
+thông tin doanh nghiệp, giá/số lượng/thời gian, quy cách, quy cách đóng gói, đơn tối thiểu và mô tả trong văn bản tìm kiếm. Địa điểm giao nhận vẫn lưu để xem
 bài, nhưng không được đưa vào văn bản chấm điểm hay đối chiếu.
 
 AI chia văn bản thành các đoạn tối đa 1.500 ký tự (tối đa 6.000 byte UTF-8), giữ tất cả các đoạn và phần cuối bài.
@@ -39,24 +39,57 @@ không tính lượt hỏi hoặc phân tích; chịu tần suất theo doanh ng
 
 ## Đối chiếu điều kiện
 
-B2B tính từ trường có cấu trúc của đúng hai bài, không lấy kết luận của model làm sự thật nghiệp vụ.
+B2B tính từ trường có cấu trúc của đúng hai bài, không lấy kết luận của model làm sự thật nghiệp vụ. Điều kiện được
+đánh giá theo **góc nhìn chủ bài**: bên mua hỏi "bên bán có đủ cho nhu cầu không", bên bán hỏi "bên mua có lấy hết
+lô của mình không". Số lượng và đơn giá hiển thị theo đơn vị của chủ bài, kèm số gốc của bên kia khi có quy đổi
+(ví dụ "2.000 bao (= 100 tấn)").
+
+**Quy đổi đơn vị** (`UnitConversion`): lượng của mỗi bài được quy về đơn vị chuẩn hóa: trước hết theo quy cách đóng gói
+của chính bài ("1 thùng = 50 cái"), sau đó theo quy đổi chuẩn của danh mục ("1 tấn = 1000 kg", một cấp). Hai bài so được
+khi cùng đơn vị hoặc về cùng đơn vị chuẩn hóa; còn lại là UNKNOWN. Không quy đổi khối lượng ↔ thể tích, không đoán quy
+cách đóng gói mà bài không khai, không quy đổi đơn vị tùy vùng (chục, sào, lạng).
 
 | Điều kiện | Đáp ứng / Không đáp ứng | Chưa đủ thông tin |
 |---|---|---|
-| Giá mỗi đơn vị | Cùng đơn vị: giá bán ≤ / > ngân sách mỗi đơn vị | Thiếu giá hoặc khác đơn vị |
-| Hai giá tổng | Cùng số lượng đã biết và cùng đơn vị: giá bán ≤ / > ngân sách | Thiếu số lượng, khác số lượng hoặc khác đơn vị |
-| Ngân sách tổng, bán mỗi đơn vị | Số lượng mua đã biết, cùng đơn vị: đơn giá bán × lượng mua ≤ / > ngân sách | Thiếu lượng mua hoặc khác đơn vị |
+| Giá mỗi đơn vị | Sau quy đổi: giá bán ≤ / > ngân sách mỗi đơn vị (kèm % vượt) | Thiếu giá hoặc không quy đổi được |
+| Hai giá tổng | Cùng số lượng sau quy đổi: giá bán ≤ / > ngân sách (kèm % vượt) | Thiếu số lượng, khác số lượng hoặc không quy đổi được |
+| Ngân sách tổng, bán mỗi đơn vị | Đơn giá bán quy đổi × lượng mua ≤ / > ngân sách (kèm % vượt) | Thiếu lượng mua hoặc không quy đổi được |
 | Ngân sách mỗi đơn vị, bán cả lô | Chưa kết luận | Không tự chia nhỏ lô hoặc suy đoán bán lẻ |
-| Số lượng | Cùng đơn vị: lượng bán ≥ / < lượng mua | Thiếu số lượng hoặc khác đơn vị |
+| Số lượng (bên mua xem) | Lượng bán ≥ lượng mua / < (kèm % đáp ứng) | Thiếu số lượng hoặc không quy đổi được |
+| Số lượng (bên bán xem) | Lượng mua ≥ lượng bán / < (kèm % bán được và lượng còn dư) | Thiếu số lượng hoặc không quy đổi được |
+| Đơn tối thiểu (chỉ khi bài bán có) | Lượng mua ≥ / < đơn tối thiểu | Bên mua chưa ghi số lượng hoặc không quy đổi được |
 | Thời gian | Các khoảng giao hàng giao nhau / không giao nhau | Một bên chưa có mốc nào |
 
-Mốc thời gian chỉ có một đầu được hiểu là không giới hạn ở đầu còn lại. Không tự quy đổi thùng/lon/cái và không
-so địa điểm. Giá, số lượng và thời gian vẫn là thông tin tùy chọn; để trống hiển thị UNKNOWN, không coi là không đáp ứng.
+Mốc thời gian chỉ có một đầu được hiểu là không giới hạn ở đầu còn lại. "Giao nhau" không có nghĩa là giao đủ hàng
+trong khoảng đó. Quy cách (`specification`) chỉ hiển thị cạnh nhau, không so tự động. Không so địa điểm. Giá, số lượng và thời gian vẫn là thông tin tùy chọn; để trống hiển thị UNKNOWN, không coi là không đáp ứng.
 Mọi thông tin này do bên đăng khai báo, cần trao đổi để xác nhận thực tế. Các kết quả MET/NOT_MET/UNKNOWN hiển
 thị riêng với điểm liên quan, không gộp thành phần trăm.
 
 Bài thắng bị sửa/đóng hoặc chủ bài không còn quyền xem: ngừng hiển thị bằng chứng cũ, xếp hàng cập nhật. Nếu dữ
 liệu đổi ngay trong khi đang xếp hạng, trả `RECOMMENDATION_CHANGED` và thử lại, không lưu một danh sách rỗng giả.
+
+## Phương án gom nguồn cung / phân phối lô hàng
+
+`SupplyPlans` lập phương án tham khảo trên tối đa `SupplyPlanCandidates` (mặc định 10) gợi ý **liên quan nhất** còn hợp
+lệ, để một bài số lượng lớn nhưng ít liên quan không được ưu tiên. Chủ bài bấm "Bỏ qua" một gợi ý thì bên đó rời danh
+sách và phương án tự tính lại. Bị loại (và đếm trong ghi chú): đơn vị không quy đổi được, không ghi số lượng, thời gian
+không giao nhau; với bài bán, bên mua cần ít hơn đơn tối thiểu của mình.
+
+- **Gom nguồn cung (bài mua):** có bên một mình đủ (và đơn tối thiểu ≤ nhu cầu) thì SINGLE_PARTNER. Không thì lấy bên có
+  lượng lớn nhất trước, nên số nhà cung cấp là ít nhất; hòa thì ưu tiên thời gian Đáp ứng, giá rẻ hơn, thứ hạng, mã. Bước
+  cuối chọn trong các bên đủ phần còn thiếu bên buộc mua dư ít nhất theo đơn tối thiểu (có ghi chú "Mua dư …"). Đủ thì
+  COMBINED, thiếu thì PARTIAL. Chi phí: đơn giá × phần phân bổ; giá trọn lô chỉ tính khi lấy trọn lô, lấy một phần thì
+  không tính và ghi chú cần thỏa thuận. So ngân sách chỉ khi gom đủ và mọi phần có giá.
+- **Phân phối lô hàng (bài bán):** bài báo giá trọn lô trả NOT_APPLICABLE/LOT_PRICE (không chia lô). Có bên mua lấy hết
+  thì SINGLE_PARTNER. Không thì ưu tiên bên mua có ngân sách phù hợp, rồi bên cần nhiều hơn; phần còn lại nhỏ hơn đơn tối
+  thiểu của mình thì dừng và ghi chú. Doanh thu ước tính = đơn giá × lượng phân bổ.
+- Luôn ghi chú "Số lượng do doanh nghiệp tự khai; xác nhận lại khi trao đổi." và, khi có ước tính tiền, "chưa gồm vận
+  chuyển và VAT". Các phần khác quy cách thì nhắc kiểm tra quy cách đồng nhất.
+- Hệ thống chỉ đề xuất: không đặt hàng, không giữ hàng, không gửi lời mời, không lưu phương án. Ngoài phạm vi có chủ
+  đích: trừ tồn kho sau giao dịch, giao nhiều đợt, VAT, vận chuyển, khoảng cách địa lý.
+
+Phương án tính trên danh sách đã lưu và dữ liệu bài mới nhất, không gọi AI. Khi AI không khả dụng, danh sách lưu và phương
+án vẫn hiển thị kèm `refreshing`/`lastErrorCode`; bài mới chưa có danh sách thì `supplyPlan` = null.
 
 ## DB và triển khai
 
@@ -66,7 +99,12 @@ liệu đổi ngay trong khi đang xếp hạng, trả `RECOMMENDATION_CHANGED` 
   ràng buộc hai trường cùng null hoặc cùng có giá trị với version không âm.
 - Đây là migration bổ sung, không xóa bảng/cột hay dữ liệu nghiệp vụ cũ. Đã áp dụng trên DB dev sau khi kiểm tra
   không có migration ngoài phạm vi đang chờ, tạo và kiểm tra bản sao lưu.
-- AI và B2B phải chạy code mới cùng hợp đồng. Lần ghép tiếp theo B2B tự gửi lại projection `profile7`.
+- AI và B2B phải chạy code mới cùng hợp đồng. Lần ghép tiếp theo B2B tự gửi lại projection `profile8`.
+- B2B `20261107093607_AddTradeSpecificationsAndUnitConversion`: `BusinessNeed.Specification`, `MinOrderQuantity`,
+  `PackContentQuantity`, `PackContentUnitId` (FK); `MeasurementUnit.BaseUnitId` (FK tự tham chiếu), `FactorToBase`;
+  ràng buộc CK_BusinessNeed_MinOrder, CK_BusinessNeed_Pack, CK_MeasurementUnit_Conversion; nạp danh mục đơn vị chuẩn
+  (dùng lại đơn vị cùng tên/bí danh, không ghi đè quy đổi đã đặt, chạy lại không tạo trùng). Down chỉ bỏ cột/ràng buộc,
+  giữ các đơn vị đã nạp. Đổi `profile7` → `profile8` làm AI tạo lại vector bài một lần ở lượt ghép kế tiếp.
 
 ## Kiểm chứng và giới hạn
 

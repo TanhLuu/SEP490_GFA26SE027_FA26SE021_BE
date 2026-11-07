@@ -5,7 +5,8 @@ namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
 public static class MatchingResponseValidation
 {
-    public static RecommendationsView Validate(MatchingContext original, MatchingContext fresh, AiMatchingResult result)
+    /// <param name="supplyPlanCandidates">How many top items a sourcing/distribution plan may combine; no plan when null.</param>
+    public static RecommendationsView Validate(MatchingContext original, MatchingContext fresh, AiMatchingResult result, int? supplyPlanCandidates = null)
     {
         if (result is null || result.Items is null || result.TenantId != original.TenantId ||
             result.SubjectId != original.Subject.SubjectId || result.SubjectType != original.Subject.SubjectType ||
@@ -29,12 +30,16 @@ public static class MatchingResponseValidation
         {
             var company = allowed[x.CompanyId];
             var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, original.Subject.Classification, company.Posts);
-            return new CompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
+            return (View: new CompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                 company.Industries, x.Rank, x.LexicalScore, x.ScoreKind, MatchingEvidence.View(related),
-                TradeConditions.Evaluate(original.Subject.Classification, original.Subject.Trade, original.Subject.UnitName, related));
+                TradeConditions.Evaluate(original.Subject.Classification, original.Subject.Trade, original.Subject.UnitName, related, original.UnitCatalog)), Post: related);
         }).ToArray();
+        var plan = supplyPlanCandidates is { } max ? SupplyPlans.Build(original.Subject,
+            items.Where(x => x.Post is not null).Select(x => new SupplyCandidate(x.View.CompanyId, x.View.DisplayName, x.View.Rank, x.Post!, x.View.Conditions ?? [])),
+            original.UnitCatalog, max) : null;
         // Uncontracted explanation text is deliberately not surfaced or used as a ranking input.
         return new(original.TenantId, original.Subject.SubjectType, original.Subject.SubjectId,
-            items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : "DETERMINISTIC_LEXICAL", "AVAILABLE", items);
+            items.Any(x => x.View.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : "DETERMINISTIC_LEXICAL", "AVAILABLE",
+            items.Select(x => x.View).ToArray(), plan);
     }
 }

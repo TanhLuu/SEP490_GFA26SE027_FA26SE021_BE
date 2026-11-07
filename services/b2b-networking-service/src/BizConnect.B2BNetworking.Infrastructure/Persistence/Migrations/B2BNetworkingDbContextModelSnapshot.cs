@@ -22,7 +22,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessIntroduction", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessIntroduction", b =>
                 {
                     b.Property<Guid>("IntroductionId")
                         .ValueGeneratedOnAdd()
@@ -68,7 +68,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeed", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", b =>
                 {
                     b.Property<Guid>("BusinessNeedId")
                         .ValueGeneratedOnAdd()
@@ -94,10 +94,21 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<decimal?>("MinOrderQuantity")
+                        .HasPrecision(15, 3)
+                        .HasColumnType("numeric(15,3)");
+
                     b.Property<string>("NeedType")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<decimal?>("PackContentQuantity")
+                        .HasPrecision(15, 3)
+                        .HasColumnType("numeric(15,3)");
+
+                    b.Property<Guid?>("PackContentUnitId")
+                        .HasColumnType("uuid");
 
                     b.Property<decimal?>("Price")
                         .HasPrecision(18, 2)
@@ -123,6 +134,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RequiredUntil")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Specification")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -147,6 +162,8 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasKey("BusinessNeedId");
 
+                    b.HasIndex("PackContentUnitId");
+
                     b.HasIndex("UnitId");
 
                     b.HasIndex("CompanyId", "PublishedAt");
@@ -156,6 +173,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("BusinessNeed", null, t =>
                         {
                             t.HasCheckConstraint("CK_BusinessNeed_Expiry", "\"Status\" NOT IN ('ACTIVE','PAUSED') OR \"ExpiresAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_MinOrder", "\"MinOrderQuantity\" IS NULL OR (\"Quantity\" IS NOT NULL AND \"MinOrderQuantity\" > 0 AND \"MinOrderQuantity\" <= \"Quantity\")");
+
+                            t.HasCheckConstraint("CK_BusinessNeed_Pack", "(\"PackContentQuantity\" IS NULL AND \"PackContentUnitId\" IS NULL) OR (\"PackContentQuantity\" IS NOT NULL AND \"PackContentQuantity\" > 0 AND \"PackContentUnitId\" IS NOT NULL AND \"UnitId\" IS NOT NULL AND \"PackContentUnitId\" <> \"UnitId\")");
 
                             t.HasCheckConstraint("CK_BusinessNeed_Status", "\"Status\" IN ('DRAFT','ACTIVE','PAUSED','CLOSED')");
 
@@ -171,7 +192,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeedScope", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessNeedScope", b =>
                 {
                     b.Property<Guid>("BusinessNeedId")
                         .HasColumnType("uuid");
@@ -187,7 +208,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("BusinessNeedScope", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyIndustryProjection", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.CompanyIndustryProjection", b =>
                 {
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
@@ -205,7 +226,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("CompanyIndustryProjection", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanyMembershipProjection", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.CompanyMembershipProjection", b =>
                 {
                     b.Property<Guid>("MembershipId")
                         .ValueGeneratedOnAdd()
@@ -240,7 +261,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("CompanyMembershipProjection", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.CompanySearchProjection", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.CompanySearchProjection", b =>
                 {
                     b.Property<Guid>("CompanyId")
                         .ValueGeneratedOnAdd()
@@ -274,7 +295,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("CompanySearchProjection", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Connection", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Connection", b =>
                 {
                     b.Property<Guid>("ConnectionId")
                         .ValueGeneratedOnAdd()
@@ -325,7 +346,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionContext", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ConnectionContext", b =>
                 {
                     b.Property<Guid>("ConnectionContextId")
                         .ValueGeneratedOnAdd()
@@ -358,7 +379,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionHistory", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ConnectionHistory", b =>
                 {
                     b.Property<Guid>("ConnectionHistoryId")
                         .ValueGeneratedOnAdd()
@@ -397,7 +418,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Conversation", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Conversation", b =>
                 {
                     b.Property<Guid>("ConversationId")
                         .ValueGeneratedOnAdd()
@@ -431,7 +452,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConversationHistoryClear", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ConversationHistoryClear", b =>
                 {
                     b.Property<Guid>("RequestId")
                         .ValueGeneratedOnAdd()
@@ -458,7 +479,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("ConversationHistoryClear", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.InboxMessage", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
                         .ValueGeneratedOnAdd()
@@ -514,10 +535,13 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeasurementUnit", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MeasurementUnit", b =>
                 {
                     b.Property<Guid>("MeasurementUnitId")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BaseUnitId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -527,6 +551,10 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("FactorToBase")
+                        .HasPrecision(24, 10)
+                        .HasColumnType("numeric(24,10)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -545,13 +573,18 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                     b.HasKey("MeasurementUnitId");
 
+                    b.HasIndex("BaseUnitId");
+
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("MeasurementUnit", (string)null);
+                    b.ToTable("MeasurementUnit", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MeasurementUnit_Conversion", "(\"BaseUnitId\" IS NULL AND \"FactorToBase\" IS NULL) OR (\"BaseUnitId\" IS NOT NULL AND \"FactorToBase\" IS NOT NULL AND \"FactorToBase\" > 0 AND \"BaseUnitId\" <> \"MeasurementUnitId\")");
+                        });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Meeting", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Meeting", b =>
                 {
                     b.Property<Guid>("MeetingId")
                         .ValueGeneratedOnAdd()
@@ -615,7 +648,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeetingHistory", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MeetingHistory", b =>
                 {
                     b.Property<Guid>("MeetingHistoryId")
                         .ValueGeneratedOnAdd()
@@ -645,7 +678,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("MeetingHistory", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeetingParticipant", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MeetingParticipant", b =>
                 {
                     b.Property<Guid>("MeetingParticipantId")
                         .ValueGeneratedOnAdd()
@@ -679,7 +712,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Message", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Message", b =>
                 {
                     b.Property<Guid>("MessageId")
                         .ValueGeneratedOnAdd()
@@ -723,7 +756,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MessageAttachment", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MessageAttachment", b =>
                 {
                     b.Property<Guid>("MessageAttachmentId")
                         .ValueGeneratedOnAdd()
@@ -762,7 +795,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("MessageAttachment", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MessageReceipt", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MessageReceipt", b =>
                 {
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uuid");
@@ -781,7 +814,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("MessageReceipt", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationFeedback", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationFeedback", b =>
                 {
                     b.Property<Guid>("BusinessNeedId")
                         .HasColumnType("uuid");
@@ -805,7 +838,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("NeedRecommendationFeedback", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationItem", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationItem", b =>
                 {
                     b.Property<Guid>("BusinessNeedId")
                         .HasColumnType("uuid");
@@ -845,7 +878,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationSet", b =>
                 {
                     b.Property<Guid>("BusinessNeedId")
                         .HasColumnType("uuid");
@@ -897,7 +930,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("NeedRecommendationSet", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.OutboxMessage", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.OutboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
                         .ValueGeneratedOnAdd()
@@ -983,168 +1016,185 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.ToTable("AiCandidateSync", (string)null);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessIntroduction", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessIntroduction", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", null)
                         .WithMany()
                         .HasForeignKey("BusinessNeedId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeed", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.MeasurementUnit", "Unit")
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.MeasurementUnit", "PackContentUnit")
+                        .WithMany()
+                        .HasForeignKey("PackContentUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.MeasurementUnit", "Unit")
                         .WithMany()
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("PackContentUnit");
+
                     b.Navigation("Unit");
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeedScope", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessNeedScope", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", null)
                         .WithMany("Scopes")
                         .HasForeignKey("BusinessNeedId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionContext", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ConnectionContext", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Connection", null)
                         .WithMany()
                         .HasForeignKey("ConnectionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConnectionHistory", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ConnectionHistory", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Connection", null)
                         .WithMany()
                         .HasForeignKey("ConnectionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Conversation", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Conversation", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Connection", null)
                         .WithMany()
                         .HasForeignKey("ConnectionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.ConversationHistoryClear", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ConversationHistoryClear", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Conversation", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Conversation", null)
                         .WithMany()
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Meeting", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MeasurementUnit", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Connection", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.MeasurementUnit", "BaseUnit")
+                        .WithMany()
+                        .HasForeignKey("BaseUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BaseUnit");
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Meeting", b =>
+                {
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Connection", null)
                         .WithMany()
                         .HasForeignKey("ConnectionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeetingHistory", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MeetingHistory", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Meeting", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Meeting", null)
                         .WithMany()
                         .HasForeignKey("MeetingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MeetingParticipant", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MeetingParticipant", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Meeting", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Meeting", null)
                         .WithMany()
                         .HasForeignKey("MeetingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Message", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.Message", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Conversation", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Conversation", null)
                         .WithMany()
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MessageAttachment", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MessageAttachment", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Message", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Message", null)
                         .WithMany()
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.MessageReceipt", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.MessageReceipt", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.Message", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.Message", null)
                         .WithMany()
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationFeedback", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationFeedback", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeed", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", null)
                         .WithMany()
                         .HasForeignKey("BusinessNeedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("BizConnect.B2BNetworking.Domain.CompanySearchProjection", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.CompanySearchProjection", null)
                         .WithMany()
                         .HasForeignKey("RecommendedCompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationItem", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationItem", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.CompanySearchProjection", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.CompanySearchProjection", null)
                         .WithMany()
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationSet", null)
                         .WithMany("Items")
                         .HasForeignKey("BusinessNeedId", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationSet", b =>
                 {
-                    b.HasOne("BizConnect.B2BNetworking.Domain.BusinessNeedScope", null)
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.BusinessNeedScope", null)
                         .WithMany()
                         .HasForeignKey("BusinessNeedId", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.BusinessNeed", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", b =>
                 {
                     b.Navigation("Scopes");
                 });
 
-            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.NeedRecommendationSet", b =>
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.NeedRecommendationSet", b =>
                 {
                     b.Navigation("Items");
                 });

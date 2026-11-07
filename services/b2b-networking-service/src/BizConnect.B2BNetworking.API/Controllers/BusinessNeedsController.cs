@@ -22,9 +22,11 @@ namespace BizConnect.B2BNetworking.API.Controllers;
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record BusinessNeedTradeInput(decimal? Price = null, string PriceBasis = "TOTAL",
     decimal? Quantity = null, Guid? UnitId = null, string? Location = null,
-    DateTimeOffset? RequiredFrom = null, DateTimeOffset? RequiredUntil = null)
+    DateTimeOffset? RequiredFrom = null, DateTimeOffset? RequiredUntil = null,
+    string? Specification = null, decimal? MinOrderQuantity = null, decimal? PackContentQuantity = null, Guid? PackContentUnitId = null)
 {
-    public BusinessNeedTradeDetails ToDetails() => new(Price, PriceBasis, Quantity, UnitId, Location, RequiredFrom, RequiredUntil);
+    public BusinessNeedTradeDetails ToDetails() => new(Price, PriceBasis, Quantity, UnitId, Location, RequiredFrom, RequiredUntil,
+        Specification, MinOrderQuantity, PackContentQuantity, PackContentUnitId);
 }
 
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
