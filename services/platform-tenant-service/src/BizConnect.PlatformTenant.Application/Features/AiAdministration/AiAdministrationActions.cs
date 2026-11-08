@@ -19,6 +19,18 @@ public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStor
             body = new AiUsagePolicyCommand(change.RequestId, actor, change.ExpectedVersion, configuration);
         }
 
+        if (operation == AiAdminOperation.TrainEngagementModel)
+        {
+            if (body is not AiEngagementTrainRequest train || train.Source is not ("SYNTHETIC" or "CSV" or "OBSERVED")
+                || (train.Source != "SYNTHETIC") != !string.IsNullOrWhiteSpace(train.Csv))
+                throw new ApplicationValidationException("Invalid classifier training request.");
+            if (account.AccountId is not { } trainer || trainer == Guid.Empty)
+                throw new ForbiddenException("An authenticated administrator is required.");
+            body = new AiEngagementTrainCommand(train.Source, trainer, train.Activate, train.Parameters ?? new(), train.Source != "SYNTHETIC" ? train.Csv : null);
+        }
+        if (operation is AiAdminOperation.ActivateEngagementModel or AiAdminOperation.SetEngagementModelThreshold && !Guid.TryParse(code, out _))
+            throw new ApplicationValidationException("Invalid classifier id.");
+
         if (code is not null && !Regex.IsMatch(code, "^[A-Za-z0-9._:-]{1,64}$"))
             throw new ApplicationValidationException("Invalid AI code.");
         if (tenant is { } id && (id == Guid.Empty || await tenants.GetDetailsAsync(id, ct)is null))

@@ -13,5 +13,9 @@ public enum AiAdminOperation
     DeleteModel,
     AvailableModels,
     UsagePolicy,
-    PutUsagePolicy
+    PutUsagePolicy,
+    EngagementModels,
+    TrainEngagementModel,
+    ActivateEngagementModel,
+    SetEngagementModelThreshold
 }

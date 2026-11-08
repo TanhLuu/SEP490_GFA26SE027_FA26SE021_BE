@@ -35,4 +35,54 @@ public sealed class QueueEngagementNarrativeTests
         await Expect.Failure(() => Queue(Guid.Empty), 400, "INVALID_SUBJECT");
         Assert.Empty(_jobs.Views);
     }
+
+    private async Task<MemberAssessmentFacts> QueueWithFlag(Func<Guid, Domain.Entities.MemberEngagementFlag> flagFor)
+    {
+        var facts = new FakeFacts();
+        var company = facts.Add([0, 0, 0, 0], [3, 2, 1, 0], TestData.T0.AddDays(10));
+        var store = new FakeFlagStore();
+        store.Flags.Add(flagFor(company));
+        await new QueueEngagementNarrativeCommandHandler(new TestActor(), _jobs, new FakePackagePolicy(), _wakeup, facts, store)
+            .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, company, Guid.NewGuid()), default);
+        return MemberAssessmentContract.Facts(_jobs.Prepared!);
+    }
+
+    private static Domain.Entities.MemberEngagementFlag Flag(Guid company, Guid? membership = null) => new()
+    {
+        FlagId = Guid.NewGuid(), TenantId = TestData.Tenant, CompanyId = company, MembershipId = membership ?? Guid.Empty,
+        Classification = EngagementClassification.NEEDS_ATTENTION, Probability = 0.8m, EvaluatedAt = TestData.T0, PeriodDate = new(2026, 11, 1),
+        ReasonsJson = EngagementFlagJson.Write(new[] { new FlagReason("months_to_term_end", "RAISES", "Kỳ hội viên kết thúc sau 10 ngày.") })
+    };
+
+    [Fact, UnitCase("FN-058-02", "UTCID09", "N", Pre = "Member classified NEEDS_ATTENTION for its current membership",
+        Input = "request AI analysis", Return = "Facts sent to the AI carry the class and its reasons (no probability)")]
+    public async Task FN058_02_UTCID09_AnalysisReceivesTheClassification()
+    {
+        var same = await QueueWithFlagForSameMembership();
+        Assert.Equal(("NEEDS_ATTENTION", "Kỳ hội viên kết thúc sau 10 ngày."), (same.ModelClassification!.Result, Assert.Single(same.ModelClassification.Reasons)));
+    }
+
+    private async Task<MemberAssessmentFacts> QueueWithFlagForSameMembership()
+    {
+        var facts = new SameMembershipFacts();
+        var store = new FakeFlagStore();
+        store.Flags.Add(Flag(facts.Company, facts.Membership));
+        await new QueueEngagementNarrativeCommandHandler(new TestActor(), _jobs, new FakePackagePolicy(), _wakeup, facts, store)
+            .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, facts.Company, Guid.NewGuid()), default);
+        return MemberAssessmentContract.Facts(_jobs.Prepared!);
+    }
+
+    [Fact, UnitCase("FN-058-02", "UTCID10", "B", Pre = "Latest classification belongs to an earlier membership of the company",
+        Input = "request AI analysis", Return = "No classification sent")]
+    public async Task FN058_02_UTCID10_ClassificationOfAnotherMembershipIsIgnored() =>
+        Assert.Null((await QueueWithFlag(company => Flag(company, Guid.NewGuid()))).ModelClassification);
+
+    private sealed class SameMembershipFacts : IEngagementAssessmentFacts
+    {
+        public Guid Company { get; } = Guid.NewGuid();
+        public Guid Membership { get; } = Guid.NewGuid();
+        public Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct, DateTimeOffset? windowEnd = null) =>
+            Task.FromResult(new MemberAssessmentFacts(tenant, company, Membership, "Công ty A", [], TestData.T0.AddDays(-30), TestData.T0, TestData.T0.AddDays(10), false,
+                null, false, null, null, MemberAssessmentContract.Codes.Select(c => new MemberActivity(c, 0, null, true)).ToArray()));
+    }
 }

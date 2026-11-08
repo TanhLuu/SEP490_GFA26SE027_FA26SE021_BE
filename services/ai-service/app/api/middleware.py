@@ -40,6 +40,8 @@ class InternalBodyLimitMiddleware:
         maximum = self.upload_max_bytes + MULTIPART_OVERHEAD_BYTES if is_upload else self.max_bytes
         if is_candidate_projection:
             maximum = max(maximum, 4 * 1048576)  # Structured, authenticated batches; never truncate later posts.
+        if path == "/internal/ai/admin/engagement-models/train":
+            maximum = max(maximum, 2 * 1048576 + 4096)  # Authenticated Super Admin CSV of observed renewal outcomes.
         too_large = "AI_DOCUMENT_FILE_TOO_LARGE" if is_upload else "AI_REQUEST_TOO_LARGE"
 
         lengths = Headers(scope=scope).getlist("content-length")

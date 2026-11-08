@@ -2,12 +2,13 @@ from app.features.knowledge.commands import SyncAssociationProfileCommand, Inges
 from app.features.entitlement.commands import SyncEntitlementCommand, SyncCompanyMembershipCommand
 from app.features.matching.commands import IngestCandidateCommand, DeactivateCandidateCommand, RecommendCommand, ExplainCommand
 from app.features.assistant.commands import AnswerCommand, CreateConversationCommand, DeactivateConversationCommand
-from app.features.engagement.commands import AnalyzeCommand
+from app.features.engagement.commands import AnalyzeCommand, ClassifyCommand
 from app.features.knowledge.handlers import SyncAssociationProfileCommandHandler, IngestContextCommandHandler, IngestFileCommandHandler, DeactivateContextCommandHandler
 from app.features.entitlement.handlers import SyncEntitlementCommandHandler, SyncCompanyMembershipCommandHandler
 from app.features.matching.handlers import IngestCandidateCommandHandler, DeactivateCandidateCommandHandler, RecommendCommandHandler, ExplainCommandHandler
 from app.features.assistant.handlers import AnswerCommandHandler, CreateConversationCommandHandler, DeactivateConversationCommandHandler
-from app.features.engagement.handlers import AnalyzeCommandHandler
+from app.features.engagement.handlers import AnalyzeCommandHandler, ClassifyCommandHandler
+from app.features.engagement.classification_schemas import ClassifyBody
 import asyncio
 import json
 from typing import Annotated
@@ -226,6 +227,15 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
     return response(request, call, {**jsonable_encoder(result), "subject_type":body.subject_type,
         "external_subject_id":body.external_subject_id, "subject_version":body.subject_version,
         "prompt_key":prompt.key, "prompt_version":prompt.version})
+
+
+@router.post("/engagement/classify", description=DESCRIPTION + " Insights-only member non-renewal classification with the active"
+             " trained model (Logistic Regression / Random Forest). Counts in, classes and reasons out; no provider call.")
+async def classify(body: ClassifyBody, request: Request, call: Call):
+    if call.tenant_id != str(body.tenant_id):
+        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
+    result = await ClassifyCommandHandler(request.app.state.database).handle(ClassifyCommand(body))
+    return response(request, call, result)
 
 
 @router.post('/assistant/limits')

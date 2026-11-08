@@ -29,6 +29,14 @@ public static class InsightsAuthorization
         return actor.AccountId!.Value;
     }
 
+    /// <summary>Platform settings (the classification schedule): a signed-in Super Admin only.</summary>
+    public static Guid RequireSuperAdmin(ICurrentActor actor)
+    {
+        ReportingRules.Require(actor.AccountId is not null,"UNAUTHORIZED",401);
+        ReportingRules.Require(actor.Role=="SUPER_ADMIN","FORBIDDEN",403);
+        return actor.AccountId!.Value;
+    }
+
     /// <summary>Member support is association work: Super Admin may read reports but never member engagement.</summary>
     public static Guid RequireMemberSupport(ICurrentActor actor, Guid tenant)
     {

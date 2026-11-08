@@ -108,7 +108,8 @@ public sealed class FakeExportStore : IExportStore
 
 public sealed class FakeRiskStore : IEngagementRiskStore
 {
-    public Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, IReadOnlyList<EngagementMember>? roster = null) =>
+    public Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, IReadOnlyList<EngagementMember>? roster = null,
+        EngagementQuery? query = null) =>
         Task.FromResult(new EngagementDashboardPage([], page, size, 0, TestData.T0));
 }
 
@@ -126,8 +127,12 @@ public sealed class FakeNarrativeJobs : IEngagementNarrativeJobs
         return view;
     }
 
-    public Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null) =>
-        Task.FromResult(Add(EngagementJobStatus.QUEUED));
+    public EngagementNarrativePreparation? Prepared { get; private set; }
+    public Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null)
+    {
+        Prepared = preparation;
+        return Task.FromResult(Add(EngagementJobStatus.QUEUED));
+    }
     public Task<EngagementNarrativeJobView?> GetAsync(Guid tenant, Guid actor, Guid jobId, CancellationToken ct) => Task.FromResult(Views.GetValueOrDefault(jobId));
     public Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct) => Task.FromResult<EngagementNarrativeJob?>(null);
     public Task<bool> RenewAsync(Guid jobId, Guid leaseToken, CancellationToken ct) => Task.FromResult(true);

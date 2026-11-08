@@ -103,7 +103,8 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
                         raise ValueError
             except (KeyError, ValueError, TypeError, AttributeError):
                 raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
-    if request.url.path == "/internal/ai/engagement/analyze":
+    engagement_scopes = {"/internal/ai/engagement/analyze": "ai.engagement.analyze", "/internal/ai/engagement/classify": "ai.engagement.classify"}
+    if request.url.path in engagement_scopes:
         import jwt
         from uuid import UUID
         kid = request.app.state.settings.insights_engagement_key_id
@@ -115,11 +116,12 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
         claims = jwt.decode(credentials.credentials, options={"verify_signature": False})
         try:
             trusted_tenant = str(UUID(claims["tenant"]))
-            if UUID(trusted_tenant).int == 0 or claims.get("scope") != "ai.engagement.analyze":
+            if UUID(trusted_tenant).int == 0 or claims.get("scope") != engagement_scopes[request.url.path]:
                 raise ValueError("Invalid scope")
         except (KeyError, ValueError, TypeError, AttributeError):
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
-        single_header(request, "Idempotency-Key", True)
+        if request.url.path.endswith("/analyze"):
+            single_header(request, "Idempotency-Key", True)
     if request.url.path.startswith("/internal/ai/admin/"):
         require_admin_subject(request, subject)
     correlation = single_header(request, "X-Correlation-Id", True)

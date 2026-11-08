@@ -12,6 +12,10 @@ using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.Ge
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiStatistics;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAvailableAiModels;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiUsagePolicy;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetEngagementModels;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TrainEngagementModel;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.ActivateEngagementModel;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.SetEngagementModelThreshold;
 
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration;
@@ -55,4 +59,13 @@ public sealed class AdminAiController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<AiModelResponse>> Model(string code, AiModelRequest body, CancellationToken ct) => Ok(await mediator.Send(new UpdateAiModelCommand(code, body, Correlation), ct));
     [HttpGet("tenants/{tenantId:guid}/usage")]
     public async Task<ActionResult<AiTenantUsage>> Usage(Guid tenantId, CancellationToken ct) => Ok(await mediator.Send(new GetTenantAiUsageQuery(tenantId, Correlation), ct));
+    // Member non-renewal classifiers: history, training (simulated or uploaded outcomes), activation, alert threshold.
+    [HttpGet("engagement-models")]
+    public async Task<ActionResult<IReadOnlyList<AiEngagementModelResponse>>> EngagementModels(CancellationToken ct) => Ok(await mediator.Send(new GetEngagementModelsQuery(Correlation), ct));
+    [HttpPost("engagement-models/train"), RequestSizeLimit(2_200_000)]
+    public async Task<ActionResult<AiEngagementModelResponse>> TrainEngagementModel(AiEngagementTrainRequest body, CancellationToken ct) => Ok(await mediator.Send(new TrainEngagementModelCommand(body, Correlation), ct));
+    [HttpPost("engagement-models/{id:guid}/activate")]
+    public async Task<ActionResult<AiEngagementModelResponse>> ActivateEngagementModel(Guid id, CancellationToken ct) => Ok(await mediator.Send(new ActivateEngagementModelCommand(id, Correlation), ct));
+    [HttpPut("engagement-models/{id:guid}/threshold")]
+    public async Task<ActionResult<AiEngagementModelResponse>> EngagementModelThreshold(Guid id, AiEngagementThresholdRequest body, CancellationToken ct) => Ok(await mediator.Send(new SetEngagementModelThresholdCommand(id, body, Correlation), ct));
 }

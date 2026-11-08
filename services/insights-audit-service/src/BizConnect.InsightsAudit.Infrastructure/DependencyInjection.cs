@@ -37,6 +37,14 @@ public static class DependencyInjection
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
         services.AddSingleton<EngagementNarrativeWakeup>();
         services.AddScoped<IEngagementAssessmentFacts, EngagementAssessmentFacts>();
+        services.AddScoped<IEngagementFlagStore, EngagementFlagStore>();
+        services.AddScoped<IEngagementScheduleStore, EngagementScheduleStore>();
+        services.AddScoped<IEngagementTenantSettingsStore, EngagementTenantSettingsStore>();
+        services.AddScoped<IEngagementTrainingSource>(sp => (EngagementFlagStore)sp.GetRequiredService<IEngagementFlagStore>());
+        services.AddHttpClient<IEngagementClassifier, AiEngagementClassifier>(c => c.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddHttpClient<IEngagementAlerts, EngagementAlertNotifier>(c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddHttpClient<IEngagementNarrative, AiEngagementNarrative>(c =>
         {
             var seconds = config.GetValue<double>("AiNarrative:TimeoutSeconds", 180);
@@ -49,6 +57,7 @@ public static class DependencyInjection
         services.AddHostedService<ExportWorker>();
         services.AddHostedService<OwnerSyncWorker>();
         services.AddHostedService<EngagementNarrativeWorker>();
+        services.AddHostedService<EngagementFlagWorker>();
         services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
         return services;
     }

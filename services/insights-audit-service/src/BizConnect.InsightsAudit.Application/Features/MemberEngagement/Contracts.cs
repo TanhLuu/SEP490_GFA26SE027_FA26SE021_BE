@@ -14,7 +14,8 @@ public interface IEngagementTenantMembers { Task<IReadOnlyList<EngagementMember>
 
 public interface IEngagementRiskStore
 {
-    Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, IReadOnlyList<EngagementMember>? roster = null);
+    Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, IReadOnlyList<EngagementMember>? roster = null,
+        EngagementQuery? query = null);
 }
 
 public sealed record EngagementNarrativeView(Guid AnalysisId, string EngagementLevel, string RationaleText, bool Duplicate,

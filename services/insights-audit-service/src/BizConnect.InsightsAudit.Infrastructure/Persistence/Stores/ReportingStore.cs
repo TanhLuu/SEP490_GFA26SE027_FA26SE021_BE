@@ -137,7 +137,7 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
         var current=await Read(period);var previous=await Read(new(period.Start-(period.End-period.Start),period.Start));
         return new(code,tenant,period,current,previous,current.Count==0?"NOT_AVAILABLE":"OBSERVED_DATA");
     }
-    public async Task<EngagementDashboardPage> RisksAsync(Guid tenant,int page,int size,CancellationToken ct,IReadOnlyList<EngagementMember>? roster=null)
+    public async Task<EngagementDashboardPage> RisksAsync(Guid tenant,int page,int size,CancellationToken ct,IReadOnlyList<EngagementMember>? roster=null,EngagementQuery? query=null)
     {
         ReportingRules.Page(page,size);
         var now=Now;var financial=currentActor?.Permissions.Contains("INSIGHTS_FINANCIAL_READ")==true;
@@ -150,11 +150,19 @@ public sealed class ReportingStore(InsightsAuditDbContext db,IExportFiles files,
                 && x.RationaleSource==RationaleSource.AI && EF.Functions.JsonContains(x.AssessmentJson,scope))
             .GroupBy(x=>x.CompanyId).Select(g=>g.OrderByDescending(x=>x.CompletedAt).ThenByDescending(x=>x.JobId).First()).ToArrayAsync(ct);
         var jobs=latest.ToDictionary(x=>x.CompanyId);
-        var rows=people.Select(member=>{jobs.TryGetValue(member.CompanyId,out var job);return EngagementDashboard.Row(member,financial,
-            MemberAssessmentContract.Read(job?.AssessmentJson),job);}).ToArray();
-        var ordered=rows.OrderBy(x=>x.CompanyName).ThenBy(x=>x.CompanyId).ToArray();
+        // Latest classification of each member (a member skipped in the last run keeps its previous flag).
+        var flags=(await db.MemberEngagementFlags.AsNoTracking().Where(x=>x.TenantId==tenant).GroupBy(x=>x.CompanyId)
+            .Select(g=>g.OrderByDescending(x=>x.PeriodDate).First()).ToArrayAsync(ct)).ToDictionary(x=>x.CompanyId);
+        var evaluation=await db.EngagementEvaluations.AsNoTracking().Where(x=>x.TenantId==tenant).OrderByDescending(x=>x.PeriodDate).FirstOrDefaultAsync(ct);
+        var monthEarlier=evaluation is null?null:await db.EngagementEvaluations.AsNoTracking()
+            .Where(x=>x.TenantId==tenant&&x.PeriodDate<=evaluation.PeriodDate.AddDays(-28)).OrderByDescending(x=>x.PeriodDate).FirstOrDefaultAsync(ct);
+        var rows=people.Select(member=>{jobs.TryGetValue(member.CompanyId,out var job);flags.TryGetValue(member.CompanyId,out var flag);
+            var row=EngagementDashboard.Row(member,financial,MemberAssessmentContract.Read(job?.AssessmentJson),job);
+            return row with {Flag=flag is not null&&flag.MembershipId==member.MembershipId?EngagementDashboard.Flag(flag):null};}).ToArray();
+        var ordered=EngagementDashboard.Apply(rows,query).ToArray();
         await tx.CommitAsync(ct);
-        return new(ordered.Skip((page-1)*size).Take(size).ToArray(),page,size,ordered.Length,now);
+        return new(ordered.Skip((page-1)*size).Take(size).ToArray(),page,size,ordered.Length,now,
+            EngagementDashboard.Summary(rows,evaluation,monthEarlier),EngagementFlagJson.Model(evaluation?.ModelJson));
     }
 
     public async Task PrivilegedAsync(Guid actor,Guid? tenant,string action,Guid? resource,Guid? correlation,CancellationToken ct)

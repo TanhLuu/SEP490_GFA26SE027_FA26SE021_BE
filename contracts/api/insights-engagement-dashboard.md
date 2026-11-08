@@ -39,3 +39,39 @@ Gợi ý chỉ để người quản trị xem xét; AI không tự gửi lời 
 Migration Insights `20261024170000_RetireMemberScore` bỏ `EngagementRiskProjection.score`, `risk_level` và constraint `ck_risk_level`. SQL review: `services/insights-audit-service/scripts/retire-member-score-up.sql`; Down ở file cùng tên `-down.sql` chỉ khôi phục schema, không phục hồi điểm đã xóa. Không xóa bảng/hội viên/job/assessment_json. Đã áp vào DB thật ngày 24/10/2026 sau khi người dùng duyệt SQL; head 20261024170000_RetireMemberScore, hai cột/constraint không còn và dữ liệu còn lại giữ nguyên. Các cột/bảng khác ngoài hai cột này giữ nguyên.
 
 Migration `20261024180000_RemoveUnusedEngagementPolicies` loại ba bảng cấu hình policy/weight/signal và mapping/seed tương ứng. SQL Up đã được người dùng duyệt và áp vào DB thật ngày 24/10/2026; Down giữ để phục hồi cấu trúc rỗng. Các cột snapshot/ML ngoài phạm vi ba bảng giữ nguyên.
+
+## Phân loại hội viên có khả năng không gia hạn (08/11/2026)
+
+Bổ sung theo đơn đăng ký đề tài: "flag inactive member corporations at risk of non-renewal", mô hình Random Forest / Logistic Regression, cảnh báo về hệ thống. Phần nhận xét/gợi ý của LLM ở trên giữ nguyên; mô hình học máy chỉ phân loại, không viết nội dung.
+
+**Mô hình (ai-service).**
+- Đặc trưng `member-renewal-v1`, 6 số: log(1+số lượt) của 4 hoạt động trong 30 ngày (sự kiện, khảo sát/biểu quyết, bài giao thương, kết nối), mức thay đổi so với 30 ngày trước, số tháng còn lại tới hết kỳ (không có ngày hết hạn = 12).
+- Nhãn: 1 = không gia hạn khi hết kỳ.
+- `scripts/train_engagement_model.py` (cần extra `ml` = scikit-learn) huấn luyện cả LR và RF trên các nhóm doanh nghiệp tách rời 70/15/15, chọn mô hình theo AUC tập kiểm định, chọn ngưỡng tối đa F1, đo một lần trên tập kiểm tra.
+- Mô hình xuất JSON (hệ số / mảng cây), không pickle; suy luận khớp scikit-learn tới 1e-9.
+- Bảng `ai_engagement_models` (public), mỗi lúc một bản `is_active`. Bản huấn luyện trên dữ liệu mô phỏng mang cờ `synthetic` và trang hiển thị cảnh báo.
+- `POST /internal/ai/engagement/classify` chỉ cho insights-audit-service (kid Insights, scope `ai.engagement.classify`, đúng tenant). Vào: tối đa 500 hội viên `{subject_id, events_attended, community_participations, b2b_posts_published, b2b_connections_made (null = không áp dụng), previous_total, days_to_term_end}`. Ra: `NEEDS_ATTENTION | NORMAL | INSUFFICIENT_DATA`, xác suất, tối đa 3 lý do (đặc trưng có tác động mạnh nhất theo hồi quy logistic, cùng chiều quyết định; không lấy hoạt động không áp dụng), thông tin mô hình. Không có mô hình đang dùng → 503 `AI_ENGAGEMENT_MODEL_UNAVAILABLE`.
+
+**Insights.**
+- Bảng `engagement_evaluations` (mỗi hiệp hội một lần/ngày giờ Việt Nam, chạy lại trong ngày thay thế) và `member_engagement_flags` (một dòng/hội viên/ngày: phân loại, xác suất, số liệu kỳ này và kỳ trước, lý do tiếng Việt kèm số liệu thật, thời điểm cảnh báo). Có RLS `bizconnect_tenant_isolation`.
+- Worker `EngagementFlags:Schedule` (mặc định tắt, Development bật, 24 giờ/lần) chạy `EvaluateEngagementFlagsCommand` cho các hiệp hội đã biết; cần gói `ADVANCED_ANALYTICS`.
+- Hội viên đã gia hạn → NORMAL không qua mô hình; không có hoạt động nào áp dụng → INSUFFICIENT_DATA; nguồn của một hội viên lỗi → bỏ qua hội viên đó, giữ cờ cũ; bộ phân loại lỗi → không lưu gì.
+- Cảnh báo in-app `MEMBER_ENGAGEMENT_HIGH_RISK` (objectType `MEMBER_ENGAGEMENT`) tới quản trị hiệp hội, chỉ khi hội viên **mới** chuyển sang cần quan tâm; một thông báo/hiệp hội/ngày.
+- `GET .../engagement?classification=&sort=name|attention|term_end` trả thêm `flag` mỗi dòng, `summary` (cần quan tâm, sắp hết hạn 30 ngày, có hoạt động, so với tháng/30 ngày trước, lần đánh giá gần nhất) và `model`.
+- `POST .../engagement/evaluations`: quản trị hiệp hội đánh giá lại ngay; cách lần trước ít nhất 10 phút (429 `ENGAGEMENT_EVALUATION_TOO_SOON`). SA bị từ chối như các API chăm sóc hội viên khác.
+
+Mục "Không có điểm tổng/... nhãn/thống kê/bộ lọc nguy cơ" ở trên được thay bằng phân loại này: vẫn không có điểm 0–100 hay công thức trọng số tự đặt; nhãn đến từ mô hình đã huấn luyện, có giải thích và có cảnh báo khi mô hình chỉ học trên dữ liệu mô phỏng.
+
+**Bổ sung cùng ngày.**
+- Người nhận cảnh báo (IAM `tenant-administrators`): quản trị hiệp hội **và** tài khoản có vai trò tùy chỉnh của chính hiệp hội đang cấp `INSIGHTS_REPORT_READ` (gán còn hiệu lực, vai trò ACTIVE, tài khoản ACTIVE).
+- "AI phân tích" gửi thêm `model_classification {result, reasons, evaluated_at}` lấy từ cờ mới nhất của đúng membership (không gửi xác suất). Prompt `support-v2`: LLM không tự phân loại; khi `NEEDS_ATTENTION` thì nêu nhóm và lý do chính, gợi ý ưu tiên đúng lý do. ai-service từ chối `model_classification` sai dạng (`AI_ENGAGEMENT_INVALID_INPUT`). Bộ kiểm tra số liệu giữ nguyên: số trong câu trả lời phải có trong dữ liệu (kể cả số trong lý do), không nêu phần trăm.
+
+**Quản trị trên giao diện (Super Admin, 08/11/2026).** Trang *Quản trị AI → Mô hình phân loại hội viên* (`/admin/ai/engagement-models`).
+- Mô hình: Platform `GET/POST /api/admin/platform/ai/engagement-models`, `.../train`, `.../{id}/activate`, `PUT .../{id}/threshold` → ai-service `/internal/ai/admin/engagement-models/*`. Huấn luyện trên dữ liệu mô phỏng hoặc CSV kết quả gia hạn (≤ 2 MB), tham số LR C, số cây/độ sâu/mẫu lá RF, seed, số doanh nghiệp mô phỏng; lưu tác giả, nguồn, tham số và đường cong độ chính xác/độ phủ theo ngưỡng (tập kiểm định). Ngưỡng có thể chỉnh tay (0,05–0,95) hoặc trở về ngưỡng máy đề xuất. Cột mới của `ai_engagement_models`: `trained_threshold, threshold_source, threshold_curve, source, parameters, created_by_account_id` (migration `d8a2c4e6f135`). scikit-learn thành phụ thuộc chạy của ai-service.
+- Lịch: Insights `GET/PUT /api/admin/insights/engagement-schedule` (SA, kiểm phiên bản), bảng `engagement_schedule_settings` một dòng (mặc định bật, 24 giờ, 02:00 giờ Việt Nam). Worker đọc lịch mỗi 5 phút; `EngagementFlags:Worker:Enabled` chỉ là công tắc tiến trình.
+
+**Mô hình chung, hiệp hội tự quyết dữ liệu và độ nhạy (08/11/2026).**
+- Insights bảng `engagement_tenant_settings` (RLS): `share_for_training` (mặc định không), `threshold` riêng 0,05–0,95 hoặc null = theo mô hình chung. `GET/PUT /api/insights/tenants/{t}/engagement/settings`: đọc cho người chăm sóc hội viên, sửa chỉ `ASSOCIATION_ADMIN`, kiểm phiên bản (409 `ENGAGEMENT_SETTINGS_CONFLICT`).
+- Khi phân loại, Insights gửi `threshold` riêng; ai-service trả `applied_threshold`. Trang hiệp hội hiện ngưỡng đang áp dụng.
+- `GET /api/admin/insights/engagement-training-data` (SA): từ lịch sử phân loại 2 năm của các hiệp hội đồng ý, mỗi kỳ hội viên đã kết thúc ≥ 30 ngày cho một dòng: quan sát 15–45 ngày trước hạn (gần 30 nhất, chưa gia hạn) và kết quả (0 = có lần phân loại sau cho thấy đã gia hạn/kỳ mới; 1 = hiệp hội được đánh giá 8–30 ngày sau hạn mà không còn hội viên; không xác định thì bỏ). Mã doanh nghiệp băm SHA-256 một chiều, không có mã hiệp hội; tối đa 30.000 dòng.
+- Trang SA chọn nguồn "Dữ liệu thật từ các hiệp hội đồng ý chia sẻ": tải dữ liệu trên, báo thiếu nếu chưa đủ ngưỡng tối thiểu, gửi huấn luyện với `source = OBSERVED` (ai-service migration `e1b3d5f7a926`).

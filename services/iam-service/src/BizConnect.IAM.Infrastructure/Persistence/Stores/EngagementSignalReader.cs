@@ -19,14 +19,24 @@ public sealed class EngagementSignalReader(IAMDbContext db,TimeProvider clock):I
   await tx.CommitAsync(ct);
   return new(tenant,company,start,end,captured,signals);
  }
+ /// <summary>Who supports members of the association: its administrators and staff whose active custom role of this
+ /// association grants INSIGHTS_REPORT_READ (the permission that opens member engagement).</summary>
  public async Task<TenantAdministrators> ReadAsync(Guid tenant,CancellationToken ct){
   var now=clock.GetUtcNow();
-  var accounts=await (from a in db.AccountRoleAssignments.AsNoTracking() join role in db.Roles.AsNoTracking() on a.RoleId equals role.RoleId
+  var assignments=from a in db.AccountRoleAssignments.AsNoTracking() join role in db.Roles.AsNoTracking() on a.RoleId equals role.RoleId
    join u in db.Accounts.AsNoTracking() on a.AccountId equals u.AccountId
    where a.TargetScopeType==ScopeType.TENANT&&a.TargetScopeId==tenant&&a.Status==RoleAssignmentStatus.ACTIVE&&a.RevokedAt==null&&
-    a.EffectiveFrom<=now&&(a.ExpiresAt==null||now<a.ExpiresAt)&&u.Status==AccountStatus.ACTIVE&&role.Status==RoleStatus.ACTIVE&&
-    role.RoleType==RoleType.SYSTEM&&role.Code=="ASSOCIATION_ADMIN"&&role.OwnerScopeType==OwnerScopeType.PLATFORM&&role.OwnerScopeId==null
-   select a.AccountId).Distinct().OrderBy(x=>x).Take(1000).ToArrayAsync(ct);
+    a.EffectiveFrom<=now&&(a.ExpiresAt==null||now<a.ExpiresAt)&&u.Status==AccountStatus.ACTIVE&&role.Status==RoleStatus.ACTIVE
+   select new{a.AccountId,role};
+  var administrators=from x in assignments
+   where x.role.RoleType==RoleType.SYSTEM&&x.role.Code=="ASSOCIATION_ADMIN"&&x.role.OwnerScopeType==OwnerScopeType.PLATFORM&&x.role.OwnerScopeId==null
+   select x.AccountId;
+  var staff=from x in assignments join rp in db.RolePermissions.AsNoTracking() on x.role.RoleId equals rp.RoleId
+   join p in db.Permissions.AsNoTracking() on rp.PermissionId equals p.PermissionId
+   where x.role.RoleType==RoleType.CUSTOM&&x.role.OwnerScopeType==OwnerScopeType.TENANT&&x.role.OwnerScopeId==tenant&&
+    p.Code=="INSIGHTS_REPORT_READ"&&p.Status==PermissionStatus.ACTIVE
+   select x.AccountId;
+  var accounts=await administrators.Union(staff).Distinct().OrderBy(x=>x).Take(1000).ToArrayAsync(ct);
   return new(tenant,accounts);
  }
 }

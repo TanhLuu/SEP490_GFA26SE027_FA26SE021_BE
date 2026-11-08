@@ -1,4 +1,5 @@
-"""Evidence-grounded member support summaries. No scores, rankings or renewal-risk judgments."""
+"""Evidence-grounded member support summaries. The model writes no scores or risk judgments of its own; it may use the
+trained classifier's result (model_classification) supplied by Insights to aim its suggestions."""
 import json
 import re
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from app.core.errors import ErrorCode, ExecutionError
 from app.features.execution.output_validation import AssistantOutputValidator, strict_object, evidence_numbers
 
 CODES = frozenset(('EVENTS_ATTENDED', 'COMMUNITY_PARTICIPATIONS', 'B2B_POSTS_PUBLISHED', 'B2B_CONNECTIONS_MADE'))
+CLASSIFICATIONS = frozenset(('NEEDS_ATTENTION', 'NORMAL', 'INSUFFICIENT_DATA'))
 _TEXT = {'type': 'string', 'minLength': 12, 'maxLength': 600, 'pattern': '^[A-Za-zÀ-ỹ].*$'}
 RESPONSE_SCHEMA = {'type': 'object', 'additionalProperties': False,
     'required': ['observations', 'suggested_actions'],
@@ -27,6 +29,13 @@ def assessment_facts(summary):
             raise ValueError('Invalid financial scope')
         if not value['financial_read'] and (value.get('overdue_invoices') is not None or value.get('oldest_due_at') is not None):
             raise ValueError('Unexpected financial facts')
+        classification = value.get('model_classification')
+        if classification is not None and (not isinstance(classification, dict)
+                or set(classification) != {'result', 'reasons', 'evaluated_at'}
+                or classification['result'] not in CLASSIFICATIONS or not isinstance(classification['reasons'], list)
+                or len(classification['reasons']) > 3
+                or any(not isinstance(r, str) or not 0 < len(r) <= 300 for r in classification['reasons'])):
+            raise ValueError('Invalid model classification')
         return value
     except (ValueError, TypeError, KeyError):
         raise ExecutionError(ErrorCode.ENGAGEMENT_INVALID_INPUT) from None

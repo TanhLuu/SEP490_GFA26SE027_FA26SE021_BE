@@ -8,12 +8,16 @@ public sealed record MemberActivity(string Code, decimal Count, decimal? Opportu
 public sealed record MemberAssessmentFacts(Guid TenantId, Guid CompanyId, Guid MembershipId, string? CompanyName,
     IReadOnlyList<string> Industries, DateTimeOffset WindowStart, DateTimeOffset WindowEnd,
     DateTimeOffset? MembershipEndsAt, bool AlreadyRenewed, int? ActiveSellPosts, bool FinancialRead,
-    int? OverdueInvoices, DateTimeOffset? OldestDueAt, IReadOnlyList<MemberActivity> Activities);
+    int? OverdueInvoices, DateTimeOffset? OldestDueAt, IReadOnlyList<MemberActivity> Activities,
+    MemberClassificationFact? ModelClassification = null);
+/// <summary>The trained classifier's latest result for this membership, so suggestions address its reasons.</summary>
+public sealed record MemberClassificationFact(string Result, IReadOnlyList<string> Reasons, DateTimeOffset EvaluatedAt);
 public sealed record MemberAssessment(IReadOnlyList<string> Observations, IReadOnlyList<string> SuggestedActions);
 public sealed record StoredMemberAssessment(string Version, MemberAssessmentFacts Facts, MemberAssessment Assessment);
 public interface IEngagementAssessmentFacts
 {
-    Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct);
+    /// <summary>The thirty days ending at <paramref name="windowEnd"/> (default: the last completed minute).</summary>
+    Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct, DateTimeOffset? windowEnd = null);
 }
 
 public static class MemberAssessmentContract
@@ -26,11 +30,17 @@ public static class MemberAssessmentContract
     {
         ReportingRules.Require(facts.TenantId!=Guid.Empty && facts.CompanyId!=Guid.Empty && facts.MembershipId!=Guid.Empty
             && facts.Activities is {Count:4} && facts.Activities.Select(a=>a.Code).Order().SequenceEqual(Codes.Order())
-            && (facts.FinancialRead || facts.OverdueInvoices is null && facts.OldestDueAt is null),"AI_CONTRACT_INVALID",503);
+            && (facts.FinancialRead || facts.OverdueInvoices is null && facts.OldestDueAt is null)
+            && (facts.ModelClassification is null || Enum.TryParse<Domain.Enums.EngagementClassification>(facts.ModelClassification.Result, out _)
+                && facts.ModelClassification.Reasons is {Count: <= 3} && facts.ModelClassification.Reasons.All(r => r is {Length: > 0 and <= 300})),"AI_CONTRACT_INVALID",503);
         var text=JsonSerializer.Serialize(facts,Snake);
         ReportingRules.Require(System.Text.Encoding.UTF8.GetByteCount(text)<=16384,"AI_CONTRACT_INVALID",503);
         return new(text,Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Version+":"+text))).ToLowerInvariant(),"UNKNOWN");
     }
+    /// <summary>Adds the latest classification when it belongs to the same membership; otherwise the facts stay as read.</summary>
+    public static MemberAssessmentFacts WithClassification(MemberAssessmentFacts facts, Domain.Entities.MemberEngagementFlag? flag) =>
+        flag is null || flag.TenantId != facts.TenantId || flag.CompanyId != facts.CompanyId || flag.MembershipId != facts.MembershipId ? facts
+        : facts with { ModelClassification = new(flag.Classification.ToString(), EngagementFlagJson.Reasons(flag.ReasonsJson).Select(r => r.Text).Take(3).ToArray(), flag.EvaluatedAt) };
     public static MemberAssessmentFacts Facts(EngagementNarrativePreparation prepared)
         => JsonSerializer.Deserialize<MemberAssessmentFacts>(prepared.InteractionSummaryJson,Snake) ?? throw new InsightsFailure(503,"AI_CONTRACT_INVALID");
     public static void Validate(MemberAssessment value)

@@ -167,6 +167,78 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementEvaluation", b =>
+                {
+                    b.Property<Guid>("EvaluationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("evaluation_id");
+
+                    b.Property<string>("Algorithm")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("algorithm");
+
+                    b.Property<DateTimeOffset>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<int>("InsufficientData")
+                        .HasColumnType("integer")
+                        .HasColumnName("insufficient_data");
+
+                    b.Property<int>("Members")
+                        .HasColumnType("integer")
+                        .HasColumnName("members");
+
+                    b.Property<string>("ModelJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("model_json");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model_version");
+
+                    b.Property<int>("NeedsAttention")
+                        .HasColumnType("integer")
+                        .HasColumnName("needs_attention");
+
+                    b.Property<DateOnly>("PeriodDate")
+                        .HasColumnType("date")
+                        .HasColumnName("period_date");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("WindowEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("window_end");
+
+                    b.Property<DateTimeOffset>("WindowStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("window_start");
+
+                    b.HasKey("EvaluationId");
+
+                    b.HasIndex("TenantId", "PeriodDate")
+                        .IsUnique();
+
+                    b.ToTable("engagement_evaluations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_evaluations_counts", "members >= 0 AND needs_attention >= 0 AND insufficient_data >= 0 AND skipped >= 0 AND needs_attention + insufficient_data <= members");
+
+                            t.HasCheckConstraint("ck_engagement_evaluations_model", "(model_version IS NULL AND algorithm IS NULL AND model_json IS NULL) OR (model_version IS NOT NULL AND algorithm IN ('logistic_regression','random_forest') AND jsonb_typeof(model_json) = 'object')");
+
+                            t.HasCheckConstraint("ck_engagement_evaluations_window", "window_start < window_end");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementNarrativeJob", b =>
                 {
                     b.Property<Guid>("JobId")
@@ -330,6 +402,103 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementScheduleSettings", b =>
+                {
+                    b.Property<int>("SettingsId")
+                        .HasColumnType("integer")
+                        .HasColumnName("settings_id");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<int>("IntervalHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("interval_hours");
+
+                    b.Property<DateTimeOffset?>("LastRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_run_at");
+
+                    b.Property<int>("RunAtHour")
+                        .HasColumnType("integer")
+                        .HasColumnName("run_at_hour");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_account_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("SettingsId");
+
+                    b.ToTable("engagement_schedule_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_schedule_hour", "run_at_hour BETWEEN 0 AND 23");
+
+                            t.HasCheckConstraint("ck_engagement_schedule_interval", "interval_hours BETWEEN 1 AND 168");
+
+                            t.HasCheckConstraint("ck_engagement_schedule_singleton", "settings_id = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            SettingsId = 1,
+                            Enabled = true,
+                            IntervalHours = 24,
+                            RunAtHour = 2,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        });
+                });
+
+            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementTenantSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<bool>("ShareForTraining")
+                        .HasColumnType("boolean")
+                        .HasColumnName("share_for_training");
+
+                    b.Property<decimal?>("Threshold")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)")
+                        .HasColumnName("threshold");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_account_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("ShareForTraining")
+                        .HasFilter("share_for_training");
+
+                    b.ToTable("engagement_tenant_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engagement_tenant_settings_threshold", "threshold IS NULL OR (threshold >= 0.05 AND threshold <= 0.95)");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -394,6 +563,83 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_inbox_payload_version", "payload_version >= 1");
 
                             t.HasCheckConstraint("ck_inbox_status", "status IN ('PENDING','PROCESSED','FAILED')");
+                        });
+                });
+
+            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MemberEngagementFlag", b =>
+                {
+                    b.Property<Guid>("FlagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("flag_id");
+
+                    b.Property<DateTimeOffset?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
+
+                    b.Property<string>("Classification")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("classification");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("EvaluatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("evaluated_at");
+
+                    b.Property<Guid>("EvaluationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evaluation_id");
+
+                    b.Property<string>("FeaturesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("features_json");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("membership_id");
+
+                    b.Property<DateOnly>("PeriodDate")
+                        .HasColumnType("date")
+                        .HasColumnName("period_date");
+
+                    b.Property<decimal?>("Probability")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("probability");
+
+                    b.Property<string>("ReasonsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reasons_json");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("FlagId");
+
+                    b.HasIndex("EvaluationId");
+
+                    b.HasIndex("TenantId", "CompanyId", "PeriodDate")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "PeriodDate", "Classification");
+
+                    b.ToTable("member_engagement_flags", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_member_engagement_flags_classification", "classification IN ('NEEDS_ATTENTION','NORMAL','INSUFFICIENT_DATA')");
+
+                            t.HasCheckConstraint("ck_member_engagement_flags_insufficient", "classification <> 'INSUFFICIENT_DATA' OR probability IS NULL");
+
+                            t.HasCheckConstraint("ck_member_engagement_flags_json", "jsonb_typeof(features_json) = 'object' AND jsonb_typeof(reasons_json) = 'array' AND octet_length(features_json::text) <= 4096 AND octet_length(reasons_json::text) <= 4096");
+
+                            t.HasCheckConstraint("ck_member_engagement_flags_probability", "probability IS NULL OR (probability >= 0 AND probability <= 1)");
                         });
                 });
 
@@ -570,6 +816,15 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_report_status", "status IN ('QUEUED','PROCESSING','READY','FAILED','EXPIRED')");
                         });
+                });
+
+            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MemberEngagementFlag", b =>
+                {
+                    b.HasOne("BizConnect.InsightsAudit.Domain.Entities.EngagementEvaluation", null)
+                        .WithMany()
+                        .HasForeignKey("EvaluationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MetricSnapshot", b =>

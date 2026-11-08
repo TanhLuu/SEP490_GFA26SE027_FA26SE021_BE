@@ -9,6 +9,12 @@ using BizConnect.InsightsAudit.Application.Features.Exports.Commands.QueueExport
 using BizConnect.InsightsAudit.Application.Features.Exports.Queries.DownloadExport;
 using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExport;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSchedule;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementSchedule;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementSettings;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementTrainingData;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSettings;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementNarrativeJob;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
 using BizConnect.InsightsAudit.Application.Features.Reports.Queries.GetReport;
@@ -40,6 +46,26 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
     public Task<IActionResult> Download(Guid tenantId,Guid id,CancellationToken ct)=>this.ExportFileAsync(mediator,tenantId,id,false,ct);
     [HttpGet("audit-exports/{id:guid}/download")]
     public Task<IActionResult> AuditDownload(Guid tenantId,Guid id,CancellationToken ct)=>this.ExportFileAsync(mediator,tenantId,id,true,ct);
+}
+
+/// <summary>Super Admin: when the member classification runs for every association.</summary>
+[ApiController,Authorize]
+[Route("api/admin/insights/engagement-schedule")]
+public sealed class AdminEngagementScheduleController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    public Task<EngagementScheduleView> Get(CancellationToken ct)=>mediator.Send(new GetEngagementScheduleQuery(),ct);
+    [HttpPut]
+    public Task<EngagementScheduleView> Update(EngagementScheduleChange change,CancellationToken ct)=>mediator.Send(new UpdateEngagementScheduleCommand(change),ct);
+}
+
+/// <summary>Super Admin: anonymised outcomes of the associations that agreed to share, to train the shared model.</summary>
+[ApiController,Authorize]
+[Route("api/admin/insights/engagement-training-data")]
+public sealed class AdminEngagementTrainingController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    public Task<EngagementTrainingDataView> Get(CancellationToken ct)=>mediator.Send(new GetEngagementTrainingDataQuery(),ct);
 }
 
 /// <summary>Platform-wide audit for Super Admin: search and audit exports only (reports are association-scoped).</summary>
@@ -80,5 +106,15 @@ public sealed class EngagementController(ISender mediator) : ControllerBase
     public Task<EngagementNarrativeJobView> NarrativeStatus(Guid tenantId, Guid jobId, CancellationToken ct) =>
         mediator.Send(new GetEngagementNarrativeJobQuery(tenantId, jobId), ct);
     [HttpGet]
-    public Task<EngagementDashboardPage> List(Guid tenantId,CancellationToken ct,int page=1,int size=50)=>mediator.Send(new GetEngagementRisksQuery(tenantId,page,size),ct);
+    public Task<EngagementDashboardPage> List(Guid tenantId,CancellationToken ct,int page=1,int size=50,EngagementClassification? classification=null,string sort=EngagementSort.Name)=>
+        mediator.Send(new GetEngagementRisksQuery(tenantId,page,size,new(classification,sort)),ct);
+    /// <summary>The association's data sharing consent and alert sensitivity.</summary>
+    [HttpGet("settings")]
+    public Task<EngagementTenantSettingsView> Settings(Guid tenantId,CancellationToken ct)=>mediator.Send(new GetEngagementSettingsQuery(tenantId),ct);
+    [HttpPut("settings")]
+    public Task<EngagementTenantSettingsView> UpdateSettings(Guid tenantId,EngagementTenantSettingsChange change,CancellationToken ct)=>
+        mediator.Send(new UpdateEngagementSettingsCommand(tenantId,change),ct);
+    /// <summary>Classify every member now instead of waiting for the daily run (at most every 10 minutes).</summary>
+    [HttpPost("evaluations")]
+    public Task<EngagementEvaluationResult> Evaluate(Guid tenantId,CancellationToken ct)=>mediator.Send(new RequestEngagementEvaluationCommand(tenantId),ct);
 }

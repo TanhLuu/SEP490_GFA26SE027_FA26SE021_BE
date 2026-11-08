@@ -1,7 +1,10 @@
 from app.core.config import Settings
 from app.db.session import Database
 from app.features.engagement.service import create_engagement_analysis_service
-from .commands import AnalyzeCommand
+from app.features.engagement.classification import EngagementClassificationService
+from app.features.engagement.model_administration import EngagementModelAdministration
+from .commands import ActivateEngagementModelCommand, AnalyzeCommand, ClassifyCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
+from .queries import ListEngagementModelsQuery
 
 
 class AnalyzeCommandHandler:
@@ -10,3 +13,43 @@ class AnalyzeCommandHandler:
 
     async def handle(self, command: AnalyzeCommand):
         return await self.service.analyze(command.body)
+
+
+class ClassifyCommandHandler:
+    def __init__(self, database: Database):
+        self.service = EngagementClassificationService(database)
+
+    async def handle(self, command: ClassifyCommand):
+        return await self.service.classify(command.body)
+
+
+class ListEngagementModelsQueryHandler:
+    def __init__(self, database: Database):
+        self.models = EngagementModelAdministration(database)
+
+    async def handle(self, query: ListEngagementModelsQuery):
+        return await self.models.list()
+
+
+class TrainEngagementModelCommandHandler:
+    def __init__(self, database: Database):
+        self.models = EngagementModelAdministration(database)
+
+    async def handle(self, command: TrainEngagementModelCommand):
+        return await self.models.train(command.body)
+
+
+class ActivateEngagementModelCommandHandler:
+    def __init__(self, database: Database):
+        self.models = EngagementModelAdministration(database)
+
+    async def handle(self, command: ActivateEngagementModelCommand):
+        return await self.models.activate(command.model_id)
+
+
+class SetEngagementThresholdCommandHandler:
+    def __init__(self, database: Database):
+        self.models = EngagementModelAdministration(database)
+
+    async def handle(self, command: SetEngagementThresholdCommand):
+        return await self.models.set_threshold(command.model_id, command.body)
