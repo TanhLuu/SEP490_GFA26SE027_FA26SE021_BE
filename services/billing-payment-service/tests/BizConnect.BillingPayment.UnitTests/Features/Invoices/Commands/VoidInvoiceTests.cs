@@ -97,4 +97,19 @@ public sealed class VoidInvoiceTests
         await Expect.Failure(() => Void(Who.SuperAdmin(), invoice), "SUBSCRIPTION_PAYMENT_CANCELLATION_PENDING");
         Assert.Empty(_w.Ledger.Events);
     }
+
+    [Fact, UnitCase("FN-054-02", "UTCID06", "N", Pre = "Only checkout already confirmed CANCELLED by PayOS, nothing paid", Input = "association cancels",
+        Return = "Invoice VOID without asking PayOS again")]
+    public async Task FN054_02_UTCID06_ProviderConfirmedClosedCheckoutIsNotQueriedAgain()
+    {
+        var invoice = _w.MemberInvoice();
+        var intent = _w.Attempt(invoice, PaymentIntentStatus.CANCELLED);
+        intent.ProviderAmountPaid = 0;
+        intent.ProviderSyncedAt = _w.Clock.GetUtcNow();
+        _w.PayOs.Query = _ => throw new InvalidOperationException("PayOS must not be queried");
+
+        var view = await Void(Association, invoice);
+
+        Assert.Equal(InvoiceStatus.VOID, view.Status);
+    }
 }

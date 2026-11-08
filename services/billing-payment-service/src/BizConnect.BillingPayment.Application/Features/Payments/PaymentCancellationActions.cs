@@ -20,12 +20,18 @@ public sealed class PaymentCancellationActions(IPaymentStore store, IPaymentSett
         return CloseUnpaidCheckoutsAsync(invoice, ct);
     }
 
+    /// <summary>A checkout PayOS already confirmed closed without money; it can no longer be paid.</summary>
+    private static bool ConfirmedClosed(PaymentIntent intent) =>
+        intent.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED && intent.ProviderAmountPaid == 0 && intent.ProviderSyncedAt is not null;
+
     public async Task CloseUnpaidCheckoutsAsync(Invoice invoice, CancellationToken ct)
     {
         BillingActor.Require(invoice.PaidAmount == 0, 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
         foreach (var intent in await store.InvoiceIntentsAsync(invoice.InvoiceId, ct))
         {
             BillingActor.Require(intent.Status != PaymentIntentStatus.SUCCEEDED && !(intent.ProviderAmountPaid > 0), 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
+            if (ConfirmedClosed(intent))
+                continue;
             var destination = await destinations.ResolveAsync(intent, ct);
             var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
             ValidateCancellation(intent, state, "SUBSCRIPTION");
@@ -57,7 +63,7 @@ public sealed class PaymentCancellationActions(IPaymentStore store, IPaymentSett
             BillingActor.Require(sameSource, 403, company is null ? "PLATFORM_PAYMENT_SOURCE_MISMATCH" : "MEMBERSHIP_PAYMENT_SOURCE_MISMATCH");
             BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status != InvoiceStatus.PAID, 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
             var knownIntents = await store.InvoiceIntentsAsync(invoice.InvoiceId, ct);
-            var alreadyClosed = invoice.Status == InvoiceStatus.VOID && knownIntents.All(i => i.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED && i.ProviderAmountPaid == 0 && i.ProviderSyncedAt is not null);
+            var alreadyClosed = invoice.Status == InvoiceStatus.VOID && knownIntents.All(ConfirmedClosed);
             if (!alreadyClosed)
                 await CloseUnpaidCheckoutsAsync(invoice, ct);
             if (invoice.Status != InvoiceStatus.VOID)

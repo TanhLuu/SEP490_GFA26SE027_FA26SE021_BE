@@ -1,7 +1,7 @@
 # Vòng đời hội viên
 
 - Business: POST `/api/companies/{companyId}/memberships/{id}/leave` với `{version}`. Có xác nhận, hiệu lực ngay; không qua AA duyệt.
-- AA: POST `/api/association/tenants/{tenantId}/memberships/{id}/suspend` hoặc `/cancel` với `{version,reason}` (lý do bắt buộc, tối đa 2000 ký tự). Cancel là chấm dứt tư cách hội viên.
+- AA: POST `/api/association/tenants/{tenantId}/memberships/{id}/suspend` hoặc `/cancel` với `{version,reason}` (lý do bắt buộc, tối đa 2000 ký tự). Cancel là chấm dứt tư cách hội viên. Khi còn khoản mua chưa thanh toán, cả hai trả 409 `MEMBERSHIP_PAYMENT_IN_PROGRESS`; riêng `/cancel` nhận thêm `cancelPendingPurchase:true` để hủy các khoản đó trước (Billing từ chối nếu đã nhận tiền) rồi chấm dứt.
 - AA: POST cùng prefix `/restore` với `{version}`, chỉ áp dụng hội viên tạm ngưng. Chỉ ACTIVE khi có kỳ PAID còn hiệu lực; nếu hết kỳ chuyển EXPIRED, nếu chưa có kỳ chuyển PENDING_FEE. ACTIVE/PENDING_FEE phải còn chỗ theo quota.
 - Không cho rời/tạm ngưng/chấm dứt/khôi phục khi còn kỳ mua gói PENDING; hoàn tất hoặc hủy thanh toán trước, chờ Billing đồng bộ.
 - Không còn API change-requests hoặc expire thủ công. Worker hết hạn vẫn hoạt động.

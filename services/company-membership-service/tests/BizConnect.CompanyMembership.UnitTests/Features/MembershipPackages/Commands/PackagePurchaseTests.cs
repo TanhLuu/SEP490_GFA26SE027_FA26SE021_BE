@@ -33,6 +33,7 @@ public sealed class PackagePurchaseTests
         var result = await Purchase(member);
 
         Assert.Equal((PackageSubscriptionStatus.PENDING, "PROVISIONED"), (result.Purchase.Subscription.Status, result.InvoiceProvisioningStatus));
+        Assert.Equal(_w.Clock.GetUtcNow().AddHours(2), result.Purchase.Subscription.DueAt);
         Assert.Equal(100_000, Assert.Single(_w.Billing.Creates).Amount);
         Assert.Equal(Offer.PackageVersionId, _w.Billing.Creates[0].PackageVersionId);
         Assert.Equal(MembershipStatus.PENDING_FEE, _w.Store.Rows<Membership>().Single().Status);

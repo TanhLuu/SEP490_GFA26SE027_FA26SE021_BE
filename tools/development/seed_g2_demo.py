@@ -1,6 +1,8 @@
 """Append deterministic demo companies, imported memberships and B2B BUY/SELL posts.
 
-No DDL, deletion, fake invoices/payment, mail, token or model output fabrication.
+Each imported membership gets one PAID demo term with a PAID demo invoice (g2_paid_terms), marked
+as demo data, because restore, renewal and plan changes require a paid term. No DDL, deletion,
+mail, token or model output fabrication.
 Company storage is resolved from the live tenant registry; global company profiles
 remain public. Run twice with --apply to verify zero new rows on the second run.
 """
@@ -18,6 +20,7 @@ import xml.etree.ElementTree as ET
 
 import asyncpg
 import seed_local_complete as legacy
+from g2_paid_terms import current_offer, paid_term, payos_channel
 
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'.artifacts/codex-g2/demo-seed'
@@ -25,7 +28,7 @@ NS=uuid.UUID('3f209046-906e-4dab-8457-87422373ca5f')
 MARK='[DEMO G2]'
 PRODUCTS=('Thùng carton 5 lớp','Túi giấy kraft','Nhãn decal sản phẩm','Vận chuyển nội thành',
     'Phần mềm quản lý kho','Khay đựng thực phẩm','In catalogue','Đồng phục doanh nghiệp','Máy đóng gói','Dịch vụ kế toán')
-DATABASES=('iam_db','company_membership_db','b2b_networking_db')
+DATABASES=('iam_db','company_membership_db','b2b_networking_db','billing_payment_db')
 
 
 def uid(value):return uuid.uuid5(NS,value)
@@ -119,6 +122,7 @@ async def seed(options):
         role=await connections['iam_db'].fetchval("SELECT role_id FROM public.role WHERE code='BUSINESS_OWNER' AND role_type='SYSTEM' AND status='ACTIVE'")
         if role is None:raise RuntimeError('Canonical Business role required.')
         unit=await connections['b2b_networking_db'].fetchval('SELECT "MeasurementUnitId" FROM public."MeasurementUnit" WHERE "IsActive" ORDER BY "Name" LIMIT 1')
+        version,price=await current_offer(company,storage,package);channel=await payos_channel(connections['billing_payment_db'])
         writer=Writer(connections);old=anchor-timedelta(days=7);end=anchor+timedelta(days=365)
         for i,account in enumerate(credentials['accounts']):
             company_id=uid(f'company:{i}');owner=uid(f'account:{i}');member=uid(f'member:{tenant}:{i}');need=uid(f'need:{tenant}:{i}')
@@ -132,9 +136,9 @@ async def seed(options):
             await writer.insert('iam_db','public','account_role_assignment',assignment_id=uid(f'assignment:{i}'),account_id=owner,role_id=role,target_scope_type='COMPANY',target_scope_id=company_id,status='ACTIVE',grant_source_type='DOMAIN_EVENT',grant_source_id=uid(f'import:{i}'),effective_from=old,created_at=old)
             await writer.insert('company_membership_db','public','Company',company_id=company_id,tax_id=f'999980{i+1:04d}',legal_name=name,display_name=name,email=f'contact-{i+1:02d}@g2-demo.example.test',phone=f'090980{i+1:04d}',address='TP. Hồ Chí Minh',status='ACTIVE',description=f'{MARK} Hồ sơ giả lập để demo giao thương về {product.lower()}. Không phải doanh nghiệp hoặc thông tin liên hệ thật.',founded_date=date(2020,1,1),verified_at=old,created_at=old,updated_at=old,version=1)
             await writer.insert('company_membership_db','public','CompanyIndustry',company_id=company_id,industry_id=industry['industry_id'])
-            # Supported legacy/admin-import relationship, no claim that an invoice
-            # was paid and no synthetic payment/subscription is fabricated.
+            # Imported member with its PAID demo term for the same period (demo invoice, no real payment).
             await writer.insert('company_membership_db',storage,'Membership',membership_id=member,tenant_id=tenant,company_id=company_id,package_id=package,source_type='ADMIN_IMPORT',source_id=uid('import-batch'),status='ACTIVE',starts_at=old,ends_at=end,activated_at=old,created_at=old,updated_at=old,version=1)
+            await paid_term(writer,storage,tenant,i,member,company_id,version,price,old,end,channel)
             await writer.insert('b2b_networking_db','public','CompanySearchProjection',CompanyId=company_id,DisplayName=name,Description=f'{MARK} {product}. Sản xuất, cung ứng và hợp tác cùng hội viên.',Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
             await writer.insert('b2b_networking_db','public','CompanyIndustryProjection',CompanyId=company_id,IndustryId=industry['industry_id'],IndustryName=industry['name'])
             await writer.insert('b2b_networking_db','public','CompanyMembershipProjection',MembershipId=member,TenantId=tenant,CompanyId=company_id,PackageId=package,Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
@@ -144,12 +148,12 @@ async def seed(options):
             await writer.insert('b2b_networking_db','public','BusinessNeedScope',BusinessNeedId=need,TenantId=tenant,AddedAt=old)
         if company_mode()!=review['company_mode']:raise RuntimeError('Storage mode changed during seed; rolled back.')
         if options.apply:
-            for database in ('company_membership_db','b2b_networking_db','iam_db'):
+            for database in ('billing_payment_db','company_membership_db','b2b_networking_db','iam_db'):
                 await transactions.pop(database).commit();committed.append(database)
         else:
             for tx in transactions.values():await tx.rollback()
             transactions.clear()
-        report={'applied':options.apply,'tenant_id':str(tenant),'company_schema':storage,'companies_in_dataset':20,'business_posts_in_dataset':20,'new_rows':dict(writer.counts),'new_rows_total':sum(writer.counts.values()),'only_inserts':True,'fake_payments_created':False,'mail_sent':False,'committed_databases':committed}
+        report={'applied':options.apply,'tenant_id':str(tenant),'company_schema':storage,'companies_in_dataset':20,'business_posts_in_dataset':20,'new_rows':dict(writer.counts),'new_rows_total':sum(writer.counts.values()),'only_inserts':True,'demo_paid_terms':True,'mail_sent':False,'committed_databases':committed}
         path=OUT/('apply-'+str(len(list(OUT.glob('apply-*.json')))+1)+'.json' if options.apply else 'preview.json')
         path.write_text(json.dumps(report,indent=2));print(json.dumps(report))
     finally:

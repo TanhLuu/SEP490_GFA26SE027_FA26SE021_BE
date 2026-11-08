@@ -57,7 +57,7 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandler(ISubscriptio
 
     private async Task<int> CancelOverdueAsync(DateTimeOffset now, int batchSize, CancellationToken ct)
     {
-        var cutoff = now.AddDays(-SubscriptionPaymentDeadline.Days);
+        var cutoff = now - SubscriptionPaymentDeadline.Window;
         var rows = await maintenance.OverdueAsync(now, cutoff, batchSize, ct);
         var changed = 0;
         foreach (var term in rows)

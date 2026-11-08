@@ -62,4 +62,30 @@ public sealed class ProcessDueSubscriptionTransitionsTests
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _store.Row!.Subscriptions.Single(s => s.SubscriptionId == pending.SubscriptionId).Status);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-016-03", "UTCID15", "B", Pre = "Unpaid purchase requested 1 hour ago (2-hour deadline)", Input = "Maintenance tick",
+        Return = "Purchase kept until its deadline", Exception = "None")]
+    public async Task FN016_03_UTCID15_PurchaseWithinTwoHourDeadlineIsKept()
+    {
+        var pending = _store.Pending();
+        pending.CreatedAt = _clock.Now.AddHours(-1);
+        _store.Outbox.Clear();
+        _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
+
+        Assert.Equal(0, await Process());
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, pending.Status);
+    }
+
+    [Fact, UnitCase("FN-016-03", "UTCID16", "B", Pre = "Unpaid purchase requested 3 hours ago (2-hour deadline)", Input = "Maintenance tick",
+        Return = "Purchase cancelled through Billing", Exception = "None")]
+    public async Task FN016_03_UTCID16_PurchasePastTwoHourDeadlineIsCancelled()
+    {
+        var pending = _store.Pending();
+        pending.CreatedAt = _clock.Now.AddHours(-3);
+        _store.Outbox.Clear();
+        _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
+
+        Assert.Equal(1, await Process());
+        Assert.Equal(TenantSubscriptionStatus.CANCELLED, pending.Status);
+    }
 }

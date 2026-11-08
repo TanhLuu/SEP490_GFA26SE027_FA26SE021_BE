@@ -13,6 +13,8 @@ using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipPackages;
 public sealed class MembershipPackageActions(MembershipPromotionActions membershipPromotionActions, MembershipAllowanceActions membershipAllowanceActions, MembershipQuotaGuardActions membershipQuotaGuardActions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, ITargetTenantValidation tenants, IMembershipStore memberships)
 {
+    /// <summary>How long a new package purchase invoice (and its PayOS link) stays payable.</summary>
+    public static readonly TimeSpan PaymentWindow = TimeSpan.FromHours(2);
     private readonly ICompanyDataStore store = store;
     private readonly IBusinessActor actor = actor;
     private readonly TimeProvider clock = clock;
@@ -106,7 +108,7 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
                 MembershipId = memberId,
                 PackageVersionId = offer.PackageVersionId,
                 ClientRequestId = input.ClientRequestId,
-                DueAt = now.AddDays(1),
+                DueAt = now.Add(PaymentWindow),
                 CreatedAt = now,
                 Operation = operation,
                 PurchaseKind = kind,
