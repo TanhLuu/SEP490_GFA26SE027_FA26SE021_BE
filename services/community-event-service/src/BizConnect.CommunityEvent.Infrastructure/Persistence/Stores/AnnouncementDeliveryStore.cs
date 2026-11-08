@@ -17,7 +17,7 @@ using MediatR;
 using BizConnect.CommunityEvent.Application.Features.Announcements;
 
 namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Stores;
-public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnnouncementDeliveryStore
+public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnnouncementDeliveryStore, Application.Features.Notices.INoticeDeliveryStore
 {
     private const string Requested = "EventFeeInvoiceRequested";
     private async Task<T> WithMessageAsync<T>(FormattableString sql, bool reuse, Func<OutboxMessage?, Task<T>> work, CancellationToken ct)
@@ -44,6 +44,11 @@ public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnn
     public Task<T> WithArticleAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => WithMessageAsync($"""
             SELECT * FROM outbox_messages WHERE event_type = 'CommunityArticlePublished'
             AND payload->>'notifyReaders' = 'true'
+            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
+            ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """, true, work, ct);
+    public Task<T> WithNoticeDeliveryAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => WithMessageAsync($"""
+            SELECT * FROM outbox_messages WHERE event_type IN ({Application.Features.Notices.NoticeMessages.Sent}, {Application.Features.Notices.NoticeMessages.Reminder})
             AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
             ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, true, work, ct);

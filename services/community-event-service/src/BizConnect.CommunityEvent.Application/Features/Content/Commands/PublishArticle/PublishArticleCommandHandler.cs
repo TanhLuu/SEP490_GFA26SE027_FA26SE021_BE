@@ -23,7 +23,7 @@ public sealed class PublishArticleCommandHandler(IContentStore repository, IComm
         ArticleRules.Publish(article, now);
         var eventId = Guid.NewGuid();
         var eventType = "CommunityArticlePublished";
-        var payload = IntegrationPayload.Serialize(JsonSerializer.SerializeToElement(new { eventId, tenantId, articleId = article.ArticleId, notifyReaders = true, occurredAt = now, articleVersion = checked(article.Version + 1) }));
+        var payload = IntegrationPayload.Serialize(JsonSerializer.SerializeToElement(new { eventId, tenantId, articleId = article.ArticleId, notifyReaders = message.NotifyMembers, occurredAt = now, articleVersion = checked(article.Version + 1) }));
         outbox.Append(OutboxMessageRules.CreatePending(new MessageData(eventId, eventType, 1, payload, now, "Article", article.ArticleId)));
         // One shared EF SaveChanges transaction covers article, children and outbox.
         await unitOfWork.SaveChangesAsync(ct);

@@ -40,10 +40,12 @@ public sealed class CommunityLookupStore(CompanyMembershipDbContext db) : ICommu
         return result;
     }
 
-    public async Task<IReadOnlyList<Guid>> ActiveMemberCompaniesAsync(Guid tenant, int skip, int take, CancellationToken ct, IReadOnlyList<Guid>? packageIds = null)
+    public async Task<IReadOnlyList<Guid>> ActiveMemberCompaniesAsync(Guid tenant, int skip, int take, CancellationToken ct, IReadOnlyList<Guid>? packageIds = null,
+        int? expiringWithinDays = null)
     {
         var now = DateTimeOffset.UtcNow;
         var packages = packageIds?.Distinct().ToArray() ?? [];
-        return await db.Memberships.AsNoTracking().Where(m => m.TenantId == tenant && m.Status == MembershipStatus.ACTIVE && (m.EndsAt == null || m.EndsAt > now) && (packages.Length == 0 || m.PackageId != null && packages.Contains(m.PackageId.Value)) && db.Companies.Any(c => c.CompanyId == m.CompanyId && c.Status == CompanyStatus.ACTIVE)).OrderBy(m => m.CompanyId).Select(m => m.CompanyId).Skip(skip).Take(take).ToArrayAsync(ct);
+        DateTimeOffset? endsBy = expiringWithinDays is { } days ? now.AddDays(days) : null;
+        return await db.Memberships.AsNoTracking().Where(m => m.TenantId == tenant && m.Status == MembershipStatus.ACTIVE && (m.EndsAt == null || m.EndsAt > now) && (packages.Length == 0 || m.PackageId != null && packages.Contains(m.PackageId.Value)) && (endsBy == null || m.EndsAt != null && m.EndsAt <= endsBy) && db.Companies.Any(c => c.CompanyId == m.CompanyId && c.Status == CompanyStatus.ACTIVE)).OrderBy(m => m.CompanyId).Select(m => m.CompanyId).Skip(skip).Take(take).ToArrayAsync(ct);
     }
 }

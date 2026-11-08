@@ -1,4 +1,3 @@
-using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadInsightSnapshot;
 using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadInsightEvidence;
 using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadEngagementSignals;
 using BizConnect.CommunityEvent.Application.Features.Insights;
@@ -40,16 +39,6 @@ public sealed class InsightsReadController(ISender mediator) : ControllerBase
 
     // Any policy window up to a year, in UTC, ending no later than now.
     private static bool SignalWindow(Guid tenant, Guid company, DateTimeOffset start, DateTimeOffset end) => tenant != Guid.Empty && company != Guid.Empty && start.Offset == TimeSpan.Zero && end.Offset == TimeSpan.Zero && start < end && end - start <= TimeSpan.FromDays(366) && end <= DateTimeOffset.UtcNow.AddMinutes(1);
-    [HttpGet("snapshot")]
-    public async Task<IActionResult> Snapshot(Guid? tenantId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
-    {
-        if (!Scope(tenantId))
-            return Forbid("InsightsRead");
-        if (tenantId is null || tenantId == Guid.Empty || start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero || !BizConnect.Time.VietnamTime.IsDayStart(start) || end - start != TimeSpan.FromDays(1) || start > DateTimeOffset.UtcNow)
-            return BadRequest();
-        return Ok(await mediator.Send(new ReadInsightSnapshotQuery(tenantId, start, end), ct));
-    }
-
     [HttpGet("evidence")]
     public async Task<IActionResult> Evidence(Guid? tenantId, string channel, CancellationToken ct, Guid? after = null, int size = 100)
     {

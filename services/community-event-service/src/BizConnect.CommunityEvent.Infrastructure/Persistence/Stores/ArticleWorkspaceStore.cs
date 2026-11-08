@@ -54,6 +54,6 @@ public sealed class ArticleWorkspaceStore(CommunityEventDbContext db, IPrivateFi
     public async Task<ArticleStatistics> StatisticsAsync(Guid article, CancellationToken ct)
     {
         var query = db.ArticleReads.AsNoTracking().Where(x => x.ArticleId == article);
-        return await query.GroupBy(x => x.ArticleId).Select(g => new ArticleStatistics(g.LongCount(), g.Max(x => (DateTimeOffset? )x.LastReadAt))).SingleOrDefaultAsync(ct) ?? new(0, null);
+        return await query.GroupBy(x => x.ArticleId).Select(g => new ArticleStatistics(g.LongCount(), g.Max(x => (DateTimeOffset? )x.LastReadAt), null)).SingleOrDefaultAsync(ct) ?? new(0, null);
     }
 }

@@ -9,7 +9,8 @@ public sealed record ArticleFileView(Guid FileId, string FileName, string Conten
 public sealed record ArticleFileDownload(string FileName, string ContentType, byte[] Content);
 public sealed record ArticleRevisionView(Guid RevisionId, long Version, DateTimeOffset SavedAt, Guid EditedByAccountId, ArticleResponse Content);
 public sealed record ArticleRevisionSummary(Guid RevisionId, long Version, DateTimeOffset SavedAt, Guid EditedByAccountId);
-public sealed record ArticleStatistics(long UniqueReaders, DateTimeOffset? LastReadAt);
+/// <param name="MemberCount">Owner accounts of the association's active member companies (the read-rate denominator); null when unavailable.</param>
+public sealed record ArticleStatistics(long UniqueReaders, DateTimeOffset? LastReadAt, int? MemberCount = null);
 public interface IArticleFileStore
 {
     Task AddFileAsync(ArticleFile file, byte[] content, CancellationToken ct);
@@ -39,7 +40,8 @@ public interface IArticleUploadMaintenanceStore
 
 public sealed record ArticleWriteRequest(string Title, string Body, [property: System.Text.Json.Serialization.JsonRequired] ContentVisibility Visibility, string? Summary = null, IReadOnlyList<MediaMetadata>? Media = null, string BodyFormat = "TEXT", string? CoverObjectKey = null);
 public sealed record ArticleUpdateRequest(long Version, ArticleWriteRequest Content);
-public sealed record ArticleTransitionRequest(long Version);
+/// <param name="NotifyMembers">Publish only: whether members get an in-app notice; other transitions ignore it.</param>
+public sealed record ArticleTransitionRequest(long Version, bool NotifyMembers = true);
 public sealed record MediaResponse(Guid ArticleMediaId, ArticleMediaType MediaType, string? FileName, string? ObjectKey, string? ExternalUrl, int SortOrder);
 public sealed record ArticleResponse(Guid ArticleId, Guid TenantId, string Title, string? Summary, string Body, ArticleStatus Status, ContentVisibility Visibility, IReadOnlyList<MediaResponse> Media, Guid AuthorAccountId, DateTimeOffset? PublishedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, string BodyFormat = "TEXT", string? CoverObjectKey = null)
 {

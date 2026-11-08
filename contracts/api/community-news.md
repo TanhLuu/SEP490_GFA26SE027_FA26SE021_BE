@@ -60,3 +60,11 @@ Tin tức không còn phân loại theo danh mục. AA/Staff vẫn tạo, sửa,
 - Snapshot JSON lịch sử cũ có thể còn trường `Category`; vẫn đọc được nội dung với hợp đồng mới và không trả danh mục trong response. Không sửa/xóa nội dung lịch sử cũ.
 - Community dùng cùng chuỗi EF migration cho `public` và các schema `t_<tenantId>`. Máy đã có schema riêng phải áp migration dùng chung rồi chạy `tenant-schemas upgrade` trước khi khởi động service mới. Schema tạo mới tự áp migration này.
 - `Down` chỉ dựng lại cấu trúc danh mục rỗng và RLS; không phục hồi tên danh mục hoặc liên kết đã xóa.
+
+
+## Thông báo rõ nội dung, công bố không thông báo, tỷ lệ đọc (07/11/2026)
+
+- `POST /{articleId}/publish` body `{version, notifyMembers?: boolean = true}`. `notifyMembers=false` công bố bài mà không gửi thông báo (payload `notifyReaders=false`, worker bỏ qua). Lưu trữ/khôi phục bỏ qua trường này.
+- Thông báo `ARTICLE_PUBLISHED` ghi rõ bài: tiêu đề `"Tin mới: {tiêu đề}"` (tối đa 300 ký tự), nội dung là tóm tắt của bài (tối đa 200 ký tự) hoặc câu mặc định khi bài không có tóm tắt. Không chép thân bài vào thông báo.
+- `GET /{articleId}/statistics` → `{uniqueReaders,lastReadAt,memberCount}`; `memberCount` là số tài khoản chủ doanh nghiệp hội viên đang hoạt động (mẫu số tỷ lệ đọc), `null` khi dịch vụ hội viên không trả lời.
+- API S2S `member-owner-accounts` trả thêm `companyIds` và `owners:[{companyId,accountId}]`, nhận thêm `expiringWithinDays` (1–90; chỉ hội viên có ngày kết thúc trong khoảng đó).

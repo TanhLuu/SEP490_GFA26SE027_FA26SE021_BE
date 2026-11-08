@@ -33,7 +33,7 @@ public sealed class DispatchArticleAnnouncementCommandHandler(IAnnouncementDeliv
             if (page is < 1 or > 10000)
                 throw new InvalidOperationException();
             // Withdrawn articles do not notify; old outbox documents lack the opt-in marker.
-            if (article is not null && article.Status == ArticleStatus.PUBLISHED && await client.DeliverPageAsync(tenant, articleId, original, page, ct))
+            if (article is not null && article.Status == ArticleStatus.PUBLISHED && await client.DeliverPageAsync(tenant, articleId, ArticleNoticeText.Title(article.Title), ArticleNoticeText.Body(article.Summary), original, page, ct))
             {
                 if (page == 10000)
                     throw new InvalidOperationException();

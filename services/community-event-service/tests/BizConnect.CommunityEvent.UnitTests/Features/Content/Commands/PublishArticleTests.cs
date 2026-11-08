@@ -45,4 +45,17 @@ public sealed class PublishArticleTests
         Assert.Empty(unit.Messages);
         Assert.Equal(0, unit.Saves);
     }
+
+    [Fact, UnitCase("FN-043-02", "UTCID06", "N", Pre = "Draft article", Input = "PublishArticle with NotifyMembers = false",
+        Return = "Published quietly: the queued event carries notifyReaders = false", Exception = "None")]
+    public async Task FN043_02_UTCID06_PublishesQuietlyWhenAsked()
+    {
+        var a = store.SeedArticle(ArticleStatus.DRAFT);
+        unit.OnSave = store.Save;
+
+        await Publish(new(TestData.Tenant, a.ArticleId, 1, NotifyMembers: false));
+
+        var message = Assert.Single(unit.Messages);
+        Assert.False(System.Text.Json.JsonDocument.Parse(message.Payload).RootElement.GetProperty("notifyReaders").GetBoolean());
+    }
 }

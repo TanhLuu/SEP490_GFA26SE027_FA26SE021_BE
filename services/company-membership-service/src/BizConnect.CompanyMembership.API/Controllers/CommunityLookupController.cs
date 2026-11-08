@@ -50,10 +50,11 @@ public sealed class CommunityLookupController(IMediator mediator) : ControllerBa
 
     // Notification fan-out: Business Owner accounts of ACTIVE member companies, 100 companies per page.
     [HttpGet("member-owner-accounts")]
-    public async Task<ActionResult<MemberOwnerAccounts>> MemberOwners(Guid tenantId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] Guid[]? packageIds = null)
+    public async Task<ActionResult<MemberOwnerAccounts>> MemberOwners(Guid tenantId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] Guid[]? packageIds = null,
+        [FromQuery] int? expiringWithinDays = null)
     {
         if (!Bound(tenantId))
             return Forbid(CommunityLookupAuthentication.SchemeName);
-        return Ok(await mediator.Send(new GetMemberOwnerAccountsQuery(tenantId, page, packageIds), ct));
+        return Ok(await mediator.Send(new GetMemberOwnerAccountsQuery(tenantId, page, packageIds, expiringWithinDays), ct));
     }
 }

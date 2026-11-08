@@ -21,7 +21,7 @@ using BizConnect.CommunityEvent.Application.Features.Announcements;
 namespace BizConnect.CommunityEvent.Infrastructure.External;
 public sealed class ArticleAnnouncementClient(CommunityPrivateClient tokens, IHttpClientFactory clients, IConfiguration config, IHostEnvironment environment, NotificationBrokerPublisher? broker = null) : IArticleAnnouncementClient
 {
-    public async Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, Guid original, int page, CancellationToken ct)
+    public async Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, CancellationToken ct)
     {
         var company = CommunityHttp.Endpoint(config, environment, "CompanyMembership");
         var notification = broker?.Enabled == true ? null : NotificationEndpoint();
@@ -34,12 +34,12 @@ public sealed class ArticleAnnouncementClient(CommunityPrivateClient tokens, IHt
             var ids = json.RootElement.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
             if (ids.Length > 1000 || ids.Any(x => x == Guid.Empty))
                 throw new HttpRequestException();
-            if (ids.Length > 0 && !(broker is not null && await broker.TryPublishAsync(BatchId(original, page), tenant, "IN_APP", new { EventId = BatchId(original, page), TopicCode = "ARTICLE_PUBLISHED", TenantId = tenant, Title = "Hiệp hội có tin tức mới", Body = "Mở tin tức để xem bài viết mới của hiệp hội.", ObjectType = "ARTICLE", ObjectId = articleId, RecipientAccountIds = ids }, ct)))
+            if (ids.Length > 0 && !(broker is not null && await broker.TryPublishAsync(BatchId(original, page), tenant, "IN_APP", new { EventId = BatchId(original, page), TopicCode = "ARTICLE_PUBLISHED", TenantId = tenant, Title = title, Body = body, ObjectType = "ARTICLE", ObjectId = articleId, RecipientAccountIds = ids }, ct)))
             {
                 using var send = new HttpRequestMessage(HttpMethod.Post, new Uri(notification!, "api/internal/notifications/in-app"));
                 send.Headers.Add("X-Community-Delivery-KeyId", config["NotificationInApp:KeyId"]);
                 send.Headers.Add("X-Community-Delivery-Credential", config["NotificationInApp:Credential"]);
-                send.Content = JsonContent.Create(new { EventId = BatchId(original, page), TopicCode = "ARTICLE_PUBLISHED", TenantId = tenant, Title = "Hiệp hội có tin tức mới", Body = "Mở tin tức để xem bài viết mới của hiệp hội.", ObjectType = "ARTICLE", ObjectId = articleId, RecipientAccountIds = ids });
+                send.Content = JsonContent.Create(new { EventId = BatchId(original, page), TopicCode = "ARTICLE_PUBLISHED", TenantId = tenant, Title = title, Body = body, ObjectType = "ARTICLE", ObjectId = articleId, RecipientAccountIds = ids });
                 using var response = await clients.CreateClient(nameof(ArticleAnnouncementClient)).SendAsync(send, ct);
                 response.EnsureSuccessStatusCode();
             }

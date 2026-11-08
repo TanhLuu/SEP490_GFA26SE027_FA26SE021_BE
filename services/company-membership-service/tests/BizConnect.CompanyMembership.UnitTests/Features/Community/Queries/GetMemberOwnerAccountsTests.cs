@@ -31,4 +31,30 @@ public sealed class GetMemberOwnerAccountsTests
         Assert.False(result.HasMore);
         Assert.Equal(TestData.CompanyId, Assert.Single(source.OwnerCalls).Companies.Single());
     }
+
+    [Fact, UnitCase("FN-030-06", "UTCID10", "N", Pre = "Active member whose term ends in 10 days", Input = "expiringWithinDays 30 / 5",
+        Return = "Included within 30 days with its owner pair; excluded within 5 days", Exception = "None")]
+    public async Task FN030_06_UTCID10_FiltersMembersEndingSoon()
+    {
+        var membership = Seed();
+        membership.EndsAt = TestData.Now.AddDays(10);
+        var source = new FakeProjections(_store) { ExpiringNow = TestData.Now };
+        source.Owners[TestData.CompanyId] = new(TestData.CompanyId, TestData.AccountId, "owner@example.com", "An Nguyen");
+        var handler = new GetMemberOwnerAccountsQueryHandler(source, source);
+
+        var soon = await handler.Handle(new(TestData.TenantId, 1, null, 30), default);
+        var later = await handler.Handle(new(TestData.TenantId, 1, null, 5), default);
+
+        Assert.Equal(new(TestData.CompanyId, TestData.AccountId), Assert.Single(soon.Owners!));
+        Assert.Empty(later.AccountIds);
+    }
+
+    [Fact, UnitCase("FN-030-06", "UTCID11", "B", Pre = "Expiry window 1–90 days", Input = "expiringWithinDays 91",
+        Return = "Rejected before reading", Exception = "BusinessException 400 INVALID_COMMUNITY_CRITERIA")]
+    public async Task FN030_06_UTCID11_ExpiryWindowIsBounded()
+    {
+        var source = new FakeProjections(_store);
+
+        await Expect.Failure(() => new GetMemberOwnerAccountsQueryHandler(source, source).Handle(new(TestData.TenantId, 1, null, 91), default), "INVALID_COMMUNITY_CRITERIA");
+    }
 }

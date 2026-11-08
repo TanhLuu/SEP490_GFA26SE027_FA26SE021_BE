@@ -35,7 +35,7 @@ public interface IEventAnnouncementClient
 
 public interface IArticleAnnouncementClient
 {
-    Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, Guid original, int page, CancellationToken ct);
+    Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, CancellationToken ct);
 }
 
 public interface ISurveyAnnouncementClient

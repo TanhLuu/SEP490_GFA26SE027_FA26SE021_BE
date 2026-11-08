@@ -20,20 +20,10 @@ internal sealed class MaintenanceStore : ICommunityMaintenanceStore, ICommunityM
 }
 internal sealed class InsightStore : IInsightsStore, IEngagementSignalStore
 {
-    public DateTimeOffset Captured { get; set; } = TestData.Now;
     public EngagementSignalData Engagement { get; set; } = new(TestData.Now, 2, 3, 1, 5, 6, 2);
     public List<InsightEvidenceSource> Evidence { get; } = [];
-    public List<string> Reads { get; } = [];
     public int RequestedTake { get; private set; }
     public Guid? RequestedAfter { get; private set; }
-    public Task<T> InSnapshotAsync<T>(Func<DateTimeOffset, Task<T>> read, CancellationToken ct) => read(Captured);
-    private Task<int> Count(string key, int value) { Reads.Add(key); return Task.FromResult(value); }
-    public Task<int> CreatedEventsAsync(Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) => Count("created", 1);
-    public Task<int> RecordedAttendanceAsync(Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) => Count("attendance", 2);
-    public Task<int> SurveyResponsesAsync(Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) => Count("surveys", 3);
-    public Task<int> TotalEventsAsync(Guid tenant, CancellationToken ct) => Count("total", 4);
-    public Task<int> ConfirmedRegistrationsAsync(Guid tenant, CancellationToken ct) => Count("confirmed", 5);
-    public Task<int> PublishedArticlesAsync(Guid tenant, CancellationToken ct) => Count("articles", 6);
     private Task<IReadOnlyList<InsightEvidenceSource>> EvidencePage(Guid? after, int take) { RequestedAfter = after; RequestedTake = take; return Task.FromResult<IReadOnlyList<InsightEvidenceSource>>(Evidence.Take(take).ToArray()); }
     public Task<IReadOnlyList<InsightEvidenceSource>> EventEvidenceAsync(Guid tenant, Guid? after, int take, CancellationToken ct) => EvidencePage(after, take);
     public Task<IReadOnlyList<InsightEvidenceSource>> AttendanceEvidenceAsync(Guid tenant, Guid? after, int take, CancellationToken ct) => EvidencePage(after, take);

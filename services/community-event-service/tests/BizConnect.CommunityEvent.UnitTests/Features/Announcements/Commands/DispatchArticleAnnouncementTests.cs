@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Application.Features.Announcements;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using BizConnect.Testing;
 using Xunit;
@@ -66,5 +67,27 @@ public sealed class DispatchArticleAnnouncementTests
         Assert.Equal("ARTICLE_ANNOUNCEMENT_UNAVAILABLE", m.LastError);
         Assert.True(m.NextAttemptAt > clock.Now);
         Assert.Empty(unit.Messages);
+    }
+
+    [Fact, UnitCase("FN-043-04", "UTCID15", "N", Pre = "Published article 'Chính sách thuế mới' with a summary", Input = "DispatchArticleAnnouncement",
+        Return = "Members are told the article title and its summary", Exception = "None")]
+    public async Task FN043_04_UTCID15_NoticeNamesTheArticle()
+    {
+        var a = store.SeedArticle(ArticleStatus.PUBLISHED);
+        a.Title = "Chính sách thuế mới";
+        a.Summary = "Giảm thuế cho ngành bao bì từ tháng 12.";
+        store.Messages.Add(AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId));
+
+        await Dispatch(new());
+
+        Assert.Equal(("Tin mới: Chính sách thuế mới", "Giảm thuế cho ngành bao bì từ tháng 12."), Assert.Single(client.ArticleTexts));
+    }
+
+    [Fact, UnitCase("FN-043-04", "UTCID16", "B", Pre = "Article title of 300 characters, no summary", Input = "build the notice text",
+        Return = "Title cut to 300 characters; generic body used", Exception = "None")]
+    public void FN043_04_UTCID16_LongTitleIsCutAndBodyFallsBack()
+    {
+        Assert.Equal(300, ArticleNoticeText.Title(new string('a', 300)).Length);
+        Assert.Equal(ArticleNoticeText.FallbackBody, ArticleNoticeText.Body(null));
     }
 }

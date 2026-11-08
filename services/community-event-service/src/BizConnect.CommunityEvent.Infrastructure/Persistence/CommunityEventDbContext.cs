@@ -16,6 +16,8 @@ public sealed class CommunityEventDbContext(DbContextOptions<CommunityEventDbCon
     public DbSet<ArticleRevision> ArticleRevisions => Set<ArticleRevision>();
     public DbSet<ArticleRead> ArticleReads => Set<ArticleRead>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<AssociationNotice> AssociationNotices => Set<AssociationNotice>();
+    public DbSet<NoticeRecipient> NoticeRecipients => Set<NoticeRecipient>();
     public DbSet<ArticleMedia> ArticleMedia => Set<ArticleMedia>();
     public DbSet<Survey> Surveys => Set<Survey>();
     public DbSet<SurveyAudience> SurveyAudiences => Set<SurveyAudience>();
@@ -59,7 +61,7 @@ public sealed class CommunityEventDbContext(DbContextOptions<CommunityEventDbCon
     private void AdvanceVersions()
     {
         // Pure domain entities cannot reference the Application-layer marker.
-        foreach (var entry in ChangeTracker.Entries().Where(e => e.Entity is IVersionedEntity or Article or Event or EventRegistration))
+        foreach (var entry in ChangeTracker.Entries().Where(e => e.Entity is IVersionedEntity or Article or AssociationNotice or Event or EventRegistration))
         {
             var version = entry.Property(nameof(IVersionedEntity.Version));
             if (entry.State == EntityState.Added)

@@ -64,7 +64,8 @@ internal sealed class AnnouncementClient : IEventAnnouncementClient, IArticleAnn
     public Task<IReadOnlyList<Guid>> MemberOwnersAsync(Guid tenant, CancellationToken ct) => Failure is null ? Task.FromResult<IReadOnlyList<Guid>>(Owners) : Task.FromException<IReadOnlyList<Guid>>(Failure);
     private Task Notify(Guid id, Guid[] recipients) { if (Failure is not null) return Task.FromException(Failure); Notifications.Add((id, recipients.ToArray())); return Task.CompletedTask; }
     public Task NotifyAsync(Guid eventId, EventAnnouncements.PublishedFact fact, string title, string body, Guid[] recipients, CancellationToken ct) => Notify(eventId, recipients);
-    public Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, Guid original, int page, CancellationToken ct) { if (Failure is not null) return Task.FromException<bool>(Failure); ArticlePages.Add((tenant, articleId, original, page)); return Task.FromResult(MoreArticles); }
+    public List<(string Title, string Body)> ArticleTexts { get; } = [];
+    public Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, CancellationToken ct) { if (Failure is not null) return Task.FromException<bool>(Failure); ArticlePages.Add((tenant, articleId, original, page)); ArticleTexts.Add((title, body)); return Task.FromResult(MoreArticles); }
     public Task NotifyAsync(Guid eventId, Survey survey, Guid[] recipients, CancellationToken ct) => Notify(eventId, recipients);
     public Task NotifyAsync(Guid id, CommunityLifecycleNotice notice, Guid[] recipients, CancellationToken ct) => Notify(id, recipients);
     public Task SendAsync(IRequest command, CancellationToken ct) { Outcomes.Add(command); return Failure is null ? Task.CompletedTask : Task.FromException(Failure); }

@@ -29,7 +29,7 @@ public sealed class ArticlesController(ISender sender) : ControllerBase
     [HttpPut("{articleId:guid}")]
     public Task<ArticleResponse> Update(Guid tenantId, Guid articleId, ArticleUpdateRequest request, CancellationToken ct) => sender.Send(new UpdateArticleCommand(tenantId, articleId, request), ct);
     [HttpPost("{articleId:guid}/publish")]
-    public Task<ArticleResponse> Publish(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new PublishArticleCommand(tenantId, articleId, request.Version), ct);
+    public Task<ArticleResponse> Publish(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new PublishArticleCommand(tenantId, articleId, request.Version, request.NotifyMembers), ct);
     [HttpPost("{articleId:guid}/archive")]
     public Task<ArticleResponse> Archive(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new ArchiveArticleCommand(tenantId, articleId, request.Version), ct);
 }

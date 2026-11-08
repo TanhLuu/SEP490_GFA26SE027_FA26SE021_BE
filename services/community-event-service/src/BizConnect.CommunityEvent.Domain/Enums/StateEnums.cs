@@ -19,6 +19,30 @@ public enum ContentVisibility
     MEMBERS_ONLY
 }
 
+[JsonConverter(typeof(CommunityStringEnumConverter<NoticePriority>))]
+public enum NoticePriority
+{
+    NORMAL,
+    IMPORTANT
+}
+
+/// <summary>Who receives an association notice: every member, members of chosen packages, or members whose membership ends soon.</summary>
+[JsonConverter(typeof(CommunityStringEnumConverter<NoticeAudienceType>))]
+public enum NoticeAudienceType
+{
+    ALL_MEMBERS,
+    MEMBERSHIP_PACKAGE,
+    EXPIRING_MEMBERS
+}
+
+/// <summary>SENDING while recipients are resolved and notified page by page; SENT once every page is delivered.</summary>
+[JsonConverter(typeof(CommunityStringEnumConverter<NoticeStatus>))]
+public enum NoticeStatus
+{
+    SENDING,
+    SENT
+}
+
 [JsonConverter(typeof(CommunityStringEnumConverter<ArticleMediaType>))]
 public enum ArticleMediaType
 {

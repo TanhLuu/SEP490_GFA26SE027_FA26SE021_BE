@@ -59,6 +59,10 @@ public static class DependencyInjection
         services.AddDbContext<CommunityEventDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddScoped<Application.IntegrationEvents.IOutboxStore, OutboxStore>();
         services.AddScoped<Application.Features.Content.IContentStore, ContentStore>();
+        services.AddScoped<NoticeStore>();
+        services.AddScoped<Application.Features.Notices.INoticeStore>(sp => sp.GetRequiredService<NoticeStore>());
+        services.AddScoped<Application.Features.Notices.INoticeRecipientStore>(sp => sp.GetRequiredService<NoticeStore>());
+        services.AddScoped<Application.Features.Notices.INoticeDeliveryStore, AnnouncementDeliveryStore>();
         services.AddScoped<ArticleWorkspaceStore>();
         services.AddScoped<Application.Features.Content.IArticleFileStore>(sp => sp.GetRequiredService<ArticleWorkspaceStore>());
         services.AddScoped<Application.Features.Content.IArticleRevisionStore>(sp => sp.GetRequiredService<ArticleWorkspaceStore>());
@@ -111,6 +115,14 @@ internal static class IntegrationRegistration
         services.AddHttpClient(nameof(ArticleAnnouncementClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
         services.AddScoped<IArticleAnnouncementClient, ArticleAnnouncementClient>();
         services.AddHostedService<ArticleAnnouncementWorker>();
+        // Association notices: audience from Company (packages / expiring), in-app + push through Notification.
+        services.AddHttpClient(nameof(NoticeAudienceDirectory), http => http.Timeout = TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
+        services.AddScoped<NoticeAudienceDirectory>();
+        services.AddScoped<Application.Features.Notices.INoticeAudienceDirectory>(sp => sp.GetRequiredService<NoticeAudienceDirectory>());
+        services.AddScoped<IMemberOwnerDirectory>(sp => sp.GetRequiredService<NoticeAudienceDirectory>());
+        services.AddHttpClient(nameof(NoticeDeliveryClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["X-Community-Delivery-Credential"]);
+        services.AddScoped<Application.Features.Notices.INoticeDeliveryClient, NoticeDeliveryClient>();
+        services.AddHostedService<NoticeDeliveryWorker>();
         services.AddHostedService<ArticleUploadCleanupWorker>();
         services.AddHttpClient(nameof(SurveyAudienceDirectory), http => http.Timeout = TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
         services.AddHttpClient(nameof(SurveyAnnouncementClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["X-Community-Delivery-Credential"]);
