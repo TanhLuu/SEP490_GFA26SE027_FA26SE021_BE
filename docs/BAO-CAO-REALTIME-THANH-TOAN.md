@@ -12,7 +12,7 @@
 - PaymentIntent mới giữ phiên bản merchant riêng, nên đổi tài khoản hoặc khóa không chuyển giao dịch đang chờ sang merchant mới. Khi đổi merchant AA, tạo cấu hình INACTIVE mới và giữ cấu hình cũ phục vụ giao dịch cũ.
 - Khóa mã hóa Billing Development đã cấu hình trong user-secrets; Bootstrap sẽ tạo khi còn thiếu và giữ nguyên sau restart. Production cần cấp/giữ khóa mã hóa ở secret store.
 - Callback/Webhook công khai vẫn thuộc cấu hình hạ tầng; form merchant không nhận endpoint tùy ý và không tự tạo giao dịch kiểm tra.
-- Contract: `contracts/api/billing-merchant-configuration.md`, gồm GET/PUT cho SA và GET/PUT cho AA.
+- Contract: `contracts/api/payout-accounts.md` (từ 09/11/2026), gồm GET/PUT cho SA và GET/PUT/deactivate cho AA.
 
 ## Thay đổi Backend
 

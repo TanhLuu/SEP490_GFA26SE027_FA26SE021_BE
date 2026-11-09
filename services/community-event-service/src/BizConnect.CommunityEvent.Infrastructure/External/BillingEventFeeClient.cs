@@ -17,7 +17,7 @@ using BizConnect.Tenancy;
 namespace BizConnect.CommunityEvent.Infrastructure.External;
 /// <summary>
 /// Billing event-fee edge (`BillingEventFee:BaseUrl`). Service token bound to the event's tenant, audience
-/// billing-payment-service. The price is the association's EVENT_FEE charge rule for the event in Billing.
+/// billing-payment-service. The price is the immutable fee of the event in Community.
 /// </summary>
 public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityPrivateClient tokens, IConfiguration config, IHostEnvironment environment) : IEventBillingClient
 {
@@ -42,19 +42,10 @@ public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityP
         throw new ExternalDependencyUnavailableException();
     }
 
-    public async Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct)
-    {
-        using var response = await SendAsync(tenantId, HttpMethod.Get, $"api/internal/billing/event-fees/events/{eventId:D}/configuration?tenantId={tenantId:D}", null, ct);
-        if (response.StatusCode != HttpStatusCode.OK)
-            throw new ExternalDependencyUnavailableException();
-        using var json = await Json(response, ct);
-        return json.RootElement.GetProperty("eventId").GetGuid() == eventId && json.RootElement.GetProperty("configured").GetBoolean();
-    }
-
     /// <summary>Invoice for one registration; null when Billing rejects it for good (no valid event fee price).</summary>
-    public async Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, Guid registration, Guid company, DateTimeOffset due, CancellationToken ct)
+    public async Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct)
     {
-        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/invoices", new { tenantId = tenant, eventId, registrationId = registration, companyId = company, dueAt = due }, ct);
+        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/invoices", new { tenantId = tenant, eventId, eventTitle, registrationId = registration, companyId = company, dueAt = due, amount }, ct);
         if (response.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.BadRequest)
             return null;
         if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Created))

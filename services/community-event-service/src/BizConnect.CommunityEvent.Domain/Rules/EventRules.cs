@@ -6,6 +6,13 @@ using BizConnect.CommunityEvent.Domain.Events;
 namespace BizConnect.CommunityEvent.Domain.Rules;
 public static class EventRules
 {
+    public static decimal? Fee(bool required, decimal? amount)
+    {
+        if (required && (amount is null or < 1000 or > 50000000 || amount != decimal.Truncate(amount.Value)))
+            throw new InputValidationException("INVALID_EVENT_FEE", "feeAmount");
+        return required ? amount : null;
+    }
+
     public static Event Create(Guid tenant, Guid actor, EventConfiguration config, DateTimeOffset now)
     {
         if (tenant == Guid.Empty || actor == Guid.Empty)
@@ -49,10 +56,12 @@ public static class EventRules
         if (c.Schedule?.Count > 200)
             throw new InputValidationException("EVENT_SCHEDULE_INVALID", "schedule");
         var schedule = (c.Schedule ?? []).Select(i => EventScheduleItemRules.Create(entity.EventId, i, c.StartsAt, c.EndsAt)).ToArray();
+        var fee = Fee(c.PaymentRequired, c.FeeAmount);
         entity.Title = c.Title.Trim();
         entity.Description = c.Description;
         entity.Visibility = c.Visibility;
         entity.PaymentRequired = c.PaymentRequired;
+        entity.FeeAmount = fee;
         entity.Capacity = c.Capacity;
         entity.StartsAt = c.StartsAt.ToUniversalTime();
         entity.EndsAt = c.EndsAt.ToUniversalTime();
@@ -70,6 +79,7 @@ public static class EventRules
     {
         if (entity.Status == EventStatus.DRAFT && operation == "publish")
         {
+            Fee(entity.PaymentRequired, entity.FeeAmount);
             InputValidation.Require(entity.StartsAt > now, "EVENT_TIME_INVALID", "startsAt");
             InputValidation.Require(!string.IsNullOrWhiteSpace(entity.VenueName) || !string.IsNullOrWhiteSpace(entity.AddressText) || !string.IsNullOrWhiteSpace(entity.OnlineUrl), "EVENT_LOCATION_REQUIRED", "venueName");
         }

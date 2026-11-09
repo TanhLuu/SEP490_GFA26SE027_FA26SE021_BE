@@ -17,9 +17,9 @@ public sealed class ReceiptIssueAutomaticallyCommandHandler(IFinancialStore stor
             var payment = await storeFinancialStore.TransactionAsync(transactionId, ct) ?? throw new BillingException(404, "TRANSACTION_NOT_FOUND");
             FinancialRules.Payment(payment);
             var intent = await paymentsPaymentStore.IntentAsync(payment.PaymentIntentId!.Value, ct);
-            BillingActor.Require(intent?.Status == BizConnect.BillingPayment.Domain.Enums.PaymentIntentStatus.SUCCEEDED, 422, "PAYMENT_NOT_VERIFIED");
+            BillingActor.Require(intent?.InvoiceId == payment.InvoiceId && intent.Status == BizConnect.BillingPayment.Domain.Enums.PaymentIntentStatus.SUCCEEDED, 422, "PAYMENT_NOT_VERIFIED");
             var candidate = FinancialRules.AutomaticReceipt(invoice, payment, intent?.InvoiceId ?? Guid.Empty, clock.GetUtcNow());
-            BillingActor.Require(await paymentsPaymentSettlementStore.AllocatedAsync(invoiceId, ct) == invoice.PaidAmount, 409, "INVOICE_ALLOCATION_INVARIANT_VIOLATION");
+            BillingActor.Require(await paymentsPaymentSettlementStore.ReceivedAsync(invoiceId, ct) == invoice.PaidAmount, 409, "INVOICE_PAYMENT_INVARIANT_VIOLATION");
             var previous = await storeFinancialStore.ReceiptByTransactionAsync(transactionId, ct);
             if (previous is not null)
                 return FinancialRules.View(previous);

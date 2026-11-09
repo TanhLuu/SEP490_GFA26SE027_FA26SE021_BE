@@ -22,7 +22,8 @@ public sealed class Report5SettlementTests(Report5Fixture fixture) : IClassFixtu
     {
         private static readonly PayOsDestination Destination = new(Merchant, Secret, new("https://provider.invalid/"), new("https://return.invalid/"), new("https://cancel.invalid/"));
         public Task<PayOsDestination> PlatformAsync(CancellationToken ct) => Task.FromResult(Destination);
-        public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct) => throw new InvalidOperationException("Unexpected merchant configuration");
+        public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct) =>
+            clientId == Merchant ? Task.FromResult(Destination) : throw new InvalidOperationException("Unexpected merchant configuration");
     }
 
     private sealed class Secrets : IPayOsSecretResolver
@@ -90,19 +91,15 @@ public sealed class Report5SettlementTests(Report5Fixture fixture) : IClassFixtu
         var now = DateTimeOffset.UtcNow;
         var tenant = Guid.NewGuid();
         await using var db = fixture.Open();
-        var channel = await db.PaymentChannels.FirstOrDefaultAsync(x => x.ProviderCode == PaymentProvider.PAYOS);
-        if (channel is null)
+        var account = await db.PayoutAccounts.FirstOrDefaultAsync(x => x.TenantId == null && x.Status == ActiveStatus.ACTIVE);
+        if (account is null)
         {
-            channel = new()
+            account = new()
             {
-                PaymentChannelId = Guid.NewGuid(),
-                Code = "REPORT5",
-                ProviderCode = PaymentProvider.PAYOS,
-                ChannelType = PaymentChannelType.ONLINE_GATEWAY,
-                DisplayName = "Fixture",
-                Status = ActiveStatus.ACTIVE
+                PayoutAccountId = Guid.NewGuid(), ScopeType = "PLATFORM", MerchantId = Merchant, Status = ActiveStatus.ACTIVE,
+                CredentialCiphertext = new byte[32], CredentialKeyVersion = "test", CreatedAt = now, UpdatedAt = now, Version = Guid.NewGuid()
             };
-            db.Add(channel);
+            db.Add(account);
         }
 
         var invoice = new Invoice
@@ -116,6 +113,7 @@ public sealed class Report5SettlementTests(Report5Fixture fixture) : IClassFixtu
             SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION,
             SourceId = Guid.NewGuid(),
             InvoiceNumber = "R5-" + Guid.NewGuid().ToString("N"),
+            Description = "Platform subscription", PriceSourceType = "PLATFORM_PLAN_VERSION", PriceSourceId = Guid.NewGuid(),
             Subtotal = 10000,
             TotalAmount = 10000,
             Status = InvoiceStatus.ISSUED,
@@ -129,7 +127,7 @@ public sealed class Report5SettlementTests(Report5Fixture fixture) : IClassFixtu
         {
             PaymentIntentId = Guid.NewGuid(),
             InvoiceId = invoice.InvoiceId,
-            PaymentChannelId = channel.PaymentChannelId,
+            PayoutAccountId = account.PayoutAccountId,
             ClientRequestId = Guid.NewGuid(),
             RequestedAmount = 10000,
             Status = PaymentIntentStatus.PENDING,
@@ -163,7 +161,7 @@ public sealed class Report5SettlementTests(Report5Fixture fixture) : IClassFixtu
         Assert.Equal(10000, invoice.PaidAmount);
         Assert.Equal(PaymentIntentStatus.SUCCEEDED, (await db.PaymentIntents.SingleAsync(x => x.PaymentIntentId == intent.PaymentIntentId)).Status);
         Assert.Equal(1, await db.PaymentTransactions.CountAsync(x => x.PaymentIntentId == intent.PaymentIntentId));
-        Assert.Equal(1, await db.PaymentAllocations.CountAsync(x => x.InvoiceId == intent.InvoiceId));
+        Assert.Equal(invoice.PaidAmount, await db.PaymentTransactions.Where(x => x.InvoiceId == intent.InvoiceId && x.Status == PaymentTransactionStatus.SUCCEEDED && x.TransactionType == TransactionType.PAYMENT).SumAsync(x => x.Amount));
         Assert.Equal(1, await db.Receipts.CountAsync(x => x.InvoiceId == intent.InvoiceId));
         Assert.Equal(1, await db.OutboxMessages.CountAsync(x => x.AggregateId == intent.InvoiceId));
     }
@@ -176,12 +174,12 @@ public sealed class Report5SettlementTests(Report5Fixture fixture) : IClassFixtu
         Assert.Equal(0, invoice.PaidAmount);
         Assert.Equal(PaymentIntentStatus.PENDING, (await db.PaymentIntents.SingleAsync(x => x.PaymentIntentId == intent.PaymentIntentId)).Status);
         Assert.False(await db.PaymentTransactions.AnyAsync(x => x.PaymentIntentId == intent.PaymentIntentId));
-        Assert.False(await db.PaymentAllocations.AnyAsync(x => x.InvoiceId == intent.InvoiceId));
+        Assert.False(await db.PaymentTransactions.AnyAsync(x => x.InvoiceId == intent.InvoiceId));
         Assert.False(await db.Receipts.AnyAsync(x => x.InvoiceId == intent.InvoiceId));
         Assert.False(await db.OutboxMessages.AnyAsync(x => x.AggregateId == intent.InvoiceId));
     }
 
-    [Fact(DisplayName = "IT-BILL-007: Signed webhook and provider refresh race settle one transaction allocation receipt and outbox; webhook replay stays idempotent")]
+    [Fact(DisplayName = "IT-BILL-007: Signed webhook and provider refresh race settle one invoice transaction receipt and outbox; webhook replay stays idempotent")]
     public async Task Concurrent_confirmation_and_replay_settle_once()
     {
         using var provider = new Provider

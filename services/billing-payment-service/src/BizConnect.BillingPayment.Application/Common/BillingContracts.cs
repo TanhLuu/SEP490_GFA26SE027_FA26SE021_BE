@@ -19,7 +19,6 @@ public interface IBillingActor
     BillingIdentity? Identity { get; }
 
     void Association(Guid tenantId);
-    void ChannelReader();
 }
 
 public sealed class BillingActor : IBillingActor
@@ -35,11 +34,6 @@ public sealed class BillingActor : IBillingActor
     // CUSTOM delegation is denied until its actual IAM financial permission contract is verified.
     }
 
-    public void ChannelReader()
-    {
-        Require(Identity is not null, 401, "UNAUTHENTICATED");
-        Require(Identity!.RoleKind == "SYSTEM" && (Identity.RoleCode == "SUPER_ADMIN" && Identity.ScopeType == "PLATFORM" || Identity.RoleCode == "ASSOCIATION_ADMIN" && Identity.ScopeType == "TENANT" && Identity.ScopeId is not null), 403, "CHANNEL_ACCESS_FORBIDDEN");
-    }
 
     public static void Require(bool condition, int status, string code)
     {

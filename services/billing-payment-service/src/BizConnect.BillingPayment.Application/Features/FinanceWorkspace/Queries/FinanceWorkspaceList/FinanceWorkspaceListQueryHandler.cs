@@ -26,7 +26,7 @@ public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinan
             to = new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
         }
 
-        return store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage), FinanceWorkspaceRules.Projection, ct);
+        return store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage), ct);
     }
 
     private void Authorize()

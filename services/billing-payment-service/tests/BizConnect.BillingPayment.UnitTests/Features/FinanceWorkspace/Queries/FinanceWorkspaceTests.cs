@@ -44,20 +44,20 @@ public sealed class FinanceWorkspaceTests
         Expect.Failure(() => List(new FinanceInvoiceQuery { FromDate = new(2025, 10, 30), ToDate = new(2026, 10, 31) }), "INVALID_FINANCE_PERIOD");
 
     // FN-052-02 View invoice and transaction details
-    [Fact, UnitCase("FN-052-02", "UTCID01", "N", Pre = "Super admin; unpaid invoice 500,000 in workspace", Input = "open invoice detail", Return = "Remaining amount 500,000")]
+    [Fact, UnitCase("FN-052-02", "UTCID01", "N", Pre = "Super admin; unpaid invoice 500,000 in workspace", Input = "open invoice detail", Return = "Invoice of 500,000 with its history; cancel not offered")]
     public async Task FN052_02_UTCID01_ShowsInvoiceDetail()
     {
         var invoice = Make.Membership(Guid.NewGuid(), Guid.NewGuid());
-        _store.Details[invoice.InvoiceId] = new FinanceInvoiceDetail(new InvoiceDetail(InvoiceUseCaseRules.View(invoice), [], []), invoice.CreatedAt,
-            FinanceWorkspaceRules.Remaining(invoice), false, new Page<FinanceAttemptView>([], 1, 20, 0), new Page<FinanceTransactionView>([], 1, 20, 0), []);
+        _store.Details[invoice.InvoiceId] = new FinanceInvoiceDetail(new InvoiceDetail(InvoiceUseCaseRules.View(invoice), []), FinanceWorkspaceRules.CanCancel(invoice));
 
-        var detail = await new FinanceWorkspaceDetailQueryHandler(Who.Actor(Who.SuperAdmin()), _store).Handle(new FinanceWorkspaceDetailQuery(invoice.InvoiceId, 1, 1, 20), default);
+        var detail = await new FinanceWorkspaceDetailQueryHandler(Who.Actor(Who.SuperAdmin()), _store).Handle(new FinanceWorkspaceDetailQuery(invoice.InvoiceId), default);
 
-        Assert.Equal(500000m, detail.RemainingAmount);
+        Assert.Equal(500000m, detail.Invoice.Invoice.TotalAmount);
+        Assert.False(detail.CanCancel);
     }
 
     [Fact, UnitCase("FN-052-02", "UTCID02", "A", Pre = "Super admin", Input = "unknown invoice id", Return = "No data", Exception = "BillingException 404 INVOICE_NOT_FOUND")]
     public Task FN052_02_UTCID02_UnknownInvoice() => Expect.Failure(
-        () => new FinanceWorkspaceDetailQueryHandler(Who.Actor(Who.SuperAdmin()), _store).Handle(new FinanceWorkspaceDetailQuery(Guid.NewGuid(), 1, 1, 20), default),
+        () => new FinanceWorkspaceDetailQueryHandler(Who.Actor(Who.SuperAdmin()), _store).Handle(new FinanceWorkspaceDetailQuery(Guid.NewGuid()), default),
         "INVOICE_NOT_FOUND");
 }

@@ -1,5 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
-using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Policies;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +10,7 @@ namespace BizConnect.BillingPayment.Infrastructure.External;
 /// PayOS destinations from configuration: `PayOS:BaseUrl` (default https://api-merchant.payos.vn), `PayOS:ReturnUrl`,
 /// `PayOS:CancelUrl`, and for platform subscriptions `PayOS:PlatformClientId` + `PayOS:PlatformSecretReference`.
 /// </summary>
-public sealed class PayOsRuntime(IConfiguration configuration, IHostEnvironment environment, IMerchantCredentialSource? merchants = null) : IPayOsRuntime
+public sealed class PayOsRuntime(IConfiguration configuration, IHostEnvironment environment, IPayoutAccountSource merchants) : IPayOsRuntime
 {
     public PayOsDestination ForBrowser(PayOsDestination destination, string? origin)
     {
@@ -39,18 +39,8 @@ public sealed class PayOsRuntime(IConfiguration configuration, IHostEnvironment 
 
     public async Task<PayOsDestination> PlatformAsync(CancellationToken ct)
     {
-        if (merchants is not null && await merchants.CurrentPlatformAsync(BizConnect.BillingPayment.Domain.Enums.PaymentProvider.PAYOS, ct)is { } stored)
-            return await DestinationAsync(stored.MerchantId, MerchantReferences.Of(stored.MerchantCredentialId), ct);
-        return await LegacyPlatformAsync(ct);
-    }
-
-    public async Task<PayOsDestination> LegacyPlatformAsync(CancellationToken ct)
-    {
-        var client = configuration["PayOS:PlatformClientId"];
-        var reference = configuration["PayOS:PlatformSecretReference"];
-        if (string.IsNullOrWhiteSpace(client) || string.IsNullOrWhiteSpace(reference))
-            throw new BillingException(422, "PLATFORM_PAYOS_CONFIGURATION_NOT_AVAILABLE");
-        return await DestinationAsync(client, reference, ct);
+        var stored = await merchants.CurrentPlatformAsync(ct) ?? throw new BillingException(422, "PLATFORM_PAYOS_CONFIGURATION_NOT_AVAILABLE");
+        return await DestinationAsync(stored.MerchantId, PayoutReferences.Of(stored.PayoutAccountId), ct);
     }
 
     public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct)
@@ -73,28 +63,7 @@ public sealed class PayOsRuntime(IConfiguration configuration, IHostEnvironment 
     }
 }
 
-/// <summary>`PayOSCredentials:{n}:Reference|ClientId|ApiKey|ChecksumKey`; references resolve by exact match only.</summary>
-public sealed class ConfigurationPayOsSecretResolver(IConfiguration configuration, IMerchantCredentialSource? merchants = null) : IPayOsSecretResolver
+public sealed class PayoutPayOsSecretResolver(IPayoutAccountSource merchants) : IPayOsSecretResolver
 {
-    public async Task<PayOsCredentials> ResolveAsync(string reference, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        if (reference.StartsWith(MerchantReferences.Prefix, StringComparison.Ordinal))
-            return merchants is not null ? await merchants.PayOsAsync(reference, ct) ?? throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE") : throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
-        var matches = configuration.GetSection("PayOSCredentials").GetChildren().Where(x => x["Reference"] == reference).Take(2).ToArray();
-        if (matches.Length != 1)
-            throw new BillingException(422, "PAYOS_CREDENTIAL_NOT_CONFIGURED");
-        var entry = matches[0];
-        var client = entry["ClientId"];
-        var api = entry["ApiKey"];
-        var checksum = entry["ChecksumKey"];
-        if (new[]
-        {
-            client,
-            api,
-            checksum
-        }.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 256 || x.Any(char.IsControl)))
-            throw new BillingException(422, "PAYOS_CREDENTIAL_NOT_CONFIGURED");
-        return new PayOsCredentials(client!, api!, checksum!);
-    }
+    public async Task<PayOsCredentials> ResolveAsync(string reference, CancellationToken ct) => await merchants.PayOsAsync(reference, ct) ?? throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
 }

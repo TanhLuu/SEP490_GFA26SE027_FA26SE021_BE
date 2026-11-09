@@ -130,10 +130,10 @@ def main():
               "/api/internal/notifications/in-app",
               {"eventId": "00000000-0000-0000-0000-000000000001", "tenantId": b, "topicCode": "EVENT_PUBLISHED",
                "title": "Kiểm tra quyền producer", "body": "Phải bị từ chối", "recipientAccountIds": []}, base="https://localhost:5700")
-        check("S2: Business không đọc nhật ký toàn nền tảng", {403}, "GET",
-              "/billing-payment/api/admin/billing/transactions?page=1&pageSize=20")
-        check("S2: đổi hiệp hội không nâng quyền đọc nhật ký", {403}, "GET",
-              f"/billing-payment/api/admin/billing/transactions?tenantId={b}&page=1&pageSize=20")
+        check("S2: Business không đọc hóa đơn toàn nền tảng", {403}, "GET",
+              "/billing-payment/api/admin/billing/finance/invoices?page=1&pageSize=20")
+        check("S2: đổi hiệp hội không nâng quyền đọc hóa đơn", {403}, "GET",
+              f"/billing-payment/api/admin/billing/finance/invoices?tenantId={b}&page=1&pageSize=20")
         check("A3: Business không đọc cấu hình nhắc gia hạn AA", {403}, "GET",
               f"/company-membership/api/association/tenants/{a}/membership-reminder-policy")
         check("A3: Business không sửa mốc nhắc của hiệp hội B", DENIED, "PUT",

@@ -63,5 +63,5 @@ public partial class Program
     // A tenant selected in these workspaces narrows database access. Omitted
     // tenantId leaves SA reports global. Webhooks and payment IDs stay outside
     // this list: their owner is resolved and authorized by the payment flow.
-    public static readonly string[] TenantQueryScopes = ["/api/billing/charge-rules", "/api/billing/tenant-payment-configurations", "/api/billing/payment-channels", "/api/billing/invoices", "/api/admin/billing/association-revenue"];
+    public static readonly string[] TenantQueryScopes = ["/api/billing/tenant-payment-configurations", "/api/billing/payment-channels", "/api/billing/invoices", "/api/admin/billing/association-revenue"];
 }

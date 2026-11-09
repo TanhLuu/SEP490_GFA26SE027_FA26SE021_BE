@@ -26,11 +26,7 @@ public interface IPaymentStore
 
 public interface IPaymentConfigurationStore
 {
-    /// <summary>The platform channel for new subscription payments (see IPaymentProviderSelection).</summary>
-    Task<PaymentChannel?> ChannelAsync(CancellationToken ct);
-    Task<PaymentChannel?> ChannelByIdAsync(Guid id, CancellationToken ct);
-    Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, CancellationToken ct);
-    Task<IReadOnlyList<TenantPaymentConfiguration>> DefaultsForTenantAsync(Guid tenant, CancellationToken ct);
+    Task<PayoutAccount?> ActiveAccountAsync(Guid? tenant, CancellationToken ct);
 }
 
 public interface IPaymentSettlementStore
@@ -38,10 +34,10 @@ public interface IPaymentSettlementStore
     Task LockProviderTransactionAsync(string id, CancellationToken ct);
     Task<PaymentTransaction?> TransactionAsync(string providerId, CancellationToken ct);
     Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct);
-    Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct);
+    Task<decimal> ReceivedAsync(Guid invoice, CancellationToken ct);
     Task<Receipt?> ReceiptByTransactionAsync(Guid transactionId, CancellationToken ct);
     void AddReceipt(Receipt receipt);
-    void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation);
+    void AddTransaction(PaymentTransaction transaction);
     void AddWebhook(PaymentWebhookEvent webhook);
     void AddTransition(InvoiceStatusHistory history, OutboxMessage outgoing);
 }

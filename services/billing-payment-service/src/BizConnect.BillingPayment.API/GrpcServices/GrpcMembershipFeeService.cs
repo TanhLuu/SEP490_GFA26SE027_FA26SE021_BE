@@ -18,15 +18,8 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_FEE_REQUEST"));
         }
 
-        Guid? versionId = null;
-        decimal? amount = null;
-        if (!string.IsNullOrEmpty(request.PackageVersionId))
-        {
-            if (!Guid.TryParse(request.PackageVersionId, out var parsedVersion) || !decimal.TryParse(request.Amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedAmount))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_PACKAGE_PRICE"));
-            versionId = parsedVersion;
-            amount = parsedAmount;
-        }
+        if (!Guid.TryParse(request.PackageVersionId, out var versionId) || versionId == Guid.Empty || !decimal.TryParse(request.Amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) || request.BillingCycle is not ("MONTHLY" or "YEARLY"))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_MEMBERSHIP_PACKAGE_PRICE"));
 
         decimal? discount = null;
         Guid? promotionId = null;
@@ -50,7 +43,8 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
             BillingCycle = request.BillingCycle,
             DiscountAmount = discount,
             PromotionId = promotionId,
-            DiscountDescription = string.IsNullOrEmpty(request.DiscountDescription) ? null : request.DiscountDescription
+            DiscountDescription = string.IsNullOrEmpty(request.DiscountDescription) ? null : request.DiscountDescription,
+            PackageName = string.IsNullOrEmpty(request.PackageName) ? null : request.PackageName
         };
         var outcome = await mediator.Send(new CQRS.MembershipFeeInvoices.Commands.Create.CreateCommand(req), context.CancellationToken);
         var inv = outcome.Invoice;
@@ -102,10 +96,8 @@ public sealed class GrpcMembershipFeeService(IMediator mediator) : BillingMember
                 DiscountAmount = inv.DiscountAmount.ToString(CultureInfo.InvariantCulture)
             }
         };
-        foreach (var line in detail.Lines)
-        {
-            response.Lines.Add(new MembershipFeeInvoiceLineItem { LineId = line.InvoiceLineId.ToString("D"), Description = line.DescriptionSnapshot, Quantity = line.Quantity.ToString(CultureInfo.InvariantCulture), UnitPrice = line.UnitPrice.ToString(CultureInfo.InvariantCulture), LineTotal = line.Amount.ToString(CultureInfo.InvariantCulture) });
-        }
+        // Keep the gRPC contract: one item represents the invoice's single price snapshot.
+        response.Lines.Add(new MembershipFeeInvoiceLineItem { LineId = inv.InvoiceId.ToString("D"), Description = inv.Description, Quantity = "1", UnitPrice = inv.Subtotal.ToString(CultureInfo.InvariantCulture), LineTotal = inv.Subtotal.ToString(CultureInfo.InvariantCulture) });
 
         return response;
     }

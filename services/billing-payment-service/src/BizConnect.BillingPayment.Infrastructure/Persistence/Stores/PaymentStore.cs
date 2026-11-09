@@ -7,7 +7,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence.Stores;
-public sealed class PaymentStore(BillingPaymentDbContext db, IPaymentProviderSelection? selection = null) : IPaymentStore, IPaymentConfigurationStore, IPaymentSettlementStore, IEventFeeCancellationStore
+public sealed class PaymentStore(BillingPaymentDbContext db) : IPaymentStore, IPaymentConfigurationStore, IPaymentSettlementStore, IEventFeeCancellationStore
 {
     public Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct)
     {
@@ -26,24 +26,19 @@ public sealed class PaymentStore(BillingPaymentDbContext db, IPaymentProviderSel
     public Task<PaymentIntent?> ByRequestAsync(Guid id, CancellationToken ct) => db.PaymentIntents.SingleOrDefaultAsync(x => x.ClientRequestId == id, ct);
     public Task<PaymentIntent?> IntentAsync(Guid id, CancellationToken ct) => db.PaymentIntents.AsNoTracking().SingleOrDefaultAsync(x => x.PaymentIntentId == id, ct);
     public Task<PaymentIntent?> ByOrderAsync(string order, CancellationToken ct) => db.PaymentIntents.AsNoTracking().SingleOrDefaultAsync(x => x.ProviderReference == order, ct);
-    public Task<PaymentChannel?> ChannelAsync(CancellationToken ct) => PaymentChannels.CanonicalAsync(db, selection?.Canonical ?? PaymentProvider.PAYOS, ct);
-    public Task<PaymentChannel?> ChannelByIdAsync(Guid id, CancellationToken ct) => db.PaymentChannels.AsNoTracking().SingleOrDefaultAsync(x => x.PaymentChannelId == id, ct);
-    public Task<TenantPaymentConfiguration?> ConfigurationAsync(Guid id, CancellationToken ct) => db.TenantPaymentConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.TenantPaymentConfigurationId == id, ct);
-    public async Task<IReadOnlyList<TenantPaymentConfiguration>> DefaultsForTenantAsync(Guid tenant, CancellationToken ct)
+    public async Task<PayoutAccount?> ActiveAccountAsync(Guid? tenant, CancellationToken ct)
     {
-        await BillingTransactions.LockAsync(db, BillingTransactions.TenantKey(tenant), ct);
-        var defaults = await db.TenantPaymentConfigurations.AsNoTracking().Where(x => x.TenantId == tenant && x.IsDefault && x.Status == ActiveStatus.ACTIVE).Take(2).ToArrayAsync(ct);
-        return defaults;
+        await BillingTransactions.LockAsync(db, tenant is { } id ? BillingTransactions.TenantKey(id) : "billing-platform-merchant", ct);
+        return await db.PayoutAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.Status == ActiveStatus.ACTIVE, ct);
     }
 
     public Task<PaymentTransaction?> TransactionAsync(string id, CancellationToken ct) => db.PaymentTransactions.SingleOrDefaultAsync(x => x.ProviderTransactionId == id, ct);
     public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) => db.PaymentWebhookEvents.SingleOrDefaultAsync(x => x.ProviderCode == provider && x.ProviderEventId == eventId, ct);
-    public async Task<decimal> AllocatedAsync(Guid invoice, CancellationToken ct) => await db.PaymentAllocations.Where(x => x.InvoiceId == invoice && db.PaymentTransactions.Any(t => t.PaymentTransactionId == x.PaymentTransactionId && t.TransactionType == TransactionType.PAYMENT && t.Status == PaymentTransactionStatus.SUCCEEDED)).SumAsync(x => x.AllocatedAmount, ct);
+    public Task<decimal> ReceivedAsync(Guid invoice, CancellationToken ct) => db.PaymentTransactions.Where(t => t.InvoiceId == invoice && t.TransactionType == TransactionType.PAYMENT && t.Status == PaymentTransactionStatus.SUCCEEDED).SumAsync(t => t.Amount, ct);
     public void AddIntent(PaymentIntent intent) => db.PaymentIntents.Add(intent);
-    public void AddTransaction(PaymentTransaction transaction, PaymentAllocation allocation)
+    public void AddTransaction(PaymentTransaction transaction)
     {
         db.PaymentTransactions.Add(transaction);
-        db.PaymentAllocations.Add(allocation);
     }
 
     public void AddWebhook(PaymentWebhookEvent webhook) => db.PaymentWebhookEvents.Add(webhook);

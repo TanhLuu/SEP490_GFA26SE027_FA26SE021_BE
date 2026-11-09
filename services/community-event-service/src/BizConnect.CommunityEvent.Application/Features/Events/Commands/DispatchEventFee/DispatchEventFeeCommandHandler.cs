@@ -53,7 +53,7 @@ public sealed class DispatchEventFeeCommandHandler(IAnnouncementDeliveryStore de
         }.Min();
         if (due <= now)
             return;
-        var invoice = await billing.CreateInvoiceAsync(fact.TenantId, fact.EventId, fact.RegistrationId, fact.CompanyId, due, ct);
+        var invoice = await billing.CreateInvoiceAsync(fact.TenantId, fact.EventId, e.Title, fact.RegistrationId, fact.CompanyId, due, EventRules.Fee(e.PaymentRequired, e.FeeAmount) ?? throw new ArgumentException("Paid event required."), ct);
         var previousStatus = registration.Status;
         if (invoice is null)
             EventRegistrationRules.CancelFailedPayment(registration, now);

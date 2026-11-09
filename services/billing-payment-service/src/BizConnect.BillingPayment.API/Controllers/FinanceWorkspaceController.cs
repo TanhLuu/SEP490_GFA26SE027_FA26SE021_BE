@@ -10,5 +10,5 @@ public sealed class FinanceWorkspaceController(MediatR.IMediator finance) : Cont
     [HttpGet]
     public Task<FinanceInvoicePage> List([FromQuery] FinanceInvoiceQuery query, CancellationToken ct) => finance.Send(new BizConnect.BillingPayment.Application.Features.FinanceWorkspace.Queries.FinanceWorkspaceList.FinanceWorkspaceListQuery(query), ct);
     [HttpGet("{id:guid}")]
-    public Task<FinanceInvoiceDetail> Detail(Guid id, CancellationToken ct, [FromQuery] int attemptPage = 1, [FromQuery] int transactionPage = 1, [FromQuery] int pageSize = 20) => finance.Send(new BizConnect.BillingPayment.Application.Features.FinanceWorkspace.Queries.FinanceWorkspaceDetail.FinanceWorkspaceDetailQuery(id, attemptPage, transactionPage, pageSize), ct);
+    public Task<FinanceInvoiceDetail> Detail(Guid id, CancellationToken ct) => finance.Send(new BizConnect.BillingPayment.Application.Features.FinanceWorkspace.Queries.FinanceWorkspaceDetail.FinanceWorkspaceDetailQuery(id), ct);
 }

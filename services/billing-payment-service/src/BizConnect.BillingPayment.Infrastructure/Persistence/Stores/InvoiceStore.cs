@@ -12,7 +12,6 @@ public sealed class InvoiceStore(BillingPaymentDbContext db, TimeProvider? clock
     public Task<T> InSourceTransactionAsync<T>(InvoiceSourceType type, Guid source, Guid tenant, Func<Task<T>> operation, CancellationToken ct) => BillingTransactions.RunAsync(db, $"billing-invoice-source:{type}:{source:D}", async () =>
     {
         // Source lock excludes tenant: a retry with changed tenant MUST conflict, never create a second obligation.
-        // Shared Phase 2 tenant lock keeps price resolution consistent with concurrent rule mutations/seeding.
         await BillingTransactions.LockAsync(db, BillingTransactions.TenantKey(tenant), ct);
         return await operation();
     }, ct);
@@ -57,14 +56,10 @@ public sealed class InvoiceStore(BillingPaymentDbContext db, TimeProvider? clock
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.InvoiceId).Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize).ToArrayAsync(ct), filter.Page, filter.PageSize, total);
     }
 
-    public async Task<IReadOnlyList<InvoiceLine>> LinesAsync(Guid id, CancellationToken ct) => await db.InvoiceLines.AsNoTracking().Where(x => x.InvoiceId == id).OrderBy(x => x.InvoiceLineId).ToArrayAsync(ct);
     public async Task<IReadOnlyList<InvoiceStatusHistory>> HistoryAsync(Guid id, CancellationToken ct) => await db.InvoiceStatusHistories.AsNoTracking().Where(x => x.InvoiceId == id).OrderBy(x => x.ChangedAt).ThenBy(x => x.FromStatus != null).ThenBy(x => x.InvoiceStatusHistoryId).ToArrayAsync(ct);
-    public async Task<IReadOnlyList<ChargeRule>> EffectiveMembershipRulesAsync(Guid tenant, Guid package, DateTimeOffset now, CancellationToken ct) => await db.ChargeRules.AsNoTracking().Where(x => x.TenantId == tenant && x.ChargeType == ChargeType.MEMBERSHIP_FEE && x.SourceRefId == package && x.Status == ActiveStatus.ACTIVE && x.EffectiveFrom <= now && (x.EffectiveTo == null || now < x.EffectiveTo)).Take(2).ToArrayAsync(ct);
-    public async Task<IReadOnlyList<ChargeRule>> EffectiveEventRulesAsync(Guid tenant, Guid eventId, DateTimeOffset now, CancellationToken ct) => await db.ChargeRules.AsNoTracking().Where(x => x.TenantId == tenant && x.ChargeType == ChargeType.EVENT_FEE && x.SourceRefId == eventId && x.Status == ActiveStatus.ACTIVE && x.EffectiveFrom <= now && (x.EffectiveTo == null || now < x.EffectiveTo)).Take(2).ToArrayAsync(ct);
-    public void AddInvoice(Invoice invoice, IReadOnlyList<InvoiceLine> lines, InvoiceStatusHistory initial)
+    public void AddInvoice(Invoice invoice, InvoiceStatusHistory initial)
     {
         db.Invoices.Add(invoice);
-        db.InvoiceLines.AddRange(lines);
         db.InvoiceStatusHistories.Add(initial);
     }
 

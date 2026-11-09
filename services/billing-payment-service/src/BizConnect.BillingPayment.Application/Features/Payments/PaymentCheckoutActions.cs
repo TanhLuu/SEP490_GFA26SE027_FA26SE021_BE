@@ -43,35 +43,19 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             BillingActor.Require(open.Length <= 1, 409, "PAYMENT_REQUIRES_RECONCILIATION");
             if (open.Length == 1)
                 return (Intent: open[0], Destination: (PayOsDestination?)null, New: false);
-            PaymentChannel? channel;
-            TenantPaymentConfiguration? config = null;
-            if (invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION)
-            {
-                channel = await configurations.ChannelAsync(ct);
-                BillingActor.Require(channel is not null && channel.Status == ActiveStatus.ACTIVE, 422, "PAYOS_CHANNEL_NOT_ACTIVE");
-            }
-            else
-            {
+            var platform = invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION;
+            if (!platform)
                 BillingActor.Require(invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == invoice.TenantId, 422, "INVALID_PAYMENT_PAYEE");
-                var defaults = await configurations.DefaultsForTenantAsync(invoice.PayeeId!.Value, ct);
-                if (defaults.Count > 1)
-                    throw new BillingException(409, "TENANT_PAYMENT_SELECTION_AMBIGUOUS");
-                config = defaults.SingleOrDefault();
-                BillingActor.Require(config is not null && config.Status == ActiveStatus.ACTIVE && config.IsDefault && config.DestinationType == DestinationType.MERCHANT_ACCOUNT && !string.IsNullOrWhiteSpace(config.SecretReference), 422, "TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE");
-                channel = await configurations.ChannelByIdAsync(config!.PaymentChannelId, ct);
-                BillingActor.Require(channel is not null && ConfigurationRules.SupportedChannel(channel), 422, "TENANT_PAYMENT_CHANNEL_UNSUPPORTED");
-            }
-            var provider = channel!.ProviderCode;
-            BillingActor.Require(provider == PaymentProvider.PAYOS, 422, "PAYMENT_CHANNEL_UNAVAILABLE");
-            var destination = config is null ? await payOsRuntime.PlatformAsync(ct) : await payOsRuntime.DestinationAsync(config.DestinationReference, config.SecretReference!, ct);
+            var account = await configurations.ActiveAccountAsync(platform ? null : invoice.PayeeId, ct);
+            BillingActor.Require(account is not null, 422, platform ? "PAYOS_CHANNEL_NOT_ACTIVE" : "TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE");
+            var destination = await payOsRuntime.DestinationAsync(account!.MerchantId, BizConnect.BillingPayment.Application.Features.PayoutAccounts.PayoutReferences.Of(account.PayoutAccountId), ct);
             // Reject an untrusted browser origin before persisting a provider-order reservation.
             destination = payOsRuntime.ForBrowser(destination, request.ReturnOrigin);
             var intent = new PaymentIntent
             {
                 PaymentIntentId = Guid.NewGuid(),
                 InvoiceId = invoiceId,
-                PaymentChannelId = channel!.PaymentChannelId,
-                TenantPaymentConfigurationId = config?.TenantPaymentConfigurationId,
+                PayoutAccountId = account.PayoutAccountId,
                 DestinationReferenceSnapshot = destination.ClientId,
                 ClientRequestId = request.ClientRequestId,
                 RequestedAmount = amount,
@@ -80,7 +64,6 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
                 UpdatedAt = Now,
                 ExpiresAt = invoice.DueAt is { } deadline ? DateTimeOffset.FromUnixTimeSeconds(deadline.ToUnixTimeSeconds()) : null
             };
-            await destinations.BindSnapshotAsync(intent, destination.SecretReference, config, invoice.PayeeId, provider, ct);
             // A random JavaScript-safe order code (unique index on provider_reference).
             intent.ProviderReference = RandomOrderCode().ToString(CultureInfo.InvariantCulture);
             store.AddIntent(intent);

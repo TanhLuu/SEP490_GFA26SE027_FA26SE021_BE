@@ -28,6 +28,9 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(entity => entity.SourceType).HasColumnName("source_type").HasColumnType("character varying(40)").HasConversion<string>().HasMaxLength(40).IsRequired();
         builder.Property(entity => entity.SourceId).HasColumnName("source_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.InvoiceNumber).HasColumnName("invoice_number").HasColumnType("character varying(80)").HasMaxLength(80).IsRequired();
+        builder.Property(entity => entity.Description).HasColumnName("description").HasMaxLength(200).IsRequired();
+        builder.Property(entity => entity.PriceSourceType).HasColumnName("price_source_type").HasMaxLength(50).IsRequired();
+        builder.Property(entity => entity.PriceSourceId).HasColumnName("price_source_id").HasColumnType("uuid");
         builder.Property(entity => entity.Subtotal).HasColumnName("subtotal").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(entity => entity.DiscountAmount).HasColumnName("discount_amount").HasColumnType("numeric(18,2)").IsRequired().HasDefaultValue(0m);
         builder.Property(entity => entity.DiscountDescription).HasColumnName("discount_description").HasColumnType("character varying(200)").HasMaxLength(200);

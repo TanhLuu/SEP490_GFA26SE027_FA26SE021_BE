@@ -33,10 +33,9 @@ public sealed class IssueCommandHandler(PaymentCancellationActions cancellation,
 
             if (target == InvoiceStatus.ISSUED)
             {
-                var lines = await storeInvoiceStore.LinesAsync(id, ct);
                 Policy(() =>
                 {
-                    InvoiceRules.ValidateDraftForIssue(invoice, lines);
+                    InvoiceRules.ValidateDraftForIssue(invoice);
                     return true;
                 });
             }

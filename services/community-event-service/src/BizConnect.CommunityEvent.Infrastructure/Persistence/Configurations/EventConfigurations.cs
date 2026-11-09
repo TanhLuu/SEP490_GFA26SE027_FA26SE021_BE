@@ -40,6 +40,7 @@ public sealed class EventConfigurationMapping : IEntityTypeConfiguration<Event>
             t.HasCheckConstraint("ck_event_description_length", "description IS NULL OR length(description) <= 10000");
             t.HasCheckConstraint("ck_event_address_length", "address_text IS NULL OR length(address_text) <= 500");
         });
+        b.Property(e => e.FeeAmount).HasPrecision(18, 2);
         b.Property(e => e.Title).HasMaxLength(250).IsRequired();
         b.Property(e => e.Description).HasColumnType("text");
         b.Property(e => e.Visibility).HasConversion<string>().HasMaxLength(20).IsRequired();

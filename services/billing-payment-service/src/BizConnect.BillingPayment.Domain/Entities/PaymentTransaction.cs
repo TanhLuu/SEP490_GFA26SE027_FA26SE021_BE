@@ -5,8 +5,9 @@ namespace BizConnect.BillingPayment.Domain.Entities;
 public sealed class PaymentTransaction
 {
     public Guid PaymentTransactionId { get; set; }
+    public Guid InvoiceId { get; set; }
     public Guid? PaymentIntentId { get; set; }
-    public Guid PaymentChannelId { get; set; }
+    public Guid PayoutAccountId { get; set; }
     public string? ProviderTransactionId { get; set; }
     public TransactionType TransactionType { get; set; }
     public decimal Amount { get; set; }

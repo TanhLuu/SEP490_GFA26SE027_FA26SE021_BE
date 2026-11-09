@@ -1,11 +1,11 @@
 using BizConnect.BillingPayment.Application.Behaviors;
 using BizConnect.BillingPayment.Application.Features.Payments;
-using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.SavePayoutAccount;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Queries.GetPayoutAccount;
 using BizConnect.BillingPayment.UnitTests.Common;
 using BizConnect.Testing;
 using Xunit;
-using Activate = BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Commands.Activate.ActivateCommand;
-using GetConfiguration = BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.Queries.Get.GetQuery;
 
 namespace BizConnect.BillingPayment.UnitTests.Behaviors;
 
@@ -21,23 +21,23 @@ public sealed class TenantActivityBehaviorTests
         public Task EnsureTenantAsync(Guid tenantId, CancellationToken ct) { Checked = tenantId; return Task.CompletedTask; }
     }
 
-    [Fact, UnitCase("FN-051-02", "UTCID07", "N", Pre = "Association admin", Input = "activate a receiving account (association change)",
+    [Fact, UnitCase("FN-051-02", "UTCID07", "N", Pre = "Association admin", Input = "save the association payout account (association change)",
         Return = "Association activity checked before the handler runs")]
     public async Task FN051_02_UTCID07_ChangesCheckAssociationIsActive()
     {
-        var behavior = new TenantActivityBehavior<Activate, TenantConfigurationView>(Who.Actor(Who.Association(_tenant)), _guard);
+        var behavior = new TenantActivityBehavior<SavePayoutAccountCommand, PayoutAccountView>(Who.Actor(Who.Association(_tenant)), _guard);
 
-        await behavior.Handle(new Activate(_tenant, Guid.NewGuid(), true), () => Task.FromResult<TenantConfigurationView>(null!), default);
+        await behavior.Handle(new SavePayoutAccountCommand(_tenant, new PayoutAccountInput()), () => Task.FromResult<PayoutAccountView>(null!), default);
 
         Assert.Equal(_tenant, _guard.Checked);
     }
 
-    [Fact, UnitCase("FN-051-02", "UTCID08", "N", Pre = "Association admin", Input = "view a receiving account (read only)", Return = "Passed through without activity check")]
+    [Fact, UnitCase("FN-051-02", "UTCID08", "N", Pre = "Association admin", Input = "view the payout account (read only)", Return = "Passed through without activity check")]
     public async Task FN051_02_UTCID08_ReadsAreNotChecked()
     {
-        var behavior = new TenantActivityBehavior<GetConfiguration, TenantConfigurationView>(Who.Actor(Who.Association(_tenant)), _guard);
+        var behavior = new TenantActivityBehavior<GetPayoutAccountQuery, PayoutAccountView>(Who.Actor(Who.Association(_tenant)), _guard);
 
-        await behavior.Handle(new GetConfiguration(_tenant, Guid.NewGuid()), () => Task.FromResult<TenantConfigurationView>(null!), default);
+        await behavior.Handle(new GetPayoutAccountQuery(_tenant), () => Task.FromResult<PayoutAccountView>(null!), default);
 
         Assert.Null(_guard.Checked);
     }

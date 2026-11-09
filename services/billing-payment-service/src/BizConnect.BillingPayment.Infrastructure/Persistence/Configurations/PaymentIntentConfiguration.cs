@@ -15,9 +15,7 @@ public sealed class PaymentIntentConfiguration : IEntityTypeConfiguration<Paymen
         builder.HasKey(entity => entity.PaymentIntentId);
         builder.Property(entity => entity.PaymentIntentId).HasColumnName("payment_intent_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.InvoiceId).HasColumnName("invoice_id").HasColumnType("uuid").IsRequired();
-        builder.Property(entity => entity.PaymentChannelId).HasColumnName("payment_channel_id").HasColumnType("uuid").IsRequired();
-        builder.Property(entity => entity.TenantPaymentConfigurationId).HasColumnName("tenant_payment_configuration_id").HasColumnType("uuid");
-        builder.Property(entity => entity.MerchantCredentialId).HasColumnName("merchant_credential_id").HasColumnType("uuid");
+        builder.Property(entity => entity.PayoutAccountId).HasColumnName("payout_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.DestinationReferenceSnapshot).HasColumnName("destination_reference_snapshot").HasColumnType("character varying(500)").HasMaxLength(500);
         builder.Property(entity => entity.ClientRequestId).HasColumnName("client_request_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.RequestedAmount).HasColumnName("requested_amount").HasColumnType("numeric(18,2)").IsRequired();
@@ -32,9 +30,7 @@ public sealed class PaymentIntentConfiguration : IEntityTypeConfiguration<Paymen
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.HasOne<Invoice>().WithMany().HasForeignKey(entity => entity.InvoiceId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<PaymentChannel>().WithMany().HasForeignKey(entity => entity.PaymentChannelId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<TenantPaymentConfiguration>().WithMany().HasForeignKey(entity => entity.TenantPaymentConfigurationId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<MerchantCredential>().WithMany().HasForeignKey(entity => entity.MerchantCredentialId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PayoutAccount>().WithMany().HasForeignKey(entity => entity.PayoutAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => entity.ClientRequestId).IsUnique();
         builder.HasIndex(entity => entity.ProviderReference).IsUnique().HasFilter("\"provider_reference\" IS NOT NULL");
     }

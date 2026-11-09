@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 
 import asyncpg
 import seed_local_complete as legacy
-from g2_paid_terms import current_offer, paid_term, payos_channel
+from g2_paid_terms import current_offer, demo_account, paid_term
 
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'.artifacts/codex-g2/demo-seed'
@@ -122,8 +122,8 @@ async def seed(options):
         role=await connections['iam_db'].fetchval("SELECT role_id FROM public.role WHERE code='BUSINESS_OWNER' AND role_type='SYSTEM' AND status='ACTIVE'")
         if role is None:raise RuntimeError('Canonical Business role required.')
         unit=await connections['b2b_networking_db'].fetchval('SELECT "MeasurementUnitId" FROM public."MeasurementUnit" WHERE "IsActive" ORDER BY "Name" LIMIT 1')
-        version,price=await current_offer(company,storage,package);channel=await payos_channel(connections['billing_payment_db'])
-        writer=Writer(connections);old=anchor-timedelta(days=7);end=anchor+timedelta(days=365)
+        version,price=await current_offer(company,storage,package)
+        writer=Writer(connections);payout=await demo_account(connections['billing_payment_db'],writer,tenant);old=anchor-timedelta(days=7);end=anchor+timedelta(days=365)
         for i,account in enumerate(credentials['accounts']):
             company_id=uid(f'company:{i}');owner=uid(f'account:{i}');member=uid(f'member:{tenant}:{i}');need=uid(f'need:{tenant}:{i}')
             existing=await connections['iam_db'].fetchval('SELECT account_id FROM public.account WHERE lower(email)=lower($1)',account['email'])
@@ -138,7 +138,7 @@ async def seed(options):
             await writer.insert('company_membership_db','public','CompanyIndustry',company_id=company_id,industry_id=industry['industry_id'])
             # Imported member with its PAID demo term for the same period (demo invoice, no real payment).
             await writer.insert('company_membership_db',storage,'Membership',membership_id=member,tenant_id=tenant,company_id=company_id,package_id=package,source_type='ADMIN_IMPORT',source_id=uid('import-batch'),status='ACTIVE',starts_at=old,ends_at=end,activated_at=old,created_at=old,updated_at=old,version=1)
-            await paid_term(writer,storage,tenant,i,member,company_id,version,price,old,end,channel)
+            await paid_term(writer,storage,tenant,i,member,company_id,version,price,old,end,payout)
             await writer.insert('b2b_networking_db','public','CompanySearchProjection',CompanyId=company_id,DisplayName=name,Description=f'{MARK} {product}. Sản xuất, cung ứng và hợp tác cùng hội viên.',Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
             await writer.insert('b2b_networking_db','public','CompanyIndustryProjection',CompanyId=company_id,IndustryId=industry['industry_id'],IndustryName=industry['name'])
             await writer.insert('b2b_networking_db','public','CompanyMembershipProjection',MembershipId=member,TenantId=tenant,CompanyId=company_id,PackageId=package,Status='ACTIVE',SourceVersion=1,UpdatedAt=old)

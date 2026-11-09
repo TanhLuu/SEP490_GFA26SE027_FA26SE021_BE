@@ -12,8 +12,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Payments.PaymentSettlementActions>();
         services.AddScoped<Features.Payments.PaymentCheckoutActions>();
         services.AddScoped<Features.Payments.PaymentCancellationActions>();
-        services.AddScoped<Features.ChargeRules.ChargeRuleActions>();
-        services.AddScoped<Features.TenantPaymentConfigurations.TenantConfigurationActions>();
+        services.AddScoped<Features.PayoutAccounts.PayoutAccountActions>();
         services.AddScoped<Features.Invoices.InvoiceDetailActions>();
         services.AddTransient(typeof(MediatR.IPipelineBehavior<, >), typeof(Behaviors.TenantActivityBehavior<, >));
         return services;

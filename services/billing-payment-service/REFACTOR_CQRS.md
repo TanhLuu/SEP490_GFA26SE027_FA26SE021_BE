@@ -9,7 +9,7 @@ Application/
   Abstractions/ {Messaging}
   Behaviors/
   Common/
-  Features/ {AssociationBillingOverview, AssociationRevenue, ChargeRules, EventFeeInvoices, FinanceWorkspace, FinancialLifecycle, Insights, Invoices, MembershipFeeInvoices, MerchantConfiguration, OutboxDelivery, PaymentAdministration, PaymentChannels, Payments, PayOsWebhook, PlatformSubscriptionInvoices, Receipts, TenantPaymentConfigurations}
+  Features/ {AssociationBillingOverview, AssociationRevenue, EventFeeInvoices, FinanceWorkspace, FinancialLifecycle, Insights, Invoices, MembershipFeeInvoices, MerchantConfiguration, OutboxDelivery, PaymentChannels, Payments, PayOsWebhook, PlatformSubscriptionInvoices, Receipts, TenantPaymentConfigurations}
   IntegrationEvents/
 Infrastructure/
   External/
@@ -24,7 +24,7 @@ Infrastructure/
 - Tách port lưu trữ theo nghiệp vụ. Giữ các kiểm tra kỹ thuật của storage về schema, ranh giới tenant và unique/concurrency để bảo vệ dữ liệu.
 - Bỏ `.gitkeep`, thư mục nguồn rỗng, request/handler chuyển tiếp bị trùng và private member không dùng. Định dạng C# đã được so token trước/sau, không đổi biểu thức hoặc literal. Lớp bọc tên cũ chỉ tồn tại trong test, gọi handler thật.
 - Service đã bỏ: `BillingConfigurationService`, `EventFeeInvoiceService`, `FinanceWorkspaceService`, `FinancialHistoryService`, `InvoiceService`, `MerchantConfigurationService`, `PaymentAdministrationService`, `PaymentService`, `ReceiptService`.
-- Store ports sau tách: `IAssociationBillingOverviewStore`, `IAssociationRevenueStore`, `IAutomaticReceiptStore`, `IChargeRuleStore`, `IEngagementPaymentStore`, `IEventFeeCancellationStore`, `IFinanceWorkspaceStore`, `IFinancialHistoryStore`, `IFinancialStore`, `IInsightsStore`, `IInvoiceSourceStore`, `IInvoiceStore`, `IMerchantReceivingStore`, `IMerchantStore`, `IOutboxStore`, `IPaymentAdministrationStore`, `IPaymentChannelAdministrationStore`, `IPaymentConfigurationStore`, `IPaymentSettlementStore`, `IPaymentStore`, `IReceivingChannelStore`, `ITenantPaymentConfigurationStore`.
+- Store ports sau tách: `IAssociationBillingOverviewStore`, `IAssociationRevenueStore`, `IAutomaticReceiptStore`, `IEngagementPaymentStore`, `IEventFeeCancellationStore`, `IFinanceWorkspaceStore`, `IFinancialHistoryStore`, `IFinancialStore`, `IInsightsStore`, `IInvoiceSourceStore`, `IInvoiceStore`, `IMerchantReceivingStore`, `IMerchantStore`, `IOutboxStore`, `IPaymentChannelAdministrationStore`, `IPaymentConfigurationStore`, `IPaymentSettlementStore`, `IPaymentStore`, `IReceivingChannelStore`, `ITenantPaymentConfigurationStore`.
 
 ## Kiểm thử
 
