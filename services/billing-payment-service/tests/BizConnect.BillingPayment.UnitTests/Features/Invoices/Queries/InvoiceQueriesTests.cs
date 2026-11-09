@@ -44,13 +44,13 @@ public sealed class InvoiceQueriesTests
         Expect.Failure(() => List(Who.Association(_tenant), new InvoiceQuery { TenantId = _tenant, PageSize = 101 }), "INVALID_PAGINATION");
 
     // FN-052-02 View invoice and transaction details
-    [Fact, UnitCase("FN-052-02", "UTCID03", "N", Pre = "Association admin; member invoice with 1 line", Input = "open invoice", Return = "Detail with 1 line")]
+    [Fact, UnitCase("FN-052-02", "UTCID03", "N", Pre = "Association admin; member invoice with a description", Input = "open invoice", Return = "Detail with a description")]
     public async Task FN052_02_UTCID03_AssociationOpensInvoice()
     {
         var invoice = _ledger.Add(Make.Membership(_tenant, _company));
-        _ledger.Lines.Add(new InvoiceLine { InvoiceLineId = Guid.NewGuid(), InvoiceId = invoice.InvoiceId, DescriptionSnapshot = "Hội phí", Quantity = 1, UnitPrice = 500000m, Amount = 500000m });
+        invoice.Description = "Membership fee";
 
-        Assert.Single((await Get(Who.Association(_tenant), invoice.InvoiceId)).Lines);
+        Assert.Equal(invoice.Description, (await Get(Who.Association(_tenant), invoice.InvoiceId)).Invoice.Description);
     }
 
     [Fact, UnitCase("FN-052-02", "UTCID04", "A", Pre = "Admin of another association", Input = "open T1's invoice", Return = "No data", Exception = "BillingException 403 INVOICE_READ_FORBIDDEN")]

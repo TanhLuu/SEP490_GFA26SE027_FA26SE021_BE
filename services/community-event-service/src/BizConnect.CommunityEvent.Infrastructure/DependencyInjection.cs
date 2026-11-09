@@ -30,7 +30,6 @@ public static class DependencyInjection
         services.AddScoped<Application.Common.ICommunityAccessAuthorizer, Application.Common.CommunityAccessAuthorizer>();
         services.TryAddSingleton<Application.Features.CheckIn.IVenueCodeKey, Application.Features.CheckIn.UnavailableVenueCodeKey>();
         services.TryAddScoped<Application.Features.Events.IEventParticipantBoundary, Application.Features.Events.UnavailableEventBoundary>();
-        services.TryAddScoped<Application.Features.Events.IEventFeeConfigurationBoundary, Application.Features.Events.UnavailableEventBoundary>();
         services.TryAddScoped<Application.Features.Events.IEventPaymentCancellation, Application.Features.Events.UnavailableEventBoundary>();
         services.TryAddScoped<Application.Features.Voting.IVotingFeatureGate, Application.Features.Voting.UnavailableVotingBoundary>();
         services.TryAddScoped<Application.Features.Voting.IVotingEligibilityProvider, Application.Features.Voting.UnavailableVotingBoundary>();
@@ -134,7 +133,6 @@ internal static class IntegrationRegistration
         // Paid events: fee price check before publishing, invoice per registration, confirmation once PAID (Billing).
         services.AddHttpClient(nameof(BillingEventFeeClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<BillingEventFeeClient>();
-        services.AddScoped<IEventFeeConfigurationBoundary>(sp => sp.GetRequiredService<BillingEventFeeClient>().Configured ? sp.GetRequiredService<BillingEventFeeClient>() : new UnavailableEventBoundary());
         services.AddScoped<IEventPaymentCancellation>(sp => sp.GetRequiredService<BillingEventFeeClient>());
         services.AddScoped<IEventBillingClient>(sp => sp.GetRequiredService<BillingEventFeeClient>());
         services.AddScoped<IEventFeeOutcomeSender, ScopedEventFeeOutcomeSender>();

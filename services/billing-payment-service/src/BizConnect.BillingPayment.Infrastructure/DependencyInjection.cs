@@ -7,14 +7,10 @@ using BizConnect.BillingPayment.Application.IntegrationEvents;
 using BizConnect.BillingPayment.Application.Features.Insights;
 using BizConnect.BillingPayment.Application.Features.AssociationBillingOverview;
 using BizConnect.BillingPayment.Application.Features.AssociationRevenue;
-using BizConnect.BillingPayment.Application.Features.PaymentAdministration;
 using BizConnect.BillingPayment.Application.Features.FinanceWorkspace;
-using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
 using BizConnect.BillingPayment.Application.Features.Invoices;
 using BizConnect.BillingPayment.Application.Features.FinancialLifecycle;
-using BizConnect.BillingPayment.Application.Features.PaymentChannels;
-using BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations;
-using BizConnect.BillingPayment.Application.Features.ChargeRules;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.Persistence;
 using BizConnect.Tenancy;
@@ -38,15 +34,9 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         services.AddTenantSession();
         services.AddDbContext<BillingPaymentDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.ChargeRules.IChargeRuleStore, BillingConfigurationStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.TenantPaymentConfigurations.ITenantPaymentConfigurationStore, BillingConfigurationStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.PaymentChannels.IReceivingChannelStore, BillingConfigurationStore>();
-        services.AddScoped<IPaymentChannelAdministrationStore, PaymentChannelAdministrationStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.MerchantConfiguration.IMerchantStore, MerchantStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.MerchantConfiguration.IMerchantReceivingStore, MerchantStore>();
+        services.AddScoped<IPayoutAccountStore, PayoutAccountStore>();
         services.AddSingleton<IMerchantCipher, BizConnect.BillingPayment.Infrastructure.External.MerchantCipher>();
-        services.AddScoped<IMerchantCredentialSource, BizConnect.BillingPayment.Infrastructure.External.MerchantCredentialSource>();
-        services.AddScoped<IMerchantReadiness, BizConnect.BillingPayment.Infrastructure.External.MerchantReadiness>();
+        services.AddScoped<IPayoutAccountSource, BizConnect.BillingPayment.Infrastructure.External.PayoutAccountSource>();
         // PayOS waits for its test delivery to the webhook before answering confirm-webhook.
         services.AddHttpClient<IWebhookRegistrar, BizConnect.BillingPayment.Infrastructure.External.PayOsWebhookRegistrar>(client =>
         {
@@ -57,7 +47,6 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Invoices.IInvoiceSourceStore, InvoiceStore>();
         services.AddScoped<IAssociationRevenueStore, AssociationRevenueStore>();
         services.AddScoped<IAssociationBillingOverviewStore, AssociationBillingOverviewStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.PaymentAdministration.IPaymentAdministrationStore, PaymentAdministrationStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.FinanceWorkspace.IFinanceWorkspaceStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.FinanceWorkspaceStore>();
         services.AddSingleton<IBillingServiceIdentityVerifier, JwtBillingServiceIdentityVerifier>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
@@ -65,9 +54,8 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSettlementStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IEventFeeCancellationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         // SA selects the active channel; `Payments:Provider` is the compatibility fallback.
-        services.AddSingleton<BizConnect.BillingPayment.Application.Features.Payments.IPaymentProviderSelection, BizConnect.BillingPayment.Infrastructure.External.ConfiguredPaymentProviderSelection>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsRuntime, BizConnect.BillingPayment.Infrastructure.External.PayOsRuntime>();
-        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsSecretResolver, BizConnect.BillingPayment.Infrastructure.External.ConfigurationPayOsSecretResolver>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsSecretResolver, BizConnect.BillingPayment.Infrastructure.External.PayoutPayOsSecretResolver>();
         services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Payments.IPayOsClient, BizConnect.BillingPayment.Infrastructure.External.PayOsClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);

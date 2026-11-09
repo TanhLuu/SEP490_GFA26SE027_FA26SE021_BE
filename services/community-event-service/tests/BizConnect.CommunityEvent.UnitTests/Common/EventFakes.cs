@@ -86,17 +86,16 @@ internal sealed class EventBoundary : IEventParticipantBoundary, IEventQuotaPoli
     public EventParticipantContext Participant { get; set; } = new(TestData.Tenant, TestData.Account, TestData.Company, true, TestData.Membership, true);
     public decimal? Limit { get; set; } = 10;
     public bool Configured { get; set; } = true;
-    public bool ValidConfiguration { get; set; } = true;
     public Exception? Failure { get; set; }
     public EventInvoiceRef? Invoice { get; set; } = new(Guid.NewGuid(), "PENDING");
     public List<Guid> Cancellations { get; } = [];
     public List<Guid> Creations { get; } = [];
+    public decimal? InvoicedAmount { get; private set; }
     public List<Guid> Provisions { get; } = [];
     public Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) => Failure is null ? Task.FromResult(Participant) : Task.FromException<EventParticipantContext>(Failure);
     public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => Failure is null ? Task.FromResult(Limit) : Task.FromException<decimal?>(Failure);
-    public Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct) => Failure is null ? Task.FromResult(ValidConfiguration) : Task.FromException<bool>(Failure);
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) { if (Failure is not null) return Task.FromException(Failure); Cancellations.AddRange(registrations); return Task.CompletedTask; }
-    public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, Guid registration, Guid company, DateTimeOffset due, CancellationToken ct) { Creations.Add(registration); return Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure); }
+    public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct) { InvoicedAmount = amount; Creations.Add(registration); return Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure); }
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure);
     public Task<EventRegistrationDto> TryProvisionAsync(Guid tenantId, Guid requestId, EventRegistrationDto registration, CancellationToken ct) { Provisions.Add(requestId); return Task.FromResult(registration); }
 }

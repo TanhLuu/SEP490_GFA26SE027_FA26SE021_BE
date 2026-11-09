@@ -24,6 +24,7 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
         SourceType = InvoiceSourceType.MEMBERSHIP_FEE,
         SourceId = Guid.NewGuid(),
         InvoiceNumber = "R5-" + Guid.NewGuid().ToString("N"),
+        Description = "Membership fee", PriceSourceType = "MEMBERSHIP_PACKAGE_VERSION", PriceSourceId = Guid.NewGuid(),
         Subtotal = 10000,
         TotalAmount = 10000,
         Status = InvoiceStatus.DRAFT,
@@ -120,7 +121,7 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
     public async Task Api_protects_financial_data()
     {
         await using var api = fixture.Api();
-        await api.AssertAnonymousDenied("/api/billing/invoices", "/api/billing/payment-channels");
+        await api.AssertAnonymousDenied("/api/billing/invoices", "/api/admin/billing/payout-account");
     }
 
     private sealed class Identity(BillingIdentity identity) : IBillingIdentityVerifier
@@ -157,7 +158,7 @@ public sealed class Report5PersistenceTests(Report5Fixture fixture) : IClassFixt
         Assert.Equal(ownInvoice.InvoiceId, page.GetProperty("items")[0].GetProperty("invoiceId").GetGuid());
         using var other = await client.GetAsync($"/api/billing/invoices?tenantId={tenant}&payerId={Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
-        using var platform = await client.GetAsync("/api/admin/billing/payment-channels");
+        using var platform = await client.GetAsync("/api/admin/billing/payout-account");
         Assert.Equal(HttpStatusCode.Forbidden, platform.StatusCode);
     }
 }

@@ -132,7 +132,7 @@ public sealed class TenantHostBoundary : IDisposable
         var segments = PublicInternalApiBoundary.Segments(path);
         if (segments.Count < 2 || segments[0].Equals("health", StringComparison.OrdinalIgnoreCase)) return true;
         var normalized = "/" + string.Join('/', segments);
-        if (normalized.Equals("/billing-payment/api/billing/platform-payment-channel", StringComparison.OrdinalIgnoreCase)
+        if (normalized.Equals("/billing-payment/api/billing/payout-account/availability", StringComparison.OrdinalIgnoreCase)
             || normalized.Equals("/billing-payment/api/billing/payos/webhook", StringComparison.OrdinalIgnoreCase)
             || normalized.Equals("/b2b-networking/api/b2b/business-cards/resolve", StringComparison.OrdinalIgnoreCase)
             || segments.Count == 5 && segments[0] == "company-membership" && segments[1] == "api"

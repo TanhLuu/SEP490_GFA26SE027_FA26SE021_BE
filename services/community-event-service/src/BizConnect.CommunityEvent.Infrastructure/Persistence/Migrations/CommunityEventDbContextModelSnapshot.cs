@@ -525,6 +525,11 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
+                    b.Property<decimal?>("FeeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("fee_amount");
+
                     b.Property<string>("OnlineUrl")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")

@@ -14,6 +14,9 @@ public sealed class Invoice
     public InvoiceSourceType SourceType { get; set; }
     public Guid SourceId { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string PriceSourceType { get; set; } = string.Empty;
+    public Guid? PriceSourceId { get; set; }
     public decimal Subtotal { get; set; }
     /// <summary>Promotion taken off the subtotal (TotalAmount = Subtotal - DiscountAmount); 0 when none.</summary>
     public decimal DiscountAmount { get; set; }

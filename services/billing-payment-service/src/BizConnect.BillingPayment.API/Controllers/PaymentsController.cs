@@ -1,3 +1,4 @@
+using BizConnect.BillingPayment.Application.Features.FinancialLifecycle;
 using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.Common;
 using MediatR;
@@ -11,6 +12,10 @@ namespace BizConnect.BillingPayment.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PaymentsController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("invoices/{invoiceId:guid}/payment-attempts")]
+    public Task<IReadOnlyList<PaymentAttemptView>> PaymentAttempts(Guid invoiceId, CancellationToken ct) => mediator.Send(new CQRS.FinancialLifecycle.Queries.PaymentAttempts.PaymentAttemptsQuery(invoiceId), ct);
+    [HttpGet("invoices/{invoiceId:guid}/receipt")]
+    public Task<ReceiptView> Receipt(Guid invoiceId, CancellationToken ct) => mediator.Send(new CQRS.FinancialLifecycle.Queries.InvoiceReceipt.InvoiceReceiptQuery(invoiceId), ct);
     [HttpGet("invoices/{invoiceId:guid}/checkout-summary")]
     public Task<InvoiceCheckoutSummary> Summary(Guid invoiceId, CancellationToken ct) => mediator.Send(new CQRS.Payments.Queries.CheckoutSummary.CheckoutSummaryQuery(invoiceId), ct);
     [HttpPost("invoices/{invoiceId:guid}/payment-intents")]

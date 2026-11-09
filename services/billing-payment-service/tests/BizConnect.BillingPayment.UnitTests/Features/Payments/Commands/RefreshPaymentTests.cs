@@ -27,6 +27,8 @@ public sealed class RefreshPaymentTests
         Assert.Equal(PaymentIntentStatus.SUCCEEDED, intent.Status);
         Assert.Equal(InvoiceStatus.PAID, invoice.Status);
         Assert.Equal("PAYOS-REF001", Assert.Single(_w.Ledger.Transactions).ProviderTransactionId);
+        Assert.Equal(invoice.InvoiceId, Assert.Single(_w.Ledger.Transactions).InvoiceId);
+        Assert.Equal(invoice.PaidAmount, await _w.Ledger.ReceivedAsync(invoice.InvoiceId, default));
         Assert.Single(_w.Ledger.Receipts);
     }
 

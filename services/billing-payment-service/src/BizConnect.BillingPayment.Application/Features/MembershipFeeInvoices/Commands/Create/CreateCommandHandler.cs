@@ -16,9 +16,9 @@ public sealed class CreateCommandHandler(IInvoiceStore storeInvoiceStore, IInvoi
         var request = command.Request;
         serviceActor.MembershipCaller(request.TenantId);
         Require(request.MembershipFeeObligationId != Guid.Empty && request.CompanyId != Guid.Empty && request.MembershipPackageId != Guid.Empty && request.DueAt != default, 400, "INVALID_MEMBERSHIP_FEE_REQUEST");
+        Require(request.PackageVersionId is { } id && id != Guid.Empty && request.Amount is { } offered && ConfigurationRules.Amount(offered) && request.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_MEMBERSHIP_PACKAGE_PRICE");
         var due = InvoiceRules.Utc(request.DueAt);
         var discount = request.DiscountAmount ?? 0m;
-        // A promotion is part of a package-version price snapshot only; legacy ChargeRule obligations never carry one.
         Require(discount == 0m && request.DiscountDescription is null && request.PromotionId is null || discount > 0m && request.PackageVersionId is not null && request.Amount is { } listed && discount < listed && decimal.Round(discount, 2) == discount && !string.IsNullOrWhiteSpace(request.DiscountDescription) && request.DiscountDescription.Length <= 200 && request.PromotionId is { } promotion && promotion != Guid.Empty, 400, "INVALID_MEMBERSHIP_DISCOUNT");
         return storeInvoiceSourceStore.InSourceTransactionAsync<MembershipFeeInvoiceOutcome>(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, request.TenantId, async () =>
         {
@@ -29,37 +29,18 @@ public sealed class CreateCommandHandler(IInvoiceStore storeInvoiceStore, IInvoi
             if (existing.Count == 1)
             {
                 var invoice = existing[0];
-                var lines = await storeInvoiceStore.LinesAsync(invoice.InvoiceId, ct);
-                Require(invoice.TenantId == request.TenantId && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == request.CompanyId && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == request.TenantId && invoice.DueAt == due && lines.Count == 1 && lines[0].DescriptionSnapshot == MembershipDescription(request.MembershipPackageId) && ((request.PackageVersionId is null && lines[0].SourceType == "CHARGE_RULE") || (request.PackageVersionId is not null && lines[0].SourceType == "MEMBERSHIP_PACKAGE_VERSION" && lines[0].SourceId == request.PackageVersionId && lines[0].Amount == request.Amount)) && lines[0].SourceId is not null && lines[0].SourceId != Guid.Empty && lines[0].Quantity == 1 && lines[0].UnitPrice == lines[0].Amount && lines[0].Amount > 0 && invoice.Subtotal == lines[0].Amount && invoice.DiscountAmount == discount && invoice.DiscountDescription == request.DiscountDescription && invoice.DiscountSourceId == request.PromotionId && invoice.TotalAmount == invoice.Subtotal - invoice.DiscountAmount, 409, "SOURCE_IDEMPOTENCY_CONFLICT");
+                Require(invoice.TenantId == request.TenantId && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == request.CompanyId && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == request.TenantId && invoice.DueAt == due && (invoice.PriceSourceType == "MEMBERSHIP_PACKAGE_VERSION" && invoice.PriceSourceId == request.PackageVersionId && invoice.Subtotal == request.Amount) && invoice.PriceSourceId is not null && invoice.PriceSourceId != Guid.Empty && invoice.Subtotal > 0 && invoice.DiscountAmount == discount && invoice.DiscountDescription == request.DiscountDescription && invoice.DiscountSourceId == request.PromotionId && invoice.TotalAmount == invoice.Subtotal - invoice.DiscountAmount, 409, "SOURCE_IDEMPOTENCY_CONFLICT");
                 return new(false, View(invoice));
             }
 
             var now = InvoiceRules.Utc(clock.GetUtcNow());
-            decimal amount;
-            Guid priceSource;
-            string priceSourceType;
-            if (request.PackageVersionId is { } versionId)
-            {
-                Require(versionId != Guid.Empty && request.Amount is { } offered && ConfigurationRules.Amount(offered) && request.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_MEMBERSHIP_PACKAGE_PRICE");
-                amount = request.Amount!.Value;
-                priceSource = versionId;
-                priceSourceType = "MEMBERSHIP_PACKAGE_VERSION";
-            }
-            else
-            {
-                // Legacy obligations retain their original Billing ChargeRule price and invoice identity.
-                var prices = await storeInvoiceSourceStore.EffectiveMembershipRulesAsync(request.TenantId, request.MembershipPackageId, now, ct);
-                Require(prices.Count > 0, 422, "MEMBERSHIP_CHARGE_RULE_NOT_AVAILABLE");
-                Require(prices.Count == 1, 409, "AMBIGUOUS_MEMBERSHIP_CHARGE_RULE");
-                Require(ConfigurationRules.Amount(prices[0].Amount), 422, "INVALID_MEMBERSHIP_PRICE");
-                amount = prices[0].Amount;
-                priceSource = prices[0].ChargeRuleId;
-                priceSourceType = "CHARGE_RULE";
-            }
+            var amount = request.Amount!.Value;
+            var priceSource = request.PackageVersionId!.Value;
+            const string priceSourceType = "MEMBERSHIP_PACKAGE_VERSION";
 
-            var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId), [new(MembershipDescription(request.MembershipPackageId), 1, amount, priceSourceType, priceSource)], due, now, ActorType.SYSTEM, null, discount > 0m ? new InvoiceDiscount(discount, request.DiscountDescription!, request.PromotionId!.Value) : null));
+            var draft = Policy(() => InvoiceRules.CreateDraft(InvoiceSourceType.MEMBERSHIP_FEE, request.MembershipFeeObligationId, new(request.TenantId, PayerType.COMPANY, request.CompanyId, PayeeType.TENANT, request.TenantId), MembershipDescription(request.PackageName, request.BillingCycle), amount, priceSourceType, priceSource, due, now, ActorType.SYSTEM, null, discount > 0m ? new InvoiceDiscount(discount, request.DiscountDescription!, request.PromotionId!.Value) : null));
             var issued = Policy(() => InvoiceRules.Transition(draft.Invoice, InvoiceStatus.ISSUED, 0, now, ActorType.SYSTEM, null, "Membership Fee obligation issued"));
-            storeInvoiceSourceStore.AddInvoice(draft.Invoice, draft.Lines, draft.InitialHistory);
+            storeInvoiceSourceStore.AddInvoice(draft.Invoice, draft.InitialHistory);
             storeInvoiceStore.AddHistory(issued);
             // Initial issuance has exactly one source-specific event. Generic status events accompany later actions.
             storeInvoiceStore.AddEvent(InvoiceEvents.Issued(draft.Invoice));

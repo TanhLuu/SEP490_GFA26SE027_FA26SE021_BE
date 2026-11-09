@@ -17,13 +17,12 @@ public sealed class InsightsStore(BillingPaymentDbContext db) : IInsightsStore
     }
 
     public Task<int> StatusCountAsync(Guid tenant, InvoiceStatus status, CancellationToken ct) => db.Invoices.CountAsync(x => x.TenantId == tenant && x.Status == status, ct);
-    // Sum successful verified allocations, not invoice face values or provider intent.
+    // Sum successful verified transactions of each invoice.
     public Task<decimal?> CollectedAsync(Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) => (
-        from a in db.PaymentAllocations
-        join t in db.PaymentTransactions on a.PaymentTransactionId equals t.PaymentTransactionId
-        join i in db.Invoices on a.InvoiceId equals i.InvoiceId
+        from t in db.PaymentTransactions
+        join i in db.Invoices on t.InvoiceId equals i.InvoiceId
         where i.TenantId == tenant && t.TransactionType == TransactionType.PAYMENT && t.Status == PaymentTransactionStatus.SUCCEEDED && t.VerifiedAt != null && t.VerifiedAt >= start && t.VerifiedAt < end
-        select a.AllocatedAmount).GroupBy(_ => 1).Select(g => (decimal? )g.Sum()).SingleOrDefaultAsync(ct);
+        select t.Amount).GroupBy(_ => 1).Select(g => (decimal? )g.Sum()).SingleOrDefaultAsync(ct);
     public Task<InvoiceStatusHistory[]> HistoryAsync(Guid tenant, Guid? after, int size, CancellationToken ct) => (
         from h in db.InvoiceStatusHistories.AsNoTracking()join i in db.Invoices on h.InvoiceId equals i.InvoiceId
         where i.TenantId == tenant && (after == null || h.InvoiceStatusHistoryId.CompareTo(after.Value) > 0)orderby h.InvoiceStatusHistoryId

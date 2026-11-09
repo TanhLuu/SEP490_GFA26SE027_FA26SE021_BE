@@ -120,7 +120,7 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
         var previous = await settlement.TransactionAsync(transactionId, ct);
         if (previous is not null)
         {
-            BillingActor.Require(previous.PaymentIntentId == intent.PaymentIntentId && previous.Amount == intent.RequestedAmount && previous.Status == PaymentTransactionStatus.SUCCEEDED && intent.Status == PaymentIntentStatus.SUCCEEDED, 409, result.Provider + "_TRANSACTION_REPLAY_CONFLICT");
+            BillingActor.Require(previous.InvoiceId == invoice.InvoiceId && previous.PaymentIntentId == intent.PaymentIntentId && previous.Amount == intent.RequestedAmount && previous.Status == PaymentTransactionStatus.SUCCEEDED && intent.Status == PaymentIntentStatus.SUCCEEDED, 409, result.Provider + "_TRANSACTION_REPLAY_CONFLICT");
             if (result.OccurredAt is { } providerTime)
             {
                 var occurredAt = InvoiceRules.Utc(providerTime);
@@ -152,16 +152,17 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
         }
         BillingActor.Require(intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING, 409, "PAYMENT_INTENT_TERMINAL_CONFLICT");
         BillingActor.Require(PaymentRules.Collectible(invoice.Status) && invoice.PaidAmount == 0 && intent.RequestedAmount == invoice.TotalAmount, 409, "PAYMENT_OVERPAYMENT_OR_INVOICE_CLOSED");
-        var allocated = await settlement.AllocatedAsync(invoice.InvoiceId, ct);
-        BillingActor.Require(allocated == invoice.PaidAmount, 409, "INVOICE_ALLOCATION_INVARIANT_VIOLATION");
+        var received = await settlement.ReceivedAsync(invoice.InvoiceId, ct);
+        BillingActor.Require(received == invoice.PaidAmount, 409, "INVOICE_PAYMENT_INVARIANT_VIOLATION");
         // Preserve the provider transaction time separately from the time of verification.
         var occurred = result.OccurredAt ?? throw new BillingException(503, "PAYOS_TRANSACTION_TIME_UNAVAILABLE");
         BillingActor.Require(occurred >= intent.CreatedAt.AddMinutes(-5) && occurred <= Now.AddMinutes(5), 409, result.Provider + "_RESULT_TIME_INVALID");
         var transaction = new PaymentTransaction
         {
             PaymentTransactionId = Guid.NewGuid(),
+            InvoiceId = invoice.InvoiceId,
             PaymentIntentId = intent.PaymentIntentId,
-            PaymentChannelId = intent.PaymentChannelId,
+            PayoutAccountId = intent.PayoutAccountId,
             ProviderTransactionId = transactionId,
             TransactionType = TransactionType.PAYMENT,
             Amount = intent.RequestedAmount,
@@ -170,9 +171,9 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
             VerifiedAt = Now,
             CreatedAt = Now
         };
-        settlement.AddTransaction(transaction, new PaymentAllocation { PaymentAllocationId = Guid.NewGuid(), InvoiceId = invoice.InvoiceId, PaymentTransactionId = transaction.PaymentTransactionId, AllocatedAmount = transaction.Amount, AllocatedAt = Now });
+        settlement.AddTransaction(transaction);
         var from = invoice.Status;
-        invoice.PaidAmount = allocated + transaction.Amount;
+        invoice.PaidAmount = received + transaction.Amount;
         invoice.Status = InvoiceStatus.PAID;
         invoice.PaidAt = InvoiceRules.Utc(occurred);
         invoice.UpdatedAt = Now;

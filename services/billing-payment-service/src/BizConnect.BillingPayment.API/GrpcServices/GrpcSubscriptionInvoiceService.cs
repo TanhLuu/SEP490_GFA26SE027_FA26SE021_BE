@@ -19,7 +19,7 @@ public sealed class GrpcSubscriptionInvoiceService(IMediator mediator) : Billing
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_SUBSCRIPTION_INVOICE_REQUEST"));
         }
 
-        var req = new PlatformSubscriptionInvoiceRequestV1(subscriptionId, tenantId, planVersionId, amount, request.BillingPeriod, request.Operation, dueAt);
+        var req = new PlatformSubscriptionInvoiceRequestV1(subscriptionId, tenantId, planVersionId, amount, request.BillingPeriod, request.Operation, dueAt, string.IsNullOrEmpty(request.PlanName) ? null : request.PlanName);
         var result = await mediator.Send(new CQRS.PlatformSubscriptionInvoices.Commands.Create.CreateCommand(req), context.CancellationToken);
         var inv = result.Invoice;
         return new SubscriptionInvoiceResponse
@@ -66,10 +66,8 @@ public sealed class GrpcSubscriptionInvoiceService(IMediator mediator) : Billing
                 Amount = inv.TotalAmount.ToString(CultureInfo.InvariantCulture)
             }
         };
-        foreach (var line in detail.Lines)
-        {
-            response.Lines.Add(new InvoiceLineItem { LineId = line.InvoiceLineId.ToString("D"), Description = line.DescriptionSnapshot, Quantity = line.Quantity.ToString(CultureInfo.InvariantCulture), UnitPrice = line.UnitPrice.ToString(CultureInfo.InvariantCulture), LineTotal = line.Amount.ToString(CultureInfo.InvariantCulture) });
-        }
+        // Keep the gRPC contract: one item represents the invoice's single price snapshot.
+        response.Lines.Add(new InvoiceLineItem { LineId = inv.InvoiceId.ToString("D"), Description = inv.Description, Quantity = "1", UnitPrice = inv.Subtotal.ToString(CultureInfo.InvariantCulture), LineTotal = inv.Subtotal.ToString(CultureInfo.InvariantCulture) });
 
         return response;
     }

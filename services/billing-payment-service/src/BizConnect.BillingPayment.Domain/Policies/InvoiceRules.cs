@@ -9,8 +9,7 @@ public sealed class InvoicePolicyException(string code, bool conflict = false) :
     public bool IsConflict { get; } = conflict;
 }
 public sealed record InvoiceParties(Guid TenantId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId);
-public sealed record DraftLine(string Description, decimal Quantity, decimal UnitPrice, string SourceType, Guid? SourceId);
-public sealed record InvoiceDraft(Invoice Invoice, IReadOnlyList<InvoiceLine> Lines, InvoiceStatusHistory InitialHistory);
+public sealed record InvoiceDraft(Invoice Invoice, InvoiceStatusHistory InitialHistory);
 /// <summary>A promotion taken off the whole invoice; the payer pays Subtotal - Amount, which must stay above zero.</summary>
 public sealed record InvoiceDiscount(decimal Amount, string Description, Guid SourceId);
 
@@ -30,27 +29,17 @@ public static class InvoiceRules
             : parties.PayerType == PayerType.COMPANY && parties.PayeeType == PayeeType.TENANT && parties.PayeeId == parties.TenantId;
         Require(valid, "INVALID_INVOICE_PARTIES");
     }
-    public static decimal LineAmount(decimal quantity, decimal unitPrice)
-    {
-        Require(quantity > 0 && quantity <= 99999999999999.9999m && decimal.Round(quantity, 4) == quantity, "INVALID_LINE_QUANTITY");
-        Require(unitPrice >= 0 && unitPrice <= MaxMoney && decimal.Round(unitPrice, 2) == unitPrice, "INVALID_LINE_UNIT_PRICE");
-        decimal amount;
-        try { amount = checked(quantity * unitPrice); }
-        catch (OverflowException) { throw new InvoicePolicyException("INVALID_LINE_AMOUNT"); }
-        Require(amount <= MaxMoney && decimal.Round(amount, 2) == amount, "INVALID_LINE_AMOUNT");
-        return amount;
-    }
     public static InvoiceDraft CreateDraft(InvoiceSourceType source, Guid sourceId, InvoiceParties parties,
-        IReadOnlyList<DraftLine> input, DateTimeOffset? dueAt, DateTimeOffset now, ActorType actor, Guid? actorId,
+        string description, decimal amount, string priceSourceType, Guid? priceSourceId, DateTimeOffset? dueAt, DateTimeOffset now, ActorType actor, Guid? actorId,
         InvoiceDiscount? discount = null)
     {
         Parties(source, parties); Require(sourceId != Guid.Empty && now != default, "INVALID_INVOICE_IDENTITY");
-        Require(input.Count is > 0 and <= 100, "INVALID_INVOICE_LINES");
         Require(dueAt is null || dueAt != default, "INVALID_DUE_AT");
         Actor(actor, actorId);
         var id = Guid.NewGuid(); var time = Utc(now);
         var invoice = new Invoice
         {
+            Description = description, Subtotal = amount, PriceSourceType = priceSourceType, PriceSourceId = priceSourceId,
             InvoiceId = id, TenantId = parties.TenantId, PayerType = parties.PayerType, PayerId = parties.PayerId,
             PayeeType = parties.PayeeType, PayeeId = parties.PayeeId, SourceType = source, SourceId = sourceId,
             InvoiceNumber = $"INV-{time:yyyyMMdd}-{id:N}", Status = InvoiceStatus.DRAFT,
@@ -63,43 +52,22 @@ public static class InvoiceRules
                 "INVALID_INVOICE_DISCOUNT");
             invoice.DiscountAmount = discount.Amount; invoice.DiscountDescription = discount.Description; invoice.DiscountSourceId = discount.SourceId;
         }
-        var lines = input.Select(line =>
-        {
-            Require(!string.IsNullOrWhiteSpace(line.Description) && line.Description.Length <= 500 &&
-                !string.IsNullOrWhiteSpace(line.SourceType) && line.SourceType.Length <= 50 && line.SourceId != Guid.Empty, "INVALID_LINE_SNAPSHOT");
-            return new InvoiceLine { InvoiceLineId = Guid.NewGuid(), InvoiceId = id, DescriptionSnapshot = line.Description,
-                Quantity = line.Quantity, UnitPrice = line.UnitPrice, Amount = LineAmount(line.Quantity, line.UnitPrice),
-                SourceType = line.SourceType, SourceId = line.SourceId };
-        }).ToArray();
-        SetDraftTotals(invoice, lines);
-        return new(invoice, lines, History(invoice, null, InvoiceStatus.DRAFT, actor, actorId, "Invoice created", time));
+        invoice.TotalAmount = amount - invoice.DiscountAmount;
+        ValidateSnapshot(invoice);
+        return new(invoice, History(invoice, null, InvoiceStatus.DRAFT, actor, actorId, "Invoice created", time));
     }
-    public static void SetDraftTotals(Invoice invoice, IReadOnlyList<InvoiceLine> lines)
+    private static void ValidateSnapshot(Invoice invoice)
     {
-        Require(invoice.Status == InvoiceStatus.DRAFT, "ISSUED_FINANCIAL_SNAPSHOT_IMMUTABLE", true);
-        ValidateLines(invoice, lines);
-        decimal total;
-        try { total = lines.Sum(line => line.Amount); }
-        catch (OverflowException) { throw new InvoicePolicyException("INVALID_INVOICE_TOTAL"); }
-        Require(total <= MaxMoney, "INVALID_INVOICE_TOTAL");
-        // A discount never makes the invoice free or negative: payment providers need a positive amount.
-        Require(invoice.DiscountAmount >= 0 && (invoice.DiscountAmount == 0 || invoice.DiscountAmount < total), "INVALID_INVOICE_DISCOUNT");
-        invoice.Subtotal = total; invoice.TotalAmount = total - invoice.DiscountAmount;
+        Require(!string.IsNullOrWhiteSpace(invoice.Description) && invoice.Description.Length <= 200, "INVALID_INVOICE_DESCRIPTION");
+        Require(!string.IsNullOrWhiteSpace(invoice.PriceSourceType) && invoice.PriceSourceType.Length <= 50 && invoice.PriceSourceId != Guid.Empty, "INVALID_PRICE_SOURCE");
+        Require(invoice.Subtotal > 0 && invoice.Subtotal <= MaxMoney && decimal.Round(invoice.Subtotal, 2) == invoice.Subtotal, "INVALID_INVOICE_PRICE");
+        Require(invoice.DiscountAmount >= 0 && invoice.DiscountAmount < invoice.Subtotal, "INVALID_INVOICE_DISCOUNT");
+        Require(invoice.TotalAmount == invoice.Subtotal - invoice.DiscountAmount, "INVOICE_TOTAL_INVARIANT_VIOLATION", true);
     }
-    public static void ValidateLines(Invoice invoice, IReadOnlyList<InvoiceLine> lines)
-    {
-        Require(lines.Count is > 0 and <= 100, "INVALID_INVOICE_LINES");
-        Require(lines.All(line => line.InvoiceId == invoice.InvoiceId && line.Amount == LineAmount(line.Quantity, line.UnitPrice)), "INVALID_LINE_AMOUNT");
-    }
-    public static void ValidateDraftForIssue(Invoice invoice, IReadOnlyList<InvoiceLine> lines)
+    public static void ValidateDraftForIssue(Invoice invoice)
     {
         Require(invoice.Status == InvoiceStatus.DRAFT, "INVALID_INVOICE_TRANSITION", true);
-        ValidateLines(invoice, lines);
-        decimal total;
-        try { total = lines.Sum(line => line.Amount); }
-        catch (OverflowException) { throw new InvoicePolicyException("INVALID_INVOICE_TOTAL"); }
-        Require(total <= MaxMoney && invoice.Subtotal == total && invoice.TotalAmount == total - invoice.DiscountAmount,
-            "INVOICE_TOTAL_INVARIANT_VIOLATION", true);
+        ValidateSnapshot(invoice);
     }
     private static void Actor(ActorType actor, Guid? id) =>
         Require(actor == ActorType.SYSTEM && id is null || actor == ActorType.ACCOUNT && id is not null && id != Guid.Empty, "INVALID_INVOICE_ACTOR");

@@ -1,4 +1,4 @@
-using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.BillingPayment.Domain.Enums;

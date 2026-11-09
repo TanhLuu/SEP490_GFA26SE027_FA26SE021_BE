@@ -20,6 +20,8 @@ message CreateSubscriptionInvoiceRequest {
   string billing_period = 6;
   string operation = 7;
   string due_at = 8;
+  // Plan name snapshot for the invoice description; empty from older callers.
+  string plan_name = 9;
 }
 
 message GetSubscriptionInvoiceBySourceRequest {

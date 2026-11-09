@@ -22,7 +22,7 @@ internal static class TestData
     public static EventConfiguration EventConfig() => new("Business meeting", Now.AddHours(2), Now.AddHours(4), ContentVisibility.PUBLIC, Capacity: 2, VenueName: "Hall");
     public static Event Event(EventStatus status = EventStatus.DRAFT, bool paid = false)
     {
-        var e = EventRules.Create(Tenant, Account, EventConfig() with { PaymentRequired = paid }, Now.AddDays(-1));
+        var e = EventRules.Create(Tenant, Account, EventConfig() with { PaymentRequired = paid, FeeAmount = paid ? 150000m : null }, Now.AddDays(-1));
         e.Version = 1;
         if (status is EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED or EventStatus.COMPLETED) EventRules.Transition(e, "publish", Now);
         if (status is EventStatus.OPEN or EventStatus.CLOSED or EventStatus.COMPLETED) EventRules.Transition(e, "open", Now);

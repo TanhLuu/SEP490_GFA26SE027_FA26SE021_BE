@@ -1,5 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
-using BizConnect.BillingPayment.Application.Features.MerchantConfiguration;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
 using BizConnect.BillingPayment.Application.Common;
 using System.Security.Cryptography;
 using System.Text;
@@ -34,8 +34,8 @@ public sealed class MerchantCipher(IConfiguration configuration) : IMerchantCiph
         throw Unavailable();
     }
 
-    private static byte[] Associated(MerchantCredential c, string version) => Encoding.UTF8.GetBytes($"Billing.Merchant|{c.MerchantCredentialId:D}|{c.ScopeType}|{c.ScopeId:D}|{c.PaymentChannelId:D}|{c.ProviderCode}|{c.TenantPaymentConfigurationId:D}|{c.MerchantId}|{version}");
-    public ProtectedMerchantCredential Protect(MerchantSecrets secrets, MerchantCredential binding)
+    private static byte[] Associated(PayoutAccount c, string version) => Encoding.UTF8.GetBytes($"Billing.Payout|{c.PayoutAccountId:D}|{version}");
+    public ProtectedMerchantKeys Protect(MerchantSecrets secrets, PayoutAccount binding)
     {
         var version = configuration["CredentialEncryption:CurrentKeyVersion"] ?? throw Unavailable();
         var key = Key(version);
@@ -56,7 +56,7 @@ public sealed class MerchantCipher(IConfiguration configuration) : IMerchantCiph
         }
     }
 
-    public MerchantSecrets Unprotect(MerchantCredential binding)
+    public MerchantSecrets Unprotect(PayoutAccount binding)
     {
         var data = binding.CredentialCiphertext;
         if (data.Length < 30 || data[0] != 1)
@@ -81,36 +81,21 @@ public sealed class MerchantCipher(IConfiguration configuration) : IMerchantCiph
     }
 }
 
-public sealed class MerchantCredentialSource(IMerchantStore storeMerchantStore, IMerchantCipher cipher, IConfiguration? configuration = null) : IMerchantCredentialSource
+
+public sealed class PayoutAccountSource(IPayoutAccountStore store, IMerchantCipher cipher) : IPayoutAccountSource
 {
-    public Task<MerchantCredential?> CurrentPlatformAsync(PaymentProvider provider, CancellationToken ct) => storeMerchantStore.CurrentPlatformAsync(provider, ct);
-    public Task<MerchantCredential?> FindAsync(Guid id, CancellationToken ct) => storeMerchantStore.FindAsync(id, ct);
-    public Task AuthorizeLegacyTenantAsync(string reference, PaymentProvider provider, Guid tenantId, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        // Old external references need explicit ownership; an AA cannot borrow platform/another tenant's keys.
-        var entries = configuration?.GetSection("PayOSCredentials").GetChildren().Where(x => x["Reference"] == reference).Take(2).ToArray();
-        BillingActor.Require(entries?.Length == 1 && Guid.TryParse(entries[0]["TenantId"], out var owner) && owner == tenantId && owner != Guid.Empty, 422, "TENANT_MERCHANT_SCOPE_NOT_CONFIGURED");
-        return Task.CompletedTask;
-    }
-
-    private async Task<MerchantCredential?> Stored(string reference, PaymentProvider provider, CancellationToken ct)
-    {
-        if (!reference.StartsWith(MerchantReferences.Prefix, StringComparison.Ordinal))
-            return null;
-        var id = MerchantReferences.Parse(reference) ?? throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
-        var c = await storeMerchantStore.FindAsync(id, ct);
-        BillingActor.Require(c is not null && c.ProviderCode == provider, 422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
-        return c;
-    }
-
+    public Task<PayoutAccount?> CurrentPlatformAsync(CancellationToken ct) => store.ActiveAsync(null, ct);
+    public Task<PayoutAccount?> FindAsync(Guid id, CancellationToken ct) => store.FindAsync(id, ct);
     public async Task<PayOsCredentials?> PayOsAsync(string reference, CancellationToken ct)
     {
-        var c = await Stored(reference, PaymentProvider.PAYOS, ct);
-        if (c is null)
-            return null;
-        var s = cipher.Unprotect(c);
-        BillingActor.Require(!string.IsNullOrWhiteSpace(s.ApiKey) && !string.IsNullOrWhiteSpace(s.ChecksumKey), 422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
-        return new(c.MerchantId, s.ApiKey!, s.ChecksumKey!);
+        var id = PayoutReferences.Parse(reference) ?? throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
+        var account = await store.FindAsync(id, ct) ?? throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
+        // History-only accounts (consolidated without keys) use the keys entered again for the same merchant.
+        if (account.CredentialCiphertext.Length == 0)
+            account = await store.ActiveAsync(account.TenantId, ct) is { } active && active.MerchantId == account.MerchantId
+                ? active : throw new BillingException(422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
+        var secrets = cipher.Unprotect(account);
+        BillingActor.Require(!string.IsNullOrWhiteSpace(secrets.ApiKey) && !string.IsNullOrWhiteSpace(secrets.ChecksumKey), 422, "MERCHANT_CREDENTIAL_NOT_AVAILABLE");
+        return new(account.MerchantId, secrets.ApiKey!, secrets.ChecksumKey!);
     }
 }

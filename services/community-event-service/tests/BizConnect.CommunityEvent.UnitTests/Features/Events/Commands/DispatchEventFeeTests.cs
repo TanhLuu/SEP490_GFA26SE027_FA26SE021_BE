@@ -31,6 +31,7 @@ public sealed class DispatchEventFeeTests
         Assert.False(await h.Handle(new(m.EventId), default));
         Assert.Equal(billing.Invoice!.InvoiceId, r.BillingInvoiceId);
         Assert.Single(billing.Creations);
+        Assert.Equal(e.FeeAmount, billing.InvoicedAmount);
         Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
     }
 

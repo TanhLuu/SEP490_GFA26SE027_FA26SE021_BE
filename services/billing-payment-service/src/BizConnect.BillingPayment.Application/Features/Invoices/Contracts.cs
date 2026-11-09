@@ -3,8 +3,7 @@ using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Features.Invoices;
-// Service-only obligation contract: optional immutable package-version price snapshot from Company;
-// without that version Billing resolves its owned charge rule. Never accepts end-user parties or credentials.
+// Service-only immutable package-version price snapshot from Company.
 public sealed class MembershipFeeInvoiceRequestV1
 {
     public Guid MembershipFeeObligationId { get; init; }
@@ -19,15 +18,15 @@ public sealed class MembershipFeeInvoiceRequestV1
     public decimal? DiscountAmount { get; init; }
     public string? DiscountDescription { get; init; }
     public Guid? PromotionId { get; init; }
+    public string? PackageName { get; init; }
 }
 
-public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount, decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version, decimal DiscountAmount = 0, string? DiscountDescription = null, DateTimeOffset? PaidAt = null);
+public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount, decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version, decimal DiscountAmount = 0, string? DiscountDescription = null, DateTimeOffset? PaidAt = null, string Description = "", string PriceSourceType = "", Guid? PriceSourceId = null);
 public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 Invoice);
 // Immutable Platform price snapshot, accepted only from its independently authenticated service.
-public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId, decimal Amount, string BillingPeriod, string Operation, DateTimeOffset DueAt);
-public sealed record InvoiceLineView(Guid InvoiceLineId, string DescriptionSnapshot, decimal Quantity, decimal UnitPrice, decimal Amount, string SourceType, Guid? SourceId);
+public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId, decimal Amount, string BillingPeriod, string Operation, DateTimeOffset DueAt, string? PlanName = null);
 public sealed record InvoiceHistoryView(Guid InvoiceStatusHistoryId, InvoiceStatus? FromStatus, InvoiceStatus ToStatus, string? Reason, ActorType ChangedByType, Guid? ChangedById, DateTimeOffset ChangedAt);
-public sealed record InvoiceDetail(InvoiceResultV1 Invoice, IReadOnlyList<InvoiceLineView> Lines, IReadOnlyList<InvoiceHistoryView> History);
+public sealed record InvoiceDetail(InvoiceResultV1 Invoice, IReadOnlyList<InvoiceHistoryView> History);
 public sealed class InvoiceQuery
 {
     public Guid? TenantId { get; init; }
@@ -53,7 +52,6 @@ public interface IInvoiceStore
     Task<T> InInvoiceTransactionAsync<T>(Guid id, Func<Task<T>> operation, CancellationToken ct);
     Task<Invoice?> ByIdAsync(Guid id, Guid? tenant, CancellationToken ct);
     Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, CancellationToken ct);
-    Task<IReadOnlyList<InvoiceLine>> LinesAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<InvoiceStatusHistory>> HistoryAsync(Guid id, CancellationToken ct);
     void AddHistory(InvoiceStatusHistory history);
     void AddEvent(OutboxMessage message);
@@ -64,7 +62,5 @@ public interface IInvoiceSourceStore
 {
     Task<T> InSourceTransactionAsync<T>(InvoiceSourceType type, Guid source, Guid tenant, Func<Task<T>> operation, CancellationToken ct);
     Task<IReadOnlyList<Invoice>> BySourceAsync(InvoiceSourceType type, Guid source, Guid? tenant, CancellationToken ct);
-    Task<IReadOnlyList<ChargeRule>> EffectiveMembershipRulesAsync(Guid tenant, Guid package, DateTimeOffset now, CancellationToken ct);
-    Task<IReadOnlyList<ChargeRule>> EffectiveEventRulesAsync(Guid tenant, Guid eventId, DateTimeOffset now, CancellationToken ct);
-    void AddInvoice(Invoice invoice, IReadOnlyList<InvoiceLine> lines, InvoiceStatusHistory initial);
+    void AddInvoice(Invoice invoice, InvoiceStatusHistory initial);
 }

@@ -12,18 +12,17 @@ public sealed class IssueReceiptTests
 {
     private readonly PaymentWorld _w = new();
 
-    /// <summary>Paid member invoice with its verified PayOS transaction and allocation.</summary>
+    /// <summary>Paid member invoice with its verified PayOS transaction.</summary>
     private (Invoice Invoice, PaymentTransaction Payment) Paid(PaymentIntentStatus intentStatus = PaymentIntentStatus.SUCCEEDED)
     {
         var invoice = _w.MemberInvoice(status: InvoiceStatus.PAID);
         var intent = _w.Attempt(invoice, intentStatus);
         var payment = new PaymentTransaction
         {
-            PaymentTransactionId = Guid.NewGuid(), PaymentIntentId = intent.PaymentIntentId, ProviderTransactionId = "PAYOS-REF001", TransactionType = TransactionType.PAYMENT,
+            PaymentTransactionId = Guid.NewGuid(), InvoiceId = invoice.InvoiceId, PaymentIntentId = intent.PaymentIntentId, ProviderTransactionId = "PAYOS-REF001", TransactionType = TransactionType.PAYMENT,
             Status = PaymentTransactionStatus.SUCCEEDED, Amount = invoice.TotalAmount, OccurredAt = TestData.T0, VerifiedAt = TestData.T0, CreatedAt = TestData.T0
         };
-        _w.Ledger.AddTransaction(payment, new PaymentAllocation { PaymentAllocationId = Guid.NewGuid(), InvoiceId = invoice.InvoiceId, PaymentTransactionId = payment.PaymentTransactionId,
-            AllocatedAmount = payment.Amount, AllocatedAt = TestData.T0 });
+        _w.Ledger.AddTransaction(payment);
         return (invoice, payment);
     }
 

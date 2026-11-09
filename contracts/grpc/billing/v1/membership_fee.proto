@@ -34,6 +34,8 @@ message CreateMembershipFeeInvoiceRequest {
   string discount_amount = 9;
   string discount_description = 10;
   string promotion_id = 11;
+  // Package name snapshot for the invoice description; empty from older callers.
+  string package_name = 12;
 }
 
 message GetMembershipFeeInvoiceBySourceRequest {

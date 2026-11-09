@@ -186,7 +186,7 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
         if (term.BillingInvoiceId is not null)
             return new(new(term, offer), "PROVISIONED");
         Rules.Require(term.Status == PackageSubscriptionStatus.PENDING, 409, "PACKAGE_PURCHASE_NOT_PENDING");
-        var request = new MembershipFeeInvoiceRequestV1(term.SubscriptionId, member.TenantId, member.CompanyId, offer.PackageId, term.DueAt, offer.PackageVersionId, offer.Price, offer.BillingCycle, term.DiscountAmount > 0 ? term.DiscountAmount : null, term.PromotionName, term.PromotionId);
+        var request = new MembershipFeeInvoiceRequestV1(term.SubscriptionId, member.TenantId, member.CompanyId, offer.PackageId, term.DueAt, offer.PackageVersionId, offer.Price, offer.BillingCycle, term.DiscountAmount > 0 ? term.DiscountAmount : null, term.PromotionName, term.PromotionId, offer.Name);
         try
         {
             var invoice = await billing.FindBySourceAsync(member.TenantId, term.SubscriptionId, ct) ?? await billing.CreateAsync(request, ct);

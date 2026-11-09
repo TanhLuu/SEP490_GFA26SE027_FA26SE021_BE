@@ -25,7 +25,7 @@ public sealed class InvoiceOutboxDispatcher(OutboxMessageStore repository, Platf
                 var source = JsonSerializer.Deserialize<PlatformSubscriptionInvoiceRequested>(row.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? throw new InvalidOperationException("Empty source.");
                 if (row.PayloadVersion != 1 || source.EventId != row.EventId || source.SubscriptionId != row.AggregateId || source.TenantId == Guid.Empty || source.PlanVersionId == Guid.Empty)
                     throw new InvalidOperationException("Invalid source.");
-                await billing.SendAsync("Billing", HttpMethod.Post, "api/internal/billing/platform-subscription-invoices", source.TenantId, "billing.platform-subscription.create", new { source.SubscriptionId, source.TenantId, source.PlanVersionId, source.Amount, source.BillingPeriod, source.Operation, DueAt = SubscriptionPaymentDeadline.DueAt(source) }, ct);
+                await billing.SendAsync("Billing", HttpMethod.Post, "api/internal/billing/platform-subscription-invoices", source.TenantId, "billing.platform-subscription.create", new { source.SubscriptionId, source.TenantId, source.PlanVersionId, source.Amount, source.BillingPeriod, source.Operation, DueAt = SubscriptionPaymentDeadline.DueAt(source), source.PlanName }, ct);
                 // Invoice creation is not payment proof: do not set Subscription.BillingInvoiceId here.
                 if (await repository.MarkPublishedAsync(row.EventId, token, clock.GetUtcNow(), ct))
                     count++;

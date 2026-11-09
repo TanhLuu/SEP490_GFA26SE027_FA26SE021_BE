@@ -7,5 +7,5 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 namespace BizConnect.BillingPayment.Application.Features.EventFeeInvoices;
 public static class EventFeeInvoiceRules
 {
-    public static string Description(Guid eventId) => $"Event Fee for event {eventId:D}";
+    public static string Description(string? eventTitle) => Invoices.InvoiceUseCaseRules.Describe("Phí tham dự sự kiện", eventTitle);
 }

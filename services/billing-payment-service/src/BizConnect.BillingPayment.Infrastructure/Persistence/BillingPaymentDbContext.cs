@@ -6,16 +6,11 @@ using Microsoft.EntityFrameworkCore;
 namespace BizConnect.BillingPayment.Infrastructure.Persistence;
 public sealed class BillingPaymentDbContext(DbContextOptions<BillingPaymentDbContext> options) : DbContext(options)
 {
-    public DbSet<ChargeRule> ChargeRules => Set<ChargeRule>();
+    public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
-    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<InvoiceStatusHistory> InvoiceStatusHistories => Set<InvoiceStatusHistory>();
-    public DbSet<PaymentChannel> PaymentChannels => Set<PaymentChannel>();
-    public DbSet<TenantPaymentConfiguration> TenantPaymentConfigurations => Set<TenantPaymentConfiguration>();
     public DbSet<PaymentIntent> PaymentIntents => Set<PaymentIntent>();
-    public DbSet<MerchantCredential> MerchantCredentials => Set<MerchantCredential>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
-    public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
     public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();

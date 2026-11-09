@@ -19,6 +19,7 @@ public sealed class Event
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }
     public bool PaymentRequired { get; set; }
+    public decimal? FeeAmount { get; set; }
     public Guid CreatedByAccountId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

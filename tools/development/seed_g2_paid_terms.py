@@ -12,7 +12,7 @@ from pathlib import Path
 import uuid
 
 import asyncpg
-from g2_paid_terms import current_offer, paid_term, payos_channel, uid
+from g2_paid_terms import current_offer, demo_account, paid_term, uid
 from seed_g2_demo import Writer, pgpass_password
 
 DATABASES = ('company_membership_db', 'billing_payment_db')
@@ -36,8 +36,8 @@ async def run(options):
         if row is None or row['status'] != 'READY' or row['schema_name'] != 't_' + tenant.hex:
             raise RuntimeError('Tenant Company schema is not READY.')
         storage = row['schema_name']
-        channel = await payos_channel(connections['billing_payment_db'])
         writer = Writer(connections)
+        payout = await demo_account(connections['billing_payment_db'], writer, tenant)
         patched = []
         for index in range(20):
             member = uid(f'member:{tenant}:{index}')
@@ -52,7 +52,7 @@ async def run(options):
                 continue
             version, price = await current_offer(company, storage, membership['package_id'])
             await paid_term(writer, storage, tenant, index, member, membership['company_id'], version, price,
-                            membership['starts_at'], membership['ends_at'], channel)
+                            membership['starts_at'], membership['ends_at'], payout)
             patched.append(str(member))
         if options.apply:
             for database in ('billing_payment_db', 'company_membership_db'):

@@ -5,15 +5,6 @@ using System.Text;
 using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments;
-/// <summary>
-/// Fallback gateway when SA has not selected an active channel (`Payments:Provider`); existing
-/// intents always settle through the provider of the channel they were created on.
-/// </summary>
-public interface IPaymentProviderSelection
-{
-    PaymentProvider Canonical { get; }
-}
-
 public enum PaymentOutcome
 {
     Unknown,
@@ -52,7 +43,6 @@ public interface IPayOsRuntime
 {
     PayOsDestination ForBrowser(PayOsDestination destination, string? origin) => string.IsNullOrWhiteSpace(origin) ? destination : throw new BizConnect.BillingPayment.Application.Common.BillingException(422, "PAYOS_RETURN_ORIGIN_NOT_ALLOWED");
     Task<PayOsDestination> PlatformAsync(CancellationToken ct);
-    Task<PayOsDestination> LegacyPlatformAsync(CancellationToken ct) => PlatformAsync(ct);
     Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct);
 }
 

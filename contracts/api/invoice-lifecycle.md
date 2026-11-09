@@ -76,6 +76,13 @@ Cấu hình merchant cho phép dùng chung Client ID, trả thêm sharedWithOthe
 
 `GET /billing-payment/api/billing/invoices` nhận IAM scope `COMPANY`. Chỉ SYSTEM BUSINESS_OWNER có scope doanh nghiệp hợp lệ được dùng: Billing tự buộc `payerType=COMPANY`, `payerId` bằng doanh nghiệp trong danh tính IAM. Không nhận mã doanh nghiệp khác từ client; bộ lọc payer khác trả 403 `INVOICE_READ_FORBIDDEN`.
 
-Trả `Page<InvoiceResultV1>`: `{items,pageNumber,pageSize,total}`, giữ các bộ lọc `sourceType`, `status`, `tenantId`, `paidFromDate`/`paidToDate`, `page`/`pageSize`. Mặc định lấy mọi trạng thái và mọi hiệp hội của doanh nghiệp đó, bao gồm phí hội viên và phí sự kiện. Không kiểm tra tư cách hội viên hiện tại, nên rời hiệp hội vẫn xem được hóa đơn lịch sử. Quyền xem chi tiết dùng các API payer có sẵn: `checkout-summary`, `payment-attempts`, `transactions`, `receipts`; không mở quyền quản trị hóa đơn cho Business.
+Trả `Page<InvoiceResultV1>`: `{items,pageNumber,pageSize,total}`, giữ các bộ lọc `sourceType`, `status`, `tenantId`, `paidFromDate`/`paidToDate`, `page`/`pageSize`. Mặc định lấy mọi trạng thái và mọi hiệp hội của doanh nghiệp đó, bao gồm phí hội viên và phí sự kiện. Không kiểm tra tư cách hội viên hiện tại, nên rời hiệp hội vẫn xem được hóa đơn lịch sử. Quyền xem chi tiết dùng các API payer có sẵn: `checkout-summary`, `payment-attempts`; không mở quyền quản trị hóa đơn cho Business.
 
 Biên nhận được Backend tự phát hành sau khi xác minh thanh toán đủ; không còn API/nút phát hành thủ công. Xem [hợp đồng biên nhận tự động](automatic-receipts.md).
+
+
+## Mô tả hóa đơn và liên kết giao dịch (09/11/2026)
+
+REST `InvoiceResultV1` có `description` (tối đa 200 ký tự), `priceSourceType`, `priceSourceId`. `InvoiceDetail` trả `{invoice,history}`; mô tả nằm ở `invoice.description`, thay cho mảng `lines`. Mỗi PaymentTransaction có một `invoiceId` bắt buộc; tiền đã nhận là tổng giao dịch PAYMENT SUCCEEDED của hóa đơn. Không đổi các trạng thái hay cơ chế xác minh thanh toán.
+
+Proto gRPC giữ nguyên: adapter Billing dựng một item có quantity 1, unitPrice/lineTotal bằng subtotal và lineId bằng invoiceId. Các consumer gRPC giữ hợp đồng một item hiện có. Màn đăng ký hiệp hội qua Platform là REST passthrough, nên Web cũng đọc invoice.description ở màn này. Nguồn giá lịch sử là chuỗi được giữ nguyên, không cần bảng biểu phí cũ.

@@ -19,11 +19,6 @@ public interface IEventParticipantBoundary
     Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct);
 }
 
-public interface IEventFeeConfigurationBoundary
-{
-    Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct);
-}
-
 public sealed class EventPaymentConflictException(string code) : Exception(code == "EVENT_PAYMENT_ALREADY_COLLECTED" ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : code)
 {
     public string Code { get; } = code;
@@ -34,19 +29,18 @@ public interface IEventPaymentCancellation
     Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct);
 }
 
-public sealed class UnavailableEventBoundary : IEventParticipantBoundary, IEventFeeConfigurationBoundary, IEventPaymentCancellation
+public sealed class UnavailableEventBoundary : IEventParticipantBoundary, IEventPaymentCancellation
 {
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
     public Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
-    public Task<bool> HasValidConfigurationAsync(Guid tenantId, Guid eventId, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
 }
 
 public sealed record EventInvoiceRef(Guid InvoiceId, string Status);
-public interface IEventBillingClient : IEventFeeConfigurationBoundary, IEventPaymentCancellation
+public interface IEventBillingClient : IEventPaymentCancellation
 {
     bool Configured { get; }
 
-    Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, Guid registration, Guid company, DateTimeOffset due, CancellationToken ct);
+    Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct);
     Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct);
 }
 
@@ -58,12 +52,12 @@ public interface IEventFeeOutcomeSender
 public sealed record EventUpdateRequest(long Version, EventConfiguration Configuration);
 public sealed record EventVersionRequest(long Version);
 public sealed record EventScheduleDto(Guid ScheduleItemId, string Title, string? Description, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int SortOrder);
-public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string? Description, ContentVisibility Visibility, EventStatus Status, string? VenueName, string? AddressText, string? OnlineUrl, int? Capacity, DateTimeOffset? RegistrationOpensAt, DateTimeOffset? RegistrationClosesAt, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, Guid CreatedByAccountId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, IReadOnlyList<EventScheduleDto> Schedule)
+public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string? Description, ContentVisibility Visibility, EventStatus Status, string? VenueName, string? AddressText, string? OnlineUrl, int? Capacity, DateTimeOffset? RegistrationOpensAt, DateTimeOffset? RegistrationClosesAt, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, Guid CreatedByAccountId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, IReadOnlyList<EventScheduleDto> Schedule, decimal? FeeAmount = null)
 {
-    public static EventDto From(Event e) => new(e.EventId, e.TenantId, e.Title, e.Description, e.Visibility, e.Status, e.VenueName, e.AddressText, e.OnlineUrl, e.Capacity, e.RegistrationOpensAt, e.RegistrationClosesAt, e.StartsAt, e.EndsAt, e.PaymentRequired, e.CreatedByAccountId, e.CreatedAt, e.UpdatedAt, e.Version, e.Schedule.OrderBy(i => i.SortOrder).ThenBy(i => i.StartsAt).ThenBy(i => i.ScheduleItemId).Select(i => new EventScheduleDto(i.ScheduleItemId, i.Title, i.Description, i.StartsAt, i.EndsAt, i.SortOrder)).ToArray());
+    public static EventDto From(Event e) => new(e.EventId, e.TenantId, e.Title, e.Description, e.Visibility, e.Status, e.VenueName, e.AddressText, e.OnlineUrl, e.Capacity, e.RegistrationOpensAt, e.RegistrationClosesAt, e.StartsAt, e.EndsAt, e.PaymentRequired, e.CreatedByAccountId, e.CreatedAt, e.UpdatedAt, e.Version, e.Schedule.OrderBy(i => i.SortOrder).ThenBy(i => i.StartsAt).ThenBy(i => i.ScheduleItemId).Select(i => new EventScheduleDto(i.ScheduleItemId, i.Title, i.Description, i.StartsAt, i.EndsAt, i.SortOrder)).ToArray(), e.FeeAmount);
 }
 
-public sealed record EventSummary(Guid EventId, string Title, ContentVisibility Visibility, EventStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, EventRegistrationStatus? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0);
+public sealed record EventSummary(Guid EventId, string Title, ContentVisibility Visibility, EventStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, EventRegistrationStatus? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0, decimal? FeeAmount = null);
 public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId, EventRegistrationStatus Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null)
 {
     public static EventRegistrationDto From(EventRegistration r) => new(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt);

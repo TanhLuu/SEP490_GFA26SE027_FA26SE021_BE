@@ -248,7 +248,7 @@ async def community(p,x,old,now):
     a=p.add;t=x['tenant'];aa=x['aa'];x['events']=[]
     for i,title in enumerate(['Hội thảo kết nối chuỗi cung ứng','Chuyển đổi số cho doanh nghiệp','Kế hoạch chương trình hội viên']):
         event=uid('event:'+str(i));past=i==0;start=now+timedelta(days=-7 if past else 10+i*4);end=start+timedelta(hours=3)
-        a('community_event_db','events',event_id=event,tenant_id=t,title=MARK+' '+title,description='Chương trình mô phỏng phục vụ kiểm tra chức năng và thống kê.',visibility='MEMBERS_ONLY',status=['COMPLETED','OPEN','DRAFT'][i],venue_name='Trung tâm Hội nghị Hòa Bình (mẫu)',address_text='Địa chỉ hội nghị mô phỏng',capacity=100,registration_opens_at=old,registration_closes_at=start-timedelta(hours=1),starts_at=start,ends_at=end,payment_required=False,created_by_account_id=aa,created_at=now-timedelta(days=10),updated_at=now-timedelta(days=1))
+        a('community_event_db','events',event_id=event,tenant_id=t,title=MARK+' '+title,description='Chương trình mô phỏng phục vụ kiểm tra chức năng và thống kê.',visibility='MEMBERS_ONLY',status=['COMPLETED','OPEN','DRAFT'][i],venue_name='Trung tâm Hội nghị Hòa Bình (mẫu)',address_text='Địa chỉ hội nghị mô phỏng',capacity=100,registration_opens_at=old,registration_closes_at=start-timedelta(hours=1),starts_at=start,ends_at=end,payment_required=False,fee_amount=None,created_by_account_id=aa,created_at=now-timedelta(days=10),updated_at=now-timedelta(days=1))
         x['events'].append(event)
         a('community_event_db','event_schedule_items',schedule_item_id=uid('schedule:'+str(i)),event_id=event,title='Trao đổi và kết nối doanh nghiệp',description=MARK,starts_at=start,ends_at=end,sort_order=1)
         if i==2:continue
@@ -283,23 +283,22 @@ async def community(p,x,old,now):
             if closed:a('community_event_db','ballots',ballot_id=uid('ballot:'+str(m['i'])),voting_session_id=session,voting_option_id=opt[0],submitted_at=voted)
 
 async def billing(p,x,connections,old,now):
-    a=p.add;t=x['tenant'];channel=await connections['billing_payment_db'].fetchval("SELECT payment_channel_id FROM \"PaymentChannel\" WHERE code='PAYOS'")
-    if not channel:
-        channel=uid('payment-channel');a('billing_payment_db','PaymentChannel',payment_channel_id=channel,code='PAYOS',provider_code='PAYOS',channel_type='ONLINE_GATEWAY',display_name='PayOS',status='INACTIVE')
-    cfg=uid('payment-configuration');a('billing_payment_db','TenantPaymentConfiguration',tenant_payment_configuration_id=cfg,tenant_id=t,payment_channel_id=channel,destination_type='MERCHANT_ACCOUNT',destination_reference='DEMO-NOT-A-REAL-MERCHANT',verification_method='WEBHOOK',is_default=False,status='INACTIVE',created_at=old,updated_at=old)
-    a('billing_payment_db','ChargeRule',charge_rule_id=uid('event-charge-rule'),tenant_id=t,charge_type='EVENT_FEE',source_ref_id=x['events'][0],amount=Decimal(150000),billing_cycle='ONE_TIME',effective_from=old,status='INACTIVE',created_at=old)
+    a=p.add;t=x['tenant'];db=connections['billing_payment_db']
+    # Demo checkouts are history only: keyless INACTIVE payout accounts. Real PayOS keys are entered in the web UI.
+    platform=await db.fetchval('SELECT payout_account_id FROM "PayoutAccount" WHERE tenant_id IS NULL AND merchant_id=$1','DEMO-NOT-A-REAL-MERCHANT')
+    if not platform:
+        platform=uid('payout:platform');a('billing_payment_db','PayoutAccount',payout_account_id=platform,scope_type='PLATFORM',tenant_id=None,merchant_id='DEMO-NOT-A-REAL-MERCHANT',credential_ciphertext=b'',credential_key_version='',status='INACTIVE',created_at=old,updated_at=old,version=uid('payout-version:platform'))
+    account=uid('payout:'+str(t));a('billing_payment_db','PayoutAccount',payout_account_id=account,scope_type='TENANT',tenant_id=t,merchant_id='DEMO-NOT-A-REAL-MERCHANT',credential_ciphertext=b'',credential_key_version='',status='INACTIVE',created_at=old,updated_at=old,version=uid('payout-version:'+str(t)))
     invoices=[(uid('invoice:platform'),'PLATFORM_SUBSCRIPTION',x['subscription'],'TENANT',t,'PLATFORM',None,3600000,True)]
     invoices += [(uid('invoice:membership:'+str(m['i'])),'MEMBERSHIP_FEE',m['app'],'COMPANY',m['company'],'TENANT',t,1200000,m['active']) for m in x['members']]
     x['transactions']=[]
     for n,(inv,source,source_id,payer,payer_id,payee,payee_id,amount,paid) in enumerate(invoices):
-        a('billing_payment_db','Invoice',invoice_id=inv,tenant_id=t,payer_type=payer,payer_id=payer_id,payee_type=payee,payee_id=payee_id,source_type=source,source_id=source_id,invoice_number=f'DEMO-20261013-{n+1:03}',subtotal=Decimal(amount),total_amount=Decimal(amount),paid_amount=Decimal(amount if paid else 0),status='PAID' if paid else 'ISSUED',issued_at=old+timedelta(days=4),due_at=now+timedelta(days=15),paid_at=old+timedelta(days=5) if paid else None,created_at=old+timedelta(days=4),updated_at=old+timedelta(days=5))
-        a('billing_payment_db','InvoiceLine',invoice_line_id=uid('invoice-line:'+str(n)),invoice_id=inv,description_snapshot=MARK+(' Phí gói nền tảng - một năm' if source=='PLATFORM_SUBSCRIPTION' else ' Phí gói hội viên - một năm'),quantity=Decimal(1),unit_price=Decimal(amount),amount=Decimal(amount),source_type='PLAN_VERSION' if source=='PLATFORM_SUBSCRIPTION' else 'MEMBERSHIP_PACKAGE_VERSION',source_id=x['pv'] if source=='PLATFORM_SUBSCRIPTION' else x['package_version'])
+        a('billing_payment_db','Invoice',invoice_id=inv,tenant_id=t,payer_type=payer,payer_id=payer_id,payee_type=payee,payee_id=payee_id,source_type=source,source_id=source_id,invoice_number=f'DEMO-20261013-{n+1:03}',description=MARK+(' Phí gói nền tảng - một năm' if source=='PLATFORM_SUBSCRIPTION' else ' Phí gói hội viên - một năm'),price_source_type='PLATFORM_PLAN_VERSION' if source=='PLATFORM_SUBSCRIPTION' else 'MEMBERSHIP_PACKAGE_VERSION',price_source_id=x['pv'] if source=='PLATFORM_SUBSCRIPTION' else x['package_version'],subtotal=Decimal(amount),total_amount=Decimal(amount),paid_amount=Decimal(amount if paid else 0),status='PAID' if paid else 'ISSUED',issued_at=old+timedelta(days=4),due_at=now+timedelta(days=15),paid_at=old+timedelta(days=5) if paid else None,created_at=old+timedelta(days=4),updated_at=old+timedelta(days=5))
         a('billing_payment_db','InvoiceStatusHistory',invoice_status_history_id=uid('invoice-history:'+str(n)),invoice_id=inv,from_status='ISSUED' if paid else 'DRAFT',to_status='PAID' if paid else 'ISSUED',reason=MARK+' Lịch sử mô phỏng, không có giao dịch thật.',changed_by_type='SYSTEM',changed_at=old+timedelta(days=5))
         intent=uid('payment-intent:'+str(n));transaction=uid('payment-transaction:'+str(n))
-        a('billing_payment_db','PaymentIntent',payment_intent_id=intent,invoice_id=inv,payment_channel_id=channel,tenant_payment_configuration_id=cfg if payer=='COMPANY' else None,destination_reference_snapshot='DEMO-NOT-A-REAL-MERCHANT',client_request_id=uid('payment-request:'+str(n)),requested_amount=Decimal(amount),status='SUCCEEDED' if paid else 'CANCELLED',provider_reference=str(202610130000001+n),provider_status=None if paid else 'CANCELLED',provider_amount_paid=None if paid else Decimal(0),provider_synced_at=None if paid else old+timedelta(days=5),expires_at=old+timedelta(days=6),created_at=old+timedelta(days=4),updated_at=old+timedelta(days=5))
-        a('billing_payment_db','PaymentTransaction',payment_transaction_id=transaction,payment_intent_id=intent,payment_channel_id=channel,provider_transaction_id=f'DEMO-TRANSACTION-{n}',transaction_type='PAYMENT',amount=Decimal(amount),status='SUCCEEDED' if paid else 'FAILED',occurred_at=old+timedelta(days=5),verified_at=old+timedelta(days=5) if paid else None,failure_code=None if paid else 'DEMO_CANCELLED',created_at=old+timedelta(days=5))
+        a('billing_payment_db','PaymentIntent',payment_intent_id=intent,invoice_id=inv,payout_account_id=platform if payer=='TENANT' else account,destination_reference_snapshot='DEMO-NOT-A-REAL-MERCHANT',client_request_id=uid('payment-request:'+str(n)),requested_amount=Decimal(amount),status='SUCCEEDED' if paid else 'CANCELLED',provider_reference=str(202610130000001+n),provider_status=None if paid else 'CANCELLED',provider_amount_paid=None if paid else Decimal(0),provider_synced_at=None if paid else old+timedelta(days=5),expires_at=old+timedelta(days=6),created_at=old+timedelta(days=4),updated_at=old+timedelta(days=5))
+        a('billing_payment_db','PaymentTransaction',payment_transaction_id=transaction,invoice_id=inv,payment_intent_id=intent,payout_account_id=platform if payer=='TENANT' else account,provider_transaction_id=f'DEMO-TRANSACTION-{n}',transaction_type='PAYMENT',amount=Decimal(amount),status='SUCCEEDED' if paid else 'FAILED',occurred_at=old+timedelta(days=5),verified_at=old+timedelta(days=5) if paid else None,created_at=old+timedelta(days=5))
         if paid:
-            a('billing_payment_db','PaymentAllocation',payment_allocation_id=uid('allocation:'+str(n)),payment_transaction_id=transaction,invoice_id=inv,allocated_amount=Decimal(amount),allocated_at=old+timedelta(days=5))
             a('billing_payment_db','Receipt',receipt_id=uid('receipt:'+str(n)),invoice_id=inv,payment_transaction_id=transaction,receipt_number=f'DEMO-RECEIPT-{n}',issued_at=old+timedelta(days=5))
             x['transactions'].append((transaction,amount))
     a('billing_payment_db','PaymentWebhookEvent',payment_webhook_event_id=uid('webhook'),provider_code='PAYOS',provider_event_id='DEMO-NON-PROVIDER-EVENT',event_type='DEMO_LOCAL_ONLY',payload={'developmentSeed':MARK,'isRealProviderPayment':False},signature_valid=False,received_at=old+timedelta(days=5),processed_at=old+timedelta(days=5),status='REJECTED')
@@ -391,7 +390,6 @@ async def insights(p,x,connections,old,now):
 # existing real rows) is required to avoid invalid secrets, fake login sessions,
 # startup/retry/email side effects.
 EXCLUSIONS={
-    'billing_payment_db':{'MerchantCredential'},
     'iam_db':{'account_action_token','device','session','refresh_token','mfa_factor','mfa_recovery_code'},
     'platform_tenant_db':{'tenant_settings'},
     'b2b_networking_db':{'AiCandidateSync','MessageAttachment'},
@@ -435,7 +433,7 @@ async def metrics(connections,plan,x,now):
         ('EVENT_CREATED',community,'SELECT count(*) FROM events WHERE tenant_id=$1 AND created_at >= $2 AND created_at < $3'),
         ('ATTENDANCE_RECORDED',community,'SELECT count(*) FROM attendances a JOIN events e USING(event_id) WHERE e.tenant_id=$1 AND a.checked_in_at >= $2 AND a.checked_in_at < $3'),
         ('SURVEY_RESPONSES',community,'SELECT count(*) FROM survey_responses r JOIN surveys s USING(survey_id) WHERE s.tenant_id=$1 AND r.submitted_at >= $2 AND r.submitted_at < $3'),
-        ('PAYMENT_COLLECTED',billing_db,'SELECT sum(a.allocated_amount) FROM "PaymentAllocation" a JOIN "PaymentTransaction" t USING(payment_transaction_id) JOIN "Invoice" i USING(invoice_id) WHERE i.tenant_id=$1 AND t.transaction_type=\'PAYMENT\' AND t.status=\'SUCCEEDED\' AND t.verified_at >= $2 AND t.verified_at < $3'),
+        ('PAYMENT_COLLECTED',billing_db,'SELECT sum(t.amount) FROM "PaymentTransaction" t JOIN "Invoice" i USING(invoice_id) WHERE i.tenant_id=$1 AND t.transaction_type=\'PAYMENT\' AND t.status=\'SUCCEEDED\' AND t.verified_at >= $2 AND t.verified_at < $3'),
     ]
     stocks=[
         ('MEMBERSHIP_ACTIVE',company,'SELECT count(*) FROM "Membership" WHERE tenant_id=$1 AND status=\'ACTIVE\''),
