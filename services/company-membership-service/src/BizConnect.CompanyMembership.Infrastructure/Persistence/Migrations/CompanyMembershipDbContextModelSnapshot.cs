@@ -216,7 +216,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("BusinessRegistration", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+                            t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
                         });
                 });
 
@@ -312,9 +312,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("BusinessRegistrationHistory", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
 
-                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
                         });
                 });
 

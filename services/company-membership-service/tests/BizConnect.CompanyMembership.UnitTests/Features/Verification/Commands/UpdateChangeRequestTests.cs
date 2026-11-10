@@ -15,9 +15,9 @@ public sealed class UpdateChangeRequestTests
     private Task<VerificationCaseView> Update(CompanyVerificationCase row, long version = 2) =>
         new UpdateChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = version, Reason = "Updated trading identity", DisplayName = "Revised business name" }), default);
 
-    [Fact, UnitCase("FN-022-03", "UTCID07", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-03", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID07_ReplacesEditableProposalAndAdvancesVersion()
+    public async Task FN022_03_UTCID05_ReplacesEditableProposalAndAdvancesVersion()
     {
         var row = _w.Seed();
 
@@ -28,9 +28,9 @@ public sealed class UpdateChangeRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-03", "UTCID08", "A", Pre = "Valid stored state", Input = "Old case version",
+    [Fact, UnitCase("FN-022-03", "UTCID06", "A", Pre = "Valid stored state", Input = "Old case version",
         Return = "Proposal retained", Exception = "BusinessException:409")]
-    public async Task FN022_03_UTCID08_StaleProposalCannotOverwrite()
+    public async Task FN022_03_UTCID06_StaleProposalCannotOverwrite()
     {
         var row = _w.Seed();
 

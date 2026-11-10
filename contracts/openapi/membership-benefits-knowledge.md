@@ -48,7 +48,7 @@ Prefix Gateway `/company-membership/api`.
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/activate?tenantId=` | `{version}` |
 | AA TENANT | DELETE `/association/knowledge-documents/{documentId}?tenantId=` | `{version}`; tắt riêng tài liệu |
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/purge?tenantId=` | `{version}`; 204. Xóa vĩnh viễn: tệp gốc, mọi phiên bản, đoạn và vector ở AI; giải phóng một chỗ trong giới hạn. AI lỗi → 503 `KNOWLEDGE_DOCUMENT_DELETE_INCOMPLETE`, tài liệu giữ INACTIVE với failureCode này, chỉ được thử xóa lại (kích hoạt/thay thế trả 409 `KNOWLEDGE_DOCUMENT_DELETING`). Tin nhắn chat đã có được giữ. |
-| AA TENANT | GET/PUT/DELETE `/association/ai-policy?tenantId=` | cùng policy; DELETE `{version}` dùng lại mặc định hệ thống |
+| AA TENANT | GET/PUT `/association/ai-policy?tenantId=` | đọc/lưu policy; muốn dùng mặc định thì lưu nội dung mặc định |
 | BO COMPANY | GET `/companies/{company}/tenants/{tenant}/ai/policy` | owner + membership ACTIVE; policy hiệu lực |
 
 Answer giữ route `/companies/{company}/tenants/{tenant}/ai/conversations/{conversation}/messages`

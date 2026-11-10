@@ -10,9 +10,9 @@ public sealed class ListMyVerificationCasesTests
 {
     private readonly VerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-022-03", "UTCID16", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-03", "UTCID14", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID16_ListsOwnCasesNewestFirst()
+    public async Task FN022_03_UTCID14_ListsOwnCasesNewestFirst()
     {
         var row = _w.Seed();
 

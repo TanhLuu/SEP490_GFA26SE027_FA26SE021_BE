@@ -24,9 +24,9 @@ public sealed class PackagePurchaseTests
     private Task<PackagePurchaseResult> Purchase(Membership member, Guid? request = null) =>
         new PackagePurchaseCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId, new() { PackageVersionId = Offer.PackageVersionId, ClientRequestId = request ?? _request }), default);
 
-    [Fact, UnitCase("FN-028-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
+    [Fact, UnitCase("FN-028-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
         Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN028_01_UTCID05_CreatesImmutablePurchaseAndInvoiceOnlyOnce()
+    public async Task FN028_01_UTCID03_CreatesImmutablePurchaseAndInvoiceOnlyOnce()
     {
         var member = PendingMember();
 
@@ -47,9 +47,9 @@ public sealed class PackagePurchaseTests
         Assert.Equal(2, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID06", "A", Pre = "Unpaid purchase already pending", Input = "Different client ID",
+    [Fact, UnitCase("FN-028-01", "UTCID04", "A", Pre = "Unpaid purchase already pending", Input = "Different client ID",
         Return = "No second invoice", Exception = "BusinessException:409")]
-    public async Task FN028_01_UTCID06_SecondPendingPurchaseIsRejected()
+    public async Task FN028_01_UTCID04_SecondPendingPurchaseIsRejected()
     {
         var member = PendingMember();
 
@@ -60,9 +60,9 @@ public sealed class PackagePurchaseTests
         Assert.Single(_w.Billing.Creates);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID07", "A", Pre = "Billing invoice creation unavailable", Input = "Valid request",
+    [Fact, UnitCase("FN-028-01", "UTCID05", "A", Pre = "Billing invoice creation unavailable", Input = "Valid request",
         Return = "Unpaid intent retained for retry", Exception = "None")]
-    public async Task FN028_01_UTCID07_BillingFailureLeavesRetryablePurchase()
+    public async Task FN028_01_UTCID05_BillingFailureLeavesRetryablePurchase()
     {
         var member = PendingMember();
         _w.Billing.CreateFailure = new BusinessException(503, "BILLING_UNAVAILABLE");

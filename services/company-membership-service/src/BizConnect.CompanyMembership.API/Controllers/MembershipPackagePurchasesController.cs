@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
-using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageActivateNow;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageCancel;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageChangePlan;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackagePurchase;
@@ -23,8 +22,6 @@ public sealed class MembershipPackagePurchasesController(MediatR.ISender service
     public Task<PackagePurchaseResult> Renew(Guid companyId, Guid membershipId, RenewMembershipPackageInput input, CancellationToken ct) => service.Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageRenew.PackageRenewCommand(companyId, membershipId, input), ct);
     [HttpPost("change-plan")]
     public Task<PackagePurchaseResult> ChangePlan(Guid companyId, Guid membershipId, ChangeMembershipPackageInput input, CancellationToken ct) => service.Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageChangePlan.PackageChangePlanCommand(companyId, membershipId, input), ct);
-    [HttpPost("{subscriptionId:guid}/activate-now")]
-    public Task<PackageSubscriptionView> ActivateNow(Guid companyId, Guid membershipId, Guid subscriptionId, ApplyMembershipPackageInput input, CancellationToken ct) => service.Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageActivateNow.PackageActivateNowCommand(companyId, membershipId, subscriptionId, input), ct);
     [HttpPost("{subscriptionId:guid}/reconcile")]
     public Task<PackageSubscriptionView> Reconcile(Guid companyId, Guid membershipId, Guid subscriptionId, CancellationToken ct) => service.Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageReconcile.PackageReconcileCommand(companyId, membershipId, subscriptionId), ct);
     [HttpPost("{subscriptionId:guid}/cancel")]

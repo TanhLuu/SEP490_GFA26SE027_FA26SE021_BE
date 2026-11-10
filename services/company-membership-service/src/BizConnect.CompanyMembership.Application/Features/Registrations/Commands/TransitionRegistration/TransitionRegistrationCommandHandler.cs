@@ -24,7 +24,7 @@ public sealed class TransitionRegistrationCommandHandler(RegistrationActions act
             var registration = await actions.LoadAsync(id, admin, ct);
             Rules.Version(registration.Version, input.Version);
             // Separate routes cannot become an arbitrary workflow command.
-            Rules.Require(admin ? target is BusinessRegistrationStatus.UNDER_REVIEW or BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED : target == BusinessRegistrationStatus.SUBMITTED && (resubmit ? registration.Status is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED : registration.Status == BusinessRegistrationStatus.DRAFT), 409, "INVALID_REGISTRATION_TRANSITION");
+            Rules.Require(admin ? target is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.APPROVED : target == BusinessRegistrationStatus.SUBMITTED && (resubmit ? registration.Status == BusinessRegistrationStatus.NEED_MORE_INFO : registration.Status == BusinessRegistrationStatus.DRAFT), 409, "INVALID_REGISTRATION_TRANSITION");
             Rules.Require(BusinessRegistrationRules.Transition(registration.Status, target), 409, "INVALID_REGISTRATION_TRANSITION");
             if (target == BusinessRegistrationStatus.NEED_MORE_INFO)
                 Rules.Require(!string.IsNullOrWhiteSpace(input.Reason), 400, "REASON_REQUIRED");
@@ -32,7 +32,7 @@ public sealed class TransitionRegistrationCommandHandler(RegistrationActions act
             if (resubmit)
             {
                 var history = await store.ListAsync<BusinessRegistrationHistory>(x => x.RegistrationId == id, ct);
-                var returnedAt = history.Where(x => x.ToStatus is BusinessRegistrationStatus.NEED_MORE_INFO or BusinessRegistrationStatus.REJECTED).Select(x => (DateTimeOffset? )x.ChangedAt).Max();
+                var returnedAt = history.Where(x => x.ToStatus == BusinessRegistrationStatus.NEED_MORE_INFO).Select(x => (DateTimeOffset? )x.ChangedAt).Max();
                 var documents = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
                 Rules.Require(returnedAt is { } returned && (company.UpdatedAt > returned || registration.UpdatedAt > returned || documents.Any(x => x.UploadedAt > returned)), 400, "REGISTRATION_SUPPLEMENT_REQUIRED");
             }

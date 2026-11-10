@@ -40,9 +40,9 @@ public sealed class CancelChangeRequestTests
     private Task<VerificationCaseView> Cancel(CompanyVerificationCase row, long? version = null) =>
         new CancelChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = version ?? row.Version }), default);
 
-    [Fact, UnitCase("FN-022-03", "UTCID17", "N", Pre = "Change request SUBMITTED, not yet decided", Input = "Owner withdraws",
+    [Fact, UnitCase("FN-022-03", "UTCID15", "N", Pre = "Change request SUBMITTED, not yet decided", Input = "Owner withdraws",
         Return = "Case CANCELLED", Exception = "None")]
-    public async Task FN022_03_UTCID17_SubmittedRequestCanStillBeWithdrawn()
+    public async Task FN022_03_UTCID15_SubmittedRequestCanStillBeWithdrawn()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -52,9 +52,9 @@ public sealed class CancelChangeRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-03", "UTCID18", "A", Pre = "Change request already APPROVED", Input = "Owner withdraws",
+    [Fact, UnitCase("FN-022-03", "UTCID16", "A", Pre = "Change request already APPROVED", Input = "Owner withdraws",
         Return = "Decision kept", Exception = "BusinessException:409 INVALID_VERIFICATION_TRANSITION")]
-    public async Task FN022_03_UTCID18_DecidedRequestCannotBeWithdrawn()
+    public async Task FN022_03_UTCID16_DecidedRequestCannotBeWithdrawn()
     {
         var row = _w.Seed(VerificationCaseStatus.APPROVED);
 
@@ -63,9 +63,9 @@ public sealed class CancelChangeRequestTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-03", "UTCID19", "A", Pre = "Change request at version 2", Input = "Withdraw with version 1 (stale)",
+    [Fact, UnitCase("FN-022-03", "UTCID17", "A", Pre = "Change request at version 2", Input = "Withdraw with version 1 (stale)",
         Return = "Case unchanged", Exception = "BusinessException:409 CONCURRENCY_CONFLICT")]
-    public async Task FN022_03_UTCID19_StaleWithdrawalIsRejected()
+    public async Task FN022_03_UTCID17_StaleWithdrawalIsRejected()
     {
         var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER);
 

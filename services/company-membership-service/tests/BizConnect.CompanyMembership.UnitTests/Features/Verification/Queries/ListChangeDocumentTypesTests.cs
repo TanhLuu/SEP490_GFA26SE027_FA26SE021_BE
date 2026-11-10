@@ -11,9 +11,9 @@ public sealed class ListChangeDocumentTypesTests
     private readonly FakeCompanyStore _store=new();
     private readonly TestActor _actor=new();
 
-    [Fact, UnitCase("FN-022-03", "UTCID15", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-03", "UTCID13", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID15_ReturnsOnlyActiveBusinessTypes()
+    public async Task FN022_03_UTCID13_ReturnsOnlyActiveBusinessTypes()
     {
         _store.Seed(TestData.DocumentType());
         var hidden = TestData.DocumentType("ASSOCIATION");

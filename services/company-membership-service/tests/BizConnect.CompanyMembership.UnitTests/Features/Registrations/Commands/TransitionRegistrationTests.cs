@@ -39,11 +39,11 @@ public sealed class TransitionRegistrationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-019-03", "UTCID01", "N", Pre = "Under-review dossier and valid evidence", Input = "Platform approval",
+    [Fact, UnitCase("FN-019-03", "UTCID01", "N", Pre = "Submitted dossier and valid evidence", Input = "Platform approval",
         Return = "Company active and authoritative owner event committed", Exception = "None")]
     public async Task FN019_03_UTCID01_ApprovalActivatesCompanyAndWritesOwnershipOutbox()
     {
-        var row = _w.Seed(BusinessRegistrationStatus.UNDER_REVIEW);
+        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
 
         await Evidence(row);
         var result = await Execute(row, BusinessRegistrationStatus.APPROVED, admin: true);
@@ -73,11 +73,11 @@ public sealed class TransitionRegistrationTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-019-03", "UTCID02", "N", Pre = "Under-review dossier", Input = "Request supplementation with reason",
+    [Fact, UnitCase("FN-019-03", "UTCID02", "N", Pre = "Submitted dossier", Input = "Request supplementation with reason",
         Return = "Reason and decision history stored", Exception = "None")]
     public async Task FN019_03_UTCID02_AdministrativeReturnRecordsReasonAndHistory()
     {
-        var row = _w.Seed(BusinessRegistrationStatus.UNDER_REVIEW);
+        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
 
         var result = await Execute(row, BusinessRegistrationStatus.NEED_MORE_INFO, admin: true);
 
@@ -89,14 +89,14 @@ public sealed class TransitionRegistrationTests
     private Task<RegistrationView> Decide(BusinessRegistration row, BusinessRegistrationStatus target, string? reason, long? version = null) =>
         new TransitionRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store).Handle(new(row.RegistrationId, target, new() { Version = version ?? row.Version, Reason = reason }, true, false), default);
 
-    [Fact, UnitCase("FN-019-03", "UTCID03", "A", Pre = "Under-review dossier", Input = "Request supplementation with blank reason",
+    [Fact, UnitCase("FN-019-03", "UTCID03", "A", Pre = "Submitted dossier", Input = "Request supplementation with blank reason",
         Return = "Dossier unchanged; nothing saved", Exception = "BusinessException:400 REASON_REQUIRED")]
     public async Task FN019_03_UTCID03_ReturnWithoutReasonIsRejected()
     {
-        var row = _w.Seed(BusinessRegistrationStatus.UNDER_REVIEW);
+        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
 
         await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.NEED_MORE_INFO, "   "), "REASON_REQUIRED", 400);
-        Assert.Equal(BusinessRegistrationStatus.UNDER_REVIEW, row.Status);
+        Assert.Equal(BusinessRegistrationStatus.SUBMITTED, row.Status);
         Assert.Equal(0, _w.Store.Saves);
     }
 
@@ -104,47 +104,32 @@ public sealed class TransitionRegistrationTests
         Return = "Dossier unchanged", Exception = "BusinessException:403 SUPER_ADMIN_REQUIRED")]
     public async Task FN019_03_UTCID04_OnlySuperAdminDecides()
     {
-        var row = _w.Seed(BusinessRegistrationStatus.UNDER_REVIEW);
+        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
         _w.Actor.SuperAdmin = false;
 
         await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.APPROVED, null), "SUPER_ADMIN_REQUIRED", 403);
-        Assert.Equal(BusinessRegistrationStatus.UNDER_REVIEW, row.Status);
+        Assert.Equal(BusinessRegistrationStatus.SUBMITTED, row.Status);
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-019-03", "UTCID05", "A", Pre = "Under-review dossier at version 2", Input = "Approval with version 1 (stale)",
+    [Fact, UnitCase("FN-019-03", "UTCID05", "A", Pre = "Submitted dossier at version 2", Input = "Approval with version 1 (stale)",
         Return = "Dossier unchanged", Exception = "BusinessException:409 CONCURRENCY_CONFLICT")]
     public async Task FN019_03_UTCID05_StaleDecisionIsRejected()
     {
-        var row = _w.Seed(BusinessRegistrationStatus.UNDER_REVIEW);
+        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
 
         await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.APPROVED, null, 1), "CONCURRENCY_CONFLICT", 409);
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-019-03", "UTCID06", "A", Pre = "Dossier SUBMITTED (not yet received)", Input = "Platform approval",
+    [Fact, UnitCase("FN-019-03", "UTCID06", "A", Pre = "Dossier DRAFT", Input = "Platform approval",
         Return = "Company stays pending", Exception = "BusinessException:409 INVALID_REGISTRATION_TRANSITION")]
-    public async Task FN019_03_UTCID06_ApprovalRequiresReviewFirst()
+    public async Task FN019_03_UTCID06_DraftCannotBeApproved()
     {
-        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
+        var row = _w.Seed(BusinessRegistrationStatus.DRAFT);
 
         await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.APPROVED, null), "INVALID_REGISTRATION_TRANSITION", 409);
         Assert.Equal(CompanyStatus.PENDING_VERIFICATION, _w.Store.Rows<Company>().Single().Status);
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
-    }
-
-    [Fact, UnitCase("FN-019-03", "UTCID07", "N", Pre = "Dossier SUBMITTED", Input = "Receive for review",
-        Return = "UNDER_REVIEW, reviewer recorded, no decision or event", Exception = "None")]
-    public async Task FN019_03_UTCID07_ReceivingRecordsReviewerWithoutDecision()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
-
-        var result = await Decide(row, BusinessRegistrationStatus.UNDER_REVIEW, null);
-
-        Assert.Equal(BusinessRegistrationStatus.UNDER_REVIEW, result.Registration.Status);
-        Assert.Equal(TestData.AccountId, result.Registration.ReviewedByAccountId);
-        Assert.Null(result.Registration.ReviewedAt);
-        Assert.Empty(_w.Store.Rows<OutboxMessage>());
-        Assert.Equal(1, _w.Store.Saves);
     }
 }
