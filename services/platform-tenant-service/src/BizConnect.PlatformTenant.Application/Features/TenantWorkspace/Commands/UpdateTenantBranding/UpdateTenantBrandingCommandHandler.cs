@@ -17,7 +17,7 @@ public sealed class UpdateTenantBrandingCommandHandler(ITenantAccessAuthorizer a
         await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         ValidateColor(request.PrimaryColor, nameof(request.PrimaryColor));
         ValidateColor(request.SecondaryColor, nameof(request.SecondaryColor));
-        var branding = await tenantWorkspaceActions.SaveWorkspaceBrandingAsync(tenantId, null, null, request.PrimaryColor, request.SecondaryColor, Actor, timeProvider.GetUtcNow(), request.ExpectedUpdatedAt, cancellationToken);
+        var branding = await tenantWorkspaceActions.SaveWorkspaceBrandingAsync(tenantId, request.PrimaryColor, request.SecondaryColor, Actor, timeProvider.GetUtcNow(), request.ExpectedUpdatedAt, cancellationToken);
         return MapBranding(branding);
     }
 

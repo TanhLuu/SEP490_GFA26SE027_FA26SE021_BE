@@ -25,8 +25,6 @@ public sealed class TenantChangeRequestsController(MediatR.IMediator service) : 
     public Task<TenantChangeRequestView> Update(Guid tenantId, Guid requestId, TenantChangeRequestUpdate input, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.UpdateTenantChangeRequest.UpdateTenantChangeRequestCommand(tenantId, requestId, input), ct);
     [HttpPost("change-requests/{requestId:guid}/submit")]
     public Task<TenantChangeRequestView> Submit(Guid tenantId, Guid requestId, TenantChangeVersion input, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.SubmitTenantChangeRequest.SubmitTenantChangeRequestCommand(tenantId, requestId, input), ct);
-    [HttpPost("change-requests/{requestId:guid}/recall")]
-    public Task<TenantChangeRequestView> Recall(Guid tenantId, Guid requestId, TenantChangeVersion input, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.RecallTenantChangeRequest.RecallTenantChangeRequestCommand(tenantId, requestId, input), ct);
     [HttpPost("change-requests/{requestId:guid}/cancel")]
     public Task<TenantChangeRequestView> Cancel(Guid tenantId, Guid requestId, TenantChangeVersion input, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.CancelTenantChangeRequest.CancelTenantChangeRequestCommand(tenantId, requestId, input), ct);
     [HttpPost("change-requests/{requestId:guid}/attachments"), RequestSizeLimit(5_400_000)]

@@ -15,9 +15,9 @@ public sealed class UpdateTenantBrandingTests
     private readonly TenantWorkspaceWorld _w = new();
 
     private Task<TenantBrandingResponse> Update(string primary = "#123456") =>
-        new UpdateTenantBrandingCommandHandler(_w.Access(), _w.Clock, _w.Gate(), _w.Actor, _w.Actions()).Handle(new(TestData.TenantId, new("forged-key", null, primary, "#BC8B42", _w.Store.Row!.Branding?.UpdatedAt ?? DateTimeOffset.MinValue)), default);
+        new UpdateTenantBrandingCommandHandler(_w.Access(), _w.Clock, _w.Gate(), _w.Actor, _w.Actions()).Handle(new(TestData.TenantId, new(primary, "#BC8B42", _w.Store.Row!.Branding?.UpdatedAt ?? DateTimeOffset.MinValue)), default);
 
-    [Fact, UnitCase("FN-014-01", "UTCID08", "N", Pre = "Tenant has an uploaded logo", Input = "Valid colors and a legacy forged image key",
+    [Fact, UnitCase("FN-014-01", "UTCID08", "N", Pre = "Tenant has an uploaded logo", Input = "Valid primary and secondary colors",
         Return = "Colors saved and audited; uploaded key retained", Exception = "None")]
     public async Task FN014_01_UTCID08_SavesColorsWithoutReplacingImageKeys()
     {

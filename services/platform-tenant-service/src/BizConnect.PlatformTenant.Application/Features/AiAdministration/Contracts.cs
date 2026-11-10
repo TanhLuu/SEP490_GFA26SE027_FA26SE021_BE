@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations;
 namespace BizConnect.PlatformTenant.Application.Features.AiAdministration;
 // Providers are self-hosted model servers reached by base URL; AI validates the address.
 public sealed record AiProviderRequest([Required, StringLength(128)] string DisplayName, [Required, StringLength(512)] string BaseUrl, bool IsEnabled);
-public sealed record AiEntitlementResyncResponse(int Sent, int Failed = 0);
 public sealed record AiModelRequest([Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode, [Required, StringLength(128)] string DisplayName, [Required, StringLength(128)] string ProviderModelName, [Required, RegularExpression("CHAT|EMBEDDING")] string ModelKind, [Range(1, int.MaxValue)] int? ContextWindow, [Range(1, int.MaxValue)] int? MaxOutputTokens, bool IsEnabled);
 public sealed record AiProviderResponse(Guid Id, string Code, string DisplayName, string BaseUrl, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AiModelResponse(Guid Id, Guid ProviderId, string Code, string DisplayName, string ProviderModelName, string ModelKind, int? ContextWindow, int? MaxOutputTokens, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);

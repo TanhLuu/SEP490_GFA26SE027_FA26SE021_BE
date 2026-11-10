@@ -39,10 +39,8 @@ public sealed class TenantWorkspaceActions(ITenantWorkspaceStore store, ITenantO
             store.Add(change);
     }
 
-    public Task<TenantBranding> SaveWorkspaceBrandingAsync(Guid tenantId, string? logo, string? favicon, string? primary, string? secondary, Guid actor, DateTimeOffset now, DateTimeOffset? expected, CancellationToken cancellationToken)
+    public Task<TenantBranding> SaveWorkspaceBrandingAsync(Guid tenantId, string? primary, string? secondary, Guid actor, DateTimeOffset now, DateTimeOffset? expected, CancellationToken cancellationToken)
     {
-        var logoObjectKey = logo;
-        var faviconObjectKey = favicon;
         var primaryColor = primary;
         var secondaryColor = secondary;
         var actorId = actor;
@@ -54,9 +52,8 @@ public sealed class TenantWorkspaceActions(ITenantWorkspaceStore store, ITenantO
             var tenant = WorkspacePersistenceRules.Required(await store.ReadAsync(tenantId, true, cancellationToken), tenantId, true);
             var branding = tenant.Branding;
             var before = (branding?.LogoObjectKey, branding?.FaviconObjectKey, branding?.PrimaryColor, branding?.SecondaryColor);
-            // Legacy clients may still send keys (including null); only the image commands change them.
-            logoObjectKey = before.Item1;
-            faviconObjectKey = before.Item2;
+            var logoObjectKey = before.Item1;
+            var faviconObjectKey = before.Item2;
             if (expectedUpdatedAt is null || (branding is null ? expectedUpdatedAt != DateTimeOffset.MinValue : branding.UpdatedAt != expectedUpdatedAt.Value.ToUniversalTime()))
                 throw new ConflictException("Tenant branding changed; reload before saving.");
             if (branding is null)
