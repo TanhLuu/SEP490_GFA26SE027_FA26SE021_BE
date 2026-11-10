@@ -9097,18 +9097,6 @@
       "UpdateTenantBrandingRequest": {
         "type": "object",
         "properties": {
-          "logoObjectKey": {
-            "type": "string",
-            "nullable": true,
-            "deprecated": true,
-            "description": "Ignored for legacy clients, including null. Use image upload/delete endpoints."
-          },
-          "faviconObjectKey": {
-            "type": "string",
-            "nullable": true,
-            "deprecated": true,
-            "description": "Ignored for legacy clients, including null. Use image upload/delete endpoints."
-          },
           "primaryColor": {
             "type": "string",
             "nullable": true

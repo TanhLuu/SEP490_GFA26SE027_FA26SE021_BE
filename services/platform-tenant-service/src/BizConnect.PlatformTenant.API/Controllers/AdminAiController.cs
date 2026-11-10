@@ -1,4 +1,3 @@
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.ResynchronizeAiEntitlements;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TestAiModelConnection;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TestAiProviderConnection;
@@ -43,8 +42,6 @@ public sealed class AdminAiController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<AiDeletionResponse>> DeleteModel(string code, [FromQuery] AiModelConnectionRequest query, CancellationToken ct) => Ok(await mediator.Send(new DeleteAiModelCommand(code, query, Correlation), ct));
     [HttpGet("statistics")]
     public async Task<ActionResult<AiStatistics>> Statistics(CancellationToken ct) => Ok(await mediator.Send(new GetAiStatisticsQuery(Correlation), ct));
-    [HttpPost("entitlements/sync")]
-    public async Task<ActionResult<AiEntitlementResyncResponse>> SyncEntitlements([FromQuery] Guid? tenantId, CancellationToken ct) => Ok(await mediator.Send(new ResynchronizeAiEntitlementsCommand(tenantId), ct));
     [HttpGet("providers")]
     public async Task<ActionResult<IReadOnlyList<AiProviderResponse>>> Providers(CancellationToken ct) => Ok(await mediator.Send(new GetAiProvidersQuery(Correlation), ct));
     [HttpPut("providers/{code}")]

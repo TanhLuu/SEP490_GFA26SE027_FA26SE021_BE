@@ -16,9 +16,9 @@ public sealed class TestAiModelConnectionTests
     private Task<object> Test() =>
         new TestAiModelConnectionCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai)).Handle(new("chat", new("local"), "corr"), default);
 
-    [Fact, UnitCase("FN-017-03", "UTCID08", "N", Pre = "Authenticated Super Admin; existing tenant when requested", Input = "TestAiModelConnection request",
+    [Fact, UnitCase("FN-017-03", "UTCID07", "N", Pre = "Authenticated Super Admin; existing tenant when requested", Input = "TestAiModelConnection request",
         Return = "AI result returned; correct operation sent once", Exception = "None")]
-    public async Task FN017_03_UTCID08_ForwardsAuthorizedRequest()
+    public async Task FN017_03_UTCID07_ForwardsAuthorizedRequest()
     {
         var result = await Test();
 
