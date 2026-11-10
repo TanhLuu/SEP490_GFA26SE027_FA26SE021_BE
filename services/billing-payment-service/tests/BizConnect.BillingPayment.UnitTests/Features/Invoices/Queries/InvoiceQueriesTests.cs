@@ -20,6 +20,30 @@ public sealed class InvoiceQueriesTests
 
     private Task<InvoiceDetail> Get(BillingIdentity who, Guid id) => new GetQueryHandler(new InvoiceDetailActions(_ledger), _ledger, Who.Actor(who)).Handle(new GetQuery(id, _tenant), default);
 
+    [Fact]
+    public async Task SuperAdmin_list_only_returns_platform_subscription_invoices()
+    {
+        var platform = _ledger.Add(Make.Platform(_tenant));
+        _ledger.Add(Make.Membership(_tenant, _company));
+        var page = await List(Who.SuperAdmin(), new InvoiceQuery { TenantId = _tenant });
+        Assert.Equal(platform.InvoiceId, Assert.Single(page.Items).InvoiceId);
+    }
+
+    [Fact]
+    public Task SuperAdmin_cannot_request_membership_invoices() =>
+        Expect.Failure(() => List(Who.SuperAdmin(), new InvoiceQuery { SourceType = BizConnect.BillingPayment.Domain.Enums.InvoiceSourceType.MEMBERSHIP_FEE }), "INVOICE_READ_FORBIDDEN");
+
+    [Fact]
+    public Task SuperAdmin_cannot_open_a_business_invoice_through_the_shared_endpoint() =>
+        Expect.Failure(() => Get(Who.SuperAdmin(), _ledger.Add(Make.Membership(_tenant, _company)).InvoiceId), "INVOICE_NOT_FOUND");
+
+    [Fact]
+    public async Task SuperAdmin_can_open_a_platform_invoice_through_the_shared_endpoint()
+    {
+        var invoice = _ledger.Add(Make.Platform(_tenant));
+        Assert.Equal(invoice.InvoiceId, (await Get(Who.SuperAdmin(), invoice.InvoiceId)).Invoice.InvoiceId);
+    }
+
     // FN-052-01 Search invoices by scope
     [Fact, UnitCase("FN-052-01", "UTCID05", "N", Pre = "Business owner of C1; one own invoice and one of another company", Input = "list the association's invoices",
         Return = "Search forced to payer C1; 1 invoice")]

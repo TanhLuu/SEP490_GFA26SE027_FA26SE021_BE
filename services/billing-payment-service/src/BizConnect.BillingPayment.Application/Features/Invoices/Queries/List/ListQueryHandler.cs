@@ -38,7 +38,28 @@ public sealed class ListQueryHandler(IInvoiceStore storeInvoiceStore, IBillingAc
             };
         }
         else
+        {
             scope = ReadScope(query.TenantId);
+            if (PlatformInvoiceScope.IsSuperAdmin(identity))
+            {
+                // Only what associations pay the platform: platform subscription invoices.
+                Require(query.SourceType is null or InvoiceSourceType.PLATFORM_SUBSCRIPTION, 403, "INVOICE_READ_FORBIDDEN");
+                query = new InvoiceQuery
+                {
+                    TenantId = query.TenantId,
+                    SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION,
+                    SourceId = query.SourceId,
+                    PayerType = query.PayerType,
+                    PayerId = query.PayerId,
+                    Status = query.Status,
+                    OverdueOnly = query.OverdueOnly,
+                    PaidFromDate = query.PaidFromDate,
+                    PaidToDate = query.PaidToDate,
+                    Page = query.Page,
+                    PageSize = query.PageSize
+                };
+            }
+        }
         Require(query.PaidFromDate.HasValue == query.PaidToDate.HasValue, 400, "INVALID_REVENUE_PERIOD");
         if (query.PaidFromDate is { } from && query.PaidToDate is { } to)
             RevenuePeriod.Range(from, to);

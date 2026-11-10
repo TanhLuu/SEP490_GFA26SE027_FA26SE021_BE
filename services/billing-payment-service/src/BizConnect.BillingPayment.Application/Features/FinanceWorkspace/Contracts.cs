@@ -9,6 +9,8 @@ public sealed class FinanceInvoiceQuery
     public InvoiceSourceType? SourceType { get; init; }
     public InvoiceStatus? Status { get; init; }
     public string? Search { get; init; }
+    /// <summary>Comma-separated association IDs whose names match Search (resolved by Platform).</summary>
+    public string? SearchTenantIds { get; init; }
     public DateOnly? FromDate { get; init; }
     public DateOnly? ToDate { get; init; }
     public string DateField { get; init; } = "CREATED";
@@ -17,7 +19,7 @@ public sealed class FinanceInvoiceQuery
     public int UnlinkedPage { get; init; } = 1;
 }
 
-public sealed record FinanceInvoiceFilter(Guid? TenantId, InvoiceSourceType? SourceType, InvoiceStatus? Status, string? Search, DateTimeOffset? From, DateTimeOffset? To, string DateField, int Page, int PageSize, int UnlinkedPage = 1);
+public sealed record FinanceInvoiceFilter(Guid? TenantId, InvoiceSourceType? SourceType, InvoiceStatus? Status, string? Search, DateTimeOffset? From, DateTimeOffset? To, string DateField, int Page, int PageSize, int UnlinkedPage = 1, IReadOnlyCollection<Guid>? SearchTenantIds = null);
 public sealed record FinanceSummary(int InvoiceCount, int UnpaidInvoiceCount, int PaidInvoiceCount, decimal RemainingAmount, decimal PlatformReceivedAmount, decimal AssociationReceivedAmount);
 public sealed record FinanceInvoicePage(IReadOnlyList<InvoiceResultV1> Items, int PageNumber, int PageSize, int Total, FinanceSummary Summary, Page<FinanceTransactionView> UnlinkedTransactions);
 public sealed record FinanceTransactionView(Guid PaymentTransactionId, Guid? PaymentIntentId, string? ProviderTransactionId, TransactionType TransactionType, PaymentTransactionStatus Status, decimal Amount, DateTimeOffset? OccurredAt, DateTimeOffset? VerifiedAt, DateTimeOffset CreatedAt);
