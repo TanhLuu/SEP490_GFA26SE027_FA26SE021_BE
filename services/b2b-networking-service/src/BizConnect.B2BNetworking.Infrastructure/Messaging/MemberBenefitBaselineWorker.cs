@@ -33,6 +33,7 @@ public sealed class MemberBenefitBaselineWorker(IServiceScopeFactory scopes, ICo
                     var boundary = scope.ServiceProvider.GetRequiredService<IMemberBenefitBoundary>();
                     var pairs = await db.BusinessNeedScopes.Where(s => db.BusinessNeeds.Any(n => n.BusinessNeedId == s.BusinessNeedId && n.Status == BusinessNeedStatus.ACTIVE))
                         .Join(db.BusinessNeeds, s => s.BusinessNeedId, n => n.BusinessNeedId, (s, n) => new { s.TenantId, n.CompanyId })
+                        .Where(pair => db.Memberships.Any(m => m.TenantId == pair.TenantId && m.CompanyId == pair.CompanyId && m.Status == "ACTIVE"))
                         .Distinct().OrderBy(x => x.TenantId).ThenBy(x => x.CompanyId).Skip(offset).Take(batch).ToArrayAsync(stoppingToken);
                     foreach (var pair in pairs)
                     {
@@ -43,7 +44,14 @@ public sealed class MemberBenefitBaselineWorker(IServiceScopeFactory scopes, ICo
                             await boundary.RegisterExistingAsync(pair.TenantId, pair.CompanyId, "B2B_ACTIVE_BUSINESS_NEED",
                                 ids.Select(x => x.ToString("N")).ToArray(), stoppingToken);
                         }
-                        catch (RequestFailure error) when (error.Status == 403 && error.Code == "MEMBERSHIP_NOT_ACTIVE") { }
+                        catch (RequestFailure error) when (error.Status == 403 && error.Code == "MEMBERSHIP_NOT_ACTIVE")
+                        {
+                            // Membership can change without a B2B request refreshing its projection.
+                            // Repair the snapshot so later polls exclude cancelled/suspended memberships.
+                            await scope.ServiceProvider.GetRequiredService<ICompanyAuthority>().RefreshAsync(pair.CompanyId, stoppingToken);
+                            logger.LogInformation("Membership benefit synchronization skipped for tenant {TenantId}, company {CompanyId}: {Code}; company projection refreshed.",
+                                pair.TenantId, pair.CompanyId, error.Code);
+                        }
                     }
                     offset = pairs.Length < batch ? 0 : checked(offset + batch);
                 }
