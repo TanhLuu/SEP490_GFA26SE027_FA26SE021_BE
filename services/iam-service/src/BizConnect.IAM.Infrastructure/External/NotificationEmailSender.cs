@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -132,42 +131,10 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
             logger.LogWarning("IAM email delivery declined. RequestId={RequestId}, HttpStatus={HttpStatus}", id, (int)ex.StatusCode);
             return false;
         }
-        catch (Grpc.Core.RpcException ex) when (ex.StatusCode is Grpc.Core.StatusCode.Unavailable or Grpc.Core.StatusCode.DeadlineExceeded or Grpc.Core.StatusCode.Unimplemented)
-        {
-            // Same request identity and credentials in the transport fallback.
-        }
         catch (Exception)
         {
+            // Includes an unreachable Notification service, cancellation and timeouts. Never log the exception.
             logger.LogWarning("IAM email delivery unconfirmed. RequestId={RequestId}", id);
-            return false;
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(config.BaseUrl), "api/internal/email-deliveries"));
-        request.Headers.Add("X-IAM-Delivery-KeyId", config.KeyId);
-        request.Headers.Add("X-IAM-Delivery-Credential", config.Credential);
-        request.Headers.Add("X-Correlation-ID", correlation);
-        request.Content = JsonContent.Create(new DeliveryRequest(id, code, accountId, email, displayName, values, correlation));
-        try
-        {
-            // Exactly one bounded HTTP attempt. Default HttpClient loggers are removed in DI.
-            using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("IAM email delivery declined. RequestId={RequestId}, HttpStatus={HttpStatus}", id, (int)response.StatusCode);
-                return false;
-            }
-            var result = await response.Content.ReadFromJsonAsync<DeliveryResult>(cancellationToken: ct);
-            var outcome = result?.RequestId == id && result.DeliveryAttemptId is not null
-                ? result.Status switch { "SENT" => "SMTP_ACCEPTED", "FAILED" => "FAILED", "PENDING" => "IN_PROGRESS", _ => "INVALID_RESPONSE" }
-                : "INVALID_RESPONSE";
-            logger.LogInformation("IAM email delivery result. RequestId={RequestId}, Outcome={Outcome}, CorrelationId={CorrelationId}",
-                id, outcome, correlation);
-            return outcome == "SMTP_ACCEPTED";
-        }
-        catch (Exception)
-        {
-            // Includes cancelled/timeout/invalid responses. Never log the exception or any response/body/header.
-            logger.LogWarning("IAM email delivery unconfirmed. RequestId={RequestId}, Outcome={Outcome}", id, "UNCONFIRMED");
             return false;
         }
     }
@@ -175,10 +142,4 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
     {
         public override string ToString() => "[REDACTED]";
     }
-    private sealed record DeliveryRequest(Guid RequestId, string TemplateCode, Guid? RecipientAccountId,
-        string RecipientEmail, string? RecipientDisplayName, Variable[] TemplateVariables, string CorrelationId)
-    {
-        public override string ToString() => "[REDACTED]";
-    }
-    private sealed record DeliveryResult(Guid RequestId, Guid? DeliveryAttemptId, string? Status, string? Code);
 }

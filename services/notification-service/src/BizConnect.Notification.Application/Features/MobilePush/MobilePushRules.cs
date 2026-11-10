@@ -49,6 +49,6 @@ public static class MobilePushRules
     }
 
     public static bool Eligible(Guid deviceAccount, Guid recipientAccount, bool activeAndroid, bool unread,
-        bool optedOut, DateTimeOffset lastSeen, DateTimeOffset now) =>
-        deviceAccount != Guid.Empty && deviceAccount == recipientAccount && activeAndroid && unread && !optedOut && lastSeen.AddDays(90) >= now;
+        DateTimeOffset lastSeen, DateTimeOffset now) =>
+        deviceAccount != Guid.Empty && deviceAccount == recipientAccount && activeAndroid && unread && lastSeen.AddDays(90) >= now;
 }

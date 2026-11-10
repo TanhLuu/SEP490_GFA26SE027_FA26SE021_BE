@@ -343,7 +343,6 @@ async def notification(p,x,connections,old,now):
         a('notification_db','notification',notification_id=notification_id,tenant_id=x['tenant'],notification_topic_id=topic,template_code='DEMO_COMMUNITY_ACTIVITY',title=MARK+' Lịch hoạt động hiệp hội',body='Chương trình mẫu: kết nối doanh nghiệp và chia sẻ kinh nghiệm.',source_service='community-event-service',source_event_id=uid('notification-source:'+key),source_object_type='Event',source_object_id=x['events'][1],created_at=now-timedelta(days=1))
         a('notification_db','notification_recipient',notification_recipient_id=recipient,notification_id=notification_id,account_id=x['accounts'][key],in_app_status='UNREAD' if i%2==0 else 'READ',read_at=None if i%2==0 else now,created_at=now-timedelta(days=1))
         a('notification_db','delivery_attempt',delivery_attempt_id=uid('notification-delivery:'+key),notification_recipient_id=recipient,channel='IN_APP',attempt_no=1,status='DELIVERED',attempted_at=now-timedelta(days=1),delivered_at=now-timedelta(days=1))
-        a('notification_db','notification_preference',notification_preference_id=uid('notification-preference:'+key),account_id=x['accounts'][key],notification_topic_id=topic,channel='IN_APP',is_enabled=True)
 
 async def ai(p,x,old,now):
     a=p.add;t=x['tenant'];provider=uid('ai-provider');chat=uid('ai-model:chat');embedding=uid('ai-model:embedding')

@@ -334,45 +334,6 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationPreference", b =>
-                {
-                    b.Property<Guid>("NotificationPreferenceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("notification_preference_id");
-
-                    b.Property<Guid>("AccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("account_id");
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("channel");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_enabled");
-
-                    b.Property<string>("TopicCode")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("topic_code");
-
-                    b.HasKey("NotificationPreferenceId");
-
-                    b.HasIndex("AccountId", "TopicCode", "Channel")
-                        .IsUnique();
-
-                    b.ToTable("notification_preference", "public", t =>
-                        {
-                            t.HasCheckConstraint("ck_notification_preference_channel", "channel IN ('IN_APP','EMAIL','PUSH')");
-
-                            t.HasCheckConstraint("ck_notification_preference_topiccode_text", "topic_code IN ('ARTICLE_PUBLISHED','ASSOCIATION_ADMIN_WELCOME','ASSOCIATION_NOTICE','ASSOCIATION_STAFF_WELCOME','B2B_CONNECTION_UPDATED','B2B_INTRODUCTION','B2B_MEETING_UPDATED','B2B_MESSAGE','COMPANY_STATUS_CHANGED','COMPANY_VERIFICATION_UPDATED','EMAIL_VERIFICATION','EVENT_PUBLISHED','EVENT_REGISTRATION_UPDATED','MEMBERSHIP_ACTIVATED','MEMBERSHIP_EXPIRED','MEMBERSHIP_INVITATION','MEMBERSHIP_JOIN_DECISION','MEMBERSHIP_RENEWAL_DUE','MEMBERSHIP_STATUS_CHANGED','MEMBER_ENGAGEMENT_HIGH_RISK','PASSWORD_RESET','PLATFORM_SUBSCRIPTION_RENEWAL_DUE','SUPPORT_UPDATED','SURVEY_OPENED','TENANT_STATUS_CHANGED','VOTING_OPENED','VOTING_RESULTS_PUBLISHED')");
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.Notification.Domain.Entities.NotificationRecipient", b =>
                 {
                     b.Property<Guid>("NotificationRecipientId")
