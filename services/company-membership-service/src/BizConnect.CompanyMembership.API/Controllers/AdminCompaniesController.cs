@@ -2,6 +2,7 @@ using BizConnect.CompanyMembership.Application.Features.Companies.Commands.Chang
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetVerifiedCompany;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.ListVerifiedCompanies;
+using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetCompanyNames;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,9 @@ public sealed class AdminCompaniesController(IMediator mediator) : ControllerBas
 {
     [HttpGet]
     public Task<AdminCompanyPage> List(CancellationToken ct, [FromQuery] CompanyStatus? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListVerifiedCompaniesQuery(status, search, page, pageSize), ct);
+    /// <summary>Read-only, bounded name lookup; never loads company profiles or association memberships.</summary>
+    [HttpGet("names")]
+    public Task<IReadOnlyList<CompanyName>> Names([FromQuery] Guid[] companyIds, CancellationToken ct) => mediator.Send(new GetCompanyNamesQuery(companyIds), ct);
     [HttpGet("{companyId:guid}")]
     public Task<AdminCompanyDetail> Get(Guid companyId, CancellationToken ct) => mediator.Send(new GetVerifiedCompanyQuery(companyId), ct);
     /// <summary>Stops the company's business activity; the owner can still sign in and read the reason.</summary>

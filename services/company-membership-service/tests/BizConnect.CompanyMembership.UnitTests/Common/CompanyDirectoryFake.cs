@@ -1,9 +1,14 @@
 using BizConnect.CompanyMembership.Application.Features.Companies;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetCompanyNames;
 namespace BizConnect.CompanyMembership.UnitTests.Common;
 public sealed class FakeCompanyDirectory(FakeCompanyStore store) : ICompanyDirectoryStore
 {
+    public Task<IReadOnlyList<CompanyName>> VerifiedCompanyNamesAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CompanyName>>(store.Rows<Company>()
+            .Where(company => ids.Contains(company.CompanyId) && company.VerifiedAt != null)
+            .Select(company => new CompanyName(company.CompanyId, string.IsNullOrWhiteSpace(company.DisplayName) ? company.LegalName : company.DisplayName)).ToArray());
     public List<(CompanyStatus? Status,string? Search,int Page,int Size)> Calls { get; } = [];
     public Exception? Failure { get; set; }
     public Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status,string? search,int page,int size,CancellationToken ct)

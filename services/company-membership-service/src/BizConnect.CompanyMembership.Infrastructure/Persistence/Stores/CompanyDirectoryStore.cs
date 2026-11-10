@@ -9,11 +9,21 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetCompanyNames;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 
 /// <summary>Runs in the request's association scope held by <see cref="CompanyStore"/>.</summary>
 public sealed class CompanyDirectoryStore(CompanyMembershipDbContext db, CompanyStore scope) : ICompanyDirectoryStore
 {
+    public async Task<IReadOnlyList<CompanyName>> VerifiedCompanyNamesAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        // Project only public name fields: no personal-data decryption or tenant fan-out.
+        var names = await db.Companies.AsNoTracking().Where(company => ids.Contains(company.CompanyId) && company.VerifiedAt != null)
+            .Select(company => new { company.CompanyId, company.DisplayName, company.LegalName }).ToArrayAsync(ct);
+        return names.Select(company => new CompanyName(company.CompanyId,
+            string.IsNullOrWhiteSpace(company.DisplayName) ? company.LegalName : company.DisplayName)).ToArray();
+    }
+
     public async Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
         var query = db.Companies.AsNoTracking().Where(x => x.VerifiedAt != null);
