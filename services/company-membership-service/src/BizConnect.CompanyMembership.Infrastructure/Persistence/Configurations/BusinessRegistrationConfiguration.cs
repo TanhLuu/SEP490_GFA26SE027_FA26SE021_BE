@@ -10,7 +10,7 @@ public sealed class BusinessRegistrationConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("BusinessRegistration", table =>
         {
-            table.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+            table.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
         });
         builder.HasKey(entity => entity.RegistrationId);
         builder.HasIndex(entity => entity.ApplicantAccountId).HasDatabaseName(ApplicantAccountIndex).IsUnique();

@@ -20,9 +20,9 @@ public sealed class DownloadVerificationDocumentTests
     private Task<DocumentDownload> Read(CompanyVerificationCase row, CompanyVerificationDocument file) =>
         new DownloadVerificationDocumentQueryHandler(_w.Actions(), _w.Store, _w.Actor, _w.Files).Handle(new(row.CaseId, file.DocumentId, TestData.CompanyId), default);
 
-    [Fact, UnitCase("FN-022-03", "UTCID12", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-03", "UTCID10", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID12_OwnerDownloadsScopedEvidence()
+    public async Task FN022_03_UTCID10_OwnerDownloadsScopedEvidence()
     {
         var row = _w.Seed();
 
@@ -33,9 +33,9 @@ public sealed class DownloadVerificationDocumentTests
         Assert.Equal(("verification", row.CaseId, file.ObjectKey), Assert.Single(_w.Files.Reads));
     }
 
-    [Fact, UnitCase("FN-022-03", "UTCID13", "A", Pre = "Case belongs to another company", Input = "Valid request",
+    [Fact, UnitCase("FN-022-03", "UTCID11", "A", Pre = "Case belongs to another company", Input = "Valid request",
         Return = "No binary read", Exception = "BusinessException:404")]
-    public async Task FN022_03_UTCID13_AnotherCompanyCaseIsHidden()
+    public async Task FN022_03_UTCID11_AnotherCompanyCaseIsHidden()
     {
         var row = _w.Seed();
 

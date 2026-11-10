@@ -23,9 +23,9 @@ public sealed class PackageRenewTests
     private Task<PackagePurchaseResult> Renew(Membership member, Guid reference) =>
         new PackageRenewCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId, new(Offer.PackageVersionId, reference, Guid.NewGuid())), default);
 
-    [Fact, UnitCase("FN-028-01", "UTCID08", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-028-01", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_01_UTCID08_RenewalUsesLatestOfferWithoutChangingCurrentInvoice()
+    public async Task FN028_01_UTCID06_RenewalUsesLatestOfferWithoutChangingCurrentInvoice()
     {
         var member = ActiveMember();
         var current = _w.Store.Rows<MembershipPackageSubscription>().Single();
@@ -40,9 +40,9 @@ public sealed class PackageRenewTests
         Assert.Single(_w.Billing.Creates);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID09", "A", Pre = "Valid stored state", Input = "Wrong expected current subscription",
+    [Fact, UnitCase("FN-028-01", "UTCID07", "A", Pre = "Valid stored state", Input = "Wrong expected current subscription",
         Return = "No renewal or invoice", Exception = "BusinessException:409")]
-    public async Task FN028_01_UTCID09_StaleRenewalPreviewCannotBuy()
+    public async Task FN028_01_UTCID07_StaleRenewalPreviewCannotBuy()
     {
         var member = ActiveMember();
 

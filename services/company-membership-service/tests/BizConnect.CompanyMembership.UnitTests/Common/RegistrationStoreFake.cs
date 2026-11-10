@@ -11,7 +11,7 @@ public sealed class FakeRegistrations(FakeCompanyStore store) : IRegistrationSto
     {
         if(Failure is not null) throw Failure;
         var rows=(from r in store.Rows<BusinessRegistration>() join c in store.Rows<Company>() on r.CompanyId equals c.CompanyId
-            where (status is null ? r.Status is BusinessRegistrationStatus.SUBMITTED or BusinessRegistrationStatus.UNDER_REVIEW or BusinessRegistrationStatus.NEED_MORE_INFO : r.Status==status) && (string.IsNullOrWhiteSpace(search) || c.TaxId==search.Trim() || c.LegalName.Contains(search) || c.DisplayName.Contains(search))
+            where (status is null ? r.Status is BusinessRegistrationStatus.SUBMITTED or BusinessRegistrationStatus.NEED_MORE_INFO : r.Status==status) && (string.IsNullOrWhiteSpace(search) || c.TaxId==search.Trim() || c.LegalName.Contains(search) || c.DisplayName.Contains(search))
             orderby r.CreatedAt descending,r.RegistrationId select new RegistrationItem(r.RegistrationId,c.CompanyId,c.LegalName,c.DisplayName,r.Status,r.SubmittedAt,r.CreatedAt)).ToArray();
         return Task.FromResult(new RegistrationPage(rows.Skip((page-1)*size).Take(size).ToArray(),page,size,rows.Length));
     }

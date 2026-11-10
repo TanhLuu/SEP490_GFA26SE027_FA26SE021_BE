@@ -18,9 +18,9 @@ public sealed class PackageChangePlanTests
     private Task<PackagePurchaseResult> Change(Membership member, Guid offer, bool accept = true) =>
         new PackageChangePlanCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId, new(offer, Guid.NewGuid(), accept)), default);
 
-    [Fact, UnitCase("FN-028-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-028-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_01_UTCID03_CreatesChangePurchaseWithoutActivatingBeforePayment()
+    public async Task FN028_01_UTCID01_CreatesChangePurchaseWithoutActivatingBeforePayment()
     {
         var member = ActiveMember();
         var original = member.PackageId;
@@ -35,9 +35,9 @@ public sealed class PackageChangePlanTests
         Assert.Single(_w.Billing.Creates);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID04", "A", Pre = "Valid stored state", Input = "Change without accepting remaining-time loss",
+    [Fact, UnitCase("FN-028-01", "UTCID02", "A", Pre = "Valid stored state", Input = "Change without accepting remaining-time loss",
         Return = "No purchase", Exception = "BusinessException:400")]
-    public async Task FN028_01_UTCID04_RemainingTimeLossRequiresExplicitConsent()
+    public async Task FN028_01_UTCID02_RemainingTimeLossRequiresExplicitConsent()
     {
         var member = ActiveMember();
 

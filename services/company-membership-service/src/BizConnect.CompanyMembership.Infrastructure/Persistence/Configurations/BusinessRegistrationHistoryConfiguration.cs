@@ -9,8 +9,8 @@ public sealed class BusinessRegistrationHistoryConfiguration : IEntityTypeConfig
     {
         builder.ToTable("BusinessRegistrationHistory", table =>
         {
-            table.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
-            table.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+            table.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
+            table.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
         });
         builder.HasKey(entity => entity.HistoryId);
         builder.Property(entity => entity.HistoryId).HasColumnName("history_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();

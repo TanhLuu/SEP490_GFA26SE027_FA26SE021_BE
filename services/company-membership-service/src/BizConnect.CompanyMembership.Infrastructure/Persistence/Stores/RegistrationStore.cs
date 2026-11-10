@@ -19,7 +19,7 @@ public sealed class RegistrationStore(CompanyMembershipDbContext db, CompanyStor
         if (status is not null)
             query = query.Where(x => x.Status == status);
         else
-            query = query.Where(x => x.Status == BusinessRegistrationStatus.SUBMITTED || x.Status == BusinessRegistrationStatus.UNDER_REVIEW || x.Status == BusinessRegistrationStatus.NEED_MORE_INFO);
+            query = query.Where(x => x.Status == BusinessRegistrationStatus.SUBMITTED || x.Status == BusinessRegistrationStatus.NEED_MORE_INFO);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var taxIndex = CompanyPersonalData.Index(search.Trim());

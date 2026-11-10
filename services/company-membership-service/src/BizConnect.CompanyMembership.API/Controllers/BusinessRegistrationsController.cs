@@ -55,8 +55,6 @@ public sealed class AdminBusinessRegistrationsController(IMediator mediator) : C
     public Task<IReadOnlyList<BusinessRegistrationHistoryView>> History(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationHistoryQuery(registrationId, true), ct);
     [HttpGet("{registrationId:guid}/documents")]
     public Task<IReadOnlyList<RegistrationDocumentView>> Documents(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationDocumentsQuery(registrationId, true), ct);
-    [HttpPost("{registrationId:guid}/start-review")]
-    public Task<RegistrationView> Review(Guid registrationId, VersionCommand input, CancellationToken ct) => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.UNDER_REVIEW, new ReviewCommand { Version = input.Version }, true, false), ct);
     [HttpPost("{registrationId:guid}/request-more-info")]
     public Task<RegistrationView> MoreInfo(Guid registrationId, ReviewCommand input, CancellationToken ct) => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.NEED_MORE_INFO, input, true, false), ct);
     [HttpPost("{registrationId:guid}/approve")]

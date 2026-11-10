@@ -16,9 +16,9 @@ public sealed class KnowledgePolicyTests
     private AssociationKnowledgeActions Actions() => new(_w.Store,_w.Actor,Client(),KnowledgeWorld.Options,_w.Clock,_w.Store,Client());
     private void Policy() => _w.Store.Seed(new AssociationAiPolicy { ScopeKey="PLATFORM",Disclaimer="AI assistance",NoEvidenceMessage="No supporting evidence",UpdatedAt=TestData.Now,Version=1 });
 
-    [Fact, UnitCase("FN-031-04", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-031-04", "UTCID02", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_04_UTCID04_InheritsPlatformMessagesWhenNoTenantOverride()
+    public async Task FN031_04_UTCID02_InheritsPlatformMessagesWhenNoTenantOverride()
     {
         Policy();
 

@@ -41,7 +41,6 @@ using BizConnect.CompanyMembership.Application.Features.Industries.Queries.Indus
 using BizConnect.CompanyMembership.Application.Features.Industries.Queries.ListIndustries;
 using BizConnect.CompanyMembership.Application.Features.Knowledge;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeDelete;
-using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeResetPolicy;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSavePolicy;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeUpload;
@@ -78,7 +77,6 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Qu
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.ListTenantInvitations;
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.LookupCompanies;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
-using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageActivateNow;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageAssociationCancel;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageChangePlan;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageExpireOverdue;
@@ -120,12 +118,10 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Ca
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.CreateChangeRequest;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.DeleteVerificationDocument;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.OpenReverification;
-using BizConnect.CompanyMembership.Application.Features.Verification.Commands.RecallChangeRequest;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.RequestVerificationInfo;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.SubmitVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.UpdateChangeRequest;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.UploadVerificationDocument;
-using BizConnect.CompanyMembership.Application.Features.Verification.Queries.CountVerificationCases;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.DownloadVerificationDocument;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetMyVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetVerificationCase;
@@ -209,7 +205,6 @@ internal sealed class AssociationKnowledgeService(ICompanyDataStore store, IBusi
     public Task<AiPolicyView> ResolvePolicyAsync(Guid? tenant, CancellationToken ct) => ((BizConnect.CompanyMembership.Application.Features.Knowledge.AssociationKnowledgeActions)Build(typeof(BizConnect.CompanyMembership.Application.Features.Knowledge.AssociationKnowledgeActions))).KnowledgeResolvePolicyAsync(tenant, ct);
     public Task<AiPolicyView> PolicyAsync(Guid tenant, Guid? company, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgePolicy.KnowledgePolicyQuery(tenant, company), ct);
     public Task<AiPolicyView> SavePolicyAsync(Guid tenant, AiPolicyInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSavePolicy.KnowledgeSavePolicyCommand(tenant, input), ct);
-    public Task<bool> ResetPolicyAsync(Guid tenant, long version, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeResetPolicy.KnowledgeResetPolicyCommand(tenant, version), ct);
     public Task<object> LimitsAsync(Guid tenant, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeLimits.KnowledgeLimitsQuery(tenant), ct);
     public Task<IReadOnlyList<KnowledgeDocumentView>> DocumentsAsync(Guid tenant, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeDocuments.KnowledgeDocumentsQuery(tenant), ct);
     public Task<KnowledgeFileDownload> DownloadAsync(Guid tenant, Guid document, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgeDownload.KnowledgeDownloadQuery(tenant, document), ct);
@@ -267,7 +262,6 @@ internal sealed class CompanyVerificationService(ICompanyDataStore store, IBusin
     public Task DeleteDocumentAsync(Guid companyId, Guid caseId, Guid documentId, VersionCommand input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Commands.DeleteVerificationDocument.DeleteVerificationDocumentCommand(companyId, caseId, documentId, input), ct);
     public Task<VerificationCaseView> SubmitAsync(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Commands.SubmitVerificationCase.SubmitVerificationCaseCommand(companyId, caseId, input), ct);
     public Task<VerificationCaseView> CancelAsync(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Commands.CancelChangeRequest.CancelChangeRequestCommand(companyId, caseId, input), ct);
-    public Task<VerificationCaseView> RecallAsync(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Commands.RecallChangeRequest.RecallChangeRequestCommand(companyId, caseId, input), ct);
     public Task<IReadOnlyList<VerificationCaseView>> MineAsync(Guid companyId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListMyVerificationCases.ListMyVerificationCasesQuery(companyId), ct);
     public Task<VerificationCaseView> GetMineAsync(Guid companyId, Guid caseId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetMyVerificationCase.GetMyVerificationCaseQuery(companyId, caseId), ct);
     public Task<DocumentDownload> DownloadAsync(Guid caseId, Guid documentId, Guid? ownerCompanyId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.DownloadVerificationDocument.DownloadVerificationDocumentQuery(caseId, documentId, ownerCompanyId), ct);
@@ -275,7 +269,6 @@ internal sealed class CompanyVerificationService(ICompanyDataStore store, IBusin
     public Task<IReadOnlyList<ProfileChangeView>> ProfileChangesAsync(Guid companyId, bool admin, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListProfileChanges.ListProfileChangesQuery(companyId, admin), ct);
     public Task<VerificationCaseView> OpenReverificationAsync(Guid companyId, ReverificationInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Commands.OpenReverification.OpenReverificationCommand(companyId, input), ct);
     public Task<VerificationCasePage> ListAsync(VerificationCaseKind? kind, VerificationCaseStatus? status, bool overdue, string? search, int page, int pageSize, CancellationToken ct, Guid? companyId = null, bool review = false) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListVerificationCases.ListVerificationCasesQuery(kind, status, overdue, search, page, pageSize, companyId, review), ct);
-    public Task<VerificationQueueCounts> CountsAsync(CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.CountVerificationCases.CountVerificationCasesQuery(), ct);
     public Task<VerificationCaseView> GetAsync(Guid caseId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetVerificationCase.GetVerificationCaseQuery(caseId), ct);
     public Task<VerificationCaseView> StartReviewAsync(Guid caseId, VersionCommand input, CancellationToken ct) => ((BizConnect.CompanyMembership.Application.Features.Verification.CompanyVerificationActions)Build(typeof(BizConnect.CompanyMembership.Application.Features.Verification.CompanyVerificationActions))).VerificationStartReviewAsync(caseId, input, ct);
     public Task<VerificationCaseView> RequestMoreInfoAsync(Guid caseId, VerificationMoreInfoInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.Verification.Commands.RequestVerificationInfo.RequestVerificationInfoCommand(caseId, input), ct);
@@ -395,7 +388,6 @@ internal sealed class MembershipPackageService(ICompanyDataStore store, IBusines
     public Task<MembershipRenewalPreview> RenewalPreviewAsync(Guid company, Guid memberId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Queries.PackageRenewalPreview.PackageRenewalPreviewQuery(company, memberId), ct);
     public Task<PackagePurchaseResult> RenewAsync(Guid company, Guid memberId, RenewMembershipPackageInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageRenew.PackageRenewCommand(company, memberId, input), ct);
     public Task<PackagePurchaseResult> ChangePlanAsync(Guid company, Guid memberId, ChangeMembershipPackageInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageChangePlan.PackageChangePlanCommand(company, memberId, input), ct);
-    public Task<PackageSubscriptionView> ActivateNowAsync(Guid company, Guid memberId, Guid subscriptionId, ApplyMembershipPackageInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageActivateNow.PackageActivateNowCommand(company, memberId, subscriptionId, input), ct);
     public Task<IReadOnlyList<PackageSubscriptionView>> HistoryAsync(Guid company, Guid memberId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Queries.PackageHistory.PackageHistoryQuery(company, memberId), ct);
     public Task<PackagePurchaseResult> PurchaseAsync(Guid company, Guid memberId, PackagePurchaseInput input, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackagePurchase.PackagePurchaseCommand(company, memberId, input), ct);
     public Task<PackagePurchaseResult> RetryAsync(Guid company, Guid memberId, Guid subscriptionId, CancellationToken ct) => Send(new BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageRetry.PackageRetryCommand(company, memberId, subscriptionId), ct);

@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Knowledge;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeDelete;
-using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeResetPolicy;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSavePolicy;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSetActive;
 using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeUpload;
@@ -79,8 +78,6 @@ public sealed class AssociationKnowledgeConfigurationController(MediatR.ISender 
     public Task<AiPolicyView> Policy([FromQuery] Guid tenantId, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgePolicy.KnowledgePolicyQuery(tenantId, null), ct);
     [HttpPut("api/association/ai-policy")]
     public Task<AiPolicyView> SavePolicy([FromQuery] Guid tenantId, AiPolicyInput input, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeSavePolicy.KnowledgeSavePolicyCommand(tenantId, input), ct);
-    [HttpDelete("api/association/ai-policy")]
-    public Task<bool> Reset([FromQuery] Guid tenantId, VersionCommand input, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeResetPolicy.KnowledgeResetPolicyCommand(tenantId, input.Version ?? throw new BusinessException(400, "VERSION_REQUIRED")), ct);
     [HttpGet("api/companies/{companyId:guid}/tenants/{tenantId:guid}/ai/policy")]
     public Task<AiPolicyView> OwnerPolicy(Guid companyId, Guid tenantId, CancellationToken ct) => knowledge.Send(new BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.KnowledgePolicy.KnowledgePolicyQuery(tenantId, companyId), ct);
 }

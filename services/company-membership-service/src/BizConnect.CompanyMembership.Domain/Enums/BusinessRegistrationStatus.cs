@@ -6,8 +6,7 @@ public enum BusinessRegistrationStatus
 {
     DRAFT,
     SUBMITTED,
-    UNDER_REVIEW,
+    UNDER_REVIEW, // Historical records only.
     NEED_MORE_INFO,
-    APPROVED,
-    REJECTED
+    APPROVED
 }

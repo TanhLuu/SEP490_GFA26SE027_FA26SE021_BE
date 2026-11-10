@@ -12,13 +12,11 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Ca
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.CreateChangeRequest;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.DeleteVerificationDocument;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.OpenReverification;
-using BizConnect.CompanyMembership.Application.Features.Verification.Commands.RecallChangeRequest;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.RequestVerificationInfo;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.ReviewVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.SubmitVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.UpdateChangeRequest;
 using BizConnect.CompanyMembership.Application.Features.Verification.Commands.UploadVerificationDocument;
-using BizConnect.CompanyMembership.Application.Features.Verification.Queries.CountVerificationCases;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.DownloadVerificationDocument;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetMyVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetVerificationCase;
@@ -56,8 +54,6 @@ public sealed class CompanyVerificationController(IMediator mediator) : Controll
     public Task<VerificationCaseView> Submit(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => mediator.Send(new SubmitVerificationCaseCommand(companyId, caseId, input), ct);
     [HttpPost("verification-cases/{caseId:guid}/cancel")]
     public Task<VerificationCaseView> Cancel(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => mediator.Send(new CancelChangeRequestCommand(companyId, caseId, input), ct);
-    [HttpPost("verification-cases/{caseId:guid}/recall")]
-    public Task<VerificationCaseView> Recall(Guid companyId, Guid caseId, VersionCommand input, CancellationToken ct) => mediator.Send(new RecallChangeRequestCommand(companyId, caseId, input), ct);
     [HttpPost("verification-cases/{caseId:guid}/documents/upload"), RequestSizeLimit(MaximumUploadBytes), RequestFormLimits(MultipartBodyLengthLimit = MaximumUploadBytes)]
     public async Task<ActionResult<CompanyVerificationDocumentView>> Upload(Guid companyId, Guid caseId, [FromForm] VerificationUploadForm form, CancellationToken ct)
     {
@@ -86,8 +82,6 @@ public sealed class AdminVerificationController(IMediator mediator) : Controller
 {
     [HttpGet("api/admin/verification-cases")]
     public Task<VerificationCasePage> List(CancellationToken ct, [FromQuery] VerificationCaseKind? kind = null, [FromQuery] VerificationCaseStatus? status = null, [FromQuery] bool overdue = false, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? companyId = null, [FromQuery] bool review = false) => mediator.Send(new ListVerificationCasesQuery(kind, status, overdue, search, page, pageSize, companyId, review), ct);
-    [HttpGet("api/admin/verification-cases/counts")]
-    public Task<VerificationQueueCounts> Counts(CancellationToken ct) => mediator.Send(new CountVerificationCasesQuery(), ct);
     [HttpGet("api/admin/verification-cases/{caseId:guid}")]
     public Task<VerificationCaseView> Get(Guid caseId, CancellationToken ct) => mediator.Send(new GetVerificationCaseQuery(caseId), ct);
     // "action" is a reserved route value in ASP.NET Core; the decision segment uses its own name.

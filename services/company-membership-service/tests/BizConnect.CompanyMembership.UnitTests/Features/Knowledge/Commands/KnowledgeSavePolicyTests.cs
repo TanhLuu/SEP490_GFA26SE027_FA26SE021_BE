@@ -19,9 +19,9 @@ public sealed class KnowledgeSavePolicyTests
     private Task<AiPolicyView> Save(long? version = null) =>
         new KnowledgeSavePolicyCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.TenantId, new() { Disclaimer = "Association AI disclaimer", Version = version }), default);
 
-    [Fact, UnitCase("FN-031-04", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-031-04", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_04_UTCID03_CreatesTenantOverrideWithPlatformFallbackMessage()
+    public async Task FN031_04_UTCID01_CreatesTenantOverrideWithPlatformFallbackMessage()
     {
         Policy();
 
