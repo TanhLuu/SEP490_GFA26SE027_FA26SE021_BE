@@ -7,10 +7,10 @@ namespace BizConnect.InsightsAudit.IntegrationTests;
 
 public sealed partial class Report5PersistenceTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
-    [Fact(DisplayName = "IT-INSIGHTS-001: Duplicate inbox events cannot create two processing reservations")]
+    [Fact(DisplayName = "IT-INSIGHTS-001: Duplicate processed inbox events cannot be persisted twice")]
     public async Task Inbox_event_identity_is_unique()
     {
-        var id = Guid.NewGuid(); InboxMessage Message() => new() { EventId = id, EventType = "audit.recorded.v1", ProducerService = "iam-service", PayloadVersion = 1, Payload = "{}", OccurredAt = DateTimeOffset.UtcNow, ReceivedAt = DateTimeOffset.UtcNow, Status = InboxStatus.PENDING };
+        var id = Guid.NewGuid(); InboxMessage Message() => new() { EventId = id, EventType = "audit.recorded.v1", ProducerService = "iam-service", PayloadVersion = 1, Payload = "{}", OccurredAt = DateTimeOffset.UtcNow, ReceivedAt = DateTimeOffset.UtcNow, Status = InboxStatus.PROCESSED };
         await using (var db = fixture.Open()) { db.Add(Message()); await db.SaveChangesAsync(); }
         await using var duplicate = fixture.Open(); duplicate.Add(Message()); await Report5Fixture.Reject(() => duplicate.SaveChangesAsync(), PostgresErrorCodes.UniqueViolation);
     }

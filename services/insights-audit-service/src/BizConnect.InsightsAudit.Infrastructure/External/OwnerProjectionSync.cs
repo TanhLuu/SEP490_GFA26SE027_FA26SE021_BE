@@ -135,11 +135,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 DateTimeOffset.Parse(m.CapturedAt, CultureInfo.InvariantCulture)
             )).ToArray();
         }
-        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            var path = "api/internal/insights/snapshot?tenantId=" + tenant.ToString("D") + "&start=" + Uri.EscapeDataString(day.ToString("O", CultureInfo.InvariantCulture)) + "&end=" + Uri.EscapeDataString(day.AddDays(1).ToString("O", CultureInfo.InvariantCulture));
-            return await GetAsync<OwnerMetric[]>(producer, tenant, path, correlation, ct);
-        }
         catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
     }
 
@@ -184,12 +179,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
 
             Guid? next = string.IsNullOrWhiteSpace(res.Next) ? null : Guid.Parse(res.Next);
             return new EvidencePage(items, next);
-        }
-        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            var scope = tenant is null ? "" : "tenantId=" + tenant.Value.ToString("D") + "&";
-            var path = "api/internal/insights/evidence?" + scope + "channel=" + channelName + "&size=100" + (after is null ? "" : "&after=" + after.Value.ToString("D"));
-            return await GetAsync<EvidencePage>(producer, tenant, path, correlation, ct);
         }
         catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
     }

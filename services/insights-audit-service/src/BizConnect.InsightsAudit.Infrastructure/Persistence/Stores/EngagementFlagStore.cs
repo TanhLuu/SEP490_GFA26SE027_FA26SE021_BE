@@ -42,6 +42,5 @@ public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagement
 
     /// <summary>Associations Insights already holds member data for; the worker evaluates each of them.</summary>
     public async Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct) =>
-        await db.EngagementRisks.AsNoTracking().Select(x => x.TenantId)
-            .Union(db.MetricSnapshots.AsNoTracking().Select(x => x.TenantId)).Distinct().ToArrayAsync(ct);
+        await db.MetricSnapshots.AsNoTracking().Select(x => x.TenantId).Distinct().ToArrayAsync(ct);
 }

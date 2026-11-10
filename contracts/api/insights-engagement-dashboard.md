@@ -36,7 +36,9 @@ Gợi ý chỉ để người quản trị xem xét; AI không tự gửi lời 
 
 ## Xóa hai cột điểm cũ
 
-Migration Insights `20261024170000_RetireMemberScore` bỏ `EngagementRiskProjection.score`, `risk_level` và constraint `ck_risk_level`. SQL review: `services/insights-audit-service/scripts/retire-member-score-up.sql`; Down ở file cùng tên `-down.sql` chỉ khôi phục schema, không phục hồi điểm đã xóa. Không xóa bảng/hội viên/job/assessment_json. Đã áp vào DB thật ngày 24/10/2026 sau khi người dùng duyệt SQL; head 20261024170000_RetireMemberScore, hai cột/constraint không còn và dữ liệu còn lại giữ nguyên. Các cột/bảng khác ngoài hai cột này giữ nguyên.
+Migration Insights `20261024170000_RetireMemberScore` trước đây đã bỏ hai cột điểm và constraint `ck_risk_level` của bảng projection cũ. SQL review: `services/insights-audit-service/scripts/retire-member-score-up.sql`; Down chỉ khôi phục cấu trúc, không phục hồi điểm đã xóa. Đã áp vào DB thật ngày 24/10/2026 sau khi người dùng duyệt SQL.
+
+Thiết kế 10/11 bỏ bảng projection cũ và dựng trang từ danh sách hội viên hiện tại của Company-Membership. Tên và ngành nghề lấy từ kết quả phân tích; Web tự tra tên doanh nghiệp theo id. Chưa có kết quả phân tích thì tên trong DTO là null, ngành nghề là mảng rỗng; vẫn cho phân tích nếu membershipId khác Guid.Empty. Migration mới chỉ được tạo và xuất SQL xem trước, chưa áp lên DB dev; Down tạo lại bảng rỗng cùng constraint và RLS, không phục hồi dữ liệu cũ.
 
 Migration `20261024180000_RemoveUnusedEngagementPolicies` loại ba bảng cấu hình policy/weight/signal và mapping/seed tương ứng. SQL Up đã được người dùng duyệt và áp vào DB thật ngày 24/10/2026; Down giữ để phục hồi cấu trúc rỗng. Các cột snapshot/ML ngoài phạm vi ba bảng giữ nguyên.
 

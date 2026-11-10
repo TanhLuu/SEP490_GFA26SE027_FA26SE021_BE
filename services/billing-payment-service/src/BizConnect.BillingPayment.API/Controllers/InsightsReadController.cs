@@ -1,4 +1,3 @@
-using BizConnect.BillingPayment.Application.Features.Insights;
 using BizConnect.BillingPayment.Application.Features.Insights.Queries.ReadEngagementPayments;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -20,26 +19,5 @@ public sealed class InsightsReadController(ISender mediator) : ControllerBase
         return Ok(await mediator.Send(new ReadEngagementPaymentsQuery(tenantId, companyId), ct));
     }
 
-    [HttpGet("snapshot")]
-    public async Task<IActionResult> Snapshot(Guid? tenantId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
-    {
-        if (!Scope(tenantId))
-            return Forbid("InsightsRead");
-        if (tenantId is null || tenantId == Guid.Empty || start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero || !BizConnect.Time.VietnamTime.IsDayStart(start) || end - start != TimeSpan.FromDays(1) || start > DateTimeOffset.UtcNow)
-            return BadRequest();
-        return Ok(await mediator.Send(new ReadInsightSnapshotQuery(tenantId, start, end), ct));
-    }
 
-    [HttpGet("evidence")]
-    public async Task<IActionResult> Evidence(Guid? tenantId, string channel, CancellationToken ct, Guid? after = null, int size = 100)
-    {
-        if (!Scope(tenantId))
-            return Forbid("InsightsRead");
-        if (tenantId is null || tenantId == Guid.Empty || after == Guid.Empty || size is < 1 or > 100 || !new[]
-        {
-            "invoice-history"
-        }.Contains(channel, StringComparer.Ordinal))
-            return BadRequest();
-        return Ok(await mediator.Send(new ReadInsightEvidenceQuery(tenantId, channel, after, size), ct));
-    }
 }

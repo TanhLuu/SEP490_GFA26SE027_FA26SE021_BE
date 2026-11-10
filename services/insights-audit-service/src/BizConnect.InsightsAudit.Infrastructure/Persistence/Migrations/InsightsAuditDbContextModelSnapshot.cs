@@ -364,44 +364,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementRiskProjection", b =>
-                {
-                    b.Property<Guid>("EngagementRiskProjectionId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("engagement_risk_projection_id");
-
-                    b.Property<Guid>("CompanyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("company_id");
-
-                    b.Property<string>("ContextJson")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("context_json");
-
-                    b.Property<Guid?>("MembershipId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("membership_id");
-
-                    b.Property<DateTimeOffset>("SourceCalculatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("source_calculated_at");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("EngagementRiskProjectionId");
-
-                    b.HasIndex("TenantId", "CompanyId")
-                        .IsUnique();
-
-                    b.ToTable("EngagementRiskProjection", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_engagement_context", "context_json IS NULL OR (jsonb_typeof(context_json) = 'object' AND octet_length(context_json::text) <= 16384)");
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementScheduleSettings", b =>
                 {
                     b.Property<int>("SettingsId")
@@ -562,7 +524,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_inbox_payload_version", "payload_version >= 1");
 
-                            t.HasCheckConstraint("ck_inbox_status", "status IN ('PENDING','PROCESSED','FAILED')");
+                            t.HasCheckConstraint("ck_inbox_status", "status IN ('PROCESSED')");
                         });
                 });
 
@@ -736,7 +698,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
 
                     b.ToTable("MetricSnapshot", null, t =>
                         {
-                            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
+                            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
 
                             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
                         });

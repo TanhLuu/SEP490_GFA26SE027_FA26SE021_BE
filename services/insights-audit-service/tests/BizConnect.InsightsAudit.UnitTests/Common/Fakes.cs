@@ -106,11 +106,21 @@ public sealed class FakeExportStore : IExportStore
     public Task<int> ProcessExportsAsync(CancellationToken ct) => Task.FromResult(0);
 }
 
+public sealed class FakeMembers : IEngagementTenantMembers
+{
+    public IReadOnlyList<EngagementMember> Members { get; } = [new(TestData.Tenant, Guid.NewGuid(), Guid.NewGuid())];
+    public Task<IReadOnlyList<EngagementMember>> InTenantAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Members);
+}
+
 public sealed class FakeRiskStore : IEngagementRiskStore
 {
-    public Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, IReadOnlyList<EngagementMember>? roster = null,
-        EngagementQuery? query = null) =>
-        Task.FromResult(new EngagementDashboardPage([], page, size, 0, TestData.T0));
+    public IReadOnlyList<EngagementMember>? Roster { get; private set; }
+    public Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, IReadOnlyList<EngagementMember> roster, CancellationToken ct,
+        EngagementQuery? query = null)
+    {
+        Roster = roster;
+        return Task.FromResult(new EngagementDashboardPage([], page, size, 0, TestData.T0));
+    }
 }
 
 /// <summary>AI analysis jobs; records how each job was settled.</summary>
