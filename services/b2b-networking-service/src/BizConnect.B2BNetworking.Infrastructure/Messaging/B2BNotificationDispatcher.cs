@@ -124,15 +124,6 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
             var connection = await db.Connections.AsNoTracking().SingleAsync(x => x.ConnectionId == id, ct);
             // An older invitation/connection notification must not announce a now-unavailable pair.
             if (connection.Status == ConnectionStatus.BLOCKED) return;
-            if (message.EventType == "BizConnect.B2BNetworking.ConnectionClosed.v1")
-            {
-                // Compatibility for queued events written before Unblocked had its own event type.
-                var previous = await db.ConnectionHistories.AsNoTracking()
-                    .Where(h => h.ConnectionId == id && h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt <= message.OccurredAt)
-                    .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId)
-                    .Select(h => h.FromStatus).FirstOrDefaultAsync(ct);
-                if (previous == ConnectionStatus.BLOCKED) return;
-            }
             using var payload = JsonDocument.Parse(message.Payload);
             var requester = payload.RootElement.TryGetProperty("RequestedByCompanyId", out var property) ? property.GetGuid() : connection.RequestedByCompanyId;
             companies = message.EventType.EndsWith("Requested.v1", StringComparison.Ordinal)

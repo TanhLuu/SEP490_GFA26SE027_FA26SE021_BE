@@ -40,10 +40,6 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             var res = await grpcClient.GetCompanySnapshotAsync(new GetCompanySnapshotRequest { CompanyId = company.ToString("D") }, headers, deadline: http.Deadline, cancellationToken: ct);
             snapshot = MapSnapshot(res);
         }
-        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            snapshot = await http.GetAsync<CompanySnapshot>("company-membership-service", $"api/internal/b2b/companies/{company:D}", null, null, ct);
-        }
         catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
 
         if (snapshot.CompanyId != company) throw new RequestFailure(503, "COMPANY_INVALID_SNAPSHOT");
@@ -73,12 +69,7 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
                 }, headers, deadline: http.Deadline, cancellationToken: ct);
                 snapshots = res.Snapshots.Select(MapSnapshot).ToArray();
             }
-            catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-            {
-                snapshots = await http.GetAsync<CompanySnapshot[]>("company-membership-service", "api/internal/b2b/companies?size=100" +
-                    (after is null ? "" : "&after=" + after.Value.ToString("D")), null, null, ct);
-            }
-        catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
+            catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
 
             var ids = snapshots.Select(x => x.CompanyId).ToArray();
             if (ids.Length > 100 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length || ids.Any(x => after is not null && x.CompareTo(after.Value) <= 0))

@@ -70,7 +70,6 @@ public sealed class PrivateAuthorityClient(HttpClient http, IConfiguration confi
 
 public sealed class MeetingParticipantVerifier(PrivateAuthorityClient client) : Application.Features.Meetings.IMeetingParticipantVerifier
 {
-    private sealed record Representation(Guid CompanyId, Guid AccountId, bool Represents);
     public async Task<bool> RepresentsAsync(Guid account, Guid company, CancellationToken ct)
     {
         try
@@ -87,12 +86,6 @@ public sealed class MeetingParticipantVerifier(PrivateAuthorityClient client) : 
             if (Guid.Parse(res.CompanyId) != company || Guid.Parse(res.AccountId) != account)
                 throw new RequestFailure(503, "IAM_INVALID_REPRESENTATION");
             return res.Represents;
-        }
-        catch (RpcException transportError) when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            var result = await client.GetAsync<Representation>("iam-service", $"api/internal/b2b/companies/{company:D}/accounts/{account:D}/representation", "company_id", company, ct);
-            if (result.CompanyId != company || result.AccountId != account) throw new RequestFailure(503, "IAM_INVALID_REPRESENTATION");
-            return result.Represents;
         }
         catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
     }

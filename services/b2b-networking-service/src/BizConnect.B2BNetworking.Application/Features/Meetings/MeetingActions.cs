@@ -51,10 +51,6 @@ public sealed class MeetingActions(IMeetingStore repository, IMeetingUnitOfWork 
             return MeetingView.From(meeting);
         }, ct);
     });
-    public void RequireAddable(MeetingStatus status, DateTimeOffset start)
-    {
-        if (status != MeetingStatus.PROPOSED || start <= clock.UtcNow) throw new RequestFailure(409, "MEETING_PARTICIPANT_ADD_NOT_ALLOWED");
-    }
     public async Task VerifyAsync(ParticipantIdentity identity, Connection connection, CancellationToken ct)
     {
         MeetingPolicy.RequireParticipantCompany(identity, connection);

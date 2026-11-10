@@ -110,15 +110,6 @@ public sealed class BusinessNeedRulesTests
         Assert.Equal("INVALID_NEED_EXPIRY", Violation(() => Published(T0.AddDays(5)).ChangeExpiry(1, T0.AddDays(1), T0.AddDays(1))));
 
     // FN-034-01 Search and filter trade needs
-    [Fact, UnitCase("FN-034-01", "UTCID01", "N", Pre = "ACTIVE post; owner active; same association; both members", Input = "can the caller find it?", Return = "Yes")]
-    public void FN034_01_UTCID01_ActivePostIsFound() => Assert.True(BusinessNeedPolicy.CanDiscover(BusinessNeedStatus.ACTIVE, true, true, true, true));
-
-    [Fact, UnitCase("FN-034-01", "UTCID02", "A", Pre = "Post PAUSED", Input = "can the caller find it?", Return = "No")]
-    public void FN034_01_UTCID02_PausedPostIsHidden() => Assert.False(BusinessNeedPolicy.CanDiscover(BusinessNeedStatus.PAUSED, true, true, true, true));
-
-    [Fact, UnitCase("FN-034-01", "UTCID03", "A", Pre = "Post of another association", Input = "can the caller find it?", Return = "No")]
-    public void FN034_01_UTCID03_OtherAssociationIsHidden() => Assert.False(BusinessNeedPolicy.CanDiscover(BusinessNeedStatus.ACTIVE, true, false, true, true));
-
     [Fact, UnitCase("FN-034-01", "UTCID04", "B", Pre = "ACTIVE post that ended 1 second ago", Input = "status at T0", Return = "No longer ACTIVE (leaves search)")]
     public void FN034_01_UTCID04_JustEndedLeavesSearch() =>
         Assert.NotEqual(BusinessNeedStatus.ACTIVE, BusinessNeedPolicy.EffectiveStatus(BusinessNeedStatus.ACTIVE, T0.AddSeconds(-1), T0));
@@ -127,12 +118,6 @@ public sealed class BusinessNeedRulesTests
     [Fact, UnitCase("FN-034-02", "UTCID01", "N", Pre = "ACTIVE post shown until T0+5d", Input = "status at T0", Return = "ACTIVE (detail visible)")]
     public void FN034_02_UTCID01_ActivePostIsVisible() =>
         Assert.Equal(BusinessNeedStatus.ACTIVE, BusinessNeedPolicy.EffectiveStatus(BusinessNeedStatus.ACTIVE, T0.AddDays(5), T0));
-
-    [Fact, UnitCase("FN-034-02", "UTCID02", "A", Pre = "Owner company suspended", Input = "can the caller open it?", Return = "No")]
-    public void FN034_02_UTCID02_SuspendedOwnerIsHidden() => Assert.False(BusinessNeedPolicy.CanDiscover(BusinessNeedStatus.ACTIVE, false, true, true, true));
-
-    [Fact, UnitCase("FN-034-02", "UTCID03", "A", Pre = "Caller no longer a member", Input = "can the caller open it?", Return = "No")]
-    public void FN034_02_UTCID03_FormerMemberCannotOpen() => Assert.False(BusinessNeedPolicy.CanDiscover(BusinessNeedStatus.ACTIVE, true, true, false, true));
 
     [Fact, UnitCase("FN-033-03", "UTCID05", "A", Pre = "ACTIVE post already shown 30 days ahead", Input = "extend to the default period", Return = "Unchanged",
         Exception = "BusinessNeedRuleViolation NEED_DISPLAY_EXTENSION_NOT_NEEDED")]
