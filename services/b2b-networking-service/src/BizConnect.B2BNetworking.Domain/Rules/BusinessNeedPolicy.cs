@@ -23,8 +23,5 @@ public static class BusinessNeedPolicy
         status is BusinessNeedStatus.ACTIVE or BusinessNeedStatus.PAUSED && expiresAt.HasValue && expiresAt <= now;
     public static BusinessNeedStatus EffectiveStatus(BusinessNeedStatus status, DateTimeOffset? expiresAt, DateTimeOffset now) =>
         IsDisplayEnded(status, expiresAt, now) ? BusinessNeedStatus.CLOSED : status;
-    public static bool CanDiscover(BusinessNeedStatus status, bool companyActive, bool matchingScope,
-        bool callerMember, bool ownerMember) =>
-        status == BusinessNeedStatus.ACTIVE && companyActive && matchingScope && callerMember && ownerMember;
 
 }

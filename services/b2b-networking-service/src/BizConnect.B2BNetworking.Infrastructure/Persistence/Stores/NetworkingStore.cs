@@ -30,18 +30,7 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db) : INetworkingStor
         if (closes.Length != 1) return false;
         var close = closes[0];
         if (close.FromStatus == ConnectionStatus.BLOCKED) return close.ChangedByAccountId == account;
-        if (close.FromStatus != ConnectionStatus.CONNECTED) return false;
-        // Compatibility only: the retired implementation restored CONNECTED on unblock.
-        // Its immediate successor close can still permit the actual unblocker to invite,
-        // provided no new chat/meeting activity occurred in that obsolete restored state.
-        var previous = await db.ConnectionHistories.AsNoTracking()
-            .Where(h => h.ConnectionId == connection.ConnectionId && h.OccurredAt < close.OccurredAt)
-            .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).FirstOrDefaultAsync(ct);
-        if (previous is null || previous.FromStatus != ConnectionStatus.BLOCKED || previous.ToStatus != ConnectionStatus.CONNECTED
-            || previous.ChangedByAccountId != account) return false;
-        return !await db.Messages.AnyAsync(m => m.SentAt >= previous.OccurredAt &&
-                db.Conversations.Any(c => c.ConnectionId == connection.ConnectionId && c.ConversationId == m.ConversationId), ct)
-            && !await db.Meetings.AnyAsync(m => m.ConnectionId == connection.ConnectionId && m.CreatedAt >= previous.OccurredAt, ct);
+        return false;
     }
     public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct)
     {

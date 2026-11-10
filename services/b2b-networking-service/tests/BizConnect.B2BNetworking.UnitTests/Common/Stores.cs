@@ -46,6 +46,7 @@ public sealed class NetworkingStore : INetworkingStore
 /// <summary>Company status, association memberships and BUY/SELL posts.</summary>
 public sealed class NeedStore : IBusinessNeedStore
 {
+    public BusinessNeedView? Discoverable { get; set; }
     public bool CompanyActive { get; set; } = true;
     public bool ScopesEligible { get; set; } = true;
     public readonly List<BusinessNeed> Needs = new();
@@ -58,8 +59,8 @@ public sealed class NeedStore : IBusinessNeedStore
     public void Add(BusinessNeed need) => Needs.Add(need);
     public Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken ct) => Task.FromResult(new PagedResult<BusinessNeedView>([], 1, 20, 0));
     public Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken ct) => Task.FromResult<BusinessNeedView?>(null);
-    public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId, CancellationToken ct) => Task.FromResult(new PagedResult<BusinessNeedView>([], 1, 20, 0));
-    public Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId, CancellationToken ct) => Task.FromResult<BusinessNeedView?>(null);
+    public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId, CancellationToken ct) => Task.FromResult(new PagedResult<BusinessNeedView>(Discoverable is { } view ? [view] : [], query.Page, query.PageSize, Discoverable is null ? 0 : 1));
+    public Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId, CancellationToken ct) => Task.FromResult(Discoverable);
 }
 
 /// <summary>Runs every unit of work directly.</summary>
@@ -98,6 +99,7 @@ public sealed class Benefits : IMemberBenefitBoundary, IMemberBenefitReleaseQueu
 /// <summary>Conversations; records which connections had their conversation closed.</summary>
 public sealed class MessagingStore : IMessagingStore
 {
+    public int Unread { get; set; }
     public readonly List<Conversation> Conversations = new();
     public readonly List<Guid> ClosedConnections = new();
 
@@ -111,7 +113,7 @@ public sealed class MessagingStore : IMessagingStore
     public Task<MessageReceipt?> GetReceiptAsync(Guid message, Guid account, CancellationToken ct) => Task.FromResult<MessageReceipt?>(null);
     public void Add(MessageReceipt receipt) { }
     public Task<PagedResult<MessageView>> ListAsync(Guid conversation, Guid account, int page, int size, CancellationToken ct) => Task.FromResult(new PagedResult<MessageView>([], page, size, 0));
-    public Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct) => Task.FromResult(0);
+    public Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct) => Task.FromResult(Unread);
     public Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct) => Task.FromResult(false);
     public Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid account, Guid id, CancellationToken ct) => Task.FromResult<MessageAttachment?>(null);
     public Task LockConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;

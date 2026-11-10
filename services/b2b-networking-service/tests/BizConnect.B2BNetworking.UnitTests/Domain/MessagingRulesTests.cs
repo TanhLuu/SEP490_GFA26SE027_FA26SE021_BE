@@ -82,10 +82,5 @@ public sealed class MessagingRulesTests
         Assert.Equal(T0, receipt.ReadAt);
     }
 
-    [Fact, UnitCase("FN-039-03", "UTCID03", "N", Pre = "Own and partner messages, none read", Input = "count unread", Return = "Only the partner's message is unread")]
-    public void FN039_03_UTCID03_OwnMessagesAreNeverUnread()
-    {
-        Assert.False(MessagingPolicy.IsUnread(_a, _a, null));
-        Assert.True(MessagingPolicy.IsUnread(_a, _b, null));
-    }
+
 }

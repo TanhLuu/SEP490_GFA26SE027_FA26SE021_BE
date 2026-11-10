@@ -1,5 +1,4 @@
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AcceptMeeting;
-using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AddMeetingParticipant;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CancelMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CompleteMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CreateMeeting;
@@ -22,7 +21,6 @@ public sealed record CreateMeetingInput([Required, MaxLength(250)] string Title,
     string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, [Required] IReadOnlyList<ParticipantIdentity> InvitedParticipants, Guid? TenantId = null);
 public sealed record RescheduleMeetingInput([Required] long? ExpectedVersion, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 public sealed record MeetingVersionInput([Required] long? ExpectedVersion);
-public sealed record AddMeetingParticipantInput(Guid CompanyId, Guid AccountId);
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b")]
 public sealed class MeetingsController(ISender sender) : ControllerBase
 {
@@ -59,8 +57,5 @@ public sealed class MeetingsController(ISender sender) : ControllerBase
     [HttpPost("meetings/{meetingId:guid}/complete")]
     public Task<MeetingView> Complete(Guid companyId, Guid meetingId, MeetingVersionInput input, CancellationToken ct) =>
         sender.Send(new CompleteMeetingCommand(companyId, meetingId, input.ExpectedVersion!.Value), ct);
-    [HttpPost("meetings/{meetingId:guid}/participants")]
-    public Task<MeetingView> AddParticipant(Guid companyId, Guid meetingId, AddMeetingParticipantInput input, CancellationToken ct) =>
-        sender.Send(new AddMeetingParticipantCommand(companyId, meetingId, input.CompanyId, input.AccountId), ct);
 }
 
