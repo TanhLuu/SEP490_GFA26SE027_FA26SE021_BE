@@ -55,7 +55,7 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
     }
 
     public async Task<Company> CompanyAsync(Guid companyId, CancellationToken ct) => await store.FindAsync<Company>(x => x.CompanyId == companyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
-    public Task<CompanyVerificationCase?> OpenCaseAsync(Guid companyId, VerificationCaseKind kind, CancellationToken ct) => store.FindAsync<CompanyVerificationCase>(x => x.CompanyId == companyId && x.Kind == kind && (x.Status == VerificationCaseStatus.AWAITING_OWNER || x.Status == VerificationCaseStatus.SUBMITTED || x.Status == VerificationCaseStatus.UNDER_REVIEW), ct);
+    public Task<CompanyVerificationCase?> OpenCaseAsync(Guid companyId, VerificationCaseKind kind, CancellationToken ct) => store.FindAsync<CompanyVerificationCase>(x => x.CompanyId == companyId && x.Kind == kind && (x.Status == VerificationCaseStatus.AWAITING_OWNER || x.Status == VerificationCaseStatus.SUBMITTED), ct);
     public async Task<string[]> DocumentTypesAsync(string[]? codes, CancellationToken ct)
     {
         Rules.Require(codes is { Length: >= 1 and <= 10 } && codes.All(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 80) && codes.Distinct(StringComparer.Ordinal).Count() == codes.Length, 400, "VERIFICATION_DOCUMENT_TYPES_INVALID");
@@ -176,7 +176,7 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
     public Task<VerificationCaseView> VerificationApproveAsync(Guid caseId, VerificationDecisionInput input, CancellationToken ct){
         return DecideAsync(caseId, input.Version, async (item, company, now) =>
         {
-            Rules.Require(item.Status is VerificationCaseStatus.SUBMITTED or VerificationCaseStatus.UNDER_REVIEW, 409, "INVALID_VERIFICATION_TRANSITION");
+            Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
             var note = string.IsNullOrWhiteSpace(input.Reason) ? null : CompanyVerificationActions.Text(input.Reason, 1, 2000, "VERIFICATION_REASON_INVALID");
             if (item.Kind == VerificationCaseKind.CHANGE_REQUEST)
             {
@@ -198,23 +198,13 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
     public Task<VerificationCaseView> VerificationRejectAsync(Guid caseId, VerificationDecisionInput input, CancellationToken ct){
         return DecideAsync(caseId, input.Version, async (item, company, now) =>
         {
-            Rules.Require(item.Status is VerificationCaseStatus.SUBMITTED or VerificationCaseStatus.UNDER_REVIEW, 409, "INVALID_VERIFICATION_TRANSITION");
+            Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
             var reason = CompanyVerificationActions.Text(input.Reason, 5, 2000, "VERIFICATION_REASON_REQUIRED");
             if (item.Kind == VerificationCaseKind.REVERIFICATION && input.Suspend && company.Status == CompanyStatus.ACTIVE)
                 await companySuspensionActions.CompanySuspendLoadedAsync(company, CompanyVerificationActions.Clip("Hồ sơ xác minh lại không được chấp nhận: " + reason), default);
             Move(item, VerificationCaseStatus.REJECTED, reason, now);
             item.DecisionReason = reason;
             store.Add(MembershipNotifications.Verification(item, "REJECTED", now));
-        }, ct);
-    }
-
-    /// <summary>Formerly the internal request VerificationStartReviewCommand.</summary>
-    public Task<VerificationCaseView> VerificationStartReviewAsync(Guid caseId, VersionCommand input, CancellationToken ct){
-        return DecideAsync(caseId, input.Version, (item, _, now) =>
-        {
-            Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
-            Move(item, VerificationCaseStatus.UNDER_REVIEW, null, now);
-            return Task.CompletedTask;
         }, ct);
     }
 

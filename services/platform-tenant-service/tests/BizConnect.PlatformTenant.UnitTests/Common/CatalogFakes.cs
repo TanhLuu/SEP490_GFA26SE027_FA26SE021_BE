@@ -21,15 +21,12 @@ public sealed class FakeCatalog : IPlanCatalogStore, IFeatureCatalogStore, IQuot
     public Task<PlatformPlan?> GetPlanForUpdateAsync(Guid id, CancellationToken ct) => GetPlanWithVersionsAsync(id, ct);
     public Task<IReadOnlyList<PlatformPlan>> GetPlansAsync(CatalogStatus? status, CancellationToken ct) { Reads++; return Task.FromResult<IReadOnlyList<PlatformPlan>>(Plans.Where(p => status is null || p.Status == status).ToArray()); }
     public Task<bool> PlanCodeExistsAsync(string code, CancellationToken ct) => Task.FromResult(Plans.Any(p => p.Code == code));
-    public Task<PlanVersion?> GetPlanVersionWithDetailsAsync(Guid id, CancellationToken ct) => Task.FromResult(Versions.SingleOrDefault(v => v.PlanVersionId == id));
     public Task<IReadOnlyList<PlanVersion>> VersionsAsync(Guid id, bool details, CancellationToken ct) => Task.FromResult<IReadOnlyList<PlanVersion>>(Versions.Where(v => v.PlanId == id).ToArray());
     public Task<IReadOnlyList<FeatureDefinition>> GetFeaturesAsync(CatalogStatus? status, CancellationToken ct) { Reads++; return Task.FromResult<IReadOnlyList<FeatureDefinition>>(Features.Where(f => status is null || f.Status == status).ToArray()); }
     public Task<FeatureDefinition?> GetFeatureForUpdateAsync(Guid id, CancellationToken ct) => Task.FromResult(Features.SingleOrDefault(f => f.FeatureId == id));
-    public Task<IReadOnlyList<FeatureDefinition>> GetFeaturesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<FeatureDefinition>>(Features.Where(f => ids.Contains(f.FeatureId)).ToArray());
     public Task<bool> FeatureCodeExistsAsync(string code, CancellationToken ct) => Task.FromResult(Features.Any(f => f.Code == code));
     public Task<IReadOnlyList<QuotaDefinition>> GetQuotasAsync(CancellationToken ct) { Reads++; return Task.FromResult<IReadOnlyList<QuotaDefinition>>(Quotas.ToArray()); }
     public Task<QuotaDefinition?> GetQuotaForUpdateAsync(Guid id, CancellationToken ct) => Task.FromResult(Quotas.SingleOrDefault(q => q.QuotaId == id));
-    public Task<IReadOnlyList<QuotaDefinition>> GetQuotasByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<QuotaDefinition>>(Quotas.Where(q => ids.Contains(q.QuotaId)).ToArray());
     public Task<bool> QuotaCodeExistsAsync(string code, CancellationToken ct) => Task.FromResult(Quotas.Any(q => q.Code == code));
     Task<bool> IFeatureCatalogStore.ReferencedAsync(Guid id, CancellationToken ct) => Task.FromResult(Versions.Any(v => v.Features.Any(f => f.FeatureId == id)));
     Task<bool> IQuotaCatalogStore.ReferencedAsync(Guid id, CancellationToken ct) => Task.FromResult(Versions.Any(v => v.Quotas.Any(q => q.QuotaId == id)));

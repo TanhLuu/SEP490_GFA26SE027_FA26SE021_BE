@@ -8,7 +8,7 @@ public sealed class CompanyVerificationCaseConfiguration : IEntityTypeConfigurat
 {
     /// <summary>At most one open case of each kind per company.</summary>
     public const string OpenCaseIndex = "UX_CompanyVerificationCase_open";
-    private const string Statuses = "'AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'";
+    private const string Statuses = "'AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED'";
     public void Configure(EntityTypeBuilder<CompanyVerificationCase> builder)
     {
         builder.ToTable("CompanyVerificationCase", table =>
@@ -45,7 +45,7 @@ public sealed class CompanyVerificationCaseConfiguration : IEntityTypeConfigurat
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.Version).HasColumnName("version").HasColumnType("bigint").IsRequired().HasDefaultValue(0L).IsConcurrencyToken();
         builder.HasOne<Company>().WithMany().HasForeignKey(entity => entity.CompanyId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(entity => new { entity.CompanyId, entity.Kind }).IsUnique().HasDatabaseName(OpenCaseIndex).HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW')");
+        builder.HasIndex(entity => new { entity.CompanyId, entity.Kind }).IsUnique().HasDatabaseName(OpenCaseIndex).HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED')");
         builder.HasIndex(entity => new { entity.Status, entity.UpdatedAt });
     }
 }
@@ -73,7 +73,7 @@ public sealed class CompanyVerificationHistoryConfiguration : IEntityTypeConfigu
 {
     public void Configure(EntityTypeBuilder<CompanyVerificationHistory> builder)
     {
-        const string statuses = "'AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'";
+        const string statuses = "'AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED'";
         builder.ToTable("CompanyVerificationHistory", table =>
         {
             table.HasCheckConstraint("CK_CompanyVerificationHistory_from_status", $"\"from_status\" IN ({statuses})");

@@ -48,22 +48,10 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         {
             throw new BusinessException(503, "BILLING_AUTHENTICATION_FAILED");
         }
-        catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            return await CreateRestAsync(request, ct);
-        }
         catch (RpcException error)
         {
             throw RpcFailure(error);
         }
-    }
-
-    private async Task<BillingInvoiceReference> CreateRestAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
-    {
-        using var json = await SendRestAsync(HttpMethod.Post, "/api/internal/billing/membership-fee-invoices", request.TenantId, BillingCredentialPurpose.ServiceInvoiceCreate, request, false, ct);
-        var invoice = Reference(json!.RootElement);
-        MembershipBillingRules.Correlate(invoice, request);
-        return invoice;
     }
 
     public async Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenantId, Guid obligationId, CancellationToken ct)
@@ -89,30 +77,14 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         {
             throw new BusinessException(503, "BILLING_AUTHENTICATION_FAILED");
         }
-        catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            return await FindBySourceRestAsync(tenantId, obligationId, ct);
-        }
         catch (RpcException error)
         {
             throw RpcFailure(error);
         }
     }
 
-    private async Task<BillingInvoiceReference?> FindBySourceRestAsync(Guid tenantId, Guid obligationId, CancellationToken ct)
-    {
-        using var json = await SendRestAsync(HttpMethod.Get, $"/api/internal/billing/membership-fee-invoices/by-source/{obligationId:D}?tenantId={tenantId:D}", tenantId, BillingCredentialPurpose.ServiceInvoiceRead, null, true, ct);
-        if (json is null)
-            return null;
-        if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("invoice", out var invoice))
-            throw Invalid();
-        var reference = Reference(invoice);
-        if (reference.TenantId != tenantId || reference.SourceType != "MEMBERSHIP_FEE" || reference.SourceId != obligationId)
-            throw Invalid();
-        return reference;
-    }
-
-    private async Task<JsonDocument?> SendRestAsync(HttpMethod method, string path, Guid tenant, BillingCredentialPurpose purpose, object? input, bool missingAllowed, CancellationToken ct)
+    /// <summary>Cancellation is the one Billing call without a gRPC contract.</summary>
+    private async Task<JsonDocument> SendRestAsync(HttpMethod method, string path, Guid tenant, BillingCredentialPurpose purpose, object? input, CancellationToken ct)
     {
         try
         {
@@ -123,8 +95,6 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
             if (input is not null)
                 request.Content = JsonContent.Create(input);
             using var response = await client.SendAsync(request, ct);
-            if (missingAllowed && response.StatusCode == HttpStatusCode.NotFound)
-                return null;
             if (response.StatusCode == HttpStatusCode.Conflict && purpose == BillingCredentialPurpose.ServiceInvoiceCancel)
                 throw await CancelConflictAsync(response, ct);
             if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Created))
@@ -154,8 +124,8 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
 
     public async Task CancelAsync(Guid tenantId, Guid obligationId, Guid companyId, string reason, CancellationToken ct)
     {
-        using var json = await SendRestAsync(HttpMethod.Post, $"/api/internal/billing/membership-fee-invoices/by-source/{obligationId:D}/cancel?tenantId={tenantId:D}", tenantId, BillingCredentialPurpose.ServiceInvoiceCancel, new { CompanyId = companyId, ClientRequestId = obligationId, Reason = reason }, false, ct);
-        if (json is null || json.RootElement.GetProperty("status").GetString() != "VOID")
+        using var json = await SendRestAsync(HttpMethod.Post, $"/api/internal/billing/membership-fee-invoices/by-source/{obligationId:D}/cancel?tenantId={tenantId:D}", tenantId, BillingCredentialPurpose.ServiceInvoiceCancel, new { CompanyId = companyId, ClientRequestId = obligationId, Reason = reason }, ct);
+        if (json.RootElement.GetProperty("status").GetString() != "VOID")
             throw Invalid();
     }
 

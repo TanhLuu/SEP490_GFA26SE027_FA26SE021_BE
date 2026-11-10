@@ -10,6 +10,5 @@ public interface IPlanCatalogStore
     Task<PlatformPlan?> GetPlanForUpdateAsync(Guid planId, CancellationToken cancellationToken);
     Task<IReadOnlyList<PlatformPlan>> GetPlansAsync(CatalogStatus? status, CancellationToken cancellationToken);
     Task<bool> PlanCodeExistsAsync(string code, CancellationToken cancellationToken);
-    Task<PlanVersion?> GetPlanVersionWithDetailsAsync(Guid planVersionId, CancellationToken cancellationToken);
     Task<IReadOnlyList<PlanVersion>> VersionsAsync(Guid planId, bool details, CancellationToken ct);
 }

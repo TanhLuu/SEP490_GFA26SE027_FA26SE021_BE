@@ -19,7 +19,7 @@ public sealed partial class Report5PersistenceTests
             {
                 (VerificationCaseStatus.AWAITING_OWNER, 0),
                 (VerificationCaseStatus.SUBMITTED, 1),
-                (VerificationCaseStatus.UNDER_REVIEW, 2),
+                (VerificationCaseStatus.SUBMITTED, 2),
             }
 
             )

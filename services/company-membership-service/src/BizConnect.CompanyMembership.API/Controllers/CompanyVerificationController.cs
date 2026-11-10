@@ -85,7 +85,7 @@ public sealed class AdminVerificationController(IMediator mediator) : Controller
     [HttpGet("api/admin/verification-cases/{caseId:guid}")]
     public Task<VerificationCaseView> Get(Guid caseId, CancellationToken ct) => mediator.Send(new GetVerificationCaseQuery(caseId), ct);
     // "action" is a reserved route value in ASP.NET Core; the decision segment uses its own name.
-    [HttpPost("api/admin/verification-cases/{caseId:guid}/{decision:regex(^(start-review|approve|reject|withdraw)$)}")]
+    [HttpPost("api/admin/verification-cases/{caseId:guid}/{decision:regex(^(approve|reject|withdraw)$)}")]
     public Task<VerificationCaseView> Review(Guid caseId, string decision, VerificationDecisionInput input, CancellationToken ct) => mediator.Send(new ReviewVerificationCaseCommand(caseId, decision, input), ct);
     [HttpPost("api/admin/verification-cases/{caseId:guid}/request-more-info")]
     public Task<VerificationCaseView> MoreInfo(Guid caseId, VerificationMoreInfoInput input, CancellationToken ct) => mediator.Send(new RequestVerificationInfoCommand(caseId, input), ct);

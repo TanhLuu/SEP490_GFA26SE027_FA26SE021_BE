@@ -21,9 +21,9 @@ public sealed class ListVerificationCasesTests
         return _store.Seed(new CompanyVerificationCase { CaseId=Guid.NewGuid(),CompanyId=TestData.CompanyId,Kind=kind,Status=status,Reason="Update verified business information",ProposedDisplayName=kind==VerificationCaseKind.CHANGE_REQUEST ? "New business name" : null,RequestedDocumentTypes=kind==VerificationCaseKind.REVERIFICATION ? ["ESTABLISHMENT"] : [],OpenedByAccountId=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-2),UpdatedAt=TestData.Now.AddDays(-2),SubmittedAt=status==VerificationCaseStatus.SUBMITTED ? TestData.Now.AddDays(-1) : null,Version=2 });
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID09", "N", Pre = "Valid stored state", Input = "Valid request",
+    [Fact, UnitCase("FN-022-04", "UTCID08", "N", Pre = "Valid stored state", Input = "Valid request",
         Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_04_UTCID09_PrioritizesOldestSubmittedCasesBeforeDrafts()
+    public async Task FN022_04_UTCID08_PrioritizesOldestSubmittedCasesBeforeDrafts()
     {
         var draft = Seed();
         draft.UpdatedAt = TestData.Now;
@@ -38,9 +38,9 @@ public sealed class ListVerificationCasesTests
         Assert.Equal(1, source.Reads);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID10", "A", Pre = "Caller not Super Admin", Input = "Valid request",
+    [Fact, UnitCase("FN-022-04", "UTCID09", "A", Pre = "Caller not Super Admin", Input = "Valid request",
         Return = "No queue query", Exception = "BusinessException:403")]
-    public async Task FN022_04_UTCID10_NonAdminCannotReadVerificationQueue()
+    public async Task FN022_04_UTCID09_NonAdminCannotReadVerificationQueue()
     {
         _actor.SuperAdmin = false;
         var source = new FakeVerifications(_store);

@@ -6,7 +6,6 @@ public enum VerificationCaseStatus
 {
     AWAITING_OWNER,
     SUBMITTED,
-    UNDER_REVIEW,
     APPROVED,
     REJECTED,
     CANCELLED

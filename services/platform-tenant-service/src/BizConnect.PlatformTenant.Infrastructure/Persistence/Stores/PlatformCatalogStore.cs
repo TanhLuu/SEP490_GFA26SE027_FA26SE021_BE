@@ -25,7 +25,6 @@ public sealed class PlatformCatalogStore(PlatformTenantDbContext dbContext) : IP
     }
 
     public Task<bool> PlanCodeExistsAsync(string code, CancellationToken cancellationToken) => dbContext.PlatformPlans.AnyAsync(plan => plan.Code == code, cancellationToken);
-    public Task<PlanVersion?> GetPlanVersionWithDetailsAsync(Guid planVersionId, CancellationToken cancellationToken) => dbContext.PlanVersions.AsNoTracking().Include(version => version.Features).ThenInclude(mapping => mapping.Feature).Include(version => version.Quotas).ThenInclude(mapping => mapping.Quota).AsSplitQuery().SingleOrDefaultAsync(version => version.PlanVersionId == planVersionId, cancellationToken);
     public async Task<IReadOnlyList<FeatureDefinition>> GetFeaturesAsync(CatalogStatus? status, CancellationToken cancellationToken)
     {
         var query = dbContext.FeatureDefinitions.AsNoTracking();
@@ -38,29 +37,9 @@ public sealed class PlatformCatalogStore(PlatformTenantDbContext dbContext) : IP
     }
 
     public Task<FeatureDefinition?> GetFeatureForUpdateAsync(Guid featureId, CancellationToken cancellationToken) => dbContext.FeatureDefinitions.SingleOrDefaultAsync(feature => feature.FeatureId == featureId, cancellationToken);
-    public async Task<IReadOnlyList<FeatureDefinition>> GetFeaturesByIdsAsync(IReadOnlyCollection<Guid> featureIds, CancellationToken cancellationToken)
-    {
-        if (featureIds.Count == 0)
-        {
-            return[];
-        }
-
-        return await dbContext.FeatureDefinitions.AsNoTracking().Where(feature => featureIds.Contains(feature.FeatureId)).ToListAsync(cancellationToken);
-    }
-
     public Task<bool> FeatureCodeExistsAsync(string code, CancellationToken cancellationToken) => dbContext.FeatureDefinitions.AnyAsync(feature => feature.Code == code, cancellationToken);
     public async Task<IReadOnlyList<QuotaDefinition>> GetQuotasAsync(CancellationToken cancellationToken) => await dbContext.QuotaDefinitions.AsNoTracking().ToListAsync(cancellationToken);
     public Task<QuotaDefinition?> GetQuotaForUpdateAsync(Guid quotaId, CancellationToken cancellationToken) => dbContext.QuotaDefinitions.SingleOrDefaultAsync(quota => quota.QuotaId == quotaId, cancellationToken);
-    public async Task<IReadOnlyList<QuotaDefinition>> GetQuotasByIdsAsync(IReadOnlyCollection<Guid> quotaIds, CancellationToken cancellationToken)
-    {
-        if (quotaIds.Count == 0)
-        {
-            return[];
-        }
-
-        return await dbContext.QuotaDefinitions.AsNoTracking().Where(quota => quotaIds.Contains(quota.QuotaId)).ToListAsync(cancellationToken);
-    }
-
     public Task<bool> QuotaCodeExistsAsync(string code, CancellationToken cancellationToken) => dbContext.QuotaDefinitions.AnyAsync(quota => quota.Code == code, cancellationToken);
     public async Task AddPlanAsync(PlatformPlan plan, CancellationToken cancellationToken)
     {

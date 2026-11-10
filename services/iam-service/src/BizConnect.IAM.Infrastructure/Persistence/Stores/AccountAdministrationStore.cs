@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Administration;
@@ -12,7 +11,7 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Stores;
 public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdministrationStore, ILastSuperAdminGuard
 {
     private IQueryable<AdminAccountView> Views(IQueryable<Account> query, DateTimeOffset now) => query.Select(a => new AdminAccountView(
-        a.AccountId, a.Email, a.DisplayName, a.Phone, (a.Status == AccountStatus.LOCKED ? AccountStatus.SUSPENDED : a.Status).ToString(), a.EmailVerifiedAt != null, a.CreationSource.ToString(), a.CreatedAt, a.UpdatedAt, a.Version,
+        a.AccountId, a.Email, a.DisplayName, a.Phone, a.Status.ToString(), a.EmailVerifiedAt != null, a.CreationSource.ToString(), a.CreatedAt, a.UpdatedAt, a.Version,
         db.AccountSecurityStates.Where(s => s.AccountId == a.AccountId).Select(s => s.LastSuccessfulLoginAt).FirstOrDefault(),
         db.MfaFactors.Any(f => f.AccountId == a.AccountId && f.FactorType == MfaFactorType.TOTP && f.Status == MfaFactorStatus.ACTIVE && f.RevokedAt == null),
         db.Sessions.Count(s => s.AccountId == a.AccountId && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now),
@@ -22,13 +21,7 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
     {
         var query = db.Accounts.AsNoTracking();
         if (search is not null) query = query.Where(a => a.Email.ToLower().Contains(search) || a.DisplayName.ToLower().Contains(search));
-        if (status.HasValue)
-        {
-            var canonical = status.Value.Canonical();
-            query = canonical == AccountStatus.SUSPENDED
-                ? query.Where(a => a.Status == AccountStatus.SUSPENDED || a.Status == AccountStatus.LOCKED)
-                : query.Where(a => a.Status == canonical);
-        }
+        if (status.HasValue) query = query.Where(a => a.Status == status.Value);
         if (source.HasValue) query = query.Where(a => a.CreationSource == source);
         if (verified.HasValue) query = query.Where(a => (a.EmailVerifiedAt != null) == verified.Value);
         var count = await query.CountAsync(ct);

@@ -1,10 +1,8 @@
 from app.features.knowledge.commands import SyncAssociationProfileCommand, IngestContextCommand, IngestFileCommand, DeactivateContextCommand
-from app.features.entitlement.commands import SyncEntitlementCommand, SyncCompanyMembershipCommand
 from app.features.matching.commands import IngestCandidateCommand, DeactivateCandidateCommand, RecommendCommand, ExplainCommand
 from app.features.assistant.commands import AnswerCommand, CreateConversationCommand, DeactivateConversationCommand
 from app.features.engagement.commands import AnalyzeCommand, ClassifyCommand
 from app.features.knowledge.handlers import SyncAssociationProfileCommandHandler, IngestContextCommandHandler, IngestFileCommandHandler, DeactivateContextCommandHandler
-from app.features.entitlement.handlers import SyncEntitlementCommandHandler, SyncCompanyMembershipCommandHandler
 from app.features.matching.handlers import IngestCandidateCommandHandler, DeactivateCandidateCommandHandler, RecommendCommandHandler, ExplainCommandHandler
 from app.features.assistant.handlers import AnswerCommandHandler, CreateConversationCommandHandler, DeactivateConversationCommandHandler
 from app.features.engagement.handlers import AnalyzeCommandHandler, ClassifyCommandHandler
@@ -29,8 +27,6 @@ from app.features.integration.schemas import ConversationBody, ConversationCreat
 from app.features.integration.schemas import ContextDocumentActivationBody, ContextDocumentPurgeBody
 from app.features.knowledge.service import ContextIngestionService
 from app.core.errors import ExecutionError
-from app.features.entitlement.company_membership_schemas import CompanyMembershipSnapshot
-from app.features.entitlement.schemas import EntitlementSnapshot
 from app.features.knowledge.association_knowledge_schemas import AssociationProfile
 
 DESCRIPTION = "Internal service-to-service: requires trusted-authority service JWT. Not for browser/frontend. Upstream owning service enforces end-user and tenant authorization."
@@ -46,14 +42,6 @@ async def association_profile(body: AssociationProfile, request: Request, call: 
     return response(request, call, result)
 
 
-@router.put("/entitlements", description=DESCRIPTION + " Platform-only resolved boolean access; no provider or token charge.")
-async def sync_entitlement(body: EntitlementSnapshot, request: Request, call: Call):
-    if call.subject != "platform-tenant-service":
-        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
-    result = await SyncEntitlementCommandHandler(request.app.state.database, request.app.state.settings).handle(SyncEntitlementCommand(body))
-    return response(request, call, result)
-
-
 def command(schema, **values):
     try:
         return schema(**values)
@@ -64,14 +52,6 @@ def command(schema, **values):
 def response(request, call, result):
     from fastapi.responses import JSONResponse
     return JSONResponse(jsonable_encoder(result), headers={"X-Correlation-Id":call.correlation_id})
-
-
-@router.put("/company-memberships", description=DESCRIPTION + " Company-owned, bounded authoritative snapshot; no provider call.")
-async def sync_company_membership(body: CompanyMembershipSnapshot, request: Request, call: Call):
-    if call.subject != "company-membership-service":
-        raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
-    result = await SyncCompanyMembershipCommandHandler(request.app.state.database, request.app.state.settings).handle(SyncCompanyMembershipCommand(body))
-    return response(request, call, result)
 
 
 @router.put("/context/documents", description=DESCRIPTION)

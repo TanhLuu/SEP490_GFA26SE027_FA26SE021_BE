@@ -8,7 +8,6 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Com
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRelease;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceAssociationQuestionLimit;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceFields;
-using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceReadUsage;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceUsage;
 using MediatR;
 namespace BizConnect.CompanyMembership.API.Controllers;
@@ -34,9 +33,9 @@ public sealed class MembershipAllowancesController(MediatR.ISender benefits) : C
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class InternalMembershipAllowancesController(MediatR.ISender benefits) : ControllerBase
 {
-    private void Bind(Guid tenant, Guid company, string? service = null)
+    private void Bind(Guid tenant, Guid company, string service)
     {
-        Rules.Require(User.FindFirst("tenant_id")?.Value == tenant.ToString("D") && User.FindFirst("company_id")?.Value == company.ToString("D") && (service is null || User.FindFirst("sub")?.Value == service), 403, "BENEFIT_CALLER_FORBIDDEN");
+        Rules.Require(User.FindFirst("tenant_id")?.Value == tenant.ToString("D") && User.FindFirst("company_id")?.Value == company.ToString("D") && User.FindFirst("sub")?.Value == service, 403, "BENEFIT_CALLER_FORBIDDEN");
     }
 
     [HttpPost("consume")]
@@ -63,10 +62,4 @@ public sealed class InternalMembershipAllowancesController(MediatR.ISender benef
         return benefits.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRegisterExistingConcurrent.AllowanceRegisterExistingConcurrentCommand(input), ct);
     }
 
-    [HttpGet("companies/{companyId:guid}/tenants/{tenantId:guid}")]
-    public Task<MembershipAllowancesView> Usage(Guid companyId, Guid tenantId, CancellationToken ct)
-    {
-        Bind(tenantId, companyId);
-        return benefits.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceReadUsage.AllowanceReadUsageQuery(tenantId, companyId), ct);
-    }
 }

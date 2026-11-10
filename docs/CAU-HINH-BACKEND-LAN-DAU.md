@@ -384,22 +384,7 @@ try { ./.venv/Scripts/python.exe -m app.db.tenant_storage upgrade; if ($LASTEXIT
 finally { Pop-Location; $cfg.PSObject.Properties | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }; $cfg = $null }
 ```
 
-**Hiệp hội tạo khi còn chế độ `Shared`** (dữ liệu đang ở `public`): **sao lưu DB trước**, rồi chuyển dữ liệu sang schema riêng. Chạy thử `--dry-run` trước, lúc không có người thao tác:
-
-```powershell
-foreach ($s in @(@('company-membership','CompanyMembership'), @('community-event','CommunityEvent'), @('notification','Notification'))) {
-    $api = "services/$($s[0])-service/src/BizConnect.$($s[1]).API"
-    dotnet run --project $api --launch-profile https -- tenant-schemas status
-    dotnet run --project $api --launch-profile https -- tenant-schemas cutover --dry-run
-    # Kiểm tra kết quả rồi chạy thật: dotnet run --project $api --launch-profile https -- tenant-schemas cutover
-}
-# AI: status | cutover [--dry-run] | upgrade
-$cfg = Get-Content (Join-Path $infra 'ai.environment.json') -Raw | ConvertFrom-Json
-$cfg.PSObject.Properties | ForEach-Object { Set-Item "Env:$($_.Name)" ([string]$_.Value) }
-Push-Location services/ai-service
-try { ./.venv/Scripts/python.exe -m app.db.tenant_storage status; ./.venv/Scripts/python.exe -m app.db.tenant_storage cutover --dry-run }
-finally { Pop-Location; $cfg.PSObject.Properties | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }; $cfg = $null }
-```
+**Đặt `TenantSchemas:Mode = Isolated` trước khi tạo hiệp hội đầu tiên.** Các service .NET không còn lệnh chép dữ liệu từ chế độ `Shared` sang schema riêng (`tenant-schemas cutover` đã bỏ); hiệp hội tạo ở chế độ `Shared` sẽ ở lại `public`. Kiểm tra trạng thái bằng `tenant-schemas status`.
 
 **Kiểm tra:**
 - SA mở chi tiết hiệp hội → panel **"Lưu trữ dữ liệu"**: hiện "Dữ liệu của hiệp hội đã sẵn sàng." hoặc danh sách phần chưa sẵn sàng kèm nút **"Thử khởi tạo lại"**.
@@ -616,7 +601,7 @@ try {
 | `address already in use` | Đang có instance khác chạy cùng service. Dừng instance cũ, không đổi cổng. |
 | Thanh toán gói xong mà hiệp hội không ACTIVE | RabbitMQ hoặc cấu hình Billing → Platform chưa có (mục 9.2). Kiểm tra `Workers:Outbox:Enabled` của Billing. |
 | Hiệp hội mới không có schema `t_...` | Hiệp hội chưa ACTIVE, hoặc máy đang chế độ `Shared` (mục 8, chạy lại 5.1). |
-| `503 TENANT_STORAGE_UNAVAILABLE` | Hiệp hội cũ chưa chuyển dữ liệu: chạy `tenant-schemas cutover` (mục 8), hoặc bấm "Thử khởi tạo lại" ở panel "Lưu trữ dữ liệu". |
+| `503 TENANT_STORAGE_UNAVAILABLE` | Schema của hiệp hội chưa sẵn sàng: bấm "Thử khởi tạo lại" ở panel "Lưu trữ dữ liệu" hoặc chạy `tenant-schemas upgrade` (mục 8). |
 | `AI_USAGE_POLICY_NOT_CONFIGURED` | SA chưa lưu Chính sách AI (mục 12, bước 1.2). |
 | Trợ lý AI trả `MEMBERSHIP_NOT_ACTIVE` | Doanh nghiệp chưa có kỳ gói hội viên đã thanh toán còn hiệu lực. |
 | Trợ lý AI trả `MEMBERSHIP_BENEFIT_LIMIT_REACHED` / `MEMBERSHIP_BENEFIT_NOT_INCLUDED` | Hết lượt hỏi của tháng, hoặc gói hội viên / gói nền tảng đặt lượt hỏi AI bằng 0. Lượt đặt lại vào ngày 1 hằng tháng. |

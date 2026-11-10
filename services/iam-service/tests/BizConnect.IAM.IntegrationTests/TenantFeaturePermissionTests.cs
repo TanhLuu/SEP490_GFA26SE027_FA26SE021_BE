@@ -11,7 +11,7 @@ namespace BizConnect.IAM.IntegrationTests;
 
 public sealed class TenantFeaturePermissionTests(Report5Fixture fixture) : IClassFixture<Report5Fixture>
 {
-    [Fact(DisplayName = "IT-IAM-006: Data-only feature permission upgrade revokes AA/custom grants, preserves unrelated rights and is replay-safe")]
+    [Fact(DisplayName = "IT-IAM-006: Feature permission migration revokes AA/custom grants, preserves unrelated rights and the seeder keeps it")]
     public async Task IT_IAM_006_UpgradeAndSeederRestrictFeatureControlToPlatform()
     {
         await using var db = fixture.Open();
@@ -59,7 +59,7 @@ public sealed class TenantFeaturePermissionTests(Report5Fixture fixture) : IClas
             await transaction.CommitAsync();
         }
         await AssertPlatformOnly();
-        await RestoreLegacyState();
+        // The seeder only verifies the migrated state; replaying it changes nothing.
         await seeder.SeedAsync();
         await seeder.SeedAsync();
         await AssertPlatformOnly();

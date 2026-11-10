@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
@@ -106,7 +105,7 @@ public sealed class AccountActions(
                 && await store.WasProvisionedAsAssociationAdministratorAsync(account.AccountId, ct)
                 ? "ASSOCIATION_ADMIN" : null;
         return new(account.AccountId, account.Email, account.DisplayName,
-            account.Phone, account.Status.Canonical().ToString(), account.EmailVerifiedAt,
+            account.Phone, account.Status.ToString(), account.EmailVerifiedAt,
             account.CreatedAt, account.UpdatedAt, onboardingRole);
     }
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using BizConnect.IAM.Application.Abstractions;
-using BizConnect.IAM.Infrastructure.Messaging;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.Infrastructure.Security;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -67,8 +66,6 @@ public sealed class IamReadinessCheck(IServiceScopeFactory scopes) : IHealthChec
             }
             _ = services.GetRequiredService<IRsaSigningKeys>().PrivateKey;
             if (!services.GetRequiredService<MfaEncryptionOptions>().IsValid()) return HealthCheckResult.Unhealthy("IAM encryption unavailable.");
-            if (services.GetRequiredService<MessagingOptions>().Enabled && !services.GetRequiredService<IIntegrationEventPublisher>().IsConfigured)
-                return HealthCheckResult.Unhealthy("IAM messaging unavailable.");
             return HealthCheckResult.Healthy();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

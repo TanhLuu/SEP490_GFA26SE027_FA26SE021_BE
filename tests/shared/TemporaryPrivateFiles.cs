@@ -14,16 +14,6 @@ public sealed class TemporaryPrivateFiles : IDisposable
         var configuration=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{{"PrivateFileStorage:RootPath",Root}}).Build();
         Storage=new PrivateFileStorage(configuration,new Environment());
     }
-    public async Task<int> CopyLegacyAsync<TDb>(TDb db, params PrivateFileTable[] tables) where TDb : Microsoft.EntityFrameworkCore.DbContext
-    {
-        foreach(var table in tables)
-        {
-            using var quote=new Npgsql.NpgsqlCommandBuilder();
-            var sql=$"ALTER TABLE {quote.QuoteIdentifier(table.Table)} ADD COLUMN IF NOT EXISTS object_key varchar(150), ADD COLUMN IF NOT EXISTS checksum_sha256 varchar(64), ADD COLUMN IF NOT EXISTS size integer";
-            await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(db.Database,sql);
-        }
-        return await new PrivateFileCutover<TDb>(db,Storage,tables).CopyAsync(default);
-    }
     public void Dispose()
     {
         var path=Path.GetFullPath(Root);var parent=Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;

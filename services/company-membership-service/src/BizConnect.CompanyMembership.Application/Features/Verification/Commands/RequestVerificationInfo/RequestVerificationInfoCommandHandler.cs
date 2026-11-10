@@ -16,7 +16,7 @@ public sealed class RequestVerificationInfoCommandHandler(CompanyVerificationAct
         Rules.Require(input.DueDays is null or (>= 1 and <= 90), 400, "VERIFICATION_DUE_DAYS_INVALID");
         return await actions.DecideAsync(caseId, input.Version, async (item, _, now) =>
         {
-            Rules.Require(item.Status is VerificationCaseStatus.SUBMITTED or VerificationCaseStatus.UNDER_REVIEW, 409, "INVALID_VERIFICATION_TRANSITION");
+            Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
             var types = input.DocumentTypes is { Length: > 0 } ? await actions.DocumentTypesAsync(input.DocumentTypes, ct) : null;
             actions.Move(item, VerificationCaseStatus.AWAITING_OWNER, reason, now);
             item.DecisionReason = reason;

@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using System.Net;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
@@ -45,7 +44,7 @@ public sealed class LoginCommandHandler(IAccountLifecycleStore accounts, IAuthen
                 // Return an outcome, not an exception: failed-attempt state must commit.
                 return new Outcome(null, SessionActions.InvalidLogin());
             }
-            var statusError = account.Status.Canonical() switch
+            var statusError = account.Status switch
             {
                 AccountStatus.PENDING_VERIFICATION => "EMAIL_VERIFICATION_REQUIRED",
                 AccountStatus.SUSPENDED => "ACCOUNT_SUSPENDED",

@@ -663,7 +663,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompanyId", "Kind")
                         .IsUnique()
                         .HasDatabaseName("UX_CompanyVerificationCase_open")
-                        .HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW')");
+                        .HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED')");
 
                     b.HasIndex("Status", "UpdatedAt");
 
@@ -673,7 +673,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_CompanyVerificationCase_severity", "(\"kind\" = 'REVERIFICATION' AND \"severity\" IN ('NOTICE', 'SUSPEND') AND \"due_at\" IS NOT NULL) OR (\"kind\" = 'CHANGE_REQUEST' AND \"severity\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_CompanyVerificationCase_status", "\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_CompanyVerificationCase_status", "\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
                         });
                 });
 
@@ -768,9 +768,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
 
                     b.ToTable("CompanyVerificationHistory", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_CompanyVerificationHistory_from_status", "\"from_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_CompanyVerificationHistory_from_status", "\"from_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
 
-                            t.HasCheckConstraint("CK_CompanyVerificationHistory_to_status", "\"to_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_CompanyVerificationHistory_to_status", "\"to_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
                         });
                 });
 

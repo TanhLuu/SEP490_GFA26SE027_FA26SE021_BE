@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Domain.Enums;
@@ -49,7 +48,7 @@ public static class AccountAdministrationRules
 {
     public static AccountStatus Transition(AccountStatus status, string action, bool verified)
     {
-        var target = (status.Canonical(), action) switch
+        var target = (status, action) switch
         {
             (AccountStatus.ACTIVE, "suspend") => AccountStatus.SUSPENDED,
             (AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED, "reactivate") => AccountStatus.ACTIVE,

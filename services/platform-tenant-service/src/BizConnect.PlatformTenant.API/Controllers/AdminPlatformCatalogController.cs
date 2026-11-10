@@ -52,13 +52,6 @@ public sealed class AdminPlatformCatalogController(IMediator mediator) : Control
     [HttpPut("plans/{planId:guid}")]
     [ProducesResponseType<PlatformPlanResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PlatformPlanResponse>> UpdatePlan(Guid planId, UpdatePlatformPlanRequest request, CancellationToken cancellationToken) => Ok(await mediator.Send(new CQRS.PlatformCatalog.Commands.UpdatePlan.UpdatePlanCommand(planId, request), cancellationToken));
-    [HttpPost("plans/{planId:guid}/versions")]
-    [ProducesResponseType<PlanVersionResponse>(StatusCodes.Status201Created)]
-    public async Task<ActionResult<PlanVersionResponse>> CreatePlanVersion(Guid planId, CreatePlanVersionRequest request, CancellationToken cancellationToken)
-    {
-        var response = await mediator.Send(new CQRS.PlatformCatalog.Commands.CreatePlanVersion.CreatePlanVersionCommand(planId, request), cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, response);
-    }
 
     [HttpGet("features")]
     [ProducesResponseType<IReadOnlyList<FeatureDefinitionResponse>>(StatusCodes.Status200OK)]
