@@ -25,9 +25,9 @@ public sealed class VenueCheckInTests
     private Task<CheckInReceipt> Execute(VenueCheckInCommand request, CancellationToken ct = default) =>
         new VenueCheckInCommandHandler(events, requests, actor, key, clock, events, unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-049-02", "UTCID07", "N", Pre = "Valid stored state", Input = "VenueCheckIn: checks Own Registration With Valid Venue Code",
+    [Fact, UnitCase("FN-049-02", "UTCID04", "N", Pre = "Valid stored state", Input = "VenueCheckIn: checks Own Registration With Valid Venue Code",
         Return = "Checks Own Registration With Valid Venue Code", Exception = "None")]
-    public async Task FN049_02_UTCID07_ChecksOwnRegistrationWithValidVenueCode()
+    public async Task FN049_02_UTCID04_ChecksOwnRegistrationWithValidVenueCode()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);
@@ -44,9 +44,9 @@ public sealed class VenueCheckInTests
         Assert.Null(q.Staff);
     }
 
-    [Fact, UnitCase("FN-049-02", "UTCID08", "A", Pre = "Valid stored state", Input = "VenueCheckIn: rejects Code From Another Event",
+    [Fact, UnitCase("FN-049-02", "UTCID05", "A", Pre = "Valid stored state", Input = "VenueCheckIn: rejects Code From Another Event",
         Return = "No result; mutation is rejected", Exception = "ForbiddenException")]
-    public async Task FN049_02_UTCID08_RejectsCodeFromAnotherEvent()
+    public async Task FN049_02_UTCID05_RejectsCodeFromAnotherEvent()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);
@@ -58,9 +58,9 @@ public sealed class VenueCheckInTests
         Assert.Equal(0, events.Flushes);
     }
 
-    [Fact, UnitCase("FN-049-02", "UTCID09", "A", Pre = "Valid stored state", Input = "VenueCheckIn: rejects Other Company Registration",
+    [Fact, UnitCase("FN-049-02", "UTCID06", "A", Pre = "Valid stored state", Input = "VenueCheckIn: rejects Other Company Registration",
         Return = "No result; mutation is rejected", Exception = "ForbiddenException")]
-    public async Task FN049_02_UTCID09_RejectsOtherCompanyRegistration()
+    public async Task FN049_02_UTCID06_RejectsOtherCompanyRegistration()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);

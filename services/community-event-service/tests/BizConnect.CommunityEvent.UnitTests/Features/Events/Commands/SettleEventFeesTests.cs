@@ -12,9 +12,9 @@ public sealed class SettleEventFeesTests
     private readonly AnnouncementStore store = new();
     private readonly AnnouncementClient client = new();
 
-    [Fact, UnitCase("FN-048-04", "UTCID19", "N", Pre = "Valid stored state", Input = "SettleEventFees: sends Deterministic Paid Outcome",
+    [Fact, UnitCase("FN-048-04", "UTCID13", "N", Pre = "Valid stored state", Input = "SettleEventFees: sends Deterministic Paid Outcome",
         Return = "Sends Deterministic Paid Outcome", Exception = "None")]
-    public async Task FN048_04_UTCID19_SendsDeterministicPaidOutcome()
+    public async Task FN048_04_UTCID13_SendsDeterministicPaidOutcome()
     {
         var invoice = Guid.NewGuid();
         var registration = Guid.NewGuid();
@@ -34,9 +34,9 @@ public sealed class SettleEventFeesTests
         Assert.Equal(registration, first.Notice.RegistrationId);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID20", "A", Pre = "Valid stored state", Input = "SettleEventFees: ignores Unmatched Invoice",
+    [Fact, UnitCase("FN-048-04", "UTCID14", "A", Pre = "Valid stored state", Input = "SettleEventFees: ignores Unmatched Invoice",
         Return = "Ignores Unmatched Invoice", Exception = "None")]
-    public async Task FN048_04_UTCID20_IgnoresUnmatchedInvoice()
+    public async Task FN048_04_UTCID14_IgnoresUnmatchedInvoice()
     {
         store.Fees.Add(new(TestData.Tenant, Guid.NewGuid(), Guid.NewGuid(), TestData.Account, TestData.Company, Guid.NewGuid(), TestData.Now));
         var billing = new EventBoundary

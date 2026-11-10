@@ -62,23 +62,6 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
             var active = usable && res.CompanyUsable && res.ActiveMembership;
             return new(tenantId, accountId, companyId, usable && res.CompanyUsable, active, Ids(res.MembershipPackageIds, 1000));
         }
-        catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            // Fallback to REST
-            using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/companies/{companyId:D}/membership-context", null, ct);
-            try
-            {
-                var data = json.RootElement;
-                if (data.GetProperty("tenantId").GetGuid() != tenantId || data.GetProperty("companyId").GetGuid() != companyId || (data.GetProperty("membershipId").ValueKind == JsonValueKind.Null ? (Guid? )null : data.GetProperty("membershipId").GetGuid()) != member?.Id)
-                    throw new ExternalDependencyUnavailableException();
-                var active = usable && data.GetProperty("companyUsable").GetBoolean() && data.GetProperty("activeMembership").GetBoolean();
-                return new(tenantId, accountId, companyId, usable && data.GetProperty("companyUsable").GetBoolean(), active, Ids(data.GetProperty("membershipPackageIds"), 1000));
-            }
-            catch (Exception e)when (Invalid(e))
-            {
-                throw new ExternalDependencyUnavailableException();
-            }
-        }
         catch (RpcException)
         {
             throw new ExternalDependencyUnavailableException();
@@ -103,7 +86,6 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
         var companyTargets = targets.Select(x => (Type: x.AudienceType, Id: x.AudienceId));
         foreach (var chunk in companyTargets.Distinct().Chunk(100))
         {
-            var passedGrpc = false;
             try
             {
                 var(endpoint, token) = privateClient.GetGrpcContext(tenantId, "company-membership-service");
@@ -136,43 +118,10 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
                     if (!item.IsValid)
                         return false;
                 }
-
-                passedGrpc = true;
-            }
-            catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-            {
-            // Fallback to REST
             }
             catch (RpcException)
             {
                 throw new ExternalDependencyUnavailableException();
-            }
-
-            if (!passedGrpc)
-            {
-                using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/targets/validate", chunk.Select(x => new { type = x.Type, id = x.Id }).ToArray(), ct);
-                try
-                {
-                    var data = json.RootElement;
-                    if (data.GetProperty("tenantId").GetGuid() != tenantId)
-                        throw new ExternalDependencyUnavailableException();
-                    var results = data.GetProperty("targets");
-                    if (results.GetArrayLength() != chunk.Length)
-                        throw new ExternalDependencyUnavailableException();
-                    var seen = new HashSet<(string, Guid)>();
-                    foreach (var item in results.EnumerateArray())
-                    {
-                        var key = (item.GetProperty("type").GetString()!, item.GetProperty("id").GetGuid());
-                        if (!chunk.Contains(key) || !seen.Add(key))
-                            throw new ExternalDependencyUnavailableException();
-                        if (!item.GetProperty("isValid").GetBoolean())
-                            return false;
-                    }
-                }
-                catch (Exception e)when (Invalid(e))
-                {
-                    throw new ExternalDependencyUnavailableException();
-                }
             }
         }
 
@@ -202,24 +151,6 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
             if (!res.CriteriaValid)
                 throw new ArgumentException("Invalid eligibility criteria.");
             return Ids(res.MembershipIds, 10000);
-        }
-        catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            // Fallback to REST
-            using var json = await privateClient.ReadAsync(tenantId, "company-membership-service", $"api/internal/community/tenants/{tenantId:D}/voting-eligibility", new { }, ct, maxBytes: 524288);
-            try
-            {
-                var data = json.RootElement;
-                if (data.GetProperty("tenantId").GetGuid() != tenantId)
-                    throw new ExternalDependencyUnavailableException();
-                if (!data.GetProperty("criteriaValid").GetBoolean())
-                    throw new ArgumentException("Invalid eligibility criteria.");
-                return Ids(data.GetProperty("membershipIds"), 10000);
-            }
-            catch (Exception e)when (Invalid(e))
-            {
-                throw new ExternalDependencyUnavailableException();
-            }
         }
         catch (RpcException)
         {

@@ -11,23 +11,9 @@ public sealed class CreateVotingSessionCommandHandler(IVotingStore repository, I
     {
         var tenant = message.Tenant;
         var request = message.Request;
-        await RequireManagementAsync(tenant, CommunityPermissions.VOTING_MANAGE, ct);
+        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_MANAGE, ct);
         var session = VotingSessionRules.Create(tenant, actor.AccountId!.Value, request.Configuration(), clock.GetUtcNow());
         await repository.CreateAsync(session, ct);
         return VotingDto.From(session);
-    }
-
-    private async Task RequireManagementAsync(Guid tenantId, string permission, CancellationToken ct, bool historicalRead = false)
-    {
-        // No unit ownership exists in the canonical schema: never pass a caller-provided unit.
-        authorizer.EnsureTenantPermission(tenantId, permission);
-        if (!historicalRead)
-            await RequireVotingEnabledAsync(tenantId, ct);
-    }
-
-    private async Task RequireVotingEnabledAsync(Guid tenantId, CancellationToken ct)
-    {
-        if (!await feature.IsEnabledAsync(tenantId, ct))
-            throw new ForbiddenException();
     }
 }

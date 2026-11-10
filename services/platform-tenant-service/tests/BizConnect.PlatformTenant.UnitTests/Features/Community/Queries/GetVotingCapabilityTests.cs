@@ -12,9 +12,9 @@ public sealed class GetVotingCapabilityTests
 {
     private readonly FakeTenantStore _store = new();
 
-    [Fact, UnitCase("FN-017-01", "UTCID03", "N", Pre = "Paid active snapshot includes VOTING", Input = "Tenant capability query",
+    [Fact, UnitCase("FN-017-01", "UTCID01", "N", Pre = "Paid active snapshot includes VOTING", Input = "Tenant capability query",
         Return = "Purchased active feature enabled", Exception = "None")]
-    public async Task FN017_01_UTCID03_ReturnsPurchasedOperationalCapability()
+    public async Task FN017_01_UTCID01_ReturnsPurchasedOperationalCapability()
     {
         TestData.Grant(_store, "VOTING");
 

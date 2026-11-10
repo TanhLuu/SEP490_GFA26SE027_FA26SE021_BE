@@ -13,9 +13,9 @@ public sealed class HandleEventFeePaymentFailedTests
 {
     private readonly EventsWorld _w = new();
 
-    [Fact, UnitCase("FN-048-04", "UTCID11", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: applies And Deduplicates Trusted Notice",
+    [Fact, UnitCase("FN-048-04", "UTCID05", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: applies And Deduplicates Trusted Notice",
         Return = "Applies And Deduplicates Trusted Notice", Exception = "None")]
-    public async Task FN048_04_UTCID11_AppliesAndDeduplicatesTrustedNotice()
+    public async Task FN048_04_UTCID05_AppliesAndDeduplicatesTrustedNotice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -34,9 +34,9 @@ public sealed class HandleEventFeePaymentFailedTests
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID12", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Rebound Delivery",
+    [Fact, UnitCase("FN-048-04", "UTCID06", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Rebound Delivery",
         Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID12_RejectsReboundDelivery()
+    public async Task FN048_04_UTCID06_RejectsReboundDelivery()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -51,9 +51,9 @@ public sealed class HandleEventFeePaymentFailedTests
         Assert.Single(_w.Store.Inbox);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID13", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Wrong Registration Owner",
+    [Fact, UnitCase("FN-048-04", "UTCID07", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Wrong Registration Owner",
         Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID13_RejectsWrongRegistrationOwner()
+    public async Task FN048_04_UTCID07_RejectsWrongRegistrationOwner()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);

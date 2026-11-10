@@ -17,9 +17,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
     private Task Apply(HandleEventFeePaymentVerifiedCommand request, CancellationToken ct = default) =>
         new HandleEventFeePaymentVerifiedCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-048-04", "UTCID14", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: applies And Deduplicates Trusted Notice",
+    [Fact, UnitCase("FN-048-04", "UTCID08", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: applies And Deduplicates Trusted Notice",
         Return = "Applies And Deduplicates Trusted Notice", Exception = "None")]
-    public async Task FN048_04_UTCID14_AppliesAndDeduplicatesTrustedNotice()
+    public async Task FN048_04_UTCID08_AppliesAndDeduplicatesTrustedNotice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -38,9 +38,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID15", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Rebound Delivery",
+    [Fact, UnitCase("FN-048-04", "UTCID09", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Rebound Delivery",
         Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID15_RejectsReboundDelivery()
+    public async Task FN048_04_UTCID09_RejectsReboundDelivery()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -55,9 +55,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Single(_w.Store.Inbox);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID16", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Wrong Registration Owner",
+    [Fact, UnitCase("FN-048-04", "UTCID10", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Wrong Registration Owner",
         Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID16_RejectsWrongRegistrationOwner()
+    public async Task FN048_04_UTCID10_RejectsWrongRegistrationOwner()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -71,9 +71,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Equal(0, _w.Store.Flushes);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID17", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: keeps Cancelled Registration After Late Payment",
+    [Fact, UnitCase("FN-048-04", "UTCID11", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: keeps Cancelled Registration After Late Payment",
         Return = "Keeps Cancelled Registration After Late Payment", Exception = "None")]
-    public async Task FN048_04_UTCID17_KeepsCancelledRegistrationAfterLatePayment()
+    public async Task FN048_04_UTCID11_KeepsCancelledRegistrationAfterLatePayment()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var row = TestData.Registration(e);
@@ -89,9 +89,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID18", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Payment For Unrelated Invoice",
+    [Fact, UnitCase("FN-048-04", "UTCID12", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Payment For Unrelated Invoice",
         Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID18_RejectsPaymentForUnrelatedInvoice()
+    public async Task FN048_04_UTCID12_RejectsPaymentForUnrelatedInvoice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var row = TestData.Registration(e);

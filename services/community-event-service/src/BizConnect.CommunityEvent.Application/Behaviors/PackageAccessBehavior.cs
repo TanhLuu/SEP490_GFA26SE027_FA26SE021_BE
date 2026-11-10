@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Behaviors;
-// All tenant CQRS entry points share the gate, including read/detail and offline check-in.
+// All tenant CQRS entry points share the gate, including read/detail.
 // Private financial reconciliation is deliberately independent of optional feature access.
 public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor actor, ICommunityPackagePolicy policy) : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {

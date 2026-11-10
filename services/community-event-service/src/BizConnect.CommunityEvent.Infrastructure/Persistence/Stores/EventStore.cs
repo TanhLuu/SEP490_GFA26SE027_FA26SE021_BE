@@ -49,17 +49,7 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
     }
 
     public IReadOnlyList<EventRegistration> ChangedRegistrations(Guid eventId) => db.ChangeTracker.Entries<EventRegistration>().Where(x => x.State == EntityState.Modified && x.Entity.EventId == eventId && x.Property(r => r.Status).OriginalValue != x.Entity.Status).Select(x => x.Entity).ToArray();
-    public async Task FlushAsync(CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex)when (CheckInConstraints.OperationDuplicate(ex))
-        {
-            throw new ConflictException();
-        }
-    }
+    public Task FlushAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
     public async Task<IReadOnlyList<EventRegistration>> WaitingAsync(Guid eventId, int limit, CancellationToken ct) => await db.EventRegistrations.Where(r => r.EventId == eventId && r.Status == EventRegistrationStatus.WAITLISTED).OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Take(limit).ToArrayAsync(ct);
     // Schedule-only edits must advance the aggregate token even with a fixed/coarse clock.

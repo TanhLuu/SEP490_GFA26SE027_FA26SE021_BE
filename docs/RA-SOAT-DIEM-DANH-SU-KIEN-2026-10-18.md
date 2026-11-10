@@ -34,7 +34,7 @@ Quét tham chiếu kiểu và private method trên **1.446 file C# production** 
 - Các kiểu ít tham chiếu chủ yếu là MVC controller, MediatR handler, validator, EF configuration, EF design-time factory, Program và lớp chứa extension method. Đã kiểm tra cơ chế đăng ký/khám phá; không xóa chỉ vì không có chỗ gọi trực tiếp tên lớp.
 - Không tìm thấy private method chỉ xuất hiện đúng một lần theo phép quét tên toàn source. Không tìm thấy module AI production không được import sau khi tính các package initializer. Đây là kiểm tra ứng viên, không phải chứng minh mọi hàm đều được thực thi.
 - Đã xác nhận và chuyển một test stub ra khỏi production như trên. Không phát hiện thêm kiểu có thể kết luận an toàn là code chết bằng lần rà này.
-- API nội bộ/gRPC, worker và entity lịch sử không bị xóa chỉ vì Web không gọi. Ví dụ `check-in/offline-sync` hiện không có caller Web/Mobile tìm thấy, nhưng vẫn là API nhân sự có kiểm tra quyền, lưu lịch sử và có integration workflow; lần này giữ, không coi là phần của QR cá nhân.
+- API nội bộ/gRPC, worker và entity lịch sử không bị xóa chỉ vì Web không gọi. Ví dụ `check-in/offline-sync` không có caller Web/Mobile; lần rà này giữ lại, đến 10/11/2026 đã bỏ (cùng bảng `offline_checkin_operations`) vì vẫn không có client nào dùng.
 - Kết quả quét chi tiết nằm trong `.artifacts/event-venue-only/backend-reference-audit.json` và `ai-import-audit.json`. Không thể khẳng định toàn BE không còn bất kỳ code chết nào chỉ từ quét tĩnh; chưa thực hiện kiểm thử runtime mọi luồng của cả hệ thống.
 
 ## Kiểm chứng

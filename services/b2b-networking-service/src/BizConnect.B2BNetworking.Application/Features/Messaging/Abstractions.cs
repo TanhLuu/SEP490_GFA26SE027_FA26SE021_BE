@@ -48,7 +48,6 @@ public sealed record MessageView(Guid MessageId, Guid ConversationId, Guid Sende
         new(m.MessageId, m.ConversationId, m.SenderAccountId, m.SenderCompanyId, m.MessageType.ToString(),
             m.Content, m.SentAt, files, receipt, partnerReceipt);
 }
-public sealed record UnreadCountView(int Count);
 public sealed record ConversationHistoryClearedView(Guid ConversationId, DateTimeOffset ClearedAt);
 public sealed record ConversationRelationship(Conversation Conversation, Guid ParentCompanyAId, Guid ParentCompanyBId, ConnectionStatus ConnectionStatus);
 public interface IMessagingStore
@@ -63,7 +62,6 @@ public interface IMessagingStore
     Task<MessageReceipt?> GetReceiptAsync(Guid message, Guid account, CancellationToken ct);
     void Add(MessageReceipt receipt);
     Task<PagedResult<MessageView>> ListAsync(Guid conversation, Guid account, int page, int size, CancellationToken ct);
-    Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct);
     Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct);
     Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid account, Guid id, CancellationToken ct);
     Task LockConversationAsync(Guid company, Guid conversation, CancellationToken ct);

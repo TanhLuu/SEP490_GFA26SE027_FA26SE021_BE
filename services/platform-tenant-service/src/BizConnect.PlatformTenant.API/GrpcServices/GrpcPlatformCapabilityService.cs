@@ -1,5 +1,4 @@
 using BizConnect.PlatformTenant.Application.Features.Community.Queries.GetVotingCapability;
-using BizConnect.PlatformTenant.Application.Features.B2B.Queries.GetReferralCapability;
 
 using BizConnect.Contracts.Platform.V1;
 using BizConnect.PlatformTenant.API.Authentication;
@@ -31,22 +30,4 @@ public sealed class GrpcPlatformCapabilityService(IMediator mediator) : Platform
         };
     }
 
-    [Authorize(AuthenticationSchemes = B2BLookupAuthentication.SchemeName)]
-    public override async Task<CapabilityResponse> GetMemberReferralCapability(GetCapabilityRequest request, ServerCallContext context)
-    {
-        var user = context.GetHttpContext().User;
-        if (!Guid.TryParse(request.TenantId, out var tenantId) || tenantId == Guid.Empty || user.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, "SERVICE_TENANT_SCOPE_MISMATCH"));
-        }
-
-        var result = await mediator.Send(new GetReferralCapabilityQuery(tenantId), context.CancellationToken);
-        return new CapabilityResponse
-        {
-            TenantId = result.TenantId.ToString("D"),
-            CapabilityCode = result.CapabilityCode,
-            IsEnabled = result.IsEnabled,
-            EvaluatedAt = result.EvaluatedAt.ToString("O")
-        };
-    }
 }

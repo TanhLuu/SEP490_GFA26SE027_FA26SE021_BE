@@ -6,7 +6,6 @@ option csharp_namespace = "BizConnect.Contracts.Platform.V1";
 
 service PlatformCapabilityService {
   rpc GetVotingCapability (GetCapabilityRequest) returns (CapabilityResponse);
-  rpc GetMemberReferralCapability (GetCapabilityRequest) returns (CapabilityResponse);
 }
 
 message GetCapabilityRequest {

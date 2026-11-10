@@ -1,8 +1,8 @@
-from app.features.knowledge.commands import SyncAssociationProfileCommand, IngestContextCommand, IngestFileCommand, DeactivateContextCommand
+from app.features.knowledge.commands import SyncAssociationProfileCommand, IngestFileCommand
 from app.features.matching.commands import IngestCandidateCommand, DeactivateCandidateCommand, RecommendCommand, ExplainCommand
 from app.features.assistant.commands import AnswerCommand, CreateConversationCommand, DeactivateConversationCommand
 from app.features.engagement.commands import AnalyzeCommand, ClassifyCommand
-from app.features.knowledge.handlers import SyncAssociationProfileCommandHandler, IngestContextCommandHandler, IngestFileCommandHandler, DeactivateContextCommandHandler
+from app.features.knowledge.handlers import SyncAssociationProfileCommandHandler, IngestFileCommandHandler
 from app.features.matching.handlers import IngestCandidateCommandHandler, DeactivateCandidateCommandHandler, RecommendCommandHandler, ExplainCommandHandler
 from app.features.assistant.handlers import AnswerCommandHandler, CreateConversationCommandHandler, DeactivateConversationCommandHandler
 from app.features.engagement.handlers import AnalyzeCommandHandler, ClassifyCommandHandler
@@ -19,8 +19,7 @@ from pydantic import ValidationError
 from app.api.dependencies.service_auth import BoundaryError, ServiceCall, require_service_call
 from app.prompts.registry import PROMPTS
 from app.features.advisory.schemas import AssistantRequest, EngagementRequest, ExplanationRequest
-from app.features.knowledge.schemas import ContextIngestionRequest
-from app.features.integration.schemas import AssistantBody, CandidateBody, CandidateDeactivationBody, ContextDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody
+from app.features.integration.schemas import AssistantBody, CandidateBody, CandidateDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody
 from app.features.matching.schemas import CandidateProjectionRequest, MatchRequest
 from app.documents.upload import UPLOAD_OPENAPI
 from app.features.integration.schemas import ConversationBody, ConversationCreateBody
@@ -54,12 +53,6 @@ def response(request, call, result):
     return JSONResponse(jsonable_encoder(result), headers={"X-Correlation-Id":call.correlation_id})
 
 
-@router.put("/context/documents", description=DESCRIPTION)
-async def ingest_context(body: ContextIngestionRequest, request: Request, call: Call):
-    result = await IngestContextCommandHandler(request.app.state.database, request.app.state.settings).handle(IngestContextCommand(body))
-    return response(request, call, {**jsonable_encoder(result), "source_version":body.source_version})
-
-
 @router.post("/context/files", description=DESCRIPTION + " TXT/text-PDF/DOCX only; no OCR. Original files are not retained.",
              openapi_extra=UPLOAD_OPENAPI)
 async def ingest_file(request: Request, call: Call):
@@ -67,12 +60,6 @@ async def ingest_file(request: Request, call: Call):
     return response(request, call, {**jsonable_encoder(result), "source_version": version,
         "original_filename": extracted.original_filename, "detected_file_type": extracted.detected_file_type,
         "extracted_character_count": extracted.extracted_character_count, "page_count": extracted.page_count})
-
-
-@router.post("/context/sources/deactivate", description=DESCRIPTION)
-async def deactivate_context(body: ContextDeactivationBody, request: Request, call: Call):
-    await DeactivateContextCommandHandler(request.app.state.database, request.app.state.settings).handle(DeactivateContextCommand(body))
-    return response(request, call, {"is_active":False})
 
 
 @router.post("/context/documents/activation", description=DESCRIPTION + " Changes only the specified document/version, never sibling documents.")

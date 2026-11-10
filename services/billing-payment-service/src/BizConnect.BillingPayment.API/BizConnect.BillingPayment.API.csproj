@@ -14,7 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\billing\v1\membership_fee.proto" GrpcServices="Server" Link="Protos\membership_fee.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\billing\v1\subscription_invoice.proto" GrpcServices="Server" Link="Protos\subscription_invoice.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
   </ItemGroup>
 </Project>

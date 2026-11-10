@@ -65,52 +65,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.CheckIn.OfflineCheckInOperation", b =>
-                {
-                    b.Property<Guid>("ClientOperationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("client_operation_id");
-
-                    b.Property<DateTimeOffset>("ClientCheckedInAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("client_checked_in_at");
-
-                    b.Property<string>("DeviceId")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("device_id");
-
-                    b.Property<Guid>("EventId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("event_id");
-
-                    b.Property<DateTimeOffset>("ReceivedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("received_at");
-
-                    b.Property<Guid>("RegistrationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("registration_id");
-
-                    b.Property<string>("Result")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("result");
-
-                    b.HasKey("ClientOperationId");
-
-                    b.HasIndex("EventId");
-
-                    b.HasIndex("RegistrationId");
-
-                    b.ToTable("offline_checkin_operations", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_offline_checkin_result", "result IN ('ACCEPTED','DUPLICATE','REJECTED')");
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.Content.Article", b =>
                 {
                     b.Property<Guid>("ArticleId")
@@ -1328,21 +1282,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("BizConnect.CommunityEvent.Domain.CheckIn.Attendance", b =>
-                {
-                    b.HasOne("BizConnect.CommunityEvent.Domain.Events.Event", null)
-                        .WithMany()
-                        .HasForeignKey("EventId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("BizConnect.CommunityEvent.Domain.Events.EventRegistration", null)
-                        .WithMany()
-                        .HasForeignKey("RegistrationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.CommunityEvent.Domain.CheckIn.OfflineCheckInOperation", b =>
                 {
                     b.HasOne("BizConnect.CommunityEvent.Domain.Events.Event", null)
                         .WithMany()

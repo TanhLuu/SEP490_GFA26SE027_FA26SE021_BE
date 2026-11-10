@@ -7,7 +7,6 @@ using BizConnect.B2BNetworking.Application.Features.Messaging.Queries.GetAttachm
 using BizConnect.B2BNetworking.Application.Features.Messaging.Queries.GetConversation;
 using BizConnect.B2BNetworking.Application.Features.Messaging.Queries.GetConversationByConnection;
 using BizConnect.B2BNetworking.Application.Features.Messaging.Queries.GetMessages;
-using BizConnect.B2BNetworking.Application.Features.Messaging.Queries.GetUnreadMessageCount;
 using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using System.ComponentModel.DataAnnotations;
@@ -55,8 +54,6 @@ public sealed class MessagingController(ISender sender) : ControllerBase
     [HttpPost("conversations/{conversationId:guid}/messages/{messageId:guid}/read")]
     public Task<ReceiptView> Read(Guid companyId, Guid conversationId, Guid messageId, CancellationToken ct) =>
         sender.Send(new MarkMessageReadCommand(companyId, conversationId, messageId), ct);
-    [HttpGet("messages/unread-count")]
-    public Task<UnreadCountView> Unread(Guid companyId, CancellationToken ct) => sender.Send(new GetUnreadMessageCountQuery(companyId), ct);
     [HttpPost("conversations/{conversationId:guid}/messages/files")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(55 * 1024 * 1024)]

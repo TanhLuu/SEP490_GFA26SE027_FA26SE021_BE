@@ -1,6 +1,5 @@
 using MediatR;
 using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.ManualCheckIn;
-using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.SyncOfflineCheckIn;
 using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.VenueCheckIn;
 using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetVenueCode;
 using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetMyAttendance;
@@ -24,8 +23,6 @@ public sealed class CheckInController(ISender sender) : ControllerBase
     public Task<CheckInReceipt> Venue(Guid tenantId, Guid eventId, VenueCheckInRequest request, CancellationToken ct) => sender.Send(new VenueCheckInCommand(tenantId, eventId, request), ct);
     [HttpPost("registrations/{registrationId:guid}/check-in/manual")]
     public Task<CheckInReceipt> Manual(Guid tenantId, Guid eventId, Guid registrationId, CancellationToken ct) => sender.Send(new ManualCheckInCommand(tenantId, eventId, registrationId), ct);
-    [HttpPost("check-in/offline-sync")]
-    public Task<OfflineReceipt> Offline(Guid tenantId, Guid eventId, OfflineRequest request, CancellationToken ct) => sender.Send(new SyncOfflineCheckInCommand(tenantId, eventId, request), ct);
     [HttpGet("attendance")]
     public Task<PageResult<AttendanceDto>> List(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? method = null) => sender.Send(new GetEventAttendanceQuery(tenantId, eventId, new(page, pageSize), method), ct);
     [HttpGet("registrations/me/attendance")]
