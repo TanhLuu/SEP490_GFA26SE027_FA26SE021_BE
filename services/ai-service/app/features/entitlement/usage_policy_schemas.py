@@ -1,8 +1,7 @@
 from typing import Literal
-from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-# Fields moved to server configuration (app.core.config). Stored revisions and older clients may still send them;
+# Fields moved to server configuration (app.core.config). Stored policies and older clients may still send them;
 # they are ignored rather than rejected so an existing policy keeps working.
 LEGACY_TECHNICAL_KEYS = frozenset({
     'chat_output_tokens', 'summary_output_tokens', 'matching_output_tokens', 'engagement_output_tokens',
@@ -28,20 +27,11 @@ class UsageConfiguration(BaseModel):
         return value
 
 
-# Applied until a Super Admin saves the first revision, so the assistant works on a fresh installation.
+# Applied until a Super Admin saves a policy, so the assistant works on a fresh installation.
 DEFAULT_USAGE_CONFIGURATION = UsageConfiguration(answer_style='STANDARD', question_max_chars=2000, cache_enabled=True,
     cache_seconds=604800, max_failovers=1, matching_requests_per_company_minute=10, model_max_concurrency=2)
 
 
 class UsagePolicyChange(BaseModel):
     model_config = ConfigDict(extra='forbid', hide_input_in_errors=True)
-    request_id: UUID
-    actor_account_id: UUID
-    expected_version: int = Field(ge=0, strict=True)
     configuration: UsageConfiguration
-
-    @model_validator(mode='after')
-    def valid_change(self):
-        if self.request_id.int == 0 or self.actor_account_id.int == 0:
-            raise ValueError('Empty identity')
-        return self

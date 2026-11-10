@@ -1,4 +1,4 @@
-"""Global, immutable administrator policy revisions and short-lived shared answers."""
+"""Current administrator policy and short-lived shared answers."""
 from datetime import datetime
 from uuid import UUID
 
@@ -9,14 +9,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
 
 
-class AiUsagePolicyRevision(Base):
-    __tablename__ = 'ai_usage_policy_revisions'
-    __table_args__ = (CheckConstraint('version > 0', name='ck_ai_usage_policy_version'),)
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    version: Mapped[int] = mapped_column(Integer, unique=True)
-    actor_account_id: Mapped[UUID] = mapped_column(Uuid)
+class AiUsagePolicy(Base):
+    __tablename__ = 'ai_usage_policy'
+    __table_args__ = (CheckConstraint('id = 1', name='ck_ai_usage_policy_singleton'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     configuration: Mapped[dict] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class AiSharedAnswer(Base):

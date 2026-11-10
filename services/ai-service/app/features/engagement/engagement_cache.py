@@ -27,7 +27,7 @@ def request_identity(request, summary, prompt, settings):
             semantic_min_score=settings.rag_semantic_min_score,
             association_document_source_type=settings.association_document_source_type),
         output_max_chars=settings.engagement_max_rationale_chars, output_max_tokens=settings.engagement_max_output_tokens,
-        policy_version=getattr(settings, 'usage_policy_version', 0))
+        policy_fingerprint=getattr(settings, 'usage_policy_fingerprint', None))
 
 
 class EngagementResultCache:

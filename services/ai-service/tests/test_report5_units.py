@@ -282,16 +282,16 @@ async def test_fn061_03_utcid06_provider_missing():
 
 
 # FN-062-01 View and update AI usage policy
-@unit_case("FN-062-01", "UTCID01", "N", pre="No policy revision saved yet", input="read effective configuration",
+@unit_case("FN-062-01", "UTCID01", "N", pre="No policy saved yet", input="read effective configuration",
            ret="Default configuration (question_max_chars 2000)")
 def test_fn062_01_utcid01_defaults():
     assert configuration(None) == DEFAULT_USAGE_CONFIGURATION
     assert configuration(None).question_max_chars == 2000
 
 
-@unit_case("FN-062-01", "UTCID02", "A", pre="Stored revision has model_max_concurrency = 0", input="read effective configuration",
+@unit_case("FN-062-01", "UTCID02", "A", pre="Stored policy has model_max_concurrency = 0", input="read effective configuration",
            ret="Policy unusable", exception="ExecutionError AI_POLICY_NOT_CONFIGURED")
-def test_fn062_01_utcid02_bad_revision():
+def test_fn062_01_utcid02_bad_policy():
     with pytest.raises(ExecutionError) as error:
         configuration(SimpleNamespace(configuration=usage(model_max_concurrency=0)))
     assert error.value.code == ErrorCode.POLICY_NOT_CONFIGURED
@@ -310,11 +310,12 @@ def test_fn062_01_utcid04_question_below_minimum():
         UsageConfiguration.model_validate(usage(question_max_chars=49))
 
 
-@unit_case("FN-062-01", "UTCID05", "N", pre="Policy v3 with cache disabled", input="apply policy to server settings",
-           ret="usage_policy_version 3; assistant cache 0 seconds; max input 1000")
+@unit_case("FN-062-01", "UTCID05", "N", pre="Policy with cache disabled", input="apply policy to server settings",
+           ret="Content fingerprint; assistant cache 0 seconds; max input 1000")
 def test_fn062_01_utcid05_apply():
-    runtime = apply_configuration(Settings(), UsageConfiguration.model_validate(usage(cache_enabled=False)), 3)
-    assert (runtime.usage_policy_version, runtime.assistant_cache_seconds, runtime.assistant_max_input_chars) == (3, 0, 1000)
+    runtime = apply_configuration(Settings(), UsageConfiguration.model_validate(usage(cache_enabled=False)))
+    assert len(runtime.usage_policy_fingerprint) == 64
+    assert (runtime.assistant_cache_seconds, runtime.assistant_max_input_chars) == (0, 1000)
 
 
 @unit_case("FN-062-01", "UTCID06", "A", pre="Enabled model allows only 100 output tokens", input="save policy",
@@ -327,15 +328,15 @@ async def test_fn062_01_utcid06_model_too_small():
     assert (error.value.code, error.value.status) == ("AI_USAGE_POLICY_OUTPUT_EXCEEDS_MODEL", 422)
 
 
-@unit_case("FN-062-01", "UTCID07", "A", pre="Current policy version is 2", input="save change with expected_version 1",
-           ret="Not saved", exception="BoundaryError 409 AI_USAGE_POLICY_CONFLICT")
+@unit_case("FN-062-01", "UTCID07", "N", pre="A current policy exists", input="save changed configuration",
+           ret="Existing row updated; no history appended")
 @pytest.mark.asyncio
-async def test_fn062_01_utcid07_version_conflict():
-    session = FakeSession(SimpleNamespace(version=2), get=None)
-    change = UsagePolicyChange(request_id=uuid4(), actor_account_id=uuid4(), expected_version=1, configuration=usage())
-    with pytest.raises(BoundaryError) as error:
-        await UsagePolicyService(database(session), Settings()).change(change)
-    assert error.value.code == "AI_USAGE_POLICY_CONFLICT"
+async def test_fn062_01_utcid07_updates_current():
+    row = SimpleNamespace(id=1, configuration=usage())
+    session = FakeSession(get=row, models=[SimpleNamespace(max_output_tokens=32768, context_window=131072)])
+    change = UsagePolicyChange(configuration=usage(answer_style="CONCISE"))
+    result = await UsagePolicyService(database(session), Settings()).change(change)
+    assert result['configuration']['answer_style'] == row.configuration['answer_style'] == 'CONCISE'
     assert session.added == []
 
 
@@ -410,7 +411,7 @@ def ask(message="Hội phí năm nay của hiệp hội là bao nhiêu?", **over
 def assistant(settings=None, grounded=None):
     grounded = grounded or MagicMock()
     grounded.execution.database = database()
-    return GroundedAssistantService(grounded, settings or apply_configuration(Settings(), DEFAULT_USAGE_CONFIGURATION, 0))
+    return GroundedAssistantService(grounded, settings or apply_configuration(Settings(), DEFAULT_USAGE_CONFIGURATION))
 
 
 @unit_case("FN-063-01", "UTCID01", "N", pre="Business owner of tenant T1", input="question 'Hội phí năm nay của hiệp hội là bao nhiêu?'",
@@ -423,7 +424,7 @@ def test_fn063_01_utcid01_request():
            ret="Not answered", exception="ExecutionError AI_QUESTION_TOO_LONG")
 @pytest.mark.asyncio
 async def test_fn063_01_utcid02_too_long():
-    settings = apply_configuration(Settings(), DEFAULT_USAGE_CONFIGURATION, 0).model_copy(update={"assistant_max_input_chars": 50})
+    settings = apply_configuration(Settings(), DEFAULT_USAGE_CONFIGURATION).model_copy(update={"assistant_max_input_chars": 50})
     with pytest.raises(ExecutionError) as error:
         await assistant(settings)._answer(ask("a" * 51))
     assert error.value.code == ErrorCode.QUESTION_TOO_LONG

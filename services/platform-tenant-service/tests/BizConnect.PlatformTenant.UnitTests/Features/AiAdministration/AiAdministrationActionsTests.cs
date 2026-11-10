@@ -32,11 +32,11 @@ public sealed class AiAdministrationActionsTests
         Assert.Empty(_ai.Calls);
     }
 
-    [Fact, UnitCase("FN-017-03", "UTCID03", "A", Pre = "Valid stored state", Input = "Usage policy without request id",
+    [Fact, UnitCase("FN-017-03", "UTCID03", "A", Pre = "Valid stored state", Input = "Usage policy without configuration",
         Return = "No update sent", Exception = "ApplicationValidationException")]
-    public async Task FN017_03_UTCID03_RejectsMissingUsagePolicyIdentity()
+    public async Task FN017_03_UTCID03_RejectsMissingUsagePolicyConfiguration()
     {
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Actions().ExecuteAsync(AiAdminOperation.PutUsagePolicy, null, null, new AiUsagePolicyRequest(Guid.Empty, 1, new("concise", 1000, false, 0, 0, 5, 1)), "corr", default));
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Actions().ExecuteAsync(AiAdminOperation.PutUsagePolicy, null, null, new AiUsagePolicyRequest(null!), "corr", default));
         Assert.Empty(_ai.Calls);
     }
 

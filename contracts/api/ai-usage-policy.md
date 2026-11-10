@@ -13,8 +13,10 @@
 
 Chỉ SA gọi qua Gateway → Platform → AI:
 
-- GET `/platform-tenant/api/admin/platform/ai/usage-policy` → `{current:{version,configuration,actorAccountId,createdAt},serverLimits,limitRule,source}`.
-- PUT cùng đường dẫn → `{requestId,expectedVersion,configuration}`. Platform lấy người sửa từ phiên SA. Mỗi lần lưu một revision bất biến; cùng requestId/nội dung không ghi lại, xung đột trả `AI_USAGE_POLICY_CONFLICT`.
+- GET `/platform-tenant/api/admin/platform/ai/usage-policy` → `{configuration,serverLimits,limitRule,source}`.
+- PUT cùng đường dẫn → `{configuration}`; trả cùng cấu trúc như GET. Chỉ SA được thay đổi.
+- DB chỉ giữ một bản ghi hiện hành trong `ai_usage_policy`, không lưu số phiên bản, người sửa hay thời điểm lưu. Lưu sẽ thay cấu hình hiện tại; các thao tác ghi được tuần tự hóa, lần ghi sau cùng có hiệu lực. Gửi lại cùng nội dung không tạo thêm bản ghi. Không gửi `requestId` hoặc `expectedVersion`.
+- Migration giữ nguyên configuration của revision có version lớn nhất rồi bỏ bảng lịch sử. Downgrade chỉ khôi phục cấu trúc và một revision đại diện cho cấu hình hiện hành; muốn lấy lại lịch sử/metadata cũ phải dùng backup trước migration.
 
 Tất cả trường configuration bắt buộc:
 
@@ -48,7 +50,7 @@ Ngân sách sinh văn bản do máy chủ ai-service quản lý (biến môi tr�
 | AI_ASSISTANT_CONTEXT_MAX_CHARS | 6000 | 2000–24000 | Tài liệu đưa vào một câu trả lời |
 | AI_ASSISTANT_HISTORY_MAX_CHARS | 3000 | 0–16000 | Lịch sử hội thoại; 0 tắt trí nhớ |
 
-AI kiểm tra theo khả năng model đang bật, gồm `max_output_tokens` và `context_window`; Platform chuyển tiếp, không lặp khoảng số cố định. Mỗi yêu cầu ghim một revision. Chưa có revision thì dùng cấu hình mặc định (STANDARD, câu hỏi 2000 ký tự, cache 7 ngày, failover 1, 10 lượt gợi ý/phút, đồng thời 2) cho tới khi SA lưu lần đầu. Revision cũ còn các khóa token/ngữ cảnh/lịch sử được bỏ qua khi đọc; migration `b7d2f9a4c615` xóa các khóa đó.
+AI kiểm tra theo khả năng model đang bật, gồm `max_output_tokens` và `context_window`; Platform chuyển tiếp, không lặp khoảng số cố định. Mỗi yêu cầu ghim nội dung cấu hình lúc bắt đầu; lần lưu mới áp dụng từ yêu cầu tiếp theo. Chưa có bản ghi thì dùng cấu hình mặc định; dữ liệu đã lưu không hợp lệ trả `AI_USAGE_POLICY_NOT_CONFIGURED`.
 
 Không lưu/thống kê usage đầu vào hoặc đầu ra của provider. Giới hạn đầu ra chỉ là tham số `max_tokens` gửi model và giới hạn khả năng model. Không có ngân sách, giữ chỗ hay reset token.
 
@@ -73,7 +75,7 @@ Web/Mobile đọc độ dài và lượt từ API, hiển thị bộ đếm và 
 
 ## Cache, matching và gói hội viên
 
-Chat chỉ chia sẻ câu hỏi độc lập có cùng hiệp hội, quyền xem tài liệu, phiên bản nguồn/model/prompt/chính sách. Dữ liệu tài khoản và câu hỏi nối tiếp không dùng chung. TTL do SA cấu hình, không tự gia hạn khi đọc.
+Chat chỉ chia sẻ câu hỏi độc lập có cùng hiệp hội, quyền xem tài liệu, phiên bản nguồn/model/prompt và fingerprint nội dung chính sách. Dữ liệu tài khoản và câu hỏi nối tiếp không dùng chung. TTL do SA cấu hình, không tự gia hạn khi đọc.
 
 AI giải thích dùng lại kết quả có cùng dữ liệu tổng hợp và fingerprint nguồn/model/chính sách, kể cả đã qua TTL cache nóng. Khóa theo hiệp hội/doanh nghiệp gộp yêu cầu đồng thời; cache không trừ thêm lượt. Dữ liệu/model/chính sách thay đổi thì phải phân tích mới. Mã chống lặp giữ kết quả ban đầu của cùng yêu cầu.
 

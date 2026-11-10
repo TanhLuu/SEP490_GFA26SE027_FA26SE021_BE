@@ -99,7 +99,7 @@ class AssistantAnswerCache:
             answer_revision=ANSWER_REVISION,
             as_of_date=association_today(),
             tenant=str(request.tenant_id), question=form(message),
-            policy_version=getattr(self.settings, 'usage_policy_version', 0),
+            policy_fingerprint=getattr(self.settings, 'usage_policy_fingerprint', None),
             answer_style=getattr(self.settings, 'assistant_answer_style', 'STANDARD'),
             temperature=self.settings.assistant_temperature,
             retrieval_query=form(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,

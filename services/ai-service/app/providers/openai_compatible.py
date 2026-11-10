@@ -50,7 +50,7 @@ class OpenAiCompatibleTransport:
                  *, http_transport: httpx.AsyncBaseTransport | None = None):
         self.timeout = settings.provider_timeout_seconds
         self.capacity = capacity or ProviderCapacity()
-        if getattr(settings, 'usage_policy_version', None) is not None:
+        if getattr(settings, 'usage_policy_fingerprint', None) is not None:
             self.capacity.configure(settings.model_max_concurrency)
         self.http_transport = http_transport
         self.reasoning_effort = getattr(settings, "provider_reasoning_effort", "none")

@@ -16,10 +16,8 @@ public sealed record AiStatistics(IReadOnlyList<AiModelUsage> Models);
 public sealed record AiUsageConfiguration(string AnswerStyle, int QuestionMaxChars, bool CacheEnabled, int CacheSeconds, int MaxFailovers, int MatchingRequestsPerCompanyMinute, int ModelMaxConcurrency);
 // Read-only generation budgets reported by ai-service.
 public sealed record AiServerLimits(int ChatOutputTokens, int SummaryOutputTokens, int MatchingOutputTokens, int EngagementOutputTokens, int DialogueOutputTokens, int PlanningOutputTokens, int ClarificationOutputTokens, int ContextMaxChars, int HistoryMaxChars);
-public sealed record AiUsagePolicyRequest(Guid RequestId, [Range(0, int.MaxValue)] int ExpectedVersion, [Required] AiUsageConfiguration Configuration);
-public sealed record AiUsagePolicyCommand(Guid RequestId, Guid ActorAccountId, int ExpectedVersion, AiUsageConfiguration Configuration);
-public sealed record AiUsagePolicyRevision(int Version, AiUsageConfiguration Configuration, Guid? ActorAccountId, DateTimeOffset? CreatedAt);
-public sealed record AiUsagePolicyResponse(AiUsagePolicyRevision Current, string? LimitRule = null, string? Source = null, bool Duplicate = false, AiServerLimits? ServerLimits = null);
+public sealed record AiUsagePolicyRequest([Required] AiUsageConfiguration Configuration);
+public sealed record AiUsagePolicyResponse(AiUsageConfiguration Configuration, string? LimitRule = null, string? Source = null, AiServerLimits? ServerLimits = null);
 public sealed record AiDeletionResponse(bool Deleted);
 
 // Member non-renewal classifiers (Logistic Regression / Random Forest) trained and switched by Super Admin.

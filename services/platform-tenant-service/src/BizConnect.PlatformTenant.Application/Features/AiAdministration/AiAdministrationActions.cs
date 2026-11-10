@@ -12,11 +12,8 @@ public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStor
             throw new ForbiddenException("Super Admin is required.");
         if (operation == AiAdminOperation.PutUsagePolicy)
         {
-            if (body is not AiUsagePolicyRequest { Configuration: { } configuration } change || change.RequestId == Guid.Empty || change.ExpectedVersion < 0)
+            if (body is not AiUsagePolicyRequest { Configuration: not null })
                 throw new ApplicationValidationException("Invalid AI usage policy request.");
-            if (account.AccountId is not { } actor || actor == Guid.Empty)
-                throw new ForbiddenException("An authenticated administrator is required.");
-            body = new AiUsagePolicyCommand(change.RequestId, actor, change.ExpectedVersion, configuration);
         }
 
         if (operation == AiAdminOperation.TrainEngagementModel)
