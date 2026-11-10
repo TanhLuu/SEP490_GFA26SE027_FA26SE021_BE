@@ -18,17 +18,18 @@ public sealed class InsightsStore(CompanyMembershipDbContext db) : IInsightsStor
 
     public Task<int> CreatedCountAsync(Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct) => db.Memberships.AsNoTracking().CountAsync(x => x.TenantId == tenant && x.CreatedAt >= start && x.CreatedAt < end, ct);
     public Task<int> StatusCountAsync(Guid tenant, MembershipStatus status, CancellationToken ct) => db.Memberships.AsNoTracking().CountAsync(x => x.TenantId == tenant && x.Status == status, ct);
-    public Task<MembershipPackageCount[]> PackageCountsAsync(Guid tenant, CancellationToken ct) => (
-        from m in db.Memberships.AsNoTracking()join t in db.MembershipPackages on m.PackageId equals t.PackageId
-        where m.TenantId == tenant && m.Status == MembershipStatus.ACTIVE
-        group m by new
-        {
-            m.PackageId,
-            t.Name
-        }
-
-            into g
-            select new MembershipPackageCount(g.Key.PackageId, g.Key.Name, g.Count())).OrderBy(x => x.PackageId).Take(101).ToArrayAsync(ct);
+    public async Task<MembershipPackageCount[]> PackageCountsAsync(Guid tenant, CancellationToken ct)
+    {
+        // Order and count in SQL; a record constructor cannot be ordered by EF, so map after reading.
+        var rows = await (
+            from m in db.Memberships.AsNoTracking()
+            join t in db.MembershipPackages on m.PackageId equals t.PackageId
+            where m.TenantId == tenant && m.Status == MembershipStatus.ACTIVE
+            group m by new { m.PackageId, t.Name } into g
+            orderby g.Key.PackageId
+            select new { g.Key.PackageId, g.Key.Name, Count = g.Count() }).Take(101).ToArrayAsync(ct);
+        return rows.Select(x => new MembershipPackageCount(x.PackageId, x.Name, x.Count)).ToArray();
+    }
     public Task<MembershipHistory[]> HistoryAsync(Guid tenant, Guid? after, int size, CancellationToken ct) => (
         from h in db.MembershipHistories.AsNoTracking()join m in db.Memberships on h.MembershipId equals m.MembershipId
         where m.TenantId == tenant && (after == null || h.HistoryId.CompareTo(after.Value) > 0)orderby h.HistoryId
