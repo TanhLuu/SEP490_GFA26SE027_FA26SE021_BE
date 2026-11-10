@@ -13,7 +13,8 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
     public async Task<FinanceInvoicePage> ListAsync(FinanceInvoiceFilter filter, CancellationToken ct)
     {
         await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var query = db.Invoices.AsNoTracking();
+        // The Super Admin workspace lists only invoices an association pays to the platform.
+        var query = db.Invoices.AsNoTracking().Where(i => i.PayeeType == PayeeType.PLATFORM);
         if (filter.TenantId is { } tenant)
             query = query.Where(i => i.TenantId == tenant);
         if (filter.SourceType is { } source)
@@ -23,7 +24,10 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
         if (filter.From is { } from && filter.To is { } to)
             query = filter.DateField == "PAID" ? query.Where(i => i.PaidAt >= from && i.PaidAt < to) : query.Where(i => i.CreatedAt >= from && i.CreatedAt < to);
         if (filter.Search is { } search)
-            query = query.Where(i => i.InvoiceNumber.Contains(search) || db.PaymentIntents.Any(p => p.InvoiceId == i.InvoiceId && p.ProviderReference != null && p.ProviderReference.Contains(search)) || db.PaymentTransactions.Any(t => t.InvoiceId == i.InvoiceId && t.ProviderTransactionId != null && t.ProviderTransactionId.Contains(search)));
+        {
+            var searchTenants = filter.SearchTenantIds?.ToArray() ?? [];
+            query = query.Where(i => searchTenants.Contains(i.TenantId) || i.InvoiceNumber.Contains(search) || db.PaymentIntents.Any(p => p.InvoiceId == i.InvoiceId && p.ProviderReference != null && p.ProviderReference.Contains(search)) || db.PaymentTransactions.Any(t => t.InvoiceId == i.InvoiceId && t.ProviderTransactionId != null && t.ProviderTransactionId.Contains(search)));
+        }
         // Totals apply to the whole filtered set, never just the displayed page or a multiplied invoice/transaction join.
         var summary = await query.GroupBy(_ => 1).Select(g => new FinanceSummary(g.Count(), g.Count(i => i.Status == InvoiceStatus.ISSUED), g.Count(i => i.Status == InvoiceStatus.PAID), g.Sum(i => i.Status == InvoiceStatus.ISSUED ? i.TotalAmount - i.PaidAmount : 0), g.Sum(i => i.Status == InvoiceStatus.PAID && i.PayeeType == PayeeType.PLATFORM ? i.PaidAmount : 0), g.Sum(i => i.Status == InvoiceStatus.PAID && i.PayeeType == PayeeType.TENANT ? i.PaidAmount : 0))).SingleOrDefaultAsync(ct) ?? new(0, 0, 0, 0, 0, 0);
         var invoices = await query.OrderByDescending(i => i.CreatedAt).ThenBy(i => i.InvoiceId).Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize).ToArrayAsync(ct);
@@ -39,7 +43,7 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
 
     public async Task<FinanceInvoiceDetail?> DetailAsync(Guid id, CancellationToken ct)
     {
-        var invoice = await db.Invoices.AsNoTracking().SingleOrDefaultAsync(i => i.InvoiceId == id, ct);
+        var invoice = await db.Invoices.AsNoTracking().SingleOrDefaultAsync(i => i.InvoiceId == id && i.PayeeType == PayeeType.PLATFORM, ct);
         if (invoice is null)
             return null;
         var history = await db.InvoiceStatusHistories.AsNoTracking().Where(h => h.InvoiceId == id).OrderBy(h => h.ChangedAt).ThenBy(h => h.InvoiceStatusHistoryId).Select(h => new InvoiceHistoryView(h.InvoiceStatusHistoryId, h.FromStatus, h.ToStatus, h.Reason, h.ChangedByType, h.ChangedById, h.ChangedAt)).ToArrayAsync(ct);

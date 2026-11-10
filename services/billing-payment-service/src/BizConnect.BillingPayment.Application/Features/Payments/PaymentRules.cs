@@ -21,7 +21,7 @@ public static class PaymentRules
         BillingActor.Require(identity is not null, 401, "UNAUTHENTICATED");
         var user = identity!;
         var payer = user.RoleKind == "SYSTEM" && (invoice.PayerType == PayerType.COMPANY && user.RoleCode == "BUSINESS_OWNER" && user.ScopeType == "COMPANY" && user.ScopeId == invoice.PayerId || invoice.PayerType == PayerType.TENANT && user.RoleCode == "ASSOCIATION_ADMIN" && user.ScopeType == "TENANT" && user.ScopeId == invoice.PayerId);
-        var reader = !initiation && user.RoleKind == "SYSTEM" && (user.RoleCode == "SUPER_ADMIN" && user.ScopeType == "PLATFORM" && user.ScopeId is null || user.RoleCode == "ASSOCIATION_ADMIN" && user.ScopeType == "TENANT" && user.ScopeId == invoice.TenantId);
+        var reader = !initiation && user.RoleKind == "SYSTEM" && (user.RoleCode == "SUPER_ADMIN" && user.ScopeType == "PLATFORM" && user.ScopeId is null && PlatformInvoiceScope.Visible(invoice) || user.RoleCode == "ASSOCIATION_ADMIN" && user.ScopeType == "TENANT" && user.ScopeId == invoice.TenantId);
         BillingActor.Require(payer || reader, 403, "PAYMENT_SCOPE_FORBIDDEN");
     }
 

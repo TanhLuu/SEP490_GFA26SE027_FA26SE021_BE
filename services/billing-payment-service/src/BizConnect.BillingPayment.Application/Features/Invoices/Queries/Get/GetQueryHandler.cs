@@ -17,6 +17,8 @@ public sealed class GetQueryHandler(InvoiceDetailActions details, IInvoiceStore 
         var tenant = command.Tenant;
         var scope = ReadScope(tenant);
         var invoice = await storeInvoiceStore.ByIdAsync(id, scope, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
+        if (PlatformInvoiceScope.IsSuperAdmin(actor.Identity) && !PlatformInvoiceScope.Visible(invoice))
+            throw new BillingException(404, "INVOICE_NOT_FOUND");
         return await details.DetailAsync(invoice, ct);
     }
 

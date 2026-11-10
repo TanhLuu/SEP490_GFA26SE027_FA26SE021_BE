@@ -16,6 +16,10 @@ public sealed class PaymentQueriesTests
     private Task<InvoiceCheckoutSummary> Summary(BillingIdentity who, Guid invoice) =>
         new CheckoutSummaryQueryHandler(_w.Settlement(), Who.Actor(who), _w.Clock).Handle(new CheckoutSummaryQuery(invoice), default);
 
+    [Fact]
+    public Task SuperAdmin_cannot_read_payment_details_of_a_business_invoice() =>
+        Expect.Failure(() => Summary(Who.SuperAdmin(), _w.MemberInvoice().InvoiceId), "PAYMENT_SCOPE_FORBIDDEN");
+
     // FN-052-02 View invoice and transaction details
     [Fact, UnitCase("FN-052-02", "UTCID05", "N", Pre = "Business owner of C1; unpaid invoice 500,000", Input = "checkout summary", Return = "Remaining 500,000")]
     public async Task FN052_02_UTCID05_CheckoutSummaryShowsRemaining() =>

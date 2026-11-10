@@ -59,7 +59,7 @@ public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPayment
     public Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, CancellationToken ct)
     {
         LastQuery = query;
-        var rows = Invoices.Values.Where(i => (authorizedTenant is null || i.TenantId == authorizedTenant) && (query.PayerId is null || i.PayerId == query.PayerId)).ToList();
+        var rows = Invoices.Values.Where(i => (authorizedTenant is null || i.TenantId == authorizedTenant) && (query.PayerId is null || i.PayerId == query.PayerId) && (query.SourceType is null || i.SourceType == query.SourceType)).ToList();
         return Task.FromResult(new Page<Invoice>(rows, query.Page, query.PageSize, rows.Count));
     }
     public Task<IReadOnlyList<InvoiceStatusHistory>> HistoryAsync(Guid id, CancellationToken ct) => Task.FromResult<IReadOnlyList<InvoiceStatusHistory>>(History.Where(h => h.InvoiceId == id).ToList());

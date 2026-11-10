@@ -17,6 +17,13 @@ public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinan
         BillingActor.Require(query.TenantId != Guid.Empty && (query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.DateField is "CREATED" or "PAID", 400, "INVALID_FINANCE_FILTER");
         var search = query.Search?.Trim();
         BillingActor.Require(search is null || search.Length <= 100 && !search.Any(char.IsControl), 400, "INVALID_FINANCE_FILTER");
+        Guid[] searchTenants = [];
+        if (!string.IsNullOrEmpty(query.SearchTenantIds))
+        {
+            var values = query.SearchTenantIds.Split(',');
+            BillingActor.Require(!string.IsNullOrEmpty(search) && values.Length <= 100 && values.All(value => Guid.TryParse(value, out var id) && id != Guid.Empty), 400, "INVALID_FINANCE_FILTER");
+            searchTenants = values.Select(Guid.Parse).Distinct().ToArray();
+        }
         BillingActor.Require(query.FromDate.HasValue == query.ToDate.HasValue, 400, "INVALID_FINANCE_PERIOD");
         DateTimeOffset? from = null, to = null;
         if (query.FromDate is { } start && query.ToDate is { } end)
@@ -26,7 +33,7 @@ public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinan
             to = new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
         }
 
-        return store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage), ct);
+        return store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage, searchTenants), ct);
     }
 
     private void Authorize()
