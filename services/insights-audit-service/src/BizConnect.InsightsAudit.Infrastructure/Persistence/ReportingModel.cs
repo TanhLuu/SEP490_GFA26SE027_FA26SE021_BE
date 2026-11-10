@@ -41,14 +41,6 @@ public static class ReportingModel
         metricSnapshot.Property(x => x.PeriodEnd).HasColumnName("period_end");
         metricSnapshot.Property(x => x.NumericValue).HasColumnName("numeric_value").HasPrecision(24, 6);
         metricSnapshot.Property(x => x.CapturedAt).HasColumnName("captured_at");
-        var engagementRiskProjection = m.Entity<EngagementRiskProjection>();
-        engagementRiskProjection.ToTable("EngagementRiskProjection");
-        engagementRiskProjection.HasKey(x => x.EngagementRiskProjectionId);
-        engagementRiskProjection.Property(x => x.EngagementRiskProjectionId).HasColumnName("engagement_risk_projection_id");
-        engagementRiskProjection.Property(x => x.TenantId).HasColumnName("tenant_id");
-        engagementRiskProjection.Property(x => x.CompanyId).HasColumnName("company_id");
-        engagementRiskProjection.Property(x => x.MembershipId).HasColumnName("membership_id");
-        engagementRiskProjection.Property(x => x.SourceCalculatedAt).HasColumnName("source_calculated_at");
         var reportExportJob = m.Entity<ReportExportJob>();
         reportExportJob.ToTable("ReportExportJob");
         reportExportJob.HasKey(x => x.ReportExportJobId);
@@ -98,7 +90,6 @@ public static class ReportingModel
         metricSnapshot.HasOne<MetricDefinition>().WithMany().HasForeignKey(x => x.MetricDefinitionId).OnDelete(DeleteBehavior.Restrict);
         metricSnapshot.HasIndex(x => new { x.MetricDefinitionId, x.TenantId, x.DimensionType, x.DimensionId, x.PeriodStart, x.PeriodEnd }).IsUnique().AreNullsDistinct(false);
         metricSnapshot.HasIndex(x => new { x.TenantId, x.PeriodStart, x.PeriodEnd });
-        engagementRiskProjection.HasIndex(x => new { x.TenantId, x.CompanyId }).IsUnique();
         reportExportJob.HasIndex(x => new { x.TenantId, x.RequestedByAccountId, x.RequestedAt });
         reportExportJob.HasIndex(x => x.Status);
         auditExportJob.HasIndex(x => new { x.TenantId, x.RequestedByAccountId, x.RequestedAt });
@@ -115,7 +106,7 @@ public static class ReportingModel
         });
         metricSnapshot.ToTable("MetricSnapshot", t => {
             t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
-            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY','EVENT_TYPE','OTHER') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
+            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
         });
         reportExportJob.ToTable("ReportExportJob", t => {
             t.HasCheckConstraint("ck_report_format", "format IN ('CSV','XLSX','PDF')");
@@ -126,6 +117,6 @@ public static class ReportingModel
             t.HasCheckConstraint("ck_audit_export_status", "status IN ('QUEUED','PROCESSING','READY','FAILED','EXPIRED')");
             t.HasCheckConstraint("ck_audit_export_ready", "status <> 'READY' OR (object_key IS NOT NULL AND completed_at IS NOT NULL AND expires_at IS NOT NULL AND expires_at > completed_at)");
         });
-        inboxMessage.ToTable("InboxMessage", t => {t.HasCheckConstraint("ck_inbox_status", "status IN ('PENDING','PROCESSED','FAILED')");t.HasCheckConstraint("ck_inbox_payload_version", "payload_version >= 1");});
+        inboxMessage.ToTable("InboxMessage", t => {t.HasCheckConstraint("ck_inbox_status", "status IN ('PROCESSED')");t.HasCheckConstraint("ck_inbox_payload_version", "payload_version >= 1");});
     }
 }

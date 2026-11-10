@@ -9,10 +9,18 @@ namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Queries;
 public sealed class GetEngagementRisksTests
 {
     private static Task<Application.Features.MemberEngagement.EngagementDashboardPage> Get(TestActor actor, int page = 1) =>
-        new GetEngagementRisksQueryHandler(actor, new FakeRiskStore()).Handle(new GetEngagementRisksQuery(TestData.Tenant, page, 20), default);
+        new GetEngagementRisksQueryHandler(actor, new FakeRiskStore(), new FakeMembers()).Handle(new GetEngagementRisksQuery(TestData.Tenant, page, 20), default);
 
-    [Fact, UnitCase("FN-058-01", "UTCID01", "N", Pre = "Association admin with report access", Input = "page 1, size 20", Return = "Engagement page of the association")]
-    public async Task FN058_01_UTCID01_AdminSeesEngagementPage() => Assert.Equal(1, (await Get(new TestActor())).Page);
+    [Fact, UnitCase("FN-058-01", "UTCID01", "N", Pre = "Association admin with report access and a current member roster", Input = "page 1, size 20", Return = "Engagement page uses the current member roster")]
+    public async Task FN058_01_UTCID01_AdminSeesEngagementPage()
+    {
+        var members = new FakeMembers();
+        var store = new FakeRiskStore();
+        var page = await new GetEngagementRisksQueryHandler(new TestActor(), store, members)
+            .Handle(new GetEngagementRisksQuery(TestData.Tenant, 1, 20), default);
+        Assert.Equal(1, page.Page);
+        Assert.Same(members.Members, store.Roster);
+    }
 
     [Fact, UnitCase("FN-058-01", "UTCID02", "A", Pre = "Super Admin (platform role)", Input = "association id", Return = "Refused: member support is the association's job",
         Exception = "InsightsFailure 403 FORBIDDEN")]
@@ -27,7 +35,7 @@ public sealed class GetEngagementRisksTests
     public Task FN058_01_UTCID03_InvalidPageIsRejected() => Expect.Failure(() => Get(new TestActor(), page: 0), 400, "INVALID_FILTER");
 
     private static Task<Application.Features.MemberEngagement.EngagementDashboardPage> Page(TestActor actor, int size) =>
-        new GetEngagementRisksQueryHandler(actor, new FakeRiskStore()).Handle(new GetEngagementRisksQuery(TestData.Tenant, 1, size), default);
+        new GetEngagementRisksQueryHandler(actor, new FakeRiskStore(), new FakeMembers()).Handle(new GetEngagementRisksQuery(TestData.Tenant, 1, size), default);
 
     [Fact, UnitCase("FN-058-01", "UTCID04", "N", Pre = "Custom-role staff of the association with report access", Input = "page 1, size 20", Return = "Engagement page of the association")]
     public async Task FN058_01_UTCID04_CustomRoleWithReportAccessSeesPage() =>

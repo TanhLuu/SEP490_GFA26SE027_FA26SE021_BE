@@ -5,8 +5,6 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 
 public sealed record EngagementMember(Guid TenantId, Guid CompanyId, Guid MembershipId);
 public sealed record EngagementMemberPage(IReadOnlyList<EngagementMember> Items, Guid? Next);
-public sealed record EngagementMemberContext(string? CompanyName,IReadOnlyList<string> Industries,int? ActiveSellPosts,
-    int? OverdueInvoices,DateTimeOffset? OldestDueAt,DateTimeOffset CapturedAt);
 public sealed record MembershipRenewalFact(string Status, DateTimeOffset? EndsAt, bool Renewed);
 
 /// <summary>Current members of the association, read from Company-Membership.</summary>
@@ -14,7 +12,7 @@ public interface IEngagementTenantMembers { Task<IReadOnlyList<EngagementMember>
 
 public interface IEngagementRiskStore
 {
-    Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, CancellationToken ct, IReadOnlyList<EngagementMember>? roster = null,
+    Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, IReadOnlyList<EngagementMember> roster, CancellationToken ct,
         EngagementQuery? query = null);
 }
 

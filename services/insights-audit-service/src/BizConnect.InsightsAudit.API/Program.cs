@@ -26,7 +26,7 @@ app.UseForwardedHeaders();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {
     using(var scope=app.Services.CreateScope()){
         await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<ReportingStore>().SeedCatalogAsync(CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<ReportStore>().SeedCatalogAsync(CancellationToken.None);
     }
     await app.DisposeAsync();return;
 }

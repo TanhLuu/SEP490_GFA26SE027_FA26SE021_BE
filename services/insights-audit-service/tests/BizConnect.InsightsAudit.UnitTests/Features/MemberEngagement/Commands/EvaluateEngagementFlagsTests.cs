@@ -175,7 +175,7 @@ public sealed class EvaluateEngagementFlagsTests
     [Fact, UnitCase("FN-058-03", "UTCID13", "B", Pre = "Association admin", Input = "dashboard sort 'score'", Return = "Rejected",
         Exception = "InsightsFailure 400 INVALID_FILTER")]
     public Task FN058_03_UTCID13_UnknownSortIsRejected() =>
-        Expect.Failure(() => new GetEngagementRisksQueryHandler(new TestActor(), new FakeRiskStore())
+        Expect.Failure(() => new GetEngagementRisksQueryHandler(new TestActor(), new FakeRiskStore(), new FakeMembers())
             .Handle(new(TestData.Tenant, 1, 20, new(null, "score")), default), 400, "INVALID_FILTER");
 
     private sealed class DirectSender(EvaluateEngagementFlagsCommandHandler handler) : ISender

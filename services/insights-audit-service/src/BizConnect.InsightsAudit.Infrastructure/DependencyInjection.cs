@@ -25,12 +25,11 @@ public static class DependencyInjection
         services.AddDbContext<InsightsAuditDbContext>((sp, options) => options.UseNpgsql(connection).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
-        // One store serves the four feature interfaces over the same DbContext.
-        services.AddScoped<ReportingStore>();
-        services.AddScoped<IAuditStore>(sp=>sp.GetRequiredService<ReportingStore>());
-        services.AddScoped<IReportStore>(sp=>sp.GetRequiredService<ReportingStore>());
-        services.AddScoped<IExportStore>(sp=>sp.GetRequiredService<ReportingStore>());
-        services.AddScoped<IEngagementRiskStore>(sp=>sp.GetRequiredService<ReportingStore>());
+        services.AddScoped<IAuditStore, AuditStore>();
+        services.AddScoped<ReportStore>();
+        services.AddScoped<IReportStore>(sp => sp.GetRequiredService<ReportStore>());
+        services.AddScoped<IExportStore, ExportStore>();
+        services.AddScoped<IEngagementRiskStore, EngagementRiskStore>();
         services.AddSingleton<IAuditRefresh,AuditRefresh>();
         services.AddHttpClient<IInsightsPackagePolicy,PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<IEngagementTenantMembers,CompanyEngagementMembers>();

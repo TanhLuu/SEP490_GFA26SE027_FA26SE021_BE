@@ -1,10 +1,8 @@
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
-using BizConnect.InsightsAudit.Infrastructure.External;
 using BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace BizConnect.InsightsAudit.IntegrationTests;
@@ -57,11 +55,17 @@ public sealed class Report5EngagementFlagTests(Report5Fixture fixture) : IClassF
         {
             Assert.Equal(2, await db.EngagementEvaluations.CountAsync(x => x.TenantId == tenant));
             Assert.Equal(80, await db.MemberEngagementFlags.CountAsync(x => x.TenantId == tenant));
-            var reporting = new ReportingStore(db, new LocalExportFiles(Path.GetTempPath()), new Clock(Today.AddHours(1)), new ConfigurationBuilder().Build());
+            var reporting = new EngagementRiskStore(db, new Clock(Today.AddHours(1)));
             var roster = companies.Select(c => new EngagementMember(tenant, c, c)).ToArray();
-            var page = await reporting.RisksAsync(tenant, 1, 20, default, roster, new(EngagementClassification.NEEDS_ATTENTION, EngagementSort.Attention));
+            var page = await reporting.RisksAsync(tenant, 1, 20, roster, default, new(EngagementClassification.NEEDS_ATTENTION, EngagementSort.Attention));
             Assert.Equal(7, page.Total);
             Assert.All(page.Items, row => Assert.Equal(EngagementClassification.NEEDS_ATTENTION, row.Flag!.Classification));
+            Assert.All(page.Items, row =>
+            {
+                Assert.Null(row.CompanyName);
+                Assert.Empty(row.Industries);
+                Assert.True(row.CanExplain);
+            });
             Assert.Equal((40, 7, 4, 33), (page.Summary!.Members, page.Summary.NeedsAttention, page.Summary.NeedsAttentionPrevious, page.Summary.ActiveMembers));
             Assert.Equal(("renewal-synthetic", true), (page.Model!.ModelVersion, page.Model.Synthetic));
         }
