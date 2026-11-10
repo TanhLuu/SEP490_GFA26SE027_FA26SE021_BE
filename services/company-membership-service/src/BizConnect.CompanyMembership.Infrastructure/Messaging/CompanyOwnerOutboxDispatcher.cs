@@ -51,26 +51,12 @@ public sealed class CompanyOwnerOutboxDispatcher(CompanyMembershipDbContext db, 
             static DateTimeOffset Precision(DateTimeOffset value) => new(value.Ticks - value.Ticks % 10, value.Offset);
             if (message.AggregateId != approval.RegistrationId || approval.ApplicantAccountId == Guid.Empty || registration?.Status != BusinessRegistrationStatus.APPROVED || registration.CompanyId != approval.CompanyId || registration.ApplicantAccountId != approval.ApplicantAccountId || registration.ReviewedAt is null || company?.Status != CompanyStatus.ACTIVE || company.VerifiedAt is null || Precision(company.VerifiedAt.Value) != Precision(approval.ApprovedAt) || Precision(registration.ReviewedAt.Value) != Precision(approval.ApprovedAt))
                 throw new BusinessException(400, "INVALID_OWNER_EVIDENCE");
-            // Older baseline approvals already carry all owner identity evidence. Capture a durable
-            // version once before their first delivery; retries must never derive a new command.
-            if (approval.LifecycleVersion is null)
-            {
-                approval = approval with
-                {
-                    LifecycleVersion = company.Version
-                };
-                var upgradedPayload = JsonSerializer.Serialize(approval, Json);
-                var upgradeTime = clock.GetUtcNow();
-                var upgraded = await db.OutboxMessages.Where(x => x.EventId == message.EventId && x.ClaimToken == claim && x.LeaseUntil > upgradeTime).ExecuteUpdateAsync(set => set.SetProperty(x => x.Payload, upgradedPayload), ct);
-                if (upgraded == 0)
-                    return true;
-            }
-
-            if (approval.LifecycleVersion < 1 || approval.LifecycleVersion > company.Version)
+            // Approval evidence always carries the company version captured with it.
+            if (approval.LifecycleVersion is not { } version || version < 1 || version > company.Version)
                 throw new BusinessException(400, "INVALID_OWNER_EVIDENCE");
             if (message.LeaseUntil <= clock.GetUtcNow().AddSeconds(15))
                 return true;
-            await iam.ExecuteAsync(new(message.EventId, approval.ApplicantAccountId, approval.CompanyId, approval.LifecycleVersion.Value), ct);
+            await iam.ExecuteAsync(new(message.EventId, approval.ApplicantAccountId, approval.CompanyId, version), ct);
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {

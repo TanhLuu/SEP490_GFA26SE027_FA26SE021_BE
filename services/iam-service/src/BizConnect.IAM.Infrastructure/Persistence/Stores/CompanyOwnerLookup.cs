@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Features.CompanyOwners;
 using BizConnect.IAM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +13,7 @@ public sealed class CompanyOwnerLookup(IAMDbContext db, TimeProvider clock) : IC
                             select new { account.AccountId, account.Email, account.DisplayName, account.Phone, account.Status, account.StatusReason })
             .Distinct().OrderBy(x => x.DisplayName).ThenBy(x => x.AccountId).ToArrayAsync(ct);
         return owners.Select(x => new CompanyOwnerAccount(x.AccountId, x.Email, x.DisplayName, x.Phone,
-            x.Status.Canonical().ToString(), x.StatusReason)).ToArray();
+            x.Status.ToString(), x.StatusReason)).ToArray();
     }
     private IQueryable<Domain.Entities.AccountRoleAssignment> Grants(IReadOnlyList<Guid> companyIds)
     {

@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Net.Http.Json;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using BizConnect.Contracts.Ai.V1;
 using Grpc.Core;
@@ -17,9 +14,8 @@ public sealed class AiMembershipProjectionClient(HttpClient client, IConfigurati
     private static BusinessException Missing() => new(503, "AI_SYNC_NOT_CONFIGURED");
     public async Task SendAsync(AiMembershipSnapshot snapshot, CancellationToken ct)
     {
-        var authority = config["AiContext:AllowedAuthority"];
         var localHttp = config["AiContext:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(config["AiContext:BaseUrl"], UriKind.Absolute, out var uri) || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 || (uri.Scheme != "https" && !(uri.Scheme == "http" && localHttp && (uri.IsLoopback || uri.Host == "ai-service"))))
+        if (!Uri.TryCreate(config["AiContext:GrpcBaseUrl"], UriKind.Absolute, out var grpcUri) || !string.Equals(grpcUri.Authority, config["AiContext:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase) || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0 || (grpcUri.Scheme != "https" && !(grpcUri.Scheme == "http" && localHttp && (grpcUri.IsLoopback || grpcUri.Host == "ai-service"))))
             throw Missing();
         var issuer = config["AiServiceAuthentication:Issuer"];
         var audience = config["AiServiceAuthentication:Audience"];
@@ -40,28 +36,7 @@ public sealed class AiMembershipProjectionClient(HttpClient client, IConfigurati
             {
                 SetDefaultTimesOnTokenCreation = false
             }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
-            async Task RestAsync(string correlation)
-            {
-                using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/company-memberships"));
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                request.Headers.Add("X-Correlation-Id", correlation);
-                request.Content = JsonContent.Create(snapshot, options: new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
-                using var response = await client.SendAsync(request, ct);
-                if (!response.IsSuccessStatusCode)
-                    throw new BusinessException(503, "AI_SYNC_REJECTED");
-            // Never log tokens, profile bodies or downstream exception text. No retry: operator can repeat the bounded sync.
-            }
-
             var correlation = Guid.NewGuid().ToString("D");
-            var grpcRoot = config["AiContext:GrpcBaseUrl"];
-            if (string.IsNullOrWhiteSpace(grpcRoot))
-            {
-                await RestAsync(correlation);
-                return;
-            }
-
-            if (!Uri.TryCreate(grpcRoot, UriKind.Absolute, out var grpcUri) || !string.Equals(grpcUri.Authority, config["AiContext:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase) || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0 || (grpcUri.Scheme != "https" && !(grpcUri.Scheme == "http" && localHttp && (grpcUri.IsLoopback || grpcUri.Host == "ai-service"))))
-                throw Missing();
             using var channel = GrpcChannel.ForAddress(grpcUri, new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
             var aiClient = new AiInternalService.AiInternalServiceClient(channel);
             var headers = new Metadata
@@ -90,18 +65,10 @@ public sealed class AiMembershipProjectionClient(HttpClient client, IConfigurati
                 request.Industries.Add(ind);
             }
 
-            try
-            {
-                var response = await aiClient.SyncCompanyMembershipAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
-                if (!response.Success)
-                {
-                    throw new BusinessException(503, "AI_SYNC_REJECTED");
-                }
-            }
-            catch (RpcException error)when (error.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-            {
-                await RestAsync(correlation);
-            }
+            // Never log tokens, profile bodies or downstream exception text. No retry: operator can repeat the bounded sync.
+            var response = await aiClient.SyncCompanyMembershipAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+            if (!response.Success)
+                throw new BusinessException(503, "AI_SYNC_REJECTED");
         }
         catch (RpcException)
         {

@@ -21,19 +21,6 @@ using Npgsql;
 
 namespace BizConnect.Notification.Infrastructure;
 
-public static class NotificationTenantCutover
-{
-    /// <summary>Notifications, recipients and delivery attempts of an association move to its schema; notifications
-    /// without an association and every platform-wide table (outbox included) stay in public.</summary>
-    public static TenantCutoverModel Model()
-    {
-        using var db = new NotificationDbContext(new DbContextOptionsBuilder<NotificationDbContext>().UseNpgsql().Options);
-        var tables = db.Model.GetEntityTypes().Where(e => !NotificationDbContext.SharedEntities.Contains(e.ClrType))
-            .Select(e => e.GetTableName()!).Distinct().ToArray();
-        return new(tables, [], KeepsPlatformRows: true);
-    }
-}
-
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
@@ -56,8 +43,6 @@ public static class DependencyInjection
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(),
             (connection, schema) => new NotificationAssociationDbContext(TenantSchemaProvisioner.Options<NotificationAssociationDbContext>(connection, schema)),
             "notification-tenant-schema"));
-        services.AddSingleton(sp => new TenantSchemaCutover(sp.GetRequiredService<TenantSchemaRegistry>(), sp.GetRequiredService<TenantSchemaProvisioner>(),
-            NotificationTenantCutover.Model()));
         services.AddSingleton<TenantWorkScopes>();
         services.AddSingleton<TenantFanOut>();
         services.AddTenantSession();

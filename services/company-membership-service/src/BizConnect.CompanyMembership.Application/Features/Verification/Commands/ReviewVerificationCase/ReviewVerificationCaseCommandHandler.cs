@@ -7,7 +7,6 @@ public sealed class ReviewVerificationCaseCommandHandler(CompanyVerificationActi
 {
     public Task<VerificationCaseView> Handle(ReviewVerificationCaseCommand r, CancellationToken ct) => r.Action switch
     {
-        "start-review" => companyVerificationActions.VerificationStartReviewAsync(r.CaseId, r.Input, ct),
         "approve" => companyVerificationActions.VerificationApproveAsync(r.CaseId, r.Input, ct),
         "reject" => companyVerificationActions.VerificationRejectAsync(r.CaseId, r.Input, ct),
         "withdraw" => companyVerificationActions.VerificationWithdrawAsync(r.CaseId, r.Input, ct),

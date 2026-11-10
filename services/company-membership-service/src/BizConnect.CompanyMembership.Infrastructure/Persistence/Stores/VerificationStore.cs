@@ -51,7 +51,7 @@ public sealed class VerificationStore(CompanyMembershipDbContext db, CompanyStor
 
         var total = await query.CountAsync(ct);
         // Cases waiting for a decision come first (oldest submission first), then the rest by latest activity.
-        var rows = await query.OrderBy(x => x.item.Status == VerificationCaseStatus.SUBMITTED || x.item.Status == VerificationCaseStatus.UNDER_REVIEW ? 0 : 1).ThenBy(x => x.item.Status == VerificationCaseStatus.SUBMITTED || x.item.Status == VerificationCaseStatus.UNDER_REVIEW ? x.item.SubmittedAt : null).ThenByDescending(x => x.item.UpdatedAt).ThenBy(x => x.item.CaseId).Skip((page - 1) * pageSize).Take(pageSize).Select(x => new { x.item, x.company.DisplayName, x.company.LegalName }).ToArrayAsync(ct);
+        var rows = await query.OrderBy(x => x.item.Status == VerificationCaseStatus.SUBMITTED ? 0 : 1).ThenBy(x => x.item.Status == VerificationCaseStatus.SUBMITTED ? x.item.SubmittedAt : null).ThenByDescending(x => x.item.UpdatedAt).ThenBy(x => x.item.CaseId).Skip((page - 1) * pageSize).Take(pageSize).Select(x => new { x.item, x.company.DisplayName, x.company.LegalName }).ToArrayAsync(ct);
         return new(rows.Select(x => new VerificationCaseItem(x.item.CaseId, x.item.CompanyId, x.DisplayName, x.LegalName, x.item.Kind, x.item.Status, x.item.Severity, x.item.DueAt, CompanyVerificationRules.Overdue(x.item, now), x.item.SubmittedAt, x.item.CreatedAt, x.item.UpdatedAt, CompanyVerificationRules.ProposedFields(x.item))).ToArray(), page, pageSize, total);
     }
 

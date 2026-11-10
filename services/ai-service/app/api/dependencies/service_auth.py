@@ -57,7 +57,7 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     if credentials is None or len(request.headers.getlist("Authorization")) != 1:
         raise AuthError("AI_AUTH_INVALID_TOKEN", 401)
     subject = request.app.state.service_verifier.verify(credentials.credentials)
-    if request.url.path in {"/internal/ai/entitlements", "/internal/ai/association-profiles"}:
+    if request.url.path == "/internal/ai/association-profiles":
         if subject != "platform-tenant-service":
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
         # Bind this writer to its dedicated trusted key, not merely to a claimed

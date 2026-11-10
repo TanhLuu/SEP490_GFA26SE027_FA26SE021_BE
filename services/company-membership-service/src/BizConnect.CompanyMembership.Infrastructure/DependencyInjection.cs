@@ -27,17 +27,6 @@ using BizConnect.CompanyMembership.Infrastructure.External;
 using BizConnect.CompanyMembership.Infrastructure.Messaging;
 using BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 namespace BizConnect.CompanyMembership.Infrastructure;
-public static class MembershipTenantCutover
-{
-    /// <summary>Association tables move to the association schema; platform-wide tables and messages stay in public.</summary>
-    public static TenantCutoverModel Model()
-    {
-        using var db = new CompanyMembershipDbContext(new DbContextOptionsBuilder<CompanyMembershipDbContext>().UseNpgsql().Options);
-        var tables = db.Model.GetEntityTypes().Where(e => !CompanyMembershipDbContext.SharedEntities.Contains(e.ClrType)).Select(e => e.GetTableName()!).Distinct().ToArray();
-        return new(tables, []);
-    }
-}
-
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -54,7 +43,6 @@ public static class DependencyInjection
         // Platform-wide tables are schema-qualified; service-wide work cannot reach association tables without a scope.
         services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "pg_catalog"));
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(), (connection, schema) => new CompanyMembershipAssociationDbContext(TenantSchemaProvisioner.Options<CompanyMembershipAssociationDbContext>(connection, schema)), "membership-tenant-schema", MembershipAssociationBaseline.InitializeAsync));
-        services.AddSingleton(sp => new TenantSchemaCutover(sp.GetRequiredService<TenantSchemaRegistry>(), sp.GetRequiredService<TenantSchemaProvisioner>(), MembershipTenantCutover.Model()));
         services.AddSingleton<TenantWorkScopes>();
         services.AddSingleton<TenantFanOut>();
         services.AddTenantSession();

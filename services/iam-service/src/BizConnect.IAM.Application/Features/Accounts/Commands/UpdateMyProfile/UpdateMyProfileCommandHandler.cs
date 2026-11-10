@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Domain.Enums;
@@ -16,7 +15,7 @@ public sealed class UpdateMyProfileCommandHandler(IAccountLifecycleStore store, 
         {
             var account = await store.LockAccountAsync(command.AccountId, cancel)
                 ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
-            if (account.Status.Canonical() is AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED)
+            if (account.Status is AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED)
                 throw new IamException("ACCOUNT_NOT_ELIGIBLE");
             account.DisplayName = fields.DisplayName;
             account.Phone = fields.Phone;

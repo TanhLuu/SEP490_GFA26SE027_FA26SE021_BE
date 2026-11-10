@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Domain.Entities;
@@ -41,7 +40,7 @@ public sealed class RegisterAccountCommandHandler(IAccountLifecycleStore store, 
                 });
             actions.AddToken(account.AccountId, AccountActionTokenPurpose.EMAIL_VERIFICATION, token.Hash, now);
             actions.Event("AccountRegistered", account.AccountId, now);
-            return new RegisteredAccount(account.AccountId, account.Email, account.DisplayName, account.Status.Canonical().ToString());
+            return new RegisteredAccount(account.AccountId, account.Email, account.DisplayName, account.Status.ToString());
         }, ct);
         await actions.DeliverAsync(account, AccountActionTokenPurpose.EMAIL_VERIFICATION, token.RawToken,
             now + actions.Lifetime(AccountActionTokenPurpose.EMAIL_VERIFICATION), ct);

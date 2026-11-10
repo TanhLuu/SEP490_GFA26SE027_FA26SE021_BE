@@ -118,7 +118,7 @@ public static class TenantSchemaHttp
         return Results.Ok(new { tenantId, status = state.Status });
     }
 
-    /// <summary>Operator commands: <c>dotnet run -- tenant-schemas status|cutover [--dry-run]|upgrade</c>.
+    /// <summary>Operator commands: <c>dotnet run -- tenant-schemas status|upgrade</c>.
     /// Prints association ids, states and row counts only; never connection strings or credentials.</summary>
     public static async Task<int> RunCommandAsync(IServiceProvider services, string[] args, TextWriter output, CancellationToken ct)
     {
@@ -137,32 +137,6 @@ public static class TenantSchemaHttp
                     await output.WriteLineAsync($"{state.TenantId:D} {state.Status} {state.AppliedMigrations}/{known} {state.FailureCode}");
                 return 0;
             }
-            case ["cutover", .. var options] when options.All(o => o == "--dry-run"):
-            {
-                if (storage.Mode != TenantStorageMode.Shared)
-                {
-                    await output.WriteLineAsync("Chỉ chạy cutover khi TenantSchemas:Mode = Shared và service đã dừng.");
-                    return 2;
-                }
-                try
-                {
-                    var report = await provider.GetRequiredService<TenantSchemaCutover>().RunAsync(options.Length > 0, ct);
-                    await output.WriteLineAsync(report.DryRun ? "Chạy thử: không ghi dữ liệu." : "Đã chép dữ liệu sang schema của từng hiệp hội.");
-                    foreach (var tenant in report.Tenants)
-                    {
-                        await output.WriteLineAsync($"{tenant.TenantId:D} {tenant.Outcome}");
-                        foreach (var table in tenant.Tables.Where(t => t.Rows > 0))
-                            await output.WriteLineAsync($"    {table.Table}: {table.Rows}");
-                    }
-                    await output.WriteLineAsync($"Message lịch sử không gắn hiệp hội (giữ ở public): {report.UnattributedHistoricalMessages}");
-                    return 0;
-                }
-                catch (TenantSchemaCutoverException error)
-                {
-                    await output.WriteLineAsync($"Dừng cutover, chưa ghi dữ liệu của hiệp hội đang xử lý: {error.Code}");
-                    return 1;
-                }
-            }
             case ["upgrade"]:
                 foreach (var tenant in await registry.ReadyTenantsAsync(ct))
                 {
@@ -171,7 +145,7 @@ public static class TenantSchemaHttp
                 }
                 return 0;
             default:
-                await output.WriteLineAsync("Cách dùng: tenant-schemas status | cutover [--dry-run] | upgrade");
+                await output.WriteLineAsync("Cách dùng: tenant-schemas status | upgrade");
                 return 2;
         }
     }

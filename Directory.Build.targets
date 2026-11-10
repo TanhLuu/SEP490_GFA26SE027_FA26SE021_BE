@@ -16,7 +16,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileStorage.cs" Link="Storage/PrivateFileStorage.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileCutover.cs" Link="Storage/PrivateFileCutover.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.IntegrationTests' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.IntegrationTests'">
     <Compile Include="$(MSBuildThisFileDirectory)tests/shared/TemporaryPrivateFiles.cs" Link="Storage/TemporaryPrivateFiles.cs" />
@@ -39,7 +38,6 @@
   <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantData.cs" Link="Tenancy/TenantData.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemas.cs" Link="Tenancy/TenantSchemas.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemaCutover.cs" Link="Tenancy/TenantSchemaCutover.cs" />
   </ItemGroup>
   <!-- Database CHECK constraints derived from enum columns stored by name. -->
   <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">

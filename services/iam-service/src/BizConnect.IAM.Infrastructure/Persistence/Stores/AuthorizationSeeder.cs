@@ -17,38 +17,6 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
         try
         {
             await AuthorizationStore.LockAsync(db, ct);
-            // Upgrade existing installations before checking canonical metadata. Preserve the permission ID,
-            // but revoke all tenant/custom grants so an AA can never delegate platform feature control.
-            var featureControl = await db.Permissions.SingleOrDefaultAsync(p => p.Code == "TENANT_FEATURE_CONFIGURE", ct);
-            if (featureControl is not null)
-            {
-                var superAdminIds = db.Roles.Where(r => r.Code == "SUPER_ADMIN" && r.RoleType == RoleType.SYSTEM &&
-                    r.OwnerScopeType == OwnerScopeType.PLATFORM && r.OwnerScopeId == null).Select(r => r.RoleId);
-                db.RolePermissions.RemoveRange(await db.RolePermissions.Where(p => p.PermissionId == featureControl.PermissionId &&
-                    !superAdminIds.Contains(p.RoleId)).ToListAsync(ct));
-                db.PermissionScopes.RemoveRange(await db.PermissionScopes.Where(p => p.PermissionId == featureControl.PermissionId &&
-                    p.ScopeType != ScopeType.PLATFORM).ToListAsync(ct));
-                if (!await db.PermissionScopes.AnyAsync(p => p.PermissionId == featureControl.PermissionId && p.ScopeType == ScopeType.PLATFORM, ct))
-                    db.PermissionScopes.Add(new PermissionScope { PermissionId = featureControl.PermissionId, ScopeType = ScopeType.PLATFORM });
-                featureControl.IsCustomAssignable = false;
-                await db.SaveChangesAsync(ct);
-            }
-            // Retire permissions for removed exports, AA-operated B2B flows and support cancellation.
-            // Remove dependent mappings first; keep all other canonical consistency checks.
-            var retired = await db.Permissions.Where(p =>
-                p.Code == "TENANT_EXPORT_READ" || p.Code == "TENANT_EXPORT_REQUEST" ||
-                p.Code == "B2B_OPPORTUNITY_MANAGE" || p.Code == "B2B_INTRODUCTION_MANAGE" ||
-                p.Code == "TENANT_SUPPORT_CANCEL").ToListAsync(ct);
-            if (retired.Count > 0)
-            {
-                var retiredIds = retired.Select(p => p.PermissionId).ToArray();
-                db.RolePermissions.RemoveRange(await db.RolePermissions
-                    .Where(p => retiredIds.Contains(p.PermissionId)).ToListAsync(ct));
-                db.PermissionScopes.RemoveRange(await db.PermissionScopes
-                    .Where(p => retiredIds.Contains(p.PermissionId)).ToListAsync(ct));
-                db.Permissions.RemoveRange(retired);
-                await db.SaveChangesAsync(ct);
-            }
             var roles = await db.Roles.Where(r => r.RoleType == RoleType.SYSTEM || IamAuthorizationCatalog.SystemRoles.Contains(r.Code)).ToListAsync(ct);
             if (roles.Any(r => !IamAuthorizationCatalog.SystemRoles.Contains(r.Code) || r.RoleType != RoleType.SYSTEM || r.OwnerScopeType != OwnerScopeType.PLATFORM || r.OwnerScopeId != null) ||
                 roles.GroupBy(r => r.Code).Any(g => g.Count() > 1)) throw new InvalidOperationException("Canonical IAM system roles are inconsistent.");

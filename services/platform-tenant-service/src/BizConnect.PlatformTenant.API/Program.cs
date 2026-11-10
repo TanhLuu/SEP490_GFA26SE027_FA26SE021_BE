@@ -41,22 +41,6 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddScoped<BizConnect.PlatformTenant.Application.Abstractions.Security.ICallerAuthorization, BizConnect.PlatformTenant.API.Authentication.HttpContextCallerAuthorization>();
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app = builder.Build();
-// Explicit cutover only; normal startup never copies files or applies schema changes.
-if (args.Length == 2 && args[0] == "private-files" && args[1] is "copy" or "verify")
-{
-    async Task RunFileCutover(CancellationToken ct)
-    {
-        await using var scope = app.Services.CreateAsyncScope();
-        var cutover = scope.ServiceProvider.GetRequiredService<BizConnect.Storage.PrivateFileCutover<BizConnect.PlatformTenant.Infrastructure.Persistence.PlatformTenantDbContext>>();
-        var count = args[1] == "copy" ? await cutover.CopyAsync(ct) : await cutover.VerifyAsync(ct);
-        Console.WriteLine($"Private files {args[1]}: {count} verified objects.");
-    }
-
-    using (BizConnect.Tenancy.TenantData.ForSystem())
-        await RunFileCutover(CancellationToken.None);
-    return;
-}
-
 if (args is ["personal-data", ..])
 {
     using var scope = app.Services.CreateScope();

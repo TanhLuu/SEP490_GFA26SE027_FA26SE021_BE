@@ -73,13 +73,11 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
                 throw new BizConnect.PlatformTenant.Application.Common.IamCommandRejectedException(response.ErrorCode);
             }
         }
-        catch (RpcException ex)when (ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-            await SendAsync("Iam", HttpMethod.Post, "api/internal/platform-tenant/access", command.TenantId, "iam.tenant-access.manage", new { command.CommandId, command.AccountId, command.TenantId, Action = action, command.LifecycleVersion }, ct);
-        }
         catch (RpcException ex)
         {
-            throw new HttpRequestException($"IAM gRPC error: {ex.StatusCode}", ex, ex.Status.StatusCode == StatusCode.Unavailable ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.BadRequest);
+            // Transport failures stay retryable for the outbox; other gRPC errors are rejections.
+            var transient = ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented;
+            throw new HttpRequestException($"IAM gRPC error: {ex.StatusCode}", ex, transient ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.BadRequest);
         }
     }
 

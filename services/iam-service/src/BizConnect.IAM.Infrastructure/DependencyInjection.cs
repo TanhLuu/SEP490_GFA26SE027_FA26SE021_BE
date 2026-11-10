@@ -128,13 +128,6 @@ public static class DependencyInjection
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.Features.Administration.BootstrapSuperAdminOptions>>().Value);
         // Account creation is operator-only via --bootstrap-super-admin, never API startup.
         services.AddScoped<IntegrationContext>();
-        services.AddOptions<MessagingOptions>().Bind(configuration.GetSection("Messaging"))
-            .Validate(x => x.IsValid(), "Messaging budgets are invalid.").ValidateOnStart();
-        services.AddSingleton(sp => sp.GetRequiredService<IOptions<MessagingOptions>>().Value);
-        services.TryAddSingleton<IIntegrationEventPublisher, UnconfiguredIntegrationPublisher>();
-        services.AddScoped<IIntegrationEventReceiver, InboxReceiver>();
-        services.AddScoped<OutboxDispatcher>();
-        services.AddHostedService<OutboxWorker>();
         services.AddOptions<TokenRetentionOptions>().Bind(configuration.GetSection("TokenRetention"))
             .Validate(x => x.IsValid(), "Token retention settings are invalid.").ValidateOnStart();
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<TokenRetentionOptions>>().Value);

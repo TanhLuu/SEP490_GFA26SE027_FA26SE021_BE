@@ -39,7 +39,6 @@ public static class DependencyInjection
         services.AddScoped<IAnnouncementDeliveryStore, AnnouncementDeliveryStore>();
         services.AddScoped<IAnnouncementObjectStore, AnnouncementObjectStore>();
         services.AddPrivateFileStorage();
-        services.AddScoped(sp => new PrivateFileCutover<CommunityEventDbContext>(sp.GetRequiredService<CommunityEventDbContext>(), sp.GetRequiredService<IPrivateFileStorage>(), new[] { new PrivateFileTable("article_files", "file_id", "tenant_id", "article") }));
         services.AddIntegrationRetention<CommunityEventDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));
@@ -51,7 +50,6 @@ public static class DependencyInjection
         services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
         // Association schemas replay every Community migration.
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(), (connection, schema) => new CommunityEventDbContext(TenantSchemaProvisioner.Options<CommunityEventDbContext>(connection, schema)), "community-tenant-schema"));
-        services.AddSingleton(sp => new TenantSchemaCutover(sp.GetRequiredService<TenantSchemaRegistry>(), sp.GetRequiredService<TenantSchemaProvisioner>(), CommunityTenantCutover.Model()));
         services.AddSingleton<TenantWorkScopes>();
         services.AddSingleton<TenantFanOut>();
         services.AddTenantSession();

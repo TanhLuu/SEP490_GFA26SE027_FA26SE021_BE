@@ -1,4 +1,3 @@
-using BizConnect.IAM.Domain.Rules;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
 using BizConnect.IAM.Domain.Enums;
@@ -21,7 +20,7 @@ public sealed class GetStaffAccountQueryHandler(IAuthorizationStore transactions
         var security = await accounts.SecurityAsync(accountId, ct);
         var creator = account.CreatedByAccountId is { } creatorId ? await accounts.FindAccountAsync(creatorId, ct) : null;
         var role = history.Items.LastOrDefault(a => a.Status == nameof(RoleAssignmentStatus.ACTIVE)) ?? history.Items[^1];
-        return new(account.AccountId, account.DisplayName, account.Email, account.Phone, account.Status.Canonical().ToString(),
+        return new(account.AccountId, account.DisplayName, account.Email, account.Phone, account.Status.ToString(),
             account.CreatedAt, creator?.DisplayName, credential?.MustChangePassword == true, security?.LastSuccessfulLoginAt,
             history.Items, await transactions.RolePermissionsAsync(role.RoleId, ct));
     }

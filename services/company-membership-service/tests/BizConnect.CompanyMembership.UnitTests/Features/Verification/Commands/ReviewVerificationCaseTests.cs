@@ -32,22 +32,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID04", "N", Pre = "Valid stored state", Input = "Start review",
-        Return = "Case under review; company unchanged", Exception = "None")]
-    public async Task FN022_04_UTCID04_StartsReviewWithoutApplyingProposal()
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
-
-        var result = await Execute(row, "start-review");
-
-        Assert.Equal(VerificationCaseStatus.UNDER_REVIEW, result.Case.Status);
-        Assert.Equal("Hoa Binh Trading", _w.Store.Rows<Company>().Single().DisplayName);
-        Assert.Empty(_w.Store.Rows<CompanyProfileChange>());
-    }
-
-    [Fact, UnitCase("FN-022-04", "UTCID05", "N", Pre = "Valid stored state", Input = "Reject submitted change",
+    [Fact, UnitCase("FN-022-04", "UTCID04", "N", Pre = "Valid stored state", Input = "Reject submitted change",
         Return = "Proposal rejected without profile edit", Exception = "None")]
-    public async Task FN022_04_UTCID05_RejectionKeepsOriginalIdentity()
+    public async Task FN022_04_UTCID04_RejectionKeepsOriginalIdentity()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -59,9 +46,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID06", "N", Pre = "Open reverification owns suspension", Input = "Platform withdraws request",
+    [Fact, UnitCase("FN-022-04", "UTCID05", "N", Pre = "Open reverification owns suspension", Input = "Platform withdraws request",
         Return = "Company restored and case cancelled", Exception = "None")]
-    public async Task FN022_04_UTCID06_WithdrawalRestoresCaseOwnedSuspension()
+    public async Task FN022_04_UTCID05_WithdrawalRestoresCaseOwnedSuspension()
     {
         var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
         row.SuspendedByCase = true;
@@ -74,9 +61,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(2, _w.Store.Rows<OutboxMessage>().Count());
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID07", "A", Pre = "Valid stored state", Input = "Stale case version",
+    [Fact, UnitCase("FN-022-04", "UTCID06", "A", Pre = "Valid stored state", Input = "Stale case version",
         Return = "No approval or profile change", Exception = "BusinessException:409")]
-    public async Task FN022_04_UTCID07_StaleReviewCannotApplyChange()
+    public async Task FN022_04_UTCID06_StaleReviewCannotApplyChange()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -89,9 +76,9 @@ public sealed class ReviewVerificationCaseTests
     private Task<VerificationCaseView> Decide(Guid caseId, string action, string? reason, long version = 2, bool suspend = false) =>
         new ReviewVerificationCaseCommandHandler(_w.Actions()).Handle(new(caseId, action, new() { Version = version, Reason = reason, Suspend = suspend }), default);
 
-    [Fact, UnitCase("FN-022-04", "UTCID11", "A", Pre = "Change request still AWAITING_OWNER", Input = "Approve",
+    [Fact, UnitCase("FN-022-04", "UTCID10", "A", Pre = "Change request still AWAITING_OWNER", Input = "Approve",
         Return = "Profile unchanged; nothing saved", Exception = "BusinessException:409 INVALID_VERIFICATION_TRANSITION")]
-    public async Task FN022_04_UTCID11_UnsubmittedCaseCannotBeApproved()
+    public async Task FN022_04_UTCID10_UnsubmittedCaseCannotBeApproved()
     {
         var row = _w.Seed();
 
@@ -100,9 +87,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID12", "B", Pre = "Submitted change request", Input = "Reject with 4-character reason (min 5)",
+    [Fact, UnitCase("FN-022-04", "UTCID11", "B", Pre = "Submitted change request", Input = "Reject with 4-character reason (min 5)",
         Return = "Case stays SUBMITTED", Exception = "BusinessException:400 VERIFICATION_REASON_REQUIRED")]
-    public async Task FN022_04_UTCID12_RejectionReasonShorterThanFiveIsRejected()
+    public async Task FN022_04_UTCID11_RejectionReasonShorterThanFiveIsRejected()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -111,9 +98,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID13", "N", Pre = "Submitted reverification; company ACTIVE", Input = "Reject with Suspend=true",
+    [Fact, UnitCase("FN-022-04", "UTCID12", "N", Pre = "Submitted reverification; company ACTIVE", Input = "Reject with Suspend=true",
         Return = "Case REJECTED and company SUSPENDED", Exception = "None")]
-    public async Task FN022_04_UTCID13_RejectedReverificationCanSuspendCompany()
+    public async Task FN022_04_UTCID12_RejectedReverificationCanSuspendCompany()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
 
@@ -124,9 +111,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(TestData.Now, result.Case.DecidedAt);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID14", "N", Pre = "Submitted reverification; company ACTIVE", Input = "Reject with Suspend=false",
+    [Fact, UnitCase("FN-022-04", "UTCID13", "N", Pre = "Submitted reverification; company ACTIVE", Input = "Reject with Suspend=false",
         Return = "Case REJECTED; company stays ACTIVE", Exception = "None")]
-    public async Task FN022_04_UTCID14_RejectionWithoutSuspendKeepsCompanyActive()
+    public async Task FN022_04_UTCID13_RejectionWithoutSuspendKeepsCompanyActive()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
 
@@ -137,9 +124,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID15", "N", Pre = "Submitted reverification that suspended the company", Input = "Approve",
+    [Fact, UnitCase("FN-022-04", "UTCID14", "N", Pre = "Submitted reverification that suspended the company", Input = "Approve",
         Return = "Case APPROVED and company restored to ACTIVE", Exception = "None")]
-    public async Task FN022_04_UTCID15_ApprovedReverificationRestoresOwnedSuspension()
+    public async Task FN022_04_UTCID14_ApprovedReverificationRestoresOwnedSuspension()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
         row.SuspendedByCase = true;
@@ -151,9 +138,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(CompanyStatus.ACTIVE, _w.Store.Rows<Company>().Single().Status);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID16", "A", Pre = "One stored case", Input = "Unknown case id",
+    [Fact, UnitCase("FN-022-04", "UTCID15", "A", Pre = "One stored case", Input = "Unknown case id",
         Return = "Nothing saved", Exception = "BusinessException:404 VERIFICATION_CASE_NOT_FOUND")]
-    public async Task FN022_04_UTCID16_UnknownCaseIsNotFound()
+    public async Task FN022_04_UTCID15_UnknownCaseIsNotFound()
     {
         _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -161,9 +148,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID17", "A", Pre = "Submitted change request", Input = "Unsupported action escalate",
+    [Fact, UnitCase("FN-022-04", "UTCID16", "A", Pre = "Submitted change request", Input = "Unsupported action escalate",
         Return = "Case unchanged", Exception = "BusinessException:404 NOT_FOUND")]
-    public async Task FN022_04_UTCID17_UnsupportedActionIsNotRouted()
+    public async Task FN022_04_UTCID16_UnsupportedActionIsNotRouted()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -171,9 +158,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(VerificationCaseStatus.SUBMITTED, row.Status);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID18", "A", Pre = "Submitted owner change request", Input = "Platform withdraw",
+    [Fact, UnitCase("FN-022-04", "UTCID17", "A", Pre = "Submitted owner change request", Input = "Platform withdraw",
         Return = "Case unchanged (only reverification can be withdrawn)", Exception = "BusinessException:409 INVALID_VERIFICATION_TRANSITION")]
-    public async Task FN022_04_UTCID18_ChangeRequestCannotBeWithdrawnByPlatform()
+    public async Task FN022_04_UTCID17_ChangeRequestCannotBeWithdrawnByPlatform()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
@@ -182,21 +169,11 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID19", "A", Pre = "Case already UNDER_REVIEW", Input = "Start review again",
-        Return = "Nothing saved", Exception = "BusinessException:409 INVALID_VERIFICATION_TRANSITION")]
-    public async Task FN022_04_UTCID19_ReviewCannotStartTwice()
-    {
-        var row = _w.Seed(VerificationCaseStatus.UNDER_REVIEW);
-
-        await Expect.Failure(() => Execute(row, "start-review"), "INVALID_VERIFICATION_TRANSITION", 409);
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-022-04", "UTCID20", "N", Pre = "Change request UNDER_REVIEW", Input = "Approve with blank note",
+    [Fact, UnitCase("FN-022-04", "UTCID18", "N", Pre = "Change request SUBMITTED", Input = "Approve with blank note",
         Return = "APPROVED with no decision note; decision time stamped", Exception = "None")]
-    public async Task FN022_04_UTCID20_ApprovalNoteIsOptional()
+    public async Task FN022_04_UTCID18_ApprovalNoteIsOptional()
     {
-        var row = _w.Seed(VerificationCaseStatus.UNDER_REVIEW);
+        var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
 
         var result = await Decide(row.CaseId, "approve", "  ");
 
@@ -205,9 +182,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(TestData.Now, result.Case.DecidedAt);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID21", "A", Pre = "Proposed tax id already belongs to another company", Input = "Approve change request",
+    [Fact, UnitCase("FN-022-04", "UTCID19", "A", Pre = "Proposed tax id already belongs to another company", Input = "Approve change request",
         Return = "Tax id not changed", Exception = "BusinessException:409 COMPANY_TAX_ID_IN_USE")]
-    public async Task FN022_04_UTCID21_DuplicateTaxIdCannotBeApproved()
+    public async Task FN022_04_UTCID19_DuplicateTaxIdCannotBeApproved()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
         var other = TestData.Company();
@@ -221,9 +198,9 @@ public sealed class ReviewVerificationCaseTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID22", "N", Pre = "Reverification open; company SUSPENDED for another reason", Input = "Platform withdraw",
+    [Fact, UnitCase("FN-022-04", "UTCID20", "N", Pre = "Reverification open; company SUSPENDED for another reason", Input = "Platform withdraw",
         Return = "Case CANCELLED; foreign suspension kept", Exception = "None")]
-    public async Task FN022_04_UTCID22_WithdrawalKeepsSuspensionItDoesNotOwn()
+    public async Task FN022_04_UTCID20_WithdrawalKeepsSuspensionItDoesNotOwn()
     {
         var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
         _w.Store.Rows<Company>().Single().Status = CompanyStatus.SUSPENDED;

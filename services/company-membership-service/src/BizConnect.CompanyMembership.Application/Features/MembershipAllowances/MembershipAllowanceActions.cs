@@ -46,7 +46,7 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
         return platformQuota is not null ? await platformQuota.AiQuestionsAsync(tenant, ct) : throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE");
     }
 
-    /// <summary>Formerly the internal request AllowanceReadUsageQuery.</summary>
+    /// <summary>Usage of the active package term, for allowance checks and package changes.</summary>
     public async Task<MembershipAllowancesView> AllowanceReadUsageAsync(Guid tenant, Guid company, CancellationToken ct){
         var(member, term) = await ActiveAsync(tenant, company, ct);
         var version = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct) ?? throw new BusinessException(503, "PACKAGE_VERSION_NOT_FOUND");
