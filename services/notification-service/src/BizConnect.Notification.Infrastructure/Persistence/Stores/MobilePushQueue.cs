@@ -46,11 +46,9 @@ public sealed class MobilePushQueue(NotificationDbContext db, PushTokenProtectio
                 .SingleOrDefaultAsync(ct);
             var recipient = await db.NotificationRecipients.AsNoTracking().SingleOrDefaultAsync(x => x.NotificationRecipientId == recipientId, ct);
             var notification = recipient is null ? null : await db.Notifications.AsNoTracking().SingleOrDefaultAsync(x => x.NotificationId == recipient.NotificationId, ct);
-            var optedOut = recipient is not null && notification is not null && await db.NotificationPreferences.AnyAsync(x =>
-                x.AccountId == recipient.AccountId && x.TopicCode == notification.TopicCode && x.Channel == NotificationChannel.PUSH && !x.IsEnabled, ct);
             return new(project, recipientId,
                 device is null ? null : new(device.AccountId, device.Platform == DevicePlatform.ANDROID && device.Status == DeviceTokenStatus.ACTIVE, device.LastSeenAt),
-                recipient is null || notification is null ? null : new(recipient.AccountId, recipient.InAppStatus == RecipientStatus.UNREAD, optedOut,
+                recipient is null || notification is null ? null : new(recipient.AccountId, recipient.InAppStatus == RecipientStatus.UNREAD,
                     notification.TopicCode, notification.Title, notification.Body));
         }
 

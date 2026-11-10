@@ -54,7 +54,7 @@ public interface IFcmRuntimeConfigurationSource
 /// <summary>What a push job points at, read under the job's lock. Null parts no longer exist.</summary>
 public sealed record MobilePushTarget(string? ProjectId, Guid RecipientId, PushDeviceState? Device, PushNotificationState? Notification);
 public sealed record PushDeviceState(Guid AccountId, bool ActiveAndroid, DateTimeOffset LastSeenAt);
-public sealed record PushNotificationState(Guid AccountId, bool Unread, bool OptedOut, string? TopicCode, string? Title, string? Body);
+public sealed record PushNotificationState(Guid AccountId, bool Unread, string? TopicCode, string? Title, string? Body);
 
 /// <summary>One claimed push job, locked with its device until <see cref="SaveAsync"/> commits or disposal rolls back.</summary>
 public interface IMobilePushLease : IAsyncDisposable

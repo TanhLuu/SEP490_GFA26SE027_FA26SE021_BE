@@ -48,11 +48,6 @@ internal static class NotificationModel
         recipient.HasIndex(e => new { e.AccountId, e.InAppStatus });
         recipient.HasOne<NotificationRecord>().WithMany().HasForeignKey(e => e.NotificationId).OnDelete(DeleteBehavior.Restrict);
 
-        var preference = Table<NotificationPreference>(model, "notification_preference", nameof(NotificationPreference.NotificationPreferenceId));
-        Enum<NotificationPreference, NotificationChannel>(preference, "Channel", "channel");
-        Text(preference, "TopicCode", 120);
-        preference.HasIndex(e => new { e.AccountId, e.TopicCode, e.Channel }).IsUnique();
-
         var device = Table<DeviceToken>(model, "device_token", nameof(DeviceToken.DeviceTokenId));
         Enum<DeviceToken, DevicePlatform>(device, "Platform", "platform");
         Enum<DeviceToken, DeviceTokenStatus>(device, "Status", "status");

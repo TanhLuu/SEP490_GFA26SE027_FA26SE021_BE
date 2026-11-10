@@ -1,8 +1,6 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using BizConnect.Contracts.Notification.V1;
-using System.Net.Http.Json;
-using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 using BizConnect.CompanyMembership.Domain.Entities;
@@ -65,42 +63,10 @@ public sealed class NotificationMembershipInvitationClient(HttpClient client, IC
                 var result = await notification.DeliverMembershipInvitationEmailAsync(body, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
                 Rules.Require(result.RequestId == requestId.ToString("D") && Guid.TryParse(result.DeliveryAttemptId, out var grpcAttempt) && grpcAttempt != Guid.Empty && result.Status is "SENT" or "FAILED" or "PENDING" && result.Accepted == (result.Status == "SENT"), 503, "MEMBERSHIP_EMAIL_INVALID_RESPONSE");
                 // A durable SMTP attempt, including FAILED/PENDING, keeps the original idempotency identity.
-                continue;
-            }
-            catch (RpcException transport)when (transport.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-            {
-            // Same Company credentials, template, recipient and request identity below.
             }
             catch (RpcException)
             {
                 throw new BusinessException(503, "MEMBERSHIP_EMAIL_DELIVERY_REJECTED");
-            }
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/internal/company/membership-invitation-email"));
-            request.Headers.Add("X-Company-Delivery-KeyId", key);
-            request.Headers.Add("X-Company-Delivery-Credential", credential);
-            request.Headers.Add("X-Correlation-ID", invitation.InvitationId.ToString("D"));
-            request.Content = JsonContent.Create(new { requestId, templateCode = "MEMBERSHIP_INVITATION", recipientAccountId = owner.AccountId, recipientEmail = owner.Email, recipientDisplayName = owner.DisplayName, correlationId = invitation.InvitationId.ToString("D"), templateVariables = new[] { new { name = "displayName", value = owner.DisplayName }, new { name = "companyName", value = company.DisplayName }, new { name = "actionUrl", value = new Uri(web, "business/membership-invitations").AbsoluteUri } } });
-            try
-            {
-                using var response = await client.SendAsync(request, ct);
-                if (!response.IsSuccessStatusCode)
-                    throw new BusinessException(503, "MEMBERSHIP_EMAIL_DELIVERY_UNAVAILABLE");
-                using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
-                Rules.Require(json.RootElement.GetProperty("requestId").GetGuid() == requestId && json.RootElement.GetProperty("deliveryAttemptId").TryGetGuid(out var attempt) && attempt != Guid.Empty, 503, "MEMBERSHIP_EMAIL_INVALID_RESPONSE");
-            // A durable failed/uncertain SMTP attempt is not resent under a new identity.
-            }
-            catch (OperationCanceledException)when (!ct.IsCancellationRequested)
-            {
-                throw new BusinessException(503, "MEMBERSHIP_EMAIL_TIMEOUT");
-            }
-            catch (HttpRequestException)
-            {
-                throw new BusinessException(503, "MEMBERSHIP_EMAIL_DELIVERY_UNAVAILABLE");
-            }
-            catch (Exception ex)when (ex is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
-            {
-                throw new BusinessException(503, "MEMBERSHIP_EMAIL_INVALID_RESPONSE");
             }
         }
     }

@@ -33,7 +33,6 @@ public static class NotificationRules
             case NotificationRecipient e:
                 if (e.ReadAt < e.CreatedAt || e.InAppStatus == RecipientStatus.UNREAD && e.ReadAt is not null) Invalid(nameof(e.ReadAt));
                 break;
-            case NotificationPreference e: Code(e.TopicCode, 120); break;
             case DeviceToken e:
                 if (e.TokenHash.Length != 32 || e.TokenCiphertext.Length < 29 || e.LastSeenAt < e.CreatedAt) Invalid("DeviceToken");
                 break;

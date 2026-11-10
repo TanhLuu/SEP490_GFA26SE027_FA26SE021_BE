@@ -12,7 +12,7 @@ Phạm vi: BUSINESS_OWNER trên Android. Web vẫn SignalR/polling. API qua Gate
 
 Token được mã hóa Data Protection, hash SHA256 phục vụ chống trùng; API không trả token. Luân chuyển token đăng ký token mới và thu hồi previousDeviceId của cùng tài khoản. Một native token chỉ gắn một tài khoản ở một thời điểm.
 
-Khi tạo thông báo trong ứng dụng và Push:Fcm:Enabled=true, enqueue một outbox job cho từng thiết bị Android ACTIVE trong cùng transaction. Worker dùng Firebase Admin SDK (HTTP v1), loại token Unregistered, retry lỗi tạm với backoff, tối đa 8 lần mặc định, hạn mặc định 24h. Không enqueue ngược lịch sử trước khi bật FCM hoặc trước khi thiết bị đăng ký. Ưu tiên PUSH trong notification_preference được tôn trọng. Job đã đọc, thiết bị thu hồi/đổi tài khoản/cũ hơn 90 ngày thì bỏ qua. Gửi ít nhất một lần: trường hợp mất phản hồi có thể gửi lại; Android tag theo notificationId thay thế thông báo cùng mã.
+Khi tạo thông báo trong ứng dụng và Push:Fcm:Enabled=true, enqueue một outbox job cho từng thiết bị Android ACTIVE trong cùng transaction. Worker dùng Firebase Admin SDK (HTTP v1), loại token Unregistered, retry lỗi tạm với backoff, tối đa 8 lần mặc định, hạn mặc định 24h. Không enqueue ngược lịch sử trước khi bật FCM hoặc trước khi thiết bị đăng ký. Job đã đọc, thiết bị thu hồi/đổi tài khoản/cũ hơn 90 ngày thì bỏ qua. Gửi ít nhất một lần: trường hợp mất phản hồi có thể gửi lại; Android tag theo notificationId thay thế thông báo cùng mã.
 
 Push chỉ mang `{notificationId}` và nội dung chung, không chứa nội dung chat/hồ sơ. Khi bấm, Mobile đọc chi tiết qua API tài khoản rồi mở route cho phép. Khi app đang mở, chỉ cập nhật inbox/badge, không tạo popup hệ thống thứ hai cạnh SignalR.
 

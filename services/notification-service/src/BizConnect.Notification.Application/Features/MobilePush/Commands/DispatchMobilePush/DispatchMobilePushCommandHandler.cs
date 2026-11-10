@@ -22,7 +22,7 @@ public sealed class DispatchMobilePushCommandHandler(IMobilePushQueue queue, IMo
             if (target.ProjectId != pushState.ProjectId) skipped = "PUSH_PROJECT_CHANGED";
             var (device, notification) = (target.Device, target.Notification);
             if (device is null || notification is null || !MobilePushRules.Eligible(device.AccountId, notification.AccountId,
-                    device.ActiveAndroid, notification.Unread, notification.OptedOut, device.LastSeenAt, now))
+                    device.ActiveAndroid, notification.Unread, device.LastSeenAt, now))
                 skipped = "PUSH_NO_LONGER_APPLICABLE";
             if (skipped is not null) job.Complete(skipped, now);
             else

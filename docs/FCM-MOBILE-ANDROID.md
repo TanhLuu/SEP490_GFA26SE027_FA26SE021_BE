@@ -61,7 +61,7 @@ Push chỉ được tạo cho thông báo mới sau khi bật BE và đăng ký 
 
 ## 5. DB và kiểm tra
 
-Dùng lại `device_token`, `outbox_message`, `notification_recipient`, `notification_preference`; bổ sung bảng cấu hình bởi migration `ManagedFirebaseConfiguration`. FID được mã hóa; push không mang nội dung hồ sơ/chat, chỉ mã thông báo để app đọc lại qua API. Lịch sử gửi/retry nằm ở outbox, mã lỗi được làm sạch. FCM là kênh bổ sung, inbox DB là nguồn lịch sử chính.
+Dùng lại `device_token`, `outbox_message`, `notification_recipient` (bảng `notification_preference` đã bỏ ngày 10/11/2026 vì không có API ghi); bổ sung bảng cấu hình bởi migration `ManagedFirebaseConfiguration`. FID được mã hóa; push không mang nội dung hồ sơ/chat, chỉ mã thông báo để app đọc lại qua API. Lịch sử gửi/retry nằm ở outbox, mã lỗi được làm sạch. FCM là kênh bổ sung, inbox DB là nguồn lịch sử chính.
 
 Khi chưa có JSON/credential: có thể build, test logic và kiểm tra API bằng fake; chưa xác nhận được Google chấp nhận credential hoặc điện thoại nhận push thật.
 

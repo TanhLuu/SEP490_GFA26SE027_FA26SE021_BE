@@ -20,7 +20,7 @@ public sealed class DispatchMobilePushTests
     private FakePushLease Job(Func<MobilePushTarget, MobilePushTarget>? change = null)
     {
         var target = new MobilePushTarget("bizconnect-prod", Guid.NewGuid(), new PushDeviceState(_account, true, Now.AddDays(-1)),
-            new PushNotificationState(_account, true, false, "B2B_MESSAGE", "Tin nhắn mới", "Công ty A vừa nhắn cho bạn."));
+            new PushNotificationState(_account, true, "B2B_MESSAGE", "Tin nhắn mới", "Công ty A vừa nhắn cho bạn."));
         var lease = new FakePushLease { OccurredAt = TestData.T0, Target = change is null ? target : change(target) };
         _queue.Next = lease;
         return lease;
@@ -67,13 +67,8 @@ public sealed class DispatchMobilePushTests
         return Skipped(lease, "PUSH_EXPIRED");
     }
 
-    [Fact, UnitCase("FN-055-05", "UTCID04", "N", Pre = "Recipient turned push off for this topic", Input = "dispatch",
-        Return = "Completed as PUSH_NO_LONGER_APPLICABLE, nothing sent")]
-    public Task FN055_05_UTCID04_OptedOutRecipientIsSkipped() =>
-        Skipped(Job(t => t with { Notification = t.Notification! with { OptedOut = true } }), "PUSH_NO_LONGER_APPLICABLE");
-
-    [Fact, UnitCase("FN-055-05", "UTCID05", "B", Pre = "Device last seen exactly 90 days ago (oldest still served)", Input = "dispatch", Return = "Sent")]
-    public async Task FN055_05_UTCID05_DeviceSeenNinetyDaysAgoStillReceives()
+    [Fact, UnitCase("FN-055-05", "UTCID04", "B", Pre = "Device last seen exactly 90 days ago (oldest still served)", Input = "dispatch", Return = "Sent")]
+    public async Task FN055_05_UTCID04_DeviceSeenNinetyDaysAgoStillReceives()
     {
         Job(t => t with { Device = t.Device! with { LastSeenAt = Now.AddDays(-90) } });
 
@@ -82,14 +77,14 @@ public sealed class DispatchMobilePushTests
         Assert.Single(_transport.Sent);
     }
 
-    [Fact, UnitCase("FN-055-05", "UTCID06", "A", Pre = "The shared phone is now signed in to another account", Input = "dispatch",
+    [Fact, UnitCase("FN-055-05", "UTCID05", "A", Pre = "The shared phone is now signed in to another account", Input = "dispatch",
         Return = "Completed as PUSH_NO_LONGER_APPLICABLE; the other account never sees it")]
-    public Task FN055_05_UTCID06_DeviceOfAnotherAccountIsSkipped() =>
+    public Task FN055_05_UTCID05_DeviceOfAnotherAccountIsSkipped() =>
         Skipped(Job(t => t with { Device = t.Device! with { AccountId = Guid.NewGuid() } }), "PUSH_NO_LONGER_APPLICABLE");
 
-    [Fact, UnitCase("FN-055-05", "UTCID07", "N", Pre = "Firebase reports the token as unregistered", Input = "dispatch",
+    [Fact, UnitCase("FN-055-05", "UTCID06", "N", Pre = "Firebase reports the token as unregistered", Input = "dispatch",
         Return = "Device marked invalid; job completed")]
-    public async Task FN055_05_UTCID07_InvalidTokenRetiresDevice()
+    public async Task FN055_05_UTCID06_InvalidTokenRetiresDevice()
     {
         var lease = Job();
         _transport.Result = new(PushSendStatus.InvalidToken, "UNREGISTERED");
@@ -99,9 +94,9 @@ public sealed class DispatchMobilePushTests
         Assert.Equal((true, true), (lease.DeviceInvalidated, lease.Completed));
     }
 
-    [Fact, UnitCase("FN-055-05", "UTCID08", "A", Pre = "Firebase rejects the message permanently", Input = "dispatch",
+    [Fact, UnitCase("FN-055-05", "UTCID07", "A", Pre = "Firebase rejects the message permanently", Input = "dispatch",
         Return = "Job failed for good with the Firebase code (no retry)")]
-    public async Task FN055_05_UTCID08_RejectedMessageFailsWithoutRetry()
+    public async Task FN055_05_UTCID07_RejectedMessageFailsWithoutRetry()
     {
         var lease = Job();
         _transport.Result = new(PushSendStatus.Rejected, "INVALID_ARGUMENT");
@@ -111,9 +106,9 @@ public sealed class DispatchMobilePushTests
         Assert.Equal(("INVALID_ARGUMENT", true), lease.FailedWith);
     }
 
-    [Fact, UnitCase("FN-055-05", "UTCID09", "A", Pre = "Firebase temporarily unavailable", Input = "dispatch",
+    [Fact, UnitCase("FN-055-05", "UTCID08", "A", Pre = "Firebase temporarily unavailable", Input = "dispatch",
         Return = "Job failed with FCM_UNAVAILABLE and will be retried")]
-    public async Task FN055_05_UTCID09_TemporaryFailureIsRetried()
+    public async Task FN055_05_UTCID08_TemporaryFailureIsRetried()
     {
         var lease = Job();
         _transport.Result = new(PushSendStatus.Retry);
@@ -123,9 +118,9 @@ public sealed class DispatchMobilePushTests
         Assert.Equal(("FCM_UNAVAILABLE", false), lease.FailedWith);
     }
 
-    [Fact, UnitCase("FN-055-05", "UTCID10", "A", Pre = "Job payload is not valid JSON", Input = "dispatch",
+    [Fact, UnitCase("FN-055-05", "UTCID09", "A", Pre = "Job payload is not valid JSON", Input = "dispatch",
         Return = "Job failed for good with PUSH_JOB_INVALID")]
-    public async Task FN055_05_UTCID10_MalformedJobFailsForGood()
+    public async Task FN055_05_UTCID09_MalformedJobFailsForGood()
     {
         var lease = Job();
         lease.MalformedPayload = true;

@@ -12,7 +12,7 @@ public class NotificationDbContext : DbContext
     /// association (platform e-mail, platform announcements) stay in public.</summary>
     public static readonly Type[] SharedEntities =
     [
-        typeof(NotificationTemplate), typeof(NotificationTemplateVersion), typeof(NotificationPreference),
+        typeof(NotificationTemplate), typeof(NotificationTemplateVersion),
         typeof(DeviceToken), typeof(EmailConfiguration), typeof(OutboxMessage)
     ];
 
@@ -23,7 +23,6 @@ public class NotificationDbContext : DbContext
     public DbSet<NotificationTemplateVersion> NotificationTemplateVersions => Set<NotificationTemplateVersion>();
     public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
     public DbSet<NotificationRecipient> NotificationRecipients => Set<NotificationRecipient>();
-    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<EmailConfiguration> EmailConfigurations => Set<EmailConfiguration>();
     public DbSet<DeliveryAttempt> DeliveryAttempts => Set<DeliveryAttempt>();
