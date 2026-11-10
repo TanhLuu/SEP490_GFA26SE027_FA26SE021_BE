@@ -10,7 +10,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Stores;
 public static class CheckInConstraints
 {
     public static bool AttendanceDuplicate(DbUpdateException error) => Matches(error, "ux_attendances_event_registration", "attendances.event_id, attendances.registration_id");
-    public static bool OperationDuplicate(DbUpdateException error) => Matches(error, "PK_offline_checkin_operations", "offline_checkin_operations.client_operation_id");
     private static bool Matches(DbUpdateException error, string constraint, string sqliteColumns) => error.InnerException is PostgresException { SqlState: "23505" } pg ? pg.ConstraintName == constraint : error.InnerException is { } inner && inner.GetType().FullName == "Microsoft.Data.Sqlite.SqliteException" && inner.GetType().GetProperty("SqliteExtendedErrorCode")?.GetValue(inner)is int code && code is 2067 or 1555 && inner.Message.Contains("UNIQUE constraint failed: " + sqliteColumns + "'", StringComparison.Ordinal);
 }
 
@@ -40,8 +39,6 @@ public sealed class CheckInStore(CommunityEventDbContext db) : ICheckInStore
         return (attendance, false);
     }
 
-    public Task<OfflineCheckInOperation?> OperationAsync(Guid id, CancellationToken ct) => db.OfflineCheckInOperations.AsNoTracking().SingleOrDefaultAsync(o => o.ClientOperationId == id, ct);
-    public void AddOperation(OfflineCheckInOperation operation) => db.OfflineCheckInOperations.Add(operation);
     public Task<bool> RegistrationInTenantAsync(Guid tenant, Guid registration, CancellationToken ct) => db.EventRegistrations.AnyAsync(r => r.RegistrationId == registration && db.Events.Any(e => e.EventId == r.EventId && e.TenantId == tenant), ct);
     public async Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct)
     {

@@ -53,7 +53,7 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentConfigurationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSettlementStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IEventFeeCancellationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
-        // SA selects the active channel; `Payments:Provider` is the compatibility fallback.
+        // SA selects the active payment channel.
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsRuntime, BizConnect.BillingPayment.Infrastructure.External.PayOsRuntime>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsSecretResolver, BizConnect.BillingPayment.Infrastructure.External.PayoutPayOsSecretResolver>();
         services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Payments.IPayOsClient, BizConnect.BillingPayment.Infrastructure.External.PayOsClient>(client =>

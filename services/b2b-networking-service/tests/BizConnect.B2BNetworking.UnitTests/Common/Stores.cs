@@ -99,7 +99,6 @@ public sealed class Benefits : IMemberBenefitBoundary, IMemberBenefitReleaseQueu
 /// <summary>Conversations; records which connections had their conversation closed.</summary>
 public sealed class MessagingStore : IMessagingStore
 {
-    public int Unread { get; set; }
     public readonly List<Conversation> Conversations = new();
     public readonly List<Guid> ClosedConnections = new();
 
@@ -113,7 +112,6 @@ public sealed class MessagingStore : IMessagingStore
     public Task<MessageReceipt?> GetReceiptAsync(Guid message, Guid account, CancellationToken ct) => Task.FromResult<MessageReceipt?>(null);
     public void Add(MessageReceipt receipt) { }
     public Task<PagedResult<MessageView>> ListAsync(Guid conversation, Guid account, int page, int size, CancellationToken ct) => Task.FromResult(new PagedResult<MessageView>([], page, size, 0));
-    public Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct) => Task.FromResult(Unread);
     public Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct) => Task.FromResult(false);
     public Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid account, Guid id, CancellationToken ct) => Task.FromResult<MessageAttachment?>(null);
     public Task LockConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;

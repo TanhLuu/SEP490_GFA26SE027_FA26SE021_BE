@@ -172,21 +172,3 @@ class ContextIngestionService:
                 # Keep the durable tombstone; Company exposes retry-delete instead of false success.
                 raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE)
         return len(documents)
-
-    async def deactivate_source(self, tenant_id: UUID, source_type: str, external_source_id: str) -> bool:
-        if source_type in OWNER_SOURCE_TYPES:
-            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
-        if self.database.sessions is None:
-            raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE)
-        try:
-            async with self.database.sessions.begin() as session:
-                source = await session.scalar(select(AiContextSource).where(
-                    AiContextSource.tenant_id == tenant_id, AiContextSource.source_type == source_type,
-                    AiContextSource.external_source_id == external_source_id,
-                ).with_for_update())
-                if source is None:
-                    return False
-                source.is_active, source.updated_at = False, utc_now()
-                return True
-        except SQLAlchemyError:
-            raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None

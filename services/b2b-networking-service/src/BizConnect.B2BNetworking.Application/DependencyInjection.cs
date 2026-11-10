@@ -14,7 +14,6 @@ public static class DependencyInjection
         services.AddScoped<Features.Networking.NetworkingActions>();
         services.AddScoped<Features.Networking.ConnectionRequestActions>();
         services.AddScoped<Features.Networking.ConnectionContextValidator>();
-        services.AddScoped<Features.Networking.IMemberReferralFeatureGate, Features.Networking.DeferredMemberReferralFeatureGate>();
         services.AddScoped<Features.Networking.IEventConnectionVerifier, Features.Networking.DeferredEventConnectionVerifier>();
         services.AddScoped<Features.Messaging.MessagingActions>();
         services.AddScoped<Features.Meetings.MeetingActions>();

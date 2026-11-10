@@ -96,10 +96,6 @@ public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration c
                 throw Dependency();
             return new(accountId, code, kind, scopeType, scopeId);
         }
-        catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
-        {
-        // Fallback to REST
-        }
         catch (RpcException error)when (error.StatusCode is StatusCode.Unauthenticated or StatusCode.PermissionDenied)
         {
             return null;
@@ -108,55 +104,6 @@ public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration c
         {
             throw Dependency();
         }
-
-        try
-        {
-            using var profile = await Get(baseUri, "api/accounts/me", bearer, ct);
-            if (profile is null)
-                return null;
-            var p = profile.RootElement;
-            if (p.GetProperty("accountId").GetGuid() != accountId || p.GetProperty("status").GetString() != "ACTIVE" || p.GetProperty("emailVerifiedAt").ValueKind != JsonValueKind.String || !p.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
-                return null;
-            // IAM bearer validation enforces live session, stamp, device revocation and mandatory MFA.
-            using var permissions = await Get(baseUri, "api/accounts/me/permissions?scopeType=" + scopeType + (scopeId is null ? "" : "&scopeId=" + scopeId.Value.ToString("D")), bearer, ct);
-            if (permissions is null)
-                return null;
-            var root = permissions.RootElement;
-            if (root.GetProperty("scopeType").GetString() != scopeType || (scopeId is null ? root.GetProperty("scopeId").ValueKind != JsonValueKind.Null : root.GetProperty("scopeId").GetGuid() != scopeId))
-                throw Dependency();
-            var roles = root.GetProperty("roles");
-            if (roles.ValueKind != JsonValueKind.Array || roles.GetArrayLength() > 1)
-                throw Dependency();
-            if (roles.GetArrayLength() == 0)
-                return new(accountId, "", "", scopeType, scopeId);
-            var role = roles[0];
-            var code = role.GetProperty("code").GetString();
-            var kind = role.GetProperty("type").GetString();
-            if (string.IsNullOrWhiteSpace(code) || code.Length > 100 || kind is not ("SYSTEM" or "CUSTOM"))
-                throw Dependency();
-            // IAM has no published Billing permission catalog. CUSTOM financial delegation remains denied.
-            return new(accountId, code, kind, scopeType, scopeId);
-        }
-        catch (OperationCanceledException)when (!ct.IsCancellationRequested)
-        {
-            throw Dependency();
-        }
-        catch (Exception error)when (error is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
-        {
-            throw Dependency();
-        }
-    }
-
-    private async Task<JsonDocument?> Get(Uri endpoint, string path, string bearer, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, path));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-        using var response = await http.SendAsync(request, ct);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            return null;
-        if (response.StatusCode != HttpStatusCode.OK)
-            throw Dependency();
-        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct), new JsonDocumentOptions { MaxDepth = 16 });
     }
 
     private static bool Id(JsonWebToken token, string claim, out Guid id)

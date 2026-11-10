@@ -17,18 +17,12 @@ public sealed class ResolveVotingMembershipQueryHandler(ICurrentActor actor, IVo
         if (tenantId == Guid.Empty || actor.TenantId != tenantId || actor.CompanyId is null || !(actor.Role == "BUSINESS_OWNER" || (actor.Role is "CUSTOM" or "ASSOCIATION_ADMIN" && actor.Permissions.Contains(CommunityPermissions.VOTING_CAST))))
             throw new ForbiddenException();
         if (!historicalRead)
-            await RequireVotingEnabledAsync(tenantId, ct);
+            await VotingAccess.RequireEnabledAsync(feature, tenantId, ct);
         var identity = await membership.ResolveAsync(tenantId, actor.AccountId.Value, actor.CompanyId.Value, ct);
         if (identity is null)
             throw new ForbiddenException();
         if (identity.TenantId != tenantId || identity.AccountId != actor.AccountId || identity.CompanyId != actor.CompanyId || identity.MembershipId == Guid.Empty)
             throw new ExternalDependencyUnavailableException();
         return identity.MembershipId;
-    }
-
-    private async Task RequireVotingEnabledAsync(Guid tenantId, CancellationToken ct)
-    {
-        if (!await feature.IsEnabledAsync(tenantId, ct))
-            throw new ForbiddenException();
     }
 }

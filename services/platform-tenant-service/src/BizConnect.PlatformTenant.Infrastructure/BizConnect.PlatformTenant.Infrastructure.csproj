@@ -26,7 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\association_admin_access.proto" GrpcServices="Client" Link="Protos\association_admin_access.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\billing\v1\subscription_invoice.proto" GrpcServices="Client" Link="Protos\subscription_invoice.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\ai\v1\ai_service.proto" GrpcServices="Client" Link="Protos\ai_service.proto" />
   </ItemGroup>
 </Project>

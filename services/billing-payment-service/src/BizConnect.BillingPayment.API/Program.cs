@@ -52,7 +52,6 @@ app.UseTenantDataScope(Program.TenantQueryScopes);
 app.UseAuthorization();
 app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcMembershipFeeService>();
-app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcSubscriptionInvoiceService>();
 app.MapGrpcService<BizConnect.BillingPayment.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });

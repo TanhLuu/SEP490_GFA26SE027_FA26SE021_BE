@@ -81,10 +81,6 @@ public sealed class MessagingStore(B2BNetworkingDbContext db, Application.Featur
             receiptLookup.TryGetValue(x.MessageId, out var receipt) ? new(receipt.DeliveredAt, receipt.ReadAt) : null,
             partner.TryGetValue(x.MessageId, out var status) ? new(status.DeliveredAt, status.ReadAt) : null) with { SenderName = names.GetValueOrDefault((x.SenderAccountId, x.SenderCompanyId)) }).ToArray(), page, size, count);
     }
-    public Task<int> UnreadAsync(Guid company, Guid account, CancellationToken ct) =>
-        Visible(account).AsNoTracking().Where(m => m.SenderCompanyId != company &&
-            Own(company).Any(c => c.ConversationId == m.ConversationId) &&
-            !db.MessageReceipts.Any(r => r.MessageId == m.MessageId && r.RecipientAccountId == account && r.ReadAt != null)).CountAsync(ct);
     public Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct) =>
         db.MessageAttachments.AsNoTracking().AnyAsync(x => x.ObjectKey == objectKey, ct);
     public Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid account, Guid id, CancellationToken ct) =>

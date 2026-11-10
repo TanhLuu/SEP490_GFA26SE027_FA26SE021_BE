@@ -36,7 +36,6 @@ public sealed class CommunityEventDbContext(DbContextOptions<CommunityEventDbCon
     public DbSet<EventScheduleItem> EventScheduleItems => Set<EventScheduleItem>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
     public DbSet<Domain.CheckIn.Attendance> Attendances => Set<Domain.CheckIn.Attendance>();
-    public DbSet<Domain.CheckIn.OfflineCheckInOperation> OfflineCheckInOperations => Set<Domain.CheckIn.OfflineCheckInOperation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

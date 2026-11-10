@@ -9,15 +9,12 @@ internal sealed class VenueKey : IVenueCodeKey
 internal sealed class CheckInStore(EventStore events) : ICheckInStore
 {
     public List<Attendance> Attendance { get; } = [];
-    public List<OfflineCheckInOperation> Operations { get; } = [];
     public Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct) => Task.FromResult(Attendance.SingleOrDefault(a => a.EventId == eventId && a.RegistrationId == registration));
     public Task<(Attendance Attendance, bool Duplicate)> InsertAttendanceAsync(Attendance attendance, CancellationToken ct)
     {
         var existing = Attendance.SingleOrDefault(a => a.EventId == attendance.EventId && a.RegistrationId == attendance.RegistrationId);
         if (existing is not null) return Task.FromResult((existing, true)); Attendance.Add(attendance); return Task.FromResult((attendance, false));
     }
-    public Task<OfflineCheckInOperation?> OperationAsync(Guid id, CancellationToken ct) => Task.FromResult(Operations.SingleOrDefault(o => o.ClientOperationId == id));
-    public void AddOperation(OfflineCheckInOperation operation) { if (Operations.Any(o => o.ClientOperationId == operation.ClientOperationId)) throw new ConflictException(); Operations.Add(operation); }
     public Task<bool> RegistrationInTenantAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult(events.Registrations.Any(r => r.RegistrationId == registration && events.Events.Any(e => e.EventId == r.EventId && e.TenantId == tenant)));
     public Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct)
     {

@@ -9,11 +9,6 @@ using BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
 namespace BizConnect.B2BNetworking.Application.Features.Networking;
 
 public interface IMemberReferralFeatureGate { Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct); }
-public sealed class DeferredMemberReferralFeatureGate : IMemberReferralFeatureGate
-{
-    public Task RequireEnabledAsync(Guid tenant, Guid company, CancellationToken ct) =>
-        throw new RequestFailure(503, "MEMBER_REFERRAL_FEATURE_GATE_DEPENDENCY");
-}
 public sealed record EventContextProof(Guid EventId, Guid TenantId, CompanyPair Pair, bool AllowsCrossAssociation);
 public interface IEventConnectionVerifier
 {

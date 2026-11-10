@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 
 from app import __version__
-from app.api.routes import health, system, integration, admin, tenant_storage
+from app.api.routes import health, integration, admin, tenant_storage
 from app.auth.service_jwt import AuthError, ServiceJwtVerifier
 from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
 from app.api.errors import safe_error, domain_status
@@ -105,7 +105,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.service_verifier = verifier
     application.state.document_extraction_limiter = anyio.CapacityLimiter(2)
     application.include_router(health.router)
-    application.include_router(system.router)
     application.include_router(integration.router)
     application.include_router(admin.router)
     application.include_router(tenant_storage.router)

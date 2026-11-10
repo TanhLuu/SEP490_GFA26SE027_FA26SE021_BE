@@ -24,9 +24,9 @@ public sealed class EventRegistrationRulesTests
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID21", "A", Pre = "Pending paid registration already linked to invoice I1", Input = "RecordInvoice with a different invoice I2",
+    [Fact, UnitCase("FN-048-04", "UTCID15", "A", Pre = "Pending paid registration already linked to invoice I1", Input = "RecordInvoice with a different invoice I2",
         Return = "Invoice link stays I1", Exception = "EventStateException")]
-    public void FN048_04_UTCID21_SecondInvoiceCannotReplaceLinkedInvoice()
+    public void FN048_04_UTCID15_SecondInvoiceCannotReplaceLinkedInvoice()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);
@@ -37,9 +37,9 @@ public sealed class EventRegistrationRulesTests
         Assert.Equal(first, r.BillingInvoiceId);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID22", "B", Pre = "Pending paid registration; capacity 2 with 2 seats occupied (its hold included)", Input = "ConfirmVerifiedPayment for the linked invoice",
+    [Fact, UnitCase("FN-048-04", "UTCID16", "B", Pre = "Pending paid registration; capacity 2 with 2 seats occupied (its hold included)", Input = "ConfirmVerifiedPayment for the linked invoice",
         Return = "Registration CONFIRMED", Exception = "None")]
-    public void FN048_04_UTCID22_ConfirmationAtExactCapacityIsAllowed()
+    public void FN048_04_UTCID16_ConfirmationAtExactCapacityIsAllowed()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);
@@ -51,9 +51,9 @@ public sealed class EventRegistrationRulesTests
         Assert.Equal(EventRegistrationStatus.CONFIRMED, r.Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID23", "A", Pre = "Pending paid registration linked to invoice I1", Input = "ConfirmVerifiedPayment for unrelated invoice I2",
+    [Fact, UnitCase("FN-048-04", "UTCID17", "A", Pre = "Pending paid registration linked to invoice I1", Input = "ConfirmVerifiedPayment for unrelated invoice I2",
         Return = "Registration stays PENDING_PAYMENT", Exception = "EventStateException")]
-    public void FN048_04_UTCID23_PaymentForUnrelatedInvoiceIsRejected()
+    public void FN048_04_UTCID17_PaymentForUnrelatedInvoiceIsRejected()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);
