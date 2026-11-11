@@ -27,4 +27,25 @@ public sealed class ProductCategoryRulesTests
     public void FN064_01_UTCID03_CodeAboveLimit() => Assert.Equal("PRODUCT_CATEGORY_INVALID", Error(() => ProductCategoryRules.Create(new string('C', 51), "Name", null, 0, true, TestData.T0)));
     [Fact, UnitCase("FN-064-02", "UTCID02", "A", Pre = "Root category", Input = "Select root for a post", Return = "Rejected", Exception = "BusinessNeedRuleViolation PRODUCT_CATEGORY_NOT_LEAF", Log = "None")]
     public void FN064_02_UTCID02_RootNotSelectable() => Assert.Equal("PRODUCT_CATEGORY_NOT_LEAF", Error(() => ProductCategoryRules.RequireSelectable(Root())));
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(false, -1)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, -1)]
+    public void SortOrderMustBelongOnlyToRoot(bool leaf, int? order) =>
+        Assert.Equal("PRODUCT_CATEGORY_INVALID", Error(() => ProductCategoryRules.Create("CODE", "Name", leaf ? Guid.NewGuid() : null, order, true, TestData.T0)));
+
+    [Fact]
+    public void ChangingLevelsRequiresMatchingSortOrder()
+    {
+        var root = Root(); var parent = Root();
+        Assert.Equal("PRODUCT_CATEGORY_INVALID", Error(() => root.Update(root.Code, root.Name, parent.ProductCategoryId, 0, true, 0, TestData.T0)));
+        root.Update(root.Code, root.Name, parent.ProductCategoryId, null, true, 0, TestData.T0);
+        Assert.Null(root.SortOrder);
+        Assert.Equal("PRODUCT_CATEGORY_INVALID", Error(() => root.Update(root.Code, root.Name, null, null, true, 1, TestData.T0)));
+        root.Update(root.Code, root.Name, null, 1, true, 1, TestData.T0);
+        Assert.Null(root.ParentId); Assert.Equal(1, root.SortOrder);
+    }
 }

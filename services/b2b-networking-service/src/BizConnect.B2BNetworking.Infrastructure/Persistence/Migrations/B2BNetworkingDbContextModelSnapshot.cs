@@ -1025,7 +1025,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("SortOrder")
+                    b.Property<int?>("SortOrder")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -1053,7 +1053,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_ProductCategory_Parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"ProductCategoryId\"");
 
-                            t.HasCheckConstraint("CK_ProductCategory_SortOrder", "\"SortOrder\" >= 0");
+                            t.HasCheckConstraint("CK_ProductCategory_SortOrder", "(\"ParentId\" IS NULL AND \"SortOrder\" IS NOT NULL AND \"SortOrder\" >= 0) OR (\"ParentId\" IS NOT NULL AND \"SortOrder\" IS NULL)");
                         });
                 });
 

@@ -5,12 +5,12 @@ namespace BizConnect.B2BNetworking.Domain.Rules;
 
 public static class ProductCategoryRules
 {
-    public static ProductCategory Create(string code, string name, Guid? parentId, int sortOrder, bool active, DateTimeOffset now)
+    public static ProductCategory Create(string code, string name, Guid? parentId, int? sortOrder, bool active, DateTimeOffset now)
     {
         var category = new ProductCategory { ProductCategoryId = Guid.NewGuid(), CreatedAt = now };
         category.Set(code, name, parentId, sortOrder, active); category.UpdatedAt = now; return category;
     }
-    public static void Update(this ProductCategory category, string code, string name, Guid? parentId, int sortOrder,
+    public static void Update(this ProductCategory category, string code, string name, Guid? parentId, int? sortOrder,
         bool active, long version, DateTimeOffset now)
     {
         if (category.Version != version) throw new BusinessNeedRuleViolation("PRODUCT_CATEGORY_VERSION_CONFLICT", true);
@@ -31,11 +31,12 @@ public static class ProductCategoryRules
     {
         if (id is null || id == Guid.Empty) throw new BusinessNeedRuleViolation("PRODUCT_CATEGORY_REQUIRED");
     }
-    private static void Set(this ProductCategory category, string code, string name, Guid? parentId, int sortOrder, bool active)
+    private static void Set(this ProductCategory category, string code, string name, Guid? parentId, int? sortOrder, bool active)
     {
         code = code.Trim(); name = name.Trim();
         if (!Regex.IsMatch(code, "^[A-Z0-9_]{1,50}$", RegexOptions.CultureInvariant) || name.Length is < 1 or > 150 ||
-            name.Any(char.IsControl) || sortOrder < 0 || parentId == Guid.Empty || parentId == category.ProductCategoryId)
+            name.Any(char.IsControl) || (parentId is null ? sortOrder is null or < 0 : sortOrder is not null) ||
+            parentId == Guid.Empty || parentId == category.ProductCategoryId)
             throw new BusinessNeedRuleViolation("PRODUCT_CATEGORY_INVALID");
         category.Code = code; category.Name = name; category.ParentId = parentId;
         category.SortOrder = sortOrder; category.IsActive = active;

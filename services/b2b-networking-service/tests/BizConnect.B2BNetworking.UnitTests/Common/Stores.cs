@@ -50,7 +50,7 @@ public sealed class NeedStore : IBusinessNeedStore
     {
         [TestData.ProductCategoryId] = new ProductCategory { ProductCategoryId = TestData.ProductCategoryId,
             Code = "OTHER_OTHER", Name = "Other", ParentId = TestData.ProductCategoryParentId,
-            Parent = new ProductCategory { ProductCategoryId = TestData.ProductCategoryParentId, Code = "OTHER", Name = "Other" } }
+            Parent = new ProductCategory { ProductCategoryId = TestData.ProductCategoryParentId, Code = "OTHER", Name = "Other", SortOrder = 0 } }
     };
     public Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct)
     {

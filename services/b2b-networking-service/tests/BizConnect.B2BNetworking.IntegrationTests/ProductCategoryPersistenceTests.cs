@@ -35,11 +35,11 @@ public sealed class ProductCategoryPersistenceTests(ProductCategoryDbFixture fix
         var root = await read.ProductCategories.AsNoTracking().FirstAsync(x => x.ParentId == null);
         async Task Reject(ProductCategory row, string error)
         { await using var db = fixture.Open(); db.ProductCategories.Add(row); await ProductCategoryDbFixture.Reject(() => db.SaveChangesAsync(), error); }
-        await Reject(ProductCategoryRules.Create(Code(), "Third level", leaf.ProductCategoryId, 0, true, Now), PostgresErrorCodes.CheckViolation);
+        await Reject(ProductCategoryRules.Create(Code(), "Third level", leaf.ProductCategoryId, null, true, Now), PostgresErrorCodes.CheckViolation);
         var self = ProductCategoryRules.Create(Code(), "Self", null, 0, true, Now); self.ParentId = self.ProductCategoryId;
         await Reject(self, PostgresErrorCodes.CheckViolation);
         await Reject(ProductCategoryRules.Create(root.Code, "Different name", null, 0, true, Now), PostgresErrorCodes.UniqueViolation);
-        await Reject(ProductCategoryRules.Create(Code(), leaf.Name, leaf.ParentId, 0, true, Now), PostgresErrorCodes.UniqueViolation);
+        await Reject(ProductCategoryRules.Create(Code(), leaf.Name, leaf.ParentId, null, true, Now), PostgresErrorCodes.UniqueViolation);
         await Reject(ProductCategoryRules.Create(Code(), root.Name, null, 0, true, Now), PostgresErrorCodes.UniqueViolation);
     }
 
@@ -47,7 +47,7 @@ public sealed class ProductCategoryPersistenceTests(ProductCategoryDbFixture fix
     public async Task Store_blocks_case_insensitive_duplicates_in_use_deletes_and_disabled_parent_selection()
     {
         await using var db = fixture.Open(); var store = new ProductCategoryStore(db);
-        var root = await store.SaveAsync(null, new(Code(), Code()), Now, default);
+        var root = await store.SaveAsync(null, new(Code(), Code(), SortOrder: 0), Now, default);
         var leaf = await store.SaveAsync(null, new(Code(), "Coffee", root.ProductCategoryId), Now, default);
         var duplicate = await Assert.ThrowsAsync<RequestFailure>(() => store.SaveAsync(null, new(Code(), "coffee", root.ProductCategoryId), Now, default));
         Assert.Equal("PRODUCT_CATEGORY_SAVE_CONFLICT", duplicate.Code);
@@ -56,8 +56,8 @@ public sealed class ProductCategoryPersistenceTests(ProductCategoryDbFixture fix
         db.BusinessNeeds.Add(post); await db.SaveChangesAsync();
         Assert.Equal("PRODUCT_CATEGORY_IN_USE", (await Assert.ThrowsAsync<RequestFailure>(() => store.DeleteAsync(leaf.ProductCategoryId, leaf.Version, default))).Code);
         Assert.Equal("PRODUCT_CATEGORY_IN_USE", (await Assert.ThrowsAsync<RequestFailure>(() => store.SaveAsync(leaf.ProductCategoryId,
-            new(leaf.Code, leaf.Name, ParentId: null, ExpectedVersion: leaf.Version), Now, default))).Code);
-        await store.SaveAsync(root.ProductCategoryId, new(root.Code, root.Name, IsActive: false, ExpectedVersion: root.Version), Now, default);
+            new(leaf.Code, leaf.Name, ParentId: null, SortOrder: 0, ExpectedVersion: leaf.Version), Now, default))).Code);
+        await store.SaveAsync(root.ProductCategoryId, new(root.Code, root.Name, SortOrder: root.SortOrder, IsActive: false, ExpectedVersion: root.Version), Now, default);
         Assert.Equal("PRODUCT_CATEGORY_INACTIVE", (await Assert.ThrowsAsync<BusinessNeedRuleViolation>(() => new BusinessNeedStore(db, new Clock()).SelectableCategoryAsync(leaf.ProductCategoryId, default))).Message);
         Assert.Equal(leaf.ProductCategoryId, (await db.BusinessNeeds.AsNoTracking().SingleAsync(x => x.BusinessNeedId == post.BusinessNeedId)).ProductCategoryId);
     }
@@ -66,7 +66,7 @@ public sealed class ProductCategoryPersistenceTests(ProductCategoryDbFixture fix
     public async Task Group_and_leaf_filters_preserve_membership_scope_and_uncategorized_catalog_posts()
     {
         await using var db = fixture.Open(); var catalog = new ProductCategoryStore(db);
-        var root = await catalog.SaveAsync(null, new(Code(), Code()), Now, default);
+        var root = await catalog.SaveAsync(null, new(Code(), Code(), SortOrder: 0), Now, default);
         var first = await catalog.SaveAsync(null, new(Code(), "First", root.ProductCategoryId), Now, default);
         var second = await catalog.SaveAsync(null, new(Code(), "Second", root.ProductCategoryId), Now, default);
         var caller = Guid.NewGuid(); var owner = Guid.NewGuid(); var tenant = Guid.NewGuid();
@@ -96,23 +96,80 @@ public sealed class ProductCategoryPersistenceTests(ProductCategoryDbFixture fix
     [Fact]
     public async Task Seed_is_idempotent_by_code()
     {
-        await using var db = fixture.Open(); var before = await db.ProductCategories.CountAsync();
+        await using var db = fixture.Open(); var migrator = db.GetService<IMigrator>();
+        // The historical seed belongs to its original schema, before child order became nullable.
+        await migrator.MigrateAsync("20261111095811_AddProductCategory");
+        try {
+        var before = await db.ProductCategories.CountAsync();
         var seed = new AddProductCategory().UpOperations.OfType<SqlOperation>().Single(x => x.Sql.Contains("INSERT INTO public.\"ProductCategory\""));
         await db.Database.ExecuteSqlRawAsync(seed.Sql);
         Assert.Equal(before, await db.ProductCategories.CountAsync());
         Assert.Equal(10, await db.ProductCategories.CountAsync(x => x.ParentId == null && !x.Code.StartsWith("TEST_")));
+        } finally { await migrator.MigrateAsync(); }
     }
 
     [Fact]
     public async Task Migration_roundtrip_keeps_legacy_posts_uncategorized()
     {
         await using var db = fixture.Open(); var migrator = db.GetService<IMigrator>();
-        var previous = db.Database.GetMigrations().Reverse().Skip(1).First();
+        var previous = db.Database.GetMigrations().TakeWhile(x => x != "20261111095811_AddProductCategory").Last();
         await migrator.MigrateAsync(previous);
         var id = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO public.\"BusinessNeed\" (\"BusinessNeedId\", \"CompanyId\", \"CreatedByAccountId\", \"Title\", \"Description\", \"NeedType\", \"Status\", \"CreatedAt\", \"UpdatedAt\") VALUES ({id}, {Guid.NewGuid()}, {Guid.NewGuid()}, 'Legacy', 'Legacy product', 'SELL', 'DRAFT', {Now}, {Now})");
         await migrator.MigrateAsync();
         Assert.Null((await db.BusinessNeeds.AsNoTracking().SingleAsync(x => x.BusinessNeedId == id)).ProductCategoryId);
         Assert.Equal(37, await db.ProductCategories.CountAsync(x => x.ParentId != null));
+    }
+
+    [Fact]
+    public async Task Group_order_migration_preserves_custom_root_order_clears_leaves_and_rolls_back()
+    {
+        await using var db = fixture.Open(); var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261111095811_AddProductCategory");
+        await db.Database.ExecuteSqlRawAsync("UPDATE public.\"ProductCategory\" SET \"SortOrder\" = 1 WHERE \"Code\" = 'LOGISTICS';");
+        var before = await db.ProductCategories.AsNoTracking().Where(x => x.ParentId == null).ToDictionaryAsync(x => x.ProductCategoryId, x => x.SortOrder);
+        await migrator.MigrateAsync();
+        var after = await db.ProductCategories.AsNoTracking().Where(x => x.ParentId == null).ToDictionaryAsync(x => x.ProductCategoryId, x => x.SortOrder);
+        Assert.Equal(before.OrderBy(x => x.Key), after.OrderBy(x => x.Key));
+        Assert.Equal(1, await db.ProductCategories.Where(x => x.Code == "LOGISTICS").Select(x => x.SortOrder).SingleAsync());
+        Assert.False(await db.ProductCategories.AnyAsync(x => x.ParentId != null && x.SortOrder != null));
+        await migrator.MigrateAsync("20261111095811_AddProductCategory");
+        Assert.False(await db.ProductCategories.AnyAsync(x => x.SortOrder == null));
+        Assert.False(await db.ProductCategories.AnyAsync(x => x.ParentId != null && x.SortOrder != 0));
+        Assert.Equal(1, await db.ProductCategories.Where(x => x.Code == "LOGISTICS").Select(x => x.SortOrder).SingleAsync());
+        await migrator.MigrateAsync();
+        Assert.False(await db.ProductCategories.AnyAsync(x => x.ParentId != null && x.SortOrder != null));
+    }
+
+    [Fact]
+    public async Task Database_rejects_root_without_order_and_leaf_with_order()
+    {
+        await using var read = fixture.Open();
+        var parent = await read.ProductCategories.AsNoTracking().FirstAsync(x => x.ParentId == null);
+        foreach (var order in new int?[] { null, -1 }) {
+            var root = ProductCategoryRules.Create(Code(), Code(), null, 0, true, Now); root.SortOrder = order;
+            await using var db = fixture.Open(); db.ProductCategories.Add(root);
+            await ProductCategoryDbFixture.Reject(() => db.SaveChangesAsync(), PostgresErrorCodes.CheckViolation);
+        }
+        foreach (var order in new[] { 0, 1, -1 }) {
+            var leaf = ProductCategoryRules.Create(Code(), Code(), parent.ProductCategoryId, null, true, Now); leaf.SortOrder = order;
+            await using var db = fixture.Open(); db.ProductCategories.Add(leaf);
+            await ProductCategoryDbFixture.Reject(() => db.SaveChangesAsync(), PostgresErrorCodes.CheckViolation);
+        }
+    }
+
+    [Fact]
+    public async Task Admin_and_active_catalog_keep_groups_together_and_sort_leaves_by_name()
+    {
+        await using var db = fixture.Open(); var store = new ProductCategoryStore(db); var prefix = Code();
+        var last = await store.SaveAsync(null, new(prefix+"_A", prefix+" Zebra", SortOrder: 90), Now, default);
+        var first = await store.SaveAsync(null, new(prefix+"_B", prefix+" Logistics", SortOrder: 1), Now, default);
+        var tied = await store.SaveAsync(null, new(prefix+"_C", prefix+" Alpha", SortOrder: 90), Now, default);
+        var rice = await store.SaveAsync(null, new(prefix+"_D", "Rice", last.ProductCategoryId), Now, default);
+        var coffee = await store.SaveAsync(null, new(prefix+"_Z", "Coffee", last.ProductCategoryId), Now, default);
+        var expected = new[] {first.ProductCategoryId, tied.ProductCategoryId, last.ProductCategoryId, coffee.ProductCategoryId, rice.ProductCategoryId};
+        var page = await store.ListAsync(prefix, null, null, false, 1, 100, default);
+        Assert.Equal(expected, page.Items.Select(x => x.ProductCategoryId));
+        Assert.Equal(expected, (await store.ActiveTreeAsync(default)).Where(x => x.Code.StartsWith(prefix)).Select(x => x.ProductCategoryId));
     }
 }

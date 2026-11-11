@@ -6,15 +6,15 @@ using BizConnect.B2BNetworking.Domain.Entities;
 namespace BizConnect.B2BNetworking.Application.Features.ProductCategories;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ProductCategoryInput(string Code, string Name, Guid? ParentId = null, int SortOrder = 0,
+public sealed record ProductCategoryInput(string Code, string Name, Guid? ParentId = null, int? SortOrder = null,
     bool IsActive = true, long? ExpectedVersion = null);
 public sealed record ProductCategoryItem(Guid ProductCategoryId, Guid? ParentId, string Code, string Name,
-    int SortOrder, bool IsActive, long Version, string? ParentName, bool ParentActive)
+    int? SortOrder, bool IsActive, long Version, string? ParentName, bool ParentActive)
 {
     public static ProductCategoryItem From(ProductCategory x) => new(x.ProductCategoryId, x.ParentId, x.Code, x.Name,
         x.SortOrder, x.IsActive, x.Version, x.Parent?.Name, x.Parent is null || x.Parent.IsActive);
 }
-public sealed record ProductCategoryNode(Guid ProductCategoryId, string Code, string Name, int SortOrder,
+public sealed record ProductCategoryNode(Guid ProductCategoryId, string Code, string Name, int? SortOrder,
     IReadOnlyList<ProductCategoryNode> Children);
 public sealed record ProductCategorySummary(Guid Id, string Code, string Name, string? ParentName);
 

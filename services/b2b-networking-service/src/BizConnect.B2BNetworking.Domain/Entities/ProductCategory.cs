@@ -7,7 +7,7 @@ public sealed class ProductCategory
     public ProductCategory? Parent { get; set; }
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
-    public int SortOrder { get; set; }
+    public int? SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
