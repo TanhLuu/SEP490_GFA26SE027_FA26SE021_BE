@@ -32,7 +32,7 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config)
                     throw new RequestFailure(401, "UNAUTHORIZED");
 
                 var claims = new List<Claim> { new("sub", account.ToString("D")) };
-                if (path.StartsWithSegments("/api/admin/measurement-units"))
+                if (path.StartsWithSegments("/api/admin/measurement-units") || path.StartsWithSegments("/api/admin/product-categories"))
                 {
                     var platform = await iamClient.GetEffectivePermissionsAsync(new GetEffectivePermissionsRequest { ScopeType = "PLATFORM" }, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
                     ProjectPlatform(platform.ScopeType, platform.ScopeId, platform.Roles.Select(x => (Code: (string?)x.Code, Kind: (string?)x.Type)).ToArray(), platform.MfaVerified, claims);
