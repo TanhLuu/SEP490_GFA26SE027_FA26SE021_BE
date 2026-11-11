@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvents;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Queries;
 
-// FN-048-01 View and register for event
+// FN-048-01 View and register for events
 public sealed class GetEventsTests
 {
     private readonly EventStore store = new();
@@ -15,9 +15,9 @@ public sealed class GetEventsTests
     private readonly TestRequests requests = new();
     public GetEventsTests() { requests.Returns(false); requests.Returns(boundary.Participant); }
 
-    [Fact, UnitCase("FN-048-01", "UTCID08", "N", Pre = "Valid stored state", Input = "GetEvents: returns Filtered Management Page",
-        Return = "Returns Filtered Management Page", Exception = "None")]
-    public async Task FN048_01_UTCID08_ReturnsFilteredManagementPage()
+    [Fact, UnitCase("FN-048-01", "UTCID05", "N", Pre = "One DRAFT and one OPEN event", Input = "Staff list events with status OPEN, page size 1",
+        Return = "Only the OPEN event; total 1; permission checked once", Exception = "None")]
+    public async Task FN048_01_UTCID05_ReturnsFilteredManagementPage()
     {
         store.Events.Add(TestData.Event());
         store.Events.Add(TestData.Event(EventStatus.OPEN));

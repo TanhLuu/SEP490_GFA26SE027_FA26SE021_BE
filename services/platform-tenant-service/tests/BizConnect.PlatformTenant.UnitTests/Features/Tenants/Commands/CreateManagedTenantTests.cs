@@ -70,4 +70,26 @@ public sealed class CreateManagedTenantTests
         Assert.Empty(_store.Added);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact, UnitCase("FN-012-01", "UTCID05", "A", Pre = "Super Admin creates a new association", Input = "Administrator email 'admin at example'",
+        Return = "No IAM account, tenant or save", Exception = "ApplicationValidationException (valid email required)")]
+    public async Task FN012_01_UTCID05_InvalidAdministratorEmailIsRejected()
+    {
+        var request = new CreateManagedTenantRequest { ClientRequestId = TestData.TenantId, LegalName = "Hoa Binh Association", ShortName = "HBBA", ContactEmail = "office@example.com", ContactPhone = "0901234567", AddressText = "Hoa Binh", AdministratorName = "An Nguyen", AdministratorEmail = "admin at example" };
+
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(request));
+        Assert.Empty(_iam.Calls);
+        Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-012-01", "UTCID06", "A", Pre = "Super Admin creates a new association", Input = "Request without ClientRequestId (empty GUID)",
+        Return = "No IAM account, tenant or save", Exception = "ApplicationValidationException (ClientRequestId is required)")]
+    public async Task FN012_01_UTCID06_RequestIdentityIsRequired()
+    {
+        var request = new CreateManagedTenantRequest { ClientRequestId = Guid.Empty, LegalName = "Hoa Binh Association", ShortName = "HBBA", ContactEmail = "office@example.com", ContactPhone = "0901234567", AddressText = "Hoa Binh", AdministratorName = "An Nguyen", AdministratorEmail = "admin@example.com" };
+
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(request));
+        Assert.Empty(_iam.Calls);
+        Assert.Equal(0, _store.Saves);
+    }
 }

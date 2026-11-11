@@ -17,8 +17,8 @@ public sealed class CreateApplicationTests
     private Task<MembershipApplicationView> Create() =>
         new CreateApplicationCommandHandler(_w.Actions(), _w.Store).Handle(new(TestData.CompanyId, new() { TenantId = TestData.TenantId }), default);
 
-    [Fact, UnitCase("FN-025-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-025-01", "UTCID01", "N", Pre = "Company with an approved business registration", Input = "Create a join application",
+        Return = "Draft application created with the approved registration attached", Exception = "None")]
     public async Task FN025_01_UTCID01_CreatesDraftFromApprovedBusinessIdentity()
     {
         TestData.ApprovedBusiness(_w.Store);
@@ -31,9 +31,9 @@ public sealed class CreateApplicationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-025-01", "UTCID02", "A", Pre = "Open application already exists", Input = "Valid request",
-        Return = "No second draft", Exception = "BusinessException:409")]
-    public async Task FN025_01_UTCID02_DuplicateOpenApplicationIsRejected()
+    [Fact, UnitCase("FN-025-01", "UTCID05", "A", Pre = "Company already has an open application", Input = "Create another application",
+        Return = "No second draft; nothing saved", Exception = "BusinessException 409 MEMBERSHIP_APPLICATION_ALREADY_EXISTS")]
+    public async Task FN025_01_UTCID05_DuplicateOpenApplicationIsRejected()
     {
         _w.Seed();
 

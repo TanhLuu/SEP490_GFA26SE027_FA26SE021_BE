@@ -27,9 +27,9 @@ public sealed class RecoverProvisioningTests
     private Task Recover() =>
         new RecoverProvisioningCommandHandler(_store, new IntegrationEventsActions(_transport), Actions()).Handle(new(), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID13", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_03_UTCID13_DispatchesInvoicesAndCompletesReadyTenant()
+    [Fact, UnitCase("FN-012-03", "UTCID12", "N", Pre = "Paid tenant ready for activation", Input = "Run provisioning recovery",
+        Return = "Pending invoices dispatched; tenant ACTIVE; AA access event queued", Exception = "None")]
+    public async Task FN012_03_UTCID12_DispatchesInvoicesAndCompletesReadyTenant()
     {
         Prepare();
 

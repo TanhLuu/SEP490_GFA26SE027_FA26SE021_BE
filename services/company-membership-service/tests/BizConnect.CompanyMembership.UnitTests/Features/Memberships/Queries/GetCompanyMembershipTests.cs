@@ -5,14 +5,14 @@ using BizConnect.CompanyMembership.Application.Features.Memberships.Queries.GetC
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Memberships.Queries;
 
-// FN-030-03 View membership status, leave or rejoin (Business)
+// FN-030-03 View membership status, leave the association or request to rejoin
 public sealed class GetCompanyMembershipTests
 {
     private readonly MembershipsWorld _w = new();
 
-    [Fact, UnitCase("FN-030-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_03_UTCID03_ReturnsNamedMembershipAndCurrentPaidPeriod()
+    [Fact, UnitCase("FN-030-03", "UTCID02", "N", Pre = "Active member on Standard", Input = "Owner opens the membership",
+        Return = "Company name, package name and current term end returned", Exception = "None")]
+    public async Task FN030_03_UTCID02_ReturnsNamedMembershipAndCurrentPaidPeriod()
     {
         var row = _w.ActiveMember();
 

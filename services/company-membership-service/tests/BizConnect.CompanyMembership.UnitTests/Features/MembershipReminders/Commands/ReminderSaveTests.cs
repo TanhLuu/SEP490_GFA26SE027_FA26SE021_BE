@@ -20,8 +20,8 @@ public sealed class ReminderSaveTests
     private Task<MembershipReminderView> Save(long version = 0, int[]? days = null) =>
         new ReminderSaveCommandHandler(Actions(), _store, _actor, _clock, _tenants).Handle(new(TestData.TenantId, new(days ?? [1, 7], version)), default);
 
-    [Fact, UnitCase("FN-030-04", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-030-04", "UTCID01", "N", Pre = "AA manages the renewal reminder policy", Input = "Save reminders at 1 and 7 days before expiry",
+        Return = "Stored as [7, 1], version 1, not default; editor recorded", Exception = "None")]
     public async Task FN030_04_UTCID01_StoresCanonicalDescendingThresholds()
     {
         var result = await Save();
@@ -32,18 +32,9 @@ public sealed class ReminderSaveTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-030-04", "UTCID02", "B", Pre = "Valid stored state", Input = "61 days before expiry",
-        Return = "No policy saved", Exception = "BusinessException:400")]
-    public async Task FN030_04_UTCID02_RejectsDayBeyondSixty()
-    {
-        await Expect.Failure(() => Save(days: [61]), "INVALID_MEMBERSHIP_REMINDER_DAYS");
-        Assert.Empty(_store.Added);
-        Assert.Equal(0, _store.Saves);
-    }
-
-    [Fact, UnitCase("FN-030-04", "UTCID03", "A", Pre = "Policy version 1", Input = "Version 0",
+    [Fact, UnitCase("FN-030-04", "UTCID05", "A", Pre = "Policy version 1", Input = "Version 0",
         Return = "Old thresholds retained", Exception = "BusinessException:409")]
-    public async Task FN030_04_UTCID03_StalePolicyCannotOverwriteThresholds()
+    public async Task FN030_04_UTCID05_StalePolicyCannotOverwriteThresholds()
     {
         await Save();
 

@@ -21,9 +21,9 @@ public sealed class ReactivateTenantTests
     private Task<TenantLifecycleResponse> Execute() =>
         new ReactivateTenantCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
 
-    [Fact, UnitCase("FN-013-02", "UTCID05", "N", Pre = "Tenant is CLOSED", Input = "ReactivateTenant; then replay the same request",
+    [Fact, UnitCase("FN-013-02", "UTCID03", "N", Pre = "Tenant is CLOSED", Input = "ReactivateTenant; then replay the same request",
         Return = "State/version advanced and one IAM lifecycle event; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN013_02_UTCID05_AppliesLifecycleAndEmitsAccessEventOnlyOnce()
+    public async Task FN013_02_UTCID03_AppliesLifecycleAndEmitsAccessEventOnlyOnce()
     {
         var before = _store.Row!.Version;
 
@@ -39,9 +39,9 @@ public sealed class ReactivateTenantTests
         Assert.Single(_store.Added.OfType<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-013-02", "UTCID06", "A", Pre = "Tenant is PENDING", Input = "ReactivateTenant",
+    [Fact, UnitCase("FN-013-02", "UTCID04", "A", Pre = "Tenant is PENDING", Input = "ReactivateTenant",
         Return = "No write or event", Exception = "ConflictException")]
-    public async Task FN013_02_UTCID06_RejectsInvalidSourceState()
+    public async Task FN013_02_UTCID04_RejectsInvalidSourceState()
     {
         _store.Row = TestData.Tenant(TenantStatus.PENDING);
 
@@ -50,8 +50,8 @@ public sealed class ReactivateTenantTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-02", "UTCID11", "B", Pre = "Tenant already ACTIVE", Input = "ReactivateTenant", Return = "Reported as already applied; no version change or event", Exception = "None")]
-    public async Task FN013_02_UTCID11_ActiveTenantIsAlreadyReactivated()
+    [Fact, UnitCase("FN-013-02", "UTCID07", "B", Pre = "Tenant already ACTIVE", Input = "ReactivateTenant", Return = "Reported as already applied; no version change or event", Exception = "None")]
+    public async Task FN013_02_UTCID07_ActiveTenantIsAlreadyReactivated()
     {
         _store.Row = TestData.Tenant(TenantStatus.ACTIVE);
         var version = _store.Row.Version;
@@ -61,8 +61,8 @@ public sealed class ReactivateTenantTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-02", "UTCID12", "A", Pre = "Signed-in principal has no account id", Input = "ReactivateTenant", Return = "No write or event", Exception = "ForbiddenException")]
-    public async Task FN013_02_UTCID12_AccountIsRequired()
+    [Fact, UnitCase("FN-013-02", "UTCID06", "A", Pre = "Signed-in principal has no account id", Input = "ReactivateTenant", Return = "No write or event", Exception = "ForbiddenException")]
+    public async Task FN013_02_UTCID06_AccountIsRequired()
     {
         _actor.AccountId = null;
 

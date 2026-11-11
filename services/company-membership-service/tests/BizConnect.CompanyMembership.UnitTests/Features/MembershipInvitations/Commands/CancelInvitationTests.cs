@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Commands;
 
-// FN-026-01 Send, view and cancel join invitations (AA)
+// FN-026-01 Send, view and cancel membership invitations
 public sealed class CancelInvitationTests
 {
     private readonly MembershipInvitationsWorld _w = new();
@@ -23,8 +23,8 @@ public sealed class CancelInvitationTests
         Business(); return _w.Store.Seed(new MembershipInvitation { InvitationId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,InvitedByAccountId=TestData.AccountId,Status=status,ExpiresAt=TestData.Now.AddDays(7),CreatedAt=TestData.Now.AddDays(-1) });
     }
 
-    [Fact, UnitCase("FN-026-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-026-01", "UTCID01", "N", Pre = "PENDING invitation", Input = "AA cancels it",
+        Return = "Invitation CANCELLED under a tenant-scoped lock", Exception = "None")]
     public async Task FN026_01_UTCID01_CancelsPendingInvitationUnderScopedLock()
     {
         var row = Seed();
@@ -37,9 +37,9 @@ public sealed class CancelInvitationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-026-01", "UTCID02", "A", Pre = "Invitation belongs to another tenant", Input = "Valid request",
-        Return = "Invitation retained", Exception = "BusinessException:404")]
-    public async Task FN026_01_UTCID02_OtherAssociationCannotCancel()
+    [Fact, UnitCase("FN-026-01", "UTCID05", "A", Pre = "Invitation belongs to another association", Input = "AA cancels it",
+        Return = "Invitation stays PENDING", Exception = "BusinessException 404 INVITATION_NOT_FOUND")]
+    public async Task FN026_01_UTCID05_OtherAssociationCannotCancel()
     {
         var row = Seed();
         row.TenantId = Guid.NewGuid();

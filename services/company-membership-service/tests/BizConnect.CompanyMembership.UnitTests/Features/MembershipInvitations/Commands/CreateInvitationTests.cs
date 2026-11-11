@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Commands;
 
-// FN-026-01 Send, view and cancel join invitations (AA)
+// FN-026-01 Send, view and cancel membership invitations
 public sealed class CreateInvitationTests
 {
     private readonly MembershipInvitationsWorld _w = new();
@@ -23,9 +23,9 @@ public sealed class CreateInvitationTests
     private Task<MembershipInvitationView> Create() =>
         new CreateInvitationCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery).Handle(new(TestData.TenantId, new() { CompanyId = TestData.CompanyId, ClientRequestId = _request, ExpiresAt = TestData.Now.AddDays(7) }), default);
 
-    [Fact, UnitCase("FN-026-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN026_01_UTCID03_CreatesAndDeliversOneDurableInvitationAcrossReplay()
+    [Fact, UnitCase("FN-026-01", "UTCID02", "N", Pre = "Verified company not yet a member", Input = "Invite the company, then replay the same request",
+        Return = "One PENDING invitation and one email; replay returns the same invitation", Exception = "None")]
+    public async Task FN026_01_UTCID02_CreatesAndDeliversOneDurableInvitationAcrossReplay()
     {
         Business();
 
@@ -43,5 +43,40 @@ public sealed class CreateInvitationTests
         Assert.Single(_w.Store.Rows<OutboxMessage>());
         Assert.Single(_w.Delivery.Delivered);
         Assert.Equal(1, _w.Store.Saves);
+    }
+
+    private Task<MembershipInvitationView> CreateExpiring(DateTimeOffset? expires) =>
+        new CreateInvitationCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery).Handle(new(TestData.TenantId, new() { CompanyId = TestData.CompanyId, ClientRequestId = Guid.NewGuid(), ExpiresAt = expires }), default);
+
+    [Fact, UnitCase("FN-026-01", "UTCID06", "A", Pre = "Approved company is SUSPENDED", Input = "Invite the company",
+        Return = "No invitation or email", Exception = "BusinessException:409 COMPANY_NOT_ACTIVE")]
+    public async Task FN026_01_UTCID06_SuspendedCompanyCannotBeInvited()
+    {
+        Business();
+        _w.Store.Rows<Company>().Single(c => c.CompanyId == TestData.CompanyId).Status = CompanyStatus.SUSPENDED;
+
+        await Expect.Failure(() => Create(), "COMPANY_NOT_ACTIVE");
+        Assert.Empty(_w.Store.Rows<MembershipInvitation>());
+        Assert.Empty(_w.Delivery.Calls);
+    }
+
+    [Fact, UnitCase("FN-026-01", "UTCID07", "A", Pre = "Approved company without a business owner account", Input = "Invite the company",
+        Return = "No invitation or email", Exception = "BusinessException:409 BUSINESS_OWNER_REQUIRED")]
+    public async Task FN026_01_UTCID07_CompanyWithoutOwnerCannotBeInvited()
+    {
+        TestData.ApprovedBusiness(_w.Store);
+
+        await Expect.Failure(() => Create(), "BUSINESS_OWNER_REQUIRED");
+        Assert.Empty(_w.Store.Rows<MembershipInvitation>());
+    }
+
+    [Fact, UnitCase("FN-026-01", "UTCID09", "B", Pre = "Expiry must be later than now", Input = "Invitation expiring exactly now",
+        Return = "No invitation", Exception = "BusinessException:400 INVALID_INVITATION_EXPIRY")]
+    public async Task FN026_01_UTCID09_ExpiryEqualToNowIsRejected()
+    {
+        Business();
+
+        await Expect.Failure(() => CreateExpiring(TestData.Now), "INVALID_INVITATION_EXPIRY");
+        Assert.Empty(_w.Store.Rows<MembershipInvitation>());
     }
 }

@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipBilling.Commands;
 
-// FN-028-05 Apply verified billing and maintain membership terms
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class BillingStatusHandleVerifiedBillingTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -45,9 +45,9 @@ public sealed class BillingStatusHandleVerifiedBillingTests
     private Task<BillingEventResult> Apply(BillingInvoiceEvent message, int? retry = null) =>
         new BillingStatusHandleVerifiedBillingCommandHandler(BillingActions(), _store, _clock, _billing).Handle(new(message, retry), default);
 
-    [Fact, UnitCase("FN-028-05", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN028_05_UTCID03_ActivatesPaidMembershipOnceAcrossSameAndNewDeliveryIds()
+    [Fact, UnitCase("FN-028-01", "UTCID11", "N", Pre = "Pending purchase; invoice PAID in billing", Input = "Payment event, the same event again, then a new delivery id",
+        Return = "Membership ACTIVE once; term PAID; one notice and history row; end date not extended twice", Exception = "None")]
+    public async Task FN028_01_UTCID11_ActivatesPaidMembershipOnceAcrossSameAndNewDeliveryIds()
     {
         var term = PendingPurchase();
         Invoice(term, "PAID");
@@ -72,9 +72,9 @@ public sealed class BillingStatusHandleVerifiedBillingTests
         Assert.Equal(2, _store.Rows<InboxMessage>().Count());
     }
 
-    [Fact, UnitCase("FN-028-05", "UTCID04", "A", Pre = "Event says PAID but authoritative invoice is ISSUED", Input = "Valid request",
-        Return = "No paid entitlement; failed inbox retained", Exception = "None")]
-    public async Task FN028_05_UTCID04_EventCannotOverrideCurrentBillingEvidence()
+    [Fact, UnitCase("FN-028-01", "UTCID25", "A", Pre = "Event says PAID but billing still shows the invoice ISSUED", Input = "Apply the payment event",
+        Return = "No activation; inbox FAILED with BILLING_CURRENT_PAID_EVIDENCE_REQUIRED", Exception = "None")]
+    public async Task FN028_01_UTCID25_EventCannotOverrideCurrentBillingEvidence()
     {
         var term = PendingPurchase();
 

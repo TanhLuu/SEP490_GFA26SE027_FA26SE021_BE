@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-01 Create and manage voting session lifecycle
+// FN-046-01 Create, edit and manage session lifecycle
 public sealed class CloseVotingSessionTests
 {
     private readonly VotingStore store = new();
@@ -22,9 +22,9 @@ public sealed class CloseVotingSessionTests
     private Task<VotingDto> Close(CloseVotingSessionCommand request, CancellationToken ct = default) =>
         new CloseVotingSessionCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-01", "UTCID03", "N", Pre = "Valid stored state", Input = "CloseVotingSession: persists Lifecycle Change",
-        Return = "Persists Lifecycle Change", Exception = "None")]
-    public async Task FN046_01_UTCID03_PersistsLifecycleChange()
+    [Fact, UnitCase("FN-046-01", "UTCID02", "N", Pre = "Voting session OPEN", Input = "Close the session",
+        Return = "Session CLOSED; saved once", Exception = "None")]
+    public async Task FN046_01_UTCID02_PersistsLifecycleChange()
     {
         var s = VotingData.Session(VotingSessionStatus.OPEN);
         store.Seed(s);

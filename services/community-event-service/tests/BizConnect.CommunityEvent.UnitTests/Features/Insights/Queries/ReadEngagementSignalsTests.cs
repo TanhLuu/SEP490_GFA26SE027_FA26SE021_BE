@@ -5,13 +5,13 @@ using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadEngage
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Insights.Queries;
 
-// FN-049-04 Maintain lifecycle and read engagement evidence
+// FN-058-01 View member participation status
 public sealed class ReadEngagementSignalsTests
 {
 
-    [Fact, UnitCase("FN-049-04", "UTCID01", "N", Pre = "Valid stored state", Input = "ReadEngagementSignals: maps Distinct Participation And Opportunity Totals",
-        Return = "Maps Distinct Participation And Opportunity Totals", Exception = "None")]
-    public async Task FN049_04_UTCID01_MapsDistinctParticipationAndOpportunityTotals()
+    [Fact, UnitCase("FN-058-01", "UTCID01", "N", Pre = "Company attended events and joined community activities in the last 30 days", Input = "Read engagement signals for the membership",
+        Return = "EVENTS_ATTENDED 2, COMMUNITY_PARTICIPATIONS 4 of 8 opportunities; availability flags set", Exception = "None")]
+    public async Task FN058_01_UTCID01_MapsDistinctParticipationAndOpportunityTotals()
     {
         var store = new InsightStore();
 

@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Content.Queries.GetAvailabl
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Queries;
 
-// FN-044-01 List and view news details
+// FN-044-01 View news list and details
 public sealed class GetAvailableArticleTests
 {
     private readonly ContentStore store = new();
@@ -18,9 +18,9 @@ public sealed class GetAvailableArticleTests
     private Task<ArticleResponse> Read(GetAvailableArticleQuery request, CancellationToken ct = default) =>
         new GetAvailableArticleQueryHandler(requests, store, actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-044-01", "UTCID04", "N", Pre = "Valid stored state", Input = "GetAvailableArticle: reads Published Public Without Membership Lookup",
-        Return = "Reads Published Public Without Membership Lookup", Exception = "None")]
-    public async Task FN044_01_UTCID04_ReadsPublishedPublicWithoutMembershipLookup()
+    [Fact, UnitCase("FN-044-01", "UTCID01", "N", Pre = "Published PUBLIC article", Input = "Reader opens the article",
+        Return = "Article returned without a membership lookup", Exception = "None")]
+    public async Task FN044_01_UTCID01_ReadsPublishedPublicWithoutMembershipLookup()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
 

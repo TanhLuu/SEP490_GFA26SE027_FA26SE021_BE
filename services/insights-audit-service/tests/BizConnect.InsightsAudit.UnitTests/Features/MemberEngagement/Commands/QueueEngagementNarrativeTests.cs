@@ -7,7 +7,7 @@ using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands;
 
-// FN-058-02 Request AI analysis and view result
+// FN-058-02 Request AI analysis and view results
 public sealed class QueueEngagementNarrativeTests
 {
     private readonly FakeNarrativeJobs _jobs = new();
@@ -28,9 +28,9 @@ public sealed class QueueEngagementNarrativeTests
         Assert.True(next.IsCompleted);
     }
 
-    [Fact, UnitCase("FN-058-02", "UTCID02", "A", Pre = "Association admin", Input = "empty company id", Return = "Nothing queued",
+    [Fact, UnitCase("FN-058-02", "UTCID04", "A", Pre = "Association admin", Input = "empty company id", Return = "Nothing queued",
         Exception = "InsightsFailure 400 INVALID_SUBJECT")]
-    public async Task FN058_02_UTCID02_EmptyCompanyIsRejected()
+    public async Task FN058_02_UTCID04_EmptyCompanyIsRejected()
     {
         await Expect.Failure(() => Queue(Guid.Empty), 400, "INVALID_SUBJECT");
         Assert.Empty(_jobs.Views);
@@ -54,9 +54,9 @@ public sealed class QueueEngagementNarrativeTests
         ReasonsJson = EngagementFlagJson.Write(new[] { new FlagReason("months_to_term_end", "RAISES", "Kỳ hội viên kết thúc sau 10 ngày.") })
     };
 
-    [Fact, UnitCase("FN-058-02", "UTCID09", "N", Pre = "Member classified NEEDS_ATTENTION for its current membership",
+    [Fact, UnitCase("FN-058-02", "UTCID02", "N", Pre = "Member classified NEEDS_ATTENTION for its current membership",
         Input = "request AI analysis", Return = "Facts sent to the AI carry the class and its reasons (no probability)")]
-    public async Task FN058_02_UTCID09_AnalysisReceivesTheClassification()
+    public async Task FN058_02_UTCID02_AnalysisReceivesTheClassification()
     {
         var same = await QueueWithFlagForSameMembership();
         Assert.Equal(("NEEDS_ATTENTION", "Kỳ hội viên kết thúc sau 10 ngày."), (same.ModelClassification!.Result, Assert.Single(same.ModelClassification.Reasons)));
@@ -72,9 +72,9 @@ public sealed class QueueEngagementNarrativeTests
         return MemberAssessmentContract.Facts(_jobs.Prepared!);
     }
 
-    [Fact, UnitCase("FN-058-02", "UTCID10", "B", Pre = "Latest classification belongs to an earlier membership of the company",
+    [Fact, UnitCase("FN-058-02", "UTCID09", "B", Pre = "Latest classification belongs to an earlier membership of the company",
         Input = "request AI analysis", Return = "No classification sent")]
-    public async Task FN058_02_UTCID10_ClassificationOfAnotherMembershipIsIgnored() =>
+    public async Task FN058_02_UTCID09_ClassificationOfAnotherMembershipIsIgnored() =>
         Assert.Null((await QueueWithFlag(company => Flag(company, Guid.NewGuid()))).ModelClassification);
 
     private sealed class SameMembershipFacts : IEngagementAssessmentFacts

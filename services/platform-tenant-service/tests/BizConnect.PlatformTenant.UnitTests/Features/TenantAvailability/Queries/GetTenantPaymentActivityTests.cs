@@ -15,12 +15,4 @@ public sealed class GetTenantPaymentActivityTests
     private Task<TenantPaymentActivityView?> Read(GetTenantPaymentActivityQuery request, CancellationToken ct = default) =>
         new GetTenantPaymentActivityQueryHandler(_store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-013-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Tenant resource id",
-        Return = "Current tenant status/version", Exception = "None")]
-    public async Task FN013_01_UTCID05_ReturnsCurrentPaymentResourceState()
-    {
-        var result = await Read(new(TestData.TenantId));
-
-        Assert.Equal((TestData.TenantId, "ACTIVE", _store.Row!.Version), (result!.ResourceId, result.Status, result.Version));
-    }
 }

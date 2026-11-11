@@ -15,9 +15,9 @@ public sealed class ReadAdminAssociationLegalDocumentTests
     private Task<AssociationVerificationFile> Read(Guid file) =>
         new ReadAdminAssociationLegalDocumentQueryHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, file), default);
 
-    [Fact, UnitCase("FN-012-05", "UTCID13", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_05_UTCID13_ReturnsScopedDocumentBytes()
+    [Fact, UnitCase("FN-012-05", "UTCID07", "N", Pre = "Dossier with document decision.jpg", Input = "SA downloads it",
+        Return = "File bytes and name returned from the dossier's storage scope", Exception = "None")]
+    public async Task FN012_05_UTCID07_ReturnsScopedDocumentBytes()
     {
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed();

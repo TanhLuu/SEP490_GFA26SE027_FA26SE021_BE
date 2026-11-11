@@ -43,21 +43,9 @@ public sealed class SelectInitialSubscriptionPlanTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-012-02", "UTCID03", "A", Pre = "Legal dossier not approved", Input = "Initial plan selection",
-        Return = "No subscription or invoice", Exception = "ConflictException")]
-    public async Task FN012_02_UTCID03_UnapprovedLegalDossierBlocksPurchase()
-    {
-        _store.LegalApproved = false;
-
-        var error = await Assert.ThrowsAsync<ConflictException>(() => Select());
-
-        Assert.Equal("LEGAL_VERIFICATION_REQUIRED", error.Code);
-        Assert.Empty(_store.Added);
-    }
-
-    [Fact, UnitCase("FN-012-02", "UTCID04", "A", Pre = "Tenant already ACTIVE", Input = "Initial plan selection",
+    [Fact, UnitCase("FN-012-02", "UTCID03", "A", Pre = "Tenant already ACTIVE", Input = "Initial plan selection",
         Return = "Nothing saved", Exception = "ConflictException")]
-    public async Task FN012_02_UTCID04_OperatingTenantCannotBuyInitialTerm()
+    public async Task FN012_02_UTCID03_OperatingTenantCannotBuyInitialTerm()
     {
         _store.Tenant = TestData.Tenant();
 

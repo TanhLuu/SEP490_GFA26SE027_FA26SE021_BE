@@ -8,7 +8,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Cr
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
-// FN-018-01 Send a request to the correct handling party
+// FN-018-01 Send request to the correct handling party
 public sealed class CreateTenantSupportRequestTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -19,9 +19,9 @@ public sealed class CreateTenantSupportRequestTests
         _w.Actor.Granted.Add(TenantPermissions.SupportCreate);
     }
 
-    [Fact, UnitCase("FN-018-01", "UTCID03", "N", Pre = "Authenticated association operator with support permission", Input = "New support request",
+    [Fact, UnitCase("FN-018-01", "UTCID02", "N", Pre = "Authenticated association operator with support permission", Input = "New support request",
         Return = "Request, initial message and notice stored together", Exception = "None")]
-    public async Task FN018_01_UTCID03_CreatesRequestAndOneNotification()
+    public async Task FN018_01_UTCID02_CreatesRequestAndOneNotification()
     {
         var result = await new CreateTenantSupportRequestCommandHandler(_w.Access(), _w.Actor, _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, new("Question", "Please assist")), default);
 

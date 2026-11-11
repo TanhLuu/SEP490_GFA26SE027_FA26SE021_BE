@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Comma
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPackages.Commands;
 
-// FN-028-01 Purchase, renew, change package or apply a prepaid term
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class PackagePurchaseTests
 {
     private readonly MembershipPurchaseWorld _w = new();
@@ -24,9 +24,9 @@ public sealed class PackagePurchaseTests
     private Task<PackagePurchaseResult> Purchase(Membership member, Guid? request = null) =>
         new PackagePurchaseCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId, new() { PackageVersionId = Offer.PackageVersionId, ClientRequestId = request ?? _request }), default);
 
-    [Fact, UnitCase("FN-028-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN028_01_UTCID03_CreatesImmutablePurchaseAndInvoiceOnlyOnce()
+    [Fact, UnitCase("FN-028-01", "UTCID02", "N", Pre = "Approved member waiting for a package", Input = "Buy the package (100,000), then replay",
+        Return = "Purchase PENDING due in 2 hours; one invoice; membership PENDING_FEE; replay returns the same purchase", Exception = "None")]
+    public async Task FN028_01_UTCID02_CreatesImmutablePurchaseAndInvoiceOnlyOnce()
     {
         var member = PendingMember();
 
@@ -47,9 +47,9 @@ public sealed class PackagePurchaseTests
         Assert.Equal(2, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID04", "A", Pre = "Unpaid purchase already pending", Input = "Different client ID",
+    [Fact, UnitCase("FN-028-01", "UTCID19", "A", Pre = "Unpaid purchase already pending", Input = "Different client ID",
         Return = "No second invoice", Exception = "BusinessException:409")]
-    public async Task FN028_01_UTCID04_SecondPendingPurchaseIsRejected()
+    public async Task FN028_01_UTCID19_SecondPendingPurchaseIsRejected()
     {
         var member = PendingMember();
 
@@ -60,9 +60,9 @@ public sealed class PackagePurchaseTests
         Assert.Single(_w.Billing.Creates);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID05", "A", Pre = "Billing invoice creation unavailable", Input = "Valid request",
-        Return = "Unpaid intent retained for retry", Exception = "None")]
-    public async Task FN028_01_UTCID05_BillingFailureLeavesRetryablePurchase()
+    [Fact, UnitCase("FN-028-01", "UTCID20", "A", Pre = "Billing invoice creation unavailable", Input = "Buy the package",
+        Return = "Purchase PENDING without invoice, kept for retry", Exception = "None")]
+    public async Task FN028_01_UTCID20_BillingFailureLeavesRetryablePurchase()
     {
         var member = PendingMember();
         _w.Billing.CreateFailure = new BusinessException(503, "BILLING_UNAVAILABLE");
@@ -73,5 +73,17 @@ public sealed class PackagePurchaseTests
         Assert.Null(_w.Store.Rows<MembershipPackageSubscription>().Single().BillingInvoiceId);
         Assert.Equal(PackageSubscriptionStatus.PENDING, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
         Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-028-01", "UTCID26", "A", Pre = "Membership CANCELLED", Input = "Buy a package for the cancelled membership",
+        Return = "No purchase or invoice", Exception = "BusinessException:409 MEMBERSHIP_PURCHASE_NOT_ALLOWED")]
+    public async Task FN028_01_UTCID26_CancelledMembershipCannotPurchase()
+    {
+        var member = PendingMember();
+        member.Status = MembershipStatus.CANCELLED;
+
+        await Expect.Failure(() => Purchase(member), "MEMBERSHIP_PURCHASE_NOT_ALLOWED");
+        Assert.Empty(_w.Store.Rows<MembershipPackageSubscription>());
+        Assert.Empty(_w.Billing.Creates);
     }
 }

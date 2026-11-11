@@ -17,9 +17,9 @@ public sealed class DownloadApprovedBusinessDocumentTests
         return _w.Store.Seed(new BusinessRegistrationDocument { DocumentId=Guid.NewGuid(),RegistrationId=registration.RegistrationId,DocumentType="ESTABLISHMENT",FileName="decision.png",ObjectKey=stored.ObjectKey,ContentType=stored.ContentType,ChecksumSha256=stored.ChecksumSha256,UploadedAt=TestData.Now });
     }
 
-    [Fact, UnitCase("FN-019-01", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN019_01_UTCID04_AssociationReadsSubmittedBusinessDossier()
+    [Fact, UnitCase("FN-019-01", "UTCID03", "N", Pre = "Submitted application with a dossier document", Input = "AA downloads the document",
+        Return = "File bytes returned", Exception = "None")]
+    public async Task FN019_01_UTCID03_AssociationReadsSubmittedBusinessDossier()
     {
         var row = _w.Seed();
 

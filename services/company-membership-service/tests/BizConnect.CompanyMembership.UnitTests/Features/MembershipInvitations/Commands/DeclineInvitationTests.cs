@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Commands;
 
-// FN-026-02 Accept or decline an invitation (Business)
+// FN-026-02 Accept or decline an invitation
 public sealed class DeclineInvitationTests
 {
     private readonly MembershipInvitationsWorld _w = new();
@@ -23,9 +23,9 @@ public sealed class DeclineInvitationTests
         Business(); return _w.Store.Seed(new MembershipInvitation { InvitationId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,InvitedByAccountId=TestData.AccountId,Status=status,ExpiresAt=TestData.Now.AddDays(7),CreatedAt=TestData.Now.AddDays(-1) });
     }
 
-    [Fact, UnitCase("FN-026-02", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN026_02_UTCID04_RecordsOwnerDeclineWithoutApplication()
+    [Fact, UnitCase("FN-026-02", "UTCID02", "N", Pre = "PENDING invitation", Input = "Owner declines",
+        Return = "Invitation DECLINED by the owner; no application", Exception = "None")]
+    public async Task FN026_02_UTCID02_RecordsOwnerDeclineWithoutApplication()
     {
         var row = Seed();
 

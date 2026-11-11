@@ -7,16 +7,16 @@ using BizConnect.PlatformTenant.Application.Features.AiEntitlements.Commands.Syn
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AiEntitlements.Commands;
 
-// FN-017-04 Synchronize AI entitlement snapshots
+// FN-017-01 View features, quotas and usage
 public sealed class SynchronizeAiEntitlementsTests
 {
     private readonly FakeAiEntitlements _ai = new();
     private readonly TestClock _clock = new();
     private AiEntitlementsActions Actions() => new(_ai, _ai, _clock, _ai, new TenantOperationsActions(_ai));
 
-    [Fact, UnitCase("FN-017-04", "UTCID04", "N", Pre = "Valid stored state", Input = "First bounded synchronization page",
+    [Fact, UnitCase("FN-017-01", "UTCID06", "N", Pre = "One active association with three AI capabilities", Input = "First bounded synchronization page",
         Return = "One tenant, all three leased capabilities", Exception = "None")]
-    public async Task FN017_04_UTCID04_SendsEveryCapabilityWithIncreasingRevision()
+    public async Task FN017_01_UTCID06_SendsEveryCapabilityWithIncreasingRevision()
     {
         var result = await new SynchronizeAiEntitlementsCommandHandler(Actions()).Handle(new(null, 100, 1), default);
 

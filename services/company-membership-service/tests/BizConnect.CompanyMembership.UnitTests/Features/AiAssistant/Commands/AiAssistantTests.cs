@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.AiAssistant.Commands.AiA
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.AiAssistant.Commands;
 
-// FN-031-06 Ask association AI assistant and resolve requesting account
+// FN-063-01 Create conversation and send assistant question
 public sealed class AiAssistantTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -25,9 +25,9 @@ public sealed class AiAssistantTests
     private Task<object> Execute(string text = "How can I renew?") =>
         new AiAssistantCommandHandler(_actor, _store, _client, _clock, Benefits()).Handle(new(AiAssistantOperation.Answer, TestData.TenantId, TestData.CompanyId, _conversation, new(text, _request)), default);
 
-    [Fact, UnitCase("FN-031-06", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_06_UTCID01_AnswersWithTrustedOwnerScopeAndOneQuestionCharge()
+    [Fact, UnitCase("FN-063-01", "UTCID02", "N", Pre = "Owner of an active member company with question allowance", Input = "Ask the association assistant",
+        Return = "AI answer returned; request scoped to tenant, account and company; one question charged", Exception = "None")]
+    public async Task FN063_01_UTCID02_AnswersWithTrustedOwnerScopeAndOneQuestionCharge()
     {
         Seed();
 
@@ -40,9 +40,9 @@ public sealed class AiAssistantTests
         Assert.Equal(1, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
     }
 
-    [Fact, UnitCase("FN-031-06", "UTCID02", "A", Pre = "AI request fails after reserving a question", Input = "Valid request",
-        Return = "One compensating release", Exception = "BusinessException:503")]
-    public async Task FN031_06_UTCID02_FailedAnswerCompensatesQuestionCharge()
+    [Fact, UnitCase("FN-063-01", "UTCID06", "A", Pre = "Question reserved; AI service fails", Input = "Ask the association assistant",
+        Return = "Reservation released by a compensating entry (net usage 0)", Exception = "BusinessException 503 AI_UNAVAILABLE")]
+    public async Task FN063_01_UTCID06_FailedAnswerCompensatesQuestionCharge()
     {
         Seed();
         _client.Failure = new BusinessException(503, "AI_UNAVAILABLE");
@@ -53,9 +53,9 @@ public sealed class AiAssistantTests
         Assert.Single(_client.Calls);
     }
 
-    [Fact, UnitCase("FN-031-06", "UTCID03", "A", Pre = "Same client request succeeded previously", Input = "Replay then AI transport failure",
+    [Fact, UnitCase("FN-063-01", "UTCID07", "A", Pre = "Same client request succeeded previously", Input = "Replay then AI transport failure",
         Return = "Original successful charge retained", Exception = "BusinessException:503")]
-    public async Task FN031_06_UTCID03_FailedReplayCannotRefundPreviouslySuccessfulAnswer()
+    public async Task FN063_01_UTCID07_FailedReplayCannotRefundPreviouslySuccessfulAnswer()
     {
         Seed();
 
@@ -68,22 +68,9 @@ public sealed class AiAssistantTests
         Assert.Equal(2, _client.Calls.Count);
     }
 
-    [Fact, UnitCase("FN-031-06", "UTCID04", "N", Pre = "AI finds no supporting evidence", Input = "Valid request",
-        Return = "Question reservation compensated", Exception = "None")]
-    public async Task FN031_06_UTCID04_NoEvidenceAnswerDoesNotCostQuestion()
-    {
-        Seed();
-        _client.Result = new AiAnswerView(Guid.NewGuid(), "SUCCEEDED", "No evidence", false, 0, NoEvidence: true);
-
-        await Execute();
-
-        Assert.Equal(0, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
-        Assert.Equal(2, _store.Rows<MembershipAllowanceUsage>().Count());
-    }
-
-    [Fact, UnitCase("FN-031-06", "UTCID05", "B", Pre = "Maximum question length 10", Input = "11 characters",
+    [Fact, UnitCase("FN-063-01", "UTCID12", "B", Pre = "Maximum question length 10", Input = "11 characters",
         Return = "No reservation or AI answer call", Exception = "BusinessException:422")]
-    public async Task FN031_06_UTCID05_OversizedQuestionIsRejectedBeforeReservation()
+    public async Task FN063_01_UTCID12_OversizedQuestionIsRejectedBeforeReservation()
     {
         Seed();
         _client.MaximumCharacters = 10;
@@ -95,9 +82,9 @@ public sealed class AiAssistantTests
         Assert.Empty(_client.Calls);
     }
 
-    [Fact, UnitCase("FN-031-06", "UTCID06", "A", Pre = "Caller owns another company", Input = "Valid request",
-        Return = "No AI request or quota use", Exception = "BusinessException:403")]
-    public async Task FN031_06_UTCID06_OtherOwnerCannotAskForCompany()
+    [Fact, UnitCase("FN-063-01", "UTCID08", "A", Pre = "Caller owns another company", Input = "Ask the assistant for this company",
+        Return = "No AI request; no allowance used", Exception = "BusinessException 403")]
+    public async Task FN063_01_UTCID08_OtherOwnerCannotAskForCompany()
     {
         Seed();
         _actor.Company = Guid.NewGuid();

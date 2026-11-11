@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.Memberships.Commands.Tra
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Memberships.Commands;
 
-// FN-030-02 Suspend, restore or terminate a member (AA)
+// FN-030-02 Suspend, restore or terminate a member
 public sealed class TransitionMembershipTests
 {
     private readonly MembershipPurchaseWorld _w = new();
@@ -33,9 +33,9 @@ public sealed class TransitionMembershipTests
             new(TestData.TenantId, row.MembershipId, MembershipStatus.CANCELLED,
                 new() { Version = row.Version, Reason = "Không còn đáp ứng điều lệ", CancelPendingPurchase = cancelPending }), default);
 
-    [Fact, UnitCase("FN-030-02", "UTCID05", "A", Pre = "Unpaid purchase pending", Input = "Terminate without cancellation consent",
+    [Fact, UnitCase("FN-030-02", "UTCID04", "A", Pre = "Unpaid purchase pending", Input = "Terminate without cancellation consent",
         Return = "No termination or billing cancellation", Exception = "BusinessException:409")]
-    public async Task FN030_02_UTCID05_OpenPurchaseBlocksTerminationWithoutConsent()
+    public async Task FN030_02_UTCID04_OpenPurchaseBlocksTerminationWithoutConsent()
     {
         var member = PendingMember();
         PendingPurchase(member);
@@ -45,9 +45,9 @@ public sealed class TransitionMembershipTests
         Assert.Empty(_w.Billing.Cancellations);
     }
 
-    [Fact, UnitCase("FN-030-02", "UTCID06", "N", Pre = "Unpaid purchase pending", Input = "Terminate with cancelPendingPurchase",
+    [Fact, UnitCase("FN-030-02", "UTCID02", "N", Pre = "Unpaid purchase pending", Input = "Terminate with cancelPendingPurchase",
         Return = "Invoice voided, purchase VOID, membership CANCELLED", Exception = "None")]
-    public async Task FN030_02_UTCID06_TerminationVoidsUnpaidPurchaseFirst()
+    public async Task FN030_02_UTCID02_TerminationVoidsUnpaidPurchaseFirst()
     {
         var member = PendingMember();
         var term = PendingPurchase(member);
@@ -60,9 +60,9 @@ public sealed class TransitionMembershipTests
         Assert.Contains(_w.Store.Rows<MembershipHistory>(), h => h.EventType == "TERMINATED");
     }
 
-    [Fact, UnitCase("FN-030-02", "UTCID07", "A", Pre = "Billing refuses: money already received", Input = "Terminate with cancelPendingPurchase",
+    [Fact, UnitCase("FN-030-02", "UTCID05", "A", Pre = "Billing refuses: money already received", Input = "Terminate with cancelPendingPurchase",
         Return = "Membership unchanged", Exception = "BusinessException:409")]
-    public async Task FN030_02_UTCID07_PaidInvoiceKeepsMembership()
+    public async Task FN030_02_UTCID05_PaidInvoiceKeepsMembership()
     {
         var member = PendingMember();
         PendingPurchase(member);

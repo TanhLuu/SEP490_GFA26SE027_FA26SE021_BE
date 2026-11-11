@@ -18,9 +18,9 @@ public sealed class GetInitialPaymentInvoiceTests
     private Task<JsonElement> Read() =>
         new GetInitialPaymentInvoiceQueryHandler(_store, _actor, _billing, _billing).Handle(new(_store.Registration!.AssociationRegistrationId), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID08", "N", Pre = "Caller owns the established registration and pending initial term", Input = "GetInitialPaymentInvoice request",
+    [Fact, UnitCase("FN-012-03", "UTCID07", "N", Pre = "Caller owns the established registration and pending initial term", Input = "GetInitialPaymentInvoice request",
         Return = "Billing response; source and tenant scope bound correctly", Exception = "None")]
-    public async Task FN012_03_UTCID08_ForwardsOnlyOwnedInitialPurchase()
+    public async Task FN012_03_UTCID07_ForwardsOnlyOwnedInitialPurchase()
     {
         var result = await Read();
 

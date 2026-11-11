@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Content.Commands.DeleteArti
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands;
 
-// FN-043-01 Compose news and attach media
+// FN-043-01 Compose, edit articles and attach files
 public sealed class DeleteArticleTests
 {
     private readonly ContentStore store = new();
@@ -17,9 +17,9 @@ public sealed class DeleteArticleTests
     private Task Delete(DeleteArticleCommand request, CancellationToken ct = default) =>
         new DeleteArticleCommandHandler(store, unit, access).Handle(request, ct);
 
-    [Fact, UnitCase("FN-043-01", "UTCID05", "N", Pre = "Valid stored state", Input = "DeleteArticle: deletes Draft",
-        Return = "Deletes Draft", Exception = "None")]
-    public async Task FN043_01_UTCID05_DeletesDraft()
+    [Fact, UnitCase("FN-043-01", "UTCID02", "N", Pre = "Draft article at version 1", Input = "Delete with version 1",
+        Return = "Draft removed; saved once", Exception = "None")]
+    public async Task FN043_01_UTCID02_DeletesDraft()
     {
         var a = store.SeedArticle();
 

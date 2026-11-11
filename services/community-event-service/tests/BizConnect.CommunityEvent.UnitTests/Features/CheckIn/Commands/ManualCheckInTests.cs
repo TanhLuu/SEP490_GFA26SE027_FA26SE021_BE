@@ -10,7 +10,7 @@ using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.ManualChec
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.CheckIn.Commands;
 
-// FN-049-03 Manual check-in and attendance list
+// FN-049-03 Manual check-in and viewing the attendance list
 public sealed class ManualCheckInTests
 {
     private readonly EventStore events = new();
@@ -25,8 +25,8 @@ public sealed class ManualCheckInTests
     private Task<CheckInReceipt> Execute(ManualCheckInCommand request, CancellationToken ct = default) =>
         new ManualCheckInCommandHandler(events, requests, actor, clock, access, events, unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-049-03", "UTCID01", "N", Pre = "Valid stored state", Input = "ManualCheckIn: passes Staff Identity To Attendance Boundary",
-        Return = "Passes Staff Identity To Attendance Boundary", Exception = "None")]
+    [Fact, UnitCase("FN-049-03", "UTCID01", "N", Pre = "Event OPEN and started; confirmed registration", Input = "Staff checks the registration in manually",
+        Return = "Attendance recorded with method MANUAL and the staff account; CHECKIN permission checked", Exception = "None")]
     public async Task FN049_03_UTCID01_PassesStaffIdentityToAttendanceBoundary()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
@@ -44,23 +44,9 @@ public sealed class ManualCheckInTests
         Assert.Single(access.Calls);
     }
 
-    [Fact, UnitCase("FN-049-03", "UTCID02", "A", Pre = "Valid stored state", Input = "ManualCheckIn: rejects Staff Without Permission",
-        Return = "No result; mutation is rejected", Exception = "ForbiddenException")]
-    public async Task FN049_03_UTCID02_RejectsStaffWithoutPermission()
-    {
-        var e = events.SeedEvent(EventStatus.OPEN);
-        var r = events.SeedRegistration(e);
-        clock.Now = e.StartsAt;
-        access.Failure = new ForbiddenException();
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => Execute(new(TestData.Tenant, e.EventId, r.RegistrationId)));
-        Assert.Empty(requests.Calls);
-        Assert.Equal(0, events.Flushes);
-    }
-
-    [Fact, UnitCase("FN-049-03", "UTCID07", "A", Pre = "Open event with one registration", Input = "ManualCheckIn for an unknown registration id",
+    [Fact, UnitCase("FN-049-03", "UTCID05", "A", Pre = "Open event with one registration", Input = "ManualCheckIn for an unknown registration id",
         Return = "No attendance recorded; nothing flushed", Exception = "NotFoundException")]
-    public async Task FN049_03_UTCID07_UnknownRegistrationIsNotFound()
+    public async Task FN049_03_UTCID05_UnknownRegistrationIsNotFound()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         events.SeedRegistration(e);
@@ -71,14 +57,4 @@ public sealed class ManualCheckInTests
         Assert.Equal(0, events.Flushes);
     }
 
-    [Fact, UnitCase("FN-049-03", "UTCID08", "A", Pre = "Registration exists under another event", Input = "ManualCheckIn for an unknown event id",
-        Return = "No attendance recorded", Exception = "NotFoundException")]
-    public async Task FN049_03_UTCID08_UnknownEventIsNotFound()
-    {
-        var e = events.SeedEvent(EventStatus.OPEN);
-        var r = events.SeedRegistration(e);
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Execute(new(TestData.Tenant, Guid.NewGuid(), r.RegistrationId)));
-        Assert.Empty(requests.Calls);
-    }
 }

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace BizConnect.Notification.UnitTests.Features.EmailConfigurations.Commands;
 
-// FN-056-01 View, save and activate email configuration
+// FN-056-01 View, save and activate/deactivate email configuration
 public sealed class SaveConfigurationTests
 {
     private readonly FakeEmailConfigurationStore _store = new();
@@ -47,23 +47,23 @@ public sealed class SaveConfigurationTests
         Assert.Same(stored, _store.Current.CredentialCiphertext);
     }
 
-    [Fact, UnitCase("FN-056-01", "UTCID04", "A", Pre = "Configuration at version 3", Input = "request with version 2", Return = "Rejected",
+    [Fact, UnitCase("FN-056-01", "UTCID08", "A", Pre = "Configuration at version 3", Input = "request with version 2", Return = "Rejected",
         Exception = "AdminFault 409 CONCURRENCY_CONFLICT")]
-    public Task FN056_01_UTCID04_StaleVersionIsAConflict()
+    public Task FN056_01_UTCID08_StaleVersionIsAConflict()
     {
         _store.Current = TestData.Configuration();
         _store.Current.Version = 3;
         return Rejected(TestData.SaveRequest(version: 2), 409, "CONCURRENCY_CONFLICT");
     }
 
-    [Fact, UnitCase("FN-056-01", "UTCID05", "A", Pre = "Configuration with a stored password", Input = "password '******' (UI mask)",
+    [Fact, UnitCase("FN-056-01", "UTCID09", "A", Pre = "Configuration with a stored password", Input = "password '******' (UI mask)",
         Return = "Rejected", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
-    public Task FN056_01_UTCID05_MaskedPasswordIsRejected()
+    public Task FN056_01_UTCID09_MaskedPasswordIsRejected()
     {
         _store.Current = TestData.Configuration();
         return Rejected(TestData.SaveRequest(version: 1, credential: "******"), 400, "EMAIL_CONFIGURATION_INVALID");
     }
 
-    [Fact, UnitCase("FN-056-01", "UTCID06", "B", Pre = "None", Input = "port 0", Return = "Rejected", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
-    public Task FN056_01_UTCID06_PortZeroIsRejected() => Rejected(TestData.SaveRequest() with { SmtpPort = 0 }, 400, "EMAIL_CONFIGURATION_INVALID");
+    [Fact, UnitCase("FN-056-01", "UTCID15", "B", Pre = "None", Input = "port 0", Return = "Rejected", Exception = "AdminFault 400 EMAIL_CONFIGURATION_INVALID")]
+    public Task FN056_01_UTCID15_PortZeroIsRejected() => Rejected(TestData.SaveRequest() with { SmtpPort = 0 }, 400, "EMAIL_CONFIGURATION_INVALID");
 }

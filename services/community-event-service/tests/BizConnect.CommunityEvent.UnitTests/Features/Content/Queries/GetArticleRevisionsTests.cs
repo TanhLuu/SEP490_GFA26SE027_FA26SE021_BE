@@ -12,8 +12,8 @@ public sealed class GetArticleRevisionsTests
     private readonly ContentStore store = new();
     private readonly TestRequests requests = new();
 
-    [Fact, UnitCase("FN-043-03", "UTCID02", "N", Pre = "Valid stored state", Input = "GetArticleRevisions: reads Through Management Boundary",
-        Return = "Reads Through Management Boundary", Exception = "None")]
+    [Fact, UnitCase("FN-043-03", "UTCID02", "N", Pre = "Article with one captured revision", Input = "AA lists revisions",
+        Return = "One revision listed after the management access check", Exception = "None")]
     public async Task FN043_03_UTCID02_ReadsThroughManagementBoundary()
     {
         var a = TestData.Article();
@@ -26,9 +26,9 @@ public sealed class GetArticleRevisionsTests
         Assert.Single(requests.Calls);
     }
 
-    [Fact, UnitCase("FN-043-03", "UTCID05", "B", Pre = "Article has one captured revision", Input = "GetArticleRevisions page 0 (min 1)",
+    [Fact, UnitCase("FN-043-03", "UTCID06", "B", Pre = "Article has one captured revision", Input = "GetArticleRevisions page 0 (min 1)",
         Return = "No page returned", Exception = "ArgumentException")]
-    public async Task FN043_03_UTCID05_PageZeroIsRejected()
+    public async Task FN043_03_UTCID06_PageZeroIsRejected()
     {
         var a = TestData.Article();
         requests.Returns(a);

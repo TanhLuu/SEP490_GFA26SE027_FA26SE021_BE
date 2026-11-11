@@ -5,13 +5,13 @@ using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetVer
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Companies.Queries;
 
-// FN-021-01 Look up approved company profiles (SA)
+// FN-021-01 Look up approved company profiles
 public sealed class GetVerifiedCompanyTests
 {
     private readonly CompaniesWorld _w = new();
 
-    [Fact, UnitCase("FN-021-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-021-01", "UTCID01", "N", Pre = "Verified company without memberships", Input = "SA opens the verified company",
+        Return = "Profile returned with empty membership history", Exception = "None")]
     public async Task FN021_01_UTCID01_ReturnsVerifiedCompanyAndMembershipHistory()
     {
         _w.Store.Seed(TestData.Company());
@@ -23,8 +23,8 @@ public sealed class GetVerifiedCompanyTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-021-01", "UTCID02", "A", Pre = "Company not verified", Input = "Valid request",
-        Return = "No admin verified profile", Exception = "BusinessException:404")]
+    [Fact, UnitCase("FN-021-01", "UTCID02", "A", Pre = "Company not verified yet", Input = "SA opens it as a verified company",
+        Return = "Not shown", Exception = "BusinessException 404 COMPANY_NOT_FOUND")]
     public async Task FN021_01_UTCID02_UnverifiedCompanyIsHidden()
     {
         var row = TestData.Company();

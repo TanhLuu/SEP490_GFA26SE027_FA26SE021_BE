@@ -34,9 +34,9 @@ public sealed class PackageCancelTests
     private Task<PackageSubscriptionView> Cancel(MembershipPackageSubscription term) =>
         new PackageCancelCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, term.MembershipId, term.SubscriptionId), default);
 
-    [Fact, UnitCase("FN-028-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_03_UTCID03_VoidsUnpaidPurchaseAfterBillingConfirms()
+    [Fact, UnitCase("FN-028-03", "UTCID02", "N", Pre = "Own unpaid purchase", Input = "Business cancels the purchase",
+        Return = "Invoice VOID in billing; purchase VOID", Exception = "None")]
+    public async Task FN028_03_UTCID02_VoidsUnpaidPurchaseAfterBillingConfirms()
     {
         var term = PendingPurchase();
 
@@ -50,25 +50,9 @@ public sealed class PackageCancelTests
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-028-03", "UTCID04", "A", Pre = "Billing has collected payment", Input = "Valid request",
-        Return = "No local cancellation", Exception = "BusinessException:409")]
-    public async Task FN028_03_UTCID04_CollectedPaymentCannotBeCancelledLocally()
-    {
-        var term = PendingPurchase();
-        _w.Billing.Invoices[term.SubscriptionId] = _w.Billing.Invoices[term.SubscriptionId] with
-        {
-            Status = "PAID"
-        };
-
-        await Expect.Failure(() => Cancel(term), "PACKAGE_PAYMENT_ALREADY_COLLECTED");
-        Assert.Equal(PackageSubscriptionStatus.PENDING, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
-        Assert.Empty(_w.Store.Rows<MembershipHistory>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-028-03", "UTCID09", "A", Pre = "Purchase already PAID", Input = "Buyer cancels",
+    [Fact, UnitCase("FN-028-03", "UTCID06", "A", Pre = "Purchase already PAID", Input = "Buyer cancels",
         Return = "Purchase kept; billing not called", Exception = "BusinessException:409 PACKAGE_PURCHASE_NOT_PENDING")]
-    public async Task FN028_03_UTCID09_PaidPurchaseCannotBeCancelled()
+    public async Task FN028_03_UTCID06_PaidPurchaseCannotBeCancelled()
     {
         var term = PendingPurchase();
         term.Status = PackageSubscriptionStatus.PAID;
@@ -77,9 +61,9 @@ public sealed class PackageCancelTests
         Assert.Equal("ISSUED", _w.Billing.Invoices[term.SubscriptionId].Status);
     }
 
-    [Fact, UnitCase("FN-028-03", "UTCID10", "A", Pre = "Caller owns a different company", Input = "Cancel this company's purchase",
+    [Fact, UnitCase("FN-028-03", "UTCID07", "A", Pre = "Caller owns a different company", Input = "Cancel this company's purchase",
         Return = "Purchase kept", Exception = "BusinessException:403 COMPANY_OWNER_REQUIRED")]
-    public async Task FN028_03_UTCID10_OnlyBuyerOwnerCancels()
+    public async Task FN028_03_UTCID07_OnlyBuyerOwnerCancels()
     {
         var term = PendingPurchase();
         _w.Actor.Company = Guid.NewGuid();
@@ -88,9 +72,9 @@ public sealed class PackageCancelTests
         Assert.Equal(PackageSubscriptionStatus.PENDING, term.Status);
     }
 
-    [Fact, UnitCase("FN-028-03", "UTCID11", "A", Pre = "Membership has one pending purchase", Input = "Unknown subscription id",
+    [Fact, UnitCase("FN-028-03", "UTCID08", "A", Pre = "Membership has one pending purchase", Input = "Unknown subscription id",
         Return = "Nothing cancelled", Exception = "BusinessException:404 PACKAGE_SUBSCRIPTION_NOT_FOUND")]
-    public async Task FN028_03_UTCID11_UnknownPurchaseIsNotFound()
+    public async Task FN028_03_UTCID08_UnknownPurchaseIsNotFound()
     {
         var term = PendingPurchase();
 

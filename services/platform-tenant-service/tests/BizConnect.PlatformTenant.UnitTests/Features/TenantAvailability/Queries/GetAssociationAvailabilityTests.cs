@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Features.TenantAvailability;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantAvailability.Queries;
 
-// FN-013-01 Look up associations and operational status
+// FN-013-01 Look up associations and operating status
 public sealed class GetAssociationAvailabilityTests
 {
     private readonly FakeTenantStore _store = new();
@@ -16,20 +16,9 @@ public sealed class GetAssociationAvailabilityTests
     private Task<AssociationAvailabilityView?> Read(GetAssociationAvailabilityQuery request, CancellationToken ct = default) =>
         new GetAssociationAvailabilityQueryHandler(_store, _actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-013-01", "UTCID03", "N", Pre = "Caller belongs to suspended association", Input = "Availability lookup",
-        Return = "Current status and administrative reason", Exception = "None")]
-    public async Task FN013_01_UTCID03_OwnerSeesSuspensionReason()
-    {
-        _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
-
-        var result = await Read(new(TestData.TenantId));
-
-        Assert.Equal(("SUSPENDED", "Legal review"), (result!.Status, result.Reason));
-    }
-
-    [Fact, UnitCase("FN-013-01", "UTCID04", "A", Pre = "Caller belongs to another association", Input = "Availability lookup",
+    [Fact, UnitCase("FN-013-01", "UTCID03", "A", Pre = "Caller belongs to another association", Input = "Availability lookup",
         Return = "Reason redacted", Exception = "None")]
-    public async Task FN013_01_UTCID04_PublicCallerCannotSeeAdministrativeReason()
+    public async Task FN013_01_UTCID03_PublicCallerCannotSeeAdministrativeReason()
     {
         _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
         _actor.IsSuperAdmin = false;

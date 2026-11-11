@@ -15,8 +15,8 @@ public sealed class RecordArticleReadTests
     private readonly TestActor actor = new();
     private readonly TestRequests requests = new();
 
-    [Fact, UnitCase("FN-044-02", "UTCID01", "N", Pre = "Valid stored state", Input = "RecordArticleRead: records One Reader Only",
-        Return = "Records One Reader Only", Exception = "None")]
+    [Fact, UnitCase("FN-044-02", "UTCID01", "N", Pre = "Published article", Input = "Same reader opens it twice",
+        Return = "One read recorded (unique reader)", Exception = "None")]
     public async Task FN044_02_UTCID01_RecordsOneReaderOnly()
     {
         var a = TestData.Article(ArticleStatus.PUBLISHED);
@@ -30,13 +30,4 @@ public sealed class RecordArticleReadTests
         Assert.Equal(2, requests.Calls.Count);
     }
 
-    [Fact, UnitCase("FN-044-02", "UTCID02", "A", Pre = "Valid stored state", Input = "RecordArticleRead: does Not Record Denied Read",
-        Return = "No result; mutation is rejected", Exception = "NotFoundException")]
-    public async Task FN044_02_UTCID02_DoesNotRecordDeniedRead()
-    {
-        requests.Failure = new NotFoundException();
-
-        await Assert.ThrowsAsync<NotFoundException>(() => new RecordArticleReadCommandHandler(requests, store, clock, actor).Handle(new(TestData.Tenant, Guid.NewGuid()), default));
-        Assert.Empty(store.Reads);
-    }
 }

@@ -34,8 +34,8 @@ public sealed class PackageAssociationCancelTests
     private Task<PackageSubscriptionView> Cancel(MembershipPackageSubscription term) =>
         new PackageAssociationCancelCommandHandler(_w.Actions(), _w.Store, _w.Actor).Handle(new(TestData.TenantId, term.MembershipId, term.SubscriptionId), default);
 
-    [Fact, UnitCase("FN-028-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-028-03", "UTCID01", "N", Pre = "Unpaid purchase", Input = "AA cancels the purchase",
+        Return = "Invoice VOID in billing; purchase VOID; owner notified", Exception = "None")]
     public async Task FN028_03_UTCID01_VoidsUnpaidPurchaseAfterBillingConfirms()
     {
         var term = PendingPurchase();
@@ -50,9 +50,9 @@ public sealed class PackageAssociationCancelTests
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-028-03", "UTCID02", "A", Pre = "Billing has collected payment", Input = "Valid request",
-        Return = "No local cancellation", Exception = "BusinessException:409")]
-    public async Task FN028_03_UTCID02_CollectedPaymentCannotBeCancelledLocally()
+    [Fact, UnitCase("FN-028-03", "UTCID04", "A", Pre = "Billing already collected the payment", Input = "AA cancels the purchase",
+        Return = "Purchase stays PENDING; nothing saved", Exception = "BusinessException 409 PACKAGE_PAYMENT_ALREADY_COLLECTED")]
+    public async Task FN028_03_UTCID04_CollectedPaymentCannotBeCancelledLocally()
     {
         var term = PendingPurchase();
         _w.Billing.Invoices[term.SubscriptionId] = _w.Billing.Invoices[term.SubscriptionId] with

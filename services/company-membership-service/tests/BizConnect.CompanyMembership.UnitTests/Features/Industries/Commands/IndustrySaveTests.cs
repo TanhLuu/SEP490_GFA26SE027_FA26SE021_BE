@@ -19,8 +19,8 @@ public sealed class IndustrySaveTests
     private Task<IndustryCatalogView> Save(Guid? id = null, string code = "it", string name = "Technology") =>
         new IndustrySaveCommandHandler(Actions(), _store, _actor, _clock).Handle(new(id, new() { Code = code, Name = name, Status = ActiveStatus.ACTIVE }), default);
 
-    [Fact, UnitCase("FN-023-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-023-01", "UTCID01", "N", Pre = "SA manages industries", Input = "Create industry code 'it', name 'Technology'",
+        Return = "Industry saved as IT / Technology", Exception = "None")]
     public async Task FN023_01_UTCID01_CreatesCanonicalIndustry()
     {
         var result = await Save();
@@ -30,14 +30,24 @@ public sealed class IndustrySaveTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-023-01", "UTCID02", "A", Pre = "Industry IT exists", Input = "Change its code",
+    [Fact, UnitCase("FN-023-01", "UTCID03", "A", Pre = "Industry IT exists", Input = "Change its code",
         Return = "No rename or save", Exception = "BusinessException:409")]
-    public async Task FN023_01_UTCID02_CannotRenameIndustryCode()
+    public async Task FN023_01_UTCID03_CannotRenameIndustryCode()
     {
         var row = _store.Seed(TestData.Industry());
 
         await Expect.Failure(() => Save(row.IndustryId, "OTHER"), "INDUSTRY_CODE_IMMUTABLE", status: 409);
         Assert.Equal("IT", _store.Rows<Industry>().Single().Code);
         Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-023-01", "UTCID04", "A", Pre = "Industry IT exists", Input = "Create another industry with code 'it'",
+        Return = "No second industry", Exception = "BusinessException:409 INDUSTRY_CODE_EXISTS")]
+    public async Task FN023_01_UTCID04_DuplicateCodeIsRejected()
+    {
+        await Save();
+
+        await Expect.Failure(() => Save(code: "it", name: "Information technology"), "INDUSTRY_CODE_EXISTS");
+        Assert.Single(_store.Added);
     }
 }

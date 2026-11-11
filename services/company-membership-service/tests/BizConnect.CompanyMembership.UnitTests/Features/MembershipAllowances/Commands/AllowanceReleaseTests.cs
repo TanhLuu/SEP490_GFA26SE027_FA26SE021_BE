@@ -8,7 +8,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Commands;
 
-// FN-028-04 Enforce membership allowances and platform quotas
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class AllowanceReleaseTests
 {
     private readonly MembershipAllowanceWorld _w = new();
@@ -16,9 +16,9 @@ public sealed class AllowanceReleaseTests
     private Task<AllowanceDecision> Release(AllowanceConsumeInput input) =>
         new AllowanceReleaseCommandHandler(_w.Actions()).Handle(new(input), default);
 
-    [Fact, UnitCase("FN-028-04", "UTCID08", "N", Pre = "One consumed unit", Input = "Same compensation twice",
+    [Fact, UnitCase("FN-028-01", "UTCID07", "N", Pre = "One consumed unit", Input = "Same compensation twice",
         Return = "One negative ledger row; no double release", Exception = "None")]
-    public async Task FN028_04_UTCID08_ReleasesConsumedQuantityOnce()
+    public async Task FN028_01_UTCID07_ReleasesConsumedQuantityOnce()
     {
         _w.Seed();
         var input = _w.Input();

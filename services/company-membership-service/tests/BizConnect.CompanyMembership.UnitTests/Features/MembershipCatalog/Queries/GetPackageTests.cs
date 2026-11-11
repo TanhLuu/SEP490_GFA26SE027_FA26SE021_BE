@@ -5,14 +5,14 @@ using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Querie
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipCatalog.Queries;
 
-// FN-027-01 Create and edit membership packages and benefits (AA)
+// FN-027-01 Create and edit membership packages, benefits
 public sealed class GetPackageTests
 {
     private readonly MembershipCatalogWorld _w = new();
 
-    [Fact, UnitCase("FN-027-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN027_01_UTCID05_HydratesAllowancesFromImmutableOffer()
+    [Fact, UnitCase("FN-027-01", "UTCID03", "N", Pre = "Package version with 10 AI questions and 5 connection requests", Input = "Open the package",
+        Return = "Allowances shown from the version", Exception = "None")]
+    public async Task FN027_01_UTCID03_HydratesAllowancesFromImmutableOffer()
     {
         var package = TestData.Package(_w.Store);
 

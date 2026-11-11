@@ -15,9 +15,9 @@ public sealed class UpdatePublicProfileSettingsTests
     private Task<CompanyView> Update() =>
         new UpdatePublicProfileSettingsCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, new() { Version = 3, ShowDescription = true, ShowFoundedDate = true, ShowEmail = true, ShowPhone = false, ShowAddress = false, ShowRepresentative = false }), default);
 
-    [Fact, UnitCase("FN-020-03", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN020_03_UTCID04_SavesExplicitVisibilityAndAudit()
+    [Fact, UnitCase("FN-020-03", "UTCID01", "N", Pre = "Own company at version 3", Input = "Show email publicly, hide phone",
+        Return = "Visibility saved, version 4; PUBLIC_SETTINGS audit entry", Exception = "None")]
+    public async Task FN020_03_UTCID01_SavesExplicitVisibilityAndAudit()
     {
         _w.Store.Seed(TestData.Company());
 
@@ -30,9 +30,9 @@ public sealed class UpdatePublicProfileSettingsTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-020-03", "UTCID05", "A", Pre = "Company has no email", Input = "ShowEmail=true",
+    [Fact, UnitCase("FN-020-03", "UTCID03", "A", Pre = "Company has no email", Input = "ShowEmail=true",
         Return = "No visibility change", Exception = "BusinessException:400")]
-    public async Task FN020_03_UTCID05_EmptyFieldCannotBeMadePublic()
+    public async Task FN020_03_UTCID03_EmptyFieldCannotBeMadePublic()
     {
         var row = TestData.Company();
         row.Email = null;

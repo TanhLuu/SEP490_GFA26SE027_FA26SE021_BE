@@ -6,7 +6,7 @@ using BizConnect.PlatformTenant.Application.Features.TenantSites.Queries.GetTena
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSites.Queries;
 
-// FN-011-02 View the association public page
+// FN-011-02 View association public page content
 public sealed class GetTenantLandingTests
 {
     private readonly FakeTenantStore _store = new();

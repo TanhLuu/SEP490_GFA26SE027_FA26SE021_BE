@@ -11,7 +11,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportNotifications.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportNotifications.Commands;
 
-// FN-018-06 Deliver support and lifecycle notifications
+// FN-018-01 Send request to the correct handling party
 public sealed class DispatchSupportNoticeTests
 {
     private readonly FakeSupportNotices _store = new();
@@ -21,9 +21,9 @@ public sealed class DispatchSupportNoticeTests
         new DispatchSupportNoticeCommandHandler(_store, _store, _store, _store, _clock).Handle(new(), ct);
     private OutboxMessage Support() => _store.Add(SupportRules.NoticeEvent, JsonSerializer.Serialize(new { TenantId = TestData.TenantId, RequestId = Guid.NewGuid(), MessageId = Guid.NewGuid(), Side = "SA" }));
 
-    [Fact, UnitCase("FN-018-06", "UTCID01", "N", Pre = "Due support update and configured notification target", Input = "Dispatch tick; then replay the same request",
+    [Fact, UnitCase("FN-018-01", "UTCID04", "N", Pre = "Due support update and configured notification target", Input = "Dispatch tick; then replay the same request",
         Return = "One notice sent and lease acknowledged; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN018_06_UTCID01_PublishesSupportUpdateAndAcknowledgesOnlyOnce()
+    public async Task FN018_01_UTCID04_PublishesSupportUpdateAndAcknowledgesOnlyOnce()
     {
         var row = Support();
 
@@ -37,9 +37,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Single(_store.Completions);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID02", "A", Pre = "Notification target not configured", Input = "Dispatch tick",
+    [Fact, UnitCase("FN-018-01", "UTCID10", "A", Pre = "Notification target not configured", Input = "Dispatch tick",
         Return = "Notice remains available for later delivery", Exception = "None")]
-    public async Task FN018_06_UTCID02_UnconfiguredSenderDoesNotClaimWork()
+    public async Task FN018_01_UTCID10_UnconfiguredSenderDoesNotClaimWork()
     {
         Support();
         _store.Configured = false;
@@ -49,9 +49,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Empty(_store.Completions);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID03", "A", Pre = "Notification service unavailable", Input = "Due notice",
+    [Fact, UnitCase("FN-018-01", "UTCID11", "A", Pre = "Notification service unavailable", Input = "Due notice",
         Return = "Failure recorded with bounded retry time", Exception = "None")]
-    public async Task FN018_06_UTCID03_FailedDeliverySchedulesRetry()
+    public async Task FN018_01_UTCID11_FailedDeliverySchedulesRetry()
     {
         var row = Support();
         _store.Failure = new HttpRequestException("notification offline");
@@ -63,9 +63,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Empty(_store.Sent);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID04", "A", Pre = "IAM returns no recipients", Input = "Due support notice",
+    [Fact, UnitCase("FN-018-01", "UTCID12", "A", Pre = "IAM returns no recipients", Input = "Due support notice",
         Return = "No broadcast; retry recorded", Exception = "None")]
-    public async Task FN018_06_UTCID04_EmptyRecipientSetIsNotBroadcast()
+    public async Task FN018_01_UTCID12_EmptyRecipientSetIsNotBroadcast()
     {
         var row = Support();
         _store.Accounts = [];
@@ -76,9 +76,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Empty(_store.Sent);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID05", "N", Pre = "Company support reply targets the business requester", Input = "Support reply event",
+    [Fact, UnitCase("FN-018-01", "UTCID05", "N", Pre = "Company support reply targets the business requester", Input = "Support reply event",
         Return = "Only original account receives notice", Exception = "None")]
-    public async Task FN018_06_UTCID05_CompanyReplyNotifiesOnlyOriginalRequester()
+    public async Task FN018_01_UTCID05_CompanyReplyNotifiesOnlyOriginalRequester()
     {
         var requester = Guid.NewGuid();
         _store.Add(SupportRules.NoticeEvent, JsonSerializer.Serialize(new { TenantId = (Guid? )null, RequestId = Guid.NewGuid(), MessageId = Guid.NewGuid(), Side = "BUSINESS", CompanyId = TestData.CompanyId, RequesterAccountId = requester }));
@@ -89,9 +89,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Empty(_store.RecipientCalls);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID06", "N", Pre = "Association is not operating and has no tenant grants yet", Input = "Legal approval notice for AA",
+    [Fact, UnitCase("FN-018-01", "UTCID06", "N", Pre = "Association is not operating and has no tenant grants yet", Input = "Legal approval notice for AA",
         Return = "Assigned administrator notified without tenant grant lookup", Exception = "None")]
-    public async Task FN018_06_UTCID06_NewLegalDossierUsesAssignedAdministrator()
+    public async Task FN018_01_UTCID06_NewLegalDossierUsesAssignedAdministrator()
     {
         _store.Tenant.Status = TenantStatus.PENDING;
         _store.Add(AssociationVerificationRules.NoticeEvent, JsonSerializer.Serialize(new { TenantId = TestData.TenantId, VerificationId = Guid.NewGuid(), Status = "APPROVED", Kind = "INITIAL", Side = "AA" }));
@@ -104,9 +104,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Empty(_store.RecipientCalls);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID07", "N", Pre = "Valid stored state", Input = "Tenant suspension event",
+    [Fact, UnitCase("FN-018-01", "UTCID07", "N", Pre = "Association suspended for 'Legal review'; status event queued", Input = "Tenant suspension event",
         Return = "Tenant-scoped status notification", Exception = "None")]
-    public async Task FN018_06_UTCID07_PublishesTenantStatusChange()
+    public async Task FN018_01_UTCID07_PublishesTenantStatusChange()
     {
         _store.Add("platform.tenant.status_changed.v1", JsonSerializer.Serialize(new { TenantId = TestData.TenantId, Status = "SUSPENDED", Reason = "Legal review" }));
 
@@ -117,9 +117,9 @@ public sealed class DispatchSupportNoticeTests
         Assert.Contains("Legal review", sent.Body);
     }
 
-    [Fact, UnitCase("FN-018-06", "UTCID08", "N", Pre = "Current active term ends in 24 hours; no paid successor", Input = "One-day reminder",
+    [Fact, UnitCase("FN-018-01", "UTCID08", "N", Pre = "Current active term ends in 24 hours; no paid successor", Input = "One-day reminder",
         Return = "Renewal notification sent", Exception = "None")]
-    public async Task FN018_06_UTCID08_SendsCurrentRenewalReminder()
+    public async Task FN018_01_UTCID08_SendsCurrentRenewalReminder()
     {
         var term = _store.Tenant.Subscriptions[0];
         term.EndsAt = _clock.Now.AddDays(1);

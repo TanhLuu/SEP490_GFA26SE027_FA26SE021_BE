@@ -8,7 +8,7 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands;
 
-// FN-015-03 Manage feature and quota catalog
+// FN-015-03 Manage the feature and quota catalog
 public sealed class UpdateFeatureTests
 {
     private readonly FakeCatalog _store = new();
@@ -16,9 +16,9 @@ public sealed class UpdateFeatureTests
     private Task<FeatureDefinitionResponse> Update(UpdateFeatureCommand request, CancellationToken ct = default) =>
         new UpdateFeatureCommandHandler(_store, _store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-015-03", "UTCID05", "N", Pre = "Valid stored state", Input = "Non-core feature metadata",
+    [Fact, UnitCase("FN-015-03", "UTCID04", "N", Pre = "Non-core feature ACTIVE", Input = "Non-core feature metadata",
         Return = "Name/status saved", Exception = "None")]
-    public async Task FN015_03_UTCID05_UpdatesFeatureMetadata()
+    public async Task FN015_03_UTCID04_UpdatesFeatureMetadata()
     {
         var row = _store.Features.First(f => !ImplementedCatalog.Definition.Features.Single(d => d.Code == f.Code).IsCore);
 

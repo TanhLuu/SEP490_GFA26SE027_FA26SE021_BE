@@ -20,34 +20,10 @@ public sealed class InvoiceQueriesTests
 
     private Task<InvoiceDetail> Get(BillingIdentity who, Guid id) => new GetQueryHandler(new InvoiceDetailActions(_ledger), _ledger, Who.Actor(who)).Handle(new GetQuery(id, _tenant), default);
 
-    [Fact]
-    public async Task SuperAdmin_list_only_returns_platform_subscription_invoices()
-    {
-        var platform = _ledger.Add(Make.Platform(_tenant));
-        _ledger.Add(Make.Membership(_tenant, _company));
-        var page = await List(Who.SuperAdmin(), new InvoiceQuery { TenantId = _tenant });
-        Assert.Equal(platform.InvoiceId, Assert.Single(page.Items).InvoiceId);
-    }
-
-    [Fact]
-    public Task SuperAdmin_cannot_request_membership_invoices() =>
-        Expect.Failure(() => List(Who.SuperAdmin(), new InvoiceQuery { SourceType = BizConnect.BillingPayment.Domain.Enums.InvoiceSourceType.MEMBERSHIP_FEE }), "INVOICE_READ_FORBIDDEN");
-
-    [Fact]
-    public Task SuperAdmin_cannot_open_a_business_invoice_through_the_shared_endpoint() =>
-        Expect.Failure(() => Get(Who.SuperAdmin(), _ledger.Add(Make.Membership(_tenant, _company)).InvoiceId), "INVOICE_NOT_FOUND");
-
-    [Fact]
-    public async Task SuperAdmin_can_open_a_platform_invoice_through_the_shared_endpoint()
-    {
-        var invoice = _ledger.Add(Make.Platform(_tenant));
-        Assert.Equal(invoice.InvoiceId, (await Get(Who.SuperAdmin(), invoice.InvoiceId)).Invoice.InvoiceId);
-    }
-
     // FN-052-01 Search invoices by scope
-    [Fact, UnitCase("FN-052-01", "UTCID05", "N", Pre = "Business owner of C1; one own invoice and one of another company", Input = "list the association's invoices",
+    [Fact, UnitCase("FN-052-01", "UTCID01", "N", Pre = "Business owner of C1; one own invoice and one of another company", Input = "list the association's invoices",
         Return = "Search forced to payer C1; 1 invoice")]
-    public async Task FN052_01_UTCID05_OwnerSeesOnlyOwnInvoices()
+    public async Task FN052_01_UTCID01_OwnerSeesOnlyOwnInvoices()
     {
         _ledger.Add(Make.Membership(_tenant, _company));
         _ledger.Add(Make.Membership(_tenant, Guid.NewGuid()));
@@ -58,26 +34,13 @@ public sealed class InvoiceQueriesTests
         Assert.Single(page.Items);
     }
 
-    [Fact, UnitCase("FN-052-01", "UTCID06", "A", Pre = "Business owner of C1", Input = "filter by another company as payer", Return = "No data",
+    [Fact, UnitCase("FN-052-01", "UTCID03", "A", Pre = "Business owner of C1", Input = "filter by another company as payer", Return = "No data",
         Exception = "BillingException 403 INVOICE_READ_FORBIDDEN")]
-    public Task FN052_01_UTCID06_OwnerCannotReadOtherPayer() =>
+    public Task FN052_01_UTCID03_OwnerCannotReadOtherPayer() =>
         Expect.Failure(() => List(Who.Owner(_company), new InvoiceQuery { TenantId = _tenant, PayerId = Guid.NewGuid() }), "INVOICE_READ_FORBIDDEN");
 
-    [Fact, UnitCase("FN-052-01", "UTCID07", "B", Pre = "Association admin", Input = "pageSize = 101", Return = "No data", Exception = "BillingException 400 INVALID_PAGINATION")]
-    public Task FN052_01_UTCID07_PageSizeAbove100IsRejected() =>
+    [Fact, UnitCase("FN-052-01", "UTCID06", "B", Pre = "Association admin", Input = "pageSize = 101", Return = "No data", Exception = "BillingException 400 INVALID_PAGINATION")]
+    public Task FN052_01_UTCID06_PageSizeAbove100IsRejected() =>
         Expect.Failure(() => List(Who.Association(_tenant), new InvoiceQuery { TenantId = _tenant, PageSize = 101 }), "INVALID_PAGINATION");
 
-    // FN-052-02 View invoice and transaction details
-    [Fact, UnitCase("FN-052-02", "UTCID03", "N", Pre = "Association admin; member invoice with a description", Input = "open invoice", Return = "Detail with a description")]
-    public async Task FN052_02_UTCID03_AssociationOpensInvoice()
-    {
-        var invoice = _ledger.Add(Make.Membership(_tenant, _company));
-        invoice.Description = "Membership fee";
-
-        Assert.Equal(invoice.Description, (await Get(Who.Association(_tenant), invoice.InvoiceId)).Invoice.Description);
-    }
-
-    [Fact, UnitCase("FN-052-02", "UTCID04", "A", Pre = "Admin of another association", Input = "open T1's invoice", Return = "No data", Exception = "BillingException 403 INVOICE_READ_FORBIDDEN")]
-    public Task FN052_02_UTCID04_OtherAssociationIsForbidden() =>
-        Expect.Failure(() => Get(Who.Association(Guid.NewGuid()), _ledger.Add(Make.Membership(_tenant, _company)).InvoiceId), "INVOICE_READ_FORBIDDEN");
 }

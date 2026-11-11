@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries;
 
-// FN-018-01 Send a request to the correct handling party
+// FN-018-01 Send request to the correct handling party
 public sealed class GetCompanySupportRecipientsTests
 {
     private readonly FakeSupportStore _store = new();
@@ -20,9 +20,9 @@ public sealed class GetCompanySupportRecipientsTests
         _store.Requests.Add(_request);
     }
 
-    [Fact, UnitCase("FN-018-01", "UTCID04", "N", Pre = "Company has one active association relationship", Input = "Support recipient query",
+    [Fact, UnitCase("FN-018-01", "UTCID03", "N", Pre = "Company has one active association relationship", Input = "Support recipient query",
         Return = "Only eligible association", Exception = "None")]
-    public async Task FN018_01_UTCID04_ListsOnlyRelatedAssociations()
+    public async Task FN018_01_UTCID03_ListsOnlyRelatedAssociations()
     {
         var result = await new GetCompanySupportRecipientsQueryHandler(_actor, _store, _store).Handle(new(TestData.CompanyId), default);
 

@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Qu
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Queries;
 
-// FN-026-01 Send, view and cancel join invitations (AA)
+// FN-026-01 Send, view and cancel membership invitations
 public sealed class ListTenantInvitationsTests
 {
     private readonly MembershipInvitationsWorld _w = new();
@@ -24,9 +24,9 @@ public sealed class ListTenantInvitationsTests
         Business(); return _w.Store.Seed(new MembershipInvitation { InvitationId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,InvitedByAccountId=TestData.AccountId,Status=status,ExpiresAt=TestData.Now.AddDays(7),CreatedAt=TestData.Now.AddDays(-1) });
     }
 
-    [Fact, UnitCase("FN-026-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN026_01_UTCID05_ReturnsScopedInvitationWithCompanyName()
+    [Fact, UnitCase("FN-026-01", "UTCID04", "N", Pre = "One PENDING invitation", Input = "AA lists PENDING invitations",
+        Return = "Invitation listed with company name; total 1", Exception = "None")]
+    public async Task FN026_01_UTCID04_ReturnsScopedInvitationWithCompanyName()
     {
         var row = Seed();
 

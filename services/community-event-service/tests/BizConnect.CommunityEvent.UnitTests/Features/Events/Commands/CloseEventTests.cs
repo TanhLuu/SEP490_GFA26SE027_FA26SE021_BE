@@ -16,8 +16,8 @@ public sealed class CloseEventTests
     private Task<EventDto> Close(CloseEventCommand request, CancellationToken ct = default) =>
         new CloseEventCommandHandler(_w.Store, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-02", "UTCID01", "N", Pre = "Valid stored state", Input = "CloseEvent: persists Valid Transition",
-        Return = "Persists Valid Transition", Exception = "None")]
+    [Fact, UnitCase("FN-047-02", "UTCID01", "N", Pre = "Event OPEN at version 1", Input = "Close registration with version 1",
+        Return = "Event CLOSED, version 2; saved once", Exception = "None")]
     public async Task FN047_02_UTCID01_PersistsValidTransition()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN);
@@ -29,9 +29,9 @@ public sealed class CloseEventTests
         Assert.Equal(1, _w.Store.Flushes);
     }
 
-    [Fact, UnitCase("FN-047-02", "UTCID02", "A", Pre = "Valid stored state", Input = "CloseEvent: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN047_02_UTCID02_RejectsStaleVersion()
+    [Fact, UnitCase("FN-047-02", "UTCID05", "A", Pre = "Event OPEN at version 1", Input = "Close with version 2",
+        Return = "Event stays OPEN; nothing saved", Exception = "EventStateException (stale version)")]
+    public async Task FN047_02_UTCID05_RejectsStaleVersion()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN);
 

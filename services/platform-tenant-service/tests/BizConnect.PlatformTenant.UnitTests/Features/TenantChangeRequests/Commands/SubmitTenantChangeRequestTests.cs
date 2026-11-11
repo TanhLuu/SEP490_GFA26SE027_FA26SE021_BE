@@ -22,9 +22,9 @@ public sealed class SubmitTenantChangeRequestTests
     private Task<TenantChangeRequestView> Submit(TenantChangeRequest row, long? version = null) =>
         new SubmitTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, row.RequestId, new TenantChangeVersion(version ?? row.Version)), default);
 
-    [Fact, UnitCase("FN-014-02", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN014_02_UTCID04_ChangesRequestWithCurrentVersion()
+    [Fact, UnitCase("FN-014-02", "UTCID03", "N", Pre = "Draft change request at version 1", Input = "Submit with version 1",
+        Return = "Request SUBMITTED, version 2", Exception = "None")]
+    public async Task FN014_02_UTCID03_ChangesRequestWithCurrentVersion()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.AWAITING_TENANT);
 

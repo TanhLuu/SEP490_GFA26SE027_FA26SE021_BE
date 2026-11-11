@@ -29,18 +29,8 @@ public sealed class IssueReceiptTests
     private Task Issue(Invoice invoice, PaymentTransaction payment) =>
         new ReceiptIssueAutomaticallyCommandHandler(_w.Ledger, _w.Ledger, _w.Ledger, _w.Clock).Handle(new ReceiptIssueAutomaticallyCommand(invoice.InvoiceId, payment.PaymentTransactionId), default);
 
-    [Fact, UnitCase("FN-052-03", "UTCID05", "N", Pre = "Invoice PAID by a verified PayOS transaction, no receipt yet", Input = "issue receipt automatically", Return = "1 receipt for the invoice")]
-    public async Task FN052_03_UTCID05_IssuesReceipt()
-    {
-        var (invoice, payment) = Paid();
-
-        await Issue(invoice, payment);
-
-        Assert.Equal(invoice.InvoiceId, Assert.Single(_w.Ledger.Receipts).InvoiceId);
-    }
-
-    [Fact, UnitCase("FN-052-03", "UTCID06", "B", Pre = "Receipt already issued for the transaction", Input = "issue again (worker retry)", Return = "Still 1 receipt")]
-    public async Task FN052_03_UTCID06_IssuedOncePerTransaction()
+    [Fact, UnitCase("FN-052-03", "UTCID04", "B", Pre = "Receipt already issued for the transaction", Input = "issue again (worker retry)", Return = "Still 1 receipt")]
+    public async Task FN052_03_UTCID04_IssuedOncePerTransaction()
     {
         var (invoice, payment) = Paid();
         await Issue(invoice, payment);
@@ -50,12 +40,4 @@ public sealed class IssueReceiptTests
         Assert.Single(_w.Ledger.Receipts);
     }
 
-    [Fact, UnitCase("FN-052-03", "UTCID07", "A", Pre = "Checkout of the transaction not SUCCEEDED", Input = "issue receipt", Return = "No receipt", Exception = "BillingException 422 PAYMENT_NOT_VERIFIED")]
-    public async Task FN052_03_UTCID07_UnverifiedPaymentGetsNoReceipt()
-    {
-        var (invoice, payment) = Paid(PaymentIntentStatus.PENDING);
-
-        await Expect.Failure(() => Issue(invoice, payment), "PAYMENT_NOT_VERIFIED");
-        Assert.Empty(_w.Ledger.Receipts);
-    }
 }

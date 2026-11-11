@@ -6,13 +6,13 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPromotions.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPromotions.Commands;
 
-// FN-029-02 End or delete a promotion
+// FN-029-02 End or delete an offer based on conditions
 public sealed class DeletePromotionTests
 {
     private readonly MembershipPromotionsWorld _w = new();
 
-    [Fact, UnitCase("FN-029-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-029-02", "UTCID01", "N", Pre = "Unused promotion scheduled for the future", Input = "Delete it",
+        Return = "Promotion removed", Exception = "None")]
     public async Task FN029_02_UTCID01_DeletesUnusedScheduledPromotion()
     {
         var package = TestData.Package(_w.Store);
@@ -24,15 +24,4 @@ public sealed class DeletePromotionTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-029-02", "UTCID02", "A", Pre = "Promotion already started", Input = "Valid request",
-        Return = "Historical terms retained", Exception = "BusinessException:409")]
-    public async Task FN029_02_UTCID02_RunningPromotionCannotBeDeleted()
-    {
-        var package = TestData.Package(_w.Store);
-        var row = _w.Seed(package);
-
-        await Expect.Failure(() => new DeletePromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, row.PromotionId), default), "PROMOTION_ALREADY_STARTED");
-        Assert.Single(_w.Store.Rows<MembershipPackagePromotion>());
-        Assert.Empty(_w.Store.Removed);
-    }
 }

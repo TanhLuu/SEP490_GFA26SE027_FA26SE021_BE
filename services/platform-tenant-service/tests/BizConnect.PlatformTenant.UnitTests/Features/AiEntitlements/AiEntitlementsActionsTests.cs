@@ -8,7 +8,7 @@ using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AiEntitlements;
 
-// FN-017-04 Synchronize AI entitlement snapshots
+// FN-017-01 View features, quotas and usage
 public sealed class AiEntitlementsActionsTests
 {
     private readonly FakeAiEntitlements _ai = new();
@@ -29,9 +29,9 @@ public sealed class AiEntitlementsActionsTests
         }
     }
 
-    [Fact, UnitCase("FN-017-04", "UTCID01", "N", Pre = "ACTIVE paid tenant with chat feature, model and allowance", Input = "Evaluate AI_ACCESS",
+    [Fact, UnitCase("FN-017-01", "UTCID05", "N", Pre = "ACTIVE paid tenant with chat feature, model and allowance", Input = "Evaluate AI_ACCESS",
         Return = "Purchased model and positive entitlement", Exception = "None")]
-    public async Task FN017_04_UTCID01_GrantsOnlyPurchasedAiCapability()
+    public async Task FN017_01_UTCID05_GrantsOnlyPurchasedAiCapability()
     {
         GrantChat(10);
 
@@ -42,9 +42,9 @@ public sealed class AiEntitlementsActionsTests
         Assert.Equal(TestData.TenantId, Assert.Single(_ai.Fences).Tenant);
     }
 
-    [Fact, UnitCase("FN-017-04", "UTCID02", "A", Pre = "Chat feature exists without purchased question allowance", Input = "Evaluate AI_ACCESS",
+    [Fact, UnitCase("FN-017-01", "UTCID09", "A", Pre = "Chat feature exists without purchased question allowance", Input = "Evaluate AI_ACCESS",
         Return = "No entitlement granted", Exception = "None")]
-    public async Task FN017_04_UTCID02_MissingQuestionAllowanceCannotGrantChat()
+    public async Task FN017_01_UTCID09_MissingQuestionAllowanceCannotGrantChat()
     {
         GrantChat(null);
 
@@ -53,9 +53,9 @@ public sealed class AiEntitlementsActionsTests
         Assert.False(result.IsEntitled);
     }
 
-    [Fact, UnitCase("FN-017-04", "UTCID03", "B", Pre = "Paid term ends in 15 seconds; normal lease is 60 seconds", Input = "Evaluate entitlement",
+    [Fact, UnitCase("FN-017-01", "UTCID12", "B", Pre = "Paid term ends in 15 seconds; normal lease is 60 seconds", Input = "Evaluate entitlement",
         Return = "Lease clipped to term end", Exception = "None")]
-    public async Task FN017_04_UTCID03_LeaseNeverOutlivesPaidTerm()
+    public async Task FN017_01_UTCID12_LeaseNeverOutlivesPaidTerm()
     {
         _ai.Tenants[TestData.TenantId].Row!.Subscriptions[0].EndsAt = _clock.Now.AddSeconds(15);
 

@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipMaintenance.Commands;
 
-// FN-028-05 Apply verified billing and maintain membership terms
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class AdvanceMembershipTermsTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -23,9 +23,9 @@ public sealed class AdvanceMembershipTermsTests
     private Task Advance() =>
         new AdvanceMembershipTermsCommandHandler(BillingActions(), new FakeMaintenance(_store), _store, Members(), _clock).Handle(new(), default);
 
-    [Fact, UnitCase("FN-028-05", "UTCID06", "B", Pre = "No prepaid next term", Input = "Tick exactly at paid end",
+    [Fact, UnitCase("FN-028-01", "UTCID29", "B", Pre = "No prepaid next term", Input = "Tick exactly at paid end",
         Return = "Membership expires without extending access", Exception = "None")]
-    public async Task FN028_05_UTCID06_ExpiresMembershipAtPaidPeriodEnd()
+    public async Task FN028_01_UTCID29_ExpiresMembershipAtPaidPeriodEnd()
     {
         var member = ActiveMember();
         _clock.Now = member.EndsAt!.Value;
@@ -38,9 +38,9 @@ public sealed class AdvanceMembershipTermsTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-028-05", "UTCID07", "N", Pre = "Current period ends while renewal awaits payment", Input = "Valid request",
-        Return = "Pending-fee reservation; no active entitlement", Exception = "None")]
-    public async Task FN028_05_UTCID07_UnpaidRenewalRetainsReservedSlotWithoutActiveAccess()
+    [Fact, UnitCase("FN-028-01", "UTCID13", "N", Pre = "Current term ends; renewal invoice still unpaid", Input = "Run membership maintenance at the end time",
+        Return = "Membership PENDING_FEE holding the renewal invoice; no active access", Exception = "None")]
+    public async Task FN028_01_UTCID13_UnpaidRenewalRetainsReservedSlotWithoutActiveAccess()
     {
         var member = ActiveMember();
         var end = member.EndsAt!.Value;
@@ -55,9 +55,9 @@ public sealed class AdvanceMembershipTermsTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-028-05", "UTCID08", "N", Pre = "Continuous prepaid next term", Input = "Tick at next start",
+    [Fact, UnitCase("FN-028-01", "UTCID14", "N", Pre = "Continuous prepaid next term", Input = "Tick at next start",
         Return = "New invoice/package applied without expiry", Exception = "None")]
-    public async Task FN028_05_UTCID08_SwitchesToPrepaidTermAtItsScheduledStart()
+    public async Task FN028_01_UTCID14_SwitchesToPrepaidTermAtItsScheduledStart()
     {
         var member = ActiveMember();
         var old = _store.Rows<MembershipPackageSubscription>().Single();

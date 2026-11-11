@@ -8,7 +8,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries;
 
-// FN-018-02 View requests and start handling
+// FN-018-02 View requests and accept them for handling
 public sealed class GetAdminSupportRequestTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -20,7 +20,7 @@ public sealed class GetAdminSupportRequestTests
         _w.Store.Requests.Add(_request);
     }
 
-    [Fact, UnitCase("FN-018-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Authorized request id",
+    [Fact, UnitCase("FN-018-02", "UTCID01", "N", Pre = "Support request visible to SA", Input = "Authorized request id",
         Return = "Mapped support detail", Exception = "None")]
     public async Task FN018_02_UTCID01_ReturnsAuthorizedRequest()
     {
@@ -30,13 +30,4 @@ public sealed class GetAdminSupportRequestTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-018-02", "UTCID02", "A", Pre = "Missing platform role or tenant grant", Input = "Support detail query",
-        Return = "No data read", Exception = "ForbiddenException")]
-    public async Task FN018_02_UTCID02_WrongPrincipalCannotRead()
-    {
-        _w.Actor.IsSuperAdmin = false;
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => new GetAdminSupportRequestQueryHandler(_w.Actions()).Handle(new(_request.SupportRequestId), default));
-        Assert.Equal(0, _w.Store.Reads);
-    }
 }

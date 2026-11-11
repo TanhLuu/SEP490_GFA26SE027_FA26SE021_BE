@@ -17,9 +17,9 @@ public sealed class DeleteTenantBrandingImageTests
     private Task<TenantBrandingResponse> Delete() =>
         new DeleteTenantBrandingImageCommandHandler(_w.Access(), _w.Gate(), _w.Actor, _w.Files, _w.Clock, NullLogger<DeleteTenantBrandingImageCommandHandler>.Instance, _w.Actions()).Handle(new(TestData.TenantId, false, _w.Store.Row!.Branding!.UpdatedAt), default);
 
-    [Fact, UnitCase("FN-014-01", "UTCID07", "N", Pre = "Logo exists", Input = "Delete with current version",
+    [Fact, UnitCase("FN-014-01", "UTCID06", "N", Pre = "Logo exists", Input = "Delete with current version",
         Return = "Metadata cleared, old object deleted", Exception = "None")]
-    public async Task FN014_01_UTCID07_ClearsMetadataThenDeletesOldObject()
+    public async Task FN014_01_UTCID06_ClearsMetadataThenDeletesOldObject()
     {
         await TestData.SeedLogo(_w.Store.Row!, _w.Files);
         var key = _w.Store.Row!.Branding!.LogoObjectKey;

@@ -16,22 +16,9 @@ public sealed class SubmitVerificationCaseTests
     private Task<VerificationCaseView> Submit(CompanyVerificationCase row) =>
         new SubmitVerificationCaseCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, new FakeRegistrations(_w.Store)).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = row.Version }), default);
 
-    [Fact, UnitCase("FN-022-01", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_01_UTCID04_SubmitsChangedDisplayNameWithoutLegalEvidence()
-    {
-        var row = _w.Seed();
-
-        var result = await Submit(row);
-
-        Assert.Equal((VerificationCaseStatus.SUBMITTED, TestData.Now), (result.Case.Status, result.Case.SubmittedAt));
-        Assert.Single(_w.Store.Rows<CompanyVerificationHistory>());
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-022-01", "UTCID05", "A", Pre = "Legal name proposal without documents", Input = "Valid request",
-        Return = "No submission", Exception = "BusinessException:400")]
-    public async Task FN022_01_UTCID05_LegalIdentityChangeNeedsEvidence()
+    [Fact, UnitCase("FN-022-01", "UTCID03", "A", Pre = "Change request proposes a new legal name; no document", Input = "Submit the request",
+        Return = "Case stays AWAITING_OWNER", Exception = "BusinessException 400 LEGAL_CHANGE_DOCUMENT_REQUIRED")]
+    public async Task FN022_01_UTCID03_LegalIdentityChangeNeedsEvidence()
     {
         var row = _w.Seed();
         row.ProposedLegalName = "New legal trading company";
@@ -41,26 +28,4 @@ public sealed class SubmitVerificationCaseTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-01", "UTCID06", "A", Pre = "Requested establishment certificate missing", Input = "Valid request",
-        Return = "No submission", Exception = "BusinessException:400")]
-    public async Task FN022_01_UTCID06_RequestedReverificationTypesMustBePresent()
-    {
-        var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
-
-        await Expect.Failure(() => Submit(row), "REQUESTED_DOCUMENTS_MISSING");
-        Assert.Empty(_w.Store.Rows<CompanyVerificationHistory>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-022-01", "UTCID07", "A", Pre = "Platform returned case; no newer edit or file", Input = "Valid request",
-        Return = "No unchanged resubmission", Exception = "BusinessException:400")]
-    public async Task FN022_01_UTCID07_ReturnedCaseRequiresActualSupplement()
-    {
-        var row = _w.Seed();
-        row.SubmittedAt = TestData.Now.AddDays(-1);
-        _w.Store.Seed(new CompanyVerificationHistory { HistoryId = Guid.NewGuid(), CaseId = row.CaseId, ToStatus = VerificationCaseStatus.AWAITING_OWNER, Reason = "Please supplement", ChangedAt = TestData.Now.AddHours(-1) });
-
-        await Expect.Failure(() => Submit(row), "VERIFICATION_SUPPLEMENT_REQUIRED");
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

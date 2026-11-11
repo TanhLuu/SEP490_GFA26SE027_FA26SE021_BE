@@ -19,9 +19,9 @@ public sealed class ListMyRegistrationsTests
         return _store.Seed(new BusinessRegistration { RegistrationId=Guid.NewGuid(),CompanyId=TestData.CompanyId,ApplicantAccountId=TestData.AccountId,Status=status,CreatedAt=TestData.Now.AddDays(-2),UpdatedAt=TestData.Now.AddDays(-2),Version=2 });
     }
 
-    [Fact, UnitCase("FN-019-02", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN019_02_UTCID06_ListsOnlyAuthenticatedApplicantsDossier()
+    [Fact, UnitCase("FN-019-02", "UTCID03", "N", Pre = "Applicant has one registration", Input = "List my registrations",
+        Return = "Only the caller's registration; query scoped to the account", Exception = "None")]
+    public async Task FN019_02_UTCID03_ListsOnlyAuthenticatedApplicantsDossier()
     {
         var row = Seed();
         var queries = Queries();

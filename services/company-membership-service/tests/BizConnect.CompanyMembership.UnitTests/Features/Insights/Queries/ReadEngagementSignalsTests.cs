@@ -5,15 +5,15 @@ using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEng
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Insights.Queries;
 
-// FN-030-06 Read community eligibility and engagement projections
+// FN-030-01 View member list, profile and history
 public sealed class ReadEngagementSignalsTests
 {
     private readonly FakeCompanyStore _store=new();
     private static DateTimeOffset Start => new(2026,11,2,17,0,0,TimeSpan.Zero);
 
-    [Fact, UnitCase("FN-030-06", "UTCID09", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_06_UTCID09_UsesPaidTermHistoryForAvailability()
+    [Fact, UnitCase("FN-030-01", "UTCID06", "N", Pre = "Active member with a paid term", Input = "Read engagement signals for one day",
+        Return = "Availability flags and one membership period from the paid term; renewal ACTIVE", Exception = "None")]
+    public async Task FN030_01_UTCID06_UsesPaidTermHistoryForAvailability()
     {
         TestData.ApprovedBusiness(_store);
         var member = TestData.Member(_store);

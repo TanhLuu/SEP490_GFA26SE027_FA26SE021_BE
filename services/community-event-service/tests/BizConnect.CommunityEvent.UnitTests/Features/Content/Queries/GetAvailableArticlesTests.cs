@@ -7,16 +7,16 @@ using BizConnect.CommunityEvent.Application.Features.Content.Queries.GetAvailabl
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Queries;
 
-// FN-044-01 List and view news details
+// FN-044-01 View news list and details
 public sealed class GetAvailableArticlesTests
 {
     private readonly ContentStore store = new();
     private readonly TestActor actor = new();
     private readonly TestRequests requests = new();
 
-    [Fact, UnitCase("FN-044-01", "UTCID05", "N", Pre = "Valid stored state", Input = "GetAvailableArticles: resolves Membership Before Paging",
-        Return = "Resolves Membership Before Paging", Exception = "None")]
-    public async Task FN044_01_UTCID05_ResolvesMembershipBeforePaging()
+    [Fact, UnitCase("FN-044-01", "UTCID02", "N", Pre = "Published MEMBERS_ONLY article; reader is an active member", Input = "Member lists available articles",
+        Return = "Membership resolved once before paging; article listed", Exception = "None")]
+    public async Task FN044_01_UTCID02_ResolvesMembershipBeforePaging()
     {
         store.Articles.Add(TestData.Article(ArticleStatus.PUBLISHED, ContentVisibility.MEMBERS_ONLY));
         var reader = new ContentReaderContext(TestData.Tenant, TestData.Account, TestData.Company, true, true, []);

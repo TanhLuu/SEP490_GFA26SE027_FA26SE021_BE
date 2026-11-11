@@ -14,9 +14,9 @@ public sealed class EnsureTenantStorageTests
     private Task<TenantStorageResponse> Ensure(EnsureTenantStorageCommand request, CancellationToken ct = default) =>
         new EnsureTenantStorageCommandHandler(_storage).Handle(request, ct);
 
-    [Fact, UnitCase("FN-012-03", "UTCID14", "N", Pre = "Valid stored state", Input = "Tenant id",
+    [Fact, UnitCase("FN-012-03", "UTCID13", "N", Pre = "Tenant being provisioned", Input = "Tenant id",
         Return = "Provisioning called once; READY states returned", Exception = "None")]
-    public async Task FN012_03_UTCID14_EnsuresAndReportsStorage()
+    public async Task FN012_03_UTCID13_EnsuresAndReportsStorage()
     {
         var result = await Ensure(new(TestData.TenantId));
 

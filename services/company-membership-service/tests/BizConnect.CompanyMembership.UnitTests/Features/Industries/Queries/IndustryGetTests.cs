@@ -15,9 +15,9 @@ public sealed class IndustryGetTests
     private readonly TestClock _clock = new();
     private IndustryCatalogActions Actions() => new(_store,_actor,_clock,_store);
 
-    [Fact, UnitCase("FN-023-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN023_01_UTCID03_ReturnsIndustryDto()
+    [Fact, UnitCase("FN-023-01", "UTCID02", "N", Pre = "Industry IT exists", Input = "Open the industry",
+        Return = "Industry returned; nothing saved", Exception = "None")]
+    public async Task FN023_01_UTCID02_ReturnsIndustryDto()
     {
         var row = _store.Seed(TestData.Industry());
 

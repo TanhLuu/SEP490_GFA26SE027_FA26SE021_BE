@@ -17,9 +17,9 @@ public sealed class SetTenantSubdomainTests
     private Task<TenantSubdomainView> Save(string label = " HBBA ", long? version = null) =>
         new SetTenantSubdomainCommandHandler(_store, _store, _clock, _store).Handle(new(TestData.TenantId, new(label, version ?? _store.Row!.Version)), default);
 
-    [Fact, UnitCase("FN-014-01", "UTCID04", "N", Pre = "Association is provisioned and ACTIVE", Input = "Mixed-case label with whitespace",
+    [Fact, UnitCase("FN-014-01", "UTCID03", "N", Pre = "Association is provisioned and ACTIVE", Input = "Mixed-case label with whitespace",
         Return = "Normalized label saved; version advanced", Exception = "None")]
-    public async Task FN014_01_UTCID04_NormalizesAndPersistsLabel()
+    public async Task FN014_01_UTCID03_NormalizesAndPersistsLabel()
     {
         var before = _store.Row!.Version;
 

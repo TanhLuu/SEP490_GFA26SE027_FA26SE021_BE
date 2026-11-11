@@ -8,7 +8,7 @@ using BizConnect.CompanyMembership.Application.Features.Memberships.Commands.Lea
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Memberships.Commands;
 
-// FN-030-03 View membership status, leave or rejoin (Business)
+// FN-030-03 View membership status, leave the association or request to rejoin
 public sealed class LeaveCompanyMembershipTests
 {
     private readonly MembershipPurchaseWorld _w = new();
@@ -37,8 +37,8 @@ public sealed class LeaveCompanyMembershipTests
     private Task<MembershipView> Leave(Membership row, bool cancel = false) =>
         new LeaveCompanyMembershipCommandHandler(_w.Actions(), Lifecycle(), Display(), _w.Actor, _w.Store).Handle(new(TestData.CompanyId, row.MembershipId, new() { Version = row.Version, CancelPendingPurchase = cancel }), default);
 
-    [Fact, UnitCase("FN-030-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-030-03", "UTCID01", "N", Pre = "Active member with a paid term", Input = "Owner leaves the association",
+        Return = "Membership CANCELLED; LEFT history; paid period unchanged; notice queued", Exception = "None")]
     public async Task FN030_03_UTCID01_OwnerLeavesWithoutChangingHistoricalPaidPeriod()
     {
         var row = ActiveMember();
@@ -53,9 +53,9 @@ public sealed class LeaveCompanyMembershipTests
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-030-03", "UTCID02", "A", Pre = "Unpaid purchase pending", Input = "Leave without cancellation consent",
+    [Fact, UnitCase("FN-030-03", "UTCID05", "A", Pre = "Unpaid purchase pending", Input = "Leave without cancellation consent",
         Return = "No departure or billing cancellation", Exception = "BusinessException:409")]
-    public async Task FN030_03_UTCID02_OpenPaymentMustBeCancelledExplicitly()
+    public async Task FN030_03_UTCID05_OpenPaymentMustBeCancelledExplicitly()
     {
         PendingPurchase();
         var row = _w.Store.Rows<Membership>().Single();

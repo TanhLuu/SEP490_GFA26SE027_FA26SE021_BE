@@ -7,15 +7,15 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.UnitTests.Behaviors;
 
-// FN-030-02 Suspend, restore or terminate a member (AA)
+// FN-030-02 Suspend, restore or terminate a member
 public sealed class TenantOperationalBehaviorTests
 {
     private sealed record Mutation(Guid TenantId) : ITenantMutation;
     private sealed record Read(Guid TenantId);
 
-    [Fact, UnitCase("FN-030-02", "UTCID01", "A", Pre = "Tenant inactive", Input = "Tenant mutation",
+    [Fact, UnitCase("FN-030-02", "UTCID03", "A", Pre = "Tenant inactive", Input = "Tenant mutation",
         Return = "Handler not invoked", Exception = "BusinessException:409")]
-    public async Task FN030_02_UTCID01_InactiveTenantBlocksMutation()
+    public async Task FN030_02_UTCID03_InactiveTenantBlocksMutation()
     {
         var tenants = new FakeTenantValidation
         {
@@ -34,9 +34,9 @@ public sealed class TenantOperationalBehaviorTests
         Assert.Equal(TestData.TenantId, Assert.Single(tenants.Checked));
     }
 
-    [Fact, UnitCase("FN-030-02", "UTCID02", "N", Pre = "Tenant inactive", Input = "Read query",
+    [Fact, UnitCase("FN-030-02", "UTCID01", "N", Pre = "Tenant inactive", Input = "Read query",
         Return = "Read result without mutation gate", Exception = "None")]
-    public async Task FN030_02_UTCID02_ReadPassesThrough()
+    public async Task FN030_02_UTCID01_ReadPassesThrough()
     {
         var tenants = new FakeTenantValidation
         {

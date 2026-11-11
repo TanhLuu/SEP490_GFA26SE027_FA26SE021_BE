@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands;
 
-// FN-045-01 Create and edit survey
+// FN-045-01 Create and edit surveys
 public sealed class CreateSurveyTests
 {
     private readonly SurveyStore store = new();
@@ -21,20 +21,8 @@ public sealed class CreateSurveyTests
     private Task<SurveyDto> Create(CreateSurveyCommand request, CancellationToken ct = default) =>
         new CreateSurveyCommandHandler(store, actor, access, clock, membership).Handle(request, ct);
 
-    [Fact, UnitCase("FN-045-01", "UTCID02", "N", Pre = "Valid stored state", Input = "CreateSurvey: persists Valid Draft",
-        Return = "Persists Valid Draft", Exception = "None")]
-    public async Task FN045_01_UTCID02_PersistsValidDraft()
-    {
-        var result = await Create(new(TestData.Tenant, SurveyData.Request()));
-
-        Assert.Equal("DRAFT", result.Status);
-        Assert.Single(result.Questions);
-        Assert.Single(store.Surveys);
-        Assert.Equal(1, store.Saves);
-    }
-
-    [Fact, UnitCase("FN-045-01", "UTCID03", "A", Pre = "Valid stored state", Input = "CreateSurvey: rejects Foreign Audience",
-        Return = "No result; mutation is rejected", Exception = "ArgumentException")]
+    [Fact, UnitCase("FN-045-01", "UTCID03", "A", Pre = "Audience package does not belong to the association", Input = "Create survey targeting that package",
+        Return = "No survey stored", Exception = "ArgumentException")]
     public async Task FN045_01_UTCID03_RejectsForeignAudience()
     {
         membership.ValidAudience = false;

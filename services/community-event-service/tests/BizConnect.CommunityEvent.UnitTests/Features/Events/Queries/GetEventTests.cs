@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Events;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Queries;
 
-// FN-048-01 View and register for event
+// FN-048-01 View and register for events
 public sealed class GetEventTests
 {
     private readonly EventStore store = new();
@@ -19,9 +19,9 @@ public sealed class GetEventTests
     private Task<EventDto> Read(GetEventQuery request, CancellationToken ct = default) =>
         new GetEventQueryHandler(requests, store, access).Handle(request, ct);
 
-    [Fact, UnitCase("FN-048-01", "UTCID07", "N", Pre = "Valid stored state", Input = "GetEvent: returns Management Draft",
-        Return = "Returns Management Draft", Exception = "None")]
-    public async Task FN048_01_UTCID07_ReturnsManagementDraft()
+    [Fact, UnitCase("FN-048-01", "UTCID04", "N", Pre = "Event in DRAFT", Input = "Staff open the event for management",
+        Return = "Event returned without a participant lookup", Exception = "None")]
+    public async Task FN048_01_UTCID04_ReturnsManagementDraft()
     {
         var e = store.SeedEvent();
 

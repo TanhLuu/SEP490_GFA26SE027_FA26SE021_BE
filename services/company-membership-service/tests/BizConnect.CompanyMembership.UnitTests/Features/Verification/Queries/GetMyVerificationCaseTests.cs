@@ -5,14 +5,14 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Queries.Get
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Queries;
 
-// FN-022-03 Supplement, withdraw or cancel a case
+// FN-022-03 Supplement, withdraw or cancel a dossier by status
 public sealed class GetMyVerificationCaseTests
 {
     private readonly VerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-022-03", "UTCID12", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID12_ReturnsAuthorizedCaseWithCurrentValues()
+    [Fact, UnitCase("FN-022-03", "UTCID04", "N", Pre = "Own change case", Input = "Owner opens the case",
+        Return = "Case, current values and uploadable document types returned", Exception = "None")]
+    public async Task FN022_03_UTCID04_ReturnsAuthorizedCaseWithCurrentValues()
     {
         var row = _w.Seed();
 

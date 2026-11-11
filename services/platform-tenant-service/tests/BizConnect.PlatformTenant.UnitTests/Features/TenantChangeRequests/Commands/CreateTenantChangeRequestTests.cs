@@ -21,8 +21,8 @@ public sealed class CreateTenantChangeRequestTests
     private Task<TenantChangeRequestView> Create(TenantChangeRequestInput? input = null) =>
         new CreateTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, input ?? new("Business name changed", DisplayName: "New association")), default);
 
-    [Fact, UnitCase("FN-014-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-014-02", "UTCID01", "N", Pre = "Association profile verified", Input = "Propose display name 'New association'",
+        Return = "Draft AWAITING_TENANT, version 1; current profile unchanged", Exception = "None")]
     public async Task FN014_02_UTCID01_CreatesDraftWithoutChangingVerifiedProfile()
     {
         var old = _w.Store.Profile.DisplayName;
@@ -35,9 +35,9 @@ public sealed class CreateTenantChangeRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-014-02", "UTCID02", "A", Pre = "An open draft exists", Input = "Another draft",
+    [Fact, UnitCase("FN-014-02", "UTCID08", "A", Pre = "An open draft exists", Input = "Another draft",
         Return = "No duplicate", Exception = "ConflictException")]
-    public async Task FN014_02_UTCID02_RefusesSecondOpenRequest()
+    public async Task FN014_02_UTCID08_RefusesSecondOpenRequest()
     {
         _w.Store.Seed();
 

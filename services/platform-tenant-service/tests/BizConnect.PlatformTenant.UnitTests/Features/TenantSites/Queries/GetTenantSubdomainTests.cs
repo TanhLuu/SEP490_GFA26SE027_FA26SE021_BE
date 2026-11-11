@@ -15,9 +15,9 @@ public sealed class GetTenantSubdomainTests
     private Task<TenantSubdomainView> Read(GetTenantSubdomainQuery request, CancellationToken ct = default) =>
         new GetTenantSubdomainQueryHandler(_store, _store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-014-01", "UTCID05", "N", Pre = "ACTIVE tenant has no subdomain", Input = "Tenant subdomain query",
+    [Fact, UnitCase("FN-014-01", "UTCID04", "N", Pre = "ACTIVE tenant has no subdomain", Input = "Tenant subdomain query",
         Return = "Available suggestion; no mutation", Exception = "None")]
-    public async Task FN014_01_UTCID05_SuggestsWithoutAssigningPortal()
+    public async Task FN014_01_UTCID04_SuggestsWithoutAssigningPortal()
     {
         var result = await Read(new(TestData.TenantId));
 

@@ -18,8 +18,8 @@ public sealed class DocumentTypeSaveTests
     private Task<RegistrationDocumentTypeView> Save(Guid? id = null, long? version = null, bool required = false, ActiveStatus status = ActiveStatus.ACTIVE) =>
         new DocumentTypeSaveCommandHandler(Actions(), _store, _actor).Handle(new(id, new() { Name = "Establishment decision", Status = status, IsRequired = required, Version = version }), default);
 
-    [Fact, UnitCase("FN-024-01", "UTCID02", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-024-01", "UTCID02", "N", Pre = "SA manages document types", Input = "Create 'Establishment decision'",
+        Return = "Type created with a server code DOC_…", Exception = "None")]
     public async Task FN024_01_UTCID02_CreatesTypeWithServerGeneratedCode()
     {
         var result = await Save();
@@ -40,5 +40,13 @@ public sealed class DocumentTypeSaveTests
         await Expect.Failure(() => Save(row.DocumentTypeId, row.Version, true, ActiveStatus.INACTIVE), "REQUIRED_DOCUMENT_TYPE_MUST_BE_ACTIVE");
         Assert.Equal(ActiveStatus.ACTIVE, _store.Rows<RegistrationDocumentType>().Single().Status);
         Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-024-01", "UTCID05", "B", Pre = "Document type name may be at most 200 characters", Input = "Name of 201 characters",
+        Return = "No document type", Exception = "BusinessException:400 INVALID_DOCUMENT_TYPE")]
+    public async Task FN024_01_UTCID05_NameLongerThan200IsRejected()
+    {
+        await Expect.Failure(() => new DocumentTypeSaveCommandHandler(Actions(), _store, _actor).Handle(new(null, new() { Name = new string('a', 201), Status = ActiveStatus.ACTIVE }), default), "INVALID_DOCUMENT_TYPE");
+        Assert.Empty(_store.Added);
     }
 }

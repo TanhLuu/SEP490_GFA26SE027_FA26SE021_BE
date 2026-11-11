@@ -20,7 +20,7 @@ public sealed class ChangeTenantSubscriptionPlanTests
     private Task<SubscriptionChangeResponse> Change(bool consent = true) =>
         new ChangeTenantSubscriptionPlanCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, _w.Store.Target.PlanVersionId, SubscriptionOperation.CHANGE_PLAN, consent), default);
 
-    [Fact, UnitCase("FN-016-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Different plan with explicit time-loss consent",
+    [Fact, UnitCase("FN-016-02", "UTCID01", "N", Pre = "Association on an active plan", Input = "Different plan with explicit time-loss consent",
         Return = "Unpaid change and immutable instruction; current remains usable", Exception = "None")]
     public async Task FN016_02_UTCID01_CreatesChangeInstructionWithoutEndingUnpaidCurrentTerm()
     {
@@ -37,7 +37,7 @@ public sealed class ChangeTenantSubscriptionPlanTests
         Assert.True(source.ActivateImmediately);
     }
 
-    [Fact, UnitCase("FN-016-02", "UTCID02", "A", Pre = "Valid stored state", Input = "Change plan without consent",
+    [Fact, UnitCase("FN-016-02", "UTCID02", "A", Pre = "Association on an active plan", Input = "Change plan without consent",
         Return = "No purchase or invoice", Exception = "ApplicationValidationException")]
     public async Task FN016_02_UTCID02_RequiresConsentBeforeCreatingAnything()
     {
@@ -46,9 +46,9 @@ public sealed class ChangeTenantSubscriptionPlanTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-016-02", "UTCID03", "B", Pre = "Three consumed members; target limit one", Input = "Downgrade with consent",
+    [Fact, UnitCase("FN-016-02", "UTCID04", "B", Pre = "Three consumed members; target limit one", Input = "Downgrade with consent",
         Return = "Purchase accompanied by live-usage warning", Exception = "None")]
-    public async Task FN016_02_UTCID03_WarnsWhenUsageExceedsNewQuota()
+    public async Task FN016_02_UTCID04_WarnsWhenUsageExceedsNewQuota()
     {
         var quota = QuotaDefinitionRules.Create("ACTIVE_MEMBERS", "Members", "member", null);
         _w.Store.Target.Quotas.Add(new PlanVersionQuota { PlanVersionId = _w.Store.Target.PlanVersionId, QuotaId = quota.QuotaId, Quota = quota, LimitValue = 1 });

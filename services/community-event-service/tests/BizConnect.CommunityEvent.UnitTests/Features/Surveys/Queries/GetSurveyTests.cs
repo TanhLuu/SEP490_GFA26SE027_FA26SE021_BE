@@ -5,7 +5,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetSurvey;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Queries;
 
-// FN-045-03 Participate in survey
+// FN-045-03 Participate and view response status
 public sealed class GetSurveyTests
 {
     private readonly SurveyStore store = new();
@@ -15,9 +15,9 @@ public sealed class GetSurveyTests
     private readonly TestRequests requests = new();
     public GetSurveyTests() { requests.Returns(membership.Reader); }
 
-    [Fact, UnitCase("FN-045-03", "UTCID07", "N", Pre = "Valid stored state", Input = "GetSurvey: returns Questionnaire",
-        Return = "Returns Questionnaire", Exception = "None")]
-    public async Task FN045_03_UTCID07_ReturnsQuestionnaire()
+    [Fact, UnitCase("FN-045-03", "UTCID03", "N", Pre = "Survey with one question", Input = "Open the survey",
+        Return = "Questionnaire returned; access checked once", Exception = "None")]
+    public async Task FN045_03_UTCID03_ReturnsQuestionnaire()
     {
         var s = store.SeedSurvey();
 

@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.MemberProfiles.Queries.M
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MemberProfiles.Queries;
 
-// FN-030-01 View member list, profile and history (AA)
+// FN-030-01 View member list, profile and history
 public sealed class MemberPackageHistoryTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -15,9 +15,9 @@ public sealed class MemberPackageHistoryTests
     private readonly FakeDocuments _files=new();
     private MemberProfileActions Actions() => new(_store,_actor,new FakeProjections(_store),_files);
 
-    [Fact, UnitCase("FN-030-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_01_UTCID03_UsesPurchasedVersionNameAndPaidPeriod()
+    [Fact, UnitCase("FN-030-01", "UTCID01", "N", Pre = "Active member with one paid package term", Input = "AA views the member's package history",
+        Return = "Purchased version name 'Standard', PAID, invoice and paid end date", Exception = "None")]
+    public async Task FN030_01_UTCID01_UsesPurchasedVersionNameAndPaidPeriod()
     {
         TestData.ApprovedBusiness(_store);
         var member = TestData.Member(_store);

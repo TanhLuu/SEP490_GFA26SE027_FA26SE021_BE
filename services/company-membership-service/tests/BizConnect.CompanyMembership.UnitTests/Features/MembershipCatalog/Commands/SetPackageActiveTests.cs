@@ -13,8 +13,8 @@ public sealed class SetPackageActiveTests
 {
     private readonly MembershipCatalogWorld _w = new();
 
-    [Fact, UnitCase("FN-027-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-027-02", "UTCID01", "N", Pre = "Active package", Input = "Deactivate it",
+        Return = "Package INACTIVE; current version unchanged", Exception = "None")]
     public async Task FN027_02_UTCID01_DeactivatesCatalogWithoutChangingOffer()
     {
         var package = TestData.Package(_w.Store);
@@ -27,8 +27,8 @@ public sealed class SetPackageActiveTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-027-02", "UTCID02", "A", Pre = "Caller administers another association", Input = "Valid request",
-        Return = "Package stays active", Exception = "BusinessException:403")]
+    [Fact, UnitCase("FN-027-02", "UTCID02", "A", Pre = "Caller administers another association", Input = "Deactivate this package",
+        Return = "Package stays ACTIVE", Exception = "BusinessException 403")]
     public async Task FN027_02_UTCID02_OtherAssociationCannotDeactivatePackage()
     {
         var package = TestData.Package(_w.Store);

@@ -6,15 +6,15 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.SettleEvent
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands;
 
-// FN-048-04 Apply trusted event fee billing outcomes
+// FN-048-01 View and register for events
 public sealed class SettleEventFeesTests
 {
     private readonly AnnouncementStore store = new();
     private readonly AnnouncementClient client = new();
 
-    [Fact, UnitCase("FN-048-04", "UTCID13", "N", Pre = "Valid stored state", Input = "SettleEventFees: sends Deterministic Paid Outcome",
-        Return = "Sends Deterministic Paid Outcome", Exception = "None")]
-    public async Task FN048_04_UTCID13_SendsDeterministicPaidOutcome()
+    [Fact, UnitCase("FN-048-01", "UTCID09", "N", Pre = "Event fee invoice I is PAID in billing", Input = "Settle event fees twice",
+        Return = "One payment-verified outcome per run with the same event id (replay-safe)", Exception = "None")]
+    public async Task FN048_01_UTCID09_SendsDeterministicPaidOutcome()
     {
         var invoice = Guid.NewGuid();
         var registration = Guid.NewGuid();
@@ -34,9 +34,9 @@ public sealed class SettleEventFeesTests
         Assert.Equal(registration, first.Notice.RegistrationId);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID14", "A", Pre = "Valid stored state", Input = "SettleEventFees: ignores Unmatched Invoice",
-        Return = "Ignores Unmatched Invoice", Exception = "None")]
-    public async Task FN048_04_UTCID14_IgnoresUnmatchedInvoice()
+    [Fact, UnitCase("FN-048-01", "UTCID22", "A", Pre = "Pending event fee whose invoice is not returned by billing", Input = "Settle event fees",
+        Return = "0 settled; no outcome sent", Exception = "None")]
+    public async Task FN048_01_UTCID22_IgnoresUnmatchedInvoice()
     {
         store.Fees.Add(new(TestData.Tenant, Guid.NewGuid(), Guid.NewGuid(), TestData.Account, TestData.Company, Guid.NewGuid(), TestData.Now));
         var billing = new EventBoundary

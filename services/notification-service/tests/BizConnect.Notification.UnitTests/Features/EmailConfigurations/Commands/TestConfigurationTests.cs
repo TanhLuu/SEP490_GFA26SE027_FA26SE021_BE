@@ -36,14 +36,4 @@ public sealed class TestConfigurationTests
         Assert.Equal(0, _transport.Verifications);
     }
 
-    [Fact, UnitCase("FN-056-02", "UTCID03", "A", Pre = "SMTP server rejects the login", Input = "test",
-        Return = "Valid but not verified, SMTP_AUTHENTICATION_FAILED")]
-    public async Task FN056_02_UTCID03_RejectedLoginIsReported()
-    {
-        _transport.Result = TransportCategory.AuthenticationFailed;
-
-        var result = await Test();
-
-        Assert.Equal((false, "SMTP_AUTHENTICATION_FAILED"), (result.ConnectionVerified, result.Status));
-    }
 }

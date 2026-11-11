@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Queries;
 
-// FN-015-01 Create and update platform plans
+// FN-015-01 Create and update platform packages
 public sealed class GetAvailablePlanTests
 {
     private readonly FakeCatalog _store = new();
@@ -15,9 +15,9 @@ public sealed class GetAvailablePlanTests
     private Task<PlatformPlanDetailResponse> Read(GetAvailablePlanQuery request, CancellationToken ct = default) =>
         new GetAvailablePlanQueryHandler(_store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-015-01", "UTCID06", "N", Pre = "Valid stored state", Input = "Existing active plan id",
+    [Fact, UnitCase("FN-015-01", "UTCID04", "N", Pre = "Active plan with one version", Input = "AA opens the plan for purchase",
         Return = "Plan detail and versions", Exception = "None")]
-    public async Task FN015_01_UTCID06_ReturnsPlanVersions()
+    public async Task FN015_01_UTCID04_ReturnsPlanVersions()
     {
         var result = await Read(new(_store.Plans[0].PlanId));
 

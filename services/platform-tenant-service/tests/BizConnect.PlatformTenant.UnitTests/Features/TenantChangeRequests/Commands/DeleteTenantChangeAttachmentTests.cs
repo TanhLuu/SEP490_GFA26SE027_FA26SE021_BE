@@ -27,9 +27,9 @@ public sealed class DeleteTenantChangeAttachmentTests
     private Task Delete(TenantChangeRequest row, TenantChangeAttachment file) =>
         new DeleteTenantChangeAttachmentCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, _files, Gate()).Handle(new(TestData.TenantId, row.RequestId, file.AttachmentId, row.Version), default);
 
-    [Fact, UnitCase("FN-014-02", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN014_02_UTCID03_DeletesDraftFileAndStoredObject()
+    [Fact, UnitCase("FN-014-02", "UTCID02", "N", Pre = "Draft change request with one attachment", Input = "Delete the attachment",
+        Return = "File removed from storage; draft version 2", Exception = "None")]
+    public async Task FN014_02_UTCID02_DeletesDraftFileAndStoredObject()
     {
         var row = _w.Store.Seed();
 

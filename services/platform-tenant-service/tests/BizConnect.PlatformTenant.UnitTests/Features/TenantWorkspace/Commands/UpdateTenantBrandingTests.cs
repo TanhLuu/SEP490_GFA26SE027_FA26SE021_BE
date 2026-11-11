@@ -17,9 +17,9 @@ public sealed class UpdateTenantBrandingTests
     private Task<TenantBrandingResponse> Update(string primary = "#123456") =>
         new UpdateTenantBrandingCommandHandler(_w.Access(), _w.Clock, _w.Gate(), _w.Actor, _w.Actions()).Handle(new(TestData.TenantId, new(primary, "#BC8B42", _w.Store.Row!.Branding?.UpdatedAt ?? DateTimeOffset.MinValue)), default);
 
-    [Fact, UnitCase("FN-014-01", "UTCID08", "N", Pre = "Tenant has an uploaded logo", Input = "Valid primary and secondary colors",
+    [Fact, UnitCase("FN-014-01", "UTCID07", "N", Pre = "Tenant has an uploaded logo", Input = "Valid primary and secondary colors",
         Return = "Colors saved and audited; uploaded key retained", Exception = "None")]
-    public async Task FN014_01_UTCID08_SavesColorsWithoutReplacingImageKeys()
+    public async Task FN014_01_UTCID07_SavesColorsWithoutReplacingImageKeys()
     {
         await TestData.SeedLogo(_w.Store.Row!, _w.Files);
         var original = _w.Store.Row!.Branding!.LogoObjectKey;
@@ -31,9 +31,9 @@ public sealed class UpdateTenantBrandingTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-014-01", "UTCID09", "B", Pre = "Valid stored state", Input = "Non-hexadecimal primary color",
+    [Fact, UnitCase("FN-014-01", "UTCID19", "B", Pre = "Brand colors must be hexadecimal", Input = "Primary color '#GGGGGG'",
         Return = "No write", Exception = "ApplicationValidationException")]
-    public async Task FN014_01_UTCID09_RejectsInvalidColorBeforeSaving()
+    public async Task FN014_01_UTCID19_RejectsInvalidColorBeforeSaving()
     {
         await Assert.ThrowsAsync<ApplicationValidationException>(() => Update("#GGGGGG"));
         Assert.Equal(0, _w.Store.Saves);

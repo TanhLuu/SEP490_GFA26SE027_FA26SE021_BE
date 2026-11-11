@@ -17,9 +17,9 @@ public sealed class GetPublicCompanyProfileTests
     private Task<PublicProfile> Read() =>
         new GetPublicCompanyProfileQueryHandler(_w.Actions(), _representative).Handle(new(TestData.CompanyId), default);
 
-    [Fact, UnitCase("FN-020-03", "UTCID06", "N", Pre = "Contact and representative visibility disabled", Input = "Valid request",
-        Return = "Private fields omitted", Exception = "None")]
-    public async Task FN020_03_UTCID06_RedactsFieldsWithoutExplicitConsent()
+    [Fact, UnitCase("FN-020-03", "UTCID02", "N", Pre = "Company has not chosen to show contact or representative", Input = "Guest opens the public profile",
+        Return = "Display name shown; email, phone, address hidden; representative not looked up", Exception = "None")]
+    public async Task FN020_03_UTCID02_RedactsFieldsWithoutExplicitConsent()
     {
         _w.Store.Seed(TestData.Company());
 

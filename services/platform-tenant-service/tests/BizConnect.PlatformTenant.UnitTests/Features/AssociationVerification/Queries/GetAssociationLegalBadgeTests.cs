@@ -6,13 +6,13 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Que
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Queries;
 
-// FN-011-02 View the association public page
+// FN-011-02 View association public page content
 public sealed class GetAssociationLegalBadgeTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-011-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-011-02", "UTCID01", "N", Pre = "Approved dossier; re-verification due now", Input = "Read the public legal badge",
+        Return = "Verified with approval date; re-verification overdue", Exception = "None")]
     public async Task FN011_02_UTCID01_ShowsApprovalAndOverdueReverification()
     {
         _w.Store.Seed(AssociationVerificationStatus.APPROVED);

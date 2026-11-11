@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetCommitted
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Queries;
 
-// FN-048-01 View and register for event
+// FN-048-01 View and register for events
 public sealed class GetCommittedRegistrationTests
 {
     private readonly EventStore store = new();
@@ -15,9 +15,9 @@ public sealed class GetCommittedRegistrationTests
     private readonly TestRequests requests = new();
     public GetCommittedRegistrationTests() { requests.Returns(false); requests.Returns(boundary.Participant); }
 
-    [Fact, UnitCase("FN-048-01", "UTCID06", "N", Pre = "Valid stored state", Input = "GetCommittedRegistration: returns Committed Invoice State",
-        Return = "Returns Committed Invoice State", Exception = "None")]
-    public async Task FN048_01_UTCID06_ReturnsCommittedInvoiceState()
+    [Fact, UnitCase("FN-048-01", "UTCID03", "N", Pre = "Paid registration; invoice linked after the response was built", Input = "Read the committed registration",
+        Return = "Response carries the committed invoice id", Exception = "None")]
+    public async Task FN048_01_UTCID03_ReturnsCommittedInvoiceState()
     {
         var e = store.SeedEvent(EventStatus.OPEN, true);
         var r = store.SeedRegistration(e);

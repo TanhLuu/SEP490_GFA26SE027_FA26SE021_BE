@@ -12,9 +12,9 @@ public sealed class GetCompanyProfileTests
 {
     private readonly CompaniesWorld _w = new();
 
-    [Fact, UnitCase("FN-020-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN020_01_UTCID03_ReturnsOwnedProfileAndOwnedApprovedDossier()
+    [Fact, UnitCase("FN-020-01", "UTCID02", "N", Pre = "Own company with an approved registration", Input = "Owner opens the company profile",
+        Return = "Profile and the approved registration id returned; nothing saved", Exception = "None")]
+    public async Task FN020_01_UTCID02_ReturnsOwnedProfileAndOwnedApprovedDossier()
     {
         _w.Store.Seed(TestData.Company());
         var registration = _w.Store.Seed(new BusinessRegistration { RegistrationId = Guid.NewGuid(), CompanyId = TestData.CompanyId, ApplicantAccountId = TestData.AccountId, Status = BusinessRegistrationStatus.APPROVED, ReviewedAt = TestData.Now });

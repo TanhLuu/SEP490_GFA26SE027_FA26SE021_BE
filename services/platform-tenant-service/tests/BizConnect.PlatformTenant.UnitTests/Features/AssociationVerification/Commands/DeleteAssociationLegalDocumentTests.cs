@@ -18,9 +18,9 @@ public sealed class DeleteAssociationLegalDocumentTests
     private Task<AssociationLegalView> Delete(LegalCase row, AssociationVerificationDocument file) =>
         new DeleteAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, file.DocumentId, row.Version), default);
 
-    [Fact, UnitCase("FN-012-04", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_04_UTCID03_DeletesUnsubmittedEvidence()
+    [Fact, UnitCase("FN-012-04", "UTCID02", "N", Pre = "Draft dossier with one unsubmitted document", Input = "Delete the document",
+        Return = "Document removed and file deleted", Exception = "None")]
+    public async Task FN012_04_UTCID02_DeletesUnsubmittedEvidence()
     {
         var row = _w.Store.Seed();
 
@@ -32,9 +32,9 @@ public sealed class DeleteAssociationLegalDocumentTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-012-04", "UTCID04", "A", Pre = "Evidence already submitted", Input = "Valid request",
-        Return = "Reviewed evidence retained", Exception = "ConflictException")]
-    public async Task FN012_04_UTCID04_RetainsPreviouslySubmittedEvidence()
+    [Fact, UnitCase("FN-012-04", "UTCID09", "A", Pre = "Dossier NEED_MORE_INFO; document was submitted earlier", Input = "Delete that document",
+        Return = "Document and file kept", Exception = "ConflictException")]
+    public async Task FN012_04_UTCID09_RetainsPreviouslySubmittedEvidence()
     {
         var row = _w.Store.Seed(AssociationVerificationStatus.NEED_MORE_INFO);
 

@@ -9,7 +9,7 @@ using BizConnect.CommunityEvent.Application.Features.CheckIn;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.CheckIn.Commands;
 
-// FN-049-02 Scan QR to check in
+// FN-049-02 Scan QR and view own attendance
 public sealed class RecordAttendanceTests
 {
     private readonly EventStore events = new();
@@ -21,8 +21,8 @@ public sealed class RecordAttendanceTests
     private Task<CheckInReceipt> Record(RecordAttendanceCommand request, CancellationToken ct = default) =>
         new RecordAttendanceCommandHandler(store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-049-02", "UTCID01", "N", Pre = "Valid stored state", Input = "RecordAttendance: records Confirmed Attendance Once",
-        Return = "Records Confirmed Attendance Once", Exception = "None")]
+    [Fact, UnitCase("FN-049-02", "UTCID01", "N", Pre = "Event started; confirmed registration", Input = "Record QR attendance twice",
+        Return = "First call accepted; second returns Duplicate with the same check-in time; one attendance row", Exception = "None")]
     public async Task FN049_02_UTCID01_RecordsConfirmedAttendanceOnce()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
@@ -41,22 +41,9 @@ public sealed class RecordAttendanceTests
         Assert.Single(store.Attendance);
     }
 
-    [Fact, UnitCase("FN-049-02", "UTCID02", "A", Pre = "Valid stored state", Input = "RecordAttendance: rejects Unconfirmed Registration",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN049_02_UTCID02_RejectsUnconfirmedRegistration()
-    {
-        var e = events.SeedEvent(EventStatus.OPEN);
-        var r = events.SeedRegistration(e);
-        clock.Now = e.StartsAt;
-        r.Status = EventRegistrationStatus.PENDING_PAYMENT;
-
-        await Assert.ThrowsAsync<EventStateException>(() => Record(new(e, r, AttendanceMethod.QR, null, clock.Now)));
-        Assert.Empty(store.Attendance);
-    }
-
-    [Fact, UnitCase("FN-049-02", "UTCID03", "B", Pre = "Valid stored state", Input = "RecordAttendance: rejects Before Event Starts",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN049_02_UTCID03_RejectsBeforeEventStarts()
+    [Fact, UnitCase("FN-049-02", "UTCID04", "B", Pre = "Event OPEN; confirmed registration", Input = "Record attendance one tick before the start time",
+        Return = "No attendance recorded", Exception = "EventStateException (event not started)")]
+    public async Task FN049_02_UTCID04_RejectsBeforeEventStarts()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);

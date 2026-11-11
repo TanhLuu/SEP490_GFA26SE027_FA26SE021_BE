@@ -10,7 +10,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Ap
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
-// FN-018-03 Exchange messages and add photos
+// FN-018-03 Exchange and add photos
 public sealed class ApplySupportConversationActionTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -24,9 +24,9 @@ public sealed class ApplySupportConversationActionTests
     private Task<SupportRequestResponse> Apply(string action = "REPLY") =>
         new ApplySupportConversationActionCommandHandler(_w.Access(), _w.Actor, _w.Clock, _w.Actions()).Handle(new(null, _request.SupportRequestId, action, new(Guid.NewGuid(), _request.Version, "Reply")), default);
 
-    [Fact, UnitCase("FN-018-03", "UTCID04", "N", Pre = "Valid stored state", Input = "Current version and unique reply identity",
-        Return = "Reply, notice and version saved once", Exception = "None")]
-    public async Task FN018_03_UTCID04_RecordsAuthorizedReplyAndNotice()
+    [Fact, UnitCase("FN-018-03", "UTCID03", "N", Pre = "Open support request at version 0; caller is SA", Input = "Reply with the current version and a new reply id",
+        Return = "Request IN_PROGRESS, version 1; reply and notice saved once", Exception = "None")]
+    public async Task FN018_03_UTCID03_RecordsAuthorizedReplyAndNotice()
     {
         var result = await Apply();
 

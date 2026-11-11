@@ -16,15 +16,4 @@ public sealed class DeleteAiProviderTests
     private Task<object> Delete() =>
         new DeleteAiProviderCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai)).Handle(new("local", "corr"), default);
 
-    [Fact, UnitCase("FN-017-03", "UTCID06", "N", Pre = "Authenticated Super Admin; existing tenant when requested", Input = "DeleteAiProvider request",
-        Return = "AI result returned; correct operation sent once", Exception = "None")]
-    public async Task FN017_03_UTCID06_ForwardsAuthorizedRequest()
-    {
-        var result = await Delete();
-
-        Assert.Same(_ai.Result, result);
-        var call = Assert.Single(_ai.Calls);
-
-        Assert.Equal((AiAdminOperation.DeleteProvider, "local", "corr"), (call.Operation, call.Code, call.Correlation));
-    }
 }

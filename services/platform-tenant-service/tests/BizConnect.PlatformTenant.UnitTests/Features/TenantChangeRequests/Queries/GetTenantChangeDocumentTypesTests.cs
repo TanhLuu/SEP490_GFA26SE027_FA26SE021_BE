@@ -16,9 +16,9 @@ public sealed class GetTenantChangeDocumentTypesTests
     private TenantAccessPolicy Access() => new(_actor);
     public GetTenantChangeDocumentTypesTests() { _actor.Granted.Add(TenantPermissions.ProfileUpdate); _actor.Granted.Add(TenantPermissions.ProfileRead); }
 
-    [Fact, UnitCase("FN-014-02", "UTCID09", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN014_02_UTCID09_ReturnsAcceptedDocumentTypes()
+    [Fact, UnitCase("FN-014-02", "UTCID07", "N", Pre = "Association administrator", Input = "List document types for change requests",
+        Return = "Accepted types from the catalog", Exception = "None")]
+    public async Task FN014_02_UTCID07_ReturnsAcceptedDocumentTypes()
     {
         var result = await new GetTenantChangeDocumentTypesQueryHandler(_store, Access(), _actor, _catalog).Handle(new(TestData.TenantId), default);
 

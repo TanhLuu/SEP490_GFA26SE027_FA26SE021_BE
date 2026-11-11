@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Content;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands;
 
-// FN-043-02 Publish, archive and restore news
+// FN-043-02 Publish, archive and restore articles
 public sealed class PublishArticleTests
 {
     private readonly ContentStore store = new();
@@ -19,9 +19,9 @@ public sealed class PublishArticleTests
     private Task<ArticleResponse> Publish(PublishArticleCommand request, CancellationToken ct = default) =>
         new PublishArticleCommandHandler(store, unit, unit, access, clock).Handle(request, ct);
 
-    [Fact, UnitCase("FN-043-02", "UTCID03", "N", Pre = "Valid stored state", Input = "PublishArticle: transitions And Persists",
-        Return = "Transitions And Persists", Exception = "None")]
-    public async Task FN043_02_UTCID03_TransitionsAndPersists()
+    [Fact, UnitCase("FN-043-02", "UTCID02", "N", Pre = "Draft article at version 1", Input = "Publish with version 1",
+        Return = "Article PUBLISHED, version 2; saved once; announcement queued", Exception = "None")]
+    public async Task FN043_02_UTCID02_TransitionsAndPersists()
     {
         var a = store.SeedArticle(ArticleStatus.DRAFT);
         unit.OnSave = store.Save;
@@ -34,9 +34,9 @@ public sealed class PublishArticleTests
         Assert.Single(unit.Messages);
     }
 
-    [Fact, UnitCase("FN-043-02", "UTCID04", "A", Pre = "Valid stored state", Input = "PublishArticle: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "ContentStateException")]
-    public async Task FN043_02_UTCID04_RejectsStaleVersion()
+    [Fact, UnitCase("FN-043-02", "UTCID07", "A", Pre = "Draft article at version 1", Input = "Publish with version 2",
+        Return = "Article stays DRAFT; nothing saved or queued", Exception = "ContentStateException (stale version)")]
+    public async Task FN043_02_UTCID07_RejectsStaleVersion()
     {
         var a = store.SeedArticle(ArticleStatus.DRAFT);
 
@@ -46,9 +46,9 @@ public sealed class PublishArticleTests
         Assert.Equal(0, unit.Saves);
     }
 
-    [Fact, UnitCase("FN-043-02", "UTCID06", "N", Pre = "Draft article", Input = "PublishArticle with NotifyMembers = false",
+    [Fact, UnitCase("FN-043-02", "UTCID04", "N", Pre = "Draft article", Input = "PublishArticle with NotifyMembers = false",
         Return = "Published quietly: the queued event carries notifyReaders = false", Exception = "None")]
-    public async Task FN043_02_UTCID06_PublishesQuietlyWhenAsked()
+    public async Task FN043_02_UTCID04_PublishesQuietlyWhenAsked()
     {
         var a = store.SeedArticle(ArticleStatus.DRAFT);
         unit.OnSave = store.Save;

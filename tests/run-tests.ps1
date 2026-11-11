@@ -56,7 +56,7 @@ function Invoke-UnitTests {
     try {
         $ErrorActionPreference = "Continue"
         try {
-            & $Python -m pytest tests/test_report5_units.py -q "--junitxml=$directory/ai-unit.xml" *> (Join-Path $directory "ai-unit.log")
+            & $Python -m pytest tests/test_report5_units.py tests/test_engagement_classification.py -q "--junitxml=$directory/ai-unit.xml" *> (Join-Path $directory "ai-unit.log")
             $code = $LASTEXITCODE
         }
         finally { $ErrorActionPreference = "Stop" }

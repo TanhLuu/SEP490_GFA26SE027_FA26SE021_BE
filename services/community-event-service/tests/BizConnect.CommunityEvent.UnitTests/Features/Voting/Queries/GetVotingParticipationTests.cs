@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Queries;
 
-// FN-046-02 Cast vote and view participation status
+// FN-046-02 Cast a vote and view participation status
 public sealed class GetVotingParticipationTests
 {
     private readonly VotingStore store = new();
@@ -18,9 +18,9 @@ public sealed class GetVotingParticipationTests
     private Task<VotingParticipationDto> Read(GetVotingParticipationQuery request, CancellationToken ct = default) =>
         new GetVotingParticipationQueryHandler(requests, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-02", "UTCID07", "N", Pre = "Valid stored state", Input = "GetVotingParticipation: returns Snapshot Participation",
-        Return = "Returns Snapshot Participation", Exception = "None")]
-    public async Task FN046_02_UTCID07_ReturnsSnapshotParticipation()
+    [Fact, UnitCase("FN-046-02", "UTCID05", "N", Pre = "Voting session OPEN; member eligible, not voted", Input = "Member reads own participation",
+        Return = "Eligible = true, HasVoted = false, 2 options", Exception = "None")]
+    public async Task FN046_02_UTCID05_ReturnsSnapshotParticipation()
     {
         var s = VotingData.Session(VotingSessionStatus.OPEN);
         store.Seed(s);

@@ -20,9 +20,9 @@ public sealed class GetDraftArticleFileTests
     private Task<ArticleFileDownload> Read(GetDraftArticleFileQuery request, CancellationToken ct = default) =>
         new GetDraftArticleFileQueryHandler(store, access, actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-044-02", "UTCID05", "N", Pre = "Valid stored state", Input = "GetDraftArticleFile: downloads Authorized File",
-        Return = "Downloads Authorized File", Exception = "None")]
-    public async Task FN044_02_UTCID05_DownloadsAuthorizedFile()
+    [Fact, UnitCase("FN-044-02", "UTCID02", "N", Pre = "PDF uploaded and attached to the article", Input = "Authorized staff download the draft file",
+        Return = "File content returned", Exception = "None")]
+    public async Task FN044_02_UTCID02_DownloadsAuthorizedFile()
     {
         var id = Guid.NewGuid();
         var file = new ArticleFile

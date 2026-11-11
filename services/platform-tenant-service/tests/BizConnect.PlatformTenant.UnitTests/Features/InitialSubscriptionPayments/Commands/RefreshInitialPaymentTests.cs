@@ -18,9 +18,9 @@ public sealed class RefreshInitialPaymentTests
     private Task<JsonElement> Refresh() =>
         new RefreshInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(_store.Registration!.AssociationRegistrationId, Guid.NewGuid()), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID07", "N", Pre = "Caller owns the established registration and pending initial term", Input = "RefreshInitialPayment request",
+    [Fact, UnitCase("FN-012-03", "UTCID06", "N", Pre = "Caller owns the established registration and pending initial term", Input = "RefreshInitialPayment request",
         Return = "Billing response; source and tenant scope bound correctly", Exception = "None")]
-    public async Task FN012_03_UTCID07_ForwardsOnlyOwnedInitialPurchase()
+    public async Task FN012_03_UTCID06_ForwardsOnlyOwnedInitialPurchase()
     {
         var result = await Refresh();
 

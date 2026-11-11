@@ -7,14 +7,14 @@ using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Qu
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipMaintenance.Queries;
 
-// FN-028-05 Apply verified billing and maintain membership terms
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class ListAiTenantsTests
 {
     private readonly FakeCompanyStore _store=new();
 
-    [Fact, UnitCase("FN-028-05", "UTCID09", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_05_UTCID09_ReturnsMaintenanceCandidates()
+    [Fact, UnitCase("FN-028-01", "UTCID15", "N", Pre = "One association with an active member", Input = "List associations for AI maintenance",
+        Return = "That association returned", Exception = "None")]
+    public async Task FN028_01_UTCID15_ReturnsMaintenanceCandidates()
     {
         var id = TestData.TenantId;
         _store.Seed(new Membership { MembershipId = Guid.NewGuid(), CompanyId = TestData.CompanyId, TenantId = id, Status = MembershipStatus.ACTIVE });

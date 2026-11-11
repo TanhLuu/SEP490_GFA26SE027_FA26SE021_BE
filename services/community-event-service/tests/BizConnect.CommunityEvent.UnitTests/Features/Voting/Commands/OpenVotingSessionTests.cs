@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-01 Create and manage voting session lifecycle
+// FN-046-01 Create, edit and manage session lifecycle
 public sealed class OpenVotingSessionTests
 {
     private readonly VotingStore store = new();
@@ -22,9 +22,9 @@ public sealed class OpenVotingSessionTests
     private Task<VotingDto> Open(OpenVotingSessionCommand request, CancellationToken ct = default) =>
         new OpenVotingSessionCommandHandler(store, boundary, clock, access, boundary, unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-01", "UTCID05", "N", Pre = "Valid stored state", Input = "OpenVotingSession: snapshots Distinct Eligible Members",
-        Return = "Snapshots Distinct Eligible Members", Exception = "None")]
-    public async Task FN046_01_UTCID05_SnapshotsDistinctEligibleMembers()
+    [Fact, UnitCase("FN-046-01", "UTCID04", "N", Pre = "Voting session DRAFT; directory returns the same membership twice", Input = "Open the session",
+        Return = "Session OPEN; one eligibility row (deduplicated); opening notice queued", Exception = "None")]
+    public async Task FN046_01_UTCID04_SnapshotsDistinctEligibleMembers()
     {
         var s = VotingData.Session();
         store.Seed(s, false);

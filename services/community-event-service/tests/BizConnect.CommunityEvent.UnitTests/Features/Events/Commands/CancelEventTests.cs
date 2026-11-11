@@ -16,8 +16,8 @@ public sealed class CancelEventTests
     private Task<EventDto> Cancel(CancelEventCommand request, CancellationToken ct = default) =>
         new CancelEventCommandHandler(_w.Store, _w.Store, _w.Boundary, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-03", "UTCID01", "N", Pre = "Valid stored state", Input = "CancelEvent: persists Valid Transition",
-        Return = "Persists Valid Transition", Exception = "None")]
+    [Fact, UnitCase("FN-047-03", "UTCID01", "N", Pre = "Event OPEN at version 1", Input = "Cancel with version 1",
+        Return = "Event CANCELLED, version 2; saved once", Exception = "None")]
     public async Task FN047_03_UTCID01_PersistsValidTransition()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN);
@@ -29,9 +29,9 @@ public sealed class CancelEventTests
         Assert.Equal(1, _w.Store.Flushes);
     }
 
-    [Fact, UnitCase("FN-047-03", "UTCID02", "A", Pre = "Valid stored state", Input = "CancelEvent: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public async Task FN047_03_UTCID02_RejectsStaleVersion()
+    [Fact, UnitCase("FN-047-03", "UTCID03", "A", Pre = "Event OPEN at version 1", Input = "Cancel with version 2",
+        Return = "Event stays OPEN; nothing saved", Exception = "EventStateException (stale version)")]
+    public async Task FN047_03_UTCID03_RejectsStaleVersion()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN);
 
@@ -41,9 +41,9 @@ public sealed class CancelEventTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Fact, UnitCase("FN-047-03", "UTCID03", "A", Pre = "Valid stored state", Input = "CancelEvent: preserves Event When Billing Rejects Cancellation",
-        Return = "No result; mutation is rejected", Exception = "EventPaymentConflictException")]
-    public async Task FN047_03_UTCID03_PreservesEventWhenBillingRejectsCancellation()
+    [Fact, UnitCase("FN-047-03", "UTCID04", "A", Pre = "Paid event; an attendee has already paid (billing refuses)", Input = "Cancel the event",
+        Return = "Event stays OPEN; registration unchanged; nothing saved", Exception = "EventPaymentConflictException EVENT_PAYMENT_ALREADY_COLLECTED")]
+    public async Task FN047_03_UTCID04_PreservesEventWhenBillingRejectsCancellation()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         _w.Store.Registrations.Add(TestData.Registration(e));

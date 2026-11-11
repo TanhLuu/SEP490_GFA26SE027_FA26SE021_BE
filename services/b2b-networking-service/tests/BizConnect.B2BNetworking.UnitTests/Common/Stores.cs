@@ -114,6 +114,7 @@ public sealed class MessagingStore : IMessagingStore
 {
     public readonly List<Conversation> Conversations = new();
     public readonly List<Guid> ClosedConnections = new();
+    public readonly List<ConversationHistoryClear> Clears = new();
 
     public Task<Conversation?> GetConversationAsync(Guid company, Guid id, CancellationToken ct) => Task.FromResult(Conversations.FirstOrDefault(c => c.ConversationId == id));
     public Task<ConversationRelationship?> GetRelationshipAsync(Guid company, Guid id, CancellationToken ct) => Task.FromResult<ConversationRelationship?>(null);
@@ -128,9 +129,9 @@ public sealed class MessagingStore : IMessagingStore
     public Task<bool> IsAttachmentStoredAsync(string objectKey, CancellationToken ct) => Task.FromResult(false);
     public Task<MessageAttachment?> GetAccessibleAttachmentAsync(Guid company, Guid account, Guid id, CancellationToken ct) => Task.FromResult<MessageAttachment?>(null);
     public Task LockConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;
-    public Task<ConversationHistoryClear?> GetClearAsync(Guid request, CancellationToken ct) => Task.FromResult<ConversationHistoryClear?>(null);
+    public Task<ConversationHistoryClear?> GetClearAsync(Guid request, CancellationToken ct) => Task.FromResult(Clears.FirstOrDefault(c => c.RequestId == request));
     public Task<long> LatestSequenceAsync(Guid conversation, CancellationToken ct) => Task.FromResult(0L);
-    public void Add(ConversationHistoryClear clear) { }
+    public void Add(ConversationHistoryClear clear) => Clears.Add(clear);
     public Task CloseByConnectionAsync(Guid connection, CancellationToken ct) { ClosedConnections.Add(connection); return Task.CompletedTask; }
 }
 

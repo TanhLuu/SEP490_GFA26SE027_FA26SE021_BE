@@ -5,14 +5,14 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Que
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Queries;
 
-// FN-028-04 Enforce membership allowances and platform quotas
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class AllowanceFieldsTests
 {
     private readonly TestActor _actor=new();
 
-    [Fact, UnitCase("FN-028-04", "UTCID10", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_04_UTCID10_ReturnsOnlyImplementedAllowanceFields()
+    [Fact, UnitCase("FN-028-01", "UTCID09", "N", Pre = "Package benefit configuration", Input = "List allowance fields",
+        Return = "4 implemented fields including aiQuestionsPerMonth", Exception = "None")]
+    public async Task FN028_01_UTCID09_ReturnsOnlyImplementedAllowanceFields()
     {
         var result = await new AllowanceFieldsQueryHandler(_actor).Handle(new(), default);
 

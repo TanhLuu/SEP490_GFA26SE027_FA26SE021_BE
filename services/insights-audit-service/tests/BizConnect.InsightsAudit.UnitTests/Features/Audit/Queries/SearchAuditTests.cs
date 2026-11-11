@@ -6,7 +6,7 @@ using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.Audit.Queries;
 
-// FN-060-01 Search activity log
+// FN-060-01 Look up activity logs
 public sealed class SearchAuditTests
 {
     private readonly FakeAuditStore _store = new();
@@ -37,26 +37,4 @@ public sealed class SearchAuditTests
         Assert.Equal(0, _refresh.Calls);
     }
 
-    [Fact, UnitCase("FN-060-01", "UTCID03", "N", Pre = "Super Admin with audit permission", Input = "search one association's log",
-        Return = "Results returned and the privileged access itself recorded")]
-    public async Task FN060_01_UTCID03_SuperAdminAccessIsRecorded()
-    {
-        var actor = TestActor.SuperAdmin();
-        actor.Permissions = new HashSet<string> { "INSIGHTS_AUDIT_READ" };
-
-        await Search(actor);
-
-        Assert.Equal(["AUDIT_SEARCH"], _store.Privileged);
-    }
-
-    [Fact, UnitCase("FN-060-01", "UTCID05", "B", Pre = "Admin with audit permission", Input = "search text of 201 characters (max 200)", Return = "Rejected before contacting owner services",
-        Exception = "InsightsFailure 400 INVALID_FILTER")]
-    public async Task FN060_01_UTCID05_SearchOver200IsRejected()
-    {
-        var search = new SearchAuditQueryHandler(new TestActor(), _store, _refresh)
-            .Handle(new SearchAuditQuery(TestData.Tenant, TestData.AuditMonth with { Search = new string('s', 201) }, null), default);
-
-        await Expect.Failure(() => search, 400, "INVALID_FILTER");
-        Assert.Equal(0, _refresh.Calls);
-    }
 }

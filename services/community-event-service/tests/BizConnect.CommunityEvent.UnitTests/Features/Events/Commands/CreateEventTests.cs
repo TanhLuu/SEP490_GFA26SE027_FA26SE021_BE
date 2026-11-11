@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.CreateEvent
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands;
 
-// FN-047-01 Create and update event
+// FN-047-01 Create and update events
 public sealed class CreateEventTests
 {
     private readonly EventStore store = new();
@@ -22,9 +22,9 @@ public sealed class CreateEventTests
     private Task<EventDto> Create(CreateEventCommand request, CancellationToken ct = default) =>
         new CreateEventCommandHandler(store, store, boundary, access, actor, clock).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-01", "UTCID04", "B", Pre = "Valid stored state", Input = "CreateEvent: rejects At Quota Boundary",
-        Return = "No result; mutation is rejected", Exception = "EventQuotaExceededException")]
-    public async Task FN047_01_UTCID04_RejectsAtQuotaBoundary()
+    [Fact, UnitCase("FN-047-01", "UTCID03", "B", Pre = "Association event quota is 0", Input = "Create an event",
+        Return = "No event stored", Exception = "EventQuotaExceededException")]
+    public async Task FN047_01_UTCID03_RejectsAtQuotaBoundary()
     {
         boundary.Limit = 0;
 

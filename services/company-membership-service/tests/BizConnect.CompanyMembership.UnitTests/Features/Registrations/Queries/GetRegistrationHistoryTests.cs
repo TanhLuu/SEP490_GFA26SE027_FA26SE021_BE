@@ -12,9 +12,9 @@ public sealed class GetRegistrationHistoryTests
 {
     private readonly RegistrationWorld _w = new();
 
-    [Fact, UnitCase("FN-019-02", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN019_02_UTCID04_ReturnsChronologicalAuditHistory()
+    [Fact, UnitCase("FN-019-02", "UTCID02", "N", Pre = "Registration with one SUBMITTED history entry", Input = "View registration history",
+        Return = "History entry returned", Exception = "None")]
+    public async Task FN019_02_UTCID02_ReturnsChronologicalAuditHistory()
     {
         var row = _w.Seed();
         _w.Store.Seed(new BusinessRegistrationHistory { HistoryId = Guid.NewGuid(), RegistrationId = row.RegistrationId, ToStatus = BusinessRegistrationStatus.SUBMITTED, ChangedAt = TestData.Now });

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace BizConnect.Notification.UnitTests.Features.EmailConfigurations.Queries;
 
-// FN-056-01 View, save and activate email configuration
+// FN-056-01 View, save and activate/deactivate email configuration
 public sealed class GetEmailConfigurationTests
 {
     [Fact, UnitCase("FN-056-01", "UTCID01", "N", Pre = "Active configuration with a stored password", Input = "None",

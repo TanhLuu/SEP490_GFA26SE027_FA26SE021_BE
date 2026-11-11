@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Commands;
 
-// FN-026-02 Accept or decline an invitation (Business)
+// FN-026-02 Accept or decline an invitation
 public sealed class AcceptInvitationTests
 {
     private readonly MembershipInvitationsWorld _w = new();
@@ -27,8 +27,8 @@ public sealed class AcceptInvitationTests
     private Task<InvitationAcceptanceView> Accept(MembershipInvitation row) =>
         new AcceptInvitationCommandHandler(Actions()).Handle(new(TestData.CompanyId, row.InvitationId), default);
 
-    [Fact, UnitCase("FN-026-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-026-02", "UTCID01", "N", Pre = "PENDING invitation; company has an approved dossier", Input = "Owner accepts",
+        Return = "Invitation ACCEPTED and application SUBMITTED in one step; no membership yet", Exception = "None")]
     public async Task FN026_02_UTCID01_AcceptsAndSubmitsApprovedDossierAtomically()
     {
         var row = Seed();
@@ -42,9 +42,9 @@ public sealed class AcceptInvitationTests
         Assert.Single(_w.Store.Rows<MembershipApplication>());
     }
 
-    [Fact, UnitCase("FN-026-02", "UTCID02", "B", Pre = "Invitation expires exactly now", Input = "Valid request",
-        Return = "Expiry persisted, no application", Exception = "BusinessException:409")]
-    public async Task FN026_02_UTCID02_ExpiredInvitationIsPersistedBeforeRejection()
+    [Fact, UnitCase("FN-026-02", "UTCID04", "B", Pre = "Invitation expires exactly now", Input = "Owner accepts",
+        Return = "Invitation saved as EXPIRED; no application", Exception = "BusinessException 409 INVITATION_EXPIRED")]
+    public async Task FN026_02_UTCID04_ExpiredInvitationIsPersistedBeforeRejection()
     {
         var row = Seed();
         row.ExpiresAt = TestData.Now;
@@ -55,8 +55,8 @@ public sealed class AcceptInvitationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-026-02", "UTCID03", "A", Pre = "Caller owns another company", Input = "Valid request",
-        Return = "No response or application", Exception = "BusinessException:403")]
+    [Fact, UnitCase("FN-026-02", "UTCID03", "A", Pre = "Caller owns another company", Input = "Accept the invitation",
+        Return = "Invitation stays PENDING", Exception = "BusinessException 403")]
     public async Task FN026_02_UTCID03_AnotherOwnerCannotAccept()
     {
         var row = Seed();

@@ -5,13 +5,13 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Commands;
 
-// FN-026-01 Send, view and cancel join invitations (AA)
+// FN-026-01 Send, view and cancel membership invitations
 public sealed class DispatchInvitationOutboxTests
 {
 
-    [Fact, UnitCase("FN-026-01", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN026_01_UTCID04_DispatchesThroughTransportPort()
+    [Fact, UnitCase("FN-026-01", "UTCID03", "N", Pre = "Invitation messages pending", Input = "Dispatch the invitation outbox",
+        Return = "Messages handed to the publisher once", Exception = "None")]
+    public async Task FN026_01_UTCID03_DispatchesThroughTransportPort()
     {
         var publisher = new FakeOutboxPublisher();
 

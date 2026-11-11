@@ -6,7 +6,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Que
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Queries;
 
-// FN-028-04 Enforce membership allowances and platform quotas
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class AllowanceAssociationQuestionLimitTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -16,9 +16,9 @@ public sealed class AllowanceAssociationQuestionLimitTests
     private readonly FakePlatformQuota _quota=new();
     private MembershipAllowanceActions Actions() => new(_store,_actor,_clock,_tenants,_quota);
 
-    [Fact, UnitCase("FN-028-04", "UTCID09", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_04_UTCID09_ReadsAuthoritativeAssociationCeiling()
+    [Fact, UnitCase("FN-028-01", "UTCID08", "N", Pre = "Platform plan allows 100 assistant questions per association", Input = "Read the association question ceiling",
+        Return = "100 (read from the platform quota)", Exception = "None")]
+    public async Task FN028_01_UTCID08_ReadsAuthoritativeAssociationCeiling()
     {
         Assert.Equal(100, await new AllowanceAssociationQuestionLimitQueryHandler(Actions(), _actor).Handle(new(TestData.TenantId), default));
         Assert.Equal(("questions", TestData.TenantId), Assert.Single(_quota.Calls));

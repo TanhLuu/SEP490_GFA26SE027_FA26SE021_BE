@@ -17,8 +17,8 @@ public sealed class UpdateCompanyProfileTests
     private Task<CompanyView> Update(long version = 3, string description = "Updated company description") =>
         new UpdateCompanyProfileCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, new() { Version = version, Description = description }), default);
 
-    [Fact, UnitCase("FN-020-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-020-01", "UTCID01", "N", Pre = "Own company at version 3", Input = "Update the description",
+        Return = "Description updated, legal name unchanged, version 4; DESCRIPTION audit entry", Exception = "None")]
     public async Task FN020_01_UTCID01_UpdatesFreeFieldsAndRecordsAudit()
     {
         _w.Store.Seed(TestData.Company());
@@ -30,9 +30,9 @@ public sealed class UpdateCompanyProfileTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-020-01", "UTCID02", "A", Pre = "Caller owns another company", Input = "Valid request",
-        Return = "No edit or audit", Exception = "BusinessException:403")]
-    public async Task FN020_01_UTCID02_OtherOwnerCannotEdit()
+    [Fact, UnitCase("FN-020-01", "UTCID03", "A", Pre = "Caller owns another company", Input = "Update this company's profile",
+        Return = "No change or audit", Exception = "BusinessException 403")]
+    public async Task FN020_01_UTCID03_OtherOwnerCannotEdit()
     {
         _w.Store.Seed(TestData.Company());
         _w.Actor.Company = Guid.NewGuid();

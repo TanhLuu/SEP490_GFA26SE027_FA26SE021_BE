@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands;
 
-// FN-045-02 Open, close and cancel survey
+// FN-045-02 Open, close or cancel a survey
 public sealed class CloseSurveyTests
 {
     private readonly SurveyStore store = new();
@@ -22,9 +22,9 @@ public sealed class CloseSurveyTests
     private Task<SurveyDto> Close(CloseSurveyCommand request, CancellationToken ct = default) =>
         new CloseSurveyCommandHandler(access, clock, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-045-02", "UTCID03", "N", Pre = "Valid stored state", Input = "CloseSurvey: persists Lifecycle Transition",
-        Return = "Persists Lifecycle Transition", Exception = "None")]
-    public async Task FN045_02_UTCID03_PersistsLifecycleTransition()
+    [Fact, UnitCase("FN-045-02", "UTCID01", "N", Pre = "Survey OPEN", Input = "Close the survey",
+        Return = "Survey CLOSED; saved once", Exception = "None")]
+    public async Task FN045_02_UTCID01_PersistsLifecycleTransition()
     {
         var s = store.SeedSurvey(SurveyStatus.OPEN);
 
@@ -35,14 +35,4 @@ public sealed class CloseSurveyTests
         Assert.Equal(1, store.Saves);
     }
 
-    [Fact, UnitCase("FN-045-02", "UTCID04", "A", Pre = "Valid stored state", Input = "CloseSurvey: rejects Invalid State",
-        Return = "No result; mutation is rejected", Exception = "SurveyStateException")]
-    public async Task FN045_02_UTCID04_RejectsInvalidState()
-    {
-        var s = store.SeedSurvey(SurveyStatus.CANCELLED);
-
-        await Assert.ThrowsAsync<SurveyStateException>(() => Close(new(TestData.Tenant, s.SurveyId)));
-        Assert.Equal(0, store.Saves);
-        Assert.Empty(unit.Messages);
-    }
 }

@@ -6,13 +6,13 @@ using BizConnect.CompanyMembership.Domain.Entities;
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.AiAssistant;
 
-// FN-028-04 Enforce membership allowances and platform quotas
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class MonthlyQuestionUsageTests
 {
 
-    [Fact, UnitCase("FN-028-04", "UTCID01", "N", Pre = "Question consumed this month and refunded next month", Input = "Count both monthly windows",
+    [Fact, UnitCase("FN-028-01", "UTCID04", "N", Pre = "Question consumed this month and refunded next month", Input = "Count both monthly windows",
         Return = "Refund corrects original month; next month stays zero", Exception = "None")]
-    public void FN028_04_UTCID01_LaterCompensationBelongsToOriginalConsumptionMonth()
+    public void FN028_01_UTCID04_LaterCompensationBelongsToOriginalConsumptionMonth()
     {
         var month = BizConnect.Time.VietnamTime.Month(TestData.Now);
         var id = Guid.NewGuid();

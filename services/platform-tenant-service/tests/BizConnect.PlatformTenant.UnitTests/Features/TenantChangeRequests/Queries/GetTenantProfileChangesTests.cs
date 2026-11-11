@@ -16,8 +16,8 @@ public sealed class GetTenantProfileChangesTests
     private TenantAccessPolicy Access() => new(_actor);
     public GetTenantProfileChangesTests() { _actor.Granted.Add(TenantPermissions.ProfileUpdate); _actor.Granted.Add(TenantPermissions.ProfileRead); }
 
-    [Fact, UnitCase("FN-014-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-014-01", "UTCID01", "N", Pre = "Approved DISPLAY_NAME change recorded", Input = "AA views profile change history",
+        Return = "DISPLAY_NAME change returned; nothing saved", Exception = "None")]
     public async Task FN014_01_UTCID01_ReturnsScopedHistory()
     {
         var row = _store.Seed(TenantChangeRequestStatus.SUBMITTED);

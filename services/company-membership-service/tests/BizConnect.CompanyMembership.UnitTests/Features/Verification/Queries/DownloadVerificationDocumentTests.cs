@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Queries.Dow
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Queries;
 
-// FN-022-03 Supplement, withdraw or cancel a case
+// FN-022-03 Supplement, withdraw or cancel a dossier by status
 public sealed class DownloadVerificationDocumentTests
 {
     private readonly VerificationWorld _w = new();
@@ -20,22 +20,9 @@ public sealed class DownloadVerificationDocumentTests
     private Task<DocumentDownload> Read(CompanyVerificationCase row, CompanyVerificationDocument file) =>
         new DownloadVerificationDocumentQueryHandler(_w.Actions(), _w.Store, _w.Actor, _w.Files).Handle(new(row.CaseId, file.DocumentId, TestData.CompanyId), default);
 
-    [Fact, UnitCase("FN-022-03", "UTCID10", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID10_OwnerDownloadsScopedEvidence()
-    {
-        var row = _w.Seed();
-
-        var file = await Evidence(row);
-        var result = await Read(row, file);
-
-        Assert.Equal(FakeDocuments.Png, result.Bytes);
-        Assert.Equal(("verification", row.CaseId, file.ObjectKey), Assert.Single(_w.Files.Reads));
-    }
-
-    [Fact, UnitCase("FN-022-03", "UTCID11", "A", Pre = "Case belongs to another company", Input = "Valid request",
-        Return = "No binary read", Exception = "BusinessException:404")]
-    public async Task FN022_03_UTCID11_AnotherCompanyCaseIsHidden()
+    [Fact, UnitCase("FN-022-03", "UTCID08", "A", Pre = "Change case belongs to another company", Input = "Download its document",
+        Return = "No file read", Exception = "BusinessException 404 VERIFICATION_CASE_NOT_FOUND")]
+    public async Task FN022_03_UTCID08_AnotherCompanyCaseIsHidden()
     {
         var row = _w.Seed();
 

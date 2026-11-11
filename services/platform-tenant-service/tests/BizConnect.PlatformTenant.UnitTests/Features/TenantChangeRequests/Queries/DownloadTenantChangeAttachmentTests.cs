@@ -28,9 +28,9 @@ public sealed class DownloadTenantChangeAttachmentTests
     private Task<TenantChangeAttachmentFile> Read(TenantChangeRequest row, TenantChangeAttachment file) =>
         new DownloadTenantChangeAttachmentQueryHandler(_store, Access(), _actor, _files).Handle(new(TestData.TenantId, row.RequestId, file.AttachmentId), default);
 
-    [Fact, UnitCase("FN-014-02", "UTCID08", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN014_02_UTCID08_ReadsOwnedEvidenceWithIntegrityMetadata()
+    [Fact, UnitCase("FN-014-02", "UTCID06", "N", Pre = "Change request with attachment decision.jpg", Input = "Download it",
+        Return = "File bytes and name from the request's storage scope", Exception = "None")]
+    public async Task FN014_02_UTCID06_ReadsOwnedEvidenceWithIntegrityMetadata()
     {
         var row = _store.Seed();
 

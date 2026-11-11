@@ -6,13 +6,13 @@ using BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.CloseE
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Maintenance.Commands;
 
-// FN-049-04 Maintain lifecycle and read engagement evidence
+// FN-045-02 Open, close or cancel a survey
 public sealed class CloseExpiredSurveysTests
 {
 
-    [Fact, UnitCase("FN-049-04", "UTCID11", "N", Pre = "Valid stored state", Input = "CloseExpiredSurveys: closes Only Expired Open Surveys",
-        Return = "Closes Only Expired Open Surveys", Exception = "None")]
-    public async Task FN049_04_UTCID11_ClosesOnlyExpiredOpenSurveys()
+    [Fact, UnitCase("FN-045-02", "UTCID03", "N", Pre = "Two OPEN surveys: one past its close time, one in the future", Input = "Close expired surveys",
+        Return = "Only the expired survey CLOSED; 1 closed", Exception = "None")]
+    public async Task FN045_02_UTCID03_ClosesOnlyExpiredOpenSurveys()
     {
         var store = new MaintenanceStore();
         var due = SurveyData.Survey(SurveyStatus.OPEN);

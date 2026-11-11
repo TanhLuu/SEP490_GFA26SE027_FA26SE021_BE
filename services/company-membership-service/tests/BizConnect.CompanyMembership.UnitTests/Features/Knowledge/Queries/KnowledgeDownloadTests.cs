@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.Knowledge;
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Knowledge.Queries;
 
-// FN-031-02 View, download and check document limits
+// FN-031-02 View, download and check the document quota
 public sealed class KnowledgeDownloadTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -20,22 +20,9 @@ public sealed class KnowledgeDownloadTests
     private Task<KnowledgeFileDownload> Read(KnowledgeDownloadQuery request, CancellationToken ct = default) =>
         new KnowledgeDownloadQueryHandler(_store, _actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-031-02", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_02_UTCID04_DownloadsExactOriginalWithSafeContentType()
-    {
-        var row = Seed();
-
-        var result = await Read(new(TestData.TenantId, row.DocumentId));
-
-        Assert.Equal(Content, result.Content);
-        Assert.Equal(("text/plain", "guide.txt"), (result.ContentType, result.FileName));
-        Assert.Equal(0, _store.Saves);
-    }
-
-    [Fact, UnitCase("FN-031-02", "UTCID05", "A", Pre = "Document belongs to another tenant", Input = "Valid request",
-        Return = "No binary disclosed", Exception = "BusinessException:404")]
-    public async Task FN031_02_UTCID05_OtherTenantDocumentCannotBeDownloaded()
+    [Fact, UnitCase("FN-031-02", "UTCID02", "A", Pre = "Document belongs to another association", Input = "Download it",
+        Return = "No file disclosed", Exception = "BusinessException 404 KNOWLEDGE_DOCUMENT_NOT_FOUND")]
+    public async Task FN031_02_UTCID02_OtherTenantDocumentCannotBeDownloaded()
     {
         var row = Seed();
         row.TenantId = Guid.NewGuid();

@@ -19,9 +19,9 @@ public sealed class PackageRenewalPreviewTests
         package.Price=next.Price; package.CurrentVersionId=next.PackageVersionId; package.CurrentVersion=2; return next;
     }
 
-    [Fact, UnitCase("FN-028-02", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_02_UTCID04_ComparesPurchasedAndLatestOfferWithoutWriting()
+    [Fact, UnitCase("FN-028-02", "UTCID03", "N", Pre = "Active member; newer package version 120,000", Input = "Preview renewal",
+        Return = "Starts at current end; price and benefits changed (100,000 → 120,000); nothing saved", Exception = "None")]
+    public async Task FN028_02_UTCID03_ComparesPurchasedAndLatestOfferWithoutWriting()
     {
         var member = ActiveMember();
         var current = _w.Store.Rows<MembershipPackageSubscription>().Single();

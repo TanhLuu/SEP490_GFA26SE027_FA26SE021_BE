@@ -6,14 +6,14 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Queries;
 
-// FN-015-01 Create and update platform plans
+// FN-015-01 Create and update platform packages
 public sealed class GetPlansTests
 {
     private readonly FakeCatalog _store = new();
 
-    [Fact, UnitCase("FN-015-01", "UTCID08", "N", Pre = "Valid stored state", Input = "Catalog list query",
+    [Fact, UnitCase("FN-015-01", "UTCID06", "N", Pre = "Active plans", Input = "Catalog list query",
         Return = "Mapped rows sorted by canonical code", Exception = "None")]
-    public async Task FN015_01_UTCID08_ReturnsSortedCatalogRows()
+    public async Task FN015_01_UTCID06_ReturnsSortedCatalogRows()
     {
         var result = await new GetPlansQueryHandler(_store).Handle(new(CatalogStatus.ACTIVE), default);
 

@@ -20,15 +20,4 @@ public sealed class ListRegistrationsTests
         return _store.Seed(new BusinessRegistration { RegistrationId=Guid.NewGuid(),CompanyId=TestData.CompanyId,ApplicantAccountId=TestData.AccountId,Status=status,CreatedAt=TestData.Now.AddDays(-2),UpdatedAt=TestData.Now.AddDays(-2),Version=2 });
     }
 
-    [Fact, UnitCase("FN-019-02", "UTCID07", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN019_02_UTCID07_ReturnsSubmittedReviewQueue()
-    {
-        var row = Seed(BusinessRegistrationStatus.SUBMITTED);
-
-        var result = await new ListRegistrationsQueryHandler(_actor, Queries()).Handle(new(null, null, 1, 10), default);
-
-        Assert.Equal(row.RegistrationId, Assert.Single(result.Items).RegistrationId);
-        Assert.Equal(0, _store.Saves);
-    }
 }

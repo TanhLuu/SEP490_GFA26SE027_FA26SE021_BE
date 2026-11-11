@@ -7,13 +7,13 @@ using BizConnect.CommunityEvent.Domain.Exceptions;
 
 namespace BizConnect.CommunityEvent.UnitTests.Domain;
 
-// FN-048-04 Apply trusted event fee billing outcomes
+// FN-048-01 View and register for events
 public sealed class EventRegistrationRulesTests
 {
 
-    [Fact, UnitCase("FN-048-04", "UTCID01", "B", Pre = "Valid stored state", Input = "EventRegistrationRules: rejects Confirmation Beyond Capacity",
-        Return = "No result; mutation is rejected", Exception = "EventStateException")]
-    public void FN048_04_UTCID01_RejectsConfirmationBeyondCapacity()
+    [Fact, UnitCase("FN-048-01", "UTCID29", "B", Pre = "Paid event full; registration PENDING_PAYMENT with its invoice recorded", Input = "Verified payment for that invoice when capacity is already used",
+        Return = "Registration stays PENDING_PAYMENT", Exception = "EventStateException (capacity exceeded)")]
+    public void FN048_01_UTCID29_RejectsConfirmationBeyondCapacity()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);
@@ -24,9 +24,9 @@ public sealed class EventRegistrationRulesTests
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID15", "A", Pre = "Pending paid registration already linked to invoice I1", Input = "RecordInvoice with a different invoice I2",
+    [Fact, UnitCase("FN-048-01", "UTCID23", "A", Pre = "Pending paid registration already linked to invoice I1", Input = "RecordInvoice with a different invoice I2",
         Return = "Invoice link stays I1", Exception = "EventStateException")]
-    public void FN048_04_UTCID15_SecondInvoiceCannotReplaceLinkedInvoice()
+    public void FN048_01_UTCID23_SecondInvoiceCannotReplaceLinkedInvoice()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);
@@ -37,9 +37,9 @@ public sealed class EventRegistrationRulesTests
         Assert.Equal(first, r.BillingInvoiceId);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID16", "B", Pre = "Pending paid registration; capacity 2 with 2 seats occupied (its hold included)", Input = "ConfirmVerifiedPayment for the linked invoice",
+    [Fact, UnitCase("FN-048-01", "UTCID30", "B", Pre = "Pending paid registration; capacity 2 with 2 seats occupied (its hold included)", Input = "ConfirmVerifiedPayment for the linked invoice",
         Return = "Registration CONFIRMED", Exception = "None")]
-    public void FN048_04_UTCID16_ConfirmationAtExactCapacityIsAllowed()
+    public void FN048_01_UTCID30_ConfirmationAtExactCapacityIsAllowed()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);
@@ -51,9 +51,9 @@ public sealed class EventRegistrationRulesTests
         Assert.Equal(EventRegistrationStatus.CONFIRMED, r.Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID17", "A", Pre = "Pending paid registration linked to invoice I1", Input = "ConfirmVerifiedPayment for unrelated invoice I2",
+    [Fact, UnitCase("FN-048-01", "UTCID24", "A", Pre = "Pending paid registration linked to invoice I1", Input = "ConfirmVerifiedPayment for unrelated invoice I2",
         Return = "Registration stays PENDING_PAYMENT", Exception = "EventStateException")]
-    public void FN048_04_UTCID17_PaymentForUnrelatedInvoiceIsRejected()
+    public void FN048_01_UTCID24_PaymentForUnrelatedInvoiceIsRejected()
     {
         var e = TestData.Event(EventStatus.OPEN, true);
         var r = TestData.Registration(e);

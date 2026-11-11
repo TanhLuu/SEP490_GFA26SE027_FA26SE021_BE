@@ -16,8 +16,8 @@ public sealed class AssignCompanyIndustryTests
     private Task<CompanyIndustryView> Assign(Guid industry) =>
         new AssignCompanyIndustryCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, industry, new() { Version = _w.Store.Rows<Company>().Single().Version }), default);
 
-    [Fact, UnitCase("FN-020-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
+    [Fact, UnitCase("FN-020-02", "UTCID01", "N", Pre = "Own company; active industry IT", Input = "Assign the industry, then repeat the request",
+        Return = "Industry linked once; one INDUSTRY audit entry; version 4; replay changes nothing", Exception = "None")]
     public async Task FN020_02_UTCID01_AssignsIndustryAndAuditsOnlyOnce()
     {
         _w.Store.Seed(TestData.Company());
@@ -36,9 +36,9 @@ public sealed class AssignCompanyIndustryTests
         Assert.Single(_w.Store.Rows<CompanyProfileChange>());
     }
 
-    [Fact, UnitCase("FN-020-02", "UTCID02", "A", Pre = "Industry inactive", Input = "Valid request",
-        Return = "No assignment or save", Exception = "BusinessException:409")]
-    public async Task FN020_02_UTCID02_InactiveIndustryCannotBeAssigned()
+    [Fact, UnitCase("FN-020-02", "UTCID03", "A", Pre = "Industry INACTIVE", Input = "Assign it to the company",
+        Return = "No link; nothing saved", Exception = "BusinessException 409 INDUSTRY_NOT_ACTIVE")]
+    public async Task FN020_02_UTCID03_InactiveIndustryCannotBeAssigned()
     {
         _w.Store.Seed(TestData.Company());
         var industry = TestData.Industry();
@@ -49,4 +49,5 @@ public sealed class AssignCompanyIndustryTests
         Assert.Empty(_w.Store.Rows<CompanyIndustry>());
         Assert.Equal(0, _w.Store.Saves);
     }
+
 }

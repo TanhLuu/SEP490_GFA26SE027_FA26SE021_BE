@@ -11,9 +11,9 @@ namespace BizConnect.BillingPayment.UnitTests.Domain;
 public sealed class FinancialRulesTests
 {
     // FN-052-03 View issued receipts
-    [Fact, UnitCase("FN-052-03", "UTCID04", "A", Pre = "Invoice ISSUED, nothing collected", Input = "issue an automatic receipt", Return = "No receipt",
+    [Fact, UnitCase("FN-052-03", "UTCID03", "A", Pre = "Invoice ISSUED, nothing collected", Input = "issue an automatic receipt", Return = "No receipt",
         Exception = "BillingException RECEIPT_INVOICE_NOT_COLLECTED")]
-    public void FN052_03_UTCID04_NoReceiptBeforeCollection()
+    public void FN052_03_UTCID03_NoReceiptBeforeCollection()
     {
         var invoice = Make.Membership(Guid.NewGuid(), Guid.NewGuid());
         var payment = new PaymentTransaction

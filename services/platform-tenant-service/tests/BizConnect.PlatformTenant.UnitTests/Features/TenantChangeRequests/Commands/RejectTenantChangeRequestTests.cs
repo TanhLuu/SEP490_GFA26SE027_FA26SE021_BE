@@ -11,7 +11,7 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands;
 
-// FN-014-04 Review or request more information (SA)
+// FN-014-04 Review or request additional information
 public sealed class RejectTenantChangeRequestTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -21,9 +21,9 @@ public sealed class RejectTenantChangeRequestTests
     private Task<TenantChangeRequestView> Reject(TenantChangeRequest row, long? version = null) =>
         new RejectTenantChangeRequestCommandHandler(_w.Store, _w.Actor, _w.Clock, Gate()).Handle(new(row.RequestId, new(version ?? row.Version, "Decision after document review")), default);
 
-    [Fact, UnitCase("FN-014-04", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN014_04_UTCID03_RecordsAdministrativeDecision()
+    [Fact, UnitCase("FN-014-04", "UTCID02", "N", Pre = "Change request SUBMITTED", Input = "SA rejects",
+        Return = "Request REJECTED by SA, version 2; profile unchanged", Exception = "None")]
+    public async Task FN014_04_UTCID02_RecordsAdministrativeDecision()
     {
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);

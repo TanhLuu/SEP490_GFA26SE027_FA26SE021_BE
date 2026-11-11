@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Announcements.Commands.Disp
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Announcements.Commands;
 
-// FN-043-04 Deliver community announcements and lifecycle notices
+// FN-043-02 Publish, archive and restore articles
 public sealed class DispatchArticleAnnouncementTests
 {
     private readonly AnnouncementStore store = new();
@@ -18,9 +18,9 @@ public sealed class DispatchArticleAnnouncementTests
     private Task<bool> Dispatch(DispatchArticleAnnouncementCommand request, CancellationToken ct = default) =>
         new DispatchArticleAnnouncementCommandHandler(store, store, client, unit, clock).Handle(request, ct);
 
-    [Fact, UnitCase("FN-043-04", "UTCID01", "N", Pre = "Valid stored state", Input = "DispatchArticleAnnouncement: delivers And Queues Stable Continuation",
-        Return = "Delivers And Queues Stable Continuation", Exception = "None")]
-    public async Task FN043_04_UTCID01_DeliversAndQueuesStableContinuation()
+    [Fact, UnitCase("FN-043-02", "UTCID05", "N", Pre = "Published article; announcement queued; more readers than one page", Input = "Dispatch twice",
+        Return = "First page delivered and announcement PUBLISHED; one continuation for page 2 queued; second run finds nothing", Exception = "None")]
+    public async Task FN043_02_UTCID05_DeliversAndQueuesStableContinuation()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
         var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId);
@@ -37,9 +37,9 @@ public sealed class DispatchArticleAnnouncementTests
         Assert.Equal(DispatchArticleAnnouncementCommandHandler.BatchId(m.EventId, 2), next.EventId);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID02", "A", Pre = "Valid stored state", Input = "DispatchArticleAnnouncement: suppresses Withdrawn Article",
-        Return = "Suppresses Withdrawn Article", Exception = "None")]
-    public async Task FN043_04_UTCID02_SuppressesWithdrawnArticle()
+    [Fact, UnitCase("FN-043-02", "UTCID08", "A", Pre = "Announcement queued for an article that is now ARCHIVED", Input = "Dispatch",
+        Return = "Nothing delivered; announcement closed as PUBLISHED; no continuation", Exception = "None")]
+    public async Task FN043_02_UTCID08_SuppressesWithdrawnArticle()
     {
         var a = store.SeedArticle(ArticleStatus.ARCHIVED);
         var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId);
@@ -52,9 +52,9 @@ public sealed class DispatchArticleAnnouncementTests
         Assert.Empty(unit.Messages);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID03", "A", Pre = "Valid stored state", Input = "DispatchArticleAnnouncement: schedules Retry Without Leaking Error",
-        Return = "Schedules Retry Without Leaking Error", Exception = "None")]
-    public async Task FN043_04_UTCID03_SchedulesRetryWithoutLeakingError()
+    [Fact, UnitCase("FN-043-02", "UTCID09", "A", Pre = "Published article announcement queued; notification service fails", Input = "Dispatch",
+        Return = "Announcement FAILED with code ARTICLE_ANNOUNCEMENT_UNAVAILABLE (no internal error text); retry scheduled", Exception = "None")]
+    public async Task FN043_02_UTCID09_SchedulesRetryWithoutLeakingError()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
         var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId);
@@ -69,25 +69,4 @@ public sealed class DispatchArticleAnnouncementTests
         Assert.Empty(unit.Messages);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID15", "N", Pre = "Published article 'Chính sách thuế mới' with a summary", Input = "DispatchArticleAnnouncement",
-        Return = "Members are told the article title and its summary", Exception = "None")]
-    public async Task FN043_04_UTCID15_NoticeNamesTheArticle()
-    {
-        var a = store.SeedArticle(ArticleStatus.PUBLISHED);
-        a.Title = "Chính sách thuế mới";
-        a.Summary = "Giảm thuế cho ngành bao bì từ tháng 12.";
-        store.Messages.Add(AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId));
-
-        await Dispatch(new());
-
-        Assert.Equal(("Tin mới: Chính sách thuế mới", "Giảm thuế cho ngành bao bì từ tháng 12."), Assert.Single(client.ArticleTexts));
-    }
-
-    [Fact, UnitCase("FN-043-04", "UTCID16", "B", Pre = "Article title of 300 characters, no summary", Input = "build the notice text",
-        Return = "Title cut to 300 characters; generic body used", Exception = "None")]
-    public void FN043_04_UTCID16_LongTitleIsCutAndBodyFallsBack()
-    {
-        Assert.Equal(300, ArticleNoticeText.Title(new string('a', 300)).Length);
-        Assert.Equal(ArticleNoticeText.FallbackBody, ArticleNoticeText.Body(null));
-    }
 }

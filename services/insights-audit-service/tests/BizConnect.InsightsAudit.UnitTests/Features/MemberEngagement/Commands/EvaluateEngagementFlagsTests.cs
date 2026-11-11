@@ -10,7 +10,7 @@ using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands;
 
-// FN-058-03 Classify members at risk of non-renewal and alert the association
+// FN-058-03 Flag members at risk of non-renewal
 public sealed class EvaluateEngagementFlagsTests
 {
     private readonly FakePackagePolicy policy = new();
@@ -27,65 +27,9 @@ public sealed class EvaluateEngagementFlagsTests
     private Guid Quiet() => facts.Add([0, 0, 0, 0], [3, 2, 1, 0], TestData.T0.AddDays(10));
     private Guid Active() => facts.Add([2, 1, 1, 1], [1, 1, 0, 0], TestData.T0.AddDays(200));
 
-    [Fact, UnitCase("FN-058-03", "UTCID01", "N", Pre = "Quiet member (0 activity, 6 the month before, term ends in 10 days), active member, renewed member",
-        Input = "evaluate the association", Return = "Quiet NEEDS_ATTENTION with reasons quoting its numbers; active NORMAL; renewed NORMAL without the model")]
-    public async Task FN058_03_UTCID01_ClassifiesEachMember()
-    {
-        var quiet = Quiet(); var active = Active(); var renewed = facts.Add([0, 0, 0, 0], [0, 0, 0, 0], TestData.T0.AddDays(5), renewed: true);
-
-        var result = await Run();
-
-        var flags = store.Flags.ToDictionary(f => f.CompanyId);
-        Assert.Equal((EngagementClassification.NEEDS_ATTENTION, EngagementClassification.NORMAL, EngagementClassification.NORMAL),
-            (flags[quiet].Classification, flags[active].Classification, flags[renewed].Classification));
-        var reasons = EngagementFlagJson.Reasons(flags[quiet].ReasonsJson).Select(r => r.Text).ToArray();
-        Assert.Equal(["Hoạt động giảm: 30 ngày trước 6 lượt, 30 ngày qua 0 lượt.", "Kỳ hội viên kết thúc sau 10 ngày."], reasons);
-        Assert.Equal("Đã gia hạn kỳ hội viên tiếp theo.", Assert.Single(EngagementFlagJson.Reasons(flags[renewed].ReasonsJson)).Text);
-        Assert.DoesNotContain(classifier.Seen, s => s.CompanyId == renewed);
-        Assert.Equal((3, 1, "renewal-test"), (result.Members, result.NeedsAttention, result.ModelVersion));
-    }
-
-    [Fact, UnitCase("FN-058-03", "UTCID02", "N", Pre = "One member newly needs attention", Input = "evaluate",
-        Return = "One in-app alert (count 1, company name) and the flag is marked alerted")]
-    public async Task FN058_03_UTCID02_NewlyFlaggedMemberIsAlertedOnce()
-    {
-        Quiet(); Active();
-
-        var result = await Run();
-
-        var (count, names) = Assert.Single(alerts.Sent);
-        Assert.Equal((1, 1, 1), (count, names.Count, result.NewlyFlagged));
-        Assert.Single(store.Alerted);
-    }
-
-    [Fact, UnitCase("FN-058-03", "UTCID03", "B", Pre = "Member already flagged by yesterday's evaluation", Input = "evaluate again today",
-        Return = "Still NEEDS_ATTENTION, no second alert; yesterday's evaluation kept")]
-    public async Task FN058_03_UTCID03_StillFlaggedMemberIsNotAlertedAgain()
-    {
-        Quiet();
-        await Run();
-        clock.Now = TestData.T0.AddDays(1);
-
-        var result = await Run();
-
-        Assert.Equal((1, 0, 2), (alerts.Sent.Count, result.NewlyFlagged, store.Evaluations.Count));
-    }
-
-    [Fact, UnitCase("FN-058-03", "UTCID04", "B", Pre = "Member offered no activity at all in 30 days", Input = "evaluate",
-        Return = "INSUFFICIENT_DATA without probability; not sent to the model")]
-    public async Task FN058_03_UTCID04_NothingApplicableIsInsufficient()
-    {
-        var member = facts.Add([0, 0, 0, 0], [0, 0, 0, 0], applies: [false, false, false, false]);
-
-        await Run();
-
-        var flag = Assert.Single(store.Flags);
-        Assert.Equal((member, EngagementClassification.INSUFFICIENT_DATA, (decimal?)null, 0), (flag.CompanyId, flag.Classification, flag.Probability, classifier.Calls));
-    }
-
-    [Fact, UnitCase("FN-058-03", "UTCID05", "A", Pre = "One member's sources unavailable", Input = "evaluate",
+    [Fact, UnitCase("FN-058-03", "UTCID03", "A", Pre = "One member's sources unavailable", Input = "evaluate",
         Return = "That member skipped; the others are classified and saved")]
-    public async Task FN058_03_UTCID05_UnavailableMemberIsSkipped()
+    public async Task FN058_03_UTCID03_UnavailableMemberIsSkipped()
     {
         Active(); facts.Unavailable.Add(Quiet());
 
@@ -94,9 +38,9 @@ public sealed class EvaluateEngagementFlagsTests
         Assert.Equal((1, 1), (result.Skipped, store.Flags.Count));
     }
 
-    [Fact, UnitCase("FN-058-03", "UTCID06", "A", Pre = "AI classifier (model) unavailable", Input = "evaluate",
+    [Fact, UnitCase("FN-058-03", "UTCID04", "A", Pre = "AI classifier (model) unavailable", Input = "evaluate",
         Return = "Nothing saved, previous flags stay", Exception = "InsightsFailure 503 AI_CLASSIFIER_UNAVAILABLE")]
-    public async Task FN058_03_UTCID06_ClassifierDownSavesNothing()
+    public async Task FN058_03_UTCID04_ClassifierDownSavesNothing()
     {
         Quiet(); classifier.Down = true;
 
@@ -104,9 +48,9 @@ public sealed class EvaluateEngagementFlagsTests
         Assert.Empty(store.Evaluations);
     }
 
-    [Fact, UnitCase("FN-058-03", "UTCID07", "A", Pre = "Association package without ADVANCED_ANALYTICS", Input = "evaluate",
+    [Fact, UnitCase("FN-058-03", "UTCID05", "A", Pre = "Association package without ADVANCED_ANALYTICS", Input = "evaluate",
         Return = "Refused before reading any member", Exception = "InsightsFailure 403 PACKAGE_CAPABILITY_DISABLED")]
-    public async Task FN058_03_UTCID07_PackageWithoutAnalyticsIsRefused()
+    public async Task FN058_03_UTCID05_PackageWithoutAnalyticsIsRefused()
     {
         Quiet(); policy.Disabled = "ADVANCED_ANALYTICS";
 
@@ -114,22 +58,11 @@ public sealed class EvaluateEngagementFlagsTests
         Assert.Equal(0, classifier.Calls);
     }
 
-    [Fact, UnitCase("FN-058-03", "UTCID08", "A", Pre = "Notification service down", Input = "evaluate with a newly flagged member",
-        Return = "Flags saved, flag not marked alerted")]
-    public async Task FN058_03_UTCID08_AlertFailureKeepsFlags()
-    {
-        Quiet(); alerts.Down = true;
-
-        await Run();
-
-        Assert.Equal((1, 0), (store.Flags.Count, store.Alerted.Count));
-    }
-
     private RequestEngagementEvaluationCommandHandler Rerun(TestActor actor) => new(actor, store, new DirectSender(Handler()), clock);
 
-    [Fact, UnitCase("FN-058-03", "UTCID09", "B", Pre = "Evaluated 9 minutes ago", Input = "association admin asks to evaluate again",
+    [Fact, UnitCase("FN-058-03", "UTCID07", "B", Pre = "Evaluated 9 minutes ago", Input = "association admin asks to evaluate again",
         Return = "Refused", Exception = "InsightsFailure 429 ENGAGEMENT_EVALUATION_TOO_SOON")]
-    public async Task FN058_03_UTCID09_RerunTooSoonIsRefused()
+    public async Task FN058_03_UTCID07_RerunTooSoonIsRefused()
     {
         Quiet();
         await Run();
@@ -138,9 +71,9 @@ public sealed class EvaluateEngagementFlagsTests
         await Expect.Failure(() => Rerun(new TestActor()).Handle(new(TestData.Tenant), default), 429, "ENGAGEMENT_EVALUATION_TOO_SOON");
     }
 
-    [Fact, UnitCase("FN-058-03", "UTCID10", "N", Pre = "Evaluated 10 minutes ago", Input = "association admin asks to evaluate again",
+    [Fact, UnitCase("FN-058-03", "UTCID01", "N", Pre = "Evaluated 10 minutes ago", Input = "association admin asks to evaluate again",
         Return = "Evaluated again; same-day evaluation replaced")]
-    public async Task FN058_03_UTCID10_RerunAfterIntervalReplacesTheDay()
+    public async Task FN058_03_UTCID01_RerunAfterIntervalReplacesTheDay()
     {
         Quiet();
         await Run();
@@ -151,14 +84,14 @@ public sealed class EvaluateEngagementFlagsTests
         Assert.Equal((2, 1), (classifier.Calls, store.Evaluations.Count));
     }
 
-    [Fact, UnitCase("FN-058-03", "UTCID11", "A", Pre = "Super Admin", Input = "evaluate an association again",
+    [Fact, UnitCase("FN-058-03", "UTCID06", "A", Pre = "Super Admin", Input = "evaluate an association again",
         Return = "Refused: member support is the association's job", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public Task FN058_03_UTCID11_SuperAdminCannotRerun() =>
+    public Task FN058_03_UTCID06_SuperAdminCannotRerun() =>
         Expect.Failure(() => Rerun(TestActor.SuperAdmin().With("INSIGHTS_REPORT_READ")).Handle(new(TestData.Tenant), default), 403, "FORBIDDEN");
 
-    [Fact, UnitCase("FN-058-03", "UTCID12", "N", Pre = "Quiet member ending in 10 days, active member, one member never evaluated",
+    [Fact, UnitCase("FN-058-03", "UTCID02", "N", Pre = "Quiet member ending in 10 days, active member, one member never evaluated",
         Input = "dashboard: filter NEEDS_ATTENTION; summary", Return = "Only the quiet member listed; summary 3 members, 1 attention, 1 expiring, 1 active, 1 not evaluated")]
-    public async Task FN058_03_UTCID12_DashboardFiltersAndSummarises()
+    public async Task FN058_03_UTCID02_DashboardFiltersAndSummarises()
     {
         var quiet = Quiet(); var active = Active();
         await Run();
@@ -172,9 +105,9 @@ public sealed class EvaluateEngagementFlagsTests
         Assert.Equal((3, 1, 1, 1, 1, 2), (summary.Members, summary.NeedsAttention, summary.ExpiringSoon, summary.ActiveMembers, summary.NotEvaluated, summary.ActiveMembersPrevious));
     }
 
-    [Fact, UnitCase("FN-058-03", "UTCID13", "B", Pre = "Association admin", Input = "dashboard sort 'score'", Return = "Rejected",
+    [Fact, UnitCase("FN-058-03", "UTCID08", "B", Pre = "Association admin", Input = "dashboard sort 'score'", Return = "Rejected",
         Exception = "InsightsFailure 400 INVALID_FILTER")]
-    public Task FN058_03_UTCID13_UnknownSortIsRejected() =>
+    public Task FN058_03_UTCID08_UnknownSortIsRejected() =>
         Expect.Failure(() => new GetEngagementRisksQueryHandler(new TestActor(), new FakeRiskStore(), new FakeMembers())
             .Handle(new(TestData.Tenant, 1, 20, new(null, "score")), default), 400, "INVALID_FILTER");
 

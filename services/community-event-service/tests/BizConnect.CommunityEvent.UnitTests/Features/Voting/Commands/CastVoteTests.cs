@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting.Commands.CastVote;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-02 Cast vote and view participation status
+// FN-046-02 Cast a vote and view participation status
 public sealed class CastVoteTests
 {
     private readonly VotingStore store = new();
@@ -15,8 +15,8 @@ public sealed class CastVoteTests
     private readonly TestRequests requests = new();
     public CastVoteTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
-    [Fact, UnitCase("FN-046-02", "UTCID01", "N", Pre = "Valid stored state", Input = "CastVote: passes Resolved Membership And Option To Ballot Boundary",
-        Return = "Passes Resolved Membership And Option To Ballot Boundary", Exception = "None")]
+    [Fact, UnitCase("FN-046-02", "UTCID01", "N", Pre = "Voting session OPEN; member eligible", Input = "Cast a vote for option 1",
+        Return = "Vote accepted at the current time; ballot recorded with the resolved membership and option", Exception = "None")]
     public async Task FN046_02_UTCID01_PassesResolvedMembershipAndOptionToBallotBoundary()
     {
         var s = VotingData.Session(VotingSessionStatus.OPEN);

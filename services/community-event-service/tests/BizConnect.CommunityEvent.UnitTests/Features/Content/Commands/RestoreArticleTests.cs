@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Content;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands;
 
-// FN-043-02 Publish, archive and restore news
+// FN-043-02 Publish, archive and restore articles
 public sealed class RestoreArticleTests
 {
     private readonly ContentStore store = new();
@@ -20,9 +20,9 @@ public sealed class RestoreArticleTests
     private Task<ArticleResponse> Restore(RestoreArticleCommand request, CancellationToken ct = default) =>
         new RestoreArticleCommandHandler(store, store, unit, access, clock, actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-043-02", "UTCID05", "N", Pre = "Valid stored state", Input = "RestoreArticle: transitions And Persists",
-        Return = "Transitions And Persists", Exception = "None")]
-    public async Task FN043_02_UTCID05_TransitionsAndPersists()
+    [Fact, UnitCase("FN-043-02", "UTCID03", "N", Pre = "Article ARCHIVED at version 1", Input = "Restore with version 1",
+        Return = "Article PUBLISHED again, version 2; revision captured", Exception = "None")]
+    public async Task FN043_02_UTCID03_TransitionsAndPersists()
     {
         var a = store.SeedArticle(ArticleStatus.ARCHIVED);
         unit.OnSave = store.Save;

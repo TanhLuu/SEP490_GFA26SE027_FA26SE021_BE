@@ -6,8 +6,8 @@ namespace BizConnect.B2BNetworking.UnitTests.Features.Matching;
 
 public sealed class MatchingCategoryTests
 {
-    [Fact, UnitCase("FN-036-01", "UTCID55", "N", Pre = "Categorized BUY and SELL posts", Input = "Build matching text", Return = "Group and leaf labels included", Exception = "None", Log = "None")]
-    public void FN036_01_UTCID55_TextIncludesCategoryPath()
+    [Fact, UnitCase("FN-036-01", "UTCID19", "N", Pre = "Categorized BUY and SELL posts", Input = "Build matching text", Return = "Group and leaf labels included", Exception = "None", Log = "None")]
+    public void FN036_01_UTCID19_TextIncludesCategoryPath()
     {
         var company = new MatchingCompany(Guid.NewGuid(), "Supplier", "Coffee supplier", 1, []);
         var post = new MatchingPost(Guid.NewGuid(), "SELL", "Coffee", "Roasted", CategoryCode: "FOOD_COFFEE", CategoryName: "Cà phê", ParentCategoryName: "Nông sản");
@@ -15,8 +15,8 @@ public sealed class MatchingCategoryTests
         var subject = new MatchingSubject("NEED", Guid.NewGuid(), "Coffee", "Buy", "BUY", CategoryCode: "FOOD_COFFEE", CategoryName: "Cà phê", ParentCategoryName: "Nông sản");
         Assert.Contains("Danh mục: Nông sản › Cà phê", MatchingText.Query(subject));
     }
-    [Fact, UnitCase("FN-036-01", "UTCID56", "N", Pre = "Post text/version unchanged", Input = "Change only category code", Return = "Candidate profile version changes for reindexing", Exception = "None", Log = "None")]
-    public void FN036_01_UTCID56_CategoryCodeChangesProfileVersion()
+    [Fact, UnitCase("FN-036-01", "UTCID20", "N", Pre = "Post text/version unchanged", Input = "Change only category code", Return = "Candidate profile version changes for reindexing", Exception = "None", Log = "None")]
+    public void FN036_01_UTCID20_CategoryCodeChangesProfileVersion()
     {
         var post = new MatchingPost(Guid.NewGuid(), "SELL", "Goods", "Fast delivery", CategoryCode: "FOOD_COFFEE");
         var company = new MatchingCompany(Guid.NewGuid(), "Supplier", "", 1, [], [post]);

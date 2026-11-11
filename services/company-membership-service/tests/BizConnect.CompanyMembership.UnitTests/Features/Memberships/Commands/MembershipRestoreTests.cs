@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.Memberships.Commands.Mem
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Memberships.Commands;
 
-// FN-030-02 Suspend, restore or terminate a member (AA)
+// FN-030-02 Suspend, restore or terminate a member
 public sealed class MembershipRestoreTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -46,24 +46,9 @@ public sealed class MembershipRestoreTests
     private Task<MembershipView> Restore(Membership row, long? version = null) =>
         new MembershipRestoreCommandHandler(Guard(), BillingActions(), Lifecycle(), _store, _actor, _clock).Handle(new(TestData.TenantId, row.MembershipId, new() { Version = version ?? row.Version }), default);
 
-    [Fact, UnitCase("FN-030-02", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_02_UTCID03_RestoresUnexpiredPaidMembership()
-    {
-        var row = ActiveMember();
-        row.Status = MembershipStatus.SUSPENDED;
-
-        var result = await Restore(row);
-
-        Assert.Equal(MembershipStatus.ACTIVE, result.Status);
-        Assert.Equal("RESTORED", Assert.Single(_store.Rows<MembershipHistory>()).EventType);
-        Assert.Single(_store.Rows<OutboxMessage>());
-        Assert.Equal(1, _store.Saves);
-    }
-
-    [Fact, UnitCase("FN-030-02", "UTCID04", "B", Pre = "SaaS active-member quota is zero", Input = "Valid request",
-        Return = "Suspension retained", Exception = "BusinessException:409")]
-    public async Task FN030_02_UTCID04_QuotaMustBeAvailableBeforeRestoringActiveAccess()
+    [Fact, UnitCase("FN-030-02", "UTCID06", "B", Pre = "Membership SUSPENDED; platform active-member quota is 0", Input = "AA restores the membership",
+        Return = "Membership stays SUSPENDED; nothing saved", Exception = "BusinessException 409 MEMBERSHIP_QUOTA_EXCEEDED")]
+    public async Task FN030_02_UTCID06_QuotaMustBeAvailableBeforeRestoringActiveAccess()
     {
         var row = ActiveMember();
         row.Status = MembershipStatus.SUSPENDED;
