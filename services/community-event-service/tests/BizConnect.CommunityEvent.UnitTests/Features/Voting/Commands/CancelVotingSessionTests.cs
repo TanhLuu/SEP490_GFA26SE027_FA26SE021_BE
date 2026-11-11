@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-01 Create and manage voting session lifecycle
+// FN-046-01 Create, edit and manage session lifecycle
 public sealed class CancelVotingSessionTests
 {
     private readonly VotingStore store = new();
@@ -21,8 +21,8 @@ public sealed class CancelVotingSessionTests
     private Task<VotingDto> Cancel(CancelVotingSessionCommand request, CancellationToken ct = default) =>
         new CancelVotingSessionCommandHandler(access, boundary, unit, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-01", "UTCID01", "N", Pre = "Valid stored state", Input = "CancelVotingSession: persists Lifecycle Change",
-        Return = "Persists Lifecycle Change", Exception = "None")]
+    [Fact, UnitCase("FN-046-01", "UTCID01", "N", Pre = "Voting session DRAFT", Input = "Cancel the session",
+        Return = "Session CANCELLED; saved once", Exception = "None")]
     public async Task FN046_01_UTCID01_PersistsLifecycleChange()
     {
         var s = VotingData.Session(VotingSessionStatus.DRAFT);
@@ -34,9 +34,9 @@ public sealed class CancelVotingSessionTests
         Assert.Equal(1, store.Saves);
     }
 
-    [Fact, UnitCase("FN-046-01", "UTCID02", "A", Pre = "Valid stored state", Input = "CancelVotingSession: rejects Invalid State",
-        Return = "No result; mutation is rejected", Exception = "VotingStateException")]
-    public async Task FN046_01_UTCID02_RejectsInvalidState()
+    [Fact, UnitCase("FN-046-01", "UTCID07", "A", Pre = "Voting session already CANCELLED", Input = "Cancel it again",
+        Return = "Nothing saved or queued", Exception = "VotingStateException")]
+    public async Task FN046_01_UTCID07_RejectsInvalidState()
     {
         var s = VotingData.Session(VotingSessionStatus.CANCELLED);
         store.Seed(s);

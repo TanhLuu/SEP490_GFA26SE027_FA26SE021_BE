@@ -9,7 +9,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
-// FN-018-03 Exchange messages and add photos
+// FN-018-03 Exchange and add photos
 public sealed class UploadCompanySupportAttachmentTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -24,9 +24,9 @@ public sealed class UploadCompanySupportAttachmentTests
     private Task<SupportAttachmentView> Upload() =>
         new UploadCompanySupportAttachmentCommandHandler(_w.Store, _w.Actor, _w.Clock, _w.Actions()).Handle(new(TestData.CompanyId, _request.SupportRequestId, "../proof.jpg", "image/jpeg", TestData.SupportImage), default);
 
-    [Fact, UnitCase("FN-018-03", "UTCID06", "B", Pre = "Author already has six pending images", Input = "Seventh image",
+    [Fact, UnitCase("FN-018-03", "UTCID08", "B", Pre = "Author already has six pending images", Input = "Seventh image",
         Return = "No additional object", Exception = "ApplicationValidationException")]
-    public async Task FN018_03_UTCID06_LimitsPendingImagesPerAuthor()
+    public async Task FN018_03_UTCID08_LimitsPendingImagesPerAuthor()
     {
         for (var i = 0; i < 6; i++)
             await _w.Store.SeedFile(_w.Files, _request.SupportRequestId, TestData.AccountId, attached: false);

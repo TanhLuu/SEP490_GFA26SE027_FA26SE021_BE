@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Domain.Rules;
 
 namespace BizConnect.CompanyMembership.UnitTests.Domain;
 
-// FN-029-01 Create and update promotions (AA)
+// FN-029-01 Create and update offers
 public sealed class MembershipPackagePromotionRulesTests
 {
 
@@ -25,9 +25,9 @@ public sealed class MembershipPackagePromotionRulesTests
         Assert.Equal(5000, MembershipPackagePromotionRules.Discount(promotion, 100000));
     }
 
-    [Fact, UnitCase("FN-029-01", "UTCID02", "B", Pre = "Valid stored state", Input = "Now equals promotion end",
-        Return = "Promotion ended", Exception = "None")]
-    public void FN029_01_UTCID02_EndBoundaryIsExclusive()
+    [Fact, UnitCase("FN-029-01", "UTCID06", "B", Pre = "Promotion valid from yesterday until now", Input = "Evaluate the promotion at its end time",
+        Return = "Not running; state ENDED (end time exclusive)", Exception = "None")]
+    public void FN029_01_UTCID06_EndBoundaryIsExclusive()
     {
         var promotion = new MembershipPackagePromotion
         {

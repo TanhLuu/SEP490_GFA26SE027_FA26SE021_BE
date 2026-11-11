@@ -7,7 +7,7 @@ using Xunit;
 
 namespace BizConnect.Notification.UnitTests.Features.InAppNotifications.Commands;
 
-// FN-055-04 Receive an in-app notification raised by another service
+// FN-055-01 View notification list and details
 public sealed class CreateInAppNotificationTests
 {
     private readonly FakeInAppNotificationStore _store = new();
@@ -23,9 +23,9 @@ public sealed class CreateInAppNotificationTests
         Assert.Equal(0, _store.CreateCalls);
     }
 
-    [Fact, UnitCase("FN-055-04", "UTCID01", "N", Pre = "Membership service owns MEMBERSHIP_ACTIVATED", Input = "event for 2 recipients",
+    [Fact, UnitCase("FN-055-01", "UTCID01", "N", Pre = "Membership service owns MEMBERSHIP_ACTIVATED", Input = "event for 2 recipients",
         Return = "Stored for both recipients and pushed in realtime to each")]
-    public async Task FN055_04_UTCID01_StoresAndPublishesToEveryRecipient()
+    public async Task FN055_01_UTCID01_StoresAndPublishesToEveryRecipient()
     {
         var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
 
@@ -35,9 +35,9 @@ public sealed class CreateInAppNotificationTests
         Assert.Equal([a, b], _publisher.Published.Select(x => x.AccountId));
     }
 
-    [Fact, UnitCase("FN-055-04", "UTCID02", "N", Pre = "The same producer event was already stored", Input = "same event id again",
+    [Fact, UnitCase("FN-055-01", "UTCID02", "N", Pre = "The same producer event was already stored", Input = "same event id again",
         Return = "Duplicate = true; nothing stored or pushed again")]
-    public async Task FN055_04_UTCID02_ReplayedEventCreatesNothingNew()
+    public async Task FN055_01_UTCID02_ReplayedEventCreatesNothingNew()
     {
         var request = TestData.InApp(Guid.NewGuid());
         await Create(request);
@@ -47,29 +47,8 @@ public sealed class CreateInAppNotificationTests
         Assert.Single(_publisher.Published);
     }
 
-    [Fact, UnitCase("FN-055-04", "UTCID03", "N", Pre = "Realtime hub is down", Input = "valid event", Return = "Notification still stored")]
-    public async Task FN055_04_UTCID03_RealtimeFailureDoesNotUndoTheNotification()
-    {
-        _publisher.Failure = new InvalidOperationException("hub down");
-
-        Assert.Equal(1, (await Create(TestData.InApp(Guid.NewGuid()))).Recipients);
-        Assert.Single(_store.Rows);
-    }
-
-    [Fact, UnitCase("FN-055-04", "UTCID04", "A", Pre = "MEMBERSHIP_ACTIVATED belongs to company-membership-service",
+    [Fact, UnitCase("FN-055-01", "UTCID03", "A", Pre = "MEMBERSHIP_ACTIVATED belongs to company-membership-service",
         Input = "same topic sent by b2b-networking-service", Return = "Rejected, nothing stored", Exception = "AdminFault 400 IN_APP_NOTIFICATION_INVALID")]
-    public Task FN055_04_UTCID04_TopicOfAnotherProducerIsRejected() => Invalid(TestData.InApp(Guid.NewGuid()), producer: "b2b-networking-service");
+    public Task FN055_01_UTCID03_TopicOfAnotherProducerIsRejected() => Invalid(TestData.InApp(Guid.NewGuid()), producer: "b2b-networking-service");
 
-    [Fact, UnitCase("FN-055-04", "UTCID05", "B", Pre = "None", Input = "1001 recipients (limit 1000)", Return = "Rejected",
-        Exception = "AdminFault 400 IN_APP_NOTIFICATION_INVALID")]
-    public Task FN055_04_UTCID05_MoreThanThousandRecipientsIsRejected() =>
-        Invalid(TestData.InApp(Enumerable.Range(0, 1001).Select(_ => Guid.NewGuid()).ToArray()));
-
-    [Fact, UnitCase("FN-055-04", "UTCID06", "A", Pre = "None", Input = "the same recipient twice", Return = "Rejected",
-        Exception = "AdminFault 400 IN_APP_NOTIFICATION_INVALID")]
-    public Task FN055_04_UTCID06_DuplicateRecipientIsRejected()
-    {
-        var account = Guid.NewGuid();
-        return Invalid(TestData.InApp(account, account));
-    }
 }

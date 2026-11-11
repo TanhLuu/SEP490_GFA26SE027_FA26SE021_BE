@@ -17,8 +17,8 @@ public sealed class DocumentTypeListTests
     private Task<MembershipPage<RegistrationDocumentTypeView>> Read(DocumentTypeListQuery request, CancellationToken ct = default) =>
         new DocumentTypeListQueryHandler(_actor, _store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-024-01", "UTCID04", "B", Pre = "Valid stored state", Input = "Unknown audience",
-        Return = "No read", Exception = "BusinessException:400")]
+    [Fact, UnitCase("FN-024-01", "UTCID04", "B", Pre = "Document audiences are BUSINESS or ASSOCIATION", Input = "List with audience 'OTHER'",
+        Return = "Nothing read", Exception = "BusinessException 400 INVALID_DOCUMENT_AUDIENCE")]
     public async Task FN024_01_UTCID04_UnknownAudienceIsRejected()
     {
         await Expect.Failure(() => Read(new(null, null, 1, 10, "OTHER")), "INVALID_DOCUMENT_AUDIENCE");

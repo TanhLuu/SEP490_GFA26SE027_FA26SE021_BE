@@ -11,9 +11,9 @@ public sealed class GetApplicationTests
 {
     private readonly MembershipApplicationWorld _w = new();
 
-    [Fact, UnitCase("FN-025-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN025_01_UTCID05_OwnerReadsApplicationAndApprovedEvidence()
+    [Fact, UnitCase("FN-025-01", "UTCID04", "N", Pre = "Own submitted application", Input = "Owner opens the application",
+        Return = "Application and approved registration evidence returned", Exception = "None")]
+    public async Task FN025_01_UTCID04_OwnerReadsApplicationAndApprovedEvidence()
     {
         var row = _w.Seed();
 

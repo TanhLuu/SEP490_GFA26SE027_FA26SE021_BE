@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Content;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands;
 
-// FN-043-02 Publish, archive and restore news
+// FN-043-02 Publish, archive and restore articles
 public sealed class ArchiveArticleTests
 {
     private readonly ContentStore store = new();
@@ -19,8 +19,8 @@ public sealed class ArchiveArticleTests
     private Task<ArticleResponse> Archive(ArchiveArticleCommand request, CancellationToken ct = default) =>
         new ArchiveArticleCommandHandler(store, unit, unit, access, clock).Handle(request, ct);
 
-    [Fact, UnitCase("FN-043-02", "UTCID01", "N", Pre = "Valid stored state", Input = "ArchiveArticle: transitions And Persists",
-        Return = "Transitions And Persists", Exception = "None")]
+    [Fact, UnitCase("FN-043-02", "UTCID01", "N", Pre = "Article PUBLISHED at version 1", Input = "Archive with version 1",
+        Return = "Article ARCHIVED, version 2; saved once; withdrawal message queued", Exception = "None")]
     public async Task FN043_02_UTCID01_TransitionsAndPersists()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
@@ -34,9 +34,9 @@ public sealed class ArchiveArticleTests
         Assert.Single(unit.Messages);
     }
 
-    [Fact, UnitCase("FN-043-02", "UTCID02", "A", Pre = "Valid stored state", Input = "ArchiveArticle: rejects Stale Version",
-        Return = "No result; mutation is rejected", Exception = "ContentStateException")]
-    public async Task FN043_02_UTCID02_RejectsStaleVersion()
+    [Fact, UnitCase("FN-043-02", "UTCID06", "A", Pre = "Article PUBLISHED at version 1", Input = "Archive with version 2",
+        Return = "Article stays PUBLISHED; nothing saved or queued", Exception = "ContentStateException (stale version)")]
+    public async Task FN043_02_UTCID06_RejectsStaleVersion()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
 

@@ -9,9 +9,9 @@ namespace BizConnect.PlatformTenant.UnitTests.Features.BillingInbox.Commands;
 public sealed class RecoverBillingInboxTests
 {
 
-    [Fact, UnitCase("FN-012-03", "UTCID04", "N", Pre = "Valid stored state", Input = "Recovery tick",
+    [Fact, UnitCase("FN-012-03", "UTCID03", "N", Pre = "Billing inbox has messages waiting for recovery", Input = "Recovery tick",
         Return = "One recovery call", Exception = "None")]
-    public async Task FN012_03_UTCID04_RunsRecoveryOnce()
+    public async Task FN012_03_UTCID03_RunsRecoveryOnce()
     {
         var transport = new FakeIntegrationTransport();
 

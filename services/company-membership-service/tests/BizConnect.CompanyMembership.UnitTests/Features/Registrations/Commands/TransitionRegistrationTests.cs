@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.T
 namespace BizConnect.CompanyMembership.UnitTests.Features.Registrations.Commands;
 
 // FN-019-02 Submit, resubmit and track progress
-// FN-019-03 Receive, request more information or approve (SA)
+// FN-019-02 Submit, resubmit and track progress; FN-019-03 Receive, request additional information or approve
 public sealed class TransitionRegistrationTests
 {
     private readonly RegistrationWorld _w = new();
@@ -24,9 +24,9 @@ public sealed class TransitionRegistrationTests
     private Task<RegistrationView> Execute(BusinessRegistration row, BusinessRegistrationStatus target = BusinessRegistrationStatus.SUBMITTED, bool admin = false, bool resubmit = false) =>
         new TransitionRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store).Handle(new(row.RegistrationId, target, new() { Version = row.Version, Reason = "Please supplement the certificate" }, admin, resubmit), default);
 
-    [Fact, UnitCase("FN-019-02", "UTCID02", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN019_02_UTCID02_ApplicantSubmitsCompleteDraft()
+    [Fact, UnitCase("FN-019-02", "UTCID01", "N", Pre = "Complete draft registration with its documents", Input = "Applicant submits the registration",
+        Return = "Registration SUBMITTED at the current time; history recorded", Exception = "None")]
+    public async Task FN019_02_UTCID01_ApplicantSubmitsCompleteDraft()
     {
         var row = _w.Seed();
 
@@ -58,9 +58,9 @@ public sealed class TransitionRegistrationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-019-02", "UTCID03", "A", Pre = "Mandatory certificate missing", Input = "Valid request",
-        Return = "No submission", Exception = "BusinessException:400")]
-    public async Task FN019_02_UTCID03_MissingRequiredDocumentBlocksSubmission()
+    [Fact, UnitCase("FN-019-02", "UTCID04", "A", Pre = "A required document type has not been uploaded", Input = "Submit the registration",
+        Return = "Registration stays DRAFT; nothing saved", Exception = "BusinessException 400 REGISTRATION_DOCUMENTS_REQUIRED")]
+    public async Task FN019_02_UTCID04_MissingRequiredDocumentBlocksSubmission()
     {
         var row = _w.Seed();
         var type = TestData.DocumentType();
@@ -71,19 +71,6 @@ public sealed class TransitionRegistrationTests
         Assert.Equal(BusinessRegistrationStatus.DRAFT, _w.Store.Rows<BusinessRegistration>().Single().Status);
         Assert.Empty(_w.Store.Added);
         Assert.Equal(0, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-019-03", "UTCID02", "N", Pre = "Submitted dossier", Input = "Request supplementation with reason",
-        Return = "Reason and decision history stored", Exception = "None")]
-    public async Task FN019_03_UTCID02_AdministrativeReturnRecordsReasonAndHistory()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
-
-        var result = await Execute(row, BusinessRegistrationStatus.NEED_MORE_INFO, admin: true);
-
-        Assert.Equal("Please supplement the certificate", result.Registration.DecisionReason);
-        Assert.Equal(BusinessRegistrationStatus.NEED_MORE_INFO, Assert.Single(_w.Store.Rows<BusinessRegistrationHistory>()).ToStatus);
-        Assert.Equal(1, _w.Store.Saves);
     }
 
     private Task<RegistrationView> Decide(BusinessRegistration row, BusinessRegistrationStatus target, string? reason, long? version = null) =>

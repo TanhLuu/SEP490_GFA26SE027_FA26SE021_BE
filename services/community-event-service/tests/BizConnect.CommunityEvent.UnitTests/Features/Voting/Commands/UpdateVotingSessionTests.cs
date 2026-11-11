@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-01 Create and manage voting session lifecycle
+// FN-046-01 Create, edit and manage session lifecycle
 public sealed class UpdateVotingSessionTests
 {
     private readonly VotingStore store = new();
@@ -21,9 +21,9 @@ public sealed class UpdateVotingSessionTests
     private Task<VotingDto> Update(UpdateVotingSessionCommand request, CancellationToken ct = default) =>
         new UpdateVotingSessionCommandHandler(access, boundary, unit, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-01", "UTCID06", "N", Pre = "Valid stored state", Input = "UpdateVotingSession: updates Draft",
-        Return = "Updates Draft", Exception = "None")]
-    public async Task FN046_01_UTCID06_UpdatesDraft()
+    [Fact, UnitCase("FN-046-01", "UTCID05", "N", Pre = "Voting session DRAFT", Input = "Update title to 'Edited'",
+        Return = "Draft title updated; saved once", Exception = "None")]
+    public async Task FN046_01_UTCID05_UpdatesDraft()
     {
         var s = VotingData.Session();
         store.Seed(s, false);

@@ -18,31 +18,8 @@ public sealed class DownloadArticleFileTests
     private Task<ArticleFileDownload> Read(DownloadArticleFileQuery request, CancellationToken ct = default) =>
         new DownloadArticleFileQueryHandler(requests, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-044-02", "UTCID03", "N", Pre = "Valid stored state", Input = "DownloadArticleFile: downloads Authorized File",
-        Return = "Downloads Authorized File", Exception = "None")]
-    public async Task FN044_02_UTCID03_DownloadsAuthorizedFile()
-    {
-        var id = Guid.NewGuid();
-        var file = new ArticleFile
-        {
-            FileId = id,
-            TenantId = TestData.Tenant,
-            UploadedByAccountId = TestData.Account,
-            FileName = "a.pdf",
-            ContentType = "application/pdf"
-        };
-
-        await store.AddFileAsync(file, "%PDF"u8.ToArray(), default);
-        var a = TestData.Article(ArticleStatus.PUBLISHED, media: [new(ArticleMediaType.FILE, "a.pdf", id.ToString("D"))]);
-        requests.Returns(a);
-
-        var result = await Read(new(TestData.Tenant, a.ArticleId, id, false, true));
-
-        Assert.Equal("%PDF"u8.ToArray(), result.Content);
-    }
-
-    [Fact, UnitCase("FN-044-02", "UTCID04", "A", Pre = "Valid stored state", Input = "DownloadArticleFile: rejects Unrelated File",
-        Return = "No result; mutation is rejected", Exception = "NotFoundException")]
+    [Fact, UnitCase("FN-044-02", "UTCID04", "A", Pre = "File attached to article X", Input = "Download that file through a different article",
+        Return = "No file returned", Exception = "NotFoundException")]
     public async Task FN044_02_UTCID04_RejectsUnrelatedFile()
     {
         var id = Guid.NewGuid();

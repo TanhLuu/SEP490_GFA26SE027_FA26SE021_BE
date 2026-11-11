@@ -28,9 +28,9 @@ public sealed class CancelInitialPaymentTests
     private Task<bool> Cancel() =>
         new CancelInitialPaymentCommandHandler(_onboarding, _actor, _clock, new TenantSubscriptionsActions(_store, _store, _store, _store, _store, new FakeAiAdministration())).Handle(new(_onboarding.Registration!.AssociationRegistrationId, _store.Row!.Subscriptions[0].SubscriptionId), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID05", "N", Pre = "Assigned owner; pending tenant; unpaid initial plan", Input = "Cancel initial purchase",
+    [Fact, UnitCase("FN-012-03", "UTCID04", "N", Pre = "Assigned owner; pending tenant; unpaid initial plan", Input = "Cancel initial purchase",
         Return = "Term cancelled and initial selection cleared", Exception = "None")]
-    public async Task FN012_03_UTCID05_CancelsInitialTermAndReleasesSelectedPlan()
+    public async Task FN012_03_UTCID04_CancelsInitialTermAndReleasesSelectedPlan()
     {
         Assert.True(await Cancel());
         Assert.Equal(TenantSubscriptionStatus.CANCELLED, _store.Row!.Subscriptions[0].Status);

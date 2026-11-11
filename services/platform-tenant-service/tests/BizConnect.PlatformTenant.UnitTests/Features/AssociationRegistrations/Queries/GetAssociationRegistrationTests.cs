@@ -16,8 +16,8 @@ public sealed class GetAssociationRegistrationTests
     private Task<AssociationRegistrationResponse> Read() =>
         new GetAssociationRegistrationQueryHandler(_store, _actor).Handle(new(_store.Registration!.AssociationRegistrationId), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Own registration id",
-        Return = "Owned registration DTO", Exception = "None")]
+    [Fact, UnitCase("FN-012-03", "UTCID01", "N", Pre = "Applicant has an association registration", Input = "Open own registration",
+        Return = "Own registration returned", Exception = "None")]
     public async Task FN012_03_UTCID01_ReturnsOwnRegistration()
     {
         var result = await Read();
@@ -26,9 +26,9 @@ public sealed class GetAssociationRegistrationTests
         Assert.Equal(TestData.AccountId, result.SubmittedByAccountId);
     }
 
-    [Fact, UnitCase("FN-012-03", "UTCID02", "A", Pre = "Registration belongs to another account", Input = "Registration id",
+    [Fact, UnitCase("FN-012-03", "UTCID15", "A", Pre = "Registration belongs to another account", Input = "Registration id",
         Return = "No data disclosed", Exception = "NotFoundException")]
-    public async Task FN012_03_UTCID02_HidesAnotherAccountsRegistration()
+    public async Task FN012_03_UTCID15_HidesAnotherAccountsRegistration()
     {
         _actor.AccountId = Guid.NewGuid();
 

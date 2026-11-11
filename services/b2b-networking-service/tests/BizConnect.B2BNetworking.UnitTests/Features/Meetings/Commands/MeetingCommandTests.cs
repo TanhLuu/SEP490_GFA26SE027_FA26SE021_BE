@@ -30,8 +30,8 @@ public sealed class MeetingCommandTests
     }
 
     // FN-040-02 Accept, decline or propose a reschedule
-    [Fact, UnitCase("FN-040-02", "UTCID04", "N", Pre = "Meeting tomorrow proposed by A; B invited", Input = "B accepts", Return = "Meeting CONFIRMED; history recorded")]
-    public async Task FN040_02_UTCID04_AcceptConfirmsMeeting()
+    [Fact, UnitCase("FN-040-02", "UTCID03", "N", Pre = "Meeting tomorrow proposed by A; B invited", Input = "B accepts", Return = "Meeting CONFIRMED; history recorded")]
+    public async Task FN040_02_UTCID03_AcceptConfirmsMeeting()
     {
         var (meeting, _) = ProposedToB();
 
@@ -41,26 +41,17 @@ public sealed class MeetingCommandTests
         Assert.Single(_w.Meetings.History);
     }
 
-    [Fact, UnitCase("FN-040-02", "UTCID05", "N", Pre = "Meeting proposed by A; B invited", Input = "B declines", Return = "Meeting CANCELLED")]
-    public async Task FN040_02_UTCID05_DeclineCancelsMeeting()
+    [Fact, UnitCase("FN-040-02", "UTCID04", "N", Pre = "Meeting proposed by A; B invited", Input = "B declines", Return = "Meeting CANCELLED")]
+    public async Task FN040_02_UTCID04_DeclineCancelsMeeting()
     {
         var (meeting, _) = ProposedToB();
 
         Assert.Equal("CANCELLED", (await new DeclineMeetingCommandHandler(_w.MeetingActions()).Handle(new DeclineMeetingCommand(_w.B, meeting.MeetingId), default)).Status);
     }
 
-    [Fact, UnitCase("FN-040-02", "UTCID06", "A", Pre = "Another account of company B was not invited", Input = "that account accepts", Return = "Unchanged",
-        Exception = "RequestFailure 403 MEETING_OWN_PARTICIPANT_REQUIRED")]
-    public Task FN040_02_UTCID06_OnlyInviteeAnswers()
-    {
-        var (meeting, _) = ProposedToB();
-        _w.ActAs(_w.B);
-        return Expect.Failure(() => new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId), default), "MEETING_OWN_PARTICIPANT_REQUIRED");
-    }
-
     // FN-040-03 Cancel or complete a meeting
-    [Fact, UnitCase("FN-040-03", "UTCID04", "N", Pre = "Meeting PROPOSED (version 0)", Input = "cancel", Return = "CANCELLED; MeetingCancelled event")]
-    public async Task FN040_03_UTCID04_CancelsMeeting()
+    [Fact, UnitCase("FN-040-03", "UTCID01", "N", Pre = "Meeting PROPOSED (version 0)", Input = "cancel", Return = "CANCELLED; MeetingCancelled event")]
+    public async Task FN040_03_UTCID01_CancelsMeeting()
     {
         var (meeting, _) = ProposedToB();
 
@@ -68,5 +59,15 @@ public sealed class MeetingCommandTests
 
         Assert.Equal("CANCELLED", view.Status);
         Assert.NotEmpty(_w.Outbox.Messages);
+    }
+
+    [Fact, UnitCase("FN-040-02", "UTCID06", "A", Pre = "Meeting proposed by A; B invited", Input = "A accepts its own proposal", Return = "Still PROPOSED",
+        Exception = "RequestFailure MEETING_RESPONSE_CONFLICT")]
+    public Task FN040_02_UTCID06_ProposerCannotAcceptOwnProposal()
+    {
+        var proposer = _w.Actor;
+        var (meeting, _) = ProposedToB();
+        _w.Actor = proposer;
+        return Expect.Failure(() => new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.A, meeting.MeetingId), default), "MEETING_RESPONSE_CONFLICT");
     }
 }

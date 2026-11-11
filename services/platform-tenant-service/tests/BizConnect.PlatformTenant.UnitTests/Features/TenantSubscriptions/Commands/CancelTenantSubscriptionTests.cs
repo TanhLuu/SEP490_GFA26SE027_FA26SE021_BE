@@ -8,7 +8,7 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands;
 
-// FN-016-03 Reconcile, activate immediately or cancel a term
+// FN-016-03 Reconcile, activate immediately or cancel a term based on conditions
 public sealed class CancelTenantSubscriptionTests
 {
     private readonly TenantSubscriptionsWorld _w = new();
@@ -16,9 +16,9 @@ public sealed class CancelTenantSubscriptionTests
     private Task<SubscriptionResponse> Cancel(Guid id) =>
         new CancelTenantSubscriptionCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, id), default);
 
-    [Fact, UnitCase("FN-016-03", "UTCID07", "N", Pre = "Unpaid renewal and matching immutable invoice request", Input = "Cancel purchase",
+    [Fact, UnitCase("FN-016-03", "UTCID03", "N", Pre = "Unpaid renewal and matching immutable invoice request", Input = "Cancel purchase",
         Return = "Billing cancellation acknowledged; Platform cancellation committed", Exception = "None")]
-    public async Task FN016_03_UTCID07_CancelsBillingBeforeCommittingUnpaidTerm()
+    public async Task FN016_03_UTCID03_CancelsBillingBeforeCommittingUnpaidTerm()
     {
         var pending = _w.Store.Pending();
 
@@ -29,9 +29,9 @@ public sealed class CancelTenantSubscriptionTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-016-03", "UTCID08", "A", Pre = "Future term has verified payment", Input = "Cancel purchase",
+    [Fact, UnitCase("FN-016-03", "UTCID14", "A", Pre = "Future term has verified payment", Input = "Cancel purchase",
         Return = "Paid entitlement retained", Exception = "ConflictException")]
-    public async Task FN016_03_UTCID08_VerifiedPaymentCannotBeCancelledAsUnpaid()
+    public async Task FN016_03_UTCID14_VerifiedPaymentCannotBeCancelledAsUnpaid()
     {
         var pending = _w.Store.Pending(paid: true);
 
@@ -40,9 +40,9 @@ public sealed class CancelTenantSubscriptionTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-016-03", "UTCID09", "A", Pre = "Billing cannot void the invoice", Input = "Cancel unpaid purchase",
+    [Fact, UnitCase("FN-016-03", "UTCID15", "A", Pre = "Billing cannot void the invoice", Input = "Cancel unpaid purchase",
         Return = "Platform transaction rolled back", Exception = "ServiceUnavailableException")]
-    public async Task FN016_03_UTCID09_BillingFailureRollsBackPlatformCancellation()
+    public async Task FN016_03_UTCID15_BillingFailureRollsBackPlatformCancellation()
     {
         var pending = _w.Store.Pending();
         _w.Store.CancellationFailure = new ServiceUnavailableException("Billing offline");

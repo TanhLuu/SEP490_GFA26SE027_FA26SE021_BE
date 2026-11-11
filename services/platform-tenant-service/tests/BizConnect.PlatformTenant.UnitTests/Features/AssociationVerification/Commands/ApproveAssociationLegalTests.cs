@@ -18,8 +18,8 @@ public sealed class ApproveAssociationLegalTests
     private Task<AssociationLegalView> Approve(LegalCase row, long? version = null) =>
         new ApproveAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(row.VerificationId, new() { Version = version ?? row.Version, Reason = "Decision after legal review" }), default);
 
-    [Fact, UnitCase("FN-012-05", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-012-05", "UTCID01", "N", Pre = "Legal dossier SUBMITTED at version 1", Input = "SA approves",
+        Return = "Dossier APPROVED, version 2; history and notice recorded", Exception = "None")]
     public async Task FN012_05_UTCID01_RecordsDecisionAndNotification()
     {
         _w.Actor.IsSuperAdmin = true;
@@ -33,9 +33,9 @@ public sealed class ApproveAssociationLegalTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-012-05", "UTCID02", "A", Pre = "Valid stored state", Input = "Stale dossier version",
+    [Fact, UnitCase("FN-012-05", "UTCID08", "A", Pre = "Legal dossier SUBMITTED at version 1", Input = "SA approves with version 0",
         Return = "No decision or notice", Exception = "ConflictException")]
-    public async Task FN012_05_UTCID02_RejectsStaleDecision()
+    public async Task FN012_05_UTCID08_RejectsStaleDecision()
     {
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
@@ -46,9 +46,9 @@ public sealed class ApproveAssociationLegalTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-012-05", "UTCID03", "N", Pre = "Dossier owns the tenant suspension", Input = "Approve supplementary dossier",
+    [Fact, UnitCase("FN-012-05", "UTCID02", "N", Pre = "Dossier owns the tenant suspension", Input = "Approve supplementary dossier",
         Return = "Tenant restored and status notice emitted", Exception = "None")]
-    public async Task FN012_05_UTCID03_RestoresOnlySuspensionOwnedByThisDossier()
+    public async Task FN012_05_UTCID02_RestoresOnlySuspensionOwnedByThisDossier()
     {
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);

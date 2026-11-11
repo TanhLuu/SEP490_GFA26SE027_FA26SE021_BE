@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Commands;
 
-// FN-028-04 Enforce membership allowances and platform quotas
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class AllowanceRegisterExistingConcurrentTests
 {
     private readonly MembershipAllowanceWorld _w = new();
@@ -15,9 +15,9 @@ public sealed class AllowanceRegisterExistingConcurrentTests
     private Task<int> Register() =>
         new AllowanceRegisterExistingConcurrentCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(new(TestData.TenantId, TestData.CompanyId, PackageAllowances.OpenNeeds, "b2b-networking-service", ["resource-1", "resource-1"])), default);
 
-    [Fact, UnitCase("FN-028-04", "UTCID07", "N", Pre = "Source repeats same active resource", Input = "Two baseline reconciliations",
+    [Fact, UnitCase("FN-028-01", "UTCID06", "N", Pre = "Source repeats same active resource", Input = "Two baseline reconciliations",
         Return = "One slot accounted", Exception = "None")]
-    public async Task FN028_04_UTCID07_ImportsExistingResourceOnlyOnce()
+    public async Task FN028_01_UTCID06_ImportsExistingResourceOnlyOnce()
     {
         _w.Seed();
 

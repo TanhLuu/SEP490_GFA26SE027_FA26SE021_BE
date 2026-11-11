@@ -8,14 +8,14 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.HandleEvent
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands;
 
-// FN-048-04 Apply trusted event fee billing outcomes
+// FN-048-01 View and register for events
 public sealed class HandleEventFeePaymentFailedTests
 {
     private readonly EventsWorld _w = new();
 
-    [Fact, UnitCase("FN-048-04", "UTCID05", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: applies And Deduplicates Trusted Notice",
-        Return = "Applies And Deduplicates Trusted Notice", Exception = "None")]
-    public async Task FN048_04_UTCID05_AppliesAndDeduplicatesTrustedNotice()
+    [Fact, UnitCase("FN-048-01", "UTCID07", "N", Pre = "Registration PENDING_PAYMENT with invoice I", Input = "Payment-failed notice for I, delivered twice",
+        Return = "Registration CANCELLED once; replay changes nothing; one inbox row PROCESSED", Exception = "None")]
+    public async Task FN048_01_UTCID07_AppliesAndDeduplicatesTrustedNotice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -34,9 +34,9 @@ public sealed class HandleEventFeePaymentFailedTests
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID06", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Rebound Delivery",
-        Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID06_RejectsReboundDelivery()
+    [Fact, UnitCase("FN-048-01", "UTCID16", "A", Pre = "Payment-failed notice N already processed", Input = "Same notice id with a different company",
+        Return = "No second processing; one inbox row", Exception = "ConflictException")]
+    public async Task FN048_01_UTCID16_RejectsReboundDelivery()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -51,9 +51,9 @@ public sealed class HandleEventFeePaymentFailedTests
         Assert.Single(_w.Store.Inbox);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID07", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentFailed: rejects Wrong Registration Owner",
-        Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID07_RejectsWrongRegistrationOwner()
+    [Fact, UnitCase("FN-048-01", "UTCID17", "A", Pre = "Registration PENDING_PAYMENT with invoice I", Input = "Payment-failed notice naming another account",
+        Return = "Registration unchanged; nothing saved", Exception = "ConflictException")]
+    public async Task FN048_01_UTCID17_RejectsWrongRegistrationOwner()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);

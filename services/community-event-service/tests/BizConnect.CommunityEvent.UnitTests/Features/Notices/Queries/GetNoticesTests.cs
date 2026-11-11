@@ -9,14 +9,14 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Notices.Queries;
 
-// FN-043-05 Send association notices and remind unread members
+// FN-043-05 Send, remind and track association notices
 public sealed class GetNoticesTests
 {
     private readonly NoticeStore store = new();
 
-    [Fact, UnitCase("FN-043-05", "UTCID19", "N", Pre = "Sent notice to 3 members, 2 read", Input = "list notices",
+    [Fact, UnitCase("FN-043-05", "UTCID03", "N", Pre = "Sent notice to 3 members, 2 read", Input = "list notices",
         Return = "Recipient count 3, read count 2, reminder allowed")]
-    public async Task FN043_05_UTCID19_ListShowsReadStatistics()
+    public async Task FN043_05_UTCID03_ListShowsReadStatistics()
     {
         store.Seed(NoticeData.Notice(), NoticeStatus.SENT, NoticeData.Owner(1), NoticeData.Owner(2), NoticeData.Owner(3));
         foreach (var recipient in store.Recipients.Take(2))
@@ -28,9 +28,9 @@ public sealed class GetNoticesTests
         Assert.Equal((3, 2, (string?)null), (view.RecipientCount, view.ReadCount, view.ReminderBlockedBy));
     }
 
-    [Fact, UnitCase("FN-043-05", "UTCID20", "B", Pre = "3 recipients, 1 read; company names unavailable", Input = "recipients, unread only",
+    [Fact, UnitCase("FN-043-05", "UTCID13", "B", Pre = "3 recipients, 1 read; company names unavailable", Input = "recipients, unread only",
         Return = "2 unread recipients listed without names")]
-    public async Task FN043_05_UTCID20_UnreadListSurvivesMissingNames()
+    public async Task FN043_05_UTCID13_UnreadListSurvivesMissingNames()
     {
         var notice = store.Seed(NoticeData.Notice(), NoticeStatus.SENT, NoticeData.Owner(1), NoticeData.Owner(2), NoticeData.Owner(3));
         NoticeRecipientRules.MarkRead(store.Recipients[0], TestData.Now);

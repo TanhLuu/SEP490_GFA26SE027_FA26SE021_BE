@@ -6,14 +6,14 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Queries.Get
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Applications.Queries;
 
-// FN-025-02 View and review join applications (AA)
+// FN-025-02 View and review membership applications
 public sealed class GetTenantApplicationTests
 {
     private readonly MembershipApplicationWorld _w = new();
 
-    [Fact, UnitCase("FN-025-02", "UTCID05", "N", Pre = "Draft application visible in association workspace", Input = "Valid request",
-        Return = "Business summary without approved dossier", Exception = "None")]
-    public async Task FN025_02_UTCID05_AssociationCannotSeeDossierBeforeSubmission()
+    [Fact, UnitCase("FN-025-02", "UTCID03", "N", Pre = "Application still DRAFT", Input = "AA opens it in the association workspace",
+        Return = "Business summary shown without the approved dossier", Exception = "None")]
+    public async Task FN025_02_UTCID03_AssociationCannotSeeDossierBeforeSubmission()
     {
         var row = _w.Seed(MembershipApplicationStatus.DRAFT);
 

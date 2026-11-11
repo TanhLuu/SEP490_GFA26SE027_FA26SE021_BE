@@ -10,7 +10,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands;
 
-// FN-045-02 Open, close and cancel survey
+// FN-045-02 Open, close or cancel a survey
 public sealed class OpenSurveyTests
 {
     private readonly SurveyStore store = new();
@@ -24,9 +24,9 @@ public sealed class OpenSurveyTests
     private Task<SurveyDto> Open(OpenSurveyCommand request, CancellationToken ct = default) =>
         new OpenSurveyCommandHandler(unit, store, access, clock, membership).Handle(request, ct);
 
-    [Fact, UnitCase("FN-045-02", "UTCID05", "N", Pre = "Valid stored state", Input = "OpenSurvey: persists Lifecycle Transition",
-        Return = "Persists Lifecycle Transition", Exception = "None")]
-    public async Task FN045_02_UTCID05_PersistsLifecycleTransition()
+    [Fact, UnitCase("FN-045-02", "UTCID02", "N", Pre = "Survey DRAFT", Input = "Open the survey",
+        Return = "Survey OPEN; saved once; announcement queued", Exception = "None")]
+    public async Task FN045_02_UTCID02_PersistsLifecycleTransition()
     {
         var s = store.SeedSurvey(SurveyStatus.DRAFT);
 

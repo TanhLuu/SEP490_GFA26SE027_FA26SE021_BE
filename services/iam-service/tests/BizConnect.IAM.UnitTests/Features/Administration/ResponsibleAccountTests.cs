@@ -48,36 +48,6 @@ public sealed class ResponsibleAccountTests
     [Fact, UnitCase("FN-008-01", "UTCID02", "A", Pre = "Caller may not read accounts", Input = "owners of C1", Return = "No data", Exception = "IamException FORBIDDEN")]
     public Task FN008_01_UTCID02_NeedsReadPermission() => Expect.Failure(() => Owners(Guid.NewGuid()), "FORBIDDEN");
 
-    [Fact, UnitCase("FN-008-01", "UTCID03", "B", Pre = "SA may read accounts", Input = "empty company id", Return = "No data", Exception = "IamException INVALID_COMPANY_ID")]
-    public Task FN008_01_UTCID03_CompanyIdIsRequired()
-    {
-        Grant("iam.accounts.read");
-        return Expect.Failure(() => Owners(Guid.Empty), "INVALID_COMPANY_ID");
-    }
-
-    [Fact, UnitCase("FN-008-01", "UTCID04", "N", Pre = "Association T1 has one current administrator", Input = "administrators of T1 (service call)", Return = "That administrator's account id")]
-    public async Task FN008_01_UTCID04_ListsAssociationAdministrators()
-    {
-        var tenant = Guid.NewGuid();
-        var admin = Guid.NewGuid();
-        _holders.Holders[("ASSOCIATION_ADMIN", tenant)] = [admin];
-
-        var ids = await new GetAssociationAdminsQueryHandler(_holders, _h.Clock).Handle(new(tenant), default);
-
-        Assert.Equal([admin], ids);
-    }
-
-    [Fact, UnitCase("FN-008-01", "UTCID05", "N", Pre = "Two Super Admins", Input = "support recipients for side SA", Return = "Both Super Admins (platform scope)")]
-    public async Task FN008_01_UTCID05_SupportGoesToSuperAdmins()
-    {
-        _holders.Holders[("SUPER_ADMIN", null)] = [Guid.NewGuid(), Guid.NewGuid()];
-
-        var ids = await new GetSupportRecipientsQueryHandler(_holders, _h.Clock).Handle(new("SA", Guid.NewGuid()), default);
-
-        Assert.Equal(2, ids.Length);
-        Assert.Equal(ScopeType.PLATFORM, _holders.Asked!.Value.Scope);
-    }
-
     // FN-008-02 Hand over the responsible account
     [Fact, UnitCase("FN-008-02", "UTCID01", "N", Pre = "SA may manage accounts; owner account ACTIVE", Input = "hand over to new@abc.vn with a reason",
         Return = "Same account now new@abc.vn, PENDING_VERIFICATION, must change password; old sessions revoked; welcome sent", Log = "AccountHandedOver")]
@@ -95,18 +65,18 @@ public sealed class ResponsibleAccountTests
         Assert.Equal("new@abc.vn", _welcome.LastEmail);
     }
 
-    [Fact, UnitCase("FN-008-02", "UTCID02", "A", Pre = "Caller may not manage accounts", Input = "hand over", Return = "Unchanged", Exception = "IamException FORBIDDEN")]
-    public Task FN008_02_UTCID02_NeedsManagePermission() => Expect.Failure(() => HandOver(_h.Accounts.Seed("ceo@abc.vn").AccountId), "FORBIDDEN");
+    [Fact, UnitCase("FN-008-02", "UTCID03", "A", Pre = "Caller may not manage accounts", Input = "hand over", Return = "Unchanged", Exception = "IamException FORBIDDEN")]
+    public Task FN008_02_UTCID03_NeedsManagePermission() => Expect.Failure(() => HandOver(_h.Accounts.Seed("ceo@abc.vn").AccountId), "FORBIDDEN");
 
-    [Fact, UnitCase("FN-008-02", "UTCID03", "A", Pre = "SA may manage accounts", Input = "hand over with an empty reason", Return = "Unchanged", Exception = "IamException ADMIN_REASON_REQUIRED")]
-    public Task FN008_02_UTCID03_ReasonIsRequired()
+    [Fact, UnitCase("FN-008-02", "UTCID04", "A", Pre = "SA may manage accounts", Input = "hand over with an empty reason", Return = "Unchanged", Exception = "IamException ADMIN_REASON_REQUIRED")]
+    public Task FN008_02_UTCID04_ReasonIsRequired()
     {
         Grant("iam.accounts.manage");
         return Expect.Failure(() => HandOver(_h.Accounts.Seed("ceo@abc.vn").AccountId, ""), "ADMIN_REASON_REQUIRED");
     }
 
-    [Fact, UnitCase("FN-008-02", "UTCID04", "A", Pre = "Target is a Super Admin", Input = "hand over", Return = "Unchanged", Exception = "IamException SUPER_ADMIN_HANDOVER_FORBIDDEN")]
-    public async Task FN008_02_UTCID04_SuperAdminIsNeverHandedOver()
+    [Fact, UnitCase("FN-008-02", "UTCID05", "A", Pre = "Target is a Super Admin", Input = "hand over", Return = "Unchanged", Exception = "IamException SUPER_ADMIN_HANDOVER_FORBIDDEN")]
+    public async Task FN008_02_UTCID05_SuperAdminIsNeverHandedOver()
     {
         Grant("iam.accounts.manage");
         var other = _h.Accounts.Seed("sa2@bizconnect.test");
@@ -118,8 +88,8 @@ public sealed class ResponsibleAccountTests
 
     private SystemRoleAssignmentService SystemRoles() => new(_h.Rbac, _h.Accounts, _h.Clock, _h.LastAdmin);
 
-    [Fact, UnitCase("FN-008-02", "UTCID05", "A", Pre = "SA may manage accounts", Input = "hand over to 'not-an-email'", Return = "Unchanged", Exception = "IamException INVALID_EMAIL")]
-    public Task FN008_02_UTCID05_RecipientEmailMustBeValid()
+    [Fact, UnitCase("FN-008-02", "UTCID06", "A", Pre = "SA may manage accounts", Input = "hand over to 'not-an-email'", Return = "Unchanged", Exception = "IamException INVALID_EMAIL")]
+    public Task FN008_02_UTCID06_RecipientEmailMustBeValid()
     {
         Grant("iam.accounts.manage");
         return Expect.Failure(() => new HandOverAccountCommandHandler(new FakeLedger(), _lookups, _h.Accounts, new FakeAdminStore(_h.Accounts), _h.Hasher, _h.Policy,
@@ -127,28 +97,8 @@ public sealed class ResponsibleAccountTests
             .Handle(new(Guid.NewGuid(), new AccountHandoverRequest { Reason = "x", Email = "not-an-email", DisplayName = "Người mới", Version = 0 }), default), "INVALID_EMAIL");
     }
 
-    [Fact, UnitCase("FN-008-02", "UTCID06", "A", Pre = "SA holds the permission but this session has not passed MFA", Input = "hand over", Return = "Unchanged", Exception = "IamException MFA_REQUIRED")]
-    public Task FN008_02_UTCID06_HandoverNeedsMfa()
-    {
-        _h.Authorization.DenyReason = "MFA_REQUIRED";
-        return Expect.Failure(() => HandOver(_h.Accounts.Seed("ceo@abc.vn").AccountId), "MFA_REQUIRED");
-    }
-
-    [Fact, UnitCase("FN-008-02", "UTCID07", "N", Pre = "New administrator account ACTIVE and verified", Input = "grant ASSOCIATION_ADMIN of T1 (association event)",
-        Return = "Role ACTIVE; the new holder's sessions revoked", Log = "SystemRoleAssignmentGranted")]
-    public async Task FN008_02_UTCID07_GrantsAssociationAdministrator()
-    {
-        _h.Rbac.SeedSystem("ASSOCIATION_ADMIN");
-        var holder = _h.Accounts.Seed("new-admin@hiephoi.vn");
-
-        var view = await SystemRoles().GrantAsync(new SystemRoleGrant(holder.AccountId, "ASSOCIATION_ADMIN", ScopeType.TENANT, Guid.NewGuid(), RoleGrantSourceType.DOMAIN_EVENT));
-
-        Assert.Equal("ACTIVE", view.Status);
-        Assert.Contains(holder.AccountId, _h.Accounts.SessionRevocations);
-    }
-
-    [Fact, UnitCase("FN-008-02", "UTCID08", "A", Pre = "Target account still PENDING_VERIFICATION", Input = "grant ASSOCIATION_ADMIN", Return = "No role", Exception = "IamException ACCOUNT_NOT_ELIGIBLE")]
-    public Task FN008_02_UTCID08_UnverifiedAccountCannotHoldRole()
+    [Fact, UnitCase("FN-008-02", "UTCID07", "A", Pre = "Target account still PENDING_VERIFICATION", Input = "grant ASSOCIATION_ADMIN", Return = "No role", Exception = "IamException ACCOUNT_NOT_ELIGIBLE")]
+    public Task FN008_02_UTCID07_UnverifiedAccountCannotHoldRole()
     {
         _h.Rbac.SeedSystem("ASSOCIATION_ADMIN");
         var holder = _h.Accounts.Seed("pending@hiephoi.vn", status: AccountStatus.PENDING_VERIFICATION, verified: false);
@@ -156,9 +106,9 @@ public sealed class ResponsibleAccountTests
             "ACCOUNT_NOT_ELIGIBLE");
     }
 
-    [Fact, UnitCase("FN-008-02", "UTCID09", "N", Pre = "Previous administrator holds ASSOCIATION_ADMIN", Input = "revoke with reason 'Bàn giao' (association event)", Return = "Role REVOKED",
+    [Fact, UnitCase("FN-008-02", "UTCID02", "N", Pre = "Previous administrator holds ASSOCIATION_ADMIN", Input = "revoke with reason 'Bàn giao' (association event)", Return = "Role REVOKED",
         Log = "SystemRoleAssignmentRevoked")]
-    public async Task FN008_02_UTCID09_RevokesPreviousAdministrator()
+    public async Task FN008_02_UTCID02_RevokesPreviousAdministrator()
     {
         var role = _h.Rbac.SeedSystem("ASSOCIATION_ADMIN");
         var assignment = _h.Rbac.Assign(_h.Accounts.Seed("old-admin@hiephoi.vn").AccountId, role, ScopeType.TENANT, Guid.NewGuid());

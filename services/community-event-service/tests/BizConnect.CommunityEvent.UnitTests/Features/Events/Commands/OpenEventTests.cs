@@ -16,9 +16,9 @@ public sealed class OpenEventTests
     private Task<EventDto> Open(OpenEventCommand request, CancellationToken ct = default) =>
         new OpenEventCommandHandler(_w.Store, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-02", "UTCID03", "N", Pre = "Valid stored state", Input = "OpenEvent: persists Valid Transition",
-        Return = "Persists Valid Transition", Exception = "None")]
-    public async Task FN047_02_UTCID03_PersistsValidTransition()
+    [Fact, UnitCase("FN-047-02", "UTCID02", "N", Pre = "Event PUBLISHED at version 1", Input = "Open registration with version 1",
+        Return = "Event OPEN, version 2; saved once", Exception = "None")]
+    public async Task FN047_02_UTCID02_PersistsValidTransition()
     {
         var e = _w.Store.SeedEvent(EventStatus.PUBLISHED);
 

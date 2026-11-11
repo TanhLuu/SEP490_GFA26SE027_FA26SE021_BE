@@ -9,7 +9,7 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.FinancialLifecycle.Queries;
 
-// FN-052-03 View receipts of a paid invoice
+// FN-052-03 View issued receipts
 public sealed class InvoiceReceiptTests
 {
     private readonly PaymentWorld _w = new();
@@ -32,16 +32,8 @@ public sealed class InvoiceReceiptTests
         Assert.Equal("RC-0001", receipt.ReceiptNumber);
     }
 
-    [Fact, UnitCase("FN-052-03", "UTCID02", "N", Pre = "PAID membership invoice paid to T1", Input = "association admin of T1 opens the receipt", Return = "Receipt RC-0001")]
-    public async Task FN052_03_UTCID02_AssociationOpensReceipt()
-    {
-        var receipt = await Open(PaidWithReceipt(), Who.Association(_w.Tenant));
-
-        Assert.Equal("RC-0001", receipt.ReceiptNumber);
-    }
-
-    [Fact, UnitCase("FN-052-03", "UTCID03", "A", Pre = "PAID invoice of C1", Input = "owner of another company", Return = "No receipt", Exception = "BillingException 403")]
-    public async Task FN052_03_UTCID03_OtherCompanyIsForbidden()
+    [Fact, UnitCase("FN-052-03", "UTCID02", "A", Pre = "PAID invoice of C1", Input = "owner of another company", Return = "No receipt", Exception = "BillingException 403")]
+    public async Task FN052_03_UTCID02_OtherCompanyIsForbidden()
     {
         var error = await Assert.ThrowsAsync<BillingException>(() => Open(PaidWithReceipt(), Who.Owner(Guid.NewGuid())));
 

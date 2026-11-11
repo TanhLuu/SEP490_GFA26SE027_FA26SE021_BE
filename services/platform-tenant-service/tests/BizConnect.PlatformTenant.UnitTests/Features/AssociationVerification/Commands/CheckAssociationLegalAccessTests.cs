@@ -12,8 +12,8 @@ public sealed class CheckAssociationLegalAccessTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-012-04", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-012-04", "UTCID01", "N", Pre = "AA of the association with profile update permission", Input = "Check legal dossier access for editing",
+        Return = "Access granted; nothing saved", Exception = "None")]
     public async Task FN012_04_UTCID01_AllowsOwnTenantProfileUpdate()
     {
         _w.Actor.Granted.Add(TenantPermissions.ProfileUpdate);
@@ -23,9 +23,9 @@ public sealed class CheckAssociationLegalAccessTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-012-04", "UTCID02", "A", Pre = "Caller in another tenant", Input = "Valid request",
-        Return = "No legal access", Exception = "ForbiddenException")]
-    public async Task FN012_04_UTCID02_RejectsCrossTenantAccess()
+    [Fact, UnitCase("FN-012-04", "UTCID08", "A", Pre = "Caller belongs to another association", Input = "Check legal dossier access",
+        Return = "No access; no document read", Exception = "ForbiddenException")]
+    public async Task FN012_04_UTCID08_RejectsCrossTenantAccess()
     {
         _w.Actor.Granted.Add(TenantPermissions.ProfileRead);
         _w.Actor.TenantId = Guid.NewGuid();

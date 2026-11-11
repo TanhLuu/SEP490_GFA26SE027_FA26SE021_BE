@@ -9,9 +9,9 @@ namespace BizConnect.PlatformTenant.UnitTests.Features.IntegrationEvents.Command
 public sealed class PublishIamEventsTests
 {
 
-    [Fact, UnitCase("FN-012-03", "UTCID09", "N", Pre = "Valid stored state", Input = "Outbox tick",
+    [Fact, UnitCase("FN-012-03", "UTCID08", "N", Pre = "IAM integration events pending in the outbox", Input = "Outbox tick",
         Return = "Attempted/published/failed counts forwarded", Exception = "None")]
-    public async Task FN012_03_UTCID09_ReturnsDispatcherOutcome()
+    public async Task FN012_03_UTCID08_ReturnsDispatcherOutcome()
     {
         var transport = new FakeIntegrationTransport();
 

@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetAvailabl
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Queries;
 
-// FN-045-03 Participate in survey
+// FN-045-03 Participate and view response status
 public sealed class GetAvailableSurveysTests
 {
     private readonly SurveyStore store = new();
@@ -15,9 +15,9 @@ public sealed class GetAvailableSurveysTests
     private readonly TestRequests requests = new();
     public GetAvailableSurveysTests() { requests.Returns(membership.Reader); }
 
-    [Fact, UnitCase("FN-045-03", "UTCID05", "N", Pre = "Valid stored state", Input = "GetAvailableSurveys: passes Verified Reader To Store",
-        Return = "Passes Verified Reader To Store", Exception = "None")]
-    public async Task FN045_03_UTCID05_PassesVerifiedReaderToStore()
+    [Fact, UnitCase("FN-045-03", "UTCID02", "N", Pre = "One OPEN survey", Input = "Member lists pending surveys",
+        Return = "Survey listed; verified reader passed; status filter OPEN", Exception = "None")]
+    public async Task FN045_03_UTCID02_PassesVerifiedReaderToStore()
     {
         store.Surveys.Add(SurveyData.Survey(SurveyStatus.OPEN));
 

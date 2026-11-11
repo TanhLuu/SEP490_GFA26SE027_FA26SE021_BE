@@ -10,8 +10,8 @@ public sealed class DocumentTypeAssociationTypesTests
 {
     private readonly FakeCompanyStore _store = new();
 
-    [Fact, UnitCase("FN-024-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-024-01", "UTCID01", "N", Pre = "Document types: optional, required, business-only", Input = "List association document types",
+        Return = "Only association types, required first", Exception = "None")]
     public async Task FN024_01_UTCID01_ReturnsOnlyActiveAssociationTypesRequiredFirst()
     {
         _store.Seed(TestData.DocumentType());

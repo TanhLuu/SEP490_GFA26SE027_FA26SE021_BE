@@ -33,8 +33,8 @@ public sealed class PackageReconcileTests
         _w.Billing.Invoices[term.SubscriptionId]=new(term.BillingInvoiceId.Value,TestData.TenantId,"MEMBERSHIP_FEE",term.SubscriptionId,"COMPANY",TestData.CompanyId,"TENANT",TestData.TenantId,term.DueAt,status);
     }
 
-    [Fact, UnitCase("FN-028-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-028-02", "UTCID01", "N", Pre = "Pending purchase; invoice PAID", Input = "Business refreshes payment status",
+        Return = "Purchase PAID; membership ACTIVE from now; notice queued", Exception = "None")]
     public async Task FN028_02_UTCID01_VerifiedBillingPaymentActivatesPendingPurchase()
     {
         var term = PendingPurchase();
@@ -51,9 +51,9 @@ public sealed class PackageReconcileTests
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-028-02", "UTCID02", "A", Pre = "Caller owns another company", Input = "Valid request",
-        Return = "No payment lookup or activation", Exception = "BusinessException:403")]
-    public async Task FN028_02_UTCID02_OtherCompanyCannotReconcilePayment()
+    [Fact, UnitCase("FN-028-02", "UTCID04", "A", Pre = "Caller owns another company", Input = "Refresh payment status",
+        Return = "Billing not read; nothing saved", Exception = "BusinessException 403")]
+    public async Task FN028_02_UTCID04_OtherCompanyCannotReconcilePayment()
     {
         var term = PendingPurchase();
         _w.Actor.Company = Guid.NewGuid();

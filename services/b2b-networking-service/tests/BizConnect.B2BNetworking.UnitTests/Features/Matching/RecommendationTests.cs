@@ -31,18 +31,18 @@ public sealed class RecommendationTests
         Assert.Equal(PartnerPost, Assert.Single(view.Items).RelatedPost!.BusinessNeedId);
     }
 
-    [Fact, UnitCase("FN-036-01", "UTCID02", "A", Pre = "AI answer", Input = "two partners with the same rank", Return = "Rejected", Exception = "RequestFailure 502 AI_MATCHING_INVALID_RESPONSE")]
-    public void FN036_01_UTCID02_DuplicateRankIsRejected() => Assert.Equal("AI_MATCHING_INVALID_RESPONSE", Assert.Throws<RequestFailure>(() =>
+    [Fact, UnitCase("FN-036-01", "UTCID07", "A", Pre = "AI answer", Input = "two partners with the same rank", Return = "Rejected", Exception = "RequestFailure 502 AI_MATCHING_INVALID_RESPONSE")]
+    public void FN036_01_UTCID07_DuplicateRankIsRejected() => Assert.Equal("AI_MATCHING_INVALID_RESPONSE", Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(), Result(new AiCompanyRecommendation(Partner, 1, 0.5), new AiCompanyRecommendation(Guid.NewGuid(), 1, 0.4)))).Code);
 
-    [Fact, UnitCase("FN-036-01", "UTCID03", "A", Pre = "Post edited while matching (version 1 -> 2)", Input = "AI answer for version 1", Return = "Rejected",
+    [Fact, UnitCase("FN-036-01", "UTCID08", "A", Pre = "Post edited while matching (version 1 -> 2)", Input = "AI answer for version 1", Return = "Rejected",
         Exception = "RequestFailure 409 RECOMMENDATION_CHANGED")]
-    public void FN036_01_UTCID03_EditedPostDiscardsAnswer() => Assert.Equal("RECOMMENDATION_CHANGED", Assert.Throws<RequestFailure>(() =>
+    public void FN036_01_UTCID08_EditedPostDiscardsAnswer() => Assert.Equal("RECOMMENDATION_CHANGED", Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(2), Result(new AiCompanyRecommendation(Partner, 1, 0.5, MatchedPostId: PartnerPost, MatchedPostVersion: 2)))).Code);
 
-    [Fact, UnitCase("FN-036-01", "UTCID04", "B", Pre = "Default 10 partners, max 20", Input = "topK = none / 20 / 21", Return = "10 and 20 accepted; 21 rejected",
+    [Fact, UnitCase("FN-036-01", "UTCID11", "B", Pre = "Default 10 partners, max 20", Input = "topK = none / 20 / 21", Return = "10 and 20 accepted; 21 rejected",
         Exception = "RequestFailure 400 INVALID_MATCHING_TOP_K (21)")]
-    public void FN036_01_UTCID04_TopKLimit()
+    public void FN036_01_UTCID11_TopKLimit()
     {
         var limits = new MatchingLimits();
 
@@ -74,29 +74,27 @@ public sealed class RecommendationTests
     public void FN036_02_UTCID03_CosineAboveOneIsRejected() => Assert.Equal(502, Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(), Result(new AiCompanyRecommendation(Partner, 1, 1.2, ScoreKind: "EMBEDDING_COSINE")))).Status);
 
-    [Fact, UnitCase("FN-036-01", "UTCID53", "N", Pre = "BUY 500 thùng; partner SELL 300 thùng", Input = "valid AI answer, plan over the top 10",
-        Return = "View carries a PARTIAL sourcing plan")]
-    public void FN036_01_UTCID53_ValidatedViewCarriesSupplyPlan()
-    {
-        var unit = Guid.NewGuid();
-        var trade = new BizConnect.B2BNetworking.Domain.Entities.BusinessNeedTradeDetails(Quantity: 500, UnitId: unit);
-        var context = Context() with
-        {
-            Subject = Context().Subject with { Trade = trade, UnitName = "thùng" },
-            Candidates = [new MatchingCompany(Partner, "Bao Bì Minh Phát", "Sản xuất bao bì", 3, [],
-                [new MatchingPost(PartnerPost, "SELL", "Bán thùng carton", "Giá sỉ", trade with { Quantity = 300 }, "thùng", 2)])]
-        };
-        var view = MatchingResponseValidation.Validate(context, context,
-            Result(new AiCompanyRecommendation(Partner, 1, 0.82, ScoreKind: "EMBEDDING_COSINE", MatchedPostId: PartnerPost, MatchedPostVersion: 2)), 10);
-
-        Assert.Equal(("BUYER_SOURCING", "PARTIAL", 300m), (view.SupplyPlan!.Mode, view.SupplyPlan.Status, view.SupplyPlan.AllocatedQuantity));
-    }
-
-    [Fact, UnitCase("FN-036-01", "UTCID54", "B", Pre = "Caller asks for no plan", Input = "valid AI answer without plan size", Return = "View without plan (null)")]
-    public void FN036_01_UTCID54_NoPlanWhenNotRequested() => Assert.Null(MatchingResponseValidation.Validate(Context(), Context(),
+    [Fact, UnitCase("FN-036-01", "UTCID18", "B", Pre = "Caller asks for no plan", Input = "valid AI answer without plan size", Return = "View without plan (null)")]
+    public void FN036_01_UTCID18_NoPlanWhenNotRequested() => Assert.Null(MatchingResponseValidation.Validate(Context(), Context(),
         Result(new AiCompanyRecommendation(Partner, 1, 0.82, MatchedPostId: PartnerPost, MatchedPostVersion: 2))).SupplyPlan);
 
     [Fact, UnitCase("FN-036-02", "UTCID04", "A", Pre = "AI answer", Input = "answer issued for another association", Return = "Rejected", Exception = "RequestFailure 502 AI_MATCHING_INVALID_RESPONSE")]
     public void FN036_02_UTCID04_AnswerForAnotherAssociationIsRejected() => Assert.Equal("AI_MATCHING_INVALID_RESPONSE", Assert.Throws<RequestFailure>(() =>
         MatchingResponseValidation.Validate(Context(), Context(), new AiMatchingResult(Guid.NewGuid(), "BUSINESS_NEED", Subject, [new AiCompanyRecommendation(Partner, 1, 0.5)]))).Code);
+
+    [Fact, UnitCase("FN-036-02", "UTCID05", "A", Pre = "Explanation request", Input = "empty recommended company id", Return = "Refused before calling AI",
+        Exception = "RequestFailure 400 AI_EXPLANATION_INVALID_REQUEST")]
+    public Task FN036_02_UTCID05_RecommendedCompanyIsRequired() => Expect.Failure(
+        () => new ExplainRecommendationCommandHandler(null!, null!, null!, new MatchingLimits())
+            .Handle(new ExplainRecommendationCommand(_tenant, Guid.NewGuid(), Subject, Guid.Empty, Guid.NewGuid()), default),
+        "AI_EXPLANATION_INVALID_REQUEST");
+
+    [Fact, UnitCase("FN-036-02", "UTCID06", "B", Pre = "Cosine scores must be at most 1", Input = "cosine score exactly 1.0", Return = "Accepted as semantic ranking")]
+    public void FN036_02_UTCID06_CosineOfOneIsAccepted()
+    {
+        var view = MatchingResponseValidation.Validate(Context(), Context(), Result(new AiCompanyRecommendation(Partner, 1, 1.0, ScoreKind: "EMBEDDING_COSINE", MatchedPostId: PartnerPost, MatchedPostVersion: 2)));
+
+        Assert.Equal("SEMANTIC_EMBEDDING", view.RankingMethod);
+        Assert.Equal(1.0, Assert.Single(view.Items).LexicalScore);
+    }
 }

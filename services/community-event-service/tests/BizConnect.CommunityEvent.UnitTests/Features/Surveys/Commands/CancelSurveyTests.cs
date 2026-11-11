@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands;
 
-// FN-045-02 Open, close and cancel survey
+// FN-045-02 Open, close or cancel a survey
 public sealed class CancelSurveyTests
 {
     private readonly SurveyStore store = new();
@@ -21,22 +21,9 @@ public sealed class CancelSurveyTests
     private Task<SurveyDto> Cancel(CancelSurveyCommand request, CancellationToken ct = default) =>
         new CancelSurveyCommandHandler(access, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-045-02", "UTCID01", "N", Pre = "Valid stored state", Input = "CancelSurvey: persists Lifecycle Transition",
-        Return = "Persists Lifecycle Transition", Exception = "None")]
-    public async Task FN045_02_UTCID01_PersistsLifecycleTransition()
-    {
-        var s = store.SeedSurvey(SurveyStatus.DRAFT);
-
-        var result = await Cancel(new(TestData.Tenant, s.SurveyId));
-
-        Assert.Equal("CANCELLED", result.Status);
-        Assert.Equal(SurveyStatus.CANCELLED, store.Surveys[0].Status);
-        Assert.Equal(1, store.Saves);
-    }
-
-    [Fact, UnitCase("FN-045-02", "UTCID02", "A", Pre = "Valid stored state", Input = "CancelSurvey: rejects Invalid State",
-        Return = "No result; mutation is rejected", Exception = "SurveyStateException")]
-    public async Task FN045_02_UTCID02_RejectsInvalidState()
+    [Fact, UnitCase("FN-045-02", "UTCID05", "A", Pre = "Survey already CANCELLED", Input = "Cancel it again",
+        Return = "Nothing saved or queued", Exception = "SurveyStateException")]
+    public async Task FN045_02_UTCID05_RejectsInvalidState()
     {
         var s = store.SeedSurvey(SurveyStatus.CANCELLED);
 

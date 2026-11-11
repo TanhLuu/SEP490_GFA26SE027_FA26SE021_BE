@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Commands.Ap
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Applications.Commands;
 
-// FN-025-02 View and review join applications (AA)
+// FN-025-02 View and review membership applications
 public sealed class ApproveApplicationTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -25,8 +25,8 @@ public sealed class ApproveApplicationTests
     private Task<MembershipApprovalResult> Approve(MembershipApplication row) =>
         new ApproveApplicationCommandHandler(new MembershipQuotaGuardActions(_store, _quota, _store), _store, _actor, _clock, new FakeMemberships(_store)).Handle(new(TestData.TenantId, row.ApplicationId, new() { Version = row.Version }), default);
 
-    [Fact, UnitCase("FN-025-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-025-02", "UTCID01", "N", Pre = "Application SUBMITTED", Input = "AA approves the application",
+        Return = "Application APPROVED; membership PENDING_FEE without package or activation; history and notice recorded", Exception = "None")]
     public async Task FN025_02_UTCID01_ApprovalReservesMembershipWithoutGrantingPaidAccess()
     {
         var row = Seed();
@@ -42,9 +42,9 @@ public sealed class ApproveApplicationTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-025-02", "UTCID02", "B", Pre = "One pending-fee member occupies the only quota slot", Input = "Approve another company",
+    [Fact, UnitCase("FN-025-02", "UTCID07", "B", Pre = "One pending-fee member occupies the only quota slot", Input = "Approve another company",
         Return = "No extra reserved membership", Exception = "BusinessException:409")]
-    public async Task FN025_02_UTCID02_ReservedSlotsCountTowardApprovalLimit()
+    public async Task FN025_02_UTCID07_ReservedSlotsCountTowardApprovalLimit()
     {
         var row = Seed();
         _quota.Members = 1;
@@ -61,9 +61,9 @@ public sealed class ApproveApplicationTests
         Assert.Equal(0, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-025-02", "UTCID03", "A", Pre = "Application still draft", Input = "Valid request",
-        Return = "No approval or membership", Exception = "BusinessException:409")]
-    public async Task FN025_02_UTCID03_DraftCannotBeApproved()
+    [Fact, UnitCase("FN-025-02", "UTCID04", "A", Pre = "Application still DRAFT", Input = "AA approves it",
+        Return = "No membership created; nothing saved", Exception = "BusinessException 409 INVALID_APPLICATION_TRANSITION")]
+    public async Task FN025_02_UTCID04_DraftCannotBeApproved()
     {
         var row = Seed(MembershipApplicationStatus.DRAFT);
 

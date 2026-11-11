@@ -8,15 +8,15 @@ using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipNotices.Commands;
 
-// FN-030-05 Deliver membership lifecycle and renewal notifications
+// FN-030-04 Configure renewal reminder policy
 public sealed class QueueVerificationRemindersTests
 {
     private readonly FakeCompanyStore _store=new();
     private readonly TestClock _clock=new();
 
-    [Fact, UnitCase("FN-030-05", "UTCID03", "N", Pre = "Eligible record approaching deadline", Input = "Two identical scanner ticks",
+    [Fact, UnitCase("FN-030-04", "UTCID04", "N", Pre = "Eligible record approaching deadline", Input = "Two identical scanner ticks",
         Return = "One deterministic outbox event", Exception = "None")]
-    public async Task FN030_05_UTCID03_QueuesDueReminderOnceAcrossRepeatedScans()
+    public async Task FN030_04_UTCID04_QueuesDueReminderOnceAcrossRepeatedScans()
     {
         _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION, Status = VerificationCaseStatus.AWAITING_OWNER, DueAt = TestData.Now.AddDays(2), CreatedAt = TestData.Now.AddDays(-12), UpdatedAt = TestData.Now, Version = 1 });
         var scan = new FakeMaintenance(_store);

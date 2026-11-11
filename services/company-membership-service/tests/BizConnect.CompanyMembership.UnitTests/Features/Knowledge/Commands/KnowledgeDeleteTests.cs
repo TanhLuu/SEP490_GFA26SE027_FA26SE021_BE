@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.Knowl
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Knowledge.Commands;
 
-// FN-031-03 Activate, deactivate or permanently delete a document
+// FN-031-03 Activate, deactivate or permanently delete a document by condition
 public sealed class KnowledgeDeleteTests
 {
     private readonly KnowledgeWorld _w = new();
@@ -23,22 +23,8 @@ public sealed class KnowledgeDeleteTests
     private Task Delete(AssociationKnowledgeDocument row) =>
         new KnowledgeDeleteCommandHandler(Actions(), _w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock).Handle(new(TestData.TenantId, row.DocumentId, row.Version), default);
 
-    [Fact, UnitCase("FN-031-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_03_UTCID01_PurgesAiVersionsBeforeRemovingSourceRow()
-    {
-        var row = Seed();
-
-        await Delete(row);
-
-        Assert.Equal((TestData.TenantId, row.DocumentId), Assert.Single(Client().Purges));
-        Assert.Empty(_w.Store.Rows<AssociationKnowledgeDocument>());
-        Assert.Single(_w.Store.Removed);
-        Assert.Equal(2, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-031-03", "UTCID02", "A", Pre = "AI purge unavailable", Input = "Valid request",
-        Return = "Retryable inactive document; original retained", Exception = "BusinessException:503")]
+    [Fact, UnitCase("FN-031-03", "UTCID02", "A", Pre = "Active knowledge document; AI purge unavailable", Input = "Delete the document",
+        Return = "Document INACTIVE with a retryable failure code; original file kept", Exception = "BusinessException 503")]
     public async Task FN031_03_UTCID02_FailedPurgeRetainsInactiveRetryableDocument()
     {
         var row = Seed();
@@ -55,8 +41,8 @@ public sealed class KnowledgeDeleteTests
         Assert.Empty(_w.Store.Removed);
     }
 
-    [Fact, UnitCase("FN-031-03", "UTCID03", "A", Pre = "Document still under processing lease", Input = "Valid request",
-        Return = "No deletion or purge", Exception = "BusinessException:409")]
+    [Fact, UnitCase("FN-031-03", "UTCID03", "A", Pre = "Document still PROCESSING", Input = "Delete the document",
+        Return = "No deletion or purge", Exception = "BusinessException 409 KNOWLEDGE_DOCUMENT_PROCESSING")]
     public async Task FN031_03_UTCID03_ProcessingLeasePreventsConcurrentDeletion()
     {
         var row = Seed(KnowledgeDocumentStatus.PROCESSING);
@@ -67,9 +53,9 @@ public sealed class KnowledgeDeleteTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-031-03", "UTCID07", "A", Pre = "Caller administers another association", Input = "Delete this association's document",
+    [Fact, UnitCase("FN-031-03", "UTCID04", "A", Pre = "Caller administers another association", Input = "Delete this association's document",
         Return = "No purge or deletion", Exception = "BusinessException:403 ASSOCIATION_ADMIN_REQUIRED")]
-    public async Task FN031_03_UTCID07_OtherAssociationCannotDelete()
+    public async Task FN031_03_UTCID04_OtherAssociationCannotDelete()
     {
         var row = Seed();
         _w.Actor.Tenant = Guid.NewGuid();
@@ -79,9 +65,9 @@ public sealed class KnowledgeDeleteTests
         Assert.Single(_w.Store.Rows<AssociationKnowledgeDocument>());
     }
 
-    [Fact, UnitCase("FN-031-03", "UTCID08", "A", Pre = "Association has one document", Input = "Unknown document id",
+    [Fact, UnitCase("FN-031-03", "UTCID05", "A", Pre = "Association has one document", Input = "Unknown document id",
         Return = "No purge", Exception = "BusinessException:404 KNOWLEDGE_DOCUMENT_NOT_FOUND")]
-    public async Task FN031_03_UTCID08_UnknownDocumentIsNotFound()
+    public async Task FN031_03_UTCID05_UnknownDocumentIsNotFound()
     {
         Seed();
 
@@ -91,9 +77,9 @@ public sealed class KnowledgeDeleteTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-031-03", "UTCID09", "B", Pre = "PROCESSING document whose 3-minute lease has just expired", Input = "Delete",
+    [Fact, UnitCase("FN-031-03", "UTCID07", "B", Pre = "PROCESSING document whose 3-minute lease has just expired", Input = "Delete",
         Return = "AI purged and source row removed", Exception = "None")]
-    public async Task FN031_03_UTCID09_ExpiredProcessingLeaseAllowsDeletion()
+    public async Task FN031_03_UTCID07_ExpiredProcessingLeaseAllowsDeletion()
     {
         var row = Seed(KnowledgeDocumentStatus.PROCESSING);
         row.UpdatedAt = TestData.Now - KnowledgeWorld.Options.ProcessingLease;

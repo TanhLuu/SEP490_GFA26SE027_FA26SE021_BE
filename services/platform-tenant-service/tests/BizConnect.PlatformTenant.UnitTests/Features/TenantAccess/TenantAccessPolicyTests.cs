@@ -7,14 +7,14 @@ using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantAccess;
 
-// FN-017-02 Configure association features
+// FN-017-01 View features, quotas and usage
 public sealed class TenantAccessPolicyTests
 {
     private readonly TestAccount _actor = new() { IsSuperAdmin = false };
 
-    [Fact, UnitCase("FN-017-02", "UTCID01", "N", Pre = "Account bound to requested tenant with live permission", Input = "Profile read permission",
+    [Fact, UnitCase("FN-017-01", "UTCID02", "N", Pre = "Account bound to requested tenant with live permission", Input = "Profile read permission",
         Return = "Access allowed", Exception = "None")]
-    public void FN017_02_UTCID01_AllowsOnlyGrantedTenantPermission()
+    public void FN017_01_UTCID02_AllowsOnlyGrantedTenantPermission()
     {
         _actor.Granted.Add(TenantPermissions.ProfileRead);
         new TenantAccessPolicy(_actor).EnsureTenantAccess(TestData.TenantId, TenantPermissions.ProfileRead);
@@ -22,9 +22,9 @@ public sealed class TenantAccessPolicyTests
         Assert.True(_actor.HasPermission(TenantPermissions.ProfileRead));
     }
 
-    [Fact, UnitCase("FN-017-02", "UTCID02", "A", Pre = "AA role without live IAM permission", Input = "Profile read permission",
+    [Fact, UnitCase("FN-017-01", "UTCID07", "A", Pre = "AA role without live IAM permission", Input = "Profile read permission",
         Return = "Access denied", Exception = "ForbiddenException")]
-    public void FN017_02_UTCID02_RoleNameAloneDoesNotGrantAccess()
+    public void FN017_01_UTCID07_RoleNameAloneDoesNotGrantAccess()
     {
         _actor.Roles = ["ASSOCIATION_ADMIN"];
 

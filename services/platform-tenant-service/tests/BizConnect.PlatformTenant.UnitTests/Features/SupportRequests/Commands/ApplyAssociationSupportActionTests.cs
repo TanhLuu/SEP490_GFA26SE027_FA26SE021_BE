@@ -11,7 +11,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Ap
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
-// FN-018-03 Exchange messages and add photos
+// FN-018-03 Exchange and add photos
 public sealed class ApplyAssociationSupportActionTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -26,8 +26,8 @@ public sealed class ApplyAssociationSupportActionTests
     private Task<SupportRequestResponse> Apply(string action = "REPLY") =>
         new ApplyAssociationSupportActionCommandHandler(_w.Store, _w.Access(), _w.Actor, _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, _request.SupportRequestId, action, new(Guid.NewGuid(), _request.Version, "Reply")), default);
 
-    [Fact, UnitCase("FN-018-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Current version and unique reply identity",
-        Return = "Reply, notice and version saved once", Exception = "None")]
+    [Fact, UnitCase("FN-018-03", "UTCID01", "N", Pre = "Open support request at version 0; caller is the association handler", Input = "Reply with the current version and a new reply id",
+        Return = "Request IN_PROGRESS, version 1; reply and notice saved once", Exception = "None")]
     public async Task FN018_03_UTCID01_RecordsAuthorizedReplyAndNotice()
     {
         var result = await Apply();
@@ -38,9 +38,9 @@ public sealed class ApplyAssociationSupportActionTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-018-03", "UTCID02", "A", Pre = "Caller bound to another tenant/company or not platform admin", Input = "Reply",
+    [Fact, UnitCase("FN-018-03", "UTCID05", "A", Pre = "Caller bound to another tenant/company or not platform admin", Input = "Reply",
         Return = "No message or state write", Exception = "ForbiddenException")]
-    public async Task FN018_03_UTCID02_WrongPrincipalCannotChangeConversation()
+    public async Task FN018_03_UTCID05_WrongPrincipalCannotChangeConversation()
     {
         _w.Actor.TenantId = Guid.NewGuid();
 

@@ -17,9 +17,9 @@ public sealed class CompleteEventTests
     private Task<EventDto> Complete(CompleteEventCommand request, CancellationToken ct = default) =>
         new CompleteEventCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-03", "UTCID04", "N", Pre = "Valid stored state", Input = "CompleteEvent: persists Valid Transition",
-        Return = "Persists Valid Transition", Exception = "None")]
-    public async Task FN047_03_UTCID04_PersistsValidTransition()
+    [Fact, UnitCase("FN-047-03", "UTCID02", "N", Pre = "Event CLOSED; end time reached", Input = "Complete with version 1",
+        Return = "Event COMPLETED, version 2; saved once", Exception = "None")]
+    public async Task FN047_03_UTCID02_PersistsValidTransition()
     {
         var e = _w.Store.SeedEvent(EventStatus.CLOSED);
         _w.Clock.Now = e.EndsAt;

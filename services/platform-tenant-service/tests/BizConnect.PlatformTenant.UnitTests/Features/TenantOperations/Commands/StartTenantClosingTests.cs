@@ -21,9 +21,9 @@ public sealed class StartTenantClosingTests
     private Task<TenantLifecycleResponse> Execute() =>
         new StartTenantClosingCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
 
-    [Fact, UnitCase("FN-013-03", "UTCID04", "N", Pre = "Tenant is ACTIVE", Input = "StartTenantClosing; then replay the same request",
+    [Fact, UnitCase("FN-013-03", "UTCID02", "N", Pre = "Tenant is ACTIVE", Input = "StartTenantClosing; then replay the same request",
         Return = "State/version advanced and one IAM lifecycle event; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN013_03_UTCID04_AppliesLifecycleAndEmitsAccessEventOnlyOnce()
+    public async Task FN013_03_UTCID02_AppliesLifecycleAndEmitsAccessEventOnlyOnce()
     {
         var before = _store.Row!.Version;
 
@@ -50,8 +50,8 @@ public sealed class StartTenantClosingTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID09", "A", Pre = "Tenant is SUSPENDED", Input = "StartTenantClosing", Return = "No write or event", Exception = "ConflictException")]
-    public async Task FN013_03_UTCID09_OnlyActiveTenantStartsClosing()
+    [Fact, UnitCase("FN-013-03", "UTCID08", "A", Pre = "Tenant is SUSPENDED", Input = "StartTenantClosing", Return = "No write or event", Exception = "ConflictException")]
+    public async Task FN013_03_UTCID08_OnlyActiveTenantStartsClosing()
     {
         _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
 
@@ -59,8 +59,8 @@ public sealed class StartTenantClosingTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID10", "B", Pre = "Tenant already CLOSING", Input = "StartTenantClosing", Return = "Reported as already applied; no event", Exception = "None")]
-    public async Task FN013_03_UTCID10_ClosingTenantIsAlreadyClosing()
+    [Fact, UnitCase("FN-013-03", "UTCID12", "B", Pre = "Tenant already CLOSING", Input = "StartTenantClosing", Return = "Reported as already applied; no event", Exception = "None")]
+    public async Task FN013_03_UTCID12_ClosingTenantIsAlreadyClosing()
     {
         _store.Row = TestData.Tenant(TenantStatus.CLOSING);
 
@@ -68,8 +68,8 @@ public sealed class StartTenantClosingTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID11", "A", Pre = "Signed-in principal has no account id", Input = "StartTenantClosing", Return = "No write or event", Exception = "ForbiddenException")]
-    public async Task FN013_03_UTCID11_AccountIsRequired()
+    [Fact, UnitCase("FN-013-03", "UTCID09", "A", Pre = "Signed-in principal has no account id", Input = "StartTenantClosing", Return = "No write or event", Exception = "ForbiddenException")]
+    public async Task FN013_03_UTCID09_AccountIsRequired()
     {
         _actor.AccountId = null;
 

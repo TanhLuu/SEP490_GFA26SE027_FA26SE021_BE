@@ -13,9 +13,9 @@ public sealed class ProcessBillingInboxTests
     private Task Process(ProcessBillingInboxCommand request, CancellationToken ct = default) =>
         new ProcessBillingInboxCommandHandler(_transport).Handle(request, ct);
 
-    [Fact, UnitCase("FN-012-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Billing event payload",
-        Return = "Transport processes payload once", Exception = "None")]
-    public async Task FN012_03_UTCID03_ProcessesPayloadOnce()
+    [Fact, UnitCase("FN-012-03", "UTCID02", "N", Pre = "Billing event received", Input = "Process the billing inbox",
+        Return = "Payload processed once; no retry", Exception = "None")]
+    public async Task FN012_03_UTCID02_ProcessesPayloadOnce()
     {
         await Process(new("payload"));
 

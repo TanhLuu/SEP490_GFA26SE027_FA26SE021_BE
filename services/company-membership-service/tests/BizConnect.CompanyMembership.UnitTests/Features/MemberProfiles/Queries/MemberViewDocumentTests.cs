@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.MemberProfiles.Queries.M
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MemberProfiles.Queries;
 
-// FN-030-01 View member list, profile and history (AA)
+// FN-030-01 View member list, profile and history
 public sealed class MemberViewDocumentTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -20,9 +20,9 @@ public sealed class MemberViewDocumentTests
         return _store.Seed(new BusinessRegistrationDocument { DocumentId=Guid.NewGuid(),RegistrationId=registration.RegistrationId,DocumentType="ESTABLISHMENT",FileName="decision.png",ObjectKey=stored.ObjectKey,ChecksumSha256=stored.ChecksumSha256,ContentType=stored.ContentType,UploadedAt=TestData.Now });
     }
 
-    [Fact, UnitCase("FN-030-01", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_01_UTCID04_ReadsApprovedDocumentInMembersDossier()
+    [Fact, UnitCase("FN-030-01", "UTCID02", "N", Pre = "Member with an approved registration document", Input = "AA views the document",
+        Return = "File bytes read from the member's own dossier", Exception = "None")]
+    public async Task FN030_01_UTCID02_ReadsApprovedDocumentInMembersDossier()
     {
         var registration = TestData.ApprovedBusiness(_store);
         var member = TestData.Member(_store);

@@ -18,9 +18,9 @@ public sealed class IndustryListTests
     private Task<MembershipPage<IndustryCatalogView>> Read(IndustryListQuery request, CancellationToken ct = default) =>
         new IndustryListQueryHandler(_actor, _store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-023-01", "UTCID04", "B", Pre = "Valid stored state", Input = "Page size 101",
-        Return = "No store read", Exception = "BusinessException:400")]
-    public async Task FN023_01_UTCID04_InvalidPageIsRejectedBeforeRead()
+    [Fact, UnitCase("FN-023-01", "UTCID05", "B", Pre = "Industry list page size is 1–100", Input = "Page size 101",
+        Return = "Nothing read", Exception = "BusinessException 400 INVALID_PAGINATION")]
+    public async Task FN023_01_UTCID05_InvalidPageIsRejectedBeforeRead()
     {
         await Expect.Failure(() => Read(new(null, null, 1, 101)), "INVALID_PAGINATION", status: 400);
         Assert.Equal(0, _store.Reads);

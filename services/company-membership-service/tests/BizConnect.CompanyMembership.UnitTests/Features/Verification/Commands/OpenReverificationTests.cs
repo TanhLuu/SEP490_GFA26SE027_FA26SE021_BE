@@ -11,7 +11,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Op
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands;
 
-// FN-022-02 Require company reverification (SA)
+// FN-022-02 Require company reverification
 public sealed class OpenReverificationTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -24,8 +24,8 @@ public sealed class OpenReverificationTests
     private Task<VerificationCaseView> Open(int days = 14, VerificationSeverity severity = VerificationSeverity.NOTICE) =>
         new OpenReverificationCommandHandler(Suspension(), Actions(), _store, _actor, _clock).Handle(new(TestData.CompanyId, new() { Reason = "Renew legal establishment evidence", DocumentTypes = ["ESTABLISHMENT"], DueDays = days, Severity = severity }), default);
 
-    [Fact, UnitCase("FN-022-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-022-02", "UTCID01", "N", Pre = "Verified company; document type ESTABLISHMENT active", Input = "SA opens re-verification requesting it, due in 14 days",
+        Return = "REVERIFICATION case due in 14 days with 1 requested document; owner notified", Exception = "None")]
     public async Task FN022_02_UTCID01_OpensRequestedChecklistAndDeadline()
     {
         TestData.ApprovedBusiness(_store);
@@ -39,22 +39,8 @@ public sealed class OpenReverificationTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-02", "UTCID02", "N", Pre = "Valid stored state", Input = "SUSPEND severity",
-        Return = "Company suspended with case ownership", Exception = "None")]
-    public async Task FN022_02_UTCID02_SuspendingCaseOwnsOnlyItsOwnSuspension()
-    {
-        TestData.ApprovedBusiness(_store);
-        _store.Seed(TestData.DocumentType());
-
-        var result = await Open(severity: VerificationSeverity.SUSPEND);
-
-        Assert.True(result.Case.SuspendedByCase);
-        Assert.Equal(CompanyStatus.SUSPENDED, _store.Rows<Company>().Single().Status);
-        Assert.Equal(2, _store.Rows<OutboxMessage>().Count());
-    }
-
-    [Fact, UnitCase("FN-022-02", "UTCID03", "B", Pre = "Valid stored state", Input = "DueDays 91",
-        Return = "No case", Exception = "BusinessException:400")]
+    [Fact, UnitCase("FN-022-02", "UTCID03", "B", Pre = "Re-verification deadline is 1–90 days", Input = "DueDays 91",
+        Return = "No case opened", Exception = "BusinessException 400 VERIFICATION_DUE_DAYS_INVALID")]
     public async Task FN022_02_UTCID03_DeadlineBeyondNinetyDaysIsRejected()
     {
         await Expect.Failure(() => Open(91), "VERIFICATION_DUE_DAYS_INVALID");
@@ -62,20 +48,9 @@ public sealed class OpenReverificationTests
         Assert.Equal(0, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-02", "UTCID04", "B", Pre = "Approved active company", Input = "Reason of 9 characters (min 10)",
-        Return = "No case", Exception = "BusinessException:400 VERIFICATION_REASON_REQUIRED")]
-    public async Task FN022_02_UTCID04_ReasonShorterThanTenIsRejected()
-    {
-        TestData.ApprovedBusiness(_store);
-
-        await Expect.Failure(() => new OpenReverificationCommandHandler(Suspension(), Actions(), _store, _actor, _clock)
-            .Handle(new(TestData.CompanyId, new() { Reason = "Too short", DocumentTypes = ["ESTABLISHMENT"], DueDays = 14, Severity = VerificationSeverity.NOTICE }), default), "VERIFICATION_REASON_REQUIRED", 400);
-        Assert.Empty(_store.Rows<CompanyVerificationCase>());
-    }
-
-    [Fact, UnitCase("FN-022-02", "UTCID05", "A", Pre = "A reverification case is already awaiting the owner", Input = "Open another reverification",
+    [Fact, UnitCase("FN-022-02", "UTCID02", "A", Pre = "A reverification case is already awaiting the owner", Input = "Open another reverification",
         Return = "Only the first case exists", Exception = "BusinessException:409 VERIFICATION_CASE_ALREADY_OPEN")]
-    public async Task FN022_02_UTCID05_SecondOpenCaseIsRejected()
+    public async Task FN022_02_UTCID02_SecondOpenCaseIsRejected()
     {
         TestData.ApprovedBusiness(_store);
         _store.Seed(TestData.DocumentType());

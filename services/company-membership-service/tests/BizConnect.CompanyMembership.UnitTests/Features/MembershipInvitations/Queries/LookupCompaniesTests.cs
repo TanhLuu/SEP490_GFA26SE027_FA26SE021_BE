@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Qu
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Queries;
 
-// FN-026-01 Send, view and cancel join invitations (AA)
+// FN-026-01 Send, view and cancel membership invitations
 public sealed class LookupCompaniesTests
 {
     private readonly MembershipInvitationsWorld _w = new();
@@ -17,9 +17,9 @@ public sealed class LookupCompaniesTests
     private MembershipInvitationActions Actions() => new(Applications(),_w.Store,_w.Actor,_w.Clock,Owners(),_w.Delivery,_w.Store,new FakeMemberships(_w.Store));
     private void Business() { TestData.ApprovedBusiness(_w.Store); Owners().Owners[TestData.CompanyId]=new(TestData.CompanyId,TestData.AccountId,"owner@example.com","An Nguyen"); }
 
-    [Fact, UnitCase("FN-026-01", "UTCID06", "B", Pre = "Valid stored state", Input = "One-character search",
-        Return = "No private directory enumeration", Exception = "BusinessException:400")]
-    public async Task FN026_01_UTCID06_ShortSearchDoesNotEnumerateDirectory()
+    [Fact, UnitCase("FN-026-01", "UTCID08", "B", Pre = "Company lookup needs at least 2 characters", Input = "Search 'a'",
+        Return = "Directory not read", Exception = "BusinessException 400 INVALID_SEARCH")]
+    public async Task FN026_01_UTCID08_ShortSearchDoesNotEnumerateDirectory()
     {
         await Expect.Failure(() => new LookupCompaniesQueryHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Store).Handle(new(TestData.TenantId, "a", 1, 10), default), "INVALID_SEARCH");
         Assert.Empty(Owners().OwnerCalls);

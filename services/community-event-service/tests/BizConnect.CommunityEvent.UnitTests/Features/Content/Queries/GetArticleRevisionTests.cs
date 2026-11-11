@@ -13,8 +13,8 @@ public sealed class GetArticleRevisionTests
     private readonly ContentStore store = new();
     private readonly TestRequests requests = new();
 
-    [Fact, UnitCase("FN-043-03", "UTCID01", "N", Pre = "Valid stored state", Input = "GetArticleRevision: reads Through Management Boundary",
-        Return = "Reads Through Management Boundary", Exception = "None")]
+    [Fact, UnitCase("FN-043-03", "UTCID01", "N", Pre = "Article with one captured revision", Input = "AA opens that revision",
+        Return = "Revision content returned after the management access check", Exception = "None")]
     public async Task FN043_03_UTCID01_ReadsThroughManagementBoundary()
     {
         var a = TestData.Article();

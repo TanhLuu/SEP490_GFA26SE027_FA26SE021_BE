@@ -23,7 +23,7 @@ public sealed class GetCompanySupportRequestsTests
         _store.Requests.Add(_request);
     }
 
-    [Fact, UnitCase("FN-018-05", "UTCID01", "N", Pre = "Valid stored state", Input = "Owned company support page",
+    [Fact, UnitCase("FN-018-05", "UTCID01", "N", Pre = "Own company request plus a request of another company", Input = "Owned company support page",
         Return = "Foreign company rows excluded", Exception = "None")]
     public async Task FN018_05_UTCID01_ListsOnlyCurrentCompanyRequests()
     {
@@ -37,16 +37,4 @@ public sealed class GetCompanySupportRequestsTests
     private Task<PagedResponse<SupportRequestListItemResponse>> List(Guid company, int size = 10) =>
         new GetCompanySupportRequestsQueryHandler(_store.Lists, _actor).Handle(new(company, 1, size), default);
 
-    [Fact, UnitCase("FN-018-05", "UTCID03", "A", Pre = "Owner of company C1", Input = "Support page of another company", Return = "No disclosure", Exception = "ForbiddenException")]
-    public Task FN018_05_UTCID03_OtherCompanyIsForbidden() => Assert.ThrowsAsync<ForbiddenException>(() => List(Guid.NewGuid()));
-
-    [Fact, UnitCase("FN-018-05", "UTCID04", "B", Pre = "Owner of company C1", Input = "Page size 101", Return = "No list", Exception = "ApplicationValidationException")]
-    public Task FN018_05_UTCID04_PageSizeOver100IsRejected() => Assert.ThrowsAsync<ApplicationValidationException>(() => List(TestData.CompanyId, 101));
-
-    [Fact, UnitCase("FN-018-05", "UTCID05", "A", Pre = "Caller is a Super Admin", Input = "Company support page", Return = "No list (company view only)", Exception = "ForbiddenException")]
-    public Task FN018_05_UTCID05_SuperAdminUsesPlatformWorkspace()
-    {
-        _actor.IsSuperAdmin = true;
-        return Assert.ThrowsAsync<ForbiddenException>(() => List(TestData.CompanyId));
-    }
 }

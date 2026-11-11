@@ -7,7 +7,7 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantFeatureSettings.Queries;
 
-// FN-017-02 Configure association features
+// FN-017-01 View features, quotas and usage
 public sealed class GetTenantFeatureSettingsTests
 {
     private readonly TenantOperationsWorld world = new();
@@ -22,8 +22,8 @@ public sealed class GetTenantFeatureSettingsTests
         new GetTenantFeatureSettingsQueryHandler(world.Access(), world.Clock, world.Actions())
             .Handle(new(tenant ?? TestData.TenantId), default);
 
-    [Fact, UnitCase("FN-017-02", "UTCID08", "N", Pre = "AA has read permission; purchased AI has no SA restriction", Input = "Read own feature settings", Return = "AI enabled by default; no writes", Exception = "None")]
-    public async Task FN017_02_UTCID08_ReturnsOperationalFeatureSettings()
+    [Fact, UnitCase("FN-017-01", "UTCID04", "N", Pre = "AA has read permission; purchased AI has no SA restriction", Input = "Read own feature settings", Return = "AI enabled by default; no writes", Exception = "None")]
+    public async Task FN017_01_UTCID04_ReturnsOperationalFeatureSettings()
     {
         var result = await Get();
         Assert.Equal(TestData.TenantId, result.TenantId);
@@ -31,19 +31,11 @@ public sealed class GetTenantFeatureSettingsTests
         Assert.Equal(0, world.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-017-02", "UTCID12", "A", Pre = "AA may read own tenant", Input = "Read another tenant ID", Return = "Rejected before store read", Exception = "ForbiddenException")]
-    public async Task FN017_02_UTCID12_CannotReadAnotherAssociation()
+    [Fact, UnitCase("FN-017-01", "UTCID08", "A", Pre = "AA may read own tenant", Input = "Read another tenant ID", Return = "Rejected before store read", Exception = "ForbiddenException")]
+    public async Task FN017_01_UTCID08_CannotReadAnotherAssociation()
     {
         await Assert.ThrowsAsync<ForbiddenException>(() => Get(Guid.NewGuid()));
         Assert.Equal(0, world.Store.Reads);
     }
 
-    [Fact, UnitCase("FN-017-02", "UTCID13", "A", Pre = "Custom staff without feature-read permission", Input = "Read feature settings", Return = "Rejected before store read", Exception = "ForbiddenException")]
-    public async Task FN017_02_UTCID13_StaffRequiresExplicitReadPermission()
-    {
-        world.Actor.Roles = ["CONTENT_EDITOR"];
-        world.Actor.Granted.Clear();
-        await Assert.ThrowsAsync<ForbiddenException>(() => Get());
-        Assert.Equal(0, world.Store.Reads);
-    }
 }

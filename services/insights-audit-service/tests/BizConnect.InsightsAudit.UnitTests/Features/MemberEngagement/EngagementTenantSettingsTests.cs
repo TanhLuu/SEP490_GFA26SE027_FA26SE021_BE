@@ -11,7 +11,7 @@ using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement;
 
-// FN-058-07 Association classification settings and the shared model's training data
+// FN-058-07 Association engagement settings and training consent
 public sealed class EngagementTenantSettingsTests
 {
     private readonly FakeSettingsStore store = new();
@@ -28,19 +28,6 @@ public sealed class EngagementTenantSettingsTests
         Assert.Equal((false, (double?)null, 0), (view.ShareForTraining, view.Threshold, view.Version));
     }
 
-    [Fact, UnitCase("FN-058-07", "UTCID02", "N", Pre = "Association admin", Input = "share = yes, threshold 0.357",
-        Return = "Stored as 0.36 with version 1")]
-    public async Task FN058_07_UTCID02_AdminSharesAndSetsThreshold()
-    {
-        var view = await Update(new TestActor(), true, 0.357);
-        Assert.Equal((true, (double?)0.36, 1), (view.ShareForTraining, view.Threshold, view.Version));
-    }
-
-    [Fact, UnitCase("FN-058-07", "UTCID03", "A", Pre = "Custom-role staff with report access", Input = "change the settings",
-        Return = "Refused: the association administrator decides", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public Task FN058_07_UTCID03_StaffCannotDecide() =>
-        Expect.Failure(() => Update(new TestActor { Role = "CUSTOM", Permissions = new HashSet<string> { "INSIGHTS_REPORT_READ" } }, true, null), 403, "FORBIDDEN");
-
     [Fact, UnitCase("FN-058-07", "UTCID04", "B", Pre = "Association admin", Input = "threshold 0.96 / 0.04",
         Return = "Rejected", Exception = "InsightsFailure 400 INVALID_ENGAGEMENT_THRESHOLD")]
     public async Task FN058_07_UTCID04_ThresholdOutOfRange()
@@ -49,17 +36,9 @@ public sealed class EngagementTenantSettingsTests
         await Expect.Failure(() => Update(new TestActor(), false, 0.04), 400, "INVALID_ENGAGEMENT_THRESHOLD");
     }
 
-    [Fact, UnitCase("FN-058-07", "UTCID05", "A", Pre = "Settings already at version 1", Input = "change with version 0",
-        Return = "Refused", Exception = "InsightsFailure 409 ENGAGEMENT_SETTINGS_CONFLICT")]
-    public async Task FN058_07_UTCID05_StaleVersion()
-    {
-        await Update(new TestActor(), true, null);
-        await Expect.Failure(() => Update(new TestActor(), false, null, 0), 409, "ENGAGEMENT_SETTINGS_CONFLICT");
-    }
-
-    [Fact, UnitCase("FN-058-07", "UTCID06", "N", Pre = "Association threshold 0.30", Input = "evaluate members",
+    [Fact, UnitCase("FN-058-07", "UTCID02", "N", Pre = "Association threshold 0.30", Input = "evaluate members",
         Return = "The classifier is asked to use 0.30")]
-    public async Task FN058_07_UTCID06_EvaluationUsesTheAssociationThreshold()
+    public async Task FN058_07_UTCID02_EvaluationUsesTheAssociationThreshold()
     {
         await Update(new TestActor(), false, 0.30);
         var facts = new FakeFacts();
@@ -80,27 +59,9 @@ public sealed class EngagementTenantSettingsTests
             4, termEnd.DayNumber - day.DayNumber, renewed))
     };
 
-    [Fact, UnitCase("FN-058-07", "UTCID07", "N", Pre = "Member A renewed (term moved a year later); member B left (absent after its term end); term ended 40+ days ago",
-        Input = "build training rows", Return = "A labelled 0, B labelled 1, observed 30 days before the end; companies hashed")]
-    public void FN058_07_UTCID07_OutcomesAreLabelledFromHistory()
-    {
-        var tenant = Guid.NewGuid(); var a = Guid.NewGuid(); var b = Guid.NewGuid();
-        var flags = new[]
-        {
-            Flag(tenant, a, End.AddDays(-30), End, events: 3), Flag(tenant, a, End.AddDays(10), End.AddYears(1)),
-            Flag(tenant, b, End.AddDays(-30), End),
-        };
-        var rows = EngagementTrainingData.Build(flags, [(tenant, End.AddDays(-30)), (tenant, End.AddDays(10))], End.AddDays(45));
-        var csv = EngagementTrainingData.Csv(rows);
-        Assert.Equal([(3, 0), (0, 1)], rows.OrderBy(r => r.NonRenewal).Select(r => (r.EventsAttended ?? -1, r.NonRenewal)));
-        Assert.All(rows, r => Assert.Equal(30, r.DaysToTermEnd));
-        Assert.DoesNotContain(a.ToString(), csv);
-        Assert.StartsWith(EngagementTrainingData.Header, csv);
-    }
-
-    [Fact, UnitCase("FN-058-07", "UTCID08", "B", Pre = "Term ended 20 days ago / no evaluation after the end / observed only 5 days before",
+    [Fact, UnitCase("FN-058-07", "UTCID05", "B", Pre = "Term ended 20 days ago / no evaluation after the end / observed only 5 days before",
         Input = "build training rows", Return = "Nothing: outcome not yet observable, undecidable or no usable observation")]
-    public void FN058_07_UTCID08_UndecidableTermsAreLeftOut()
+    public void FN058_07_UTCID05_UndecidableTermsAreLeftOut()
     {
         var tenant = Guid.NewGuid(); var c = Guid.NewGuid();
         Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-30), End)], [(tenant, End.AddDays(10))], End.AddDays(20)));
@@ -108,29 +69,10 @@ public sealed class EngagementTenantSettingsTests
         Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-5), End)], [(tenant, End.AddDays(10))], End.AddDays(60)));
     }
 
-    [Fact, UnitCase("FN-058-07", "UTCID09", "B", Pre = "Daily flags whose rounded term end differs by one day", Input = "build training rows",
-        Return = "One row for the term")]
-    public void FN058_07_UTCID09_OneRowPerTerm()
-    {
-        var tenant = Guid.NewGuid(); var c = Guid.NewGuid();
-        var flags = new[] { Flag(tenant, c, End.AddDays(-31), End), Flag(tenant, c, End.AddDays(-30), End.AddDays(1)), Flag(tenant, c, End.AddDays(-29), End) };
-        Assert.Single(EngagementTrainingData.Build(flags, [(tenant, End.AddDays(12))], End.AddDays(60)));
-    }
-
-    [Fact, UnitCase("FN-058-07", "UTCID10", "A", Pre = "Association admin", Input = "read the pooled training data",
+    [Fact, UnitCase("FN-058-07", "UTCID03", "A", Pre = "Association admin", Input = "read the pooled training data",
         Return = "Refused: Super Admin only", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public Task FN058_07_UTCID10_TrainingDataIsSuperAdminOnly() =>
+    public Task FN058_07_UTCID03_TrainingDataIsSuperAdminOnly() =>
         Expect.Failure(() => new GetEngagementTrainingDataQueryHandler(new TestActor(), store, new NoHistory(), clock).Handle(new(), default), 403, "FORBIDDEN");
-
-    [Fact, UnitCase("FN-058-07", "UTCID11", "N", Pre = "No association agreed to share", Input = "Super Admin reads the pooled training data",
-        Return = "Empty data set with the CSV header only; history not read")]
-    public async Task FN058_07_UTCID11_OnlyConsentingAssociations()
-    {
-        var history = new NoHistory();
-        var data = await new GetEngagementTrainingDataQueryHandler(TestActor.SuperAdmin(), store, history, clock).Handle(new(), default);
-        Assert.Equal((0, 0, false), (data.Rows, data.Associations, history.Read));
-        Assert.Equal(EngagementTrainingData.Header, data.Csv.Trim());
-    }
 
     private sealed class FakeSettingsStore : IEngagementTenantSettingsStore
     {

@@ -18,9 +18,9 @@ public sealed class ApplicationRelationshipsTests
         return _store.Seed(new MembershipApplication { ApplicationId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,Status=status,SubmittedByAccountId=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-1),UpdatedAt=TestData.Now.AddDays(-1),SubmittedAt=status==MembershipApplicationStatus.SUBMITTED ? TestData.Now.AddHours(-1) : null,Version=2 });
     }
 
-    [Fact, UnitCase("FN-025-01", "UTCID04", "N", Pre = "Existing active relationship and old open draft", Input = "Valid request",
-        Return = "One relationship per association", Exception = "None")]
-    public async Task FN025_01_UTCID04_ExistingMembershipTakesPrecedenceOverOpenDraft()
+    [Fact, UnitCase("FN-025-01", "UTCID03", "N", Pre = "Company is already a member; an old open draft also exists", Input = "List relationships with associations",
+        Return = "One row per association showing the membership, not the draft", Exception = "None")]
+    public async Task FN025_01_UTCID03_ExistingMembershipTakesPrecedenceOverOpenDraft()
     {
         Seed(MembershipApplicationStatus.DRAFT);
         var member = TestData.Member(_store);

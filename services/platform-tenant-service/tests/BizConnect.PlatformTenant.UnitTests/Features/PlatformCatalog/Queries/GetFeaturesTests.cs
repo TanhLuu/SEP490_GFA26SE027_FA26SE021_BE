@@ -6,14 +6,14 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Queries;
 
-// FN-015-03 Manage feature and quota catalog
+// FN-015-03 Manage the feature and quota catalog
 public sealed class GetFeaturesTests
 {
     private readonly FakeCatalog _store = new();
 
-    [Fact, UnitCase("FN-015-03", "UTCID07", "N", Pre = "Valid stored state", Input = "Catalog list query",
+    [Fact, UnitCase("FN-015-03", "UTCID06", "N", Pre = "Active feature definitions", Input = "Catalog list query",
         Return = "Mapped rows sorted by canonical code", Exception = "None")]
-    public async Task FN015_03_UTCID07_ReturnsSortedCatalogRows()
+    public async Task FN015_03_UTCID06_ReturnsSortedCatalogRows()
     {
         var result = await new GetFeaturesQueryHandler(_store).Handle(new(CatalogStatus.ACTIVE), default);
 

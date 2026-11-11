@@ -9,7 +9,7 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands;
 
-// FN-016-03 Reconcile, activate immediately or cancel a term
+// FN-016-03 Reconcile, activate immediately or cancel a term based on conditions
 public sealed class ReconcileTenantSubscriptionTests
 {
     private readonly FakeSubscriptions _store = new();
@@ -20,9 +20,9 @@ public sealed class ReconcileTenantSubscriptionTests
     private TenantAccessPolicy Access() => new(_actor);
     private TenantSubscriptionsActions Actions() => new(_store, _store, _store, _store, _store, _usage);
 
-    [Fact, UnitCase("FN-016-03", "UTCID13", "N", Pre = "Valid stored state", Input = "Existing tenant subscription",
+    [Fact, UnitCase("FN-016-03", "UTCID06", "N", Pre = "Pending platform subscription", Input = "Existing tenant subscription",
         Return = "Authoritative synchronization then mapped result", Exception = "None")]
-    public async Task FN016_03_UTCID13_SynchronizesBeforeReadingSubscription()
+    public async Task FN016_03_UTCID06_SynchronizesBeforeReadingSubscription()
     {
         var pending = _store.Pending();
 
@@ -33,9 +33,9 @@ public sealed class ReconcileTenantSubscriptionTests
         Assert.Equal(0, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-016-03", "UTCID14", "A", Pre = "Caller belongs to another tenant", Input = "Reconcile subscription",
+    [Fact, UnitCase("FN-016-03", "UTCID17", "A", Pre = "Caller belongs to another tenant", Input = "Reconcile subscription",
         Return = "No synchronization call", Exception = "ForbiddenException")]
-    public async Task FN016_03_UTCID14_WrongTenantCannotTriggerSynchronization()
+    public async Task FN016_03_UTCID17_WrongTenantCannotTriggerSynchronization()
     {
         _actor.IsSuperAdmin = false;
         _actor.TenantId = Guid.NewGuid();

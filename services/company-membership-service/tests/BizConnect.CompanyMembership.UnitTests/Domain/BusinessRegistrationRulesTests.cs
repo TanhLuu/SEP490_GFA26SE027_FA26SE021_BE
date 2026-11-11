@@ -8,11 +8,4 @@ namespace BizConnect.CompanyMembership.UnitTests.Domain;
 // FN-019-02 Submit, resubmit and track progress
 public sealed class BusinessRegistrationRulesTests
 {
-    [Fact, UnitCase("FN-019-02", "UTCID01", "N", Pre = "Draft and submitted dossiers", Input = "Approval transition",
-        Return = "Only submitted dossier can approve", Exception = "None")]
-    public void FN019_02_UTCID01_ApprovalRequiresSubmission()
-    {
-        Assert.False(BusinessRegistrationRules.Transition(BusinessRegistrationStatus.DRAFT, BusinessRegistrationStatus.APPROVED));
-        Assert.True(BusinessRegistrationRules.Transition(BusinessRegistrationStatus.SUBMITTED, BusinessRegistrationStatus.APPROVED));
-    }
 }

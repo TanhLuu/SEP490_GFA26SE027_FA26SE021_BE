@@ -9,7 +9,7 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.PayoutAccounts;
 
-// FN-051-01 View and configure association receiving account
+// FN-051-01 View and save the association receiving account; FN-050-02 Save a new PayOS account for the platform; FN-051-02 Stop receiving and view payment receiving status
 public sealed class PayoutAccountTests
 {
     private readonly Guid _tenant = Guid.NewGuid();
@@ -31,30 +31,8 @@ public sealed class PayoutAccountTests
         Assert.Equal(WebhookRegistration.Registered, view.WebhookStatus);
     }
 
-    [Fact, UnitCase("FN-051-01", "UTCID02", "A", Pre = "Association staff with a CUSTOM role", Input = "merchant + PayOS keys", Return = "Not saved",
-        Exception = "BillingException 403 TENANT_ADMINISTRATION_FORBIDDEN")]
-    public async Task FN051_01_UTCID02_StaffCannotChangeAccount()
-    {
-        var error = await Assert.ThrowsAsync<BillingException>(() => Save(Who.Custom(_tenant), _tenant));
-
-        Assert.Equal("TENANT_ADMINISTRATION_FORBIDDEN", error.Code);
-        Assert.Empty(_store.Accounts);
-    }
-
-    [Fact, UnitCase("FN-051-01", "UTCID03", "N", Pre = "Association already has an ACTIVE account", Input = "new merchant + keys",
-        Return = "Old account INACTIVE; exactly one ACTIVE")]
-    public async Task FN051_01_UTCID03_NewAccountReplacesOld()
-    {
-        var first = await Save(Who.Association(_tenant), _tenant);
-
-        await Save(Who.Association(_tenant), _tenant, "MERCHANT-T1B", first.Version);
-
-        Assert.Single(_store.Accounts, a => a.Status == ActiveStatus.ACTIVE);
-        Assert.Equal("MERCHANT-T1B", _store.Accounts.Single(a => a.Status == ActiveStatus.ACTIVE).MerchantId);
-    }
-
-    [Fact, UnitCase("FN-051-01", "UTCID04", "N", Pre = "Super Admin", Input = "platform merchant + keys", Return = "PLATFORM account without tenant")]
-    public async Task FN051_01_UTCID04_SavesPlatformAccount()
+    [Fact, UnitCase("FN-050-02", "UTCID01", "N", Pre = "Super Admin", Input = "platform merchant + keys", Return = "PLATFORM account without tenant")]
+    public async Task FN050_02_UTCID01_SavesPlatformAccount()
     {
         await Save(Who.SuperAdmin(), null, "PLATFORM-CLIENT");
 

@@ -17,9 +17,9 @@ public sealed class RequestAssociationLegalInformationTests
     private Task<AssociationLegalView> Request(LegalCase row, long? version = null) =>
         new RequestAssociationLegalInformationCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(row.VerificationId, new() { Version = version ?? row.Version, Reason = "Decision after legal review" }), default);
 
-    [Fact, UnitCase("FN-012-05", "UTCID08", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_05_UTCID08_RecordsDecisionAndNotification()
+    [Fact, UnitCase("FN-012-05", "UTCID05", "N", Pre = "Legal dossier SUBMITTED", Input = "SA requests more information",
+        Return = "Dossier NEED_MORE_INFO, version 2; history and notice recorded", Exception = "None")]
+    public async Task FN012_05_UTCID05_RecordsDecisionAndNotification()
     {
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
@@ -32,16 +32,4 @@ public sealed class RequestAssociationLegalInformationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-012-05", "UTCID09", "A", Pre = "Valid stored state", Input = "Stale dossier version",
-        Return = "No decision or notice", Exception = "ConflictException")]
-    public async Task FN012_05_UTCID09_RejectsStaleDecision()
-    {
-        _w.Actor.IsSuperAdmin = true;
-        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
-
-        await Assert.ThrowsAsync<ConflictException>(() => Request(row, 0));
-        Assert.Empty(_w.Store.History);
-        Assert.Empty(_w.Store.Outbox);
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

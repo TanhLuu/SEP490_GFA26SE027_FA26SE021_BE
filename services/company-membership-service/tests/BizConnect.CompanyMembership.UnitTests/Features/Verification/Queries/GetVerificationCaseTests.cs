@@ -5,14 +5,14 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Queries.Get
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Queries;
 
-// FN-022-04 Review change/reverification cases (SA)
+// FN-022-04 Review change/reverification applications
 public sealed class GetVerificationCaseTests
 {
     private readonly VerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-022-04", "UTCID07", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_04_UTCID07_ReturnsAuthorizedCaseWithCurrentValues()
+    [Fact, UnitCase("FN-022-04", "UTCID05", "N", Pre = "Change case exists", Input = "SA opens the case",
+        Return = "Case, current values and document types returned", Exception = "None")]
+    public async Task FN022_04_UTCID05_ReturnsAuthorizedCaseWithCurrentValues()
     {
         var row = _w.Seed();
 

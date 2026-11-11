@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipBilling.Commands;
 
-// FN-028-05 Apply verified billing and maintain membership terms
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class BillingIssuedHandleTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -43,9 +43,9 @@ public sealed class BillingIssuedHandleTests
     private Task<BillingEventResult> Apply(BillingInvoiceEvent message) =>
         new BillingIssuedHandleCommandHandler(new(_store, _billing, _clock), _store, _billing, _clock).Handle(new(message), default);
 
-    [Fact, UnitCase("FN-028-05", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN028_05_UTCID01_AcknowledgesIssuedInvoiceIdempotentlyWithoutPaidAccess()
+    [Fact, UnitCase("FN-028-01", "UTCID10", "N", Pre = "Pending purchase", Input = "Invoice-issued event, then the same event again",
+        Return = "Event PROCESSED; membership stays PENDING_FEE; replay is Duplicate", Exception = "None")]
+    public async Task FN028_01_UTCID10_AcknowledgesIssuedInvoiceIdempotentlyWithoutPaidAccess()
     {
         var term = PendingPurchase();
         var message = Message(term);
@@ -63,9 +63,9 @@ public sealed class BillingIssuedHandleTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-028-05", "UTCID02", "A", Pre = "Valid stored state", Input = "Envelope differs from payload by one microsecond",
-        Return = "No event accepted", Exception = "BusinessException:400")]
-    public async Task FN028_05_UTCID02_DifferentPersistedTimestampIsRejected()
+    [Fact, UnitCase("FN-028-01", "UTCID24", "A", Pre = "Pending purchase", Input = "Invoice-issued event whose envelope time differs from the payload",
+        Return = "Event not accepted; nothing saved", Exception = "BusinessException 400 INVALID_INVOICE_ISSUED_EVENT")]
+    public async Task FN028_01_UTCID24_DifferentPersistedTimestampIsRejected()
     {
         var term = PendingPurchase();
         var message = Message(term)with

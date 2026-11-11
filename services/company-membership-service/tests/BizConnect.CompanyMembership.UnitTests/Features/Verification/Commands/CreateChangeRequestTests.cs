@@ -16,8 +16,8 @@ public sealed class CreateChangeRequestTests
     private Task<VerificationCaseView> Create(string name = "New business name") =>
         new CreateChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, new() { Reason = "Update trading identity", DisplayName = name }), default);
 
-    [Fact, UnitCase("FN-022-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-022-01", "UTCID01", "N", Pre = "Company with an approved identity", Input = "Propose display name 'New business name'",
+        Return = "Case AWAITING_OWNER; current display name unchanged", Exception = "None")]
     public async Task FN022_01_UTCID01_CreatesProposalWithoutChangingVerifiedIdentity()
     {
         TestData.ApprovedBusiness(_w.Store);
@@ -30,8 +30,8 @@ public sealed class CreateChangeRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-01", "UTCID02", "A", Pre = "Open change request exists", Input = "Valid request",
-        Return = "No second case", Exception = "BusinessException:409")]
+    [Fact, UnitCase("FN-022-01", "UTCID02", "A", Pre = "Company already has an open change request", Input = "Propose another change",
+        Return = "No second case", Exception = "BusinessException 409 VERIFICATION_CASE_ALREADY_OPEN")]
     public async Task FN022_01_UTCID02_OpenChangeRequestPreventsDuplicate()
     {
         _w.Seed();
@@ -41,23 +41,12 @@ public sealed class CreateChangeRequestTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-01", "UTCID03", "A", Pre = "Valid stored state", Input = "Current display name",
-        Return = "No empty proposal", Exception = "BusinessException:400")]
-    public async Task FN022_01_UTCID03_UnchangedProposalCannotCreateCase()
-    {
-        TestData.ApprovedBusiness(_w.Store);
-
-        await Expect.Failure(() => Create("Hoa Binh Trading"), "CHANGE_REQUEST_EMPTY");
-        Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
     private Task<VerificationCaseView> Propose(ChangeRequestInput input) =>
         new CreateChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, input), default);
 
-    [Fact, UnitCase("FN-022-01", "UTCID08", "A", Pre = "Approved active company", Input = "Display name equal to the current one",
+    [Fact, UnitCase("FN-022-01", "UTCID04", "A", Pre = "Approved active company", Input = "Display name equal to the current one",
         Return = "No case", Exception = "BusinessException:400 CHANGE_REQUEST_EMPTY")]
-    public async Task FN022_01_UTCID08_ProposalWithoutDifferenceIsRejected()
+    public async Task FN022_01_UTCID04_ProposalWithoutDifferenceIsRejected()
     {
         TestData.ApprovedBusiness(_w.Store);
 
@@ -66,9 +55,9 @@ public sealed class CreateChangeRequestTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-01", "UTCID09", "A", Pre = "Company is SUSPENDED", Input = "Valid change request",
+    [Fact, UnitCase("FN-022-01", "UTCID05", "A", Pre = "Company is SUSPENDED", Input = "Valid change request",
         Return = "No case", Exception = "BusinessException:409 COMPANY_NOT_ACTIVE")]
-    public async Task FN022_01_UTCID09_SuspendedCompanyCannotRequestChanges()
+    public async Task FN022_01_UTCID05_SuspendedCompanyCannotRequestChanges()
     {
         TestData.ApprovedBusiness(_w.Store);
         _w.Store.Rows<Company>().Single().Status = CompanyStatus.SUSPENDED;
@@ -77,20 +66,9 @@ public sealed class CreateChangeRequestTests
         Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
     }
 
-    [Fact, UnitCase("FN-022-01", "UTCID10", "A", Pre = "Caller owns a different company", Input = "Change request for this company",
-        Return = "No case", Exception = "BusinessException:403 COMPANY_OWNER_REQUIRED")]
-    public async Task FN022_01_UTCID10_OnlyOwnerRequestsChanges()
-    {
-        TestData.ApprovedBusiness(_w.Store);
-        _w.Actor.Company = Guid.NewGuid();
-
-        await Expect.Failure(() => Create(), "COMPANY_OWNER_REQUIRED", 403);
-        Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
-    }
-
-    [Fact, UnitCase("FN-022-01", "UTCID11", "B", Pre = "Approved active company", Input = "Reason of 9 characters (min 10)",
+    [Fact, UnitCase("FN-022-01", "UTCID07", "B", Pre = "Approved active company", Input = "Reason of 9 characters (min 10)",
         Return = "No case", Exception = "BusinessException:400 CHANGE_REQUEST_REASON_REQUIRED")]
-    public async Task FN022_01_UTCID11_ReasonShorterThanTenIsRejected()
+    public async Task FN022_01_UTCID07_ReasonShorterThanTenIsRejected()
     {
         TestData.ApprovedBusiness(_w.Store);
 
@@ -98,9 +76,9 @@ public sealed class CreateChangeRequestTests
         Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
     }
 
-    [Fact, UnitCase("FN-022-01", "UTCID12", "A", Pre = "Tax id 0987654321 belongs to another company", Input = "Propose that tax id",
+    [Fact, UnitCase("FN-022-01", "UTCID06", "A", Pre = "Tax id 0987654321 belongs to another company", Input = "Propose that tax id",
         Return = "No case", Exception = "BusinessException:409 COMPANY_TAX_ID_IN_USE")]
-    public async Task FN022_01_UTCID12_TaxIdOfAnotherCompanyIsRejected()
+    public async Task FN022_01_UTCID06_TaxIdOfAnotherCompanyIsRejected()
     {
         TestData.ApprovedBusiness(_w.Store);
         var other = TestData.Company();

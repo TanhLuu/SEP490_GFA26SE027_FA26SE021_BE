@@ -21,8 +21,8 @@ public sealed class DeleteRegistrationDocumentTests
     private Task Delete(BusinessRegistration row, BusinessRegistrationDocument file) =>
         new DeleteRegistrationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Clock, _w.Files, _w.Store).Handle(new(row.RegistrationId, file.DocumentId, new() { Version = row.Version }), default);
 
-    [Fact, UnitCase("FN-019-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-019-01", "UTCID01", "N", Pre = "Draft registration with one uploaded document", Input = "Delete the document",
+        Return = "Document row removed and the stored file deleted after commit", Exception = "None")]
     public async Task FN019_01_UTCID01_DeletesDraftEvidenceAfterMetadataCommit()
     {
         var row = _w.Seed();
@@ -35,9 +35,9 @@ public sealed class DeleteRegistrationDocumentTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-019-01", "UTCID02", "A", Pre = "Approved dossier", Input = "Valid request",
-        Return = "Verified evidence retained", Exception = "BusinessException:409")]
-    public async Task FN019_01_UTCID02_ApprovedDossierDocumentsCannotBeDeleted()
+    [Fact, UnitCase("FN-019-01", "UTCID04", "A", Pre = "Registration APPROVED with one document", Input = "Delete the document",
+        Return = "Document and file kept", Exception = "BusinessException 409 REGISTRATION_NOT_EDITABLE")]
+    public async Task FN019_01_UTCID04_ApprovedDossierDocumentsCannotBeDeleted()
     {
         var row = _w.Seed(BusinessRegistrationStatus.APPROVED);
 

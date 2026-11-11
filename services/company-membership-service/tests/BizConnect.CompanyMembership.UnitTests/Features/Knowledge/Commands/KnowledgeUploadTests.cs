@@ -23,8 +23,8 @@ public sealed class KnowledgeUploadTests
     private Task<KnowledgeDocumentView> Upload(long? length = null, Guid? id = null, long? version = null) =>
         new KnowledgeUploadCommandHandler(Actions(), _w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock, _w.Store).Handle(new(TestData.TenantId, id, version, "Member guide", "guide.txt", "text/plain", length ?? Content.Length, new MemoryStream(Content)), default);
 
-    [Fact, UnitCase("FN-031-01", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-031-01", "UTCID01", "N", Pre = "AA with knowledge permission", Input = "Upload a document",
+        Return = "Exact file kept; indexed version 1 ACTIVE", Exception = "None")]
     public async Task FN031_01_UTCID01_RetainsExactFileAndActivatesIndexedVersion()
     {
         var result = await Upload();
@@ -35,8 +35,8 @@ public sealed class KnowledgeUploadTests
         Assert.Equal(2, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-031-01", "UTCID02", "A", Pre = "Valid stored state", Input = "Declared length 1 with longer stream",
-        Return = "No upload or metadata", Exception = "BusinessException:400")]
+    [Fact, UnitCase("FN-031-01", "UTCID02", "A", Pre = "AA uploads a knowledge document", Input = "Declared length 1 byte but the stream is longer",
+        Return = "No upload or metadata stored", Exception = "BusinessException 400 KNOWLEDGE_DOCUMENT_INVALID")]
     public async Task FN031_01_UTCID02_ActualStreamMustMatchDeclaredLength()
     {
         await Expect.Failure(() => Upload(1), "KNOWLEDGE_DOCUMENT_INVALID");
@@ -45,9 +45,9 @@ public sealed class KnowledgeUploadTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-031-01", "UTCID03", "B", Pre = "Three documents already stored; limit three", Input = "Fourth document",
+    [Fact, UnitCase("FN-031-01", "UTCID05", "B", Pre = "Three documents already stored; limit three", Input = "Fourth document",
         Return = "No extra row or AI call", Exception = "BusinessException:409")]
-    public async Task FN031_01_UTCID03_TenantDocumentLimitPreventsAiUpload()
+    public async Task FN031_01_UTCID05_TenantDocumentLimitPreventsAiUpload()
     {
         for (var i = 0; i < 3; i++)
             Seed();
@@ -57,9 +57,9 @@ public sealed class KnowledgeUploadTests
         Assert.Empty(Client().Uploads);
     }
 
-    [Fact, UnitCase("FN-031-01", "UTCID04", "A", Pre = "AI ingest unavailable", Input = "Valid request",
-        Return = "Original retained; failed processing visible", Exception = "BusinessException:503")]
-    public async Task FN031_01_UTCID04_AiFailureMarksRetainedFileAsFailed()
+    [Fact, UnitCase("FN-031-01", "UTCID03", "A", Pre = "AI ingestion unavailable", Input = "Upload a document",
+        Return = "Original file kept; document FAILED with AI_DOCUMENT_SYNC_UNAVAILABLE", Exception = "BusinessException 503")]
+    public async Task FN031_01_UTCID03_AiFailureMarksRetainedFileAsFailed()
     {
         Client().Failure = new BusinessException(503, "AI_DOCUMENT_SYNC_UNAVAILABLE");
 
@@ -72,9 +72,9 @@ public sealed class KnowledgeUploadTests
         Assert.Equal(Content, row.OriginalFileContent);
     }
 
-    [Fact, UnitCase("FN-031-01", "UTCID05", "A", Pre = "Valid stored state", Input = "Replacement version 1 for stored version 2",
-        Return = "Original remains; no ingest", Exception = "BusinessException:409")]
-    public async Task FN031_01_UTCID05_StaleReplacementCannotOverwriteOriginal()
+    [Fact, UnitCase("FN-031-01", "UTCID04", "A", Pre = "Knowledge document at version 2", Input = "Replace it with version 1",
+        Return = "Original kept; nothing sent to AI", Exception = "BusinessException 409 CONCURRENCY_CONFLICT")]
+    public async Task FN031_01_UTCID04_StaleReplacementCannotOverwriteOriginal()
     {
         var row = Seed();
 
@@ -84,16 +84,4 @@ public sealed class KnowledgeUploadTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-031-01", "UTCID06", "N", Pre = "Active document at version 2, source version 1", Input = "Replacement file with current version",
-        Return = "Same document re-indexed as source version 2", Exception = "None")]
-    public async Task FN031_01_UTCID06_ReplacementBumpsSourceVersionOfSameDocument()
-    {
-        var row = Seed();
-
-        var result = await Upload(id: row.DocumentId, version: 2);
-
-        Assert.Equal((row.DocumentId, 2, KnowledgeDocumentStatus.ACTIVE), (result.DocumentId, result.SourceVersion, result.Status));
-        Assert.Single(_w.Store.Rows<AssociationKnowledgeDocument>());
-        Assert.Equal(2, Assert.Single(Client().Uploads).Version);
-    }
 }

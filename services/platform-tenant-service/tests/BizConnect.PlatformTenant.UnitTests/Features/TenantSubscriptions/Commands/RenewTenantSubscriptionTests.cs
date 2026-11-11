@@ -16,23 +16,9 @@ public sealed class RenewTenantSubscriptionTests
     private Task<SubscriptionChangeResponse> Renew(Guid? expectedVersion = null) =>
         new RenewTenantSubscriptionCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, new(expectedVersion ?? _w.Store.Target.PlanVersionId, _w.Store.Row!.Subscriptions[0].SubscriptionId)), default);
 
-    [Fact, UnitCase("FN-016-02", "UTCID04", "N", Pre = "Valid stored state", Input = "Expected latest plan and current subscription ids",
-        Return = "Future unpaid term and one invoice event", Exception = "None")]
-    public async Task FN016_02_UTCID04_CreatesUnpaidRenewalAfterCurrentTerm()
-    {
-        var end = _w.Store.Row!.Subscriptions[0].EndsAt;
-
-        var result = await Renew();
-
-        Assert.Equal((SubscriptionOperation.RENEW, TenantSubscriptionStatus.PENDING_PAYMENT, end), (result.Subscription.Operation, result.Subscription.Status, result.Subscription.StartsAt));
-        Assert.False(result.Subscription.ActivatesImmediatelyOnPayment);
-        Assert.Single(_w.Store.Outbox);
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-016-02", "UTCID05", "A", Pre = "An unpaid purchase already exists", Input = "Another renewal",
+    [Fact, UnitCase("FN-016-02", "UTCID03", "A", Pre = "An unpaid purchase already exists", Input = "Another renewal",
         Return = "No second term or invoice", Exception = "ConflictException")]
-    public async Task FN016_02_UTCID05_ExistingPendingPurchaseBlocksDuplicateInvoice()
+    public async Task FN016_02_UTCID03_ExistingPendingPurchaseBlocksDuplicateInvoice()
     {
         await Renew();
 

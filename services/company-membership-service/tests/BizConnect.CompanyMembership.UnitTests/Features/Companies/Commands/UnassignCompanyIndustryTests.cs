@@ -15,9 +15,9 @@ public sealed class UnassignCompanyIndustryTests
     private Task<bool> Unassign(Guid industry) =>
         new UnassignCompanyIndustryCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, industry, new() { Version = _w.Store.Rows<Company>().Single().Version }), default);
 
-    [Fact, UnitCase("FN-020-02", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN020_02_UTCID03_UpdatesAssignmentAndAudit()
+    [Fact, UnitCase("FN-020-02", "UTCID02", "N", Pre = "Own company linked to industry IT", Input = "Remove the industry",
+        Return = "Link removed; INDUSTRY audit entry; version 4", Exception = "None")]
+    public async Task FN020_02_UTCID02_UpdatesAssignmentAndAudit()
     {
         _w.Store.Seed(TestData.Company());
         var industry = _w.Store.Seed(TestData.Industry());
@@ -31,8 +31,8 @@ public sealed class UnassignCompanyIndustryTests
         Assert.Equal(4, _w.Store.Rows<Company>().Single().Version);
     }
 
-    [Fact, UnitCase("FN-020-02", "UTCID04", "A", Pre = "Caller owns another company", Input = "Valid request",
-        Return = "Link retained", Exception = "BusinessException:403")]
+    [Fact, UnitCase("FN-020-02", "UTCID04", "A", Pre = "Caller owns another company", Input = "Remove this company's industry",
+        Return = "Link kept; nothing removed", Exception = "BusinessException 403")]
     public async Task FN020_02_UTCID04_OtherOwnerCannotRemoveAssignment()
     {
         _w.Store.Seed(TestData.Company());

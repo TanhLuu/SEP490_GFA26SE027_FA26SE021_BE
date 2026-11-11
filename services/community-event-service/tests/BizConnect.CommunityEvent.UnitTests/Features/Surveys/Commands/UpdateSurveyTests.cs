@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands;
 
-// FN-045-01 Create and edit survey
+// FN-045-01 Create and edit surveys
 public sealed class UpdateSurveyTests
 {
     private readonly SurveyStore store = new();
@@ -19,9 +19,9 @@ public sealed class UpdateSurveyTests
     private Task<SurveyDto> Update(UpdateSurveyCommand request, CancellationToken ct = default) =>
         new UpdateSurveyCommandHandler(store, access, membership).Handle(request, ct);
 
-    [Fact, UnitCase("FN-045-01", "UTCID04", "N", Pre = "Valid stored state", Input = "UpdateSurvey: updates Draft Under Lock",
-        Return = "Updates Draft Under Lock", Exception = "None")]
-    public async Task FN045_01_UTCID04_UpdatesDraftUnderLock()
+    [Fact, UnitCase("FN-045-01", "UTCID01", "N", Pre = "Survey DRAFT", Input = "Update title to 'Edited'",
+        Return = "Draft title updated under lock; saved once", Exception = "None")]
+    public async Task FN045_01_UTCID01_UpdatesDraftUnderLock()
     {
         var s = store.SeedSurvey();
 

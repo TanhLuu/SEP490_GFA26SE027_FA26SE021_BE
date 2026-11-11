@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Cr
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
-// FN-018-01 Send a request to the correct handling party
+// FN-018-01 Send request to the correct handling party
 public sealed class CreateCompanySupportRequestTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -31,9 +31,9 @@ public sealed class CreateCompanySupportRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-018-01", "UTCID02", "A", Pre = "No company relationship with selected recipient", Input = "Association-targeted support request",
+    [Fact, UnitCase("FN-018-01", "UTCID09", "A", Pre = "No company relationship with selected recipient", Input = "Association-targeted support request",
         Return = "No request stored", Exception = "ForbiddenException")]
-    public async Task FN018_01_UTCID02_UnrelatedAssociationCannotReceiveCompanyRequest()
+    public async Task FN018_01_UTCID09_UnrelatedAssociationCannotReceiveCompanyRequest()
     {
         _w.Store.RelatedTenants.Clear();
 

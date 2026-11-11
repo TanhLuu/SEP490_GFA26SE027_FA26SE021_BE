@@ -11,7 +11,7 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands;
 
-// FN-014-03 Withdraw or cancel a valid request
+// FN-014-03 Revoke or cancel a valid request
 public sealed class CancelTenantChangeRequestTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -22,8 +22,8 @@ public sealed class CancelTenantChangeRequestTests
     private Task<TenantChangeRequestView> Cancel(TenantChangeRequest row, long? version = null) =>
         new CancelTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, row.RequestId, new TenantChangeVersion(version ?? row.Version)), default);
 
-    [Fact, UnitCase("FN-014-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-014-03", "UTCID01", "N", Pre = "Change request AWAITING_TENANT at version 1", Input = "Cancel with version 1",
+        Return = "Request CANCELLED, version 2", Exception = "None")]
     public async Task FN014_03_UTCID01_ChangesRequestWithCurrentVersion()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.AWAITING_TENANT);
@@ -34,8 +34,8 @@ public sealed class CancelTenantChangeRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-014-03", "UTCID02", "A", Pre = "Valid stored state", Input = "Old request version",
-        Return = "No state change", Exception = "ConflictException")]
+    [Fact, UnitCase("FN-014-03", "UTCID02", "A", Pre = "Change request AWAITING_TENANT at version 1", Input = "Cancel with version 0",
+        Return = "Request unchanged", Exception = "ConflictException")]
     public async Task FN014_03_UTCID02_RejectsStaleVersion()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.AWAITING_TENANT);
@@ -44,8 +44,8 @@ public sealed class CancelTenantChangeRequestTests
         Assert.Equal((TenantChangeRequestStatus.AWAITING_TENANT, 1L, 0), (row.Status, row.Version, _w.Store.Saves));
     }
 
-    [Fact, UnitCase("FN-014-03", "UTCID03", "A", Pre = "Request already approved", Input = "Valid request",
-        Return = "No transition", Exception = "ConflictException")]
+    [Fact, UnitCase("FN-014-03", "UTCID03", "A", Pre = "Change request already APPROVED", Input = "Cancel it",
+        Return = "Request stays APPROVED", Exception = "ConflictException")]
     public async Task FN014_03_UTCID03_TerminalRequestCannotChange()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.APPROVED);

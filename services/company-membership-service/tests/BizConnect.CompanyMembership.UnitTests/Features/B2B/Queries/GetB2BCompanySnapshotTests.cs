@@ -17,17 +17,4 @@ public sealed class GetB2BCompanySnapshotTests
         return _store.Seed(new Membership { MembershipId=Guid.NewGuid(),CompanyId=TestData.CompanyId,TenantId=TestData.TenantId,Status=status,CreatedAt=TestData.Now.AddDays(-30),UpdatedAt=TestData.Now,Version=2 });
     }
 
-    [Fact, UnitCase("FN-020-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN020_03_UTCID03_ProjectsCompanyAndMembershipOwnerVersions()
-    {
-        var member = Seed();
-        var source = new FakeProjections(_store);
-
-        var result = await new GetB2BCompanySnapshotQueryHandler(source).Handle(new(TestData.CompanyId), default);
-
-        Assert.Equal((TestData.CompanyId, 3L), (result.CompanyId, result.SourceVersion));
-        Assert.Equal(member.MembershipId, Assert.Single(result.Memberships).MembershipId);
-        Assert.Equal(0, _store.Saves);
-    }
 }

@@ -9,7 +9,7 @@ using BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SubscriptionInvoices;
 
-// FN-016-04 Synchronize cancelled subscription invoices
+// FN-016-03 Reconcile, activate immediately or cancel a term based on conditions
 public sealed class SubscriptionInvoiceSynchronizationTests
 {
     private readonly FakeOnboardingStore _store = new();
@@ -25,9 +25,9 @@ public sealed class SubscriptionInvoiceSynchronizationTests
     private Task Synchronize() =>
         new SubscriptionInvoiceSynchronization(_source, _store, new TestClock()).SynchronizeAsync(TestData.TenantId, _term.SubscriptionId, _source.Result.InvoiceId, default);
 
-    [Fact, UnitCase("FN-016-04", "UTCID01", "N", Pre = "Unpaid initial term; matching VOID invoice", Input = "Invoice synchronization; then replay the same request",
+    [Fact, UnitCase("FN-016-03", "UTCID07", "N", Pre = "Unpaid initial term; matching VOID invoice", Input = "Invoice synchronization; then replay the same request",
         Return = "Term cancelled; initial plan selection released; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN016_04_UTCID01_VoidedInvoiceCancelsUnpaidTermIdempotently()
+    public async Task FN016_03_UTCID07_VoidedInvoiceCancelsUnpaidTermIdempotently()
     {
         await Synchronize();
 
@@ -42,9 +42,9 @@ public sealed class SubscriptionInvoiceSynchronizationTests
         Assert.Equal(TenantSubscriptionStatus.CANCELLED, _term.Status);
     }
 
-    [Fact, UnitCase("FN-016-04", "UTCID02", "A", Pre = "Billing invoice belongs to another tenant", Input = "Invoice synchronization",
+    [Fact, UnitCase("FN-016-03", "UTCID18", "A", Pre = "Billing invoice belongs to another tenant", Input = "Invoice synchronization",
         Return = "No tenant write", Exception = "ConflictException")]
-    public async Task FN016_04_UTCID02_RejectsForeignTenantInvoice()
+    public async Task FN016_03_UTCID18_RejectsForeignTenantInvoice()
     {
         _source.Result = _source.Result with
         {
@@ -56,9 +56,9 @@ public sealed class SubscriptionInvoiceSynchronizationTests
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _term.Status);
     }
 
-    [Fact, UnitCase("FN-016-04", "UTCID03", "A", Pre = "VOID invoice has collected money", Input = "Invoice synchronization",
+    [Fact, UnitCase("FN-016-03", "UTCID19", "A", Pre = "VOID invoice has collected money", Input = "Invoice synchronization",
         Return = "Term not cancelled", Exception = "ConflictException")]
-    public async Task FN016_04_UTCID03_CollectedInvoiceCannotCancelTerm()
+    public async Task FN016_03_UTCID19_CollectedInvoiceCannotCancelTerm()
     {
         _source.Result = _source.Result with
         {
@@ -70,9 +70,9 @@ public sealed class SubscriptionInvoiceSynchronizationTests
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _term.Status);
     }
 
-    [Fact, UnitCase("FN-016-04", "UTCID04", "N", Pre = "Invoice is not VOID", Input = "Invoice synchronization",
+    [Fact, UnitCase("FN-016-03", "UTCID08", "N", Pre = "Invoice is not VOID", Input = "Invoice synchronization",
         Return = "No cancellation write", Exception = "None")]
-    public async Task FN016_04_UTCID04_PaidInvoiceDoesNotOpenCancellationTransaction()
+    public async Task FN016_03_UTCID08_PaidInvoiceDoesNotOpenCancellationTransaction()
     {
         _source.Result = _source.Result with
         {

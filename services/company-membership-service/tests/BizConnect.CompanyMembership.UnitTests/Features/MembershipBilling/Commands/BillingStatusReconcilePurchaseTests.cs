@@ -8,7 +8,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipBilling.Commands;
 
-// FN-028-05 Apply verified billing and maintain membership terms
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class BillingStatusReconcilePurchaseTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -35,9 +35,9 @@ public sealed class BillingStatusReconcilePurchaseTests
         _billing.Invoices[term.SubscriptionId]=new(term.BillingInvoiceId.Value,TestData.TenantId,"MEMBERSHIP_FEE",term.SubscriptionId,"COMPANY",TestData.CompanyId,"TENANT",TestData.TenantId,term.DueAt,status);
     }
 
-    [Fact, UnitCase("FN-028-05", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_05_UTCID05_AppliesCurrentPaidInvoiceThroughReconciliation()
+    [Fact, UnitCase("FN-028-01", "UTCID12", "N", Pre = "Pending purchase; invoice PAID in billing", Input = "Reconcile the purchase",
+        Return = "Membership ACTIVE; term PAID; notice queued", Exception = "None")]
+    public async Task FN028_01_UTCID12_AppliesCurrentPaidInvoiceThroughReconciliation()
     {
         var term = PendingPurchase();
         Invoice(term, "PAID");

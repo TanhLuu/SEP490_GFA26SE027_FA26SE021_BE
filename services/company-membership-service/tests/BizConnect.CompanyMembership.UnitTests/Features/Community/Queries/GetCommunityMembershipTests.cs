@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.Community.Queries.GetCom
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Community.Queries;
 
-// FN-030-06 Read community eligibility and engagement projections
+// FN-030-01 View member list, profile and history
 public sealed class GetCommunityMembershipTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -17,9 +17,9 @@ public sealed class GetCommunityMembershipTests
         return _store.Seed(new Membership { MembershipId=Guid.NewGuid(),CompanyId=TestData.CompanyId,TenantId=TestData.TenantId,Status=status,CreatedAt=TestData.Now.AddDays(-30),UpdatedAt=TestData.Now,Version=2 });
     }
 
-    [Fact, UnitCase("FN-030-06", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_06_UTCID04_ReturnsActiveMembershipContext()
+    [Fact, UnitCase("FN-030-01", "UTCID04", "N", Pre = "Active member company", Input = "Read the company's community membership context",
+        Return = "Membership id returned; ActiveMembership and CompanyUsable true", Exception = "None")]
+    public async Task FN030_01_UTCID04_ReturnsActiveMembershipContext()
     {
         var member = Seed();
 

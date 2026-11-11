@@ -22,9 +22,9 @@ public sealed class ProcessVerifiedPaymentTests
     private Task<VerifiedPaymentPersistenceResult> Process(PlatformSubscriptionPaymentVerified payment, string payload = "{}") =>
         new ProcessVerifiedPaymentCommandHandler(_store, _store, new(_subscriptions, _subscriptions, _subscriptions, _subscriptions), Actions()).Handle(new(payment, payload, TestData.Now), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID12", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN012_03_UTCID12_RecordsVerifiedInvoiceAndDeduplicatesReplay()
+    [Fact, UnitCase("FN-012-03", "UTCID11", "N", Pre = "Tenant PENDING with an unpaid initial term", Input = "Verified payment event, then the same event again",
+        Return = "Invoice recorded; tenant PROVISIONING; inbox PROCESSED; replay is a duplicate", Exception = "None")]
+    public async Task FN012_03_UTCID11_RecordsVerifiedInvoiceAndDeduplicatesReplay()
     {
         var payment = Payment();
 

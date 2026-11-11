@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-04 Publish voting results
+// FN-046-04 Publish and view published results
 public sealed class PublishVotingResultsTests
 {
     private readonly VotingStore store = new();
@@ -22,8 +22,8 @@ public sealed class PublishVotingResultsTests
     private Task<VotingDto> Publish(PublishVotingResultsCommand request, CancellationToken ct = default) =>
         new PublishVotingResultsCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-04", "UTCID01", "N", Pre = "Valid stored state", Input = "PublishVotingResults: persists Lifecycle Change",
-        Return = "Persists Lifecycle Change", Exception = "None")]
+    [Fact, UnitCase("FN-046-04", "UTCID01", "N", Pre = "Voting session CLOSED", Input = "Publish results",
+        Return = "PublishedAt set; saved once; notice queued", Exception = "None")]
     public async Task FN046_04_UTCID01_PersistsLifecycleChange()
     {
         var s = VotingData.Session(VotingSessionStatus.CLOSED);
@@ -37,8 +37,8 @@ public sealed class PublishVotingResultsTests
         Assert.Single(unit.Messages);
     }
 
-    [Fact, UnitCase("FN-046-04", "UTCID02", "A", Pre = "Valid stored state", Input = "PublishVotingResults: rejects Invalid State",
-        Return = "No result; mutation is rejected", Exception = "VotingStateException")]
+    [Fact, UnitCase("FN-046-04", "UTCID02", "A", Pre = "Voting session CANCELLED", Input = "Publish results",
+        Return = "Nothing saved or queued", Exception = "VotingStateException")]
     public async Task FN046_04_UTCID02_RejectsInvalidState()
     {
         var s = VotingData.Session(VotingSessionStatus.CANCELLED);

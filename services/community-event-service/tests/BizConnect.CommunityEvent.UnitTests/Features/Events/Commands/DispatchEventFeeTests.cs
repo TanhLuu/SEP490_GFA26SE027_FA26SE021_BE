@@ -9,16 +9,16 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.DispatchEve
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands;
 
-// FN-048-04 Apply trusted event fee billing outcomes
+// FN-048-01 View and register for events
 public sealed class DispatchEventFeeTests
 {
     private readonly AnnouncementStore store = new();
     private readonly TestUnit unit = new();
     private readonly TestClock clock = new();
 
-    [Fact, UnitCase("FN-048-04", "UTCID02", "N", Pre = "Valid stored state", Input = "DispatchEventFee: records Invoice And Completes Durable Request",
-        Return = "Records Invoice And Completes Durable Request", Exception = "None")]
-    public async Task FN048_04_UTCID02_RecordsInvoiceAndCompletesDurableRequest()
+    [Fact, UnitCase("FN-048-01", "UTCID06", "N", Pre = "Paid event; registration PENDING_PAYMENT; fee request queued", Input = "Dispatch the fee request twice",
+        Return = "One invoice created for the event fee and linked to the registration; request PUBLISHED; second run does nothing", Exception = "None")]
+    public async Task FN048_01_UTCID06_RecordsInvoiceAndCompletesDurableRequest()
     {
         var e = store.Events.SeedEvent(EventStatus.OPEN, true);
         var r = store.Events.SeedRegistration(e);
@@ -35,9 +35,9 @@ public sealed class DispatchEventFeeTests
         Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID03", "A", Pre = "Valid stored state", Input = "DispatchEventFee: retains Request On Billing Failure",
-        Return = "Retains Request On Billing Failure", Exception = "None")]
-    public async Task FN048_04_UTCID03_RetainsRequestOnBillingFailure()
+    [Fact, UnitCase("FN-048-01", "UTCID14", "A", Pre = "Fee request queued; billing service unavailable", Input = "Dispatch the fee request",
+        Return = "Request FAILED with BILLING_UNAVAILABLE; no invoice linked; registration stays PENDING_PAYMENT", Exception = "None")]
+    public async Task FN048_01_UTCID14_RetainsRequestOnBillingFailure()
     {
         var e = store.Events.SeedEvent(EventStatus.OPEN, true);
         var r = store.Events.SeedRegistration(e);
@@ -54,9 +54,9 @@ public sealed class DispatchEventFeeTests
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID04", "A", Pre = "Valid stored state", Input = "DispatchEventFee: does Not Invoice Cancelled Registration",
-        Return = "Does Not Invoice Cancelled Registration", Exception = "None")]
-    public async Task FN048_04_UTCID04_DoesNotInvoiceCancelledRegistration()
+    [Fact, UnitCase("FN-048-01", "UTCID15", "A", Pre = "Fee request queued; registration already cancelled", Input = "Dispatch the fee request",
+        Return = "No invoice created; request closed as PUBLISHED", Exception = "None")]
+    public async Task FN048_01_UTCID15_DoesNotInvoiceCancelledRegistration()
     {
         var e = store.Events.SeedEvent(EventStatus.OPEN, true);
         var r = store.Events.SeedRegistration(e);

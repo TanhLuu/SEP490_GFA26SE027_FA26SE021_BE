@@ -11,7 +11,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Ap
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
 // FN-018-03 Exchange messages and add photos
-// FN-018-04 Resolve a request
+// FN-018-03 Exchange and add photos; FN-018-04 Resolve request
 public sealed class ApplyCompanySupportActionTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -26,9 +26,9 @@ public sealed class ApplyCompanySupportActionTests
     private Task<SupportRequestResponse> Apply(string action = "REPLY") =>
         new ApplyCompanySupportActionCommandHandler(_w.Store, _w.Actor, _w.Clock, _w.Actions()).Handle(new(TestData.CompanyId, _request.SupportRequestId, action, new(Guid.NewGuid(), _request.Version, "Reply")), default);
 
-    [Fact, UnitCase("FN-018-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Current version and unique reply identity",
-        Return = "Reply, notice and version saved once", Exception = "None")]
-    public async Task FN018_03_UTCID03_RecordsAuthorizedReplyAndNotice()
+    [Fact, UnitCase("FN-018-03", "UTCID02", "N", Pre = "Own company support request at version 0", Input = "Business replies with the current version and a new reply id",
+        Return = "Request stays OPEN, version 1; reply and notice saved once", Exception = "None")]
+    public async Task FN018_03_UTCID02_RecordsAuthorizedReplyAndNotice()
     {
         var result = await Apply();
 
@@ -38,9 +38,9 @@ public sealed class ApplyCompanySupportActionTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-018-04", "UTCID01", "A", Pre = "Valid stored state", Input = "Business requester attempts RESOLVE",
-        Return = "No unauthorized transition", Exception = "ApplicationValidationException")]
-    public async Task FN018_04_UTCID01_RequesterCannotResolveOwnRequest()
+    [Fact, UnitCase("FN-018-04", "UTCID02", "A", Pre = "Business is the requester", Input = "Business tries to RESOLVE its own request",
+        Return = "No transition; nothing saved", Exception = "ApplicationValidationException")]
+    public async Task FN018_04_UTCID02_RequesterCannotResolveOwnRequest()
     {
         await Assert.ThrowsAsync<ApplicationValidationException>(() => Apply("RESOLVE"));
         Assert.Empty(_w.Store.Messages);

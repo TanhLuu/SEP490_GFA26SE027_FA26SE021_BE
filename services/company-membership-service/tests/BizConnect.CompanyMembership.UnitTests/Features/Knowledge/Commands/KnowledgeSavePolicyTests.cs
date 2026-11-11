@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.Knowl
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Knowledge.Commands;
 
-// FN-031-04 Configure the association assistant messages
+// FN-031-04 Configure the association's assistant messages
 public sealed class KnowledgeSavePolicyTests
 {
     private readonly KnowledgeWorld _w = new();
@@ -19,8 +19,8 @@ public sealed class KnowledgeSavePolicyTests
     private Task<AiPolicyView> Save(long? version = null) =>
         new KnowledgeSavePolicyCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.TenantId, new() { Disclaimer = "Association AI disclaimer", Version = version }), default);
 
-    [Fact, UnitCase("FN-031-04", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-031-04", "UTCID01", "N", Pre = "Platform AI policy configured; no association override", Input = "AA saves its disclaimer",
+        Return = "Association override stored; platform no-evidence message kept", Exception = "None")]
     public async Task FN031_04_UTCID01_CreatesTenantOverrideWithPlatformFallbackMessage()
     {
         Policy();
@@ -30,5 +30,13 @@ public sealed class KnowledgeSavePolicyTests
         Assert.Equal(("Association AI disclaimer", "No supporting evidence", false), (result.Disclaimer, result.NoEvidenceMessage, result.Inherited));
         Assert.Single(_w.Store.Rows<AssociationAiPolicy>(), p => p.TenantId == TestData.TenantId);
         Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-031-04", "UTCID03", "A", Pre = "Platform AI policy has not been configured", Input = "Save the association disclaimer",
+        Return = "Nothing saved", Exception = "BusinessException:503 AI_POLICY_NOT_CONFIGURED")]
+    public async Task FN031_04_UTCID03_PlatformPolicyMustExist()
+    {
+        await Expect.Failure(() => Save(), "AI_POLICY_NOT_CONFIGURED");
+        Assert.Equal(0, _w.Store.Saves);
     }
 }

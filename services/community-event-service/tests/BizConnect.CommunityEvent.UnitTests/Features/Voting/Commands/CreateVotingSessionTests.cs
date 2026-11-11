@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands;
 
-// FN-046-01 Create and manage voting session lifecycle
+// FN-046-01 Create, edit and manage session lifecycle
 public sealed class CreateVotingSessionTests
 {
     private readonly VotingStore store = new();
@@ -22,9 +22,9 @@ public sealed class CreateVotingSessionTests
     private Task<VotingDto> Create(CreateVotingSessionCommand request, CancellationToken ct = default) =>
         new CreateVotingSessionCommandHandler(store, actor, clock, access, boundary).Handle(request, ct);
 
-    [Fact, UnitCase("FN-046-01", "UTCID04", "N", Pre = "Valid stored state", Input = "CreateVotingSession: creates Draft",
-        Return = "Creates Draft", Exception = "None")]
-    public async Task FN046_01_UTCID04_CreatesDraft()
+    [Fact, UnitCase("FN-046-01", "UTCID03", "N", Pre = "AA with voting permission", Input = "Create a session with two options",
+        Return = "Session DRAFT with 2 options; saved once", Exception = "None")]
+    public async Task FN046_01_UTCID03_CreatesDraft()
     {
         var result = await Create(new(TestData.Tenant, VotingData.Request()));
 

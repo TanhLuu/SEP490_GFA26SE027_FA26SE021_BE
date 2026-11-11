@@ -9,7 +9,7 @@ using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetEventAtt
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.CheckIn.Queries;
 
-// FN-049-03 Manual check-in and attendance list
+// FN-049-03 Manual check-in and viewing the attendance list
 public sealed class GetEventAttendanceTests
 {
     private readonly EventStore events = new();
@@ -19,9 +19,9 @@ public sealed class GetEventAttendanceTests
     private readonly TestRequests requests = new();
     public GetEventAttendanceTests() { store = new(events); requests.Returns(false); requests.Returns(new CheckInReceipt(true, TestData.Now.AddHours(2), false)); requests.Returns(new EventParticipantContext(TestData.Tenant, TestData.Account, TestData.Company, true, TestData.Membership, true)); }
 
-    [Fact, UnitCase("FN-049-03", "UTCID04", "N", Pre = "Valid stored state", Input = "GetEventAttendance: filters Attendance By Method",
-        Return = "Filters Attendance By Method", Exception = "None")]
-    public async Task FN049_03_UTCID04_FiltersAttendanceByMethod()
+    [Fact, UnitCase("FN-049-03", "UTCID03", "N", Pre = "Event has one MANUAL attendance", Input = "Staff list attendance filtered by MANUAL",
+        Return = "Only MANUAL attendance returned; permission checked once", Exception = "None")]
+    public async Task FN049_03_UTCID03_FiltersAttendanceByMethod()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);

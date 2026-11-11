@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting.Queries.GetAvailable
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Queries;
 
-// FN-046-02 Cast vote and view participation status
+// FN-046-02 Cast a vote and view participation status
 public sealed class GetAvailableVotingSessionsTests
 {
     private readonly VotingStore store = new();
@@ -14,9 +14,9 @@ public sealed class GetAvailableVotingSessionsTests
     private readonly TestRequests requests = new();
     public GetAvailableVotingSessionsTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
-    [Fact, UnitCase("FN-046-02", "UTCID05", "N", Pre = "Valid stored state", Input = "GetAvailableVotingSessions: lists Snapshot Member Sessions",
-        Return = "Lists Snapshot Member Sessions", Exception = "None")]
-    public async Task FN046_02_UTCID05_ListsSnapshotMemberSessions()
+    [Fact, UnitCase("FN-046-02", "UTCID03", "N", Pre = "One OPEN session; member in its snapshot", Input = "Member lists pending voting sessions",
+        Return = "Session listed for the resolved membership", Exception = "None")]
+    public async Task FN046_02_UTCID03_ListsSnapshotMemberSessions()
     {
         store.Seed(VotingData.Session(VotingSessionStatus.OPEN));
 

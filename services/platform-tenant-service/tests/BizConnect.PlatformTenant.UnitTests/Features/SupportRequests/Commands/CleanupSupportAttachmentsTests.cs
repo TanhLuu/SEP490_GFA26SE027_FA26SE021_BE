@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Cl
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands;
 
-// FN-018-03 Exchange messages and add photos
+// FN-018-03 Exchange and add photos
 public sealed class CleanupSupportAttachmentsTests
 {
     private readonly FakeSupportStore _store = new();
@@ -20,9 +20,9 @@ public sealed class CleanupSupportAttachmentsTests
         _store.Requests.Add(_request);
     }
 
-    [Fact, UnitCase("FN-018-03", "UTCID05", "N", Pre = "One expired pending, one attached and one fresh image", Input = "Cleanup tick",
+    [Fact, UnitCase("FN-018-03", "UTCID04", "N", Pre = "One expired pending, one attached and one fresh image", Input = "Cleanup tick",
         Return = "Only expired pending object and metadata removed", Exception = "None")]
-    public async Task FN018_03_UTCID05_RemovesOnlyExpiredUnsentImages()
+    public async Task FN018_03_UTCID04_RemovesOnlyExpiredUnsentImages()
     {
         var expired = await _store.SeedFile(_files, _request.SupportRequestId, TestData.AccountId, attached: false, created: TestData.Now.AddDays(-2));
         var attached = await _store.SeedFile(_files, _request.SupportRequestId, TestData.AccountId, created: TestData.Now.AddDays(-2));

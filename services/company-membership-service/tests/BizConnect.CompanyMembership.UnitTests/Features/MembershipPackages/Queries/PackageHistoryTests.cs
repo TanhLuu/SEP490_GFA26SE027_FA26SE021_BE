@@ -13,9 +13,9 @@ public sealed class PackageHistoryTests
     private readonly MembershipPurchaseWorld _w = new();
     private Membership ActiveMember() { TestData.ApprovedBusiness(_w.Store); return TestData.Member(_w.Store); }
 
-    [Fact, UnitCase("FN-028-02", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_02_UTCID03_ReturnsPurchasedSnapshotAndPeriod()
+    [Fact, UnitCase("FN-028-02", "UTCID02", "N", Pre = "Active member with one paid term", Input = "View package history",
+        Return = "PAID term at 100,000 with its end date", Exception = "None")]
+    public async Task FN028_02_UTCID02_ReturnsPurchasedSnapshotAndPeriod()
     {
         var member = ActiveMember();
 

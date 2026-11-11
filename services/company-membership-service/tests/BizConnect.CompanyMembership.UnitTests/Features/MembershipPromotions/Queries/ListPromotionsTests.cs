@@ -5,14 +5,14 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPromotions.Que
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPromotions.Queries;
 
-// FN-029-01 Create and update promotions (AA)
+// FN-029-01 Create and update offers
 public sealed class ListPromotionsTests
 {
     private readonly MembershipPromotionsWorld _w = new();
 
-    [Fact, UnitCase("FN-029-01", "UTCID05", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN029_01_UTCID05_ReturnsTenantPromotionsWithCurrentState()
+    [Fact, UnitCase("FN-029-01", "UTCID03", "N", Pre = "Package with a running promotion", Input = "List promotions",
+        Return = "Promotion listed as RUNNING", Exception = "None")]
+    public async Task FN029_01_UTCID03_ReturnsTenantPromotionsWithCurrentState()
     {
         var package = TestData.Package(_w.Store);
         var row = _w.Seed(package);

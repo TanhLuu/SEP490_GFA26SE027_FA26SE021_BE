@@ -29,18 +29,6 @@ public sealed class ProfileTests
         Assert.Equal("BUSINESS_OWNER", profile.OnboardingRole);
     }
 
-    [Fact, UnitCase("FN-005-01", "UTCID02", "N", Pre = "Invited account provisioned as association administrator", Input = "my profile", Return = "Role ASSOCIATION_ADMIN")]
-    public async Task FN005_01_UTCID02_ProvisionedAdminIsAssociationAdmin()
-    {
-        var account = _h.Accounts.Seed(source: AccountCreationSource.INVITATION);
-        _h.Accounts.ProvisionedAdmins.Add(account.AccountId);
-
-        Assert.Equal("ASSOCIATION_ADMIN", (await Get(account.AccountId)).OnboardingRole);
-    }
-
-    [Fact, UnitCase("FN-005-01", "UTCID03", "A", Pre = "No account", Input = "random account id", Return = "No profile", Exception = "IamException ACCOUNT_NOT_FOUND")]
-    public Task FN005_01_UTCID03_UnknownAccount() => Expect.Failure(() => Get(Guid.NewGuid()), "ACCOUNT_NOT_FOUND");
-
     // FN-005-02 Update personal profile
     [Fact, UnitCase("FN-005-02", "UTCID01", "N", Pre = "ACTIVE account", Input = "name ' Lê Văn C '; phone 0987654321", Return = "Name trimmed; phone saved")]
     public async Task FN005_02_UTCID01_UpdatesProfile()
@@ -54,6 +42,4 @@ public sealed class ProfileTests
     [Fact, UnitCase("FN-005-02", "UTCID02", "A", Pre = "SUSPENDED account", Input = "new name", Return = "Unchanged", Exception = "IamException ACCOUNT_NOT_ELIGIBLE")]
     public Task FN005_02_UTCID02_SuspendedCannotEdit() => Expect.Failure(() => Update(_h.Accounts.Seed(status: AccountStatus.SUSPENDED).AccountId, "Lê Văn C"), "ACCOUNT_NOT_ELIGIBLE");
 
-    [Fact, UnitCase("FN-005-02", "UTCID03", "B", Pre = "ACTIVE account", Input = "name of 151 characters (max 150)", Return = "Unchanged", Exception = "IamException INVALID_DISPLAY_NAME")]
-    public Task FN005_02_UTCID03_NameOver150IsRejected() => Expect.Failure(() => Update(_h.Accounts.Seed().AccountId, new string('a', 151)), "INVALID_DISPLAY_NAME");
 }

@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands;
 
-// FN-015-03 Manage feature and quota catalog
+// FN-015-03 Manage the feature and quota catalog
 public sealed class UpdateQuotaTests
 {
     private readonly FakeCatalog _store = new();
@@ -15,9 +15,9 @@ public sealed class UpdateQuotaTests
     private Task<QuotaDefinitionResponse> Update(UpdateQuotaCommand request, CancellationToken ct = default) =>
         new UpdateQuotaCommandHandler(_store, _store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-015-03", "UTCID06", "N", Pre = "Valid stored state", Input = "New name and client supplied unit",
+    [Fact, UnitCase("FN-015-03", "UTCID05", "N", Pre = "Quota with a system-owned unit", Input = "New name and client supplied unit",
         Return = "Name saved; system-owned unit retained", Exception = "None")]
-    public async Task FN015_03_UTCID06_PreservesCanonicalQuotaUnit()
+    public async Task FN015_03_UTCID05_PreservesCanonicalQuotaUnit()
     {
         var row = _store.Quotas[0];
         var unit = row.Unit;

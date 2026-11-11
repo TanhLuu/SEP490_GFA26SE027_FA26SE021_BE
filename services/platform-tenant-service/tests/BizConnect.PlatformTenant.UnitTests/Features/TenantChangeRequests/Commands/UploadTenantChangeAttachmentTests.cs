@@ -23,9 +23,9 @@ public sealed class UploadTenantChangeAttachmentTests
     private Task<TenantChangeAttachmentInfo> Upload(TenantChangeRequest row, byte[]? bytes = null) =>
         new UploadTenantChangeAttachmentCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, _files, _catalog, Gate()).Handle(new(TestData.TenantId, row.RequestId, row.Version, "decision.jpg", "image/jpeg", bytes ?? TestData.SupportImage, "ESTABLISHMENT"), default);
 
-    [Fact, UnitCase("FN-014-02", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN014_02_UTCID06_StoresTypedEvidenceAndTouchesDraft()
+    [Fact, UnitCase("FN-014-02", "UTCID05", "N", Pre = "Draft change request at version 1", Input = "Upload an ESTABLISHMENT document",
+        Return = "File stored once as unsubmitted evidence; draft version 2", Exception = "None")]
+    public async Task FN014_02_UTCID05_StoresTypedEvidenceAndTouchesDraft()
     {
         var row = _w.Store.Seed();
 
@@ -36,9 +36,9 @@ public sealed class UploadTenantChangeAttachmentTests
         Assert.Single(_w.Store.Files);
     }
 
-    [Fact, UnitCase("FN-014-02", "UTCID07", "B", Pre = "Five attachments exist", Input = "Sixth file",
+    [Fact, UnitCase("FN-014-02", "UTCID17", "B", Pre = "Five attachments exist", Input = "Sixth file",
         Return = "No storage write", Exception = "ConflictException")]
-    public async Task FN014_02_UTCID07_SixthAttachmentIsRejectedBeforeStorage()
+    public async Task FN014_02_UTCID17_SixthAttachmentIsRejectedBeforeStorage()
     {
         var row = _w.Store.Seed();
         for (var i = 0; i < 5; i++)

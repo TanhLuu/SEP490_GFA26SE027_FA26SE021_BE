@@ -9,7 +9,7 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.HandleEvent
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands;
 
-// FN-048-04 Apply trusted event fee billing outcomes
+// FN-048-01 View and register for events
 public sealed class HandleEventFeePaymentVerifiedTests
 {
     private readonly EventsWorld _w = new();
@@ -17,9 +17,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
     private Task Apply(HandleEventFeePaymentVerifiedCommand request, CancellationToken ct = default) =>
         new HandleEventFeePaymentVerifiedCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
-    [Fact, UnitCase("FN-048-04", "UTCID08", "N", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: applies And Deduplicates Trusted Notice",
-        Return = "Applies And Deduplicates Trusted Notice", Exception = "None")]
-    public async Task FN048_04_UTCID08_AppliesAndDeduplicatesTrustedNotice()
+    [Fact, UnitCase("FN-048-01", "UTCID08", "N", Pre = "Registration PENDING_PAYMENT with invoice I", Input = "Payment-verified notice for I, delivered twice",
+        Return = "Registration CONFIRMED once; replay changes nothing; one inbox row PROCESSED", Exception = "None")]
+    public async Task FN048_01_UTCID08_AppliesAndDeduplicatesTrustedNotice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -38,9 +38,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID09", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Rebound Delivery",
-        Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID09_RejectsReboundDelivery()
+    [Fact, UnitCase("FN-048-01", "UTCID18", "A", Pre = "Payment-verified notice N already processed", Input = "Same notice id with a different company",
+        Return = "No second processing; one inbox row", Exception = "ConflictException")]
+    public async Task FN048_01_UTCID18_RejectsReboundDelivery()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -55,9 +55,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Single(_w.Store.Inbox);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID10", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Wrong Registration Owner",
-        Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID10_RejectsWrongRegistrationOwner()
+    [Fact, UnitCase("FN-048-01", "UTCID19", "A", Pre = "Registration PENDING_PAYMENT with invoice I", Input = "Payment-verified notice naming another account",
+        Return = "Registration unchanged; nothing saved", Exception = "ConflictException")]
+    public async Task FN048_01_UTCID19_RejectsWrongRegistrationOwner()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var r = _w.Store.SeedRegistration(e);
@@ -71,9 +71,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Equal(0, _w.Store.Flushes);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID11", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: keeps Cancelled Registration After Late Payment",
-        Return = "Keeps Cancelled Registration After Late Payment", Exception = "None")]
-    public async Task FN048_04_UTCID11_KeepsCancelledRegistrationAfterLatePayment()
+    [Fact, UnitCase("FN-048-01", "UTCID20", "A", Pre = "Registration already cancelled after a failed payment", Input = "Late payment-verified notice for its invoice",
+        Return = "Registration stays CANCELLED; notice recorded as PROCESSED; no message queued", Exception = "None")]
+    public async Task FN048_01_UTCID20_KeepsCancelledRegistrationAfterLatePayment()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var row = TestData.Registration(e);
@@ -89,9 +89,9 @@ public sealed class HandleEventFeePaymentVerifiedTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Fact, UnitCase("FN-048-04", "UTCID12", "A", Pre = "Valid stored state", Input = "HandleEventFeePaymentVerified: rejects Payment For Unrelated Invoice",
-        Return = "No result; mutation is rejected", Exception = "ConflictException")]
-    public async Task FN048_04_UTCID12_RejectsPaymentForUnrelatedInvoice()
+    [Fact, UnitCase("FN-048-01", "UTCID21", "A", Pre = "Registration PENDING_PAYMENT with invoice I", Input = "Payment-verified notice for another invoice",
+        Return = "Registration unchanged; nothing saved", Exception = "ConflictException")]
+    public async Task FN048_01_UTCID21_RejectsPaymentForUnrelatedInvoice()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
         var row = TestData.Registration(e);

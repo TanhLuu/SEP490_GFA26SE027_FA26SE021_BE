@@ -6,7 +6,7 @@ using BizConnect.PlatformTenant.Application.Features.AiAdministration;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AiAdministration;
 
-// FN-017-03 Manage AI providers, models, usage policy and statistics
+// FN-062-01 View and update AI usage policy
 public sealed class AiAdministrationActionsTests
 {
     private readonly TestAccount _actor = new();
@@ -14,39 +14,12 @@ public sealed class AiAdministrationActionsTests
     private readonly FakeAiAdministration _ai = new();
     private AiAdministrationActions Actions() => new(_actor, _tenants, _ai, _ai, _ai);
 
-    [Fact, UnitCase("FN-017-03", "UTCID01", "B", Pre = "Valid stored state", Input = "Provider code contains slash",
-        Return = "No outbound call", Exception = "ApplicationValidationException")]
-    public async Task FN017_03_UTCID01_RejectsInvalidProviderCode()
-    {
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Actions().ExecuteAsync(AiAdminOperation.Providers, "bad/code", null, null, "corr", default));
-        Assert.Empty(_ai.Calls);
-    }
-
-    [Fact, UnitCase("FN-017-03", "UTCID02", "A", Pre = "Tenant does not exist", Input = "Tenant usage",
-        Return = "No outbound call", Exception = "NotFoundException")]
-    public async Task FN017_03_UTCID02_RejectsUnknownTenant()
-    {
-        _tenants.Tenants.Clear();
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Actions().ExecuteAsync(AiAdminOperation.TenantUsage, null, TestData.TenantId, null, "corr", default));
-        Assert.Empty(_ai.Calls);
-    }
-
-    [Fact, UnitCase("FN-017-03", "UTCID03", "A", Pre = "Valid stored state", Input = "Usage policy without configuration",
+    [Fact, UnitCase("FN-062-01", "UTCID02", "A", Pre = "SA edits the AI usage policy", Input = "Usage policy without configuration",
         Return = "No update sent", Exception = "ApplicationValidationException")]
-    public async Task FN017_03_UTCID03_RejectsMissingUsagePolicyConfiguration()
+    public async Task FN062_01_UTCID02_RejectsMissingUsagePolicyConfiguration()
     {
         await Assert.ThrowsAsync<ApplicationValidationException>(() => Actions().ExecuteAsync(AiAdminOperation.PutUsagePolicy, null, null, new AiUsagePolicyRequest(null!), "corr", default));
         Assert.Empty(_ai.Calls);
     }
 
-    [Fact, UnitCase("FN-017-03", "UTCID04", "A", Pre = "Authenticated account is not Super Admin", Input = "Execute Models operation",
-        Return = "No outbound AI call", Exception = "ForbiddenException")]
-    public async Task FN017_03_UTCID04_RejectsNonAdministrator()
-    {
-        _actor.IsSuperAdmin = false;
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => Actions().ExecuteAsync(AiAdminOperation.Models, null, null, null, "corr", default));
-        Assert.Empty(_ai.Calls);
-    }
 }

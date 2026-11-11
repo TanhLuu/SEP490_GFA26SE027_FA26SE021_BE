@@ -9,7 +9,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Re
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands;
 
-// FN-022-04 Review change/reverification cases (SA)
+// FN-022-04 Review change/reverification applications
 public sealed class RequestVerificationInfoTests
 {
     private readonly VerificationWorld _w = new();
@@ -17,8 +17,8 @@ public sealed class RequestVerificationInfoTests
     private Task<VerificationCaseView> Request(CompanyVerificationCase row) =>
         new RequestVerificationInfoCommandHandler(_w.Actions(), _w.Store).Handle(new(row.CaseId, new() { Version = row.Version, Reason = "Please provide a newer certificate", DueDays = 7 }), default);
 
-    [Fact, UnitCase("FN-022-04", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-022-04", "UTCID01", "N", Pre = "Re-verification case SUBMITTED", Input = "SA requests more information",
+        Return = "Case AWAITING_OWNER with reason; new deadline in 7 days; owner notified", Exception = "None")]
     public async Task FN022_04_UTCID01_ReturnsReverificationAndRestartsDeadline()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
@@ -31,9 +31,9 @@ public sealed class RequestVerificationInfoTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-04", "UTCID02", "A", Pre = "Caller is business owner", Input = "Valid request",
-        Return = "No platform decision", Exception = "BusinessException:403")]
-    public async Task FN022_04_UTCID02_NonAdminCannotReturnDossier()
+    [Fact, UnitCase("FN-022-04", "UTCID11", "A", Pre = "Caller is a business owner, not SA", Input = "Request more information on a case",
+        Return = "No decision; nothing saved", Exception = "BusinessException 403")]
+    public async Task FN022_04_UTCID11_NonAdminCannotReturnDossier()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
         _w.Actor.SuperAdmin = false;

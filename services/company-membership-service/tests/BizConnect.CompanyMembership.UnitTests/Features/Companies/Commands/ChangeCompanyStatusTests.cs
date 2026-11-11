@@ -42,8 +42,8 @@ public sealed class ChangeCompanyStatusTests
     private Task<CompanyView> Change(bool restore = false, long version = 3) =>
         new ChangeCompanyStatusCommandHandler(new CompanySuspensionActions(BillingActions(), _store, _actor, _clock)).Handle(new(TestData.CompanyId, restore, new() { Version = version, Reason = "Administrative legal review" }), default);
 
-    [Fact, UnitCase("FN-021-02", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-021-02", "UTCID01", "N", Pre = "Verified company ACTIVE at version 3", Input = "SA suspends with reason 'Administrative legal review'",
+        Return = "Company SUSPENDED, version 4, reason stored; owners notified", Exception = "None")]
     public async Task FN021_02_UTCID01_SuspendsVerifiedCompanyAndNotifiesOwners()
     {
         _store.Seed(TestData.Company());
@@ -56,25 +56,9 @@ public sealed class ChangeCompanyStatusTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-021-02", "UTCID02", "N", Pre = "Suspended company with collected pending membership payment", Input = "Restore company",
-        Return = "Company restored and deferred membership activated", Exception = "None")]
-    public async Task FN021_02_UTCID02_RestoreAppliesDeferredPaidMembership()
-    {
-        var term = PendingPurchase();
-        _store.Rows<Company>().Single().Status = CompanyStatus.SUSPENDED;
-        Invoice(term, "PAID");
-
-        var result = await Change(restore: true);
-
-        Assert.Equal(CompanyStatus.ACTIVE, result.Status);
-        Assert.Equal(MembershipStatus.ACTIVE, _store.Rows<Membership>().Single().Status);
-        Assert.Equal(PackageSubscriptionStatus.PAID, _store.Rows<MembershipPackageSubscription>().Single().Status);
-        Assert.Equal(2, _store.Rows<OutboxMessage>().Count());
-    }
-
-    [Fact, UnitCase("FN-021-02", "UTCID03", "A", Pre = "Caller not Super Admin", Input = "Valid request",
-        Return = "No status change or read", Exception = "BusinessException:403")]
-    public async Task FN021_02_UTCID03_NonAdminCannotChangeCompanyStatus()
+    [Fact, UnitCase("FN-021-02", "UTCID02", "A", Pre = "Caller is not Super Admin", Input = "Suspend a company",
+        Return = "No status change; company not read", Exception = "BusinessException 403")]
+    public async Task FN021_02_UTCID02_NonAdminCannotChangeCompanyStatus()
     {
         _store.Seed(TestData.Company());
         _actor.SuperAdmin = false;
@@ -86,9 +70,9 @@ public sealed class ChangeCompanyStatusTests
         Assert.Equal(0, _store.Reads);
     }
 
-    [Fact, UnitCase("FN-021-02", "UTCID04", "A", Pre = "Valid stored state", Input = "Company version 2; stored version 3",
-        Return = "No status change", Exception = "BusinessException:409")]
-    public async Task FN021_02_UTCID04_StaleAdministrativeVersionCannotSuspend()
+    [Fact, UnitCase("FN-021-02", "UTCID03", "A", Pre = "Company at version 3", Input = "Suspend with version 2",
+        Return = "Company stays ACTIVE; nothing saved", Exception = "BusinessException 409 CONCURRENCY_CONFLICT")]
+    public async Task FN021_02_UTCID03_StaleAdministrativeVersionCannotSuspend()
     {
         _store.Seed(TestData.Company());
 

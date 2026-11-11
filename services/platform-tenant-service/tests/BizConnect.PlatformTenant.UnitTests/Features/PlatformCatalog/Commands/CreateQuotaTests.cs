@@ -8,7 +8,7 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands;
 
-// FN-015-03 Manage feature and quota catalog
+// FN-015-03 Manage the feature and quota catalog
 public sealed class CreateQuotaTests
 {
     private readonly FakeCatalog _store = new();
@@ -16,9 +16,9 @@ public sealed class CreateQuotaTests
     private Task<QuotaDefinitionResponse> Create(CreateQuotaCommand request, CancellationToken ct = default) =>
         new CreateQuotaCommandHandler(_store, _store).Handle(request, ct);
 
-    [Fact, UnitCase("FN-015-03", "UTCID03", "N", Pre = "Valid stored state", Input = "Implemented capability code not yet stored",
+    [Fact, UnitCase("FN-015-03", "UTCID02", "N", Pre = "Implemented quota code missing from the catalog", Input = "Implemented capability code not yet stored",
         Return = "One catalog definition created", Exception = "None")]
-    public async Task FN015_03_UTCID03_CreatesSupportedDefinition()
+    public async Task FN015_03_UTCID02_CreatesSupportedDefinition()
     {
         var code = _store.Quotas[0].Code;
         _store.Quotas.RemoveAt(0);

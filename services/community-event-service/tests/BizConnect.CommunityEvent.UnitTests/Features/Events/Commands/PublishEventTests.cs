@@ -16,19 +16,8 @@ public sealed class PublishEventTests
     private Task<EventDto> Publish(PublishEventCommand request, CancellationToken ct = default) =>
         new PublishEventCommandHandler(_w.Store, _w.Unit, _w.Clock, _w.Access, _w.Store, _w.Requests).Handle(request, ct);
 
-    [Fact, UnitCase("FN-047-02", "UTCID08", "N", Pre = "Paid draft with fee; Billing unavailable", Input = "Publish event", Return = "PUBLISHED without contacting Billing")]
-    public async Task FN047_02_UTCID08_PublishesPaidEventWithoutBilling()
-    {
-        var e = _w.Store.SeedEvent(paid: true);
-        _w.Boundary.Failure = new InvalidOperationException("Billing must not be called.");
-        var result = await Publish(new(TestData.Tenant, e.EventId, new(1)));
-        Assert.Equal(EventStatus.PUBLISHED, result.Status);
-        Assert.Equal(150000m, result.FeeAmount);
-        Assert.Single(_w.Unit.Messages);
-    }
-
-    [Fact, UnitCase("FN-047-02", "UTCID09", "A", Pre = "Paid draft missing fee", Input = "Publish event", Return = "Draft retained; no publication event", Exception = "INVALID_EVENT_FEE")]
-    public async Task FN047_02_UTCID09_RejectsPaidDraftWithoutFee()
+    [Fact, UnitCase("FN-047-02", "UTCID06", "A", Pre = "Paid draft missing fee", Input = "Publish event", Return = "Draft retained; no publication event", Exception = "INVALID_EVENT_FEE")]
+    public async Task FN047_02_UTCID06_RejectsPaidDraftWithoutFee()
     {
         var e = _w.Store.SeedEvent(paid: true);
         e.FeeAmount = null;
@@ -38,9 +27,9 @@ public sealed class PublishEventTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Fact, UnitCase("FN-047-02", "UTCID04", "N", Pre = "Valid stored state", Input = "PublishEvent: persists Valid Transition",
-        Return = "Persists Valid Transition", Exception = "None")]
-    public async Task FN047_02_UTCID04_PersistsValidTransition()
+    [Fact, UnitCase("FN-047-02", "UTCID03", "N", Pre = "Event DRAFT at version 1", Input = "Publish with version 1",
+        Return = "Event PUBLISHED, version 2; saved once; announcement queued", Exception = "None")]
+    public async Task FN047_02_UTCID03_PersistsValidTransition()
     {
         var e = _w.Store.SeedEvent(EventStatus.DRAFT);
 

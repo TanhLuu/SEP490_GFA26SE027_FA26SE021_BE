@@ -9,7 +9,7 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands;
 
-// FN-015-01 Create and update platform plans
+// FN-015-01 Create and update platform packages
 public sealed class UpdatePlanTests
 {
     private readonly FakeCatalog _store = new();
@@ -21,9 +21,9 @@ public sealed class UpdatePlanTests
     private Task<PlatformPlanResponse> Update(PlanConfigurationRequest? configuration = null) =>
         new UpdatePlanCommandHandler(_store, _store, _clock, Actions(), _ai).Handle(new(_store.Plans[0].PlanId, new("Renamed", "Description", CatalogStatus.ACTIVE, configuration)), default);
 
-    [Fact, UnitCase("FN-015-01", "UTCID04", "N", Pre = "Valid stored state", Input = "New name and description only",
+    [Fact, UnitCase("FN-015-01", "UTCID02", "N", Pre = "Plan with one purchased version", Input = "New name and description only",
         Return = "Metadata saved; purchased version unchanged", Exception = "None")]
-    public async Task FN015_01_UTCID04_UpdatesMetadataWithoutReplacingPurchasedSnapshot()
+    public async Task FN015_01_UTCID02_UpdatesMetadataWithoutReplacingPurchasedSnapshot()
     {
         var version = _store.Versions.Single();
 

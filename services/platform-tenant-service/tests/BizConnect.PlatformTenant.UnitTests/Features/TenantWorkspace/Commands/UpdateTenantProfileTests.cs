@@ -26,9 +26,9 @@ public sealed class UpdateTenantProfileTests
     private Task<TenantProfileResponse> Update(DateTimeOffset? version = null) =>
         new UpdateTenantProfileCommandHandler(Access(), _clock, Gate(), _actor, Actions()).Handle(new(TestData.TenantId, new("Business network", version ?? TestData.Now)), default);
 
-    [Fact, UnitCase("FN-014-01", "UTCID10", "N", Pre = "Valid stored state", Input = "New description; current profile timestamp",
+    [Fact, UnitCase("FN-014-01", "UTCID08", "N", Pre = "Association profile without description", Input = "New description; current profile timestamp",
         Return = "Description saved, identity retained, audit row added", Exception = "None")]
-    public async Task FN014_01_UTCID10_UpdatesDescriptionAndRecordsHistory()
+    public async Task FN014_01_UTCID08_UpdatesDescriptionAndRecordsHistory()
     {
         var result = await Update();
 
@@ -38,7 +38,7 @@ public sealed class UpdateTenantProfileTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-014-01", "UTCID11", "A", Pre = "Valid stored state", Input = "Old profile timestamp",
+    [Fact, UnitCase("FN-014-01", "UTCID11", "A", Pre = "Profile updated after the caller loaded it", Input = "Old profile timestamp",
         Return = "Stored description unchanged", Exception = "ConflictException")]
     public async Task FN014_01_UTCID11_RejectsStaleProfile()
     {

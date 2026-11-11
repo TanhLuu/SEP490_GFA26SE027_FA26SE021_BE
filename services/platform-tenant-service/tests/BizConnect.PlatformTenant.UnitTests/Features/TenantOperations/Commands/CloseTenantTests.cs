@@ -21,9 +21,9 @@ public sealed class CloseTenantTests
     private Task<TenantLifecycleResponse> Close() =>
         new CloseTenantCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
 
-    [Fact, UnitCase("FN-013-03", "UTCID02", "N", Pre = "Tenant is CLOSING", Input = "CloseTenant; then replay the same request",
+    [Fact, UnitCase("FN-013-03", "UTCID01", "N", Pre = "Tenant is CLOSING", Input = "CloseTenant; then replay the same request",
         Return = "State/version advanced and one IAM lifecycle event; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN013_03_UTCID02_AppliesLifecycleAndEmitsAccessEventOnlyOnce()
+    public async Task FN013_03_UTCID01_AppliesLifecycleAndEmitsAccessEventOnlyOnce()
     {
         var before = _store.Row!.Version;
 
@@ -39,9 +39,9 @@ public sealed class CloseTenantTests
         Assert.Single(_store.Added.OfType<OutboxMessage>());
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID03", "A", Pre = "Tenant is PENDING", Input = "CloseTenant",
+    [Fact, UnitCase("FN-013-03", "UTCID04", "A", Pre = "Tenant is PENDING", Input = "CloseTenant",
         Return = "No write or event", Exception = "ConflictException")]
-    public async Task FN013_03_UTCID03_RejectsInvalidSourceState()
+    public async Task FN013_03_UTCID04_RejectsInvalidSourceState()
     {
         _store.Row = TestData.Tenant(TenantStatus.PENDING);
 
@@ -59,8 +59,8 @@ public sealed class CloseTenantTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID07", "B", Pre = "Tenant already CLOSED", Input = "CloseTenant", Return = "Reported as already applied; no event", Exception = "None")]
-    public async Task FN013_03_UTCID07_ClosedTenantIsAlreadyClosed()
+    [Fact, UnitCase("FN-013-03", "UTCID11", "B", Pre = "Tenant already CLOSED", Input = "CloseTenant", Return = "Reported as already applied; no event", Exception = "None")]
+    public async Task FN013_03_UTCID11_ClosedTenantIsAlreadyClosed()
     {
         _store.Row = TestData.Tenant(TenantStatus.CLOSED);
 
@@ -68,12 +68,23 @@ public sealed class CloseTenantTests
         Assert.Empty(_store.Added);
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID08", "A", Pre = "Tenant id unknown", Input = "CloseTenant", Return = "No write or event", Exception = "NotFoundException")]
-    public async Task FN013_03_UTCID08_UnknownTenant()
+    [Fact, UnitCase("FN-013-03", "UTCID07", "A", Pre = "Tenant id unknown", Input = "CloseTenant", Return = "No write or event", Exception = "NotFoundException")]
+    public async Task FN013_03_UTCID07_UnknownTenant()
     {
         _store.Row = null;
 
         await Assert.ThrowsAsync<NotFoundException>(() => Close());
         Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID10", "A", Pre = "Tenant is CLOSING; signed-in principal has no account id", Input = "CloseTenant",
+        Return = "Tenant stays CLOSING; no access event", Exception = "ForbiddenException (principal has no valid account ID)")]
+    public async Task FN013_03_UTCID10_PrincipalWithoutAccountCannotClose()
+    {
+        _actor.AccountId = null;
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Close());
+        Assert.Equal(TenantStatus.CLOSING, _store.Row!.Status);
+        Assert.Empty(_store.Added.OfType<OutboxMessage>());
     }
 }

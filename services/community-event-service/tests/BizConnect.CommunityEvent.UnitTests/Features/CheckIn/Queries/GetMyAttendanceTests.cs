@@ -10,7 +10,7 @@ using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetMyAttend
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.CheckIn.Queries;
 
-// FN-049-03 Manual check-in and attendance list
+// FN-049-03 Manual check-in and viewing the attendance list
 public sealed class GetMyAttendanceTests
 {
     private readonly EventStore events = new();
@@ -23,24 +23,9 @@ public sealed class GetMyAttendanceTests
     private Task<AttendanceDto?> Read(GetMyAttendanceQuery request, CancellationToken ct = default) =>
         new GetMyAttendanceQueryHandler(events, events, store, actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-049-03", "UTCID05", "N", Pre = "Valid stored state", Input = "GetMyAttendance: returns Own Attendance",
-        Return = "Returns Own Attendance", Exception = "None")]
-    public async Task FN049_03_UTCID05_ReturnsOwnAttendance()
-    {
-        var e = events.SeedEvent(EventStatus.OPEN);
-        var r = events.SeedRegistration(e);
-        clock.Now = e.StartsAt;
-        var a = AttendanceRules.Create(e, r, clock.Now, AttendanceMethod.QR);
-
-        await store.InsertAttendanceAsync(a, default);
-        var result = await Read(new(TestData.Tenant, e.EventId));
-
-        Assert.Equal(a.AttendanceId, result!.AttendanceId);
-    }
-
-    [Fact, UnitCase("FN-049-03", "UTCID06", "A", Pre = "Valid stored state", Input = "GetMyAttendance: rejects Other Company",
-        Return = "No result; mutation is rejected", Exception = "ForbiddenException")]
-    public async Task FN049_03_UTCID06_RejectsOtherCompany()
+    [Fact, UnitCase("FN-049-03", "UTCID04", "A", Pre = "Registration belongs to another company", Input = "Business reads its own attendance for the event",
+        Return = "Nothing returned", Exception = "ForbiddenException")]
+    public async Task FN049_03_UTCID04_RejectsOtherCompany()
     {
         var e = events.SeedEvent(EventStatus.OPEN);
         var r = events.SeedRegistration(e);

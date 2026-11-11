@@ -5,13 +5,13 @@ using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipNotices.Commands;
 
-// FN-030-05 Deliver membership lifecycle and renewal notifications
+// FN-030-04 Configure renewal reminder policy
 public sealed class DispatchMembershipOutboxTests
 {
 
-    [Fact, UnitCase("FN-030-05", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN030_05_UTCID01_DispatchesThroughTransportPort()
+    [Fact, UnitCase("FN-030-04", "UTCID03", "N", Pre = "Membership notices pending", Input = "Dispatch the membership outbox",
+        Return = "Messages handed to the publisher once", Exception = "None")]
+    public async Task FN030_04_UTCID03_DispatchesThroughTransportPort()
     {
         var publisher = new FakeOutboxPublisher();
 

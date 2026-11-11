@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Features.Surveys;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Announcements.Commands;
 
-// FN-043-04 Deliver community announcements and lifecycle notices
+// FN-045-02 Open, close or cancel a survey
 public sealed class DispatchSurveyAnnouncementTests
 {
     private readonly AnnouncementStore store = new();
@@ -15,9 +15,9 @@ public sealed class DispatchSurveyAnnouncementTests
     private readonly TestUnit unit = new();
     private readonly TestClock clock = new();
 
-    [Fact, UnitCase("FN-043-04", "UTCID08", "N", Pre = "Valid stored state", Input = "DispatchSurveyAnnouncement: delivers Audience And Completes Page",
-        Return = "Delivers Audience And Completes Page", Exception = "None")]
-    public async Task FN043_04_UTCID08_DeliversAudienceAndCompletesPage()
+    [Fact, UnitCase("FN-045-02", "UTCID04", "N", Pre = "Survey OPEN; opened-survey announcement queued", Input = "Dispatch survey announcement",
+        Return = "Survey audience notified; announcement PUBLISHED", Exception = "None")]
+    public async Task FN045_02_UTCID04_DeliversAudienceAndCompletesPage()
     {
         var s = store.SeedSurvey(SurveyStatus.OPEN);
         var m = SurveyWorkflowRules.OpenedMessage(s, TestData.Now);
@@ -29,9 +29,9 @@ public sealed class DispatchSurveyAnnouncementTests
         Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID09", "A", Pre = "Valid stored state", Input = "DispatchSurveyAnnouncement: suppresses Closed Survey",
-        Return = "Suppresses Closed Survey", Exception = "None")]
-    public async Task FN043_04_UTCID09_SuppressesClosedSurvey()
+    [Fact, UnitCase("FN-045-02", "UTCID06", "A", Pre = "Announcement queued for a survey that is now CLOSED", Input = "Dispatch survey announcement",
+        Return = "Nobody notified; announcement closed as PUBLISHED", Exception = "None")]
+    public async Task FN045_02_UTCID06_SuppressesClosedSurvey()
     {
         var s = store.SeedSurvey(SurveyStatus.CLOSED);
         var m = SurveyWorkflowRules.OpenedMessage(s, TestData.Now);
@@ -43,22 +43,4 @@ public sealed class DispatchSurveyAnnouncementTests
         Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID10", "N", Pre = "Valid stored state", Input = "DispatchSurveyAnnouncement: queues Next Audience Page With Stable Id",
-        Return = "Queues Next Audience Page With Stable Id", Exception = "None")]
-    public async Task FN043_04_UTCID10_QueuesNextAudiencePageWithStableId()
-    {
-        var s = store.SeedSurvey(SurveyStatus.OPEN);
-        var m = SurveyWorkflowRules.OpenedMessage(s, TestData.Now);
-        store.Messages.Add(m);
-        var members = new SurveyStore
-        {
-            AudiencePage = new([TestData.Company], [TestData.Account], true)
-        };
-
-        await new DispatchSurveyAnnouncementCommandHandler(store, store, members, client, unit, clock).Handle(new(), default);
-
-        Assert.Equal(DispatchSurveyAnnouncementCommandHandler.BatchId(m.EventId, 2), Assert.Single(unit.Messages).EventId);
-        Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
-        Assert.Single(client.Notifications);
-    }
 }

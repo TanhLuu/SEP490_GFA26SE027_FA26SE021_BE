@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.Knowle
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Knowledge.Queries;
 
-// FN-031-04 Configure the association assistant messages
+// FN-031-04 Configure the association's assistant messages
 public sealed class KnowledgePolicyTests
 {
     private readonly KnowledgeWorld _w = new();
@@ -16,8 +16,8 @@ public sealed class KnowledgePolicyTests
     private AssociationKnowledgeActions Actions() => new(_w.Store,_w.Actor,Client(),KnowledgeWorld.Options,_w.Clock,_w.Store,Client());
     private void Policy() => _w.Store.Seed(new AssociationAiPolicy { ScopeKey="PLATFORM",Disclaimer="AI assistance",NoEvidenceMessage="No supporting evidence",UpdatedAt=TestData.Now,Version=1 });
 
-    [Fact, UnitCase("FN-031-04", "UTCID02", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-031-04", "UTCID02", "N", Pre = "Platform policy only; no association override", Input = "AA reads the assistant policy",
+        Return = "Platform disclaimer returned as inherited", Exception = "None")]
     public async Task FN031_04_UTCID02_InheritsPlatformMessagesWhenNoTenantOverride()
     {
         Policy();

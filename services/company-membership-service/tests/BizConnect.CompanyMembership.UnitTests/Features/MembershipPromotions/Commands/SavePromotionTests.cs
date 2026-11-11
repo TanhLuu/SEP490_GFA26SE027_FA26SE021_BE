@@ -8,7 +8,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPromotions.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPromotions.Commands;
 
-// FN-029-01 Create and update promotions (AA)
+// FN-029-01 Create and update offers
 public sealed class SavePromotionTests
 {
     private readonly MembershipPromotionsWorld _w = new();
@@ -17,9 +17,9 @@ public sealed class SavePromotionTests
     private Task<PromotionView> Save(Guid package, Guid? id = null, decimal discount = 10) =>
         new SavePromotionCommandHandler(_w.Actions()).Handle(new(TestData.TenantId, id, Input(package, discount)), default);
 
-    [Fact, UnitCase("FN-029-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN029_01_UTCID03_CreatesPromotionWithValidatedTerms()
+    [Fact, UnitCase("FN-029-01", "UTCID02", "N", Pre = "Active package", Input = "Create a 10% promotion running now",
+        Return = "Promotion stored with state RUNNING", Exception = "None")]
+    public async Task FN029_01_UTCID02_CreatesPromotionWithValidatedTerms()
     {
         var package = TestData.Package(_w.Store);
 
@@ -40,5 +40,26 @@ public sealed class SavePromotionTests
         await Expect.Failure(() => Save(package.PackageId, row.PromotionId, 20), "PROMOTION_TERMS_LOCKED");
         Assert.Equal(10, _w.Store.Rows<MembershipPackagePromotion>().Single().DiscountValue);
         Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact, UnitCase("FN-029-01", "UTCID05", "A", Pre = "A promotion already runs on the package for the next 7 days", Input = "Second promotion on the same package for the same period",
+        Return = "No second promotion", Exception = "BusinessException:409 PROMOTION_PERIOD_OVERLAP")]
+    public async Task FN029_01_UTCID05_OverlappingPromotionIsRejected()
+    {
+        var package = TestData.Package(_w.Store);
+        await Save(package.PackageId);
+
+        await Expect.Failure(() => Save(package.PackageId), "PROMOTION_PERIOD_OVERLAP");
+        Assert.Single(_w.Store.Rows<MembershipPackagePromotion>());
+    }
+
+    [Fact, UnitCase("FN-029-01", "UTCID07", "B", Pre = "Percent discount must be greater than 0 and below 100", Input = "Discount exactly 100 percent",
+        Return = "No promotion stored", Exception = "BusinessException:400 INVALID_PROMOTION_DISCOUNT")]
+    public async Task FN029_01_UTCID07_PercentUpperBoundary()
+    {
+        var package = TestData.Package(_w.Store);
+
+        await Expect.Failure(() => Save(package.PackageId, discount: 100), "INVALID_PROMOTION_DISCOUNT");
+        Assert.Empty(_w.Store.Rows<MembershipPackagePromotion>());
     }
 }

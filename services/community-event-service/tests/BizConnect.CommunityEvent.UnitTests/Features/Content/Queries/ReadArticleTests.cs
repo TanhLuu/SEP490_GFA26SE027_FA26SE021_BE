@@ -20,9 +20,9 @@ public sealed class ReadArticleTests
     private Task<Article> Read(ReadArticleQuery request, CancellationToken ct = default) =>
         new ReadArticleQueryHandler(requests, store, access, actor).Handle(request, ct);
 
-    [Fact, UnitCase("FN-044-02", "UTCID06", "N", Pre = "Valid stored state", Input = "ReadArticle: reads Published Public Without Membership Lookup",
-        Return = "Reads Published Public Without Membership Lookup", Exception = "None")]
-    public async Task FN044_02_UTCID06_ReadsPublishedPublicWithoutMembershipLookup()
+    [Fact, UnitCase("FN-044-02", "UTCID03", "N", Pre = "Published PUBLIC article", Input = "Reader opens it",
+        Return = "Article returned without a membership lookup", Exception = "None")]
+    public async Task FN044_02_UTCID03_ReadsPublishedPublicWithoutMembershipLookup()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
 

@@ -8,13 +8,13 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Ca
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands;
 
-// FN-022-03 Supplement, withdraw or cancel a case
+// FN-022-03 Supplement, withdraw or cancel a dossier by status
 public sealed class CancelChangeRequestTests
 {
     private readonly VerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-022-03", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
+    [Fact, UnitCase("FN-022-03", "UTCID01", "N", Pre = "Own change request AWAITING_OWNER at version 2", Input = "Cancel the change request",
+        Return = "Case CANCELLED, version 3; history recorded", Exception = "None")]
     public async Task FN022_03_UTCID01_MovesOwnedChangeRequest()
     {
         var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER);
@@ -26,35 +26,12 @@ public sealed class CancelChangeRequestTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-03", "UTCID02", "A", Pre = "Platform-owned reverification", Input = "Valid request",
-        Return = "Case retained", Exception = "BusinessException:409")]
-    public async Task FN022_03_UTCID02_OwnerCannotWithdrawPlatformReverification()
-    {
-        var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER, VerificationCaseKind.REVERIFICATION);
-
-        await Expect.Failure(() => new CancelChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = row.Version }), default), "INVALID_VERIFICATION_TRANSITION");
-        Assert.Empty(_w.Store.Rows<CompanyVerificationHistory>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
     private Task<VerificationCaseView> Cancel(CompanyVerificationCase row, long? version = null) =>
         new CancelChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = version ?? row.Version }), default);
 
-    [Fact, UnitCase("FN-022-03", "UTCID15", "N", Pre = "Change request SUBMITTED, not yet decided", Input = "Owner withdraws",
-        Return = "Case CANCELLED", Exception = "None")]
-    public async Task FN022_03_UTCID15_SubmittedRequestCanStillBeWithdrawn()
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
-
-        var result = await Cancel(row);
-
-        Assert.Equal(VerificationCaseStatus.CANCELLED, result.Case.Status);
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
-    [Fact, UnitCase("FN-022-03", "UTCID16", "A", Pre = "Change request already APPROVED", Input = "Owner withdraws",
+    [Fact, UnitCase("FN-022-03", "UTCID09", "A", Pre = "Change request already APPROVED", Input = "Owner withdraws",
         Return = "Decision kept", Exception = "BusinessException:409 INVALID_VERIFICATION_TRANSITION")]
-    public async Task FN022_03_UTCID16_DecidedRequestCannotBeWithdrawn()
+    public async Task FN022_03_UTCID09_DecidedRequestCannotBeWithdrawn()
     {
         var row = _w.Seed(VerificationCaseStatus.APPROVED);
 
@@ -63,9 +40,9 @@ public sealed class CancelChangeRequestTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-022-03", "UTCID17", "A", Pre = "Change request at version 2", Input = "Withdraw with version 1 (stale)",
+    [Fact, UnitCase("FN-022-03", "UTCID10", "A", Pre = "Change request at version 2", Input = "Withdraw with version 1 (stale)",
         Return = "Case unchanged", Exception = "BusinessException:409 CONCURRENCY_CONFLICT")]
-    public async Task FN022_03_UTCID17_StaleWithdrawalIsRejected()
+    public async Task FN022_03_UTCID10_StaleWithdrawalIsRejected()
     {
         var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER);
 

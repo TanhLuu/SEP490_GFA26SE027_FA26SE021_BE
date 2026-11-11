@@ -10,9 +10,9 @@ public sealed class GetAssociationLegalTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-012-04", "UTCID10", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_04_UTCID10_ReturnsDossierAndChecklist()
+    [Fact, UnitCase("FN-012-04", "UTCID05", "N", Pre = "Dossier with one uploaded document", Input = "AA opens the dossier",
+        Return = "Dossier and checklist returned; plan purchase not yet allowed", Exception = "None")]
+    public async Task FN012_04_UTCID05_ReturnsDossierAndChecklist()
     {
         var row = _w.Store.Seed();
 

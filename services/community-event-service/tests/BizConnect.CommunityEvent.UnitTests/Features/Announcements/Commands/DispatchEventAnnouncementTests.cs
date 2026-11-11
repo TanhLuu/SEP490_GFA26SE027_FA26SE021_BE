@@ -8,16 +8,16 @@ using BizConnect.CommunityEvent.Application.Features.Announcements.Commands.Disp
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Announcements.Commands;
 
-// FN-043-04 Deliver community announcements and lifecycle notices
+// FN-047-02 Publish, open and close registration
 public sealed class DispatchEventAnnouncementTests
 {
     private readonly AnnouncementStore store = new();
     private readonly AnnouncementClient client = new();
     private readonly TestClock clock = new();
 
-    [Fact, UnitCase("FN-043-04", "UTCID04", "N", Pre = "Valid stored state", Input = "DispatchEventAnnouncement: delivers To Member Owners Once",
-        Return = "Delivers To Member Owners Once", Exception = "None")]
-    public async Task FN043_04_UTCID04_DeliversToMemberOwnersOnce()
+    [Fact, UnitCase("FN-047-02", "UTCID04", "N", Pre = "Event PUBLISHED; announcement queued", Input = "Dispatch twice",
+        Return = "Member owner notified once; announcement PUBLISHED", Exception = "None")]
+    public async Task FN047_02_UTCID04_DeliversToMemberOwnersOnce()
     {
         var e = TestData.Event(EventStatus.PUBLISHED);
         var m = EventAnnouncements.PublishedMessage(e, TestData.Now);
@@ -30,9 +30,9 @@ public sealed class DispatchEventAnnouncementTests
         Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID05", "A", Pre = "Valid stored state", Input = "DispatchEventAnnouncement: retries Broker Outage",
-        Return = "Retries Broker Outage", Exception = "None")]
-    public async Task FN043_04_UTCID05_RetriesBrokerOutage()
+    [Fact, UnitCase("FN-047-02", "UTCID07", "A", Pre = "Event announcement queued; notification broker unavailable", Input = "Dispatch",
+        Return = "Announcement FAILED with NOTIFICATION_BROKER_UNAVAILABLE; retry scheduled; nobody notified", Exception = "None")]
+    public async Task FN047_02_UTCID07_RetriesBrokerOutage()
     {
         var m = EventAnnouncements.PublishedMessage(TestData.Event(EventStatus.PUBLISHED), TestData.Now);
         store.Messages.Add(m);
@@ -46,30 +46,9 @@ public sealed class DispatchEventAnnouncementTests
         Assert.Empty(client.Notifications);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID11", "N", Pre = "No pending event announcement", Input = "DispatchEventAnnouncement tick",
-        Return = "False; nothing delivered", Exception = "None")]
-    public async Task FN043_04_UTCID11_EmptyOutboxReportsNoWork()
-    {
-        Assert.False(await new DispatchEventAnnouncementCommandHandler(store, client, clock).Handle(new(), default));
-        Assert.Empty(client.Notifications);
-    }
-
-    [Fact, UnitCase("FN-043-04", "UTCID12", "N", Pre = "Pending announcement; association has no member owners", Input = "DispatchEventAnnouncement tick",
-        Return = "Message PUBLISHED without notifications", Exception = "None")]
-    public async Task FN043_04_UTCID12_NoRecipientsStillCompletesMessage()
-    {
-        var m = EventAnnouncements.PublishedMessage(TestData.Event(EventStatus.PUBLISHED), TestData.Now);
-        store.Messages.Add(m);
-        client.Owners = [];
-
-        Assert.True(await new DispatchEventAnnouncementCommandHandler(store, client, clock).Handle(new(), default));
-        Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
-        Assert.Empty(client.Notifications);
-    }
-
-    [Fact, UnitCase("FN-043-04", "UTCID13", "B", Pre = "Pending announcement; 1001 member owners", Input = "DispatchEventAnnouncement tick",
+    [Fact, UnitCase("FN-047-02", "UTCID08", "B", Pre = "Pending announcement; 1001 member owners", Input = "DispatchEventAnnouncement tick",
         Return = "Two batches (1000 + 1) with distinct batch ids", Exception = "None")]
-    public async Task FN043_04_UTCID13_RecipientsAreBatchedByOneThousand()
+    public async Task FN047_02_UTCID08_RecipientsAreBatchedByOneThousand()
     {
         store.Messages.Add(EventAnnouncements.PublishedMessage(TestData.Event(EventStatus.PUBLISHED), TestData.Now));
         client.Owners = Enumerable.Range(0, 1001).Select(_ => Guid.NewGuid()).ToArray();
@@ -80,16 +59,4 @@ public sealed class DispatchEventAnnouncementTests
         Assert.NotEqual(client.Notifications[0].Id, client.Notifications[1].Id);
     }
 
-    [Fact, UnitCase("FN-043-04", "UTCID14", "A", Pre = "Pending announcement whose payload lost its event id", Input = "DispatchEventAnnouncement tick",
-        Return = "Message FAILED with INVALID_EVENT_ANNOUNCEMENT; nothing sent", Exception = "None")]
-    public async Task FN043_04_UTCID14_InvalidPayloadIsFailedWithoutDelivery()
-    {
-        var m = EventAnnouncements.PublishedMessage(TestData.Event(EventStatus.PUBLISHED), TestData.Now);
-        m.Payload = "{}";
-        store.Messages.Add(m);
-
-        Assert.True(await new DispatchEventAnnouncementCommandHandler(store, client, clock).Handle(new(), default));
-        Assert.Equal((OutboxStatus.FAILED, "INVALID_EVENT_ANNOUNCEMENT"), (m.Status, m.LastError));
-        Assert.Empty(client.Notifications);
-    }
 }

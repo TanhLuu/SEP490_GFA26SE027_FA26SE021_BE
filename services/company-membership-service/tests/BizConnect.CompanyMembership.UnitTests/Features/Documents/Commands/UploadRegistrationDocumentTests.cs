@@ -22,9 +22,9 @@ public sealed class UploadRegistrationDocumentTests
     private Task<BusinessRegistrationDocumentView> Upload(BusinessRegistration row) =>
         new UploadRegistrationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Files, _w.Store).Handle(new(row.RegistrationId, row.Version, "ESTABLISHMENT", "decision.png", "image/png", new MemoryStream(FakeDocuments.Png)), default);
 
-    [Fact, UnitCase("FN-019-01", "UTCID03", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN019_01_UTCID03_UploadsVettedDocumentAndAdvancesDossierVersion()
+    [Fact, UnitCase("FN-019-01", "UTCID02", "N", Pre = "Draft registration at version 2; type ESTABLISHMENT active", Input = "Upload a valid PNG document",
+        Return = "Document stored; dossier version 3", Exception = "None")]
+    public async Task FN019_01_UTCID02_UploadsVettedDocumentAndAdvancesDossierVersion()
     {
         var row = _w.Seed();
         _w.Store.Seed(TestData.DocumentType());

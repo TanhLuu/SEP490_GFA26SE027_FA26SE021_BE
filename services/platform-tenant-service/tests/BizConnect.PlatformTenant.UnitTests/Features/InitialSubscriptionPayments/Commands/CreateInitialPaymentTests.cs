@@ -18,9 +18,9 @@ public sealed class CreateInitialPaymentTests
     private Task<JsonElement> Create() =>
         new CreateInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(_store.Registration!.AssociationRegistrationId, Guid.NewGuid()), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID06", "N", Pre = "Caller owns the established registration and pending initial term", Input = "CreateInitialPayment request",
+    [Fact, UnitCase("FN-012-03", "UTCID05", "N", Pre = "Caller owns the established registration and pending initial term", Input = "CreateInitialPayment request",
         Return = "Billing response; source and tenant scope bound correctly", Exception = "None")]
-    public async Task FN012_03_UTCID06_ForwardsOnlyOwnedInitialPurchase()
+    public async Task FN012_03_UTCID05_ForwardsOnlyOwnedInitialPurchase()
     {
         var result = await Create();
 

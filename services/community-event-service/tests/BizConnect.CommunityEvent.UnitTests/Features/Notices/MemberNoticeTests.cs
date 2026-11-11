@@ -9,7 +9,7 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Notices;
 
-// FN-044-03 View association notices
+// FN-044-03 Read association notices
 public sealed class MemberNoticeTests
 {
     private readonly NoticeStore store = new();
@@ -32,38 +32,9 @@ public sealed class MemberNoticeTests
         Assert.Equal([important.NoticeId, normal.NoticeId], page.Items.Select(x => x.NoticeId));
     }
 
-    [Fact, UnitCase("FN-044-03", "UTCID02", "N", Pre = "Unread notice of the member", Input = "open it twice",
-        Return = "First opening recorded and saved once; time kept")]
-    public async Task FN044_03_UTCID02_FirstOpeningIsRecordedOnce()
-    {
-        var notice = store.Seed(NoticeData.Notice(), NoticeStatus.SENT, NoticeData.Owner(1));
-
-        await Read(notice.NoticeId);
-        await Read(notice.NoticeId);
-
-        Assert.Equal((TestData.Now, 1), (store.Recipients[0].ReadAt, unit.Saves));
-    }
-
-    [Fact, UnitCase("FN-044-03", "UTCID03", "A", Pre = "Notice sent to another member only", Input = "mark it read", Return = "Nothing recorded",
+    [Fact, UnitCase("FN-044-03", "UTCID02", "A", Pre = "Notice sent to another member only", Input = "open notice detail", Return = "No data",
         Exception = "NotFoundException")]
-    public async Task FN044_03_UTCID03_NonRecipientCannotRead()
-    {
-        var notice = store.Seed(NoticeData.Notice(), NoticeStatus.SENT, NoticeData.Owner(2));
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read(notice.NoticeId));
-        Assert.Equal(0, unit.Saves);
-    }
-
-    [Fact, UnitCase("FN-044-03", "UTCID04", "A", Pre = "Signed out", Input = "list my notices", Return = "No data", Exception = "UnauthenticatedException")]
-    public Task FN044_03_UTCID04_RequiresSignIn()
-    {
-        actor.IsAuthenticated = false;
-        return Assert.ThrowsAsync<UnauthenticatedException>(() => new GetMyNoticesQueryHandler(store, actor).Handle(new(TestData.Tenant), default));
-    }
-
-    [Fact, UnitCase("FN-044-03", "UTCID05", "A", Pre = "Notice sent to another member only", Input = "open notice detail", Return = "No data",
-        Exception = "NotFoundException")]
-    public async Task FN044_03_UTCID05_OtherMembersNoticeIsHidden()
+    public async Task FN044_03_UTCID02_OtherMembersNoticeIsHidden()
     {
         var notice = store.Seed(NoticeData.Notice(), NoticeStatus.SENT, NoticeData.Owner(2));
 

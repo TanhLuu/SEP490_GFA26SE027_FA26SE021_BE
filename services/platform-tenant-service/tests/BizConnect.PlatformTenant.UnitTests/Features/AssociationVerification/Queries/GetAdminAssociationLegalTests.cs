@@ -10,9 +10,9 @@ public sealed class GetAdminAssociationLegalTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
-    [Fact, UnitCase("FN-012-05", "UTCID10", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_05_UTCID10_ReturnsDossierAndChecklist()
+    [Fact, UnitCase("FN-012-05", "UTCID06", "N", Pre = "Dossier with one uploaded document", Input = "SA opens the dossier",
+        Return = "Dossier and checklist (uploaded) returned; nothing saved", Exception = "None")]
+    public async Task FN012_05_UTCID06_ReturnsDossierAndChecklist()
     {
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed();

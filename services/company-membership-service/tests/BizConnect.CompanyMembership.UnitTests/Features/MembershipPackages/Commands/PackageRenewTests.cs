@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Comma
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPackages.Commands;
 
-// FN-028-01 Purchase, renew, change package or apply a prepaid term
+// FN-028-01 Purchase, renew, change package immediately or apply a prepaid term
 public sealed class PackageRenewTests
 {
     private readonly MembershipPurchaseWorld _w = new();
@@ -23,9 +23,9 @@ public sealed class PackageRenewTests
     private Task<PackagePurchaseResult> Renew(Membership member, Guid reference) =>
         new PackageRenewCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId, new(Offer.PackageVersionId, reference, Guid.NewGuid())), default);
 
-    [Fact, UnitCase("FN-028-01", "UTCID06", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN028_01_UTCID06_RenewalUsesLatestOfferWithoutChangingCurrentInvoice()
+    [Fact, UnitCase("FN-028-01", "UTCID03", "N", Pre = "Active member; package price raised to 120,000 in a new version", Input = "Renew",
+        Return = "RENEW purchase at 120,000; current invoice and old version unchanged", Exception = "None")]
+    public async Task FN028_01_UTCID03_RenewalUsesLatestOfferWithoutChangingCurrentInvoice()
     {
         var member = ActiveMember();
         var current = _w.Store.Rows<MembershipPackageSubscription>().Single();
@@ -40,9 +40,9 @@ public sealed class PackageRenewTests
         Assert.Single(_w.Billing.Creates);
     }
 
-    [Fact, UnitCase("FN-028-01", "UTCID07", "A", Pre = "Valid stored state", Input = "Wrong expected current subscription",
-        Return = "No renewal or invoice", Exception = "BusinessException:409")]
-    public async Task FN028_01_UTCID07_StaleRenewalPreviewCannotBuy()
+    [Fact, UnitCase("FN-028-01", "UTCID21", "A", Pre = "Active member", Input = "Renew with an outdated preview subscription",
+        Return = "No renewal or invoice", Exception = "BusinessException 409 RENEWAL_PREVIEW_CHANGED")]
+    public async Task FN028_01_UTCID21_StaleRenewalPreviewCannotBuy()
     {
         var member = ActiveMember();
 

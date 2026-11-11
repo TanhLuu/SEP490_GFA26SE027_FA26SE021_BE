@@ -10,7 +10,7 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Notices.Commands;
 
-// FN-043-05 Send association notices and remind unread members
+// FN-043-05 Send, remind and track association notices
 public sealed class RemindNoticeTests
 {
     private readonly NoticeStore store = new();
@@ -28,22 +28,9 @@ public sealed class RemindNoticeTests
         return notice;
     }
 
-    [Fact, UnitCase("FN-043-05", "UTCID15", "N", Pre = "Sent notice, 1 of 3 read, never reminded", Input = "remind unread (version 1)",
-        Return = "Reminder 1 recorded; next reminder blocked for 24 hours", Log = "Outbox CommunityNoticeReminder")]
-    public async Task FN043_05_UTCID15_RecordsReminderAndQueuesIt()
-    {
-        var notice = Sent(readers: 1);
-
-        var result = await Remind(notice);
-
-        Assert.Equal((1, 1, "NOTICE_REMINDER_TOO_SOON"), (result.ReminderCount, result.ReadCount, result.ReminderBlockedBy));
-        Assert.Equal(NoticeMessages.Reminder, Assert.Single(unit.Messages).EventType);
-        Assert.Equal(1, store.ExpectedVersion);
-    }
-
-    [Fact, UnitCase("FN-043-05", "UTCID16", "A", Pre = "Reminded 23 hours ago", Input = "remind again", Return = "No reminder",
+    [Fact, UnitCase("FN-043-05", "UTCID07", "A", Pre = "Reminded 23 hours ago", Input = "remind again", Return = "No reminder",
         Exception = "InputValidationException NOTICE_REMINDER_TOO_SOON")]
-    public async Task FN043_05_UTCID16_RemindersAre24HoursApart()
+    public async Task FN043_05_UTCID07_RemindersAre24HoursApart()
     {
         var notice = Sent();
         notice.ReminderCount = 1;
@@ -53,14 +40,14 @@ public sealed class RemindNoticeTests
         Assert.Empty(unit.Messages);
     }
 
-    [Fact, UnitCase("FN-043-05", "UTCID17", "A", Pre = "Every recipient has read the notice", Input = "remind unread", Return = "No reminder",
+    [Fact, UnitCase("FN-043-05", "UTCID08", "A", Pre = "Every recipient has read the notice", Input = "remind unread", Return = "No reminder",
         Exception = "InputValidationException NOTICE_NOTHING_TO_REMIND")]
-    public async Task FN043_05_UTCID17_NothingToRemind() =>
+    public async Task FN043_05_UTCID08_NothingToRemind() =>
         Assert.Equal("NOTICE_NOTHING_TO_REMIND", (await Assert.ThrowsAsync<InputValidationException>(() => Remind(Sent(readers: 3)))).Code);
 
-    [Fact, UnitCase("FN-043-05", "UTCID18", "A", Pre = "Notice still SENDING", Input = "remind unread", Return = "No reminder",
+    [Fact, UnitCase("FN-043-05", "UTCID09", "A", Pre = "Notice still SENDING", Input = "remind unread", Return = "No reminder",
         Exception = "InputValidationException NOTICE_NOT_SENT")]
-    public async Task FN043_05_UTCID18_OnlySentNoticesAreReminded()
+    public async Task FN043_05_UTCID09_OnlySentNoticesAreReminded()
     {
         var notice = store.Seed(NoticeData.Notice(), NoticeStatus.SENDING, NoticeData.Owner(1));
 

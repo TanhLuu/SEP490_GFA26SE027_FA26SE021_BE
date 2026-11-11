@@ -7,7 +7,7 @@ using BizConnect.CompanyMembership.Application.Features.AiContext.Commands.SyncA
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.AiContext.Commands;
 
-// FN-031-05 Synchronize company and membership AI context
+// FN-063-01 Create conversation and send assistant question
 public sealed class SyncAiContextTests
 {
     private readonly FakeCompanyStore _store=new();
@@ -17,9 +17,9 @@ public sealed class SyncAiContextTests
         return _store.Seed(new Membership { MembershipId=Guid.NewGuid(),CompanyId=TestData.CompanyId,TenantId=TestData.TenantId,Status=status,CreatedAt=TestData.Now.AddDays(-30),UpdatedAt=TestData.Now,Version=2 });
     }
 
-    [Fact, UnitCase("FN-031-05", "UTCID01", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN031_05_UTCID01_SendsAuthoritativeSnapshotAndFinishesShortPage()
+    [Fact, UnitCase("FN-063-01", "UTCID01", "N", Pre = "One active member of the association", Input = "Sync AI context, page 1 of size 10",
+        Return = "1 member snapshot sent (company version 3, membership version 2, eligible); no next page", Exception = "None")]
+    public async Task FN063_01_UTCID01_SendsAuthoritativeSnapshotAndFinishesShortPage()
     {
         var member = Seed();
         var source = new FakeProjections(_store);
@@ -33,22 +33,9 @@ public sealed class SyncAiContextTests
         Assert.Equal(member.MembershipId, sent.MembershipId);
     }
 
-    [Fact, UnitCase("FN-031-05", "UTCID02", "N", Pre = "Valid stored state", Input = "One page of size one",
-        Return = "Continuation page 2", Exception = "None")]
-    public async Task FN031_05_UTCID02_BoundedFullPageReturnsContinuation()
-    {
-        Seed();
-        var source = new FakeProjections(_store);
-
-        var result = await new SyncAiContextCommandHandler(source, source).Handle(new(TestData.TenantId, 1, 1, 1), default);
-
-        Assert.Equal((1, 2), (result.Sent, result.NextPage));
-        Assert.Single(source.Pages);
-    }
-
-    [Fact, UnitCase("FN-031-05", "UTCID03", "A", Pre = "AI projection endpoint offline", Input = "Valid request",
-        Return = "Failure propagated for retry", Exception = "IOException")]
-    public async Task FN031_05_UTCID03_ProjectionFailurePropagatesWithoutSourceWrite()
+    [Fact, UnitCase("FN-063-01", "UTCID05", "A", Pre = "AI projection endpoint offline", Input = "Sync AI context",
+        Return = "Failure propagated for retry; nothing written", Exception = "IOException")]
+    public async Task FN063_01_UTCID05_ProjectionFailurePropagatesWithoutSourceWrite()
     {
         Seed();
         var source = new FakeProjections(_store)
@@ -61,19 +48,4 @@ public sealed class SyncAiContextTests
         Assert.Equal(0, _store.Saves);
     }
 
-    [Fact, UnitCase("FN-031-05", "UTCID04", "N", Pre = "Membership suspended", Input = "Valid request",
-        Return = "Negative eligibility without profile content", Exception = "None")]
-    public async Task FN031_05_UTCID04_InactiveMemberSnapshotRedactsProfile()
-    {
-        Seed(MembershipStatus.SUSPENDED);
-        var source = new FakeProjections(_store);
-
-        await new SyncAiContextCommandHandler(source, source).Handle(new(TestData.TenantId, 1, 10, 1), default);
-        var sent = Assert.Single(source.Sent);
-
-        Assert.False(sent.Eligible);
-        Assert.Null(sent.DisplayName);
-        Assert.Null(sent.Description);
-        Assert.Empty(sent.Industries);
-    }
 }

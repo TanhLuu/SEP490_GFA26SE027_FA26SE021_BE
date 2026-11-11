@@ -5,15 +5,15 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Queries.Lis
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Queries;
 
-// FN-022-03 Supplement, withdraw or cancel a case
+// FN-022-03 Supplement, withdraw or cancel a dossier by status
 public sealed class ListChangeDocumentTypesTests
 {
     private readonly FakeCompanyStore _store=new();
     private readonly TestActor _actor=new();
 
-    [Fact, UnitCase("FN-022-03", "UTCID13", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN022_03_UTCID13_ReturnsOnlyActiveBusinessTypes()
+    [Fact, UnitCase("FN-022-03", "UTCID05", "N", Pre = "Document types: one for business, one association-only", Input = "List document types for change requests",
+        Return = "Only the business type ESTABLISHMENT", Exception = "None")]
+    public async Task FN022_03_UTCID05_ReturnsOnlyActiveBusinessTypes()
     {
         _store.Seed(TestData.DocumentType());
         var hidden = TestData.DocumentType("ASSOCIATION");

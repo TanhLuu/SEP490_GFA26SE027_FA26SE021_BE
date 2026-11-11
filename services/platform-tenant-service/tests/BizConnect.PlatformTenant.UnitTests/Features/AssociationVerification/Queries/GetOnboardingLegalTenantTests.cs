@@ -14,9 +14,9 @@ public sealed class GetOnboardingLegalTenantTests
     private Task<Guid> Read() =>
         new GetOnboardingLegalTenantQueryHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(_w.Store.Registration.AssociationRegistrationId), default);
 
-    [Fact, UnitCase("FN-012-04", "UTCID11", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN012_04_UTCID11_ResolvesAssignedAdministratorsTenant()
+    [Fact, UnitCase("FN-012-04", "UTCID06", "N", Pre = "Appointed AA during onboarding", Input = "Resolve the association for the legal step",
+        Return = "The AA's association id", Exception = "None")]
+    public async Task FN012_04_UTCID06_ResolvesAssignedAdministratorsTenant()
     {
         var result = await Read();
 

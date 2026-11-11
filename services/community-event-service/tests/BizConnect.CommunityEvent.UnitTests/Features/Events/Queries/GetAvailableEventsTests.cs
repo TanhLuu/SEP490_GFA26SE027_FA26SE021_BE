@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetAvailable
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Queries;
 
-// FN-048-01 View and register for event
+// FN-048-01 View and register for events
 public sealed class GetAvailableEventsTests
 {
     private readonly EventStore store = new();
@@ -14,9 +14,9 @@ public sealed class GetAvailableEventsTests
     private readonly TestRequests requests = new();
     public GetAvailableEventsTests() { requests.Returns(false); requests.Returns(boundary.Participant); }
 
-    [Fact, UnitCase("FN-048-01", "UTCID05", "N", Pre = "Valid stored state", Input = "GetAvailableEvents: forwards Verified Participant And View",
-        Return = "Forwards Verified Participant And View", Exception = "None")]
-    public async Task FN048_01_UTCID05_ForwardsVerifiedParticipantAndView()
+    [Fact, UnitCase("FN-048-01", "UTCID02", "N", Pre = "One OPEN event", Input = "Member lists available events, view 'upcoming'",
+        Return = "Event listed; verified participant and view passed to the store", Exception = "None")]
+    public async Task FN048_01_UTCID02_ForwardsVerifiedParticipantAndView()
     {
         store.Events.Add(TestData.Event(EventStatus.OPEN));
 

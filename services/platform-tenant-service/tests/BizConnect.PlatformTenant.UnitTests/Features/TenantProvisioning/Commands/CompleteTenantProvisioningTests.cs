@@ -27,9 +27,9 @@ public sealed class CompleteTenantProvisioningTests
     private Task<TenantActivationResult> Complete() =>
         new CompleteTenantProvisioningCommandHandler(Actions()).Handle(new(TestData.TenantId), default);
 
-    [Fact, UnitCase("FN-012-03", "UTCID11", "N", Pre = "Valid stored state", Input = "Valid request; then replay the same request",
-        Return = "Expected result and side effects; replay does not repeat the state change or side effects", Exception = "None")]
-    public async Task FN012_03_UTCID11_ActivatesPreparedTenantAndReplaysWithoutSecondEvent()
+    [Fact, UnitCase("FN-012-03", "UTCID10", "N", Pre = "Paid tenant PROVISIONING; legal dossier approved; AA prepared", Input = "Complete provisioning, then repeat",
+        Return = "Tenant and term ACTIVE; storage ensured; AA access event queued once; repeat reports WasAlreadyActive", Exception = "None")]
+    public async Task FN012_03_UTCID10_ActivatesPreparedTenantAndReplaysWithoutSecondEvent()
     {
         Prepare();
 

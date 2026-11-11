@@ -6,14 +6,14 @@ using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Querie
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipCatalog.Queries;
 
-// FN-027-01 Create and edit membership packages and benefits (AA)
+// FN-027-01 Create and edit membership packages, benefits
 public sealed class GetMembershipOptionsTests
 {
     private readonly MembershipCatalogWorld _w = new();
 
-    [Fact, UnitCase("FN-027-01", "UTCID04", "N", Pre = "Valid stored state", Input = "Valid request",
-        Return = "Expected result and side effects", Exception = "None")]
-    public async Task FN027_01_UTCID04_ReturnsPaidOptionsForVerifiedBusiness()
+    [Fact, UnitCase("FN-027-01", "UTCID02", "N", Pre = "Verified business; one active package", Input = "Business views membership options",
+        Return = "Package listed with its version price", Exception = "None")]
+    public async Task FN027_01_UTCID02_ReturnsPaidOptionsForVerifiedBusiness()
     {
         TestData.ApprovedBusiness(_w.Store);
         var package = TestData.Package(_w.Store);
