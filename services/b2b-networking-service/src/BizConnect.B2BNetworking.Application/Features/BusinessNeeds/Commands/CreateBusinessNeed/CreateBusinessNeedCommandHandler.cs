@@ -17,10 +17,12 @@ public sealed class CreateBusinessNeedCommandHandler(ICurrentActor actor, IBusin
             var created = await unitOfWork.ExecuteAsync(async token =>
             {
                 await BusinessNeedAuthorization.RequireActiveCompanyAsync(repository, request.CompanyId, token);
+                var category = await repository.SelectableCategoryAsync(resolved.ProductCategoryId, token);
                 await repository.ValidateTradeReferencesAsync(resolved.Trade, null, token);
                 var scopes = BusinessNeedPolicy.Validate(resolved, request.AssociationScopeTenantIds);
                 await BusinessNeedAuthorization.RequireScopesAsync(repository, request.CompanyId, scopes, token);
                 var need = BusinessNeedRules.Create(request.CompanyId, account, resolved, scopes, clock.UtcNow, request.ExpiresAt);
+                need.ProductCategory = category;
                 repository.Add(need);
                 await needs.AppendEventAsync(need, "Created", token);
                 return need;

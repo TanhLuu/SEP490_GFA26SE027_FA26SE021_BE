@@ -39,7 +39,7 @@ class CandidateProjectionService:
         if request.posts is not None:
             posts = [post.model_copy(update={"content": normalize_match_text(post.content, self.settings, profile=True)})
                      for post in request.posts]
-            payload = json.dumps({"profile": profile, "posts": [post.model_dump(mode="json")
+            payload = json.dumps({"profile": profile, "posts": [post.model_dump(mode="json", exclude_none=True)
                 for post in sorted(posts, key=lambda post: str(post.external_post_id))]}, ensure_ascii=False, sort_keys=True)
         else:
             posts, payload = None, profile
@@ -69,6 +69,7 @@ class CandidateProjectionService:
                 await session.flush()
                 session.add_all([AiMatchUnit(candidate_id=candidate.id, unit_index=index, kind=unit.kind,
                     direction=unit.direction, external_post_id=unit.external_post_id, post_version=unit.post_version,
+                    category_code=unit.category_code, parent_category_code=unit.parent_category_code,
                     content=unit.content, content_sha256=unit.content_sha256)
                     for index, unit in enumerate(split_projection(profile, posts))])
                 await session.flush()

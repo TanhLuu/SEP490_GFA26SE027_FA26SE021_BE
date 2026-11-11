@@ -12,6 +12,7 @@ public sealed class GetRecommendedPostsQueryHandler(IRecommendedPostStore reposi
         BusinessNeedAuthorization.RequireCompanyOwner(actor, query.CompanyId);
         _ = new Pagination(query.Page, query.PageSize).Offset;
         if (query.TenantId == Guid.Empty) throw new RequestFailure(400, "MATCHING_TENANT_REQUIRED");
+        if (query.ProductCategoryId == Guid.Empty) throw new RequestFailure(400, "INVALID_NEED_SEARCH_FILTER");
         return repository.ListAsync(query, ct);
     }
 }

@@ -47,6 +47,7 @@ public static class BusinessNeedRules
     {
         businessNeed.CheckVersion(expectedVersion);
         if (businessNeed.Status is not (BusinessNeedStatus.DRAFT or BusinessNeedStatus.PAUSED)) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
+        ProductCategoryRules.RequireId(businessNeed.ProductCategoryId);
         businessNeed.RequireDisplayNotEnded(now);
         ValidateDeliveryForPublication(businessNeed.Trade(), now);
         businessNeed.ValidateExpiry(businessNeed.ExpiresAt, now);
@@ -102,7 +103,7 @@ public static class BusinessNeedRules
     {
         if (BusinessNeedPolicy.IsDisplayEnded(businessNeed.Status, businessNeed.ExpiresAt, now)) throw new BusinessNeedRuleViolation("NEED_DISPLAY_ENDED", true);
     }
-    public static BusinessNeedDetails Details(this BusinessNeed businessNeed) => new(businessNeed.Title, businessNeed.Description, businessNeed.NeedType.ToString(), businessNeed.Trade());
+    public static BusinessNeedDetails Details(this BusinessNeed businessNeed) => new(businessNeed.Title, businessNeed.Description, businessNeed.NeedType.ToString(), businessNeed.Trade(), businessNeed.ProductCategoryId);
     private static void RequireEditable(this BusinessNeed businessNeed)
     {
         if (businessNeed.Status is not (BusinessNeedStatus.DRAFT or BusinessNeedStatus.ACTIVE or BusinessNeedStatus.PAUSED))
@@ -116,6 +117,8 @@ public static class BusinessNeedRules
     }
     private static void SetDetails(this BusinessNeed businessNeed, BusinessNeedDetails details)
     {
+        ProductCategoryRules.RequireId(details.ProductCategoryId);
+        businessNeed.ProductCategoryId = details.ProductCategoryId;
         businessNeed.Title = details.Title.Trim();
         businessNeed.Description = details.Description.Trim();
         businessNeed.NeedType = DomainEnum.TryParse<NeedType>(details.NeedType, out var needType) ? needType : throw new BusinessNeedRuleViolation("INVALID_BUSINESS_NEED");

@@ -49,15 +49,19 @@ public sealed class BusinessNeedActions(ICurrentActor actor, IBusinessNeedStore 
             need.CheckVersion(expectedVersion);
             if (action == "Updated")
             {
+                var category = await repository.SelectableCategoryAsync(details!.ProductCategoryId, token);
                 var normalized = BusinessNeedPolicy.Validate(details!, scopes!);
                 await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, normalized, token);
                 need.Update(details!, normalized, expectedVersion, clock.UtcNow, expiresAt, changeExpiry);
+                need.ProductCategory = category;
             }
             else if (action == "Activated")
             {
+                var category = await repository.SelectableCategoryAsync(need.ProductCategoryId, token);
                 var normalized = BusinessNeedPolicy.Validate(need.Details(), need.Scopes.Select(x => x.TenantId).ToArray());
                 await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, normalized, token);
                 need.Activate(expectedVersion, clock.UtcNow);
+                need.ProductCategory = category;
             }
             else if (action == "DisplayExpiryChanged") { await BusinessNeedAuthorization.RequireScopesAsync(repository, companyId, need.Scopes.Select(x => x.TenantId).ToArray(), token); need.ChangeExpiry(expectedVersion, expiresAt, clock.UtcNow); }
             else if (action == "Paused") need.Pause(expectedVersion, clock.UtcNow);

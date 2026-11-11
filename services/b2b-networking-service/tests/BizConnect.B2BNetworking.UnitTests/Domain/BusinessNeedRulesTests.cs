@@ -14,7 +14,7 @@ public sealed class BusinessNeedRulesTests
     private readonly Guid _me = Guid.NewGuid();
 
     private BusinessNeed Draft(DateTimeOffset? expiresAt = null) =>
-        BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Cần mua 500 thùng carton", "Giao tại Hà Nội trong tháng 11", "BUY"), [_tenant], T0, expiresAt);
+        BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Cần mua 500 thùng carton", "Giao tại Hà Nội trong tháng 11", "BUY", ProductCategoryId: TestData.ProductCategoryId), [_tenant], T0, expiresAt);
 
     private BusinessNeed Published(DateTimeOffset? expiresAt = null)
     {
@@ -37,15 +37,15 @@ public sealed class BusinessNeedRulesTests
 
     [Fact, UnitCase("FN-033-01", "UTCID02", "A", Pre = "Owner", Input = "no association scope", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_NEED_SCOPES")]
     public void FN033_01_UTCID02_ScopeIsRequired() =>
-        Assert.Equal("INVALID_NEED_SCOPES", Violation(() => BusinessNeedPolicy.Validate(new BusinessNeedDetails("Tiêu đề", "Mô tả", "BUY"), [])));
+        Assert.Equal("INVALID_NEED_SCOPES", Violation(() => BusinessNeedPolicy.Validate(new BusinessNeedDetails("Tiêu đề", "Mô tả", "BUY", ProductCategoryId: TestData.ProductCategoryId), [])));
 
     [Fact, UnitCase("FN-033-01", "UTCID03", "A", Pre = "Type must be BUY or SELL", Input = "type=RENT", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_BUSINESS_NEED")]
     public void FN033_01_UTCID03_UnknownTypeIsRejected() =>
-        Assert.Equal("INVALID_BUSINESS_NEED", Violation(() => BusinessNeedPolicy.Validate(new BusinessNeedDetails("Tiêu đề", "Mô tả", "RENT"), [_tenant])));
+        Assert.Equal("INVALID_BUSINESS_NEED", Violation(() => BusinessNeedPolicy.Validate(new BusinessNeedDetails("Tiêu đề", "Mô tả", "RENT", ProductCategoryId: TestData.ProductCategoryId), [_tenant])));
 
     [Fact, UnitCase("FN-033-01", "UTCID04", "B", Pre = "Title max 250 characters", Input = "title of 251 characters", Return = "No post", Exception = "BusinessNeedRuleViolation INVALID_BUSINESS_NEED")]
     public void FN033_01_UTCID04_TitleOver250IsRejected() =>
-        Assert.Equal("INVALID_BUSINESS_NEED", Violation(() => BusinessNeedPolicy.Validate(new BusinessNeedDetails(new string('t', 251), "Mô tả", "BUY"), [_tenant])));
+        Assert.Equal("INVALID_BUSINESS_NEED", Violation(() => BusinessNeedPolicy.Validate(new BusinessNeedDetails(new string('t', 251), "Mô tả", "BUY", ProductCategoryId: TestData.ProductCategoryId), [_tenant])));
 
     [Fact, UnitCase("FN-033-01", "UTCID05", "B", Pre = "Post at version 0", Input = "edit with version 99", Return = "Refused", Exception = "BusinessNeedRuleViolation NEED_VERSION_CONFLICT")]
     public void FN033_01_UTCID05_StaleVersionIsRejected() => Assert.Equal("NEED_VERSION_CONFLICT", Violation(() => Draft().CheckVersion(99)));
@@ -99,7 +99,7 @@ public sealed class BusinessNeedRulesTests
         Exception = "BusinessNeedRuleViolation NEED_DISPLAY_ENDED")]
     public void FN033_03_UTCID03_EndedPostCannotBeExtended()
     {
-        var need = BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Tiêu đề", "Mô tả", "BUY"), [_tenant], T0.AddDays(-31), T0.AddDays(-1));
+        var need = BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Tiêu đề", "Mô tả", "BUY", ProductCategoryId: TestData.ProductCategoryId), [_tenant], T0.AddDays(-31), T0.AddDays(-1));
         need.Activate(0, T0.AddDays(-31));
 
         Assert.Equal("NEED_DISPLAY_ENDED", Violation(() => need.ChangeExpiry(1, T0.AddDays(30), T0)));
@@ -156,7 +156,7 @@ public sealed class BusinessNeedRulesTests
     private static readonly Guid Thung = Guid.NewGuid(), Cai = Guid.NewGuid();
 
     private BusinessNeed Post(string direction, BusinessNeedTradeDetails trade) =>
-        BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Ly giấy", "Ly giấy in logo", direction, trade), [_tenant], T0);
+        BusinessNeedRules.Create(_me, Guid.NewGuid(), new BusinessNeedDetails("Ly giấy", "Ly giấy in logo", direction, trade, ProductCategoryId: TestData.ProductCategoryId), [_tenant], T0);
 
     [Fact, UnitCase("FN-033-01", "UTCID10", "N", Pre = "Owner composing a SELL post", Input = "1.000 thùng, spec ' Ly giấy 12oz ', minimum 100 thùng, 1 thùng = 50 cái",
         Return = "Specification trimmed; minimum order and packaging saved")]

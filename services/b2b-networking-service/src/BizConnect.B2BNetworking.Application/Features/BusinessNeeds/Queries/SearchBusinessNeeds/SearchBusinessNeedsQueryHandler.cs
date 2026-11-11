@@ -10,7 +10,7 @@ public sealed class SearchBusinessNeedsQueryHandler(ICurrentActor actor, IBusine
     public async Task<PagedResult<BusinessNeedView>> Handle(SearchBusinessNeedsQuery request, CancellationToken ct)
     {
         BusinessNeedQueryValidation.Validate(request.Keyword, request.NeedType, request.Page, request.PageSize);
-        if (request.CompanyId == Guid.Empty) throw new RequestFailure(400, "INVALID_NEED_SEARCH_FILTER");
+        if (request.CompanyId == Guid.Empty || request.ProductCategoryId == Guid.Empty) throw new RequestFailure(400, "INVALID_NEED_SEARCH_FILTER");
         var access = new DirectoryAccess(request.TenantId, actor.CompanyId);
         BusinessNeedAuthorization.RequireCompanyOwner(actor, actor.CompanyId ?? Guid.Empty);
         if (request.TenantId == Guid.Empty) throw new RequestFailure(400, "INVALID_TENANT");

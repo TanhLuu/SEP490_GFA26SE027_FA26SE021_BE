@@ -54,6 +54,8 @@ class AiMatchUnit(Base):
     direction: Mapped[str | None] = mapped_column(String(8))
     external_post_id: Mapped[str | None] = mapped_column(String(128))
     post_version: Mapped[int | None] = mapped_column(BigInteger)
+    category_code: Mapped[str | None] = mapped_column(String(50))
+    parent_category_code: Mapped[str | None] = mapped_column(String(50))
     content: Mapped[str] = mapped_column(Text)
     content_sha256: Mapped[str] = mapped_column(CHAR(64))
     search_vector: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('simple'::regconfig, content)", persisted=True))

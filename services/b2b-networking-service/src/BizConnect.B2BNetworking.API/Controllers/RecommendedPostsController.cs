@@ -13,6 +13,6 @@ public sealed class RecommendedPostsController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<RecommendedPostView>> List(Guid companyId, [FromQuery] Guid tenantId,
-        CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        sender.Send(new GetRecommendedPostsQuery(companyId, tenantId, page, pageSize), ct);
+        CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? productCategoryId = null) =>
+        sender.Send(new GetRecommendedPostsQuery(companyId, tenantId, page, pageSize, productCategoryId), ct);
 }

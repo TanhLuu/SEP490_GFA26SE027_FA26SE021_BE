@@ -5,7 +5,8 @@ using MediatR;
 namespace BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
 
 public sealed record RecommendedPostView(Guid BusinessNeedId, Guid CompanyId, string CompanyName,
-    string Title, string Description, string NeedType, DateTimeOffset? RecommendedAt);
+    string Title, string Description, string NeedType, DateTimeOffset? RecommendedAt,
+    ProductCategories.ProductCategorySummary? ProductCategory = null);
 
 public interface IRecommendedPostStore
 {

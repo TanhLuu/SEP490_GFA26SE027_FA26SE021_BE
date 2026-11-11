@@ -13,7 +13,7 @@ public sealed class RecommendedPostStore(B2BNetworkingDbContext db, IClock clock
 {
     public async Task<PagedResult<RecommendedPostView>> ListAsync(GetRecommendedPostsQuery query, CancellationToken ct)
     {
-        var visible = BusinessNeedStore.DiscoverableInScopes(db, query.TenantId, query.CompanyId, clock.UtcNow);
+        var visible = BusinessNeedStore.CategoryFilter(BusinessNeedStore.DiscoverableInScopes(db, query.TenantId, query.CompanyId, clock.UtcNow), query.ProductCategoryId);
         var posts = from item in db.NeedRecommendationItems.AsNoTracking()
                     join post in visible on item.BusinessNeedId equals post.BusinessNeedId
                     join company in db.Companies.AsNoTracking() on post.CompanyId equals company.CompanyId
@@ -30,7 +30,10 @@ public sealed class RecommendedPostStore(B2BNetworkingDbContext db, IClock clock
         var items = await posts.OrderByDescending(x => x.RecommendedAt).ThenBy(x => x.Post.BusinessNeedId)
             .Skip(new Pagination(query.Page, query.PageSize).Offset).Take(query.PageSize)
             .Select(x => new RecommendedPostView(x.Post.BusinessNeedId, x.Post.CompanyId, x.CompanyName,
-                x.Post.Title, x.Post.Description, x.Post.NeedType.ToString(), x.RecommendedAt)).ToArrayAsync(ct);
+                x.Post.Title, x.Post.Description, x.Post.NeedType.ToString(), x.RecommendedAt,
+                x.Post.ProductCategory == null ? null : new Application.Features.ProductCategories.ProductCategorySummary(
+                    x.Post.ProductCategory.ProductCategoryId, x.Post.ProductCategory.Code, x.Post.ProductCategory.Name,
+                    x.Post.ProductCategory.Parent == null ? null : x.Post.ProductCategory.Parent.Name))).ToArrayAsync(ct);
         return new(items, query.Page, query.PageSize, total);
     }
 }

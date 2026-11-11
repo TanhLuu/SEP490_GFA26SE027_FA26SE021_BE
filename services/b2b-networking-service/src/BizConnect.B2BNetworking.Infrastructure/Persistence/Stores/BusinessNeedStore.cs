@@ -13,6 +13,13 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
 public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) : IBusinessNeedStore
 {
+    public async Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct)
+    {
+        ProductCategoryRules.RequireId(id);
+        var category = await db.ProductCategories.Include(x => x.Parent).SingleOrDefaultAsync(x => x.ProductCategoryId == id, ct)
+            ?? throw new RequestFailure(404, "PRODUCT_CATEGORY_NOT_FOUND");
+        ProductCategoryRules.RequireSelectable(category); return category;
+    }
     public Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken ct) =>
         db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Status == "ACTIVE", ct);
     public async Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken ct)
@@ -24,7 +31,8 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
         return count == ids.Length;
     }
     public Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken ct) =>
-        db.BusinessNeeds.Include(x => x.Scopes).SingleOrDefaultAsync(x => x.CompanyId == companyId && x.BusinessNeedId == needId, ct);
+        db.BusinessNeeds.Include(x => x.Scopes).Include(x => x.ProductCategory).ThenInclude(x => x!.Parent)
+            .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.BusinessNeedId == needId, ct);
     public async Task ValidateTradeReferencesAsync(BusinessNeedTradeDetails? trade, BusinessNeedTradeDetails? previous, CancellationToken ct)
     {
         if (trade?.UnitId is not { } id) return;
@@ -51,12 +59,12 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
         var status = Filtered<BusinessNeedStatus>(query.Status);
         if (status == BusinessNeedStatus.CLOSED) needs = needs.Where(x => x.Status == BusinessNeedStatus.CLOSED || (x.Status == BusinessNeedStatus.ACTIVE || x.Status == BusinessNeedStatus.PAUSED) && x.ExpiresAt <= now);
         else if (status is { } exact) needs = needs.Where(x => x.Status == exact && (x.Status == BusinessNeedStatus.DRAFT || x.ExpiresAt > now));
-        needs = Filter(needs, query.Keyword, query.NeedType);
+        needs = CategoryFilter(Filter(needs, query.Keyword, query.NeedType), query.ProductCategoryId);
         return PageAsync(needs, query.Page, query.PageSize, ct);
     }
     public async Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken ct)
     {
-        var need = await db.BusinessNeeds.AsNoTracking().Include(x => x.Scopes)
+        var need = await db.BusinessNeeds.AsNoTracking().Include(x => x.Scopes).Include(x => x.ProductCategory).ThenInclude(x => x!.Parent)
             .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.BusinessNeedId == needId, ct);
         return need is null ? null : BusinessNeedView.From(need, clock.UtcNow);
     }
@@ -76,17 +84,20 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
     public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
         CancellationToken ct)
     {
-        var needs = Filter(Discoverable(query.TenantId, callerCompanyId), query.Keyword, query.NeedType);
+        var needs = CategoryFilter(Filter(Discoverable(query.TenantId, callerCompanyId), query.Keyword, query.NeedType), query.ProductCategoryId);
         if (query.CompanyId is { } companyId) needs = needs.Where(x => x.CompanyId == companyId);
         return PageAsync(needs, query.Page, query.PageSize, ct);
     }
     public async Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId,
         CancellationToken ct)
     {
-        var need = await Discoverable(tenantId, callerCompanyId).Include(x => x.Scopes)
+        var need = await Discoverable(tenantId, callerCompanyId).Include(x => x.Scopes).Include(x => x.ProductCategory).ThenInclude(x => x!.Parent)
             .SingleOrDefaultAsync(x => x.BusinessNeedId == needId, ct);
         return need is null ? null : BusinessNeedView.From(need, clock.UtcNow);
     }
+    internal static IQueryable<BusinessNeed> CategoryFilter(IQueryable<BusinessNeed> query, Guid? categoryId) =>
+        categoryId is { } id ? query.Where(x => x.ProductCategoryId == id || x.ProductCategory != null && x.ProductCategory.ParentId == id) : query;
+
     private static T? Filtered<T>(string? value) where T : struct, Enum =>
         value is null ? null : DomainEnum.TryParse<T>(value, out var parsed) ? parsed : throw new ArgumentException("Unvalidated filter.", nameof(value));
 
@@ -104,7 +115,8 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
     {
         var count = await query.CountAsync(ct);
         var needs = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.BusinessNeedId)
-            .Skip(new Pagination(page, pageSize).Offset).Take(pageSize).Include(x => x.Scopes).ToListAsync(ct);
+            .Skip(new Pagination(page, pageSize).Offset).Take(pageSize).Include(x => x.Scopes)
+            .Include(x => x.ProductCategory).ThenInclude(x => x!.Parent).ToListAsync(ct);
         return new(needs.Select(x => BusinessNeedView.From(x, clock.UtcNow)).ToArray(), page, pageSize, count);
     }
 }

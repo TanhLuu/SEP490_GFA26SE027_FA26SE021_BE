@@ -12,16 +12,18 @@ public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid 
     string Title, string Description, string NeedType, string Status,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     long Version, IReadOnlyList<Guid> AssociationScopeTenantIds, BusinessNeedTradeDetails? Trade = null, string? UnitName = null, DateTimeOffset? ExpiresAt = null,
-    string? PackContentUnitName = null)
+    string? PackContentUnitName = null, Features.ProductCategories.ProductCategorySummary? ProductCategory = null)
 {
     public static BusinessNeedView From(BusinessNeed need, DateTimeOffset? now = null) => new(need.BusinessNeedId, need.CompanyId,
         need.CreatedByAccountId, need.Title, need.Description, need.NeedType.ToString(), BusinessNeedPolicy.EffectiveStatus(need.Status, need.ExpiresAt, now ?? DateTimeOffset.UtcNow).ToString(),
         need.CreatedAt, need.UpdatedAt, need.Version,
-        need.Scopes.Select(x => x.TenantId).Order().ToArray(), need.Trade(), need.Unit?.Name, need.ExpiresAt, need.PackContentUnit?.Name);
+        need.Scopes.Select(x => x.TenantId).Order().ToArray(), need.Trade(), need.Unit?.Name, need.ExpiresAt, need.PackContentUnit?.Name,
+        need.ProductCategory is { } category ? new(category.ProductCategoryId, category.Code, category.Name, category.Parent?.Name) : null);
 }
 
 public interface IBusinessNeedStore
 {
+    Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct);
     Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken cancellationToken);
     Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken);
     Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);

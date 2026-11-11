@@ -13,6 +13,8 @@ namespace BizConnect.B2BNetworking.UnitTests.Common;
 
 public static class TestData
 {
+    public static readonly Guid ProductCategoryId = Guid.Parse("2a82502d-bd6a-58ff-9087-171b995522ef");
+    public static readonly Guid ProductCategoryParentId = Guid.Parse("23dc75aa-2e0c-5773-8a5e-266f9416ed75");
     public static readonly DateTimeOffset T0 = new(2026, 10, 31, 3, 0, 0, TimeSpan.Zero);
 }
 

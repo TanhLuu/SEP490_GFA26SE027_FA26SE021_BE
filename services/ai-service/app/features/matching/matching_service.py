@@ -3,7 +3,7 @@ from app.features.execution.feature_scope import MATCHING, scoped_feature
 from dataclasses import asdict
 from uuid import UUID
 
-from sqlalchemy import Float, cast, func, literal_column, or_, select
+from sqlalchemy import Float, case, cast, func, literal, literal_column, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +29,25 @@ MAX_FILL = 93
 # evaluation set (ai-evaluation-20261020/matching): cosine alone MRR 0.653, cosine + 0.2 x keywords MRR 0.900;
 # multilingual-weak embeddings rank generic profiles too close, word-pair matches correct that.
 KEYWORD_WEIGHT = 0.2
+# A leaf is a strong caller-validated product hint; its parent is a weaker hint.
+# Bonuses improve generic descriptions without excluding uncategorized or cross-category candidates.
+CATEGORY_LEAF_WEIGHT = 0.15
+CATEGORY_PARENT_WEIGHT = 0.05
+
+
+def category_bonus(request, category_code, parent_category_code):
+    if request.category_code and category_code == request.category_code:
+        return CATEGORY_LEAF_WEIGHT
+    if request.parent_category_code and parent_category_code == request.parent_category_code:
+        return CATEGORY_PARENT_WEIGHT
+    return 0.0
+
+
+def category_score(score, request, category_code, parent_category_code):
+    if not (request.category_code or request.parent_category_code):
+        return score
+    # A bonus only lifts matching categories; other candidates keep their score. Capped to keep the public score in 0..1.
+    return min(1.0, max(0.0, score + category_bonus(request, category_code, parent_category_code)))
 
 
 def _candidate_columns():
@@ -79,8 +98,17 @@ class MatchingService:
                    AiMatchUnit.external_post_id.is_not(None)] if opposite else [])]
 
     def units(self, prepared: PreparedMatch, *columns):
+        request = prepared.request
+        bonus = case(
+            (AiMatchUnit.category_code == request.category_code, CATEGORY_LEAF_WEIGHT),
+            (AiMatchUnit.parent_category_code == request.parent_category_code, CATEGORY_PARENT_WEIGHT),
+            else_=0.0) if request.category_code and request.parent_category_code else (
+                case((AiMatchUnit.category_code == request.category_code, CATEGORY_LEAF_WEIGHT), else_=0.0)
+                if request.category_code else case((AiMatchUnit.parent_category_code == request.parent_category_code, CATEGORY_PARENT_WEIGHT), else_=0.0)
+                if request.parent_category_code else literal(0.0))
         return select(AiMatchUnit.id.label("unit_id"), AiMatchUnit.external_post_id.label("matched_post_id"),
-            AiMatchUnit.post_version.label("matched_post_version"), *_candidate_columns(), *columns).select_from(AiMatchUnit).join(
+            AiMatchUnit.post_version.label("matched_post_version"), AiMatchUnit.category_code, AiMatchUnit.parent_category_code,
+            bonus.label("category_bonus"), *_candidate_columns(), *columns).select_from(AiMatchUnit).join(
             AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id).where(*self.unit_filters(prepared))
 
     def lexical(self, prepared: PreparedMatch, limit: int):
@@ -96,10 +124,12 @@ class MatchingService:
     def diverse(statement, limit):
         """Do not let one company with many near-identical posts occupy the entire retrieval pool."""
         units = statement.order_by(None).subquery()
+        ordering = units.c.score + units.c.category_bonus if 'category_bonus' in units.c else units.c.score
         ranked = select(*units.c, func.row_number().over(partition_by=units.c.candidate_id,
-            order_by=(units.c.score.desc(), units.c.unit_id)).label("_position")).subquery()
+            order_by=(ordering.desc(), units.c.unit_id)).label("_position")).subquery()
+        ordering = ranked.c.score + ranked.c.category_bonus if 'category_bonus' in ranked.c else ranked.c.score
         return select(*(column for column in ranked.c if column.key != "_position")).where(ranked.c._position == 1) \
-            .order_by(ranked.c.score.desc(), ranked.c.external_candidate_id).limit(limit)
+            .order_by(ordering.desc(), ranked.c.external_candidate_id).limit(limit)
 
     async def pool(self, session: AsyncSession, prepared: PreparedMatch) -> tuple:
         """Identity of the eligible candidate set; a ranking is persisted only if it did not change meanwhile."""
@@ -111,6 +141,8 @@ class MatchingService:
     def best(self, rows, prepared: PreparedMatch) -> tuple[RankedCandidate, ...]:
         best: dict = {}
         for row in rows:
+            row = {**row, 'score': category_score(float(row['score']), prepared.request,
+                row.get('category_code'), row.get('parent_category_code'))}
             current = best.get(row["candidate_id"])
             if current is None or (-row["score"], str(row.get("unit_id", ""))) < (-current["score"], str(current.get("unit_id", ""))):
                 best[row["candidate_id"]] = row
@@ -163,7 +195,8 @@ class MatchingService:
                 ticket = await cache.ticket(prepared.request.tenant_id, 'matching', dict(
                     request=prepared.request.model_dump(mode='json', exclude={'idempotency_key'}),
                     query=prepared.query_text, top_k=prepared.top_k, pool=pool, units=[tuple(row) for row in units],
-                    models=manifest, algorithm='units-v1', weight=KEYWORD_WEIGHT,
+                    models=manifest, algorithm='units-category-v2', weight=KEYWORD_WEIGHT,
+                    category_weights=[CATEGORY_LEAF_WEIGHT, CATEGORY_PARENT_WEIGHT],
                     lexical_pool=LEXICAL_POOL, semantic_pool=SEMANTIC_POOL))
                 value = await cache.get(ticket)
                 if isinstance(value, list):

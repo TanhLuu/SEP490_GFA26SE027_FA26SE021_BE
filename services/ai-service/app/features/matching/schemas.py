@@ -12,6 +12,8 @@ class CandidatePostProjection(BaseModel):
     direction: Literal["BUY", "SELL"]
     post_version: int = Field(ge=0, strict=True)
     content: str = Field(min_length=1, max_length=16000, repr=False)
+    category_code: str | None = Field(default=None, max_length=50, pattern=r"^[A-Z0-9_]+$")
+    parent_category_code: str | None = Field(default=None, max_length=50, pattern=r"^[A-Z0-9_]+$")
 
 
 class CandidateProjectionRequest(BaseModel):
@@ -65,6 +67,8 @@ class MatchRequest(BaseModel):
     exclude_external_candidate_ids: list[str] = Field(default_factory=list, max_length=1000)
     # Direction of the subject post: only opposite-direction posts substantiate directed trade matches.
     subject_direction: Literal["BUY", "SELL"] | None = None
+    category_code: str | None = Field(default=None, max_length=50, pattern=r"^[A-Z0-9_]+$")
+    parent_category_code: str | None = Field(default=None, max_length=50, pattern=r"^[A-Z0-9_]+$")
 
     @field_validator("exclude_external_candidate_ids")
     @classmethod

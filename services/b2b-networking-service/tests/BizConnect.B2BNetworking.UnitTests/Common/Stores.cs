@@ -46,6 +46,19 @@ public sealed class NetworkingStore : INetworkingStore
 /// <summary>Company status, association memberships and BUY/SELL posts.</summary>
 public sealed class NeedStore : IBusinessNeedStore
 {
+    public readonly Dictionary<Guid, ProductCategory> Categories = new()
+    {
+        [TestData.ProductCategoryId] = new ProductCategory { ProductCategoryId = TestData.ProductCategoryId,
+            Code = "OTHER_OTHER", Name = "Other", ParentId = TestData.ProductCategoryParentId,
+            Parent = new ProductCategory { ProductCategoryId = TestData.ProductCategoryParentId, Code = "OTHER", Name = "Other" } }
+    };
+    public Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct)
+    {
+        BizConnect.B2BNetworking.Domain.Rules.ProductCategoryRules.RequireId(id);
+        var category = Categories.GetValueOrDefault(id!.Value) ?? throw new RequestFailure(404, "PRODUCT_CATEGORY_NOT_FOUND");
+        BizConnect.B2BNetworking.Domain.Rules.ProductCategoryRules.RequireSelectable(category);
+        return Task.FromResult(category);
+    }
     public BusinessNeedView? Discoverable { get; set; }
     public bool CompanyActive { get; set; } = true;
     public bool ScopesEligible { get; set; } = true;

@@ -45,7 +45,8 @@ public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string 
     IReadOnlyList<MatchingIndustry> Industries,
     IReadOnlyList<MatchingPost>? Posts = null);
 public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, long SourceVersion = 0,
-    string? PackContentUnitName = null);
+    string? PackContentUnitName = null, string? CategoryCode = null, string? CategoryName = null,
+    string? ParentCategoryName = null, string? ParentCategoryCode = null);
 /// <param name="Specification">The partner's own product specification, shown beside the subject's; not compared.</param>
 public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null);
 /// <summary>A catalog unit with its standard conversion (one unit = <paramref name="FactorToBase"/> base units).</summary>
@@ -53,7 +54,8 @@ public sealed record MatchingUnit(Guid UnitId, string Name, Guid? BaseUnitId = n
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
 public sealed record MatchingSubject(string SubjectType, Guid SubjectId, string Title, string Description,
     string Classification,
-    long SubjectVersion = 0, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, string? PackContentUnitName = null);
+    long SubjectVersion = 0, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, string? PackContentUnitName = null,
+    string? CategoryCode = null, string? CategoryName = null, string? ParentCategoryName = null, string? ParentCategoryCode = null);
 /// <summary>
 /// One matching request. <paramref name="Candidates"/> are the members that may be recommended for this subject;
 /// <paramref name="Excluded"/> are other eligible members of the association that must not be recommended for it
@@ -113,18 +115,22 @@ public static class MatchingText
     }
 
     public static string Post(MatchingCompany company, MatchingPost post) =>
-        $"{post.Direction}: {post.Title}\n{Profile(company)}\n{post.Trade?.EvidenceText(post.UnitName, includeLocation: false, post.PackContentUnitName)}{post.Description}";
+        $"{post.Direction}: {post.Title}\n{Category(post.CategoryName, post.ParentCategoryName)}{Profile(company)}\n{post.Trade?.EvidenceText(post.UnitName, includeLocation: false, post.PackContentUnitName)}{post.Description}";
 
     public static string Query(MatchingSubject subject)
     {
         var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Classification).Append('\n');
+        text.Append(Category(subject.CategoryName, subject.ParentCategoryName));
         text.Append(subject.Trade?.EvidenceText(subject.UnitName, includeLocation: false, subject.PackContentUnitName)).Append(subject.Description);
         return Limit(text.ToString(), 8000);
     }
 
     /// <summary>Changes when the company's projected profile text changes.</summary>
-    public static string ProfileVersion(MatchingCompany company) => $"profile8.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
-            .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{Post(company, x)}")))[..16]}";
+    public static string ProfileVersion(MatchingCompany company) => $"profile9.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
+            .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{x.ParentCategoryCode}:{x.CategoryCode}:{Post(company, x)}")))[..16]}";
+
+    private static string Category(string? name, string? parent) => string.IsNullOrWhiteSpace(name) ? "" :
+        $"Danh mục: {(string.IsNullOrWhiteSpace(parent) ? "" : parent + " › ")}{name}\n";
 
     /// <summary>
     /// Identity of everything a subject's ranking depends on besides the subject itself: the association's eligible

@@ -12,6 +12,7 @@ public sealed class GetMyBusinessNeedsQueryHandler(ICurrentActor actor, IBusines
     {
         BusinessNeedAuthorization.RequireCompanyOwner(actor, request.CompanyId);
         BusinessNeedQueryValidation.Validate(request.Keyword, request.NeedType, request.Page, request.PageSize, request.Status);
+        if (request.ProductCategoryId == Guid.Empty) throw new RequestFailure(400, "INVALID_NEED_SEARCH_FILTER");
         return repository.GetMineAsync(request, ct);
     }
 }

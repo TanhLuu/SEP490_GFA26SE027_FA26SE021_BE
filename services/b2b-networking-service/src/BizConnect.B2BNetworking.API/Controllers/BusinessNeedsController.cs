@@ -32,20 +32,21 @@ public sealed record BusinessNeedTradeInput(decimal? Price = null, string PriceB
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record BusinessNeedInput(
     [Required] string Title, [Required] string Description, [Required] string NeedType,
-    IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null, BusinessNeedTradeInput? Trade = null, DateTimeOffset? ExpiresAt = null)
+    IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null, BusinessNeedTradeInput? Trade = null, DateTimeOffset? ExpiresAt = null,
+    Guid? ProductCategoryId = null)
 {
-    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Trade?.ToDetails());
+    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Trade?.ToDetails(), ProductCategoryId);
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateBusinessNeedInput(
     [Required] string Title, [Required] string Description, [Required] string NeedType,
     [Required, Range(0, long.MaxValue)] long? ExpectedVersion,
-    IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null, BusinessNeedTradeInput? Trade = null)
+    IReadOnlyCollection<Guid>? AssociationScopeTenantIds = null, BusinessNeedTradeInput? Trade = null, Guid? ProductCategoryId = null)
 {
     private DateTimeOffset? expiresAt;
     [System.Text.Json.Serialization.JsonIgnore] public bool HasExpiresAt { get; private set; }
     public DateTimeOffset? ExpiresAt { get => expiresAt; init { expiresAt = value; HasExpiresAt = true; } }
-    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Trade?.ToDetails());
+    public BusinessNeedDetails ToDetails() => new(Title, Description, NeedType, Trade?.ToDetails(), ProductCategoryId);
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record BusinessNeedExpiryInput([Required, Range(0, long.MaxValue)] long? ExpectedVersion, DateTimeOffset? ExpiresAt = null);
@@ -86,8 +87,8 @@ public sealed class BusinessNeedsController(ISender sender) : ControllerBase
         sender.Send(new CloseBusinessNeedCommand(companyId, businessNeedId, input.ExpectedVersion!.Value), ct);
     [HttpGet]
     public Task<PagedResult<BusinessNeedView>> GetMine(Guid companyId, [FromQuery] string? status, [FromQuery] string? needType,
-        [FromQuery] string? keyword, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        sender.Send(new GetMyBusinessNeedsQuery(companyId, status, needType, keyword, page, pageSize), ct);
+        [FromQuery] string? keyword, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? productCategoryId = null) =>
+        sender.Send(new GetMyBusinessNeedsQuery(companyId, status, needType, keyword, page, pageSize, productCategoryId), ct);
     [HttpGet("{businessNeedId:guid}")]
     public Task<BusinessNeedView> Get(Guid companyId, Guid businessNeedId, CancellationToken ct) =>
         sender.Send(new GetBusinessNeedQuery(businessNeedId, OwnerCompanyId: companyId), ct);
@@ -100,8 +101,8 @@ public sealed class BusinessNeedDiscoveryController(ISender sender) : Controller
 {
     [HttpGet]
     public Task<PagedResult<BusinessNeedView>> Search(Guid tenantId, [FromQuery] string? keyword, [FromQuery] string? needType,
-        [FromQuery] Guid? companyId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        sender.Send(new SearchBusinessNeedsQuery(tenantId, keyword, needType, companyId, page, pageSize), ct);
+        [FromQuery] Guid? companyId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? productCategoryId = null) =>
+        sender.Send(new SearchBusinessNeedsQuery(tenantId, keyword, needType, companyId, page, pageSize, productCategoryId), ct);
     [HttpGet("{businessNeedId:guid}")]
     public Task<BusinessNeedView> Get(Guid tenantId, Guid businessNeedId, CancellationToken ct) =>
         sender.Send(new GetBusinessNeedQuery(businessNeedId, TenantId: tenantId), ct);

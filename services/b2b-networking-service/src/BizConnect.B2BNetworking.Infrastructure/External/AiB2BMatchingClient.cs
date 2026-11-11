@@ -46,7 +46,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
         // Re-derive a current, tenant-scoped run; clients never supply AI result identities or subject text.
         var candidate = matching.Candidates.SingleOrDefault(x => x.CompanyId == company) ?? throw new RequestFailure(404, "RECOMMENDATION_NOT_FOUND");
         // Stable per evidence snapshot; reopening the page does not spend another generation.
-        var snapshot = MatchingText.Hash($"trade-v3:{matching.TenantId:D}:{matching.Subject.SubjectId:D}:{company:D}:{matching.Subject.SubjectVersion}:{matching.CandidateSetVersion}:{MatchingText.Query(matching.Subject)}:{MatchingText.Profile(candidate)}");
+        var snapshot = MatchingText.Hash($"trade-v4:{matching.TenantId:D}:{matching.Subject.SubjectId:D}:{company:D}:{matching.Subject.SubjectVersion}:{matching.Subject.CategoryCode}:{matching.Subject.ParentCategoryCode}:{matching.CandidateSetVersion}:{MatchingText.Query(matching.Subject)}:{MatchingText.ProfileVersion(candidate)}");
         var ranked = await RecommendAsync(matching, ct, $"rank-explain:{snapshot}");
         var item = ranked.Items.SingleOrDefault(x => x.CompanyId == company);
         if (item?.RecommendationResultId is not { } result || ranked.RecommendationRunId is not { } run)
@@ -82,11 +82,13 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
             owner_company_id = matching.OwnerCompanyId,
             subject_type = matching.Subject.SubjectType,
             external_subject_id = matching.Subject.SubjectId.ToString("D"),
-            subject_version = MatchingText.Hash(query)[..32],
+            subject_version = MatchingText.Hash($"{matching.Subject.CategoryCode}:{matching.Subject.ParentCategoryCode}:{query}")[..32],
             query_text = query,
             top_k = Math.Clamp(matching.TopK, 1, 100),
             candidate_id_prefix = CandidatePrefix,
             subject_direction = matching.Subject.Classification is "BUY" or "SELL" ? matching.Subject.Classification : null,
+            category_code = matching.Subject.CategoryCode,
+            parent_category_code = matching.Subject.ParentCategoryCode,
             exclude_external_candidate_ids = matching.ExcludedCompanies.Select(x => External(x.CompanyId)).Take(1000).ToArray(),
         }, ct, idempotencyKey);
         if (ranked.TenantId != matching.TenantId || ranked.SubjectType != matching.Subject.SubjectType
@@ -137,7 +139,8 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
                             profile_text = MatchingText.Profile(x.Company),
                             posts = (x.Company.Posts ?? []).Select(post => new {
                                 external_post_id = post.BusinessNeedId, direction = post.Direction,
-                                post_version = post.SourceVersion, content = MatchingText.Post(x.Company, post)
+                                post_version = post.SourceVersion, content = MatchingText.Post(x.Company, post),
+                                category_code = post.CategoryCode, parent_category_code = post.ParentCategoryCode
                             }).ToArray(),
                         }, ct);
                         projected.Add(new(x.Company.CompanyId, x.Version, DateTimeOffset.UtcNow));

@@ -4,6 +4,8 @@ namespace BizConnect.B2BNetworking.Domain.Entities;
 
 public sealed class BusinessNeed
 {
+    public Guid? ProductCategoryId { get; set; }
+    public ProductCategory? ProductCategory { get; set; }
     public Guid BusinessNeedId { get; set; }
     public Guid CompanyId { get; set; }
     public Guid CreatedByAccountId { get; set; }

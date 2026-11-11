@@ -1,5 +1,6 @@
 """Short, lossless match fragments. Explicit posts cannot inject section markers into another post."""
 import re
+import json
 from dataclasses import dataclass
 from hashlib import sha256
 
@@ -15,10 +16,14 @@ class MatchUnitText:
     external_post_id: str | None
     content: str
     post_version: int | None = None
+    category_code: str | None = None
+    parent_category_code: str | None = None
 
     @property
     def content_sha256(self) -> str:
-        return sha256(self.content.encode("utf-8")).hexdigest()
+        value = json.dumps([self.category_code, self.parent_category_code, self.content], ensure_ascii=False,
+            separators=(',', ':')) if self.category_code or self.parent_category_code else self.content
+        return sha256(value.encode("utf-8")).hexdigest()
 
 
 def fragments(text: str) -> tuple[str, ...]:
@@ -53,7 +58,8 @@ def split_projection(profile_text: str, posts) -> tuple[MatchUnitText, ...]:
         return split_profile(profile_text)
     result = [MatchUnitText("PROFILE", None, None, fragment) for fragment in fragments(profile_text)]
     for post in sorted(posts, key=lambda item: str(item.external_post_id)):
-        result.extend(MatchUnitText("POST", post.direction, str(post.external_post_id), fragment, post.post_version)
+        result.extend(MatchUnitText("POST", post.direction, str(post.external_post_id), fragment, post.post_version,
+                                   getattr(post, 'category_code', None), getattr(post, 'parent_category_code', None))
                       for fragment in fragments(post.content))
     return tuple(result)
 

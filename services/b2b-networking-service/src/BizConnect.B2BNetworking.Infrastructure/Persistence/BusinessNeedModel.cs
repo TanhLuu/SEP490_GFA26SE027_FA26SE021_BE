@@ -29,6 +29,8 @@ public static class BusinessNeedModel
         need.Property(x => x.PublishedAt).HasColumnType("timestamp with time zone");
         need.HasIndex(x => new { x.CompanyId, x.PublishedAt });
         need.HasIndex(x => new { x.Status, x.ExpiresAt });
+        need.HasOne(x => x.ProductCategory).WithMany().HasForeignKey(x => x.ProductCategoryId).OnDelete(DeleteBehavior.Restrict);
+        need.HasIndex(x => new { x.ProductCategoryId, x.Status });
 
         need.Property(x => x.PriceBasis).HasMaxLength(20).HasDefaultValue("TOTAL");
         need.Property(x => x.Price).HasPrecision(18, 2);
@@ -47,11 +49,25 @@ public static class BusinessNeedModel
         unit.Property(x => x.FactorToBase).HasPrecision(24, 10);
         unit.HasOne(x => x.BaseUnit).WithMany().HasForeignKey(x => x.BaseUnitId).OnDelete(DeleteBehavior.Restrict);
         unit.HasIndex(x => x.Code).IsUnique(); unit.Property(x => x.Version).IsConcurrencyToken();
+        var category = model.Entity<ProductCategory>();
+        category.ToTable("ProductCategory", table => {
+            table.HasCheckConstraint("CK_ProductCategory_Parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"ProductCategoryId\"");
+            table.HasCheckConstraint("CK_ProductCategory_Code", "length(\"Code\") BETWEEN 1 AND 50");
+            table.HasCheckConstraint("CK_ProductCategory_Name", "length(trim(\"Name\")) BETWEEN 1 AND 150");
+            table.HasCheckConstraint("CK_ProductCategory_SortOrder", "\"SortOrder\" >= 0");
+        });
+        category.HasKey(x => x.ProductCategoryId);
+        category.Property(x => x.Code).HasMaxLength(50).IsRequired();
+        category.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        category.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        category.HasIndex(x => x.Code).IsUnique();
+        category.HasIndex(x => new { x.ParentId, x.Name }).IsUnique().AreNullsDistinct(false);
+        category.Property(x => x.Version).IsConcurrencyToken();
         var scope = model.Entity<BusinessNeedScope>();
         scope.ToTable("BusinessNeedScope");
         scope.HasKey(x => new { x.BusinessNeedId, x.TenantId });
         need.HasMany(x => x.Scopes).WithOne().HasForeignKey(x => x.BusinessNeedId).OnDelete(DeleteBehavior.Restrict);
-        foreach (var entity in new[] { need.Metadata, scope.Metadata, unit.Metadata })
+        foreach (var entity in new[] { need.Metadata, scope.Metadata, unit.Metadata, category.Metadata })
             foreach (var property in entity.GetProperties())
             {
                 var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;

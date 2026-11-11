@@ -121,6 +121,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("TOTAL");
 
+                    b.Property<Guid?>("ProductCategoryId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -167,6 +170,8 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                     b.HasIndex("UnitId");
 
                     b.HasIndex("CompanyId", "PublishedAt");
+
+                    b.HasIndex("ProductCategoryId", "Status");
 
                     b.HasIndex("Status", "ExpiresAt");
 
@@ -995,6 +1000,63 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ProductCategory", b =>
+                {
+                    b.Property<Guid>("ProductCategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ProductCategoryId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ParentId", "Name")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ParentId", "Name"), false);
+
+                    b.ToTable("ProductCategory", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductCategory_Code", "length(\"Code\") BETWEEN 1 AND 50");
+
+                            t.HasCheckConstraint("CK_ProductCategory_Name", "length(trim(\"Name\")) BETWEEN 1 AND 150");
+
+                            t.HasCheckConstraint("CK_ProductCategory_Parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"ProductCategoryId\"");
+
+                            t.HasCheckConstraint("CK_ProductCategory_SortOrder", "\"SortOrder\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.B2BNetworking.Infrastructure.Persistence.AiCandidateSync", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1031,12 +1093,19 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PackContentUnitId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.ProductCategory", "ProductCategory")
+                        .WithMany()
+                        .HasForeignKey("ProductCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BizConnect.B2BNetworking.Domain.Entities.MeasurementUnit", "Unit")
                         .WithMany()
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("PackContentUnit");
+
+                    b.Navigation("ProductCategory");
 
                     b.Navigation("Unit");
                 });
@@ -1187,6 +1256,16 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasForeignKey("BusinessNeedId", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.ProductCategory", b =>
+                {
+                    b.HasOne("BizConnect.B2BNetworking.Domain.Entities.ProductCategory", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessNeed", b =>

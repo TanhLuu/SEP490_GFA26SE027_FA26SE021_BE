@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IOutboxStore, OutboxStore>();
         services.AddScoped<Application.Features.BusinessNeeds.IBusinessNeedStore, BusinessNeedStore>();
         services.AddScoped<Application.Features.MeasurementUnits.IMeasurementUnitStore, MeasurementUnitStore>();
+        services.AddScoped<Application.Features.ProductCategories.IProductCategoryStore, ProductCategoryStore>();
         services.AddScoped<Application.Features.BusinessNeeds.IBusinessNeedUnitOfWork, BusinessNeedUnitOfWork>();
         services.AddScoped<Application.Features.BusinessNeeds.IRecommendedPostStore, RecommendedPostStore>();
         services.AddScoped<Application.Features.Networking.INetworkingStore, NetworkingStore>();
