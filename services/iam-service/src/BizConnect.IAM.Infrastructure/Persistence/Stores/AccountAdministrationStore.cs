@@ -51,6 +51,38 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
         return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles,
             administered.Except(shared).Order().ToArray());
     }
+    /// <summary>Events written by administrator actions on an account; each payload carries actor, reason and change.</summary>
+    private static readonly string[] AdministrativeEvents =
+        ["AccountSuspended", "AccountReactivated", "AccountDeactivated", "AccountHandedOver", "AccountSessionsForceRevoked"];
+    public async Task<IReadOnlyList<AccountStatusHistoryEntry>?> StatusHistoryAsync(Guid id, int limit, CancellationToken ct)
+    {
+        if (!await db.Accounts.AsNoTracking().AnyAsync(a => a.AccountId == id, ct)) return null;
+        var rows = await db.OutboxMessages.AsNoTracking()
+            .Where(x => x.AggregateType == "Account" && x.AggregateId == id && AdministrativeEvents.Contains(x.EventType))
+            .OrderByDescending(x => x.OccurredAt).Take(limit).ToListAsync(ct);
+        var entries = rows.Select(row =>
+        {
+            var payload = row.Payload.RootElement;
+            var change = Property(payload, "change");
+            return new AccountStatusHistoryEntry(row.EventId, row.EventType, row.OccurredAt, Guid(payload, "actorAccountId"), null,
+                Text(payload, "reason"), change is { } c ? Text(c, "previousStatus") : null, change is { } d ? Text(d, "status") : null);
+        }).ToList();
+        var actors = entries.Where(e => e.ActorAccountId != null).Select(e => e.ActorAccountId!.Value).Distinct().ToArray();
+        var names = actors.Length == 0 ? new Dictionary<Guid, string>() : await db.Accounts.AsNoTracking()
+            .Where(a => actors.Contains(a.AccountId)).ToDictionaryAsync(a => a.AccountId, a => a.DisplayName, ct);
+        return entries.Select(e => e with { ActorName = e.ActorAccountId is { } actor && names.TryGetValue(actor, out var name) ? name : null }).ToList();
+    }
+    private static System.Text.Json.JsonElement? Property(System.Text.Json.JsonElement element, string name)
+    {
+        if (element.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
+        foreach (var property in element.EnumerateObject())
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)) return property.Value;
+        return null;
+    }
+    private static string? Text(System.Text.Json.JsonElement element, string name) =>
+        Property(element, name) is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
+    private static Guid? Guid(System.Text.Json.JsonElement element, string name) =>
+        Text(element, name) is { } text && System.Guid.TryParse(text, out var id) && id != System.Guid.Empty ? id : null;
     public Task<int> ActiveSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct) => db.Sessions.CountAsync(s => s.AccountId == id && s.RevokedAt == null && s.IdleExpiresAt > now && s.AbsoluteExpiresAt > now, ct);
     // Bootstrap and last-admin protection share the same active/verified/effective platform semantics.
     // MFA enrollment is deliberately absent: an admin awaiting enrollment must prevent another bootstrap.

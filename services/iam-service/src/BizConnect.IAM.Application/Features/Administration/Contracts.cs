@@ -9,6 +9,10 @@ public sealed record AdminAccountView(Guid AccountId, string Email, string Displ
     bool EmailVerified, string CreationSource, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version,
     DateTimeOffset? LastSuccessfulLoginAt, bool MfaEnabled, int ActiveSessionCount,
     string? StatusReason = null, DateTimeOffset? StatusChangedAt = null, string? StatusChangedByName = null);
+/// <summary>One administrator action on an account, read back from the account's own audit Outbox events: who, when,
+/// why and the status before and after. Status is null for actions that keep it (forced sign-out).</summary>
+public sealed record AccountStatusHistoryEntry(Guid EventId, string Action, DateTimeOffset OccurredAt, Guid? ActorAccountId,
+    string? ActorName, string? Reason, string? PreviousStatus, string? Status);
 public sealed record AdminAccountDetail(AdminAccountView Account, int FailedLoginCount, DateTimeOffset? LockedUntil,
     DateTimeOffset? LastFailedLoginAt, DateTimeOffset? LastMfaFailureAt, IReadOnlyList<string> EffectiveSystemRoles,
     IReadOnlyList<Guid>? SoleAdministratorOfTenants = null);

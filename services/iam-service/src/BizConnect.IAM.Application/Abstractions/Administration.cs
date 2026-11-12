@@ -17,6 +17,8 @@ public interface IAccountAdministrationStore
     Task<Page<AdminAccountView>> ListAsync(string? search, AccountStatus? status, AccountCreationSource? source, bool? verified, int page, int size, DateTimeOffset now, CancellationToken ct);
     Task<AdminAccountDetail?> DetailAsync(Guid id, DateTimeOffset now, CancellationToken ct);
     Task<int> ActiveSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct);
+    /// <summary>Administrator actions on the account, newest first; null when the account does not exist.</summary>
+    Task<IReadOnlyList<AccountStatusHistoryEntry>?> StatusHistoryAsync(Guid id, int limit, CancellationToken ct);
 }
 /// <summary>Prevents removing the last effective active verified Super Admin account.</summary>
 /// <remarks>Caller must hold the RBAC transaction lock shared with grants, revocations and account state changes.

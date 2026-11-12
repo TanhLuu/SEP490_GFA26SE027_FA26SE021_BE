@@ -1,6 +1,7 @@
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Administration.Commands.ChangeAccountState;
 using BizConnect.IAM.Application.Features.Administration.Commands.ForceRevokeSessions;
+using BizConnect.IAM.Application.Features.Administration.Queries.GetAccountStatusHistory;
 using BizConnect.IAM.Application.Features.Administration.Queries.GetAdminAccount;
 using BizConnect.IAM.Application.Features.Administration.Queries.ListAdminAccounts;
 using BizConnect.IAM.Application.Features.Authorization;
@@ -20,6 +21,9 @@ public sealed class AdminAccountsController(IMediator mediator) : ControllerBase
         bool? emailVerified = null, int page = 1, int pageSize = 20) => mediator.Send(new ListAdminAccountsQuery(search, status, creationSource, emailVerified, page, pageSize), ct);
     [HttpGet("{id:guid}")]
     public Task<AdminAccountDetail> Get(Guid id, CancellationToken ct) => mediator.Send(new GetAdminAccountQuery(id), ct);
+    [HttpGet("{id:guid}/status-history")]
+    public Task<IReadOnlyList<AccountStatusHistoryEntry>> StatusHistory(Guid id, CancellationToken ct) =>
+        mediator.Send(new GetAccountStatusHistoryQuery(id), ct);
     [HttpPost("{id:guid}/suspend")]
     public Task<AdminAccountView> Suspend(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "suspend", request), ct);
     [HttpPost("{id:guid}/reactivate")]

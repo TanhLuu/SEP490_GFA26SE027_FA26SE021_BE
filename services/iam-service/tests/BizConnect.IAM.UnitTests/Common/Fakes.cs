@@ -423,6 +423,8 @@ public sealed class FakeAdminStore(InMemoryAccounts accounts) : IAccountAdminist
             .Select(View).ToList();
         return Task.FromResult(new Page<AdminAccountView>(rows.Skip((page - 1) * size).Take(size).ToList(), page, size, rows.Count));
     }
+    public Task<IReadOnlyList<AccountStatusHistoryEntry>?> StatusHistoryAsync(Guid id, int limit, CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<AccountStatusHistoryEntry>?>(accounts.Accounts.ContainsKey(id) ? [] : null);
     public Task<AdminAccountDetail?> DetailAsync(Guid id, DateTimeOffset now, CancellationToken ct)
         => Task.FromResult(accounts.Accounts.TryGetValue(id, out var a) ? new AdminAccountDetail(View(a), 0, null, null, null, []) : null);
     public Task<int> ActiveSessionsAsync(Guid id, DateTimeOffset now, CancellationToken ct) => Task.FromResult(2);
