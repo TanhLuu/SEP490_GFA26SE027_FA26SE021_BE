@@ -26,7 +26,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         ["company-membership-service"] = ["membership-history"],
         ["community-event-service"] = ["event-created", "attendance"],
         ["b2b-networking-service"] = ["connection-history", "meeting-history"],
-        ["billing-payment-service"] = ["invoice-history"],
+        ["billing-payment-service"] = ["invoice-history", "payout-review"],
         ["platform-tenant-service"] = ["tenant-history"]
     };
 

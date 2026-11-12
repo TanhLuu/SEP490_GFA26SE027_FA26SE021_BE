@@ -62,7 +62,9 @@ public interface IPayOsSecretResolver
 
 /// <summary>PayOS order: numeric order code (≤ 2^53-1), VND amount and a short transfer description (≤ 25 chars).</summary>
 public sealed record PayOsOrder(long OrderCode, long Amount, string Description, DateTimeOffset? ExpiresAt = null, string? InvoiceNumber = null);
-public sealed record PayOsCreateResult(bool Accepted, string? CheckoutUrl, PayOsPaymentDetails? Details = null);
+/// <summary>Bank account a PayOS merchant is paid into, as PayOS signs it in a create-payment response.</summary>
+public sealed record PayOsBankAccount(string Bin, string AccountNumber, string AccountName);
+public sealed record PayOsCreateResult(bool Accepted, string? CheckoutUrl, PayOsPaymentDetails? Details = null, PayOsBankAccount? Bank = null);
 /// <summary>Authoritative payment-link state from the PayOS API.</summary>
 public sealed record PayOsPaymentState(long OrderCode, long Amount, long AmountPaid, string Status, string? Reference, DateTimeOffset? PaidAt, string? CheckoutUrl = null, PayOsPaymentDetails? Details = null);
 public interface IPayOsClient

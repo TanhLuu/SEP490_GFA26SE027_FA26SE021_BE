@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IPayoutAccountStore, PayoutAccountStore>();
         services.AddSingleton<IMerchantCipher, BizConnect.BillingPayment.Infrastructure.External.MerchantCipher>();
         services.AddScoped<IPayoutAccountSource, BizConnect.BillingPayment.Infrastructure.External.PayoutAccountSource>();
+        services.AddSingleton<BizConnect.BillingPayment.Application.Common.IStepUpVerifier, BizConnect.BillingPayment.Infrastructure.External.IamStepUpVerifier>();
         // PayOS waits for its test delivery to the webhook before answering confirm-webhook.
         services.AddHttpClient<IWebhookRegistrar, BizConnect.BillingPayment.Infrastructure.External.PayOsWebhookRegistrar>(client =>
         {
@@ -61,6 +62,11 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(30);
             client.MaxResponseContentBufferSize = 65536;
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["x-api-key"]);
+        services.AddHttpClient<IPayOsAccountProbe, BizConnect.BillingPayment.Infrastructure.External.PayOsAccountProbe>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 65536;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["x-api-key", "x-client-id"]);
         services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Payments.IPaymentActivityGuard, BizConnect.BillingPayment.Infrastructure.External.PaymentActivityClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(5);

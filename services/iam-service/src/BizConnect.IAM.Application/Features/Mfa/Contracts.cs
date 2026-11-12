@@ -14,6 +14,27 @@ public sealed class TotpOptions
     public int RecoveryCodeCount { get; set; } = 10;
 }
 public sealed class MfaPasswordRequest { public string CurrentPassword { get; init; } = ""; }
+/// <summary>Re-authentication before a sensitive action in another service: the password, plus a TOTP code when MFA is on.</summary>
+public sealed class StepUpRequest
+{
+    public string Purpose { get; init; } = "";
+    public string CurrentPassword { get; init; } = "";
+    public string? Code { get; init; }
+    public override string ToString() => "[REDACTED]";
+}
+public sealed class StepUpResult
+{
+    public required string Token { get; init; }
+    public DateTimeOffset ExpiresAt { get; init; }
+    public override string ToString() => "[REDACTED]";
+}
+/// <summary>Actions that accept a step-up proof; the consuming service checks the purpose it expects.</summary>
+public static class StepUpPurposes
+{
+    /// <summary>Billing: submitting or changing the account that receives an association's or the platform's money.</summary>
+    public const string PayoutAccount = "payout-account";
+    public static bool Known(string purpose) => purpose is PayoutAccount;
+}
 public sealed class MfaCodeRequest { public string Code { get; init; } = ""; }
 public sealed class MfaConfirmRequest
 {

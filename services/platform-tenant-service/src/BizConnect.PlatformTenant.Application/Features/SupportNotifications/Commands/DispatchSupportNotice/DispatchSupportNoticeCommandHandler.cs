@@ -11,7 +11,7 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
     ISupportNoticeRecipients recipients, IInAppNoticeSender sender, TimeProvider clock) : IRequestHandler<DispatchSupportNoticeCommand, bool>
 {
     private const string TenantStatusChanged = "platform.tenant.status_changed.v1";
-    private static readonly string[] EventTypes = [SupportRules.NoticeEvent, TenantStatusChanged, SubscriptionRenewalNotice.EventType, AssociationVerificationRules.NoticeEvent];
+    private static readonly string[] EventTypes = [SupportRules.NoticeEvent, TenantStatusChanged, SubscriptionRenewalNotice.EventType, AssociationVerificationRules.NoticeEvent, PayoutAccountNotice.EventType];
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public async Task<bool> Handle(DispatchSupportNoticeCommand request, CancellationToken ct)
@@ -82,6 +82,30 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
             };
             return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.Side == "AA" && operating ? fact.TenantId : null, title, body,
                 "ASSOCIATION_VERIFICATION", fact.Side == "SA" ? fact.TenantId : fact.VerificationId, ids);
+        }
+
+        if (notice.EventType == PayoutAccountNotice.EventType)
+        {
+            var fact = JsonSerializer.Deserialize<PayoutAccountNotice.Fact>(notice.Payload, Web) ?? throw new InvalidOperationException();
+            if (!PayoutAccountNotice.Valid(fact))
+                throw new InvalidOperationException();
+            var account = PayoutAccountNotice.Account(fact);
+            if (fact.Action == "SUBMITTED")
+            {
+                var tenant = await reader.TenantAsync(fact.TenantId, ct);
+                return new(notice.EventId, "TENANT_STATUS_CHANGED", null, "Có tài khoản nhận tiền cần duyệt",
+                    $"{tenant.LegalName} gửi tài khoản nhận tiền {account}. Mở hàng đợi để đối chiếu với PayOS và duyệt.",
+                    PayoutAccountNotice.ObjectType, fact.PayoutAccountId, Checked(await recipients.ForTenantAsync(fact.TenantId, "SA", ct)));
+            }
+            var (title, body) = fact.Action switch
+            {
+                "APPROVED" => ("Tài khoản nhận tiền đã được duyệt", $"Tài khoản {account} bắt đầu nhận phí hội viên và phí sự kiện."),
+                "LOCKED" => ("Tài khoản nhận tiền bị tạm khóa", $"Quản trị nền tảng đã tạm khóa tài khoản {account}. Doanh nghiệp chưa thể thanh toán mới; liên hệ BizConnect để được hỗ trợ."),
+                "UNLOCKED" => ("Tài khoản nhận tiền đã được mở khóa", $"Tài khoản {account} nhận thanh toán trở lại."),
+                _ => ("Tài khoản nhận tiền bị từ chối", $"BizConnect từ chối tài khoản {account}. Mở Tài khoản nhận tiền để xem lý do và gửi lại.")
+            };
+            return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.TenantId, title, body,
+                PayoutAccountNotice.ObjectType, fact.PayoutAccountId, Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct)));
         }
 
         if (notice.EventType == TenantStatusChanged)

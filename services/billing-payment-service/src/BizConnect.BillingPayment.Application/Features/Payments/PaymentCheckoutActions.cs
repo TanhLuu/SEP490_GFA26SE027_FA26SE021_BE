@@ -123,6 +123,7 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
     private async Task<PaymentLaunch> LaunchCreatedAsync(Guid invoiceId, PaymentIntent intent, PayOsDestination destination, CreatePaymentIntent request, bool initial, CancellationToken ct)
     {
         string? payUrl = null;
+        var redirected = false;
         var view = await store.InRequestAsync(intent.ClientRequestId, async () =>
         {
             await store.LockInvoiceAsync(invoiceId, ct);
@@ -139,6 +140,12 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             await activity.EnsureAsync(invoice, ct);
             // The invoice lock serializes checkout creation against cancellation; an ambiguous I/O failure leaves CREATED persisted.
             var created = await payOs.CreateAsync(BrowserDestination(destination, current.PaymentIntentId, request, initial), PayOsOrderOf(current, invoice), ct);
+            // The merchant was repointed at another bank account in PayOS after approval: never hand out that link.
+            if (created.Accepted && !await destinations.PaysApprovedAccountAsync(current, created.Bank, ct))
+            {
+                redirected = true;
+                created = created with { Accepted = false, CheckoutUrl = null };
+            }
             payUrl = created.CheckoutUrl;
             current.CheckoutUrl = created.Accepted ? created.CheckoutUrl : null;
             if (created.Details is not null)
@@ -153,6 +160,18 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             }
             return PaymentRules.View(current);
         }, ct);
+        if (redirected)
+        {
+            try
+            {
+                await payOs.CancelAsync(destination, OrderCode(intent), ct);
+            }
+            catch (BillingException)
+            {
+                // The link was never shown to anyone; it expires with the invoice deadline.
+            }
+            throw new BillingException(409, "PAYOUT_BANK_ACCOUNT_CHANGED");
+        }
         return new(view, view.Status == PaymentIntentStatus.PENDING ? payUrl : null);
     }
 

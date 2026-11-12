@@ -13,5 +13,8 @@ public sealed record BillingInvoiceEnvelope(Guid EventId, string EventType, int 
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         MaxDepth = 24
     };
-    public bool Valid() => EventId != Guid.Empty && EventType == Type && PayloadVersion == 1 && ProducerService == "billing-payment-service" && AggregateType == "Invoice" && AggregateId is { } id && id != Guid.Empty && OccurredAt != default && OccurredAt.Offset == TimeSpan.Zero && OccurredAt <= DateTimeOffset.UtcNow.AddSeconds(30) && Payload.ValueKind == JsonValueKind.Object;
+    /// <summary>Receiving-account review notices travel on the same authenticated Billing binding.</summary>
+    public const string PayoutType = BizConnect.PlatformTenant.Application.Features.SupportNotifications.PayoutAccountNotice.BillingEventType;
+    public static bool Known(string type) => type is Type or PayoutType;
+    public bool Valid() => EventId != Guid.Empty && (EventType == Type && AggregateType == "Invoice" || EventType == PayoutType && AggregateType == "PayoutAccount") && PayloadVersion == 1 && ProducerService == "billing-payment-service" && AggregateId is { } id && id != Guid.Empty && OccurredAt != default && OccurredAt.Offset == TimeSpan.Zero && OccurredAt <= DateTimeOffset.UtcNow.AddSeconds(30) && Payload.ValueKind == JsonValueKind.Object;
 }

@@ -15,12 +15,12 @@ public sealed class BillingInvoiceWorker(IServiceScopeFactory scopes, RabbitMqOp
 {
     public static BillingInvoiceEnvelope? Validate(ReadOnlyMemory<byte> body, IReadOnlyBasicProperties properties, string routingKey, string publisher)
     {
-        if (body.Length is 0 or > 70000 || properties.ContentType != "application/json" || properties.ContentEncoding != "utf-8" || properties.UserId != publisher || routingKey != BillingInvoiceEnvelope.Type)
+        if (body.Length is 0 or > 70000 || properties.ContentType != "application/json" || properties.ContentEncoding != "utf-8" || properties.UserId != publisher || !BillingInvoiceEnvelope.Known(routingKey))
             return null;
         try
         {
             var envelope = JsonSerializer.Deserialize<BillingInvoiceEnvelope>(body.Span, BillingInvoiceEnvelope.Json);
-            return envelope is not null && envelope.Valid() && properties.MessageId == envelope.EventId.ToString("D") && properties.Type == envelope.EventType ? envelope : null;
+            return envelope is not null && envelope.Valid() && envelope.EventType == routingKey && properties.MessageId == envelope.EventId.ToString("D") && properties.Type == envelope.EventType ? envelope : null;
         }
         catch (JsonException)
         {
@@ -47,6 +47,7 @@ public sealed class BillingInvoiceWorker(IServiceScopeFactory scopes, RabbitMqOp
                 await channel.QueueBindAsync(options.InboxDeadLetterQueue, RabbitMqOptions.DeadLetterExchange, options.InboxQueue, cancellationToken: ct);
                 await channel.QueueDeclareAsync(options.InboxQueue, true, false, false, new Dictionary<string, object?> { ["x-dead-letter-exchange"] = RabbitMqOptions.DeadLetterExchange, ["x-dead-letter-routing-key"] = options.InboxQueue }, cancellationToken: ct);
                 await channel.QueueBindAsync(options.InboxQueue, RabbitMqOptions.EventExchange, BillingInvoiceEnvelope.Type, cancellationToken: ct);
+                await channel.QueueBindAsync(options.InboxQueue, RabbitMqOptions.EventExchange, BillingInvoiceEnvelope.PayoutType, cancellationToken: ct);
                 await channel.BasicQosAsync(0, 1, false, ct);
                 var consumer = new AsyncEventingBasicConsumer(channel);
                 consumer.ReceivedAsync += async (_, args) =>

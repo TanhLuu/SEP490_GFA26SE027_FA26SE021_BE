@@ -90,11 +90,13 @@ public sealed class PayOs : IPayOsClient
     public Func<long, PayOsPaymentState>? Query { get; set; }
     public Func<long, PayOsPaymentState>? Cancel { get; set; }
     public readonly List<PayOsOrder> Created = new();
+    /// <summary>Bank account PayOS reports with each new checkout; null when the response leaves it out.</summary>
+    public PayOsBankAccount? Bank { get; set; }
 
     public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct)
     {
         Created.Add(order);
-        return Task.FromResult(new PayOsCreateResult(Accept, Accept ? "https://pay.payos.vn/web/" + order.OrderCode : null));
+        return Task.FromResult(new PayOsCreateResult(Accept, Accept ? "https://pay.payos.vn/web/" + order.OrderCode : null, Bank: Bank));
     }
     public Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct) => Task.FromResult(Query!(orderCode));
     public Task<PayOsPaymentState> CancelAsync(PayOsDestination destination, long orderCode, CancellationToken ct) => Task.FromResult(Cancel!(orderCode));
@@ -121,11 +123,18 @@ public sealed class PayoutStore : IPayoutAccountStore
 
     public Task<T> InScopeTransactionAsync<T>(Guid? tenant, Func<Task<T>> action, CancellationToken ct) => action();
     public Task<PayoutAccount?> LatestAsync(Guid? tenant, CancellationToken ct) =>
-        Task.FromResult(Accounts.Where(a => a.TenantId == tenant).OrderByDescending(a => a.CreatedAt).FirstOrDefault());
+        Task.FromResult(Newest(Accounts.Where(a => a.TenantId == tenant)).FirstOrDefault());
+    public Task<IReadOnlyList<PayoutAccount>> ListAsync(Guid? tenant, PayoutReviewStatus? status, int limit, CancellationToken ct, bool everyTenant = false) =>
+        Task.FromResult<IReadOnlyList<PayoutAccount>>(Newest(Accounts.Where(a => (everyTenant ? a.TenantId != null : a.TenantId == tenant) && (status is null || a.ReviewStatus == status))).Take(limit).ToArray());
+    // Same clock in tests: the later insert is the newer row.
+    private IEnumerable<PayoutAccount> Newest(IEnumerable<PayoutAccount> rows) => rows.OrderByDescending(a => a.CreatedAt).ThenByDescending(Accounts.IndexOf);
     public Task<PayoutAccount?> ActiveAsync(Guid? tenant, CancellationToken ct) =>
         Task.FromResult(Accounts.FirstOrDefault(a => a.TenantId == tenant && a.Status == ActiveStatus.ACTIVE));
     public Task<PayoutAccount?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Accounts.FirstOrDefault(a => a.PayoutAccountId == id));
+    public Task<PayoutAccount?> TrackedAsync(Guid id, CancellationToken ct) => FindAsync(id, ct);
     public void Add(PayoutAccount account) => Accounts.Add(account);
+    public readonly List<OutboxMessage> Events = new();
+    public void AddEvent(OutboxMessage message) => Events.Add(message);
     public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
 }
 
@@ -137,6 +146,30 @@ public sealed class FakeCipher : IMerchantCipher
     {
         var parts = Encoding.UTF8.GetString(binding.CredentialCiphertext).Split('|');
         return new MerchantSecrets { ApiKey = parts[0], ChecksumKey = parts[1] };
+    }
+}
+
+/// <summary>PayOS account check: reports a fixed bank account, or fails like PayOS with wrong keys.</summary>
+public sealed class FakeProbe : IPayOsAccountProbe
+{
+    public PayOsBankAccount Bank { get; set; } = new("970436", "0123456789", "HIEP HOI DOANH NGHIEP");
+    public string? Failure { get; set; }
+    public int Calls { get; private set; }
+    public Task<PayOsBankAccount> ProbeAsync(string merchantId, MerchantSecrets keys, CancellationToken ct)
+    {
+        Calls++;
+        return Failure is { } code ? throw new BillingException(422, code) : Task.FromResult(Bank);
+    }
+}
+
+/// <summary>IAM step-up proof: "ok" passes for any account and purpose, anything else fails.</summary>
+public sealed class FakeStepUp : IStepUpVerifier
+{
+    public List<(Guid Account, string Purpose)> Checked { get; } = new();
+    public Task<bool> VerifyAsync(string? proof, Guid accountId, string purpose, CancellationToken ct)
+    {
+        Checked.Add((accountId, purpose));
+        return Task.FromResult(proof == "ok");
     }
 }
 

@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications;
 
 using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Domain.Enums;
@@ -24,6 +25,11 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
     {
         if (!envelope.Valid())
             throw new ApplicationValidationException("Invalid Billing envelope.");
+        if (envelope.EventType == BillingInvoiceEnvelope.PayoutType)
+        {
+            await PayoutNoticeAsync(envelope, ct);
+            return;
+        }
         var payload = envelope.Payload;
         if (payload.GetProperty("sourceType").GetString() != "PLATFORM_SUBSCRIPTION")
             return;
@@ -74,6 +80,31 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
         var payment = new PlatformSubscriptionPaymentVerified(envelope.EventId, invoiceId, tenantId, subscriptionId, envelope.OccurredAt, envelope.OccurredAt, null, envelope.EventType, envelope.ProducerService, envelope.AggregateId);
         await mediator.Send(new BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands.ProcessVerifiedPayment.ProcessVerifiedPaymentCommand(payment, raw, clock.GetUtcNow()), ct);
     }
+
+    /// <summary>Queues the in-app notice and records the Billing event as processed in one save; replays add nothing.</summary>
+    private async Task PayoutNoticeAsync(BillingInvoiceEnvelope envelope, CancellationToken ct)
+    {
+        var payload = envelope.Payload;
+        var fact = new PayoutAccountNotice.Fact(payload.GetProperty("tenantId").GetGuid(), payload.GetProperty("payoutAccountId").GetGuid(),
+            payload.GetProperty("action").GetString() ?? "", Text(payload, "bankName"), Text(payload, "accountLast4"));
+        if (!PayoutAccountNotice.Valid(fact) || fact.PayoutAccountId != envelope.AggregateId)
+            throw new ApplicationValidationException("Invalid Billing payout correlation.");
+        var raw = JsonSerializer.Serialize(envelope, BillingInvoiceEnvelope.Json);
+        var seen = await db.InboxMessages.AsNoTracking().SingleOrDefaultAsync(x => x.EventId == envelope.EventId, ct);
+        if (seen is not null)
+        {
+            if (seen.EventType != envelope.EventType || !JsonNode.DeepEquals(JsonNode.Parse(seen.Payload), JsonNode.Parse(raw)))
+                throw new ConflictException("Event integrity violation.");
+            if (seen.Status == InboxMessageStatus.PROCESSED)
+                return;
+        }
+        db.OutboxMessages.Add(OutboxMessageRules.Create(envelope.EventId, PayoutAccountNotice.EventType, "PayoutAccount", fact.PayoutAccountId, 1,
+            JsonSerializer.Serialize(fact, new JsonSerializerOptions(JsonSerializerDefaults.Web)), clock.GetUtcNow()));
+        await IgnoreAsync(envelope, raw, ct);
+    }
+
+    private static string? Text(JsonElement payload, string name) =>
+        payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private async Task IgnoreAsync(BillingInvoiceEnvelope envelope, string raw, CancellationToken ct)
     {

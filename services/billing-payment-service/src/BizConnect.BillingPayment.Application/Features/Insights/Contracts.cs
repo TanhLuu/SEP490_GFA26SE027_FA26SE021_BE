@@ -18,4 +18,6 @@ public interface IInsightsStore
     Task<int> StatusCountAsync(Guid tenant, InvoiceStatus status, CancellationToken ct);
     Task<decimal?> CollectedAsync(Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct);
     Task<InvoiceStatusHistory[]> HistoryAsync(Guid tenant, Guid? after, int size, CancellationToken ct);
+    /// <summary>Submitted receiving accounts of the association after the cursor, by id; at most <paramref name="size"/> + 1.</summary>
+    Task<PayoutAccount[]> PayoutReviewsAsync(Guid tenant, Guid? after, int size, CancellationToken ct);
 }

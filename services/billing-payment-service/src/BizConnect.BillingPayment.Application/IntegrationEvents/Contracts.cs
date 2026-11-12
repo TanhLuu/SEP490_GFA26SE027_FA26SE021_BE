@@ -69,7 +69,7 @@ public sealed record RetrySettings(int MaxAttempts = 8, int BaseSeconds = 2, int
 
 public static class DeliveryRules
 {
-    public static bool SupportedOutbox(string type, int version) => version == 1 && type is "billing.membership_fee.invoice_issued.v1" or "billing.invoice.status_changed.v1";
+    public static bool SupportedOutbox(string type, int version) => version == 1 && type is "billing.membership_fee.invoice_issued.v1" or "billing.invoice.status_changed.v1" or PayoutAccountEvents.ReviewChanged;
     public static string Failure(string code, DateTimeOffset? next) => JsonSerializer.Serialize(new { code, nextAttemptAt = next }, IntegrationEnvelope.Json);
     public static DateTimeOffset? NextAttempt(string? metadata)
     {

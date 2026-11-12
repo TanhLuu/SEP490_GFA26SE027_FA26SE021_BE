@@ -602,6 +602,26 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("payout_account_id");
 
+                    b.Property<string>("AccountHolder")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("account_holder");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("account_number");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("bank_bin");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("bank_name");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -617,11 +637,57 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("credential_key_version");
 
+                    b.Property<DateTimeOffset?>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<Guid?>("LockedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("locked_by");
+
                     b.Property<string>("MerchantId")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("merchant_id");
+
+                    b.Property<string>("ProviderAccountName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("provider_account_name");
+
+                    b.Property<string>("ProviderAccountNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider_account_number");
+
+                    b.Property<string>("ProviderBankBin")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider_bank_bin");
+
+                    b.Property<DateTimeOffset?>("ProviderCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("provider_checked_at");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("review_note");
+
+                    b.Property<string>("ReviewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("review_status");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
 
                     b.Property<string>("ScopeType")
                         .IsRequired()
@@ -635,9 +701,25 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("unlocked_at");
+
+                    b.Property<Guid?>("UnlockedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unlocked_by");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -658,9 +740,21 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("status = 'ACTIVE' AND tenant_id IS NOT NULL");
 
+                    b.HasIndex(new[] { "ReviewStatus", "SubmittedAt" }, "IX_PayoutAccount_review_queue");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_PayoutAccount_tenant_id_pending")
+                        .IsUnique()
+                        .HasFilter("review_status = 'PENDING'");
+
                     b.ToTable("PayoutAccount", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PayoutAccount_active_approved", "status <> 'ACTIVE' OR review_status = 'APPROVED'");
+
                             t.HasCheckConstraint("CK_PayoutAccount_active_keys", "status <> 'ACTIVE' OR (octet_length(credential_ciphertext) >= 30 AND credential_key_version <> '')");
+
+                            t.HasCheckConstraint("CK_PayoutAccount_locked_inactive", "locked_at IS NULL OR status = 'INACTIVE'");
+
+                            t.HasCheckConstraint("CK_PayoutAccount_review_status", "review_status IN ('PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN')");
 
                             t.HasCheckConstraint("CK_PayoutAccount_scope", "(scope_type = 'PLATFORM' AND tenant_id IS NULL) OR (scope_type = 'TENANT' AND tenant_id IS NOT NULL AND tenant_id <> '00000000-0000-0000-0000-000000000000'::uuid)");
 

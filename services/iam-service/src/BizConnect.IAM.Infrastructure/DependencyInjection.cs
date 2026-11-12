@@ -89,6 +89,7 @@ public static class DependencyInjection
         services.AddSingleton<IRsaSigningKeys>(sp => new FileRsaSigningKeys(
             DevelopmentRsaKeys.Resolve(sp.GetRequiredService<JwtOptions>(), sp.GetRequiredService<IHostEnvironment>())));
         services.AddSingleton<IAccessTokenService, JwtAccessTokenService>();
+        services.AddSingleton<IStepUpTokenService, JwtStepUpTokenService>();
         services.AddSingleton<IDummyPasswordVerifier, DummyPasswordVerifier>();
         services.AddHostedService<AuthenticationStartup>();
         services.AddScoped<IAuthenticationStore, AuthenticationStore>();

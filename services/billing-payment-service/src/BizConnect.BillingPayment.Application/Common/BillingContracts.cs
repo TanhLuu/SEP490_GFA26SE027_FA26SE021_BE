@@ -14,6 +14,12 @@ public interface IBillingIdentityVerifier
     Task<BillingIdentity?> VerifyAsync(string bearer, CancellationToken ct);
 }
 
+/// <summary>Verifies IAM's short-lived proof that the caller just re-entered their password (and MFA code) for <c>purpose</c>.</summary>
+public interface IStepUpVerifier
+{
+    Task<bool> VerifyAsync(string? proof, Guid accountId, string purpose, CancellationToken ct);
+}
+
 public interface IBillingActor
 {
     BillingIdentity? Identity { get; }

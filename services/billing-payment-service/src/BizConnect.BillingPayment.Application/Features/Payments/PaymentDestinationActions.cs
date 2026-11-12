@@ -12,4 +12,8 @@ public sealed class PaymentDestinationActions(IPayOsRuntime runtime, IPayoutAcco
         BillingActor.Require(account.MerchantId == intent.DestinationReferenceSnapshot, 422, "PAYMENT_DESTINATION_CHANGED");
         return await runtime.DestinationAsync(account.MerchantId, PayoutReferences.Of(account.PayoutAccountId), ct);
     }
+
+    /// <summary>Whether PayOS still pays the checkout into the bank account the Super Admin approved.</summary>
+    public async Task<bool> PaysApprovedAccountAsync(PaymentIntent intent, PayOsBankAccount? reported, CancellationToken ct) =>
+        reported is null || await accounts.FindAsync(intent.PayoutAccountId, ct) is not { } account || PayoutBankRules.Same(account, reported);
 }

@@ -26,6 +26,37 @@ public sealed class CreatePaymentTests
         Assert.Empty(_w.Ledger.Intents);
     }
 
+    [Fact]
+    public async Task LinkToAnotherBankAccountIsNotHandedOut()
+    {
+        var account = _w.Receiving();
+        account.ProviderBankBin = "970436";
+        account.ProviderAccountNumber = "0123456789";
+        account.ProviderAccountName = "HIEP HOI DOANH NGHIEP";
+        _w.PayOs.Bank = new("970436", "9999999999", "NGUOI KHAC");
+        var cancelled = new List<long>();
+        _w.PayOs.Cancel = code => { cancelled.Add(code); return new(code, 500000, 0, "CANCELLED", null, null); };
+
+        await Expect.Failure(() => Pay(_w.MemberInvoice()), "PAYOUT_BANK_ACCOUNT_CHANGED");
+        var intent = Assert.Single(_w.Ledger.Intents.Values);
+        Assert.Equal(PaymentIntentStatus.FAILED, intent.Status);
+        Assert.Null(intent.CheckoutUrl);
+        Assert.Single(cancelled);
+    }
+
+    [Fact]
+    public async Task IntermediaryNumberOfSameHolderIsAccepted()
+    {
+        var account = _w.Receiving();
+        (account.ProviderBankBin, account.ProviderAccountNumber, account.ProviderAccountName) = ("970422", "VQRQACXJ4123", "LUU TIEN ANH");
+        _w.PayOs.Bank = new("970422", "VQRQACXJ9999", "Luu Tien Anh");
+
+        var launch = await Pay(_w.MemberInvoice());
+
+        Assert.NotNull(launch.PayUrl);
+        Assert.Equal(PaymentIntentStatus.PENDING, Assert.Single(_w.Ledger.Intents.Values).Status);
+    }
+
     [Fact, UnitCase("FN-053-01", "UTCID06", "A", Pre = "Association has no ACTIVE default receiving account", Input = "create payment", Return = "No checkout",
         Exception = "BillingException 422 TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE")]
     public Task FN053_01_UTCID06_NoReceivingAccount() => Expect.Failure(() => Pay(_w.MemberInvoice()), "TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE");

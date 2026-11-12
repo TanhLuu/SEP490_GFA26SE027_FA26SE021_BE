@@ -32,7 +32,7 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
         var checkout = Text(data, "checkoutUrl", 2000);
         if (!Uri.TryCreate(checkout, UriKind.Absolute, out var url) || url.Scheme != "https" || url.UserInfo.Length != 0 || !(url.Host == "payos.vn" || url.Host.EndsWith(".payos.vn", StringComparison.Ordinal)))
             throw new BillingException(502, "PAYOS_PAYMENT_URL_INVALID");
-        return new(true, checkout, Details(data));
+        return new(true, checkout, Details(data), Bank(data));
     }
 
     public async Task<PayOsPaymentState> QueryAsync(PayOsDestination destination, long orderCode, CancellationToken ct)
@@ -139,6 +139,10 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
             throw new BillingException(502, "PAYOS_RESPONSE_SIGNATURE_INVALID");
         return data;
     }
+
+    // Signed with the rest of `data`; absent fields leave the payout check to the approved account alone.
+    private static PayOsBankAccount? Bank(JsonElement data) =>
+        OptionalText(data, "bin", 20) is { } bin && OptionalText(data, "accountNumber", 40) is { } number ? new(bin, number, OptionalText(data, "accountName", 200) ?? string.Empty) : null;
 
     private static PayOsPaymentDetails Details(JsonElement data)
     {

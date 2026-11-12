@@ -2,6 +2,7 @@ using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Application.Features.Mfa.Commands.ConfirmTotp;
 using BizConnect.IAM.Application.Features.Mfa.Commands.DisableTotp;
+using BizConnect.IAM.Application.Features.Mfa.Commands.IssueStepUp;
 using BizConnect.IAM.Application.Features.Mfa.Commands.RegenerateRecoveryCodes;
 using BizConnect.IAM.Application.Features.Mfa.Commands.ReverifyMfa;
 using BizConnect.IAM.Application.Features.Mfa.Commands.SetupTotp;
@@ -34,6 +35,10 @@ public sealed class MyMfaController(IMediator mediator, ICurrentAccount current)
     [HttpPost("recovery-codes/regenerate")]
     public Task<MfaRecoveryResult> Regenerate(MfaPasswordRequest request, CancellationToken ct)
         => mediator.Send(new RegenerateRecoveryCodesCommand(current.AccountId, current.SessionId, request), ct);
+    /// <summary>Proof for another service that the caller just re-entered the password (and MFA code); valid 5 minutes, one purpose.</summary>
+    [HttpPost("~/api/accounts/me/step-up")]
+    public Task<StepUpResult> StepUp(StepUpRequest request, CancellationToken ct)
+        => mediator.Send(new IssueStepUpCommand(current.AccountId, current.SessionId, request), ct);
     [HttpPost("reverify")]
     public async Task<IActionResult> Reverify(MfaCodeRequest request, CancellationToken ct)
     { await mediator.Send(new ReverifyMfaCommand(current.AccountId, current.SessionId, request), ct); return NoContent(); }

@@ -10,6 +10,11 @@ public interface ICurrentAccount
     Guid AccountId { get; }
     Guid SessionId { get; }
 }
+/// <summary>Signs the short-lived proof that the session owner just re-entered their password (and MFA code) for one purpose.</summary>
+public interface IStepUpTokenService
+{
+    Features.Mfa.StepUpResult Issue(Guid accountId, Guid sessionId, string purpose, bool mfa, DateTimeOffset now);
+}
 /// <summary>Issues short-lived signed JWTs for an already authorized session; JWT strings are not persisted.</summary>
 public interface IAccessTokenService
 {
