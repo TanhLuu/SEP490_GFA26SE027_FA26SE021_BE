@@ -14,7 +14,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.External;
 // Uses existing owner/association HTTP contracts with the original IAM bearer; no sibling database access.
 public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccessor accessor, IConfiguration config, IHostEnvironment environment, ICurrentActor actor, CommunityPrivateClient privateClient) : IEventParticipantBoundary, IContentMembershipBoundary, IVotingEligibilityProvider, IVotingMembershipResolver
 {
-    private sealed record Membership(Guid Id, Guid Tenant, Guid Company, Guid Package, string Status);
+    // Package is null until the company picks one (a PENDING_FEE membership accepted by the association).
+    private sealed record Membership(Guid Id, Guid Tenant, Guid Company, Guid? Package, string Status);
     public async Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct)
     {
         var(usable, memberships) = await OwnedAsync(accountId, companyId, ct);
@@ -221,7 +222,7 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
                     throw new ExternalDependencyUnavailableException();
                 foreach (var x in items.EnumerateArray())
                 {
-                    var m = new Membership(x.GetProperty("membershipId").GetGuid(), x.GetProperty("tenantId").GetGuid(), x.GetProperty("companyId").GetGuid(), x.GetProperty("packageId").GetGuid(), x.GetProperty("status").GetString()!);
+                    var m = new Membership(x.GetProperty("membershipId").GetGuid(), x.GetProperty("tenantId").GetGuid(), x.GetProperty("companyId").GetGuid(), x.GetProperty("packageId").ValueKind == JsonValueKind.Null ? null : x.GetProperty("packageId").GetGuid(), x.GetProperty("status").GetString()!);
                     if (m.Id == Guid.Empty || m.Tenant == Guid.Empty || m.Company == Guid.Empty || m.Package == Guid.Empty || m.Status is not ("PENDING_FEE" or "ACTIVE" or "SUSPENDED" or "EXPIRED" or "CANCELLED") || rows.Any(y => y.Id == m.Id))
                         throw new ExternalDependencyUnavailableException();
                     rows.Add(m);

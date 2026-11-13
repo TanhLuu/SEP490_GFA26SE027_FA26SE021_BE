@@ -15,7 +15,7 @@ public sealed class LoginCommandHandler(IAccountLifecycleStore accounts, IAuthen
     IPasswordHasher passwords, IDummyPasswordVerifier dummy, ISecureTokenService tokens,
     SessionTokenIssuer issuer, SessionActions sessionActions, LoginSecurityPolicy security, SessionOptions sessions,
     IMfaRequirementEvaluator mfa, IMfaChallengeTokens challenges, TotpOptions totp,
-    PasswordPolicyOptions passwordOptions, TimeProvider clock) : IRequestHandler<LoginCommand, LoginResult>
+    PasswordPolicyOptions passwordOptions, TimeProvider clock, IAdministrationRoleReader? roles = null) : IRequestHandler<LoginCommand, LoginResult>
 {
     private sealed record Outcome(LoginResult? Pair, IamException? Error);
 
@@ -53,6 +53,11 @@ public sealed class LoginCommandHandler(IAccountLifecycleStore accounts, IAuthen
             };
             if (statusError is not null) return new Outcome(null, new IamException(statusError, ErrorKind.Forbidden));
             if (security.IsLocked(state, now)) return new Outcome(null, new IamException("ACCOUNT_TEMPORARILY_LOCKED", ErrorKind.Locked));
+            // The Business app serves company owners only: administration accounts stop here, with the right
+            // password, before an MFA step, a device record or a session exists.
+            if (string.Equals(request.Channel, "BUSINESS_MOBILE", StringComparison.Ordinal) && roles is not null &&
+                await roles.HoldsAdministrationRoleAsync(account.AccountId, now, cancel))
+                return new Outcome(null, new IamException("WEB_ONLY_ACCOUNT", ErrorKind.Forbidden));
             Device? device = null;
             if (!string.IsNullOrEmpty(request.Device?.Identifier))
             {

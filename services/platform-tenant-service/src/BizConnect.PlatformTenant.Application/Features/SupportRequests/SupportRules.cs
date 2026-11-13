@@ -13,6 +13,9 @@ public static class SupportRules
     public static SupportRequestListItemResponse ListItem(SupportRequest row) => new(row.SupportRequestId, row.TenantId, row.Subject, row.Status, row.CreatedAt, row.ResolvedAt, row.RequesterCompanyId, row.RecipientTenantId, null);
     public static SupportRequestResponse View(SupportRequest row) => new(row.SupportRequestId, row.TenantId, row.RequesterAccountId, row.Subject, row.Description, row.Status, row.CreatedAt, row.ResolvedAt, row.Version, row.ResolutionText, row.RequesterCompanyId, row.RecipientTenantId);
     public static string InputHash(string role, string action, string body, Guid[] ids) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { role, action, body, ids })))).ToLowerInvariant();
+    /// <summary>Resolution note used when the receiver ends a request without writing one.</summary>
+    public const string DefaultResolution = "Yêu cầu đã được đánh dấu là đã giải quyết.";
+
     public static (SupportMessage Message, OutboxMessage Notice) Activity(SupportRequest request, Guid? actor, string role, string kind, string body, DateTimeOffset now, Guid? clientId = null, string? hash = null)
     {
         var message = new SupportMessage

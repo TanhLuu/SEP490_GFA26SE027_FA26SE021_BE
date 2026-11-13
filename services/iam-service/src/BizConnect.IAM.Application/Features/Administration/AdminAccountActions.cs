@@ -19,7 +19,7 @@ public sealed class AdminAccountActions(IAccountLifecycleStore accounts, IScoped
 
     public void Event(string type, Guid target, string reason, object change, DateTimeOffset now) => accounts.AddEvent(new OutboxMessage
     {
-        EventId = Guid.NewGuid(), EventType = type, AggregateType = "Account", AggregateId = target, PayloadVersion = 1, OccurredAt = now, Status = OutboxMessageStatus.PENDING,
+        EventId = Guid.NewGuid(), EventType = type, AggregateType = "Account", AggregateId = target, PayloadVersion = 1, OccurredAt = now,
         Payload = JsonSerializer.SerializeToDocument(new { actorAccountId = Actor, targetAccountId = target, action = type, reason, change, occurredAt = now })
     });
 }

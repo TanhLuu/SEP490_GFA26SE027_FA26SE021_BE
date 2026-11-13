@@ -11,7 +11,7 @@ using System.Text.Json;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.PlatformSubscriptionInvoices.Commands.CreatePlatform;
-public sealed class CreatePlatformCommandHandler(PaymentCheckoutActions checkout, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<CreatePlatformCommand, PaymentLaunch>
+public sealed class CreatePlatformCommandHandler(PaymentCheckoutActions checkout, IBillingServiceActor caller) : IRequestHandler<CreatePlatformCommand, PaymentLaunch>
 {
     public Task<PaymentLaunch> Handle(CreatePlatformCommand command, CancellationToken ct)
     {

@@ -8,7 +8,7 @@ using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
 using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling;
-public sealed class BillingStatusHandleVerifiedBillingCommandHandler(BillingInvoiceStatusHandlerActions actions, ICompanyDataStore store, TimeProvider clock, IBillingMembershipFeeClient billing) : IRequestHandler<BillingStatusHandleVerifiedBillingCommand, BillingEventResult>
+public sealed class BillingStatusHandleVerifiedBillingCommandHandler(BillingInvoiceStatusHandlerActions actions, ICompanyDataStore store, TimeProvider clock) : IRequestHandler<BillingStatusHandleVerifiedBillingCommand, BillingEventResult>
 {
     public Task<BillingEventResult> Handle(BillingStatusHandleVerifiedBillingCommand request, CancellationToken ct)
     {

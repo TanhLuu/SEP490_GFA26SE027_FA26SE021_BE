@@ -35,10 +35,6 @@ public sealed class B2BLifecycleMaintenance(B2BNetworkingDbContext db, Applicati
                         AggregateType = "MembershipBenefit", AggregateId = post.CompanyId, PayloadVersion = 1,
                         Payload = JsonSerializer.Serialize(release), OccurredAt = now });
                 }
-                db.Outbox.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = "BizConnect.B2BNetworking.BusinessNeedClosed.v1",
-                    AggregateType = "BusinessNeed", AggregateId = post.BusinessNeedId, PayloadVersion = 1, OccurredAt = now,
-                    Payload = JsonSerializer.Serialize(new Application.Features.BusinessNeeds.BusinessNeedChangedV1(post.BusinessNeedId,
-                        post.CompanyId, post.Version, post.Status.ToString(), post.UpdatedAt, "AUTO_EXPIRY")) });
             }
             var meetings = await db.Meetings.Where(x => x.Status == MeetingStatus.PROPOSED && x.StartsAt <= now)
                 .OrderBy(x => x.MeetingId).Take(50).ToListAsync(ct);

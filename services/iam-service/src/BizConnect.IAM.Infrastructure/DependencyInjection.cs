@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Infrastructure.External;
-using BizConnect.IAM.Infrastructure.Messaging;
 using Microsoft.Extensions.Hosting;
 
 namespace BizConnect.IAM.Infrastructure;
@@ -111,6 +110,7 @@ public static class DependencyInjection
         services.AddSingleton<IMfaChallengeTokens, MfaChallengeTokens>();
         services.AddScoped<IMfaStore, MfaStore>();
         services.AddScoped<IMfaRequirementEvaluator, MfaStore>();
+        services.AddScoped<IAdministrationRoleReader, MfaStore>();
         services.AddScoped<IAuthorizationStore, AuthorizationStore>();
         services.AddScoped<IRoleHolderReader, RoleHolderReader>();
         services.AddScoped<IAuthorizationSeeder, AuthorizationSeeder>();

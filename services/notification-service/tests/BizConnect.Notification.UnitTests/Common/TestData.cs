@@ -34,7 +34,7 @@ public static class TestData
         "noreply@bizconnect.vn", "BizConnect", null);
 
     public const string ResetSubject = "Đặt lại mật khẩu";
-    public const string ResetBody = "<p>Xin chào {{displayName}}</p><p><a href=\"{{actionUrl}}\">Đặt lại mật khẩu</a> trước {{expiresAt}}</p>";
+    public const string ResetBody = "<p>Xin chào {{displayName}}</p><p>Mã: {{code}}</p><p><a href=\"{{actionUrl}}\">Đặt lại mật khẩu</a> trước {{expiresAt}}</p>";
 
     public static NotificationTemplate Template(string code = "PASSWORD_RESET_EMAIL", CatalogStatus status = CatalogStatus.ACTIVE) => new()
     {
@@ -54,7 +54,7 @@ public static class TestData
     public static EmailDeliveryRequest Delivery(params EmailVariable[] variables) => new(Guid.NewGuid(), "PASSWORD_RESET", Guid.NewGuid(),
         "an.nguyen@example.com", "Nguyễn An",
         variables.Length == 0
-            ? [new("displayName", "Nguyễn An"), new("actionUrl", "https://app.bizconnect.vn/reset?token=abc"), new("expiresAt", "10:00 02/11/2026")]
+            ? [new("displayName", "Nguyễn An"), new("code", "123456"), new("actionUrl", "https://app.bizconnect.vn/reset?code=123456"), new("expiresAt", "10:00 02/11/2026")]
             : variables,
         Guid.NewGuid());
 }

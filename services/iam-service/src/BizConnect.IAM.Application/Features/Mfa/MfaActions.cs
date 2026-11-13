@@ -143,7 +143,7 @@ public sealed class MfaActions(IAccountLifecycleStore accounts, IAuthenticationS
     {
         var id = Guid.NewGuid();
         accounts.AddEvent(new OutboxMessage { EventId = id, EventType = type, AggregateType = "Account", AggregateId = context.Account.AccountId,
-            PayloadVersion = 1, OccurredAt = context.Now, Status = OutboxMessageStatus.PENDING,
+            PayloadVersion = 1, OccurredAt = context.Now,
             Payload = JsonSerializer.SerializeToDocument(new { eventId = id, accountId = context.Account.AccountId, factorId,
                 sessionId = context.Session.SessionId, occurredAt = context.Now, authenticationMethod = method, eventVersion = 1 }) });
     }

@@ -13,7 +13,7 @@ using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProv
 
 namespace BizConnect.BillingPayment.Application.Features.PlatformSubscriptionInvoices.Commands.Refresh;
 public sealed record RefreshCommand(Guid Tenant, Guid Subscription, Guid InvoiceId, Guid IntentId) : ICommand<PaymentIntentView>;
-public sealed class RefreshCommandHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<RefreshCommand, PaymentIntentView>
+public sealed class RefreshCommandHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IBillingServiceActor caller) : IRequestHandler<RefreshCommand, PaymentIntentView>
 {
     public async Task<PaymentIntentView> Handle(RefreshCommand command, CancellationToken ct)
     {

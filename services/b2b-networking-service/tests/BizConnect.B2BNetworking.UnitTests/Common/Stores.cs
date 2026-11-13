@@ -19,7 +19,6 @@ public sealed class NetworkingStore : INetworkingStore
     public readonly List<BusinessIntroduction> Introductions = new();
     public readonly List<ConnectionHistory> History = new();
     public readonly List<ConnectionContext> Contexts = new();
-    public readonly List<InteractionView> Interactions = new();
 
     public Task<BusinessIntroduction?> GetIntroductionAsync(Guid id, CancellationToken ct) => Task.FromResult(Introductions.FirstOrDefault(i => i.IntroductionId == id));
     public void Add(BusinessIntroduction introduction) => Introductions.Add(introduction);
@@ -39,8 +38,6 @@ public sealed class NetworkingStore : INetworkingStore
     public Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct) => Task.FromResult<ConnectionDetailView?>(null);
     public Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct,
         string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false) => Task.FromResult(new PagedResult<ConnectionView>([], page, size, 0));
-    public Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct) =>
-        Task.FromResult(new PagedResult<InteractionView>(Interactions, page, size, Interactions.Count));
 }
 
 /// <summary>Company status, association memberships and BUY/SELL posts.</summary>

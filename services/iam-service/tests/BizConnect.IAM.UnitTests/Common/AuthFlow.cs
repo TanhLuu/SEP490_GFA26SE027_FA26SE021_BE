@@ -14,7 +14,7 @@ public static class AuthFlow
 
     public static Task<LoginResult> Login(this IamHarness h, LoginRequest request) =>
         new LoginCommandHandler(h.Accounts, h.Auth, h.Hasher, h.Dummy, h.Tokens, h.Issuer(), h.SessionActions(),
-            new LoginSecurityPolicy(new LoginSecurityOptions()), h.Sessions, h.Requirement, h.Challenges, h.Totp, h.PasswordOptions, h.Clock)
+            new LoginSecurityPolicy(new LoginSecurityOptions()), h.Sessions, h.Requirement, h.Challenges, h.Totp, h.PasswordOptions, h.Clock, h.Requirement)
             .Handle(new(request, IPAddress.Loopback), default);
 
     public static Task<TokenPair> Refresh(this IamHarness h, string refreshToken) =>

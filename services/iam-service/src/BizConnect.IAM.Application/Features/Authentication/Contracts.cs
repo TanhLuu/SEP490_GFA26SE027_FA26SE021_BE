@@ -5,6 +5,9 @@ public sealed class LoginRequest
     public string Email { get; init; } = "";
     public string Password { get; init; } = "";
     public LoginDevice? Device { get; init; }
+    /// <summary>"BUSINESS_MOBILE" from the Business app: administration accounts are refused there after the
+    /// password check, before any MFA step or session (they sign in on the Web).</summary>
+    public string? Channel { get; init; }
 }
 public sealed class LoginDevice
 {

@@ -5,7 +5,7 @@ using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Documents;
 using BizConnect.CompanyMembership.Application.Features.Verification;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Queries.DownloadVerificationDocument;
-public sealed class DownloadVerificationDocumentQueryHandler(CompanyVerificationActions actions, ICompanyDataStore store, IBusinessActor actor, IDocumentStorage storage) : IRequestHandler<DownloadVerificationDocumentQuery, DocumentDownload>
+public sealed class DownloadVerificationDocumentQueryHandler(ICompanyDataStore store, IBusinessActor actor, IDocumentStorage storage) : IRequestHandler<DownloadVerificationDocumentQuery, DocumentDownload>
 {
     public async Task<DocumentDownload> Handle(DownloadVerificationDocumentQuery request, CancellationToken ct)
     {

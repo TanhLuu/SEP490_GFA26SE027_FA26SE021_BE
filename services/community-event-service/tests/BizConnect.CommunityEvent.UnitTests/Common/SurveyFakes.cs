@@ -58,6 +58,11 @@ internal sealed class SurveyStore : ISurveyStore, ISurveyResultStore, ISurveyAud
     public Task<T> WithReadLockAsync<T>(Guid tenantId, Guid surveyId, Func<Survey?, Task<T>> query, CancellationToken ct) { ReadLocks++; var s = Find(tenantId, surveyId); return query(s is null ? null : SurveyData.Clone(s)); }
     public void AddResponse(SurveyResponse response) => Responses.Add(response);
     public Task<bool> HasParticipatedAsync(Guid surveyId, Guid companyId, CancellationToken ct) => Task.FromResult(Participations.Any(p => p.SurveyId == surveyId && p.CompanyId == companyId));
+    public Task<SurveyOwnResponse?> FindCompanyResponseAsync(Guid surveyId, Guid companyId, CancellationToken ct)
+    {
+        var response = Responses.Where(r => r.SurveyId == surveyId && r.CompanyId == companyId).OrderByDescending(r => r.SubmittedAt).FirstOrDefault();
+        return Task.FromResult(response is null ? null : new SurveyOwnResponse(response.SubmittedAt, response.Answers.Select(a => new SurveyOwnAnswerDto(a.QuestionId, a.TextValue, a.NumberValue, a.Options.Select(o => o.OptionId).ToList())).ToList()));
+    }
     public void AddParticipation(SurveyParticipation participation) { if (Participations.Any(p => p.SurveyId == participation.SurveyId && p.CompanyId == participation.CompanyId)) throw new ConflictException(); Participations.Add(participation); }
     public Task<PageResult<SurveySummary>> ListAsync(Guid tenantId, PageRequest page, string? status, ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct, string? view = null)
     {

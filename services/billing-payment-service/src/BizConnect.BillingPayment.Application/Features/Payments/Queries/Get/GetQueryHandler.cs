@@ -11,7 +11,7 @@ using System.Text.Json;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Queries.Get;
-public sealed class GetQueryHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<GetQuery, PaymentStatusView>
+public sealed class GetQueryHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IBillingActor actor) : IRequestHandler<GetQuery, PaymentStatusView>
 {
     public async Task<PaymentStatusView> Handle(GetQuery command, CancellationToken ct)
     {

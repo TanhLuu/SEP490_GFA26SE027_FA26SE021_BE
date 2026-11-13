@@ -27,8 +27,6 @@ public sealed class NetworkingSchemaFilter : ISchemaFilter
             { text.MaxLength = 4000; text.Description = "Optional descriptive text. Do not include private contact, bank, payment or contract data."; }
         if (context.Type.Name == "ConnectionTransitionInput" && schema.Properties.TryGetValue("expectedVersion", out var version))
         { version.Minimum = 0; version.Description = "Required last-read Connection Version; stale values return 409."; }
-        if (context.Type.Name == "InteractionView")
-            schema.Description = "Own Company interaction history: introductions, requests, contexts, connection transitions, and meetings.";
     }
     private static void Enum(OpenApiSchema schema, string name, IEnumerable<string> values)
     {

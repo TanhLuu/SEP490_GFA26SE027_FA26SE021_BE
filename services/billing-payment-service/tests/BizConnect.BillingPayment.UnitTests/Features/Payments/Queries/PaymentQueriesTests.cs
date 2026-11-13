@@ -14,7 +14,7 @@ public sealed class PaymentQueriesTests
     private readonly PaymentWorld _w = new();
 
     private Task<InvoiceCheckoutSummary> Summary(BillingIdentity who, Guid invoice) =>
-        new CheckoutSummaryQueryHandler(_w.Settlement(), Who.Actor(who), _w.Clock).Handle(new CheckoutSummaryQuery(invoice), default);
+        new CheckoutSummaryQueryHandler(_w.Settlement(), Who.Actor(who)).Handle(new CheckoutSummaryQuery(invoice), default);
 
     [Fact]
     public Task SuperAdmin_cannot_read_payment_details_of_a_business_invoice() =>

@@ -18,6 +18,6 @@ public sealed class MemberGetQueryHandler(MemberProfileActions actions, ICompany
         var industries = await store.ListAsync<Industry>(x => ids.Contains(x.IndustryId), ct);
         var registration = await ApprovedBusinessProfile.ViewAsync(store, company.CompanyId, ct);
         var accounts = await owners.LookupAsync(tenant, [company.CompanyId], ct);
-        return new(new(company.CompanyId, company.DisplayName, company.LegalName, company.TaxId, company.Description, company.LogoObjectKey, company.Email, company.Phone, company.Address, industries.OrderBy(x => x.Name).Select(x => new IndustryView(x.IndustryId, x.Code, x.Name)).ToArray()), accounts.Select(x => new MemberAccount(x.DisplayName, x.Email, x.Phone)).ToArray(), registration);
+        return new(new(company.CompanyId, company.DisplayName, company.LegalName, company.TaxId, company.Description, company.LogoObjectKey, company.Email, company.Phone, company.Address, industries.OrderBy(x => x.Name).Select(x => new IndustryView(x.IndustryId, x.Code, x.Name)).ToArray(), company.FoundedDate, company.VerifiedAt is not null), accounts.Select(x => new MemberAccount(x.DisplayName, x.Email, x.Phone)).ToArray(), registration);
     }
 }

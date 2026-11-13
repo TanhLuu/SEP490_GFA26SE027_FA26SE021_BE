@@ -40,7 +40,7 @@ public sealed class SessionActions(IAccountLifecycleStore accounts, IAuthenticat
     {
         var id = Guid.NewGuid();
         accounts.AddEvent(new OutboxMessage { EventId = id, EventType = type, AggregateType = "Account",
-            AggregateId = accountId, PayloadVersion = 1, OccurredAt = now, Status = OutboxMessageStatus.PENDING,
+            AggregateId = accountId, PayloadVersion = 1, OccurredAt = now,
             Payload = JsonSerializer.SerializeToDocument(new { eventId = id, accountId, sessionId, deviceId, reason, occurredAt = now, eventVersion = 1 }) });
     }
 }

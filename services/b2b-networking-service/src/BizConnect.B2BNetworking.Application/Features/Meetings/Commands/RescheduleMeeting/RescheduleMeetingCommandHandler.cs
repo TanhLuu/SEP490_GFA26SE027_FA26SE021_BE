@@ -8,7 +8,7 @@ namespace BizConnect.B2BNetworking.Application.Features.Meetings.Commands.Resche
 
 /// <summary>A participant moves the meeting; the others must accept the new time again.</summary>
 public sealed class RescheduleMeetingCommandHandler(IMeetingStore repository, IMeetingUnitOfWork uow, ICurrentActor actor, IClock clock,
-    MemberBenefitGate benefits, MeetingActions meetings) : IRequestHandler<RescheduleMeetingCommand, MeetingView>
+    MeetingActions meetings) : IRequestHandler<RescheduleMeetingCommand, MeetingView>
 {
     public Task<MeetingView> Handle(RescheduleMeetingCommand r, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
     {

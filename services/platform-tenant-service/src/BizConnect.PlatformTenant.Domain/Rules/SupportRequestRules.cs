@@ -35,27 +35,23 @@ public static class SupportRequestRules
             Status = SupportRequestStatus.OPEN, CreatedAt = now.ToUniversalTime()
         };
     }
-    public static void Reply(this SupportRequest supportRequest, bool receiver)
+    /// <param name="lastFromReceiver">Whether the newest message came from the receiver (null: no message yet).</param>
+    public static void Reply(this SupportRequest supportRequest, bool receiver, bool? lastFromReceiver = null)
     {
         if (supportRequest.Status == SupportRequestStatus.RESOLVED)
-            throw new DomainValidationException("Reopen a resolved support request before replying.");
+            throw new DomainValidationException("The support request is resolved and closed; send a new request instead.");
+        if (lastFromReceiver == receiver)
+            throw new DomainValidationException("Wait for the other side to reply before sending another message.");
         if (receiver && supportRequest.Status == SupportRequestStatus.OPEN) supportRequest.Status = SupportRequestStatus.IN_PROGRESS;
     }
     public static void Resolve(this SupportRequest supportRequest, DateTimeOffset now, string resolution)
     {
-        if (supportRequest.Status != SupportRequestStatus.IN_PROGRESS)
-            throw new DomainValidationException("Reply to the request before resolving it.");
+        // The receiver may end a request at once (no reply needed first); a resolved one stays resolved.
+        if (supportRequest.Status == SupportRequestStatus.RESOLVED)
+            throw new DomainValidationException("The support request is already resolved.");
         supportRequest.ResolutionText = Guard.Required(resolution, 8000, nameof(supportRequest.ResolutionText));
         supportRequest.Status = SupportRequestStatus.RESOLVED;
         supportRequest.ResolvedAt = now.ToUniversalTime();
-    }
-    public static void Reopen(this SupportRequest supportRequest)
-    {
-        if (supportRequest.Status != SupportRequestStatus.RESOLVED)
-            throw new DomainValidationException("Only a resolved support request can be reopened.");
-        supportRequest.Status = SupportRequestStatus.IN_PROGRESS;
-        supportRequest.ResolvedAt = null;
-        supportRequest.ResolutionText = null;
     }
     public static void AdvanceVersion(this SupportRequest supportRequest) => supportRequest.Version++;
 }

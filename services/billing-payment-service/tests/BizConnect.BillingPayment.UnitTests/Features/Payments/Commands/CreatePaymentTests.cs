@@ -14,7 +14,7 @@ public sealed class CreatePaymentTests
     private readonly PaymentWorld _w = new();
 
     private Task<PaymentLaunch> Pay(Invoice invoice, BillingIdentity? who = null, Guid? request = null, string? returnPath = null) =>
-        new CreateCommandHandler(_w.Checkout(who ?? Who.Owner(_w.Company)), _w.Clock)
+        new CreateCommandHandler(_w.Checkout(who ?? Who.Owner(_w.Company)))
             .Handle(new CreateCommand(invoice.InvoiceId, new CreatePaymentIntent(request ?? Guid.NewGuid(), ReturnPath: returnPath)), default);
 
     [Fact, UnitCase("FN-053-01", "UTCID11", "B", Pre = "Invoice total 999 VND", Input = "create payment", Return = "No checkout", Exception = "BillingException 422 PAYMENT_AMOUNT_UNSUPPORTED")]

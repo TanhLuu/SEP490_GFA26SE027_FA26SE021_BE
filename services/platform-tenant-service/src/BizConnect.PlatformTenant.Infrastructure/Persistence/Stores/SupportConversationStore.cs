@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using BizConnect.PlatformTenant.Application.Features.SupportRequests;
 
 using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class SupportConversationStore(PlatformTenantDbContext db) : ISupportMessageStore, ISupportAttachmentStore, ISupportWriteStore
@@ -28,6 +29,7 @@ public sealed class SupportConversationStore(PlatformTenantDbContext db) : ISupp
     }
 
     public Task<SupportMessage?> ExistingAsync(Guid id, Guid actor, Guid client, CancellationToken ct) => db.SupportMessages.SingleOrDefaultAsync(x => x.SupportRequestId == id && x.AuthorAccountId == actor && x.ClientRequestId == client, ct);
+    public Task<SupportAuthorRole?> LastAuthorAsync(Guid id, CancellationToken ct) => db.SupportMessages.AsNoTracking().Where(x => x.SupportRequestId == id && x.AuthorRole != SupportAuthorRole.SYSTEM).OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.MessageId).Select(x => (SupportAuthorRole?)x.AuthorRole).FirstOrDefaultAsync(ct);
     public Task<SupportAttachment[]> PendingAsync(Guid id, Guid actor, Guid[] ids, CancellationToken ct) => db.SupportAttachments.Where(x => ids.Contains(x.AttachmentId) && x.SupportRequestId == id && x.UploadedByAccountId == actor && x.MessageId == null).ToArrayAsync(ct);
     public Task<int> PendingCountAsync(Guid id, Guid actor, CancellationToken ct) => db.SupportAttachments.CountAsync(x => x.SupportRequestId == id && x.UploadedByAccountId == actor && x.MessageId == null, ct);
     public Task<SupportAttachment?> FindAsync(Guid id, Guid attachment, Guid actor, CancellationToken ct) => db.SupportAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.SupportRequestId == id && x.AttachmentId == attachment && (x.MessageId != null || x.UploadedByAccountId == actor), ct);

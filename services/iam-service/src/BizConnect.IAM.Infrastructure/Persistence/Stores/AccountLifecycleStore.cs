@@ -8,7 +8,7 @@ using Npgsql;
 namespace BizConnect.IAM.Infrastructure.Persistence.Stores;
 
 /// <summary>IAM-only transaction adapter; PostgreSQL constraints and account locks arbitrate concurrent lifecycle requests.</summary>
-public sealed class AccountLifecycleStore(IAMDbContext db, IntegrationContext? integration = null) : IAccountLifecycleStore
+public sealed class AccountLifecycleStore(IAMDbContext db) : IAccountLifecycleStore
 {
     public async Task<T> TransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
@@ -78,6 +78,17 @@ public sealed class AccountLifecycleStore(IAMDbContext db, IntegrationContext? i
                 x.ConsumedAt == null && x.InvalidatedAt == null && x.ExpiresAt > now)
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.InvalidatedAt, now), ct);
 
+    public async Task<bool> RecordFailedCodeAsync(Guid id, AccountActionTokenPurpose purpose, int limit, DateTimeOffset now, CancellationToken ct)
+    {
+        var live = db.AccountActionTokens.Where(x => x.AccountId == id && x.Purpose == purpose &&
+            x.ConsumedAt == null && x.InvalidatedAt == null && x.ExpiresAt > now);
+        await live.ExecuteUpdateAsync(set => set
+            .SetProperty(x => x.FailedAttempts, x => x.FailedAttempts + 1)
+            .SetProperty(x => x.InvalidatedAt, x => x.FailedAttempts + 1 >= limit ? now : (DateTimeOffset?)null), ct);
+        return await db.AccountActionTokens.AnyAsync(x => x.AccountId == id && x.Purpose == purpose &&
+            x.InvalidatedAt == now && x.FailedAttempts >= limit, ct);
+    }
+
     public Task<bool> RecentlyIssuedAsync(Guid id, AccountActionTokenPurpose purpose, DateTimeOffset since, CancellationToken ct)
         => db.AccountActionTokens.AnyAsync(x => x.AccountId == id && x.Purpose == purpose && x.CreatedAt > since && x.InvalidatedAt == null && x.ConsumedAt == null, ct);
 
@@ -94,9 +105,5 @@ public sealed class AccountLifecycleStore(IAMDbContext db, IntegrationContext? i
     public void AddRegistration(Account account, AccountSecurityState state, PasswordCredential credential)
         => db.AddRange(account, state, credential);
     public void AddToken(AccountActionToken token) => db.AccountActionTokens.Add(token);
-    public void AddEvent(OutboxMessage message)
-    {
-        Messaging.EventMetadata.Stamp(message, integration ?? new IntegrationContext());
-        db.OutboxMessages.Add(message);
-    }
+    public void AddEvent(OutboxMessage message) => db.OutboxMessages.Add(message);
 }

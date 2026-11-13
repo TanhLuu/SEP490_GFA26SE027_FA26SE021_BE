@@ -35,6 +35,11 @@ public interface IMfaRequirementEvaluator
 {
     Task<MfaDecision> EvaluateAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
 }
+/// <summary>Whether an account holds a live role other than BUSINESS_OWNER (platform or association administration).</summary>
+public interface IAdministrationRoleReader
+{
+    Task<bool> HoldsAdministrationRoleAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
+}
 /// <summary>Conditional TOTP-step, recovery-code and pending-session consumption in the account transaction.</summary>
 public interface IMfaStore
 {

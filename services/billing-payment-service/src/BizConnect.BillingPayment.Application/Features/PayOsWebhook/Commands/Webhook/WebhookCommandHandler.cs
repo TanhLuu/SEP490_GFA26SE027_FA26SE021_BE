@@ -11,7 +11,7 @@ using System.Text.Json;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.PayOsWebhook.Commands.Webhook;
-public sealed class WebhookCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IPayOsClient payOs, TimeProvider clock) : IRequestHandler<WebhookCommand, MediatR.Unit>
+public sealed class WebhookCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IPayOsClient payOs) : IRequestHandler<WebhookCommand, MediatR.Unit>
 {
     public async Task<MediatR.Unit> Handle(WebhookCommand command, CancellationToken ct)
     {

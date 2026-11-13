@@ -6,7 +6,7 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.Knowledge.Commands.KnowledgeDelete;
-public sealed class KnowledgeDeleteCommandHandler(AssociationKnowledgeActions actions, ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock) : IRequestHandler<KnowledgeDeleteCommand>
+public sealed class KnowledgeDeleteCommandHandler(ICompanyDataStore store, IBusinessActor actor, IAiKnowledgeClient client, IAssociationKnowledgeOptions options, TimeProvider clock) : IRequestHandler<KnowledgeDeleteCommand>
 {
     public async Task Handle(KnowledgeDeleteCommand request, CancellationToken ct)
     {

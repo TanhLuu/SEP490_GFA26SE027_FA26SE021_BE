@@ -8,11 +8,18 @@ public sealed class RegisterRequest
     public string DisplayName { get; init; } = "";
     public string? Phone { get; init; }
 }
-public sealed class VerifyEmailRequest { public string Token { get; init; } = ""; }
+public sealed class VerifyEmailRequest
+{
+    public string Email { get; init; } = "";
+    /// <summary>The 6-digit code from the verification email.</summary>
+    public string Code { get; init; } = "";
+}
 public sealed class EmailRequest { public string Email { get; init; } = ""; }
 public sealed class ResetPasswordRequest
 {
-    public string Token { get; init; } = "";
+    public string Email { get; init; } = "";
+    /// <summary>The 6-digit code from the password reset email.</summary>
+    public string Code { get; init; } = "";
     public string NewPassword { get; init; } = "";
 }
 public sealed class ChangePasswordRequest

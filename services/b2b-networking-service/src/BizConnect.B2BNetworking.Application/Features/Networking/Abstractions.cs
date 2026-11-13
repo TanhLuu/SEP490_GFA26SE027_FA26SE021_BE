@@ -39,8 +39,6 @@ public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid Com
 public sealed record ConnectionContextView(Guid ConnectionContextId, Guid ConnectionId, Guid? TenantId,
     string SourceType, Guid? SourceRefId, DateTimeOffset CreatedAt);
 public sealed record ConnectionDetailView(ConnectionView Connection, PagedResult<ConnectionContextView> Contexts);
-public sealed record InteractionView(Guid EntryId, string Kind, Guid ResourceId, DateTimeOffset OccurredAt,
-    string? Status, Guid? TenantId, string? SourceType, Guid? SourceRefId);
 public interface INetworkingStore
 {
     Task<BusinessIntroduction?> GetIntroductionAsync(Guid id, CancellationToken ct);
@@ -56,7 +54,6 @@ public interface INetworkingStore
     Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
     Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
     Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false);
-    Task<PagedResult<InteractionView>> InteractionsAsync(Guid company, int page, int size, CancellationToken ct);
 }
 public static class NetworkingExecution
 {

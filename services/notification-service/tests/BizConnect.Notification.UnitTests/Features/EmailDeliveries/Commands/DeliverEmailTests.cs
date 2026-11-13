@@ -25,13 +25,15 @@ public sealed class DeliverEmailTests
     }
 
     [Fact, UnitCase("FN-056-01", "UTCID05", "N", Pre = "Active sender and active password-reset template", Input = "password reset request",
-        Return = "SENT / SMTP_ACCEPTED; the link is in the e-mail; attempt completed")]
+        Return = "SENT / SMTP_ACCEPTED; the code and the link are in the e-mail; attempt completed")]
     public async Task FN056_01_UTCID05_SendsRenderedEmail()
     {
         var result = await Deliver(TestData.Delivery());
 
         Assert.Equal((DeliveryStatus.SENT, "SMTP_ACCEPTED"), (result.Status, result.Code));
-        Assert.Contains("href=\"https://app.bizconnect.vn/reset?token=abc\"", Assert.Single(_transport.Sent).HtmlBody);
+        var sent = Assert.Single(_transport.Sent);
+        Assert.Contains("href=\"https://app.bizconnect.vn/reset?code=123456\"", sent.HtmlBody);
+        Assert.Contains("123456", sent.HtmlBody);
         Assert.Single(_store.Completions);
     }
 
@@ -39,7 +41,7 @@ public sealed class DeliverEmailTests
         Return = "Name HTML-encoded in the body; markup not injected")]
     public async Task FN056_01_UTCID06_VariablesAreHtmlEncoded()
     {
-        await Deliver(TestData.Delivery(new("displayName", "<b>An</b>"), new("actionUrl", "https://app.bizconnect.vn/reset"), new("expiresAt", "10:00")));
+        await Deliver(TestData.Delivery(new("displayName", "<b>An</b>"), new("code", "123456"), new("actionUrl", "https://app.bizconnect.vn/reset"), new("expiresAt", "10:00")));
 
         Assert.Contains("&lt;b&gt;An&lt;/b&gt;", Assert.Single(_transport.Sent).HtmlBody);
     }

@@ -50,7 +50,7 @@ public sealed class ArticleWorkspaceStore(CommunityEventDbContext db, IPrivateFi
         return row is null ? null : new(row.RevisionId, row.Version, row.SavedAt, row.EditedByAccountId, JsonSerializer.Deserialize<ArticleResponse>(row.Snapshot)!);
     }
 
-    public async Task RecordReadAsync(Guid article, Guid account, DateTimeOffset now, CancellationToken ct) => await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO article_reads (article_id,account_id,first_read_at,last_read_at) VALUES ({article},{account},{now},{now}) ON CONFLICT (article_id,account_id) DO UPDATE SET last_read_at = GREATEST(article_reads.last_read_at,EXCLUDED.last_read_at)", ct);
+    public async Task RecordReadAsync(Guid article, Guid account, DateTimeOffset now, CancellationToken ct) => await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO article_reads (article_id,account_id,last_read_at) VALUES ({article},{account},{now}) ON CONFLICT (article_id,account_id) DO UPDATE SET last_read_at = GREATEST(article_reads.last_read_at,EXCLUDED.last_read_at)", ct);
     public async Task<ArticleStatistics> StatisticsAsync(Guid article, CancellationToken ct)
     {
         var query = db.ArticleReads.AsNoTracking().Where(x => x.ArticleId == article);

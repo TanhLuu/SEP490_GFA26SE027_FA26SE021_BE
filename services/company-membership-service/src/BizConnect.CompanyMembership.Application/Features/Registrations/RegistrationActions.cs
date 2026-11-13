@@ -55,14 +55,13 @@ public sealed class RegistrationActions(ICompanyDataStore store, IBusinessActor 
         return added.Length != 0 || removed.Length != 0;
     }
 
-    public static bool Changed(Company company, RegistrationInput input) => company.TaxId != CompanyProfileRules.TaxId(input.TaxId) || company.LegalName != input.LegalName.Trim() || company.DisplayName != input.DisplayName.Trim() || company.FoundedDate != input.FoundedDate || company.Description != Clean(input.Description) || company.LogoObjectKey != Clean(input.LogoObjectKey) || company.Email != Clean(input.Email) || company.Phone != CompanyProfileRules.PhoneNumber(input.Phone) || company.Address != Clean(input.Address);
+    public static bool Changed(Company company, RegistrationInput input) => company.TaxId != CompanyProfileRules.TaxId(input.TaxId) || company.LegalName != input.LegalName.Trim() || company.DisplayName != input.DisplayName.Trim() || company.FoundedDate != input.FoundedDate || company.Description != Clean(input.Description) || company.Email != Clean(input.Email) || company.Phone != CompanyProfileRules.PhoneNumber(input.Phone) || company.Address != Clean(input.Address);
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     internal static void Apply(Company company, ProfileFields input)
     {
         company.DisplayName = input.DisplayName.Trim();
         company.FoundedDate = input.FoundedDate;
         company.Description = Clean(input.Description);
-        company.LogoObjectKey = Clean(input.LogoObjectKey);
         company.Email = Clean(input.Email);
         company.Phone = CompanyProfileRules.PhoneNumber(input.Phone);
         company.Address = Clean(input.Address);

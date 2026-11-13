@@ -18,7 +18,7 @@ public sealed class BusinessNeedCommandTests
 
     private Task<BusinessNeedView> Create() => Create(Carton);
     private Task<BusinessNeedView> Create(BusinessNeedDetails? details) =>
-        new CreateBusinessNeedCommandHandler(_w.Actor, _w.Needs, _w.Work, _w.Clock, _w.NeedActions()).Handle(new CreateBusinessNeedCommand(_w.A, details ?? Carton, [_w.Tenant]), default);
+        new CreateBusinessNeedCommandHandler(_w.Actor, _w.Needs, _w.Work, _w.Clock).Handle(new CreateBusinessNeedCommand(_w.A, details ?? Carton, [_w.Tenant]), default);
 
     private BusinessNeed Draft()
     {
@@ -31,14 +31,13 @@ public sealed class BusinessNeedCommandTests
         new ActivateBusinessNeedCommandHandler(_w.NeedActions()).Handle(new ActivateBusinessNeedCommand(_w.A, id, 0), default);
 
     // FN-033-01 Compose and edit BUY/SELL posts
-    [Fact, UnitCase("FN-033-01", "UTCID01", "N", Pre = "Owner of active company A, member of T1", Input = "new BUY post for T1", Return = "Post saved as DRAFT; Created event")]
+    [Fact, UnitCase("FN-033-01", "UTCID01", "N", Pre = "Owner of active company A, member of T1", Input = "new BUY post for T1", Return = "Post saved as DRAFT")]
     public async Task FN033_01_UTCID01_CreatesDraftPost()
     {
         var view = await Create();
 
         Assert.Equal("DRAFT", view.Status);
         Assert.Single(_w.Needs.Needs);
-        Assert.Contains("BizConnect.B2BNetworking.BusinessNeedCreated.v1", _w.Outbox.Types);
     }
 
     // FN-033-02 Publish, pause and close posts

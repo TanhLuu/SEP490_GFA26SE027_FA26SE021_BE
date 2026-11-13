@@ -8,7 +8,10 @@ public static class TemplatePolicy
 {
     public static (string[] Allowed, string[] Required) Variables(string code) => code switch
     {
-        "EMAIL_VERIFICATION_EMAIL" or "PASSWORD_RESET_EMAIL" => (["displayName", "actionUrl", "expiresAt"], ["actionUrl", "expiresAt"]),
+        // Email verification sends a 6-digit code to type in the app or on the Web (no link).
+        "EMAIL_VERIFICATION_EMAIL" => (["displayName", "code", "expiresAt"], ["code", "expiresAt"]),
+        // Password reset sends the 6-digit code and a Web link with it filled in.
+        "PASSWORD_RESET_EMAIL" => (["displayName", "code", "actionUrl", "expiresAt"], ["code", "actionUrl", "expiresAt"]),
         "ASSOCIATION_ADMIN_WELCOME_EMAIL" => (["displayName", "temporaryPassword", "actionUrl"], ["temporaryPassword", "actionUrl"]),
         "ASSOCIATION_STAFF_WELCOME_EMAIL" => (["displayName", "temporaryPassword", "actionUrl", "roleName", "inviterDisplayName"], ["temporaryPassword", "actionUrl"]),
         "MEMBERSHIP_INVITATION_EMAIL" => (["displayName", "actionUrl", "companyName"], ["actionUrl", "companyName"]),

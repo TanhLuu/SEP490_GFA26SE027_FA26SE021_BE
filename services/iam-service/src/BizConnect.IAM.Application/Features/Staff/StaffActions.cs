@@ -42,7 +42,7 @@ public sealed class StaffActions(IAccountLifecycleStore accounts, IScopedAuthori
 
     public void Event(string type, string aggregateType, Guid aggregateId, Guid accountId, Guid roleId, Scope target, Guid assignmentId,
         DateTimeOffset now) => accounts.AddEvent(new OutboxMessage { EventId = Guid.NewGuid(), EventType = type,
-            AggregateType = aggregateType, AggregateId = aggregateId, PayloadVersion = 1, OccurredAt = now, Status = OutboxMessageStatus.PENDING,
+            AggregateType = aggregateType, AggregateId = aggregateId, PayloadVersion = 1, OccurredAt = now,
             Payload = JsonSerializer.SerializeToDocument(new { accountId, actorAccountId = Actor, roleId, targetScopeType = target.Type.ToString(),
                 targetScopeId = target.Id, assignmentId, occurredAt = now }) });
 }

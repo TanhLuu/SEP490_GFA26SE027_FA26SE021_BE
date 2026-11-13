@@ -50,6 +50,26 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(code + ":" + rawToken));
         var id = new Guid(bytes.AsSpan(0, 16));
         CryptographicOperations.ZeroMemory(bytes);
+        if (purpose == AccountActionTokenPurpose.PASSWORD_RESET)
+        {
+            // The 6-digit code for the app, and a Web link with the email and code filled in.
+            var config = options.Value;
+            if (!config.Enabled || !config.IsValid(environment.IsDevelopment())) return Task.CompletedTask;
+            var action = new Uri(new Uri(config.WebBaseUrl), path).AbsoluteUri + "?email=" + Uri.EscapeDataString(email) +
+                "&code=" + Uri.EscapeDataString(rawToken);
+            return SendDeliveryAsync(id, accountId, email, displayName, code,
+                [new("displayName", displayName), new("code", rawToken), new("actionUrl", action),
+                    new("expiresAt", expiresAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture) + " (giờ Việt Nam)")], cancellationToken);
+        }
+        if (purpose == AccountActionTokenPurpose.EMAIL_VERIFICATION)
+        {
+            // The email carries the 6-digit code to type in the app or on the Web; there is no link to open.
+            var config = options.Value;
+            if (!config.Enabled || !config.IsValid(environment.IsDevelopment())) return Task.CompletedTask;
+            return SendDeliveryAsync(id, accountId, email, displayName, code,
+                [new("displayName", displayName), new("code", rawToken),
+                    new("expiresAt", expiresAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture) + " (giờ Việt Nam)")], cancellationToken);
+        }
         return SendCoreAsync(id, accountId, email, displayName, code, path, rawToken, expiresAt,
             [new("displayName", displayName)], cancellationToken);
     }

@@ -39,12 +39,14 @@ public sealed class SupportRequestsActionsTests
         Assert.Equal(SupportMessageKind.RESOLVE, Assert.Single(_w.Store.Messages).Kind);
     }
 
-    [Fact, UnitCase("FN-018-04", "UTCID03", "A", Pre = "Request still OPEN (no reply yet)", Input = "Resolution with current version", Return = "Not resolved; nothing saved", Exception = "ConflictException")]
-    public async Task FN018_04_UTCID03_RequestMustBeHandledBeforeResolving()
+    [Fact, UnitCase("FN-018-04", "UTCID03", "N", Pre = "Request still OPEN (no reply yet)", Input = "Resolve with an empty note",
+        Return = "Resolved at once; standard closing note saved", Exception = "None")]
+    public async Task FN018_04_UTCID03_ReceiverEndsOpenRequestWithoutNote()
     {
-        await Assert.ThrowsAsync<ConflictException>(() => Reply(new(Guid.NewGuid(), 0, "Solved"), "RESOLVE"));
-        Assert.Equal(SupportRequestStatus.OPEN, _request.Status);
-        Assert.Empty(_w.Store.Messages);
+        var result = await Reply(new(Guid.NewGuid(), 0, ""), "RESOLVE");
+
+        Assert.Equal((SupportRequestStatus.RESOLVED, SupportRules.DefaultResolution), (result.Status, result.ResolutionText));
+        Assert.Equal(SupportRules.DefaultResolution, Assert.Single(_w.Store.Messages).Body);
     }
 
     [Fact, UnitCase("FN-018-04", "UTCID04", "A", Pre = "Caller is not a Super Admin", Input = "Resolution in the platform workspace", Return = "Not resolved", Exception = "ForbiddenException")]

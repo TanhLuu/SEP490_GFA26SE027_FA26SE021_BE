@@ -1,9 +1,9 @@
-using BizConnect.IAM.Domain.Enums;
 using System.Text.Json;
 
 namespace BizConnect.IAM.Domain.Entities;
 
-/// <summary>Durable local event intent. Publisher acceptance and database commit are separate, so the same EventId may be delivered again.</summary>
+/// <summary>Account event kept as IAM's own record (it is not sent to other services): the SA account status history
+/// and the association audit evidence read it.</summary>
 public sealed class OutboxMessage
 {
     public Guid EventId { get; set; }
@@ -13,8 +13,4 @@ public sealed class OutboxMessage
     public int PayloadVersion { get; set; }
     public required JsonDocument Payload { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
-    public DateTimeOffset? PublishedAt { get; set; }
-    public OutboxMessageStatus Status { get; set; }
-    public int RetryCount { get; set; } = 0;
-    public string? LastError { get; set; }
 }

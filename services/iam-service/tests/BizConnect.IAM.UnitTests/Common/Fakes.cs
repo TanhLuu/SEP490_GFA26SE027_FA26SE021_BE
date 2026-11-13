@@ -79,6 +79,17 @@ public sealed class InMemoryAccounts : IAccountLifecycleStore
         token.ConsumedAt = now;
         return Task.FromResult(true);
     }
+    public Task<bool> RecordFailedCodeAsync(Guid accountId, AccountActionTokenPurpose purpose, int limit, DateTimeOffset now, CancellationToken ct)
+    {
+        var locked = false;
+        foreach (var t in Tokens.Where(t => t.AccountId == accountId && t.Purpose == purpose && t.ConsumedAt == null && t.InvalidatedAt == null && t.ExpiresAt > now))
+        {
+            t.FailedAttempts++;
+            if (t.FailedAttempts >= limit) { t.InvalidatedAt = now; locked = true; }
+        }
+        return Task.FromResult(locked);
+    }
+
     public Task InvalidateAsync(Guid accountId, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct)
     {
         foreach (var t in Tokens.Where(t => t.AccountId == accountId && t.Purpose == purpose && t.ConsumedAt == null && t.InvalidatedAt == null))
@@ -191,9 +202,11 @@ public sealed class NoopDummyVerifier : IDummyPasswordVerifier
     public void Verify(string password) => Calls++;
 }
 
-public sealed class FakeMfaRequirement : IMfaRequirementEvaluator
+public sealed class FakeMfaRequirement : IMfaRequirementEvaluator, IAdministrationRoleReader
 {
     public MfaDecision Decision { get; set; } = new(MfaRequirement.None, false);
+    public bool Administrator { get; set; }
+    public Task<bool> HoldsAdministrationRoleAsync(Guid accountId, DateTimeOffset now, CancellationToken ct) => Task.FromResult(Administrator);
     public Task<MfaDecision> EvaluateAsync(Guid accountId, DateTimeOffset now, CancellationToken ct) => Task.FromResult(Decision);
 }
 

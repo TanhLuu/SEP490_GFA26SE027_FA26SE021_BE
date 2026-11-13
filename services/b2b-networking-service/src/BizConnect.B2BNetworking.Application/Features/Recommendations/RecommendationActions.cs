@@ -9,7 +9,7 @@ using MediatR;
 namespace BizConnect.B2BNetworking.Application.Features.Recommendations;
 
 /// <summary>Steps the recommendation use cases share: the stored list as the owner may see it now, and dismissing a partner.</summary>
-public sealed class RecommendationActions(MatchingContextBuilder builder, IMatchingContextStore matching,
+public sealed class RecommendationActions(IMatchingContextStore matching,
     IRecommendationStore store, MatchingLimits limits, ICurrentActor actor, IClock clock)
 {
     public const string Method = "DETERMINISTIC_LEXICAL";

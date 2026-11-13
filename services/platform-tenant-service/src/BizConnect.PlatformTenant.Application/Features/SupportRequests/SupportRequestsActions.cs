@@ -15,7 +15,9 @@ public sealed class SupportRequestsActions(ISupportWriteStore writes, ISupportMe
         {
             var request = await writes.LockAsync(tenantId, requestId, ct) ?? throw new NotFoundException("Support request was not found.");
             var ids = (input.AttachmentIds ?? []).Order().ToArray();
-            var body = input.Body.Trim();
+            // Resolving may come without a note; the thread then records a standard closing line.
+            var body = (input.Body ?? "").Trim();
+            if (body.Length == 0 && action == "RESOLVE") body = SupportRules.DefaultResolution;
             var hash = SupportRules.InputHash(role, action, body, ids);
             var existing = await messages.ExistingAsync(requestId, actor, input.ClientRequestId, ct);
             if (existing is not null)
@@ -36,13 +38,12 @@ public sealed class SupportRequestsActions(ISupportWriteStore writes, ISupportMe
                 switch (action)
                 {
                     case "REPLY":
-                        request.Reply(receiver);
+                        // Turns alternate: a side answers only after the other side has written.
+                        var last = await messages.LastAuthorAsync(requestId, ct);
+                        request.Reply(receiver, last is null ? null : last == (request.RecipientTenantId is null ? SupportAuthorRole.SA : SupportAuthorRole.AA));
                         break;
                     case "RESOLVE" when receiver:
                         request.Resolve(now, body);
-                        break;
-                    case "REOPEN" when !receiver && role is "AA" or "BUSINESS":
-                        request.Reopen();
                         break;
                     default:
                         throw new ApplicationValidationException("Unsupported support action.");
@@ -106,8 +107,8 @@ public sealed class SupportRequestsActions(ISupportWriteStore writes, ISupportMe
         return await writes.InTransactionAsync(async () =>
         {
             var request = await writes.LockAsync(tenantId, requestId, ct) ?? throw new NotFoundException("Support request was not found.");
-            // Only the requester may add images to a resolved request (to reopen it with evidence).
-            if (!requester && request.Status == SupportRequestStatus.RESOLVED)
+            // A resolved request is closed for good: no more files from either side.
+            if (request.Status == SupportRequestStatus.RESOLVED)
                 throw new ConflictException("This request cannot receive files.");
             if (await files.PendingCountAsync(requestId, actor, ct) >= 6)
                 throw new ApplicationValidationException("Too many pending images. Send the existing images first.");

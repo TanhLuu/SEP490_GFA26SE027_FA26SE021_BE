@@ -82,8 +82,8 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
         }
     }
 
-    [Fact(DisplayName = "IT-PLATFORM-006: Resolved support rejects replies until requester reopens; history and events remain consistent")]
-    public async Task Closed_request_requires_explicit_reopen()
+    [Fact(DisplayName = "IT-PLATFORM-006: Resolved support is closed for good; replies are rejected and history and events remain consistent")]
+    public async Task Resolved_request_is_closed_for_good()
     {
         var now = DateTimeOffset.UtcNow;
         var actor = Guid.NewGuid();
@@ -103,12 +103,11 @@ public sealed class Report5SupportWorkflowTests(Report5Fixture fixture) : IClass
         await Apply("REPLY", "SA", 0);
         await Apply("RESOLVE", "SA", 1);
         await Assert.ThrowsAsync<ConflictException>(() => Apply("REPLY", "BUSINESS", 2));
-        await Apply("REOPEN", "BUSINESS", 2);
         await using var read = fixture.Open();
         var current = await read.SupportRequests.SingleAsync(x => x.SupportRequestId == request.SupportRequestId);
-        Assert.Equal(SupportRequestStatus.IN_PROGRESS, current.Status);
-        Assert.Equal(3, current.Version);
-        Assert.Equal(3, await read.SupportMessages.CountAsync(x => x.SupportRequestId == request.SupportRequestId));
-        Assert.Equal(3, await read.OutboxMessages.CountAsync(x => x.AggregateId == request.SupportRequestId));
+        Assert.Equal(SupportRequestStatus.RESOLVED, current.Status);
+        Assert.Equal(2, current.Version);
+        Assert.Equal(2, await read.SupportMessages.CountAsync(x => x.SupportRequestId == request.SupportRequestId));
+        Assert.Equal(2, await read.OutboxMessages.CountAsync(x => x.AggregateId == request.SupportRequestId));
     }
 }

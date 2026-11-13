@@ -18,6 +18,8 @@ public interface IAccountLifecycleStore
     Task<AccountActionToken?> FindTokenAsync(byte[] hash, AccountActionTokenPurpose purpose, CancellationToken ct);
     Task<bool> ConsumeAsync(byte[] hash, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct);
     Task InvalidateAsync(Guid accountId, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct);
+    /// <summary>Counts a wrong code on the account's live token; true when that token reached the limit and was invalidated.</summary>
+    Task<bool> RecordFailedCodeAsync(Guid accountId, AccountActionTokenPurpose purpose, int limit, DateTimeOffset now, CancellationToken ct);
     Task<bool> RecentlyIssuedAsync(Guid accountId, AccountActionTokenPurpose purpose, DateTimeOffset since, CancellationToken ct);
     Task RevokeSessionsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
     void AddRegistration(Account account, AccountSecurityState state, PasswordCredential credential);

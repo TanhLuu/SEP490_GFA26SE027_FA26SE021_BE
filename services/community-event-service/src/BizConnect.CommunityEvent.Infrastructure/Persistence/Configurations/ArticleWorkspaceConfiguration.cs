@@ -48,7 +48,6 @@ public sealed class ArticleReadConfiguration : IEntityTypeConfiguration<ArticleR
         b.HasKey(x => new { x.ArticleId, x.AccountId });
         b.Property(x => x.ArticleId).HasColumnName("article_id");
         b.Property(x => x.AccountId).HasColumnName("account_id");
-        b.Property(x => x.FirstReadAt).HasColumnName("first_read_at");
         b.Property(x => x.LastReadAt).HasColumnName("last_read_at");
         b.HasOne<Article>().WithMany().HasForeignKey(x => x.ArticleId).OnDelete(DeleteBehavior.Cascade);
     }

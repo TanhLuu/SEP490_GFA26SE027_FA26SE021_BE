@@ -13,7 +13,7 @@ using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProv
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Queries.CheckoutSummary;
 public sealed record CheckoutSummaryQuery(Guid InvoiceId) : IQuery<InvoiceCheckoutSummary>;
-public sealed class CheckoutSummaryQueryHandler(PaymentSettlementActions settlement, IBillingActor actor, TimeProvider clock) : IRequestHandler<CheckoutSummaryQuery, InvoiceCheckoutSummary>
+public sealed class CheckoutSummaryQueryHandler(PaymentSettlementActions settlement, IBillingActor actor) : IRequestHandler<CheckoutSummaryQuery, InvoiceCheckoutSummary>
 {
     public async Task<InvoiceCheckoutSummary> Handle(CheckoutSummaryQuery command, CancellationToken ct)
     {

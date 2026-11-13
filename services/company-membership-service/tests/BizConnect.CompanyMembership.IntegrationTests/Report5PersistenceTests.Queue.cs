@@ -53,7 +53,7 @@ public sealed partial class Report5PersistenceTests
         }
 
         await using var read = fixture.Open();
-        var result = await new VerificationStore(read, new CompanyStore(read)).VerificationCasesAsync(null, null, false, prefix, now, 1, 2, default);
+        var result = await new VerificationStore(read).VerificationCasesAsync(null, null, false, prefix, now, 1, 2, default);
         Assert.Equal(new[] { rows[2].CaseId, rows[1].CaseId }, result.Items.Select(item => item.CaseId));
         Assert.Equal(3, result.Total);
     }

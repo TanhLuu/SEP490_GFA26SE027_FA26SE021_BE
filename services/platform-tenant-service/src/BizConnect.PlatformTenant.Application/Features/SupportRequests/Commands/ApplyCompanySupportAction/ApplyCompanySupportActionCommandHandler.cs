@@ -12,7 +12,7 @@ public sealed class ApplyCompanySupportActionCommandHandler(ISupportRequestStore
         string action = message.action;
         SupportReplyInput input = message.input;
         await OwnedAsync(companyId, requestId, ct);
-        if (action is not ("REPLY" or "REOPEN") || input.ClientRequestId == Guid.Empty || input.Version < 0 || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000 || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
+        if (action is not "REPLY" || input.ClientRequestId == Guid.Empty || input.Version < 0 || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000 || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
             throw new ApplicationValidationException("Invalid support reply.");
         return await supportRequestsActions.ApplySupportActionAsync(null, requestId, Owner(companyId), "BUSINESS", action, input, clock.GetUtcNow(), ct);
     }

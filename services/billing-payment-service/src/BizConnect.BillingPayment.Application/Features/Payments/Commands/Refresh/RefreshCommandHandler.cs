@@ -11,7 +11,7 @@ using System.Text.Json;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.Refresh;
-public sealed class RefreshCommandHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IBillingActor actor, TimeProvider clock) : IRequestHandler<RefreshCommand, PaymentIntentView>
+public sealed class RefreshCommandHandler(PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IBillingActor actor) : IRequestHandler<RefreshCommand, PaymentIntentView>
 {
     public async Task<PaymentIntentView> Handle(RefreshCommand command, CancellationToken ct)
     {

@@ -60,7 +60,7 @@ public sealed class SystemRoleAssignmentService(IAuthorizationStore store, IAcco
     private void Event(string type, AccountRoleAssignment assignment, string code, RoleGrantSourceType source, string? reason) => accounts.AddEvent(new OutboxMessage
     {
         EventId = Guid.NewGuid(), EventType = type, AggregateType = "AccountRoleAssignment", AggregateId = assignment.AssignmentId,
-        PayloadVersion = 1, OccurredAt = clock.GetUtcNow(), Status = OutboxMessageStatus.PENDING,
+        PayloadVersion = 1, OccurredAt = clock.GetUtcNow(),
         Payload = JsonSerializer.SerializeToDocument(new { assignment.AssignmentId, assignment.AccountId, assignment.RoleId, RoleCode = code,
             assignment.TargetScopeType, assignment.TargetScopeId, assignment.EffectiveFrom, assignment.ExpiresAt, Source = source,
             assignment.GrantSourceId, Reason = reason })

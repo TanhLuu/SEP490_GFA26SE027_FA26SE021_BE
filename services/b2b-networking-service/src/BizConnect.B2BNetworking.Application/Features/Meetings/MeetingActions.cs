@@ -10,7 +10,7 @@ namespace BizConnect.B2BNetworking.Application.Features.Meetings;
 
 /// <summary>Steps the meeting use cases share: responding, ending, loading and verifying, and the history and events they record.</summary>
 public sealed class MeetingActions(IMeetingStore repository, IMeetingUnitOfWork uow, IMeetingParticipantVerifier verifier,
-    ICurrentActor actor, IClock clock, IOutboxStore outbox, Features.MembershipBenefits.MemberBenefitGate benefits)
+    ICurrentActor actor, IClock clock, IOutboxStore outbox)
 {
     public Task<MeetingView> RespondAsync(Guid company, Guid id, bool accept, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
     {

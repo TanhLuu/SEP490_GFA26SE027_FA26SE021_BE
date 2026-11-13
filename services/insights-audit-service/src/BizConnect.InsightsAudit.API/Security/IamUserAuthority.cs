@@ -9,7 +9,7 @@ using Grpc.Net.Client;
 
 namespace BizConnect.InsightsAudit.API.Security;
 
-public sealed class IamUserAuthority(HttpClient http, IConfiguration config, IHttpContextAccessor? context = null)
+public sealed class IamUserAuthority(HttpClient http, IConfiguration config)
 {
     public async Task<IReadOnlyList<Claim>> ProjectAsync(string token, PathString path, CancellationToken ct)
     {

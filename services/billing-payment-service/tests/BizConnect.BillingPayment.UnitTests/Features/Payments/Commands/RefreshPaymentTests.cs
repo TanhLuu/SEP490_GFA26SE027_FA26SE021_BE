@@ -12,7 +12,7 @@ public sealed class RefreshPaymentTests
     private readonly PaymentWorld _w = new();
 
     private Task Refresh(Guid intent, BillingIdentity? who = null) =>
-        new RefreshCommandHandler(_w.Settlement(), _w.Ledger, Who.Actor(who ?? Who.SuperAdmin()), _w.Clock).Handle(new RefreshCommand(intent), default);
+        new RefreshCommandHandler(_w.Settlement(), _w.Ledger, Who.Actor(who ?? Who.SuperAdmin())).Handle(new RefreshCommand(intent), default);
 
     // FN-053-02 Look up, refresh and reconcile payment
     [Fact, UnitCase("FN-053-02", "UTCID01", "N", Pre = "Platform invoice 2,000,000 with PENDING checkout; PayOS reports PAID ref REF001", Input = "refresh",

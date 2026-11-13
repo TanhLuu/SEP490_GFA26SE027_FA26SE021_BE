@@ -137,6 +137,12 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_attempts");
+
                     b.Property<DateTimeOffset?>("InvalidatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("invalidated_at");
@@ -578,10 +584,6 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("event_type");
 
-                    b.Property<string>("LastError")
-                        .HasColumnType("text")
-                        .HasColumnName("last_error");
-
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
@@ -595,35 +597,15 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("payload_version");
 
-                    b.Property<DateTimeOffset?>("PublishedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("published_at");
-
-                    b.Property<int>("RetryCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("retry_count");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
                     b.HasKey("EventId")
                         .HasName("pk_outbox_message");
 
-                    b.HasIndex("Status", "OccurredAt")
-                        .HasDatabaseName("ix_outbox_message_status_occurred_at");
+                    b.HasIndex("AggregateId", "OccurredAt")
+                        .HasDatabaseName("ix_outbox_message_aggregate_occurred_at");
 
                     b.ToTable("outbox_message", null, t =>
                         {
-                            t.HasCheckConstraint("ck_outbox_message_status", "status IN ('PENDING', 'PUBLISHED', 'FAILED')");
-
                             t.HasCheckConstraint("ck_outbox_message_structure_1", "payload_version >= 1");
-
-                            t.HasCheckConstraint("ck_outbox_message_structure_2", "retry_count >= 0");
                         });
                 });
 

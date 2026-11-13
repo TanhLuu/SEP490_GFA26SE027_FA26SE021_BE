@@ -10,7 +10,7 @@ namespace BizConnect.IAM.Application.Features.Authorization;
 /// <remarks>Definition ownership determines who may edit a role; assignment target determines where a subject may use it.
 /// RBAC serialization keeps authority checks, duplicate detection and Outbox writes in one transaction. System roles remain immutable here.</remarks>
 public sealed class RoleActions(IAuthorizationStore store, IAccountLifecycleStore accounts,
-    IScopedAuthorizationService authorization, ICurrentAccount current, ScopeRules rules, TimeProvider clock)
+    IScopedAuthorizationService authorization, ICurrentAccount current, TimeProvider clock)
 {
     public Guid Actor => current.IsAuthenticated ? current.AccountId : throw new IamException("UNAUTHORIZED", ErrorKind.Unauthorized);
     public async Task RequireAsync(string permission, Scope scope, CancellationToken ct, bool hidden = false)
@@ -60,5 +60,5 @@ public sealed class RoleActions(IAuthorizationStore store, IAccountLifecycleStor
     }
     public void Event(string type, string aggregate, Guid id, object payload) => accounts.AddEvent(new OutboxMessage
     { EventId = Guid.NewGuid(), EventType = type, AggregateType = aggregate, AggregateId = id, PayloadVersion = 1,
-        Payload = JsonSerializer.SerializeToDocument(payload), OccurredAt = clock.GetUtcNow(), Status = OutboxMessageStatus.PENDING });
+        Payload = JsonSerializer.SerializeToDocument(payload), OccurredAt = clock.GetUtcNow() });
 }

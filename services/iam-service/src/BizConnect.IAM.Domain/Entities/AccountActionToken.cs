@@ -13,4 +13,6 @@ public sealed class AccountActionToken
     public DateTimeOffset? ConsumedAt { get; set; }
     public DateTimeOffset? InvalidatedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Wrong codes entered against this token (6-digit email verification); it is invalidated at the limit.</summary>
+    public int FailedAttempts { get; set; }
 }

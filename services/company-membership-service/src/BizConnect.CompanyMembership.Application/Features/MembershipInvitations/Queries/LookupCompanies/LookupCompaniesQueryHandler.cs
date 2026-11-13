@@ -6,7 +6,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Queries.LookupCompanies;
-public sealed class LookupCompaniesQueryHandler(MembershipInvitationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyOwnerLookup owners, ICompanyQueryStore queries) : IRequestHandler<LookupCompaniesQuery, MembershipPage<CompanyLookupItem>>
+public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ICompanyOwnerLookup owners, ICompanyQueryStore queries) : IRequestHandler<LookupCompaniesQuery, MembershipPage<CompanyLookupItem>>
 {
     public async Task<MembershipPage<CompanyLookupItem>> Handle(LookupCompaniesQuery request, CancellationToken cancellationToken)
     {

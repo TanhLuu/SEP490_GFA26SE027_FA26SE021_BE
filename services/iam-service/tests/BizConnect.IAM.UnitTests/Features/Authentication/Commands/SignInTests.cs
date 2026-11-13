@@ -120,4 +120,17 @@ public sealed class SignInTests
         return Expect.Failure(() => _h.Login(Credentials()), "EMAIL_VERIFICATION_REQUIRED");
     }
 
+    [Fact, UnitCase("FN-002-01", "UTCID07", "A", Pre = "Account holds an administration role (SA/AA/staff)", Input = "correct password from the Business app (channel BUSINESS_MOBILE)",
+        Return = "Refused before any MFA step or session", Exception = "IamException WEB_ONLY_ACCOUNT")]
+    public async Task FN002_01_UTCID07_AdministratorIsRefusedOnBusinessApp()
+    {
+        _h.Accounts.Seed();
+        _h.Requirement.Administrator = true;
+        _h.Requirement.Decision = new(MfaRequirement.ChallengeRequired, true);
+
+        await Expect.Failure(() => _h.Login(new() { Email = "owner@bizconnect.test", Password = "Password1!", Channel = "BUSINESS_MOBILE" }), "WEB_ONLY_ACCOUNT");
+        Assert.Empty(_h.Auth.Sessions);
+        Assert.Null(_h.Challenges.LastPurpose);
+    }
+
 }

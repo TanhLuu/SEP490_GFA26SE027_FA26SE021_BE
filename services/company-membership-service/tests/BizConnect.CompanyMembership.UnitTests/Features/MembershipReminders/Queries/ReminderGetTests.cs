@@ -19,7 +19,7 @@ public sealed class ReminderGetTests
         Return = "Default [7, 1] returned (IsDefault, version 0); nothing created", Exception = "None")]
     public async Task FN030_04_UTCID02_ReturnsDefaultsWithoutCreatingPolicy()
     {
-        var result = await new ReminderGetQueryHandler(Actions(), _store, _actor).Handle(new(TestData.TenantId), default);
+        var result = await new ReminderGetQueryHandler(_store, _actor).Handle(new(TestData.TenantId), default);
 
         Assert.Equal(new[] { 7, 1 }, result.DaysBefore);
         Assert.True(result.IsDefault);

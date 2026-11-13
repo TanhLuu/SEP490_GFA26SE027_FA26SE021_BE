@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
@@ -35,7 +36,10 @@ public sealed class AccountActions(
             if (!eligible || await store.RecentlyIssuedAsync(found.AccountId, purpose, now - options.RequestCooldown, cancel))
                 return ((Account Account, GeneratedToken Token, DateTimeOffset ExpiresAt)?)null;
             await store.InvalidateAsync(found.AccountId, purpose, now, cancel);
-            var token = tokens.Generate();
+            // Verification and password reset both email a 6-digit code.
+            var token = purpose is AccountActionTokenPurpose.EMAIL_VERIFICATION or AccountActionTokenPurpose.PASSWORD_RESET
+                ? VerificationCode(found.AccountId)
+                : tokens.Generate();
             AddToken(found.AccountId, purpose, token.Hash, now);
             if (purpose == AccountActionTokenPurpose.PASSWORD_RESET) Event("PasswordResetRequested", found.AccountId, now);
             return (account!, token, now + Lifetime(purpose));
@@ -64,6 +68,18 @@ public sealed class AccountActions(
         Event(eventType, account.AccountId, now);
     }
 
+    /// <summary>Wrong codes allowed per emailed verification code before it stops working.</summary>
+    public const int VerificationCodeAttempts = 5;
+
+    /// <summary>A 6-digit email code (verification, password reset); its hash includes the account so equal codes never collide.</summary>
+    public GeneratedToken VerificationCode(Guid accountId)
+    {
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+        return new GeneratedToken(code, VerificationHash(accountId, code));
+    }
+
+    public byte[] VerificationHash(Guid accountId, string code) => tokens.Hash($"{accountId:N}:{code}");
+
     public TimeSpan Lifetime(AccountActionTokenPurpose purpose) => purpose == AccountActionTokenPurpose.EMAIL_VERIFICATION
         ? options.EmailVerificationLifetime : options.PasswordResetLifetime;
 
@@ -81,7 +97,7 @@ public sealed class AccountActions(
         {
             EventId = id, EventType = type, AggregateType = "Account", AggregateId = accountId,
             PayloadVersion = 1, Payload = JsonSerializer.SerializeToDocument(new { eventId = id, accountId, occurredAt = now, eventVersion = 1 }),
-            OccurredAt = now, Status = OutboxMessageStatus.PENDING
+            OccurredAt = now
         });
     }
 

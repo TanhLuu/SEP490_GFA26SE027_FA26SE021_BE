@@ -6,7 +6,7 @@ using MediatR;
 
 namespace BizConnect.IAM.Application.Features.Accounts.Commands.RegisterAccount;
 
-public sealed class RegisterAccountCommandHandler(IAccountLifecycleStore store, IPasswordHasher passwords, ISecureTokenService tokens,
+public sealed class RegisterAccountCommandHandler(IAccountLifecycleStore store, IPasswordHasher passwords,
     PasswordPolicy policy, AccountActions actions, TimeProvider time) : IRequestHandler<RegisterAccountCommand, RegisteredAccount>
 {
     public async Task<RegisteredAccount> Handle(RegisterAccountCommand command, CancellationToken ct)
@@ -18,7 +18,6 @@ public sealed class RegisterAccountCommandHandler(IAccountLifecycleStore store, 
         if (await store.FindByEmailAsync(email, ct) is not null)
             throw new IamException("EMAIL_ALREADY_REGISTERED", ErrorKind.Conflict);
         var hash = passwords.HashPassword(request.Password);
-        var token = tokens.Generate();
         var now = time.GetUtcNow();
         var account = new Account
         {
@@ -26,6 +25,7 @@ public sealed class RegisterAccountCommandHandler(IAccountLifecycleStore store, 
             Status = AccountStatus.PENDING_VERIFICATION, CreationSource = AccountCreationSource.SELF_REGISTRATION,
             CreatedAt = now, UpdatedAt = now, StatusChangedAt = now
         };
+        var token = actions.VerificationCode(account.AccountId);
         var result = await store.TransactionAsync(async cancel =>
         {
             // A friendly precheck; the PostgreSQL unique expression index remains authoritative.

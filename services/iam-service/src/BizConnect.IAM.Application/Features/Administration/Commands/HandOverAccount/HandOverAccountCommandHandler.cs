@@ -59,7 +59,7 @@ public sealed class HandOverAccountCommandHandler(IProvisioningLedger ledger, IP
             accounts.AddEvent(new OutboxMessage
             {
                 EventId = requestId, EventType = "AccountHandedOver", AggregateType = "Account", AggregateId = id, PayloadVersion = 1,
-                OccurredAt = now, Status = OutboxMessageStatus.PENDING,
+                OccurredAt = now,
                 // No email, name or credential enters the audit payload; only who, when, why and the status change.
                 Payload = JsonSerializer.SerializeToDocument(new { actorAccountId = actor, targetAccountId = id, action = "AccountHandedOver",
                     reason, change = new { previousStatus = previous.ToString(), status = AccountStatus.PENDING_VERIFICATION.ToString() }, occurredAt = now })

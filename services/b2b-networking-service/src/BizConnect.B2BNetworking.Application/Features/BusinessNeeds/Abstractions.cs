@@ -69,10 +69,6 @@ public static class BusinessNeedAuthorization
     }
 }
 
-// These locally owned v1 payloads contain no descriptions, credentials or transport DTOs.
-public sealed record BusinessNeedChangedV1(Guid BusinessNeedId, Guid CompanyId, long Version,
-    string Status, DateTimeOffset UpdatedAt, string? Origin = null);
-
 public static class BusinessNeedExecution
 {
     public static async Task<T> RunAsync<T>(Func<Task<T>> operation)

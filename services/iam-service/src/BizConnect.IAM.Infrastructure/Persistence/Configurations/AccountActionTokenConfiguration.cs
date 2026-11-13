@@ -21,6 +21,7 @@ public sealed class AccountActionTokenConfiguration : IEntityTypeConfiguration<A
         builder.Property(x => x.ConsumedAt).HasColumnName("consumed_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.InvalidatedAt).HasColumnName("invalidated_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
+        builder.Property(x => x.FailedAttempts).HasColumnName("failed_attempts").HasColumnType("integer").HasDefaultValue(0).IsRequired();
         builder.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_account_action_token_account_id");
         builder.HasIndex(x => x.TokenHash).HasDatabaseName("ux_account_action_token_token_hash").IsUnique();
         builder.HasIndex(x => new { x.AccountId, x.Purpose }).HasDatabaseName("ix_account_action_token_account_id_purpose");

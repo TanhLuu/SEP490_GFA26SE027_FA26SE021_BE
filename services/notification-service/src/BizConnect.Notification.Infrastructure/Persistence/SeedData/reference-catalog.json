@@ -12,6 +12,13 @@
           "channel": "EMAIL",
           "subject": "Xác minh email BizConnect",
           "body": "Xin chào {{displayName}}. Hãy mở {{actionUrl}} để xác minh email. Liên kết hết hạn lúc {{expiresAt}}."
+        },
+        {
+          "id": "64000000-0000-4000-8000-000000000101",
+          "number": 2,
+          "channel": "EMAIL",
+          "subject": "Mã xác minh BizConnect: {{code}}",
+          "body": "<p>Xin chào {{displayName}},</p><p>Mã xác minh email BizConnect của bạn là:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:6px;margin:16px 0\">{{code}}</p><p>Nhập mã này trong ứng dụng hoặc trên trang web BizConnect để kích hoạt tài khoản. Mã chỉ dùng một lần, hết hạn lúc {{expiresAt}} và ngừng hiệu lực sau 5 lần nhập sai.</p><p>Nếu bạn không đăng ký BizConnect, hãy bỏ qua email này.</p>"
         }
       ]
     },
@@ -27,6 +34,13 @@
           "channel": "EMAIL",
           "subject": "Đặt lại mật khẩu BizConnect",
           "body": "Xin chào {{displayName}}. Hãy mở {{actionUrl}} để đặt lại mật khẩu trước {{expiresAt}}. Nếu không yêu cầu, hãy bỏ qua email này."
+        },
+        {
+          "id": "64000000-0000-4000-8000-000000000102",
+          "number": 2,
+          "channel": "EMAIL",
+          "subject": "Mã đặt lại mật khẩu BizConnect: {{code}}",
+          "body": "<p>Xin chào {{displayName}},</p><p>Mã đặt lại mật khẩu BizConnect của bạn là:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:6px;margin:16px 0\">{{code}}</p><p>Nhập mã này trong ứng dụng BizConnect, hoặc <a href=\"{{actionUrl}}\">mở trang đặt lại mật khẩu</a> trên web (mã đã được điền sẵn). Mã chỉ dùng một lần, hết hạn lúc {{expiresAt}} và ngừng hiệu lực sau 5 lần nhập sai.</p><p>Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên.</p>"
         }
       ]
     },

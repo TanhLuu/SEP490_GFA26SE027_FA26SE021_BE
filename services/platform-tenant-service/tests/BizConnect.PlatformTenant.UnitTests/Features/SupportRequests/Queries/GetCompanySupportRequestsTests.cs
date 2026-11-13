@@ -10,7 +10,7 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries;
 
-// FN-018-05 Reopen and track submitted requests
+// FN-018-05 Track submitted requests
 public sealed class GetCompanySupportRequestsTests
 {
     private readonly FakeSupportStore _store = new();

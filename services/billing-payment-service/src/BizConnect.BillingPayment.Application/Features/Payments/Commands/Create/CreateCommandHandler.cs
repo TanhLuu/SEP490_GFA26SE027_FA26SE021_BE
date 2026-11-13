@@ -10,7 +10,7 @@ using System.Text.Json;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.Create;
-public sealed class CreateCommandHandler(PaymentCheckoutActions checkout, TimeProvider clock) : IRequestHandler<CreateCommand, PaymentLaunch>
+public sealed class CreateCommandHandler(PaymentCheckoutActions checkout) : IRequestHandler<CreateCommand, PaymentLaunch>
 {
     public Task<PaymentLaunch> Handle(CreateCommand command, CancellationToken ct)
     {

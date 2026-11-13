@@ -18,7 +18,7 @@ public sealed class ReminderSaveTests
     private MembershipReminderActions Actions() => new(_store,_actor,_clock,_tenants);
 
     private Task<MembershipReminderView> Save(long version = 0, int[]? days = null) =>
-        new ReminderSaveCommandHandler(Actions(), _store, _actor, _clock, _tenants).Handle(new(TestData.TenantId, new(days ?? [1, 7], version)), default);
+        new ReminderSaveCommandHandler(_store, _actor, _clock, _tenants).Handle(new(TestData.TenantId, new(days ?? [1, 7], version)), default);
 
     [Fact, UnitCase("FN-030-04", "UTCID01", "N", Pre = "AA manages the renewal reminder policy", Input = "Save reminders at 1 and 7 days before expiry",
         Return = "Stored as [7, 1], version 1, not default; editor recorded", Exception = "None")]

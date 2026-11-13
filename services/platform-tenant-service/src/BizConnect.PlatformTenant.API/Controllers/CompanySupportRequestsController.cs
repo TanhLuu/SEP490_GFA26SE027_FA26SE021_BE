@@ -42,8 +42,6 @@ public sealed class CompanySupportRequestsController(MediatR.IMediator support) 
     public Task<SupportMessagePage> Messages(Guid companyId, Guid requestId, CancellationToken ct, int page = 1, int pageSize = 20) => support.Send(new BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.GetCompanySupportMessages.GetCompanySupportMessagesQuery(companyId, requestId, page, pageSize), ct);
     [HttpPost("{requestId:guid}/messages")]
     public Task<SupportRequestResponse> Reply(Guid companyId, Guid requestId, SupportReplyInput input, CancellationToken ct) => support.Send(new BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.ApplyCompanySupportAction.ApplyCompanySupportActionCommand(companyId, requestId, "REPLY", input), ct);
-    [HttpPost("{requestId:guid}/reopen")]
-    public Task<SupportRequestResponse> Reopen(Guid companyId, Guid requestId, SupportReplyInput input, CancellationToken ct) => support.Send(new BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.ApplyCompanySupportAction.ApplyCompanySupportActionCommand(companyId, requestId, "REOPEN", input), ct);
     [HttpPost("{requestId:guid}/attachments"), RequestSizeLimit(2200000)]
     public async Task<SupportAttachmentView> Upload(Guid companyId, Guid requestId, IFormFile file, CancellationToken ct)
     {

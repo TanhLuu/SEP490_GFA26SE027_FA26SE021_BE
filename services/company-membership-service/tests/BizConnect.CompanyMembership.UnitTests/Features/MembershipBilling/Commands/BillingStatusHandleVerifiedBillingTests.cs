@@ -43,7 +43,7 @@ public sealed class BillingStatusHandleVerifiedBillingTests
     }
 
     private Task<BillingEventResult> Apply(BillingInvoiceEvent message, int? retry = null) =>
-        new BillingStatusHandleVerifiedBillingCommandHandler(BillingActions(), _store, _clock, _billing).Handle(new(message, retry), default);
+        new BillingStatusHandleVerifiedBillingCommandHandler(BillingActions(), _store, _clock).Handle(new(message, retry), default);
 
     [Fact, UnitCase("FN-028-01", "UTCID11", "N", Pre = "Pending purchase; invoice PAID in billing", Input = "Payment event, the same event again, then a new delivery id",
         Return = "Membership ACTIVE once; term PAID; one notice and history row; end date not extended twice", Exception = "None")]

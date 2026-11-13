@@ -18,8 +18,6 @@ public sealed class TenantSupportRequestsController(IMediator mediator, MediatR.
     public Task<SupportMessagePage> Messages(Guid tenantId, Guid requestId, CancellationToken ct, int page = 1, int pageSize = 20) => conversation.Send(new BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.GetSupportConversationMessages.GetSupportConversationMessagesQuery(tenantId, requestId, page, pageSize), ct);
     [HttpPost("{requestId:guid}/messages")]
     public Task<SupportRequestResponse> Reply(Guid tenantId, Guid requestId, SupportReplyInput input, CancellationToken ct) => conversation.Send(new BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.ApplySupportConversationAction.ApplySupportConversationActionCommand(tenantId, requestId, "REPLY", input), ct);
-    [HttpPost("{requestId:guid}/reopen")]
-    public Task<SupportRequestResponse> Reopen(Guid tenantId, Guid requestId, SupportReplyInput input, CancellationToken ct) => conversation.Send(new BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.ApplySupportConversationAction.ApplySupportConversationActionCommand(tenantId, requestId, "REOPEN", input), ct);
     [HttpPost("{requestId:guid}/attachments"), RequestSizeLimit(2200000)]
     public async Task<SupportAttachmentView> Upload(Guid tenantId, Guid requestId, IFormFile file, CancellationToken ct)
     {

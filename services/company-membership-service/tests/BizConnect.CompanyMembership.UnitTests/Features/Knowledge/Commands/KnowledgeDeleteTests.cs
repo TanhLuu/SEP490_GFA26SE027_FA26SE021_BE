@@ -21,7 +21,7 @@ public sealed class KnowledgeDeleteTests
     private AssociationKnowledgeDocument Seed(KnowledgeDocumentStatus status=KnowledgeDocumentStatus.ACTIVE) => _w.Store.Seed(new AssociationKnowledgeDocument { DocumentId=Guid.NewGuid(),TenantId=TestData.TenantId,Title="Member guide",OriginalFileName="guide.txt",OriginalFileContent=Content,DetectedFileType="txt",CharacterCount=Content.Length,PageCount=1,SourceVersion=1,Status=status,UploadedBy=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-1),UpdatedAt=TestData.Now.AddDays(-1),Version=2 });
 
     private Task Delete(AssociationKnowledgeDocument row) =>
-        new KnowledgeDeleteCommandHandler(Actions(), _w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock).Handle(new(TestData.TenantId, row.DocumentId, row.Version), default);
+        new KnowledgeDeleteCommandHandler(_w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock).Handle(new(TestData.TenantId, row.DocumentId, row.Version), default);
 
     [Fact, UnitCase("FN-031-03", "UTCID02", "A", Pre = "Active knowledge document; AI purge unavailable", Input = "Delete the document",
         Return = "Document INACTIVE with a retryable failure code; original file kept", Exception = "BusinessException 503")]
@@ -71,7 +71,7 @@ public sealed class KnowledgeDeleteTests
     {
         Seed();
 
-        await Expect.Failure(() => new KnowledgeDeleteCommandHandler(Actions(), _w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock)
+        await Expect.Failure(() => new KnowledgeDeleteCommandHandler(_w.Store, _w.Actor, Client(), KnowledgeWorld.Options, _w.Clock)
             .Handle(new(TestData.TenantId, Guid.NewGuid(), 2), default), "KNOWLEDGE_DOCUMENT_NOT_FOUND", 404);
         Assert.Empty(Client().Purges);
         Assert.Equal(0, _w.Store.Saves);

@@ -21,7 +21,7 @@ public sealed class LookupCompaniesTests
         Return = "Directory not read", Exception = "BusinessException 400 INVALID_SEARCH")]
     public async Task FN026_01_UTCID08_ShortSearchDoesNotEnumerateDirectory()
     {
-        await Expect.Failure(() => new LookupCompaniesQueryHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Store).Handle(new(TestData.TenantId, "a", 1, 10), default), "INVALID_SEARCH");
+        await Expect.Failure(() => new LookupCompaniesQueryHandler(_w.Store, _w.Actor, _w.Clock, Owners(), _w.Store).Handle(new(TestData.TenantId, "a", 1, 10), default), "INVALID_SEARCH");
         Assert.Empty(Owners().OwnerCalls);
         Assert.Equal(0, _w.Store.Reads);
     }

@@ -1,5 +1,4 @@
 using BizConnect.B2BNetworking.Application.Common;
-using System.Text.Json;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Rules;
 using BizConnect.B2BNetworking.Domain.Enums;
@@ -7,9 +6,9 @@ using MediatR;
 
 namespace BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
 
-/// <summary>Steps the business post use cases share: the guarded state change of an existing post and its lifecycle event.</summary>
+/// <summary>Steps the business post use cases share: the guarded state change of an existing post.</summary>
 public sealed class BusinessNeedActions(ICurrentActor actor, IBusinessNeedStore repository,
-    IBusinessNeedUnitOfWork unitOfWork, IOutboxStore outbox, IClock clock,
+    IBusinessNeedUnitOfWork unitOfWork, IClock clock,
     Features.MembershipBenefits.MemberBenefitGate? benefits = null)
 {
     public Task<BusinessNeedView> ChangeAsync(Guid companyId, Guid needId, long expectedVersion,
@@ -67,7 +66,6 @@ public sealed class BusinessNeedActions(ICurrentActor actor, IBusinessNeedStore 
             else if (action == "Paused") need.Pause(expectedVersion, clock.UtcNow);
             else if (action == "Closed") need.Close(expectedVersion, clock.UtcNow);
             else throw new RequestFailure(400, "INVALID_NEED_ACTION");
-            await AppendEventAsync(need, action, token);
             return need;
         }, ct);
             return BusinessNeedView.From(saved, clock.UtcNow);
@@ -79,17 +77,4 @@ public sealed class BusinessNeedActions(ICurrentActor actor, IBusinessNeedStore 
             return result;
         });
     }
-
-    public Task AppendEventAsync(BusinessNeed need, string action, CancellationToken ct) =>
-        outbox.AddAsync(new OutboxMessage
-        {
-            EventId = Guid.NewGuid(),
-            EventType = "BizConnect.B2BNetworking.BusinessNeed" + action + ".v1",
-            AggregateType = "BusinessNeed",
-            AggregateId = need.BusinessNeedId,
-            PayloadVersion = 1,
-            Payload = JsonSerializer.Serialize(new BusinessNeedChangedV1(need.BusinessNeedId, need.CompanyId,
-                need.Version, need.Status.ToString(), need.UpdatedAt)),
-            OccurredAt = need.UpdatedAt
-        }, ct);
 }

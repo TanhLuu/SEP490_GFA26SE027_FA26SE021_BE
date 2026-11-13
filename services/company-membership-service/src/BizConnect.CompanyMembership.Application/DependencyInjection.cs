@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<Features.MembershipBilling.BillingInvoiceIssuedHandlerActions>();
         services.AddScoped<Features.MembershipBilling.BillingInvoiceStatusHandlerActions>();
         services.AddScoped<Features.Companies.CompanyProfileActions>();
+        services.AddScoped<Features.Companies.CompanyLogo>();
         services.AddScoped<Features.Companies.CompanySuspensionActions>();
         services.AddScoped<Features.Verification.CompanyVerificationActions>();
         services.AddScoped<Features.Documents.DocumentTypeCatalogActions>();

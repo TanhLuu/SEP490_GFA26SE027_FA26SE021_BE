@@ -41,7 +41,7 @@ public sealed class BillingIssuedHandleTests
     }
 
     private Task<BillingEventResult> Apply(BillingInvoiceEvent message) =>
-        new BillingIssuedHandleCommandHandler(new(_store, _billing, _clock), _store, _billing, _clock).Handle(new(message), default);
+        new BillingIssuedHandleCommandHandler(_store, _billing, _clock).Handle(new(message), default);
 
     [Fact, UnitCase("FN-028-01", "UTCID10", "N", Pre = "Pending purchase", Input = "Invoice-issued event, then the same event again",
         Return = "Event PROCESSED; membership stays PENDING_FEE; replay is Duplicate", Exception = "None")]

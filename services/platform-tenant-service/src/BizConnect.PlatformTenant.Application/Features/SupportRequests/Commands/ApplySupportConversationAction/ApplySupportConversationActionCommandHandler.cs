@@ -21,10 +21,9 @@ public sealed class ApplySupportConversationActionCommandHandler(ITenantAccessAu
 
         : new[]
         {
-            "REPLY",
-            "REOPEN"
+            "REPLY"
         };
-        if (!allowed.Contains(action) || input.ClientRequestId == Guid.Empty || input.Version < 0 || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000 || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
+        if (!allowed.Contains(action) || input.ClientRequestId == Guid.Empty || input.Version < 0 || string.IsNullOrWhiteSpace(input.Body) && action != "RESOLVE" || (input.Body?.Length ?? 0) > 8000 || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
             throw new ApplicationValidationException("Invalid support reply.");
         return await supportRequestsActions.ApplySupportActionAsync(tenant, request, Actor, tenant is null ? "SA" : "AA", action, input, clock.GetUtcNow(), ct);
     }

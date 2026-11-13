@@ -8,7 +8,6 @@ using BizConnect.B2BNetworking.Application.Features.Networking.Commands.RequestC
 using BizConnect.B2BNetworking.Application.Features.Networking.Commands.SendBusinessIntroduction;
 using BizConnect.B2BNetworking.Application.Features.Networking.Commands.UnblockConnection;
 using BizConnect.B2BNetworking.Application.Features.Networking.Commands.WithdrawConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Queries.GetB2BInteractionHistory;
 using BizConnect.B2BNetworking.Application.Features.Networking.Queries.GetConnection;
 using BizConnect.B2BNetworking.Application.Features.Networking.Queries.GetConnections;
 using BizConnect.B2BNetworking.Application.Features.Networking.Queries.GetIntroduction;
@@ -78,11 +77,4 @@ public sealed class ConnectionsController(ISender sender) : ControllerBase
     [HttpPost("{id:guid}/unblock")]
     public Task<ConnectionView> Unblock(Guid companyId, Guid id, ConnectionTransitionInput input, CancellationToken ct) =>
         sender.Send(new UnblockConnectionCommand(companyId, id, input.ExpectedVersion!.Value), ct);
-}
-[ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b/interactions")]
-public sealed class InteractionsController(ISender sender) : ControllerBase
-{
-    [HttpGet]
-    public Task<PagedResult<InteractionView>> List(Guid companyId, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
-        sender.Send(new GetB2BInteractionHistoryQuery(companyId, page, pageSize), ct);
 }

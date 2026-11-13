@@ -18,7 +18,7 @@ public sealed class DownloadVerificationDocumentTests
     }
 
     private Task<DocumentDownload> Read(CompanyVerificationCase row, CompanyVerificationDocument file) =>
-        new DownloadVerificationDocumentQueryHandler(_w.Actions(), _w.Store, _w.Actor, _w.Files).Handle(new(row.CaseId, file.DocumentId, TestData.CompanyId), default);
+        new DownloadVerificationDocumentQueryHandler(_w.Store, _w.Actor, _w.Files).Handle(new(row.CaseId, file.DocumentId, TestData.CompanyId), default);
 
     [Fact, UnitCase("FN-022-03", "UTCID08", "A", Pre = "Change case belongs to another company", Input = "Download its document",
         Return = "No file read", Exception = "BusinessException 404 VERIFICATION_CASE_NOT_FOUND")]

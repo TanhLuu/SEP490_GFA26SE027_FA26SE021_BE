@@ -14,7 +14,7 @@ public sealed class ApplyAssociationSupportActionCommandHandler(IAssociationSupp
         SupportReplyInput input = message.input;
         await GetAsync(tenant, id, ct);
         var actor = Actor(tenant, true);
-        if (action is not ("REPLY" or "RESOLVE") || input.ClientRequestId == Guid.Empty || input.Version < 0 || string.IsNullOrWhiteSpace(input.Body) || input.Body.Length > 8000 || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
+        if (action is not ("REPLY" or "RESOLVE") || input.ClientRequestId == Guid.Empty || input.Version < 0 || string.IsNullOrWhiteSpace(input.Body) && action != "RESOLVE" || (input.Body?.Length ?? 0) > 8000 || input.AttachmentIds is { Count: > 3 } || input.AttachmentIds?.Distinct().Count() != input.AttachmentIds?.Count)
             throw new ApplicationValidationException("Invalid support reply.");
         return await supportRequestsActions.ApplySupportActionAsync(null, id, actor, "AA", action, input, clock.GetUtcNow(), ct);
     }

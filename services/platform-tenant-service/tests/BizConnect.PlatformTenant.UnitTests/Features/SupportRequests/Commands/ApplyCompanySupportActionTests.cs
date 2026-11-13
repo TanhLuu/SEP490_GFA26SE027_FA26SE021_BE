@@ -38,6 +38,17 @@ public sealed class ApplyCompanySupportActionTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Fact, UnitCase("FN-018-03", "UTCID09", "A", Pre = "Business sent the request; the receiver has not answered yet", Input = "Business replies again",
+        Return = "Reply refused; nothing saved", Exception = "ConflictException")]
+    public async Task FN018_03_UTCID09_RequesterWaitsForReceiverTurn()
+    {
+        _w.Store.Messages.Add(SupportRules.Activity(_request, TestData.AccountId, "BUSINESS", "CREATED", "Doanh nghiệp đã gửi yêu cầu hỗ trợ.", TestData.Now).Message);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Apply());
+        Assert.Single(_w.Store.Messages);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
     [Fact, UnitCase("FN-018-04", "UTCID02", "A", Pre = "Business is the requester", Input = "Business tries to RESOLVE its own request",
         Return = "No transition; nothing saved", Exception = "ApplicationValidationException")]
     public async Task FN018_04_UTCID02_RequesterCannotResolveOwnRequest()

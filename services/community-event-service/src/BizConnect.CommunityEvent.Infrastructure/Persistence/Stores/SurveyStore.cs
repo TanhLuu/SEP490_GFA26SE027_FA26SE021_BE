@@ -48,6 +48,14 @@ public sealed class SurveyStore(CommunityEventDbContext db) : ISurveyStore, ISur
     public void AddResponse(SurveyResponse response) => db.SurveyResponses.Add(response);
     public Task<bool> HasParticipatedAsync(Guid surveyId, Guid companyId, CancellationToken ct) => db.SurveyParticipations.AnyAsync(x => x.SurveyId == surveyId && x.CompanyId == companyId, ct);
     public void AddParticipation(SurveyParticipation participation) => db.SurveyParticipations.Add(participation);
+    public async Task<SurveyOwnResponse?> FindCompanyResponseAsync(Guid surveyId, Guid companyId, CancellationToken ct)
+    {
+        var response = await db.SurveyResponses.AsNoTracking().Where(r => r.SurveyId == surveyId && r.CompanyId == companyId).OrderByDescending(r => r.SubmittedAt).Select(r => new { r.ResponseId, r.SubmittedAt }).FirstOrDefaultAsync(ct);
+        if (response is null)
+            return null;
+        var answers = await db.SurveyAnswers.AsNoTracking().Where(a => a.ResponseId == response.ResponseId).Select(a => new SurveyOwnAnswerDto(a.QuestionId, a.TextValue, a.NumberValue, a.Options.Select(o => o.OptionId).ToList())).ToListAsync(ct);
+        return new(response.SubmittedAt, answers);
+    }
     public async Task<PageResult<SurveySummary>> ListAsync(Guid tenantId, PageRequest page, string? status, ContentReaderContext? reader, DateTimeOffset now, CancellationToken ct, string? view = null)
     {
         var query = db.Surveys.AsNoTracking().Where(s => s.TenantId == tenantId);

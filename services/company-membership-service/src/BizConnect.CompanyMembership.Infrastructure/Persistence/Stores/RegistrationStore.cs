@@ -11,7 +11,7 @@ using BizConnect.CompanyMembership.Application.Features.Registrations;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 
 /// <summary>Runs in the request's association scope held by <see cref="CompanyStore"/>.</summary>
-public sealed class RegistrationStore(CompanyMembershipDbContext db, CompanyStore scope) : IRegistrationStore
+public sealed class RegistrationStore(CompanyMembershipDbContext db) : IRegistrationStore
 {
     public async Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {

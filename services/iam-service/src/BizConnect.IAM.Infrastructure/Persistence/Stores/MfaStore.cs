@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.IAM.Infrastructure.Persistence.Stores;
 
-public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvaluator
+public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvaluator, IAdministrationRoleReader
 {
     public Task<MfaFactor?> ActiveAsync(Guid accountId, CancellationToken ct)
         => db.MfaFactors.AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == accountId && x.FactorType == MfaFactorType.TOTP && x.Status == MfaFactorStatus.ACTIVE, ct);
@@ -58,6 +58,11 @@ public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvalua
         var active = await db.MfaFactors.AnyAsync(x => x.AccountId == accountId && x.FactorType == MfaFactorType.TOTP && x.Status == MfaFactorStatus.ACTIVE, ct);
         return new(active ? MfaRequirement.ChallengeRequired : mandatory ? MfaRequirement.EnrollmentRequired : MfaRequirement.None, mandatory);
     }
+    public Task<bool> HoldsAdministrationRoleAsync(Guid accountId, DateTimeOffset now, CancellationToken ct) =>
+        (from assignment in db.AccountRoleAssignments join role in db.Roles on assignment.RoleId equals role.RoleId
+            where assignment.AccountId == accountId && assignment.Status == RoleAssignmentStatus.ACTIVE && assignment.RevokedAt == null &&
+                assignment.EffectiveFrom <= now && (assignment.ExpiresAt == null || assignment.ExpiresAt > now) &&
+                role.Status == RoleStatus.ACTIVE && role.Code != "BUSINESS_OWNER" select assignment.AssignmentId).AnyAsync(ct);
     public void Add(MfaFactor factor) => db.MfaFactors.Add(factor);
     public void Add(MfaRecoveryCode code) => db.MfaRecoveryCodes.Add(code);
 }

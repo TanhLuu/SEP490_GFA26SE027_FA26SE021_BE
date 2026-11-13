@@ -15,9 +15,9 @@ public sealed class PasswordTests
 
     private Task Forgot(string email) => new ForgotPasswordCommandHandler(_h.AccountActions()).Handle(new(new EmailRequest { Email = email }), default);
 
-    private Task Reset(string token, string password = "NewPass2@") =>
-        new ResetPasswordCommandHandler(_h.Accounts, _h.Tokens, _h.Policy, _h.AccountActions(), _h.Clock)
-            .Handle(new(new ResetPasswordRequest { Token = token, NewPassword = password }), default);
+    private Task Reset(string email, string code, string password = "NewPass2@") =>
+        new ResetPasswordCommandHandler(_h.Accounts, _h.Policy, _h.AccountActions(), _h.Clock)
+            .Handle(new(new ResetPasswordRequest { Email = email, Code = code, NewPassword = password }), default);
 
     private Task Change(Guid account, string current, string next) =>
         new ChangePasswordCommandHandler(_h.Accounts, _h.Hasher, _h.Policy, _h.AccountActions(), _h.Clock)
@@ -32,30 +32,46 @@ public sealed class PasswordTests
         Assert.Empty(_h.Sender.Sent);
     }
 
-    [Fact, UnitCase("FN-003-01", "UTCID01", "N", Pre = "Reset link issued", Input = "link; new password NewPass2@",
+    [Fact, UnitCase("FN-003-01", "UTCID01", "N", Pre = "Reset code emailed (6 digits)", Input = "email, code; new password NewPass2@",
         Return = "Password replaced; all sessions revoked; security stamp rotated", Log = "PasswordResetCompleted")]
     public async Task FN003_01_UTCID01_ResetReplacesPassword()
     {
         var account = _h.Accounts.Seed();
         var stamp = _h.Accounts.States[account.AccountId].SecurityStamp;
         await Forgot(account.Email);
+        Assert.Matches("^[0-9]{6}$", _h.Sender.Sent[0].Token);
 
-        await Reset(_h.Sender.Sent[0].Token);
+        await Reset(account.Email, _h.Sender.Sent[0].Token);
 
         Assert.Equal("H:NewPass2@", _h.Accounts.Credentials[account.AccountId].PasswordHash);
         Assert.NotEqual(stamp, _h.Accounts.States[account.AccountId].SecurityStamp);
         Assert.Contains(account.AccountId, _h.Accounts.SessionRevocations);
     }
 
-    [Fact, UnitCase("FN-003-01", "UTCID03", "B", Pre = "Reset link issued 30 minutes ago (valid 30 min)", Input = "link at expiry", Return = "Password unchanged",
-        Exception = "IamException INVALID_ACTION_TOKEN")]
-    public async Task FN003_01_UTCID03_LinkExpiresAfter30Minutes()
+    [Fact, UnitCase("FN-003-01", "UTCID03", "B", Pre = "Reset code issued 30 minutes ago (valid 30 min)", Input = "code at expiry", Return = "Password unchanged",
+        Exception = "IamException INVALID_VERIFICATION_CODE")]
+    public async Task FN003_01_UTCID03_CodeExpiresAfter30Minutes()
     {
         var account = _h.Accounts.Seed();
         await Forgot(account.Email);
         _h.Clock.Now = FixedClock.T0.AddMinutes(30);
 
-        await Expect.Failure(() => Reset(_h.Sender.Sent[0].Token), "INVALID_ACTION_TOKEN");
+        await Expect.Failure(() => Reset(account.Email, _h.Sender.Sent[0].Token), "INVALID_VERIFICATION_CODE");
+        Assert.Equal("H:Password1!", _h.Accounts.Credentials[account.AccountId].PasswordHash);
+    }
+
+    [Fact, UnitCase("FN-003-01", "UTCID04", "A", Pre = "Reset code emailed; 4 wrong codes entered", Input = "a 5th wrong code, then the right code",
+        Return = "Code stops working; password unchanged", Exception = "IamException VERIFICATION_CODE_LOCKED")]
+    public async Task FN003_01_UTCID04_FiveWrongCodesLockTheCode()
+    {
+        var account = _h.Accounts.Seed();
+        await Forgot(account.Email);
+        var code = _h.Sender.Sent[0].Token;
+        var wrong = code == "000000" ? "111111" : "000000";
+        for (var i = 0; i < 4; i++) await Expect.Failure(() => Reset(account.Email, wrong), "INVALID_VERIFICATION_CODE");
+
+        await Expect.Failure(() => Reset(account.Email, wrong), "VERIFICATION_CODE_LOCKED");
+        await Expect.Failure(() => Reset(account.Email, code), "INVALID_VERIFICATION_CODE");
         Assert.Equal("H:Password1!", _h.Accounts.Credentials[account.AccountId].PasswordHash);
     }
 

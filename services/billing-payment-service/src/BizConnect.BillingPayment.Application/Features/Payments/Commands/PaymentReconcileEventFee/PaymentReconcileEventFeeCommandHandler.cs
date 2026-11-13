@@ -10,7 +10,7 @@ using MediatR;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentReconcileEventFee;
-public sealed class PaymentReconcileEventFeeCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IEventFeeCancellationStore storeEventFeeCancellationStore, IPayOsClient payOs, TimeProvider clock) : IRequestHandler<PaymentReconcileEventFeeCommand, MediatR.Unit>
+public sealed class PaymentReconcileEventFeeCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IEventFeeCancellationStore storeEventFeeCancellationStore, IPayOsClient payOs) : IRequestHandler<PaymentReconcileEventFeeCommand, MediatR.Unit>
 {
     public async Task<MediatR.Unit> Handle(PaymentReconcileEventFeeCommand command, CancellationToken ct)
     {

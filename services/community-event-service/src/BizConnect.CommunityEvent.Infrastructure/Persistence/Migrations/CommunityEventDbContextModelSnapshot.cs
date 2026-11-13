@@ -269,10 +269,6 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
-                    b.Property<DateTimeOffset>("FirstReadAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("first_read_at");
-
                     b.Property<DateTimeOffset>("LastReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_read_at");

@@ -41,7 +41,7 @@ public sealed class IamHarness
     public MfaActions MfaActions() => new(Accounts, Auth, Mfa, Requirement, new PlainProtector(), new FakeTotp(), new FakeRecoveryCodes(),
         Challenges, Issuer(), Hasher, PasswordOptions, Totp, Sessions, Clock);
     public AdminAccountActions AdminActions(ICurrentAccount current) => new(Accounts, Authorization, current);
-    public RoleActions RoleActions(ICurrentAccount current) => new(Rbac, Accounts, Authorization, current, Scopes, Clock);
+    public RoleActions RoleActions(ICurrentAccount current) => new(Rbac, Accounts, Authorization, current, Clock);
     public StaffActions StaffActions(ICurrentAccount current) => new(Accounts, Authorization, current, StaffSender);
     public StaffDelegationValidator Delegation() => new(Rbac, Authorization, Scopes, Clock);
 }

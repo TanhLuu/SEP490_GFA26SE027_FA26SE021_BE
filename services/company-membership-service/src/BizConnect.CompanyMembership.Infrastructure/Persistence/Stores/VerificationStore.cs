@@ -12,7 +12,7 @@ using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 
 /// <summary>Runs in the request's association scope held by <see cref="CompanyStore"/>.</summary>
-public sealed class VerificationStore(CompanyMembershipDbContext db, CompanyStore scope) : IVerificationStore
+public sealed class VerificationStore(CompanyMembershipDbContext db) : IVerificationStore
 {
     public async Task<VerificationCasePage> VerificationCasesAsync(VerificationCaseKind? kind, VerificationCaseStatus? status, bool overdue, string? search, DateTimeOffset now, int page, int pageSize, CancellationToken ct, Guid? companyId = null, bool review = false)
     {

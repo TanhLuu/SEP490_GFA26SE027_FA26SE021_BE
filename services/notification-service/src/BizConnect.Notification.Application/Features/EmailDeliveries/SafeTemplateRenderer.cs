@@ -45,6 +45,7 @@ public sealed class SafeTemplateRenderer(bool allowDevelopmentLoopbackHttp = fal
                 !(uri.Scheme == Uri.UriSchemeHttps || allowDevelopmentLoopbackHttp && uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp) || string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)) Invalid();
             return value;
         }
+        if (name == "code" && !Regex.IsMatch(value, "^[0-9]{6}$")) Invalid();
         if (value.Length > (name == "expiresAt" ? 120 : 256)) Invalid();
         return value;
     }

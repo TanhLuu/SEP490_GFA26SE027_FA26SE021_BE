@@ -6,7 +6,7 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.MembershipReminders;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipReminders.Commands.ReminderSave;
-public sealed class ReminderSaveCommandHandler(MembershipReminderActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenants) : IRequestHandler<ReminderSaveCommand, MembershipReminderView>
+public sealed class ReminderSaveCommandHandler(ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, ITargetTenantValidation tenants) : IRequestHandler<ReminderSaveCommand, MembershipReminderView>
 {
     public async Task<MembershipReminderView> Handle(ReminderSaveCommand request, CancellationToken ct)
     {

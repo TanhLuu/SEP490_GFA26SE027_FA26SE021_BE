@@ -13,7 +13,7 @@ using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProv
 
 namespace BizConnect.BillingPayment.Application.Features.PlatformSubscriptionInvoices.Commands.Cancel;
 public sealed record CancelCommand(Guid Tenant, Guid Subscription, Guid InvoiceId, CancelPlatformPayment Request) : ICommand<PaymentCancellationView>;
-public sealed class CancelCommandHandler(PaymentCancellationActions cancellation, TimeProvider clock, IBillingServiceActor caller) : IRequestHandler<CancelCommand, PaymentCancellationView>
+public sealed class CancelCommandHandler(PaymentCancellationActions cancellation, IBillingServiceActor caller) : IRequestHandler<CancelCommand, PaymentCancellationView>
 {
     public async Task<PaymentCancellationView> Handle(CancelCommand command, CancellationToken ct)
     {

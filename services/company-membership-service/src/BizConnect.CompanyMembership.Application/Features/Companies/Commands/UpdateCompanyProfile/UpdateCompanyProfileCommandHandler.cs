@@ -25,12 +25,9 @@ public sealed class UpdateCompanyProfileCommandHandler(CompanyProfileActions act
             // Identity and contact values change only through a verification case the platform approves.
             CompanyProfileRules.ValidateFree(input.Description, input.LogoObjectKey);
             var description = input.Description!.Trim();
-            var logo = string.IsNullOrWhiteSpace(input.LogoObjectKey) ? null : input.LogoObjectKey.Trim();
             var now = clock.GetUtcNow();
             ProfileHistory.Record(store, id, "DESCRIPTION", company.Description, description, ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, now);
-            ProfileHistory.Record(store, id, "LOGO", company.LogoObjectKey, logo, ProfileChangeSource.OWNER_EDIT, null, actor.AccountId, now);
             company.Description = description;
-            company.LogoObjectKey = logo;
             return company;
         }, ct);
     }

@@ -14,7 +14,7 @@ public sealed class WebhookTests
     private static readonly string Signature = new('a', 64);
 
     private Task Notify(string json, string? signature = null) =>
-        new WebhookCommandHandler(_w.Destinations(), _w.Settlement(), _w.Ledger, _w.PayOs, _w.Clock)
+        new WebhookCommandHandler(_w.Destinations(), _w.Settlement(), _w.Ledger, _w.PayOs)
             .Handle(new WebhookCommand(JsonDocument.Parse(json).RootElement, signature ?? Signature), default);
 
     [Fact, UnitCase("FN-053-02", "UTCID09", "B", Pre = "Signed PayOS notification already settled", Input = "Same notification again", Return = "One transaction for the invoice; paid amount unchanged")]
