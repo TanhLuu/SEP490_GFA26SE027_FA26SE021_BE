@@ -37,6 +37,18 @@ public sealed class OwnerSyncWorker(IServiceScopeFactory scopes, IConfiguration 
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch { log.LogWarning("Insights tenant discovery failed; retained tenant scopes will be retried"); }
+            // The Super Admin's catalogue and settings changes kept by other owners (IAM is read in the loop below).
+            foreach (var producer in OwnerProjectionSync.PlatformChannels.Keys.Where(x => x is not ("platform-tenant-service" or "iam-service")))
+            {
+                try
+                {
+                    using var scope = scopes.CreateScope();
+                    var sync = scope.ServiceProvider.GetRequiredService<OwnerProjectionSync>();
+                    await sync.SyncEvidenceAsync(producer, null, pages, ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                catch { log.LogWarning("Insights platform evidence sync failed for {Producer}; retry on next cycle", producer); }
+            }
             foreach (var producer in OwnerProjectionSync.Channels.Keys)
             {
                 // Platform evidence was synchronized by tenant discovery above; Platform publishes no snapshots.

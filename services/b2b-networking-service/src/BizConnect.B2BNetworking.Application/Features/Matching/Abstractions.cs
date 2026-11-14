@@ -2,6 +2,7 @@ using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Domain.Rules;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
@@ -128,6 +129,18 @@ public static class MatchingText
     /// <summary>Changes when the company's projected profile text changes.</summary>
     public static string ProfileVersion(MatchingCompany company) => $"profile9.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
             .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{x.ParentCategoryCode}:{x.CategoryCode}:{Post(company, x)}")))[..16]}";
+
+    /// <summary>Fewer meaningful words than this in a post's own title and description: it is not sent for ranking.</summary>
+    public const int MinMeaningfulWords = 3;
+
+    /// <summary>
+    /// Whether the post says something of its own. A category alone would rank every post of that category near the top,
+    /// so a title and description such as "1231312311" / "SDFCGVHBJNKML" get no recommendations. A word counts when it has
+    /// at least two letters including a vowel (Vietnamese marks ignored); digits and consonant runs do not.
+    /// </summary>
+    public static bool Meaningful(MatchingSubject subject) =>
+        Regex.Matches($"{subject.Title} {subject.Description}".Normalize(NormalizationForm.FormD), @"[\p{L}\p{M}]+")
+            .Count(x => x.Value.Count(char.IsLetter) >= 2 && x.Value.Any(c => "aeiouyAEIOUY".Contains(c))) >= MinMeaningfulWords;
 
     private static string Category(string? name, string? parent) => string.IsNullOrWhiteSpace(name) ? "" :
         $"Danh mục: {(string.IsNullOrWhiteSpace(parent) ? "" : parent + " › ")}{name}\n";

@@ -22,6 +22,51 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.AdminActivity", b =>
+                {
+                    b.Property<Guid>("AdminActivityId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_activity_id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_account_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<string>("ResourceType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("resource_type");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("AdminActivityId");
+
+                    b.HasIndex("TenantId", "AdminActivityId");
+
+                    b.ToTable("admin_activity", "public", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.AssociationAiPolicy", b =>
                 {
                     b.Property<string>("ScopeKey")
@@ -221,7 +266,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+                            t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
                         });
                 });
 
@@ -322,9 +367,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
 
-                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'REJECTED')");
+                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
                         });
                 });
 
@@ -680,7 +725,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                     b.HasIndex("CompanyId", "Kind")
                         .IsUnique()
                         .HasDatabaseName("UX_CompanyVerificationCase_open")
-                        .HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW')");
+                        .HasFilter("\"status\" IN ('AWAITING_OWNER', 'SUBMITTED')");
 
                     b.HasIndex("Status", "UpdatedAt");
 
@@ -692,7 +737,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
 
                             t.HasCheckConstraint("CK_CompanyVerificationCase_severity", "(\"kind\" = 'REVERIFICATION' AND \"severity\" IN ('NOTICE', 'SUSPEND') AND \"due_at\" IS NOT NULL) OR (\"kind\" = 'CHANGE_REQUEST' AND \"severity\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_CompanyVerificationCase_status", "\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_CompanyVerificationCase_status", "\"status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
                         });
                 });
 
@@ -792,9 +837,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_CompanyVerificationHistory_from_status", "\"from_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_CompanyVerificationHistory_from_status", "\"from_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
 
-                            t.HasCheckConstraint("CK_CompanyVerificationHistory_to_status", "\"to_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_CompanyVerificationHistory_to_status", "\"to_status\" IN ('AWAITING_OWNER', 'SUBMITTED', 'APPROVED', 'REJECTED', 'CANCELLED')");
                         });
                 });
 

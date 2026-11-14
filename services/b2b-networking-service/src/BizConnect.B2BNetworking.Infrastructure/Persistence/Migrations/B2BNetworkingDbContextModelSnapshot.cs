@@ -22,6 +22,41 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.AdminActivity", b =>
+                {
+                    b.Property<Guid>("AdminActivityId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid?>("ActorAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResourceType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AdminActivityId");
+
+                    b.HasIndex("TenantId", "AdminActivityId");
+
+                    b.ToTable("AdminActivity", (string)null);
+                });
+
             modelBuilder.Entity("BizConnect.B2BNetworking.Domain.Entities.BusinessIntroduction", b =>
                 {
                     b.Property<Guid>("IntroductionId")

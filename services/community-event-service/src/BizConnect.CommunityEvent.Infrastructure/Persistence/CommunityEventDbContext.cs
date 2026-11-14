@@ -12,6 +12,7 @@ public sealed class CommunityEventDbContext(DbContextOptions<CommunityEventDbCon
 {
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<AdminActivity> AdminActivities => Set<AdminActivity>();
     public DbSet<ArticleFile> ArticleFiles => Set<ArticleFile>();
     public DbSet<ArticleRevision> ArticleRevisions => Set<ArticleRevision>();
     public DbSet<ArticleRead> ArticleReads => Set<ArticleRead>();

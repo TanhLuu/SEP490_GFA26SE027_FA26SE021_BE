@@ -138,11 +138,13 @@ class MatchingService:
             .order_by(AiMatchCandidate.external_candidate_id, AiMatchCandidate.id))).all()
         return tuple(tuple(row) for row in rows)
 
-    def best(self, rows, prepared: PreparedMatch) -> tuple[RankedCandidate, ...]:
+    def best(self, rows, prepared: PreparedMatch, min_score: float | None = None) -> tuple[RankedCandidate, ...]:
         best: dict = {}
         for row in rows:
             row = {**row, 'score': category_score(float(row['score']), prepared.request,
                 row.get('category_code'), row.get('parent_category_code'))}
+            if min_score is not None and row['score'] < min_score:
+                continue
             current = best.get(row["candidate_id"])
             if current is None or (-row["score"], str(row.get("unit_id", ""))) < (-current["score"], str(current.get("unit_id", ""))):
                 best[row["candidate_id"]] = row
@@ -277,4 +279,4 @@ class MatchingService:
         top = max(keyword.values(), default=0.0) or 1.0
         rows = [{**row, "score": min(1.0, max(0.0, (float(row["score"]) + KEYWORD_WEIGHT * keyword.get(row["unit_id"], 0.0) / top)
                                               / (1 + KEYWORD_WEIGHT)))} for row in rows]
-        return pool, self.best(rows, prepared)
+        return pool, self.best(rows, prepared, self.settings.match_semantic_min_score)

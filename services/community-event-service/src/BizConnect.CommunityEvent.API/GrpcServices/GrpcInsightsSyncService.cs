@@ -28,7 +28,8 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
         if (size is < 1 or > 100 || !new[]
         {
             "event-created",
-            "attendance"
+            "attendance",
+            "admin-history"
         }.Contains(request.Channel, StringComparer.Ordinal))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_CHANNEL_OR_SIZE"));

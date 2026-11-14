@@ -13,6 +13,8 @@ public interface IInsightsStore
     Task<int> StatusCountAsync(Guid tenant, MembershipStatus status, CancellationToken ct);
     Task<MembershipPackageCount[]> PackageCountsAsync(Guid tenant, CancellationToken ct);
     Task<MembershipHistory[]> HistoryAsync(Guid tenant, Guid? after, int size, CancellationToken ct);
+    /// <summary>Administrative changes of this scope (platform-wide records when tenant is null).</summary>
+    Task<AdminActivity[]> AdminActivityAsync(Guid? tenant, Guid? after, int size, CancellationToken ct) => Task.FromResult<AdminActivity[]>([]);
 }
 
 public sealed record MembershipPackageCount(Guid? PackageId, string Name, int Count);

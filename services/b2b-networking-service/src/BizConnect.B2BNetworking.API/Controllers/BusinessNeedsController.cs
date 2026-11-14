@@ -2,6 +2,7 @@ using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.Activ
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.ChangeBusinessNeedExpiry;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.CloseBusinessNeed;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.CreateBusinessNeed;
+using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.DeleteBusinessNeed;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.PauseBusinessNeed;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Commands.UpdateBusinessNeed;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Queries.GetBusinessNeed;
@@ -85,6 +86,14 @@ public sealed class BusinessNeedsController(ISender sender) : ControllerBase
     [HttpPost("{businessNeedId:guid}/close")]
     public Task<BusinessNeedView> Close(Guid companyId, Guid businessNeedId, BusinessNeedVersionInput input, CancellationToken ct) =>
         sender.Send(new CloseBusinessNeedCommand(companyId, businessNeedId, input.ExpectedVersion!.Value), ct);
+    /// <summary>Deletes a draft; a published post is closed instead.</summary>
+    [HttpDelete("{businessNeedId:guid}")]
+    [ProducesResponseType(204)]
+    public async Task<IActionResult> Delete(Guid companyId, Guid businessNeedId, [FromQuery] long expectedVersion, CancellationToken ct)
+    {
+        await sender.Send(new DeleteBusinessNeedCommand(companyId, businessNeedId, expectedVersion), ct);
+        return NoContent();
+    }
     [HttpGet]
     public Task<PagedResult<BusinessNeedView>> GetMine(Guid companyId, [FromQuery] string? status, [FromQuery] string? needType,
         [FromQuery] string? keyword, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? productCategoryId = null) =>

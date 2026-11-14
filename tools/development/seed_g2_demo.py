@@ -1,4 +1,7 @@
-"""Append deterministic demo companies, imported memberships and B2B BUY/SELL posts.
+"""Append deterministic demo companies and imported memberships.
+
+Their B2B BUY/SELL posts come from seed_g2_trade_posts.sql (realistic units, prices and delivery
+windows relative to the day it runs); this script no longer writes posts.
 
 Each imported membership gets one PAID demo term with a PAID demo invoice (g2_paid_terms), marked
 as demo data, because restore, renewal and plan changes require a paid term. No DDL, deletion,
@@ -121,11 +124,10 @@ async def seed(options):
         if not industries:raise RuntimeError('Existing industry catalog required.')
         role=await connections['iam_db'].fetchval("SELECT role_id FROM public.role WHERE code='BUSINESS_OWNER' AND role_type='SYSTEM' AND status='ACTIVE'")
         if role is None:raise RuntimeError('Canonical Business role required.')
-        unit=await connections['b2b_networking_db'].fetchval('SELECT "MeasurementUnitId" FROM public."MeasurementUnit" WHERE "IsActive" ORDER BY "Name" LIMIT 1')
         version,price=await current_offer(company,storage,package)
         writer=Writer(connections);payout=await demo_account(connections['billing_payment_db'],writer,tenant);old=anchor-timedelta(days=7);end=anchor+timedelta(days=365)
         for i,account in enumerate(credentials['accounts']):
-            company_id=uid(f'company:{i}');owner=uid(f'account:{i}');member=uid(f'member:{tenant}:{i}');need=uid(f'need:{tenant}:{i}')
+            company_id=uid(f'company:{i}');owner=uid(f'account:{i}');member=uid(f'member:{tenant}:{i}')
             existing=await connections['iam_db'].fetchval('SELECT account_id FROM public.account WHERE lower(email)=lower($1)',account['email'])
             if existing is not None and existing!=owner:raise RuntimeError('Demo email belongs to another account; no row modified.')
             product=PRODUCTS[i//2];direction='BUY' if i%2==0 else 'SELL';name=f'{MARK} Doanh nghiệp {i+1:02d} - {product}'
@@ -142,10 +144,6 @@ async def seed(options):
             await writer.insert('b2b_networking_db','public','CompanySearchProjection',CompanyId=company_id,DisplayName=name,Description=f'{MARK} {product}. Sản xuất, cung ứng và hợp tác cùng hội viên.',Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
             await writer.insert('b2b_networking_db','public','CompanyIndustryProjection',CompanyId=company_id,IndustryId=industry['industry_id'],IndustryName=industry['name'])
             await writer.insert('b2b_networking_db','public','CompanyMembershipProjection',MembershipId=member,TenantId=tenant,CompanyId=company_id,PackageId=package,Status='ACTIVE',SourceVersion=1,UpdatedAt=old)
-            fields=dict(BusinessNeedId=need,CompanyId=company_id,CreatedByAccountId=owner,Title=f'{"Cần mua" if direction=="BUY" else "Cung cấp"} {product.lower()} {MARK}',Description=f'{MARK} Tìm đối tác {"cung cấp" if direction=="BUY" else "có nhu cầu"} {product.lower()} trong hiệp hội. Trao đổi quy cách và lịch thực hiện qua kết nối.',NeedType=direction,Status='ACTIVE',PublishedAt=old,CreatedAt=old,UpdatedAt=old,Version=1,ExpiresAt=anchor+timedelta(days=30),Price=Decimal(100000+(i//2)*25000),PriceBasis='TOTAL',RequiredFrom=anchor+timedelta(days=7),RequiredUntil=anchor+timedelta(days=21))
-            if unit:fields.update(Quantity=Decimal(100),UnitId=unit)
-            await writer.insert('b2b_networking_db','public','BusinessNeed',**fields)
-            await writer.insert('b2b_networking_db','public','BusinessNeedScope',BusinessNeedId=need,TenantId=tenant,AddedAt=old)
         if company_mode()!=review['company_mode']:raise RuntimeError('Storage mode changed during seed; rolled back.')
         if options.apply:
             for database in ('billing_payment_db','company_membership_db','b2b_networking_db','iam_db'):
@@ -153,7 +151,7 @@ async def seed(options):
         else:
             for tx in transactions.values():await tx.rollback()
             transactions.clear()
-        report={'applied':options.apply,'tenant_id':str(tenant),'company_schema':storage,'companies_in_dataset':20,'business_posts_in_dataset':20,'new_rows':dict(writer.counts),'new_rows_total':sum(writer.counts.values()),'only_inserts':True,'demo_paid_terms':True,'mail_sent':False,'committed_databases':committed}
+        report={'applied':options.apply,'tenant_id':str(tenant),'company_schema':storage,'companies_in_dataset':20,'new_rows':dict(writer.counts),'new_rows_total':sum(writer.counts.values()),'only_inserts':True,'demo_paid_terms':True,'mail_sent':False,'committed_databases':committed}
         path=OUT/('apply-'+str(len(list(OUT.glob('apply-*.json')))+1)+'.json' if options.apply else 'preview.json')
         path.write_text(json.dumps(report,indent=2));print(json.dumps(report))
     finally:

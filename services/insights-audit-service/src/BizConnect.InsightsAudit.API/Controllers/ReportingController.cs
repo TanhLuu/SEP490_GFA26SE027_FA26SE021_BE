@@ -8,6 +8,7 @@ using BizConnect.InsightsAudit.Application.Features.Audit.Queries.SearchAudit;
 using BizConnect.InsightsAudit.Application.Features.Exports.Commands.QueueExport;
 using BizConnect.InsightsAudit.Application.Features.Exports.Queries.DownloadExport;
 using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExport;
+using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExports;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSchedule;
@@ -38,6 +39,8 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
     [HttpPost("audit-exports")]
     public async Task<ActionResult<ExportStatus>> AuditExport(Guid tenantId,AuditFilter input,CancellationToken ct)
     {var result=await mediator.Send(new QueueExportCommand(tenantId,null,input,Correlation),ct);return Accepted(result);}
+    [HttpGet("exports")]
+    public Task<IReadOnlyList<ExportStatus>> Exports(Guid tenantId,CancellationToken ct)=>mediator.Send(new GetExportsQuery(tenantId),ct);
     [HttpGet("report-exports/{id:guid}")]
     public Task<ExportStatus> Status(Guid tenantId,Guid id,CancellationToken ct)=>mediator.Send(new GetExportQuery(tenantId,id,false),ct);
     [HttpGet("audit-exports/{id:guid}")]
@@ -79,6 +82,8 @@ public sealed class AdminAuditController(ISender mediator) : ControllerBase
     [HttpPost("audit-exports")]
     public async Task<ActionResult<ExportStatus>> AuditExport(AuditFilter input,CancellationToken ct)
     {var result=await mediator.Send(new QueueExportCommand(null,null,input,Correlation),ct);return Accepted(result);}
+    [HttpGet("exports")]
+    public Task<IReadOnlyList<ExportStatus>> Exports(CancellationToken ct)=>mediator.Send(new GetExportsQuery(null),ct);
     [HttpGet("audit-exports/{id:guid}")]
     public Task<ExportStatus> AuditStatus(Guid id,CancellationToken ct)=>mediator.Send(new GetExportQuery(null,id,true),ct);
     [HttpGet("audit-exports/{id:guid}/download")]

@@ -26,7 +26,7 @@ public static class TradeConditions
         var view = new Sides(subjectDirection == "BUY", subject, subjectUnit, post.Trade, post.UnitName, catalog);
         var conditions = new List<TradeCondition> { Price(view), Quantity(view) };
         if (MinOrder(view) is { } minimum) conditions.Add(minimum);
-        conditions.Add(Time(view.Buy, view.Sell));
+        conditions.Add(Time(view));
         return conditions;
     }
 
@@ -39,6 +39,10 @@ public static class TradeConditions
         public string? BuyUnit => Buying ? MyUnit : TheirUnit;
         /// <summary>How many of my units one of the partner's units equals.</summary>
         public decimal? Ratio => UnitConversion.Ratio(Theirs, Mine, Units);
+        /// <summary>Why amounts in the two units cannot be compared, naming both units when known.</summary>
+        public string UnitMismatch => string.IsNullOrWhiteSpace(MyUnit) || string.IsNullOrWhiteSpace(TheirUnit)
+            ? "Hai bên dùng đơn vị khác nhau, chưa quy đổi được."
+            : $"Bài của bạn tính theo {MyUnit}, bài của đối tác theo {TheirUnit}; hai đơn vị không quy đổi được.";
         /// <summary>The partner's amount in my unit, with the original amount when it was converted.</summary>
         public string TheirAmount(decimal amount, decimal ratio) => UnitConversion.Converted(Theirs!, Mine!, ratio)
             ? $"{Amount(amount, TheirUnit)} (= {Amount(amount * ratio, MyUnit)})" : Amount(amount * ratio, MyUnit);
@@ -48,7 +52,7 @@ public static class TradeConditions
     {
         var (buy, sell) = (view.Buy, view.Sell);
         if (buy?.Price is not { } budget || sell?.Price is not { } offer)
-            return new("PRICE", Unknown, "Chưa đủ thông tin giá của hai bên để so sánh.");
+            return new("PRICE", Unknown, Missing(view.Mine?.Price is null, view.Theirs?.Price is null, "giá"));
         // One seller unit equals this many buyer units.
         var sellToBuy = UnitConversion.Ratio(sell, buy, view.Units);
         if (buy.PriceBasis == "TOTAL" && sell.PriceBasis == "PER_UNIT")
@@ -65,7 +69,7 @@ public static class TradeConditions
         if (buy.PriceBasis == "PER_UNIT")
         {
             if (view.Ratio is not { } ratio)
-                return new("PRICE", Unknown, "Hai bên dùng đơn vị tính giá khác nhau, chưa quy đổi được.");
+                return new("PRICE", Unknown, view.UnitMismatch);
             // Both unit prices in the viewer's unit; the partner's original price is kept when it was converted.
             var theirs = view.Theirs!.Price!.Value / ratio;
             var (myOffer, myBudget) = view.Buying ? (theirs, budget) : (offer, theirs);
@@ -89,9 +93,9 @@ public static class TradeConditions
     private static TradeCondition Quantity(Sides view)
     {
         if (view.Mine?.Quantity is not { } mine || view.Theirs?.Quantity is not { } theirs)
-            return new("QUANTITY", Unknown, "Chưa đủ thông tin số lượng của hai bên để so sánh.");
+            return new("QUANTITY", Unknown, Missing(view.Mine?.Quantity is null, view.Theirs?.Quantity is null, "số lượng"));
         if (view.Ratio is not { } ratio)
-            return new("QUANTITY", Unknown, "Hai bên dùng đơn vị khác nhau, chưa quy đổi được.");
+            return new("QUANTITY", Unknown, view.UnitMismatch);
         var converted = theirs * ratio;
         var their = view.TheirAmount(theirs, ratio);
         if (view.Buying)
@@ -108,9 +112,10 @@ public static class TradeConditions
     {
         if (view.Sell?.MinOrderQuantity is not { } minimum) return null;
         if (view.Buy?.Quantity is null)
-            return new("MIN_ORDER", Unknown, "Bên mua chưa ghi số lượng để so với đơn tối thiểu.");
+            return new("MIN_ORDER", Unknown, view.Buying ? "Bài của bạn chưa ghi số lượng để so với đơn tối thiểu của bên bán."
+                : "Bài của đối tác chưa ghi số lượng để so với đơn tối thiểu của bạn.");
         if (view.Ratio is not { } ratio)
-            return new("MIN_ORDER", Unknown, "Hai bên dùng đơn vị khác nhau, chưa quy đổi được.");
+            return new("MIN_ORDER", Unknown, view.UnitMismatch);
         // Both values in the viewer's unit.
         var moq = view.Buying ? minimum * ratio : minimum;
         var wanted = view.Buying ? view.Mine!.Quantity!.Value : view.Theirs!.Quantity!.Value * ratio;
@@ -124,11 +129,12 @@ public static class TradeConditions
             : new("MIN_ORDER", NotMet, $"Bên mua cần {wantedText}, thấp hơn đơn tối thiểu {moqText} của bạn.");
     }
 
-    private static TradeCondition Time(BusinessNeedTradeDetails? buy, BusinessNeedTradeDetails? sell)
+    private static TradeCondition Time(Sides view)
     {
-        if (buy is null || sell is null || buy.RequiredFrom is null && buy.RequiredUntil is null ||
-            sell.RequiredFrom is null && sell.RequiredUntil is null)
-            return new("TIME", Unknown, "Chưa đủ thông tin thời gian của hai bên.");
+        static bool Undated(BusinessNeedTradeDetails? side) => side is null || side.RequiredFrom is null && side.RequiredUntil is null;
+        var (buy, sell) = (view.Buy, view.Sell);
+        if (buy is null || sell is null || Undated(buy) || Undated(sell))
+            return new("TIME", Unknown, Missing(Undated(view.Mine), Undated(view.Theirs), "thời gian"));
         // An open end of a window is unbounded on that side.
         var overlap = (buy.RequiredFrom ?? DateTimeOffset.MinValue) <= (sell.RequiredUntil ?? DateTimeOffset.MaxValue)
                       && (sell.RequiredFrom ?? DateTimeOffset.MinValue) <= (buy.RequiredUntil ?? DateTimeOffset.MaxValue);
@@ -136,4 +142,12 @@ public static class TradeConditions
             ? new("TIME", Met, "Khoảng thời gian của hai bên có giao nhau.")
             : new("TIME", NotMet, "Khoảng thời gian của hai bên không giao nhau.");
     }
+
+    /// <summary>Says whose post lacks the value, so the owner knows whether to complete their own post.</summary>
+    private static string Missing(bool mine, bool theirs, string term) => (mine, theirs) switch
+    {
+        (true, true) => $"Cả bài của bạn và bài của đối tác đều chưa ghi {term}.",
+        (true, false) => $"Bài của bạn chưa ghi {term}; bổ sung để so với bài của đối tác.",
+        _ => $"Bài của đối tác chưa ghi {term}."
+    };
 }

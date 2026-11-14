@@ -17,15 +17,17 @@ public sealed class DeleteArticleTests
     private Task Delete(DeleteArticleCommand request, CancellationToken ct = default) =>
         new DeleteArticleCommandHandler(store, unit, access).Handle(request, ct);
 
-    [Fact, UnitCase("FN-043-01", "UTCID02", "N", Pre = "Draft article at version 1", Input = "Delete with version 1",
-        Return = "Draft removed; saved once", Exception = "None")]
-    public async Task FN043_01_UTCID02_DeletesDraft()
+    [Fact, UnitCase("FN-043-01", "UTCID02", "N", Pre = "Draft article and published article, both at version 1", Input = "Delete each with version 1",
+        Return = "Both removed (hard delete in any status); saved once per delete", Exception = "None")]
+    public async Task FN043_01_UTCID02_DeletesDraftAndPublishedArticle()
     {
-        var a = store.SeedArticle();
+        var draft = store.SeedArticle();
+        var published = store.SeedArticle(ArticleStatus.PUBLISHED);
 
-        await Delete(new(TestData.Tenant, a.ArticleId, 1));
+        await Delete(new(TestData.Tenant, draft.ArticleId, 1));
+        await Delete(new(TestData.Tenant, published.ArticleId, 1));
 
         Assert.Empty(store.Articles);
-        Assert.Equal(1, unit.Saves);
+        Assert.Equal(2, unit.Saves);
     }
 }

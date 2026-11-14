@@ -140,11 +140,15 @@ public static class SupplyPlans
             return Part(x.Option, x.Allocated, need, amount);
         }).ToArray();
         var estimated = planParts.All(x => x.PartAmount.HasValue) ? planParts.Sum(x => x.PartAmount!.Value) : (decimal?)null;
+        // A partial plan is compared with the budget of the part it covers: a unit budget scales exactly; a lot budget
+        // cannot be split, so it only shows when the covered part alone already exceeds it.
+        var perUnitBudget = subject.Trade.PriceBasis == "PER_UNIT";
         decimal? budget = subject.Trade.Price is not { } budgetPrice ? null
-            : subject.Trade.PriceBasis == "PER_UNIT" ? budgetPrice * need : budgetPrice;
+            : perUnitBudget ? budgetPrice * (status == "PARTIAL" ? covered : need) : budgetPrice;
         string amountStatus;
-        if (status == "PARTIAL" || estimated is null || budget is null) amountStatus = TradeConditions.Unknown;
-        else amountStatus = estimated <= budget ? TradeConditions.Met : TradeConditions.NotMet;
+        if (estimated is null || budget is null) amountStatus = TradeConditions.Unknown;
+        else if (estimated > budget) amountStatus = TradeConditions.NotMet;
+        else amountStatus = status == "PARTIAL" && !perUnitBudget ? TradeConditions.Unknown : TradeConditions.Met;
         if (amountStatus == TradeConditions.NotMet)
             notes.Add($"Tổng chi phí ước tính vượt ngân sách {Percent(estimated!.Value - budget!.Value, budget.Value)}%.");
         var unpriced = planParts.Count(x => x.PartAmount is null) - lots;
@@ -155,7 +159,10 @@ public static class SupplyPlans
         if (status == "PARTIAL")
         {
             notes.Add($"Mới gom được {Amount(covered, subject.UnitName)} / {Amount(need, subject.UnitName)} ({Percent(covered, need)}%).");
-            notes.Add("Chưa gom đủ số lượng nên chưa so với ngân sách.");
+            if (estimated.HasValue && budget.HasValue && perUnitBudget)
+                notes.Add($"Chi phí và ngân sách tính cho {Amount(covered, subject.UnitName)} đã gom.");
+            else if (estimated.HasValue && amountStatus == TradeConditions.Unknown && budget.HasValue)
+                notes.Add($"Ngân sách là giá tổng cho {Amount(need, subject.UnitName)} nên chưa so được với phần đã gom.");
         }
         notes.Add("Số lượng do doanh nghiệp tự khai; xác nhận lại khi trao đổi.");
         if (estimated.HasValue) notes.Add("Chi phí chưa gồm vận chuyển và VAT nếu bài đăng không ghi.");

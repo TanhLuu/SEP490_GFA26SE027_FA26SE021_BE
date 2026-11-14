@@ -62,6 +62,12 @@ public static class BusinessNeedRules
         if (trade?.RequiredUntil is { } deadline && deadline <= now)
             throw new BusinessNeedRuleViolation("NEED_DELIVERY_WINDOW_ELAPSED");
     }
+    /// <summary>Only a draft is deleted: it was never published, so no partner, connection or introduction refers to it.</summary>
+    public static void EnsureDeletable(this BusinessNeed businessNeed, long expectedVersion)
+    {
+        businessNeed.CheckVersion(expectedVersion);
+        if (businessNeed.Status != BusinessNeedStatus.DRAFT) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
+    }
     public static void Pause(this BusinessNeed businessNeed, long expectedVersion, DateTimeOffset now)
     {
         businessNeed.CheckVersion(expectedVersion);

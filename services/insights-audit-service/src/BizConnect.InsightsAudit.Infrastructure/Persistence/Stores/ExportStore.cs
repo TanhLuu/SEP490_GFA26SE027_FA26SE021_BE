@@ -25,6 +25,7 @@ public sealed class ExportStore(InsightsAuditDbContext db,
     ILogger<ExportStore>? logger = null,
     ICurrentActor? currentActor = null) : IExportStore
 {
+    private const int AuditBatch = 5000;
     private DateTimeOffset Now => Micro(clock.GetUtcNow());
     private int ConfigInt(string key, int fallback, int min, int max)
     {
@@ -123,15 +124,35 @@ public sealed class ExportStore(InsightsAuditDbContext db,
         j.RequestedAt,
         j.CompletedAt,
         j.ExpiresAt,
-        j.ChecksumSha256);
+        j.ChecksumSha256,
+        FileName("bao-cao-" + ReportSlug(j.ReportCode), j.RequestedAt, j.Format));
     private ExportStatus View(AuditExportJob j) => new(j.AuditExportJobId,
         "AUDIT",
         j.Status == ExportJobStatus.READY && j.ExpiresAt <= Now ? ExportJobStatus.EXPIRED : j.Status,
-        "CSV",
+        AuditFormat(j.ObjectKey),
         j.RequestedAt,
         j.CompletedAt,
         j.ExpiresAt,
-        null);
+        null,
+        FileName("nhat-ky-hoat-dong", j.RequestedAt, AuditFormat(j.ObjectKey)));
+    /// <summary>ASCII name with the request time in Vietnam, so downloads sort and read well.</summary>
+    private static string FileName(string stem, DateTimeOffset requestedAt, string format) =>
+        $"{stem}_{BizConnect.Time.VietnamTime.Local(requestedAt).ToString("dd-MM-yyyy_HHmm", CultureInfo.InvariantCulture)}.{format.ToLowerInvariant()}";
+    private static string ReportSlug(string code) => code switch
+    {
+        "MEMBERSHIP" => "hoi-vien", "TRADE_PROMOTION" => "xuc-tien-thuong-mai", "PAYMENT" => "thanh-toan", _ => code.ToLowerInvariant()
+    };
+    public async Task<IReadOnlyList<ExportStatus>> ListAsync(Guid? tenant, Guid actor, int limit, CancellationToken ct)
+    {
+        var audits = await db.AuditExports.AsNoTracking().Where(x => x.TenantId == tenant && x.RequestedByAccountId == actor)
+            .OrderByDescending(x => x.RequestedAt).Take(limit).ToListAsync(ct);
+        var reports = tenant is null ? [] : await db.ReportExports.AsNoTracking()
+            .Where(x => x.TenantId == tenant && x.RequestedByAccountId == actor)
+            .OrderByDescending(x => x.RequestedAt).Take(limit).ToListAsync(ct);
+        return audits.Select(View).Concat(reports.Select(View)).OrderByDescending(x => x.RequestedAt).Take(limit).ToArray();
+    }
+    /// <summary>Audit logs are exported as a formatted workbook; files written before that stay CSV.</summary>
+    private static string AuditFormat(string? objectKey) => objectKey?.EndsWith(".csv", StringComparison.Ordinal) == true ? "CSV" : "XLSX";
     public async Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct)
     {
         var status = await StatusAsync(id, audit, tenant, actor, ct) ?? throw new InsightsFailure(404, "EXPORT_NOT_FOUND");
@@ -151,7 +172,7 @@ public sealed class ExportStore(InsightsAuditDbContext db,
             "PDF" => "application/pdf",
             "XLSX" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             _ => "text/csv; charset=utf-8"
-        }, key!, checksum);
+        }, status.FileName, checksum);
     }
     public async Task<int> ProcessExportsAsync(CancellationToken ct)
     {
@@ -243,25 +264,17 @@ public sealed class ExportStore(InsightsAuditDbContext db,
             {
                 var f = JsonSerializer.Deserialize<AuditFilter>(aj.FilterJson, Json)!;
                 AuditRules.Validate(f);
-                var events = (await auditStore.SearchAsync(aj.TenantId, f with
+                // Every matching event, read in batches; a workbook holds far more than this ceiling.
+                var events = new List<AuditEvent>();
+                var ceiling = ConfigInt("Exports:MaxAuditRows", 200000, 1, 1000000);
+                for (var page = 1; ; page++)
                 {
-                    Page = 1,
-                    Size = 5001
-                }, ct)).Items;
-                ReportingRules.Require(events.Count <= 5000, "EXPORT_LIMIT_EXCEEDED", 413);
-                rows = new[] { new[] { "OccurredAt (UTC+7)",
-                    "Category",
-                    "Action",
-                    "ResourceType",
-                    "ResourceId",
-                    "Result",
-                    "CorrelationId" } }.Concat(events.Select(x => new[] { BizConnect.Time.VietnamTime.Local(x.OccurredAt).ToString("O"),
-                    x.Category.ToString(),
-                    x.Action,
-                    x.ResourceType,
-                    x.ResourceId?.ToString() ?? "",
-                    x.Result,
-                    x.CorrelationId?.ToString() ?? "" })).ToArray();
+                    var batch = (await auditStore.SearchAsync(aj.TenantId, f with { Page = page, Size = AuditBatch }, ct)).Items;
+                    events.AddRange(batch);
+                    if (batch.Count < AuditBatch) break;
+                    ReportingRules.Require(events.Count < ceiling, "EXPORT_LIMIT_EXCEEDED", 413);
+                }
+                rows = ExportSheets.Audit(events, f.Start, f.End, Now);
             }
             else
             {
@@ -269,28 +282,15 @@ public sealed class ExportStore(InsightsAuditDbContext db,
                 ReportingCatalog.Validate(rj.ReportCode, period);
                 var result = await reports.ReportAsync(rj.TenantId, rj.ReportCode, period, ct);
                 ReportingRules.Require(result.Current.Count > 0 && result.Availability == "OBSERVED_DATA", "REPORT_DATA_UNAVAILABLE", 409);
-                rows = new[] { new[] { "Metric",
-                    "Value",
-                    "Unit",
-                    "DimensionType",
-                    "DimensionId",
-                    "Dimension",
-                    "Semantics",
-                    "CapturedAt (UTC+7)" } }.Concat(result.Current.Select(x => new[] { x.Code,
-                    x.Value.ToString(CultureInfo.InvariantCulture),
-                    x.Unit ?? "",
-                    x.DimensionType.ToString(),
-                    x.DimensionId?.ToString() ?? "",
-                    x.DimensionLabel ?? "",
-                    x.Semantics,
-                    BizConnect.Time.VietnamTime.Local(x.CapturedAt).ToString("O") })).ToArray();
+                rows = ExportSheets.Report(rj.ReportCode, period, result.Current, Now);
             }
-            var format = aj is not null ? "CSV" : rj!.Format;
+            var format = aj is not null ? AuditFormat(null) : rj!.Format;
             objectKey = id.ToString("N") + "." + format.ToLowerInvariant();
-            var bytes = ExportRenderer.Render(format, rows, config["Exports:PdfFontFamily"] ?? "DejaVu Sans");
+            var bytes = ExportRenderer.Render(format, rows, config["Exports:PdfFontFamily"] ?? "DejaVu Sans", aj is not null ? "Nhật ký" : "Báo cáo");
             await files.WriteAsync(objectKey, bytes, ct);
             var complete = Now;
-            var expiry = complete.AddMinutes(ConfigInt("Exports:LifetimeMinutes", 60, 1, 10080));
+            // Kept a week by default so earlier exports can be downloaded again from the export list.
+            var expiry = complete.AddMinutes(ConfigInt("Exports:LifetimeMinutes", 10080, 1, 10080));
             ReportingRules.Require(expiry > complete, "EXPORT_LIFETIME_INVALID", 503);
             if (aj is not null)
             {

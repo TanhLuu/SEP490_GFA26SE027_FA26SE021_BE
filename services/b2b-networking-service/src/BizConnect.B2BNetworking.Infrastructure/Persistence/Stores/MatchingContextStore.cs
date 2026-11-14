@@ -40,6 +40,8 @@ public sealed class MatchingContextStore(B2BNetworkingDbContext db, Application.
             foreach (var row in await db.BusinessNeeds.AsNoTracking().Include(x => x.Unit).Include(x => x.PackContentUnit)
                 .Include(x => x.ProductCategory).ThenInclude(x => x!.Parent).Where(x => batch.Contains(x.CompanyId) &&
                     x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now && (x.NeedType == NeedType.BUY || x.NeedType == NeedType.SELL) &&
+                    // A post whose delivery window has ended can no longer be fulfilled, even while it is still displayed.
+                    (x.RequiredUntil == null || x.RequiredUntil > now) &&
                             x.Scopes.Any(scope => scope.TenantId == tenant))
                 .OrderBy(x => x.BusinessNeedId)
                 .ToListAsync(ct))

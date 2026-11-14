@@ -18,6 +18,7 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
+        services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(Behaviors.AdminActivityBehavior<,>));
         services.AddScoped<ISubscriptionInvoiceSynchronization, SubscriptionInvoiceSynchronization>();
         services.AddScoped<PlatformCatalogActions>();
         services.AddScoped<TenantSubscriptionsActions>();

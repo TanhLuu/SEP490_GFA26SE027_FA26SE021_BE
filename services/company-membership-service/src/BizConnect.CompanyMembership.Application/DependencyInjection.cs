@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<Features.MembershipReminders.MembershipReminderActions>();
         services.AddScoped<Features.Registrations.RegistrationActions>();
         services.AddTransient(typeof(MediatR.IPipelineBehavior<, >), typeof(Behaviors.TenantOperationalBehavior<, >));
+        services.AddTransient(typeof(MediatR.IPipelineBehavior<, >), typeof(Behaviors.AdminActivityBehavior<, >));
         return services;
     }
 }

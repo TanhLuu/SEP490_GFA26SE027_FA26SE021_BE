@@ -70,13 +70,14 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
             ? null
             : Guid.Parse(request.TenantId);
 
-        if (!ValidateScope(context, tenantId) || tenantId is null || tenantId == Guid.Empty)
+        // Only the administrative history has platform-scope rows (catalogue changes).
+        if (!ValidateScope(context, tenantId) || tenantId == Guid.Empty || tenantId is null && request.Channel != "admin-history")
             throw new RpcException(new Status(StatusCode.PermissionDenied, "FORBIDDEN_SCOPE"));
 
         Guid? after = string.IsNullOrWhiteSpace(request.After) ? null : Guid.Parse(request.After);
         int size = request.HasSize ? request.Size : 100;
 
-        if (size is < 1 or > 100 || !new[] { "connection-history", "meeting-history" }.Contains(request.Channel, StringComparer.Ordinal))
+        if (size is < 1 or > 100 || !new[] { "connection-history", "meeting-history", "admin-history" }.Contains(request.Channel, StringComparer.Ordinal))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_CHANNEL_OR_SIZE"));
         }

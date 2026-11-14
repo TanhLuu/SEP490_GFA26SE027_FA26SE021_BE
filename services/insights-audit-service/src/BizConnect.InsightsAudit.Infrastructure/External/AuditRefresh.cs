@@ -28,7 +28,7 @@ public sealed class AuditRefresh(IServiceScopeFactory scopes, IConfiguration con
 
             // Other owners require a tenant-bound service token. Never request global evidence from them.
             var producers = tenant is null
-                ? new[] { "iam-service", "platform-tenant-service" }
+                ? OwnerProjectionSync.PlatformChannels.Keys.ToArray()
                 : OwnerProjectionSync.Channels.Keys.ToArray();
             // Each source has its own DI scope/DbContext and timeout. One outage cannot suppress another source.
             var results = await Task.WhenAll(producers.Select(producer => RefreshOwnerAsync(producer, tenant, ct)));

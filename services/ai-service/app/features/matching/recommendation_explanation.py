@@ -50,6 +50,12 @@ class RecommendationExplanationService:
     @scoped_feature(MATCHING)
     async def explain(self, request: ExplanationRequest) -> ExplanationResult:
         request = validate_request(request, ExplanationRequest, ErrorCode.EXPLANATION_INVALID_INPUT)
+        prompt = PROMPTS["recommendation.explanation"]
+        if request.idempotency_key is not None:
+            # A caller's key is stable per evidence snapshot; it holds per prompt contract, so a new
+            # prompt version writes a new explanation instead of conflicting with the old one.
+            key = f"{request.idempotency_key}:{prompt.version}"
+            request = request.model_copy(update={"idempotency_key": key if len(key) <= 128 else sha(key)})
         try:
             subject = normalize_match_text(request.subject_text, self.settings)
         except ExecutionError:
@@ -89,7 +95,6 @@ class RecommendationExplanationService:
         evidence_profile = request.matched_post_text or candidate.profile_text
         if len(subject) + len(evidence_profile) + len(candidate.display_name or "") > self.settings.explanation_max_input_chars:
             raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT)
-        prompt = PROMPTS["recommendation.explanation"]
         fingerprint = hash_json({"tenant_id": str(request.tenant_id), "run_id": str(run.id), "result_id": str(result.id),
             "query_sha256": run.query_sha256, "candidate_id": str(candidate.id), "source_version": candidate.source_version,
             "profile_sha256": candidate.profile_sha256, "display_name": candidate.display_name,
@@ -122,7 +127,9 @@ class RecommendationExplanationService:
 
         try:
             execution = await self.execution.execute(command, prompt=prompt,
-                validator=RecommendationExplanationOutputValidator(self.settings.explanation_max_output_chars, ErrorCode.EXPLANATION_INVALID_RESPONSE), success_writer=persist, request_identity=fingerprint)
+                validator=RecommendationExplanationOutputValidator(self.settings.explanation_max_output_chars, ErrorCode.EXPLANATION_INVALID_RESPONSE,
+                    evidence="\n".join((subject, evidence_profile, candidate.display_name or "", repr(result.score)))),
+                success_writer=persist, request_identity=fingerprint, repair_invalid_output=True)
         except ExecutionError as failure:
             if failure.code == ErrorCode.IDEMPOTENCY_CONFLICT:
                 raise ExecutionError(ErrorCode.EXPLANATION_IDEMPOTENCY_CONFLICT, failure.execution_id) from None

@@ -8,7 +8,7 @@ public class CompanyMembershipDbContext : DbContext
     /// <summary>Platform-wide tables: one company profile for every association, the reference catalogues, the
     /// platform-default AI policy and the integration messages. They always live in <c>public</c> and are
     /// schema-qualified, so an association session (search_path = its own schema) still reaches them.</summary>
-    public static readonly Type[] SharedEntities = [typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument), typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), typeof(CompanyVerificationCase), typeof(CompanyVerificationDocument), typeof(CompanyVerificationHistory), typeof(CompanyProfileChange), typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage)];
+    public static readonly Type[] SharedEntities = [typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument), typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), typeof(CompanyVerificationCase), typeof(CompanyVerificationDocument), typeof(CompanyVerificationHistory), typeof(CompanyProfileChange), typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage), typeof(AdminActivity)];
     public CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : base(options)
     {
     }
@@ -39,6 +39,7 @@ public class CompanyMembershipDbContext : DbContext
     public DbSet<MembershipReminderPolicy> MembershipReminderPolicies => Set<MembershipReminderPolicy>();
     public DbSet<AssociationAiPolicy> AssociationAiPolicies => Set<AssociationAiPolicy>();
     public DbSet<MembershipHistory> MembershipHistories => Set<MembershipHistory>();
+    public DbSet<AdminActivity> AdminActivities => Set<AdminActivity>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<MembershipPackagePromotion> MembershipPackagePromotions => Set<MembershipPackagePromotion>();

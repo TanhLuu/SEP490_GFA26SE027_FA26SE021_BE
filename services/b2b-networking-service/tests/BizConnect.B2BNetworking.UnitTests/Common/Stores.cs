@@ -67,6 +67,8 @@ public sealed class NeedStore : IBusinessNeedStore
         Task.FromResult(Needs.FirstOrDefault(n => n.BusinessNeedId == needId && n.CompanyId == companyId));
     public Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([]);
     public void Add(BusinessNeed need) => Needs.Add(need);
+    public void Remove(BusinessNeed need) => Needs.Remove(need);
+    public Task ValidateTradeReferencesAsync(BusinessNeedTradeDetails? trade, BusinessNeedTradeDetails? previous, CancellationToken ct) => Task.CompletedTask;
     public Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken ct) => Task.FromResult(new PagedResult<BusinessNeedView>([], 1, 20, 0));
     public Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken ct) => Task.FromResult<BusinessNeedView?>(null);
     public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId, CancellationToken ct) => Task.FromResult(new PagedResult<BusinessNeedView>(Discoverable is { } view ? [view] : [], query.Page, query.PageSize, Discoverable is null ? 0 : 1));

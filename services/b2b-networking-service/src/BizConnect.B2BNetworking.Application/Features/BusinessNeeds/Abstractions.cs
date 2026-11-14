@@ -32,6 +32,8 @@ public interface IBusinessNeedStore
     Task ValidateTradeReferencesAsync(BusinessNeedTradeDetails? trade, BusinessNeedTradeDetails? previous, CancellationToken ct) =>
         trade?.UnitId is null ? Task.CompletedTask : Task.FromException(new RequestFailure(503, "MEASUREMENT_UNIT_CATALOG_UNAVAILABLE"));
     void Add(BusinessNeed need);
+    /// <summary>Removes a draft with its association scopes.</summary>
+    void Remove(BusinessNeed need) => throw new NotSupportedException();
     Task<PagedResult<BusinessNeedView>> GetMineAsync(GetMyBusinessNeedsQuery query, CancellationToken cancellationToken);
     Task<BusinessNeedView?> GetOwnedAsync(Guid companyId, Guid needId, CancellationToken cancellationToken);
     Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,

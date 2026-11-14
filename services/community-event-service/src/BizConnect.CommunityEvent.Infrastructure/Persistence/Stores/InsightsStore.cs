@@ -9,4 +9,7 @@ public sealed class InsightsStore(CommunityEventDbContext db) : IInsightsStore
         from a in db.Attendances.AsNoTracking()join e in db.Events on a.EventId equals e.EventId
         where e.TenantId == tenant && (after == null || a.AttendanceId.CompareTo(after.Value) > 0)orderby a.AttendanceId
         select new InsightEvidenceSource(a.AttendanceId, a.EventId, a.CheckedInAt, a.CheckedInByAccountId)).Take(take).ToArrayAsync(ct);
+    public async Task<IReadOnlyList<BizConnect.CommunityEvent.Domain.Integration.AdminActivity>> AdminActivityAsync(Guid tenant, Guid? after, int take, CancellationToken ct) =>
+        await db.AdminActivities.AsNoTracking().Where(x => x.TenantId == tenant && (after == null || x.AdminActivityId.CompareTo(after.Value) > 0))
+            .OrderBy(x => x.AdminActivityId).Take(take).ToListAsync(ct);
 }

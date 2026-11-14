@@ -47,6 +47,7 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     public DbSet<TenantLandingSettings> TenantLandingSettings => Set<TenantLandingSettings>();
     public DbSet<TenantSetting> TenantSettings => Set<TenantSetting>();
     public DbSet<TenantStatusHistory> TenantStatusHistory => Set<TenantStatusHistory>();
+    public DbSet<AdminActivity> AdminActivities => Set<AdminActivity>();
     public DbSet<TenantSubscription> TenantSubscriptions => Set<TenantSubscription>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

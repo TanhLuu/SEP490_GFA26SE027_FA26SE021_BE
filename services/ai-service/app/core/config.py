@@ -93,6 +93,8 @@ class Settings(BaseSettings):
     context_writer_service_subjects: str = Field(default="", max_length=10000, validation_alias="AI_CONTEXT_WRITER_SERVICE_SUBJECTS")
     association_document_source_type: str = Field(default="", max_length=64, validation_alias="AI_ASSOCIATION_DOCUMENT_SOURCE_TYPE")
     rag_semantic_min_score: float = Field(default=0.1, ge=-1, le=1, validation_alias="AI_RAG_SEMANTIC_MIN_SCORE")
+    # Below this semantic score a partner is not suggested: content without meaning ("123") resembles every post faintly.
+    match_semantic_min_score: float = Field(default=0.55, ge=0, le=1, validation_alias="AI_MATCH_SEMANTIC_MIN_SCORE")
     rag_max_top_k: int = Field(default=10, ge=1, le=100, validation_alias="AI_RAG_MAX_TOP_K")
     rag_max_context_chars: int = Field(default=8000, ge=1, le=24000, validation_alias="AI_RAG_MAX_CONTEXT_CHARS")
     match_max_profile_chars: int = Field(default=20000, ge=1, le=100000, validation_alias="AI_MATCH_MAX_PROFILE_CHARS")

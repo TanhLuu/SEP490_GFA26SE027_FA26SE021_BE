@@ -32,6 +32,7 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<NeedRecommendationItem> NeedRecommendationItems => Set<NeedRecommendationItem>();
     public DbSet<NeedRecommendationFeedback> NeedRecommendationFeedback => Set<NeedRecommendationFeedback>();
     public DbSet<AiCandidateSync> AiCandidateSync => Set<AiCandidateSync>();
+    public DbSet<AdminActivity> AdminActivities => Set<AdminActivity>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -41,6 +42,7 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
         MessagingModel.Configure(modelBuilder);
         MeetingModel.Configure(modelBuilder);
         RecommendationModel.Configure(modelBuilder);
+        AdminActivityModel.Configure(modelBuilder);
         BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
     }
 

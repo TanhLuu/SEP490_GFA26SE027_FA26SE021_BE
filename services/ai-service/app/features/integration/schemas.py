@@ -56,6 +56,9 @@ class RecommendationBody(TenantBody):
     exclude_external_candidate_ids: list[str] = Field(default_factory=list, max_length=1000)
     # Directed trade matching requires an opposite post, not a generic company profile.
     subject_direction: Literal["BUY", "SELL"] | None = None
+    # Product category of the subject post; candidates in the same category rank higher.
+    category_code: str | None = Field(default=None, max_length=50, pattern=r"^[A-Z0-9_]+$")
+    parent_category_code: str | None = Field(default=None, max_length=50, pattern=r"^[A-Z0-9_]+$")
 
     @field_validator("exclude_external_candidate_ids")
     @classmethod

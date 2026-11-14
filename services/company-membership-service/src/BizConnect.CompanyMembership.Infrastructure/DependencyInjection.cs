@@ -105,6 +105,7 @@ public static class DependencyInjection
         services.AddSingleton<BizConnect.CompanyMembership.Application.Common.IIamIdentity>(_ => new BizConnect.CompanyMembership.Infrastructure.External.IamHttpIdentity(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 262144 }, configuration["IamApi:BaseUrl"], configuration));
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.B2B.IB2BSnapshotStore, BizConnect.CompanyMembership.Infrastructure.Persistence.Stores.B2BSnapshotStore>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IInsightsStore, Persistence.Stores.InsightsStore>();
+        services.AddScoped<BizConnect.CompanyMembership.Application.Common.IAdminActivityLog, Persistence.Stores.AdminActivityLog>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.PublicLanding.IPublicLandingStore, Persistence.Stores.PublicLandingStore>();
         services.AddScoped<Persistence.Stores.EngagementSignalStore>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IEngagementSignalReader>(sp => sp.GetRequiredService<Persistence.Stores.EngagementSignalStore>());

@@ -6,4 +6,6 @@ public sealed record InsightEvidencePage(IReadOnlyList<InsightEvidence> Items, G
 public interface IInsightsStore
 {
     Task<TenantStatusHistory[]> HistoryAsync(Guid? tenant, Guid? after, int size, CancellationToken ct);
+    /// <summary>Administrative changes of this scope (platform settings when tenant is null).</summary>
+    Task<AdminActivity[]> AdminActivityAsync(Guid? tenant, Guid? after, int size, CancellationToken ct) => Task.FromResult<AdminActivity[]>([]);
 }

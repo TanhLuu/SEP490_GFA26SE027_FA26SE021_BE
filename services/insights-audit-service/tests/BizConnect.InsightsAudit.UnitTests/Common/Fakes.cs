@@ -104,6 +104,14 @@ public sealed class FakeExportStore : IExportStore
         Task.FromResult(new ExportDownload([1, 2, 3], "text/csv", "report.csv", "sha256"));
 
     public Task<int> ProcessExportsAsync(CancellationToken ct) => Task.FromResult(0);
+
+    public (Guid? Tenant, Guid Actor, int Limit)? Listed { get; private set; }
+
+    public Task<IReadOnlyList<ExportStatus>> ListAsync(Guid? tenant, Guid actor, int limit, CancellationToken ct)
+    {
+        Listed = (tenant, actor, limit);
+        return Task.FromResult<IReadOnlyList<ExportStatus>>(Jobs.Values.OrderByDescending(x => x.RequestedAt).ToList());
+    }
 }
 
 public sealed class FakeMembers : IEngagementTenantMembers

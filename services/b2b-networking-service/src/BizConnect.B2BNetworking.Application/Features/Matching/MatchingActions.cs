@@ -22,7 +22,10 @@ public sealed class MatchingActions(MatchingContextBuilder builder, IB2BMatching
     public async Task<RecommendationsView> RunAsync(MatchingContext context, Func<IReadOnlyCollection<Guid>, Task<MatchingContext>> fresh,
         bool interactive, CancellationToken ct)
     {
-        var result = await CallAsync(token => ai.RecommendCompaniesForNeedAsync(context, token), ct);
+        // A post without content of its own is not ranked; its list is stored empty so the owner is asked to describe it.
+        var result = MatchingText.Meaningful(context.Subject)
+            ? await CallAsync(token => ai.RecommendCompaniesForNeedAsync(context, token), ct)
+            : new AiMatchingResult(context.TenantId, context.Subject.SubjectType, context.Subject.SubjectId, []);
         var current = await fresh(context.Candidates.Select(x => x.CompanyId).ToArray());
         var view = MatchingResponseValidation.Validate(context, current, result, limits.SupplyPlanCandidates);
         try { await PersistAsync(context, result.RecommendationRunId, view, notify: !interactive, ct); }

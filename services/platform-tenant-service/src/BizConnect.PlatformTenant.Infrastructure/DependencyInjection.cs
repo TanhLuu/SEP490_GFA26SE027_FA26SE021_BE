@@ -161,6 +161,7 @@ public static class DependencyInjection
         services.AddHostedService<SubscriptionTermWorker>();
         services.AddHostedService<AiEntitlementSyncWorker>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.Insights.IInsightsStore, Persistence.Stores.InsightsStore>();
+        services.AddScoped<BizConnect.PlatformTenant.Application.Common.IAdminActivityLog, Persistence.Stores.AdminActivityLog>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceSource, SubscriptionInvoiceSource>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceCancellationStore, SubscriptionInvoiceCancellationStore>();
         services.AddScoped<ITenantAccessAuthorizer, TenantAccessPolicy>();

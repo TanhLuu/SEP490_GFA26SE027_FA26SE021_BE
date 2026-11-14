@@ -48,6 +48,12 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
             throw new RequestFailure(400, "NEED_PACKAGING_NOT_ALLOWED_FOR_STANDARD_UNIT");
     }
     public void Add(BusinessNeed need) => db.BusinessNeeds.Add(need);
+    public void Remove(BusinessNeed need)
+    {
+        // Scopes reference the post with RESTRICT; a draft has nothing else attached.
+        db.BusinessNeedScopes.RemoveRange(need.Scopes);
+        db.BusinessNeeds.Remove(need);
+    }
     public async Task<IReadOnlyList<Guid>> ActiveReferencesAsync(Guid companyId, Guid tenantId, CancellationToken ct) =>
         await db.BusinessNeeds.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == BusinessNeedStatus.ACTIVE
             && x.Scopes.Any(s => s.TenantId == tenantId)).Select(x => x.BusinessNeedId).ToArrayAsync(ct);

@@ -20,15 +20,30 @@ public sealed record SyncResult(int Snapshots, int Evidence);
 
 public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, IAuditStore audit, IReportStore reports, TimeProvider clock)
 {
+    /// <summary>Evidence of one association, read with that association's token.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Channels = new Dictionary<string, string[]>
     {
         ["iam-service"] = ["outbox"],
-        ["company-membership-service"] = ["membership-history"],
-        ["community-event-service"] = ["event-created", "attendance"],
+        ["company-membership-service"] = ["membership-history", "admin-history"],
+        ["community-event-service"] = ["event-created", "attendance", "admin-history"],
         ["b2b-networking-service"] = ["connection-history", "meeting-history"],
         ["billing-payment-service"] = ["invoice-history", "payout-review"],
         ["platform-tenant-service"] = ["tenant-history"]
     };
+
+    /// <summary>
+    /// Platform-wide evidence, read with the platform token: security, association lifecycle and the Super Admin's
+    /// changes to shared catalogues and settings (plans, AI, units, product categories, industries).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> PlatformChannels = new Dictionary<string, string[]>
+    {
+        ["iam-service"] = ["outbox"],
+        ["platform-tenant-service"] = ["tenant-history", "admin-history"],
+        ["b2b-networking-service"] = ["admin-history"],
+        ["company-membership-service"] = ["admin-history"]
+    };
+
+    private static IReadOnlyDictionary<string, string[]> ChannelsFor(Guid? tenant) => tenant is null ? PlatformChannels : Channels;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 16 };
 
@@ -185,10 +200,9 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
 
     public async Task<SyncResult> RunAsync(string producer, Guid? tenant, DateTimeOffset start, DateTimeOffset end, int maxPages, CancellationToken ct)
     {
-        ReportingRules.Require(Channels.ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
+        ReportingRules.Require(ChannelsFor(tenant).ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
         ReportingRules.Period(start, end);
         ReportingRules.Require(BizConnect.Time.VietnamTime.IsDayStart(start) && BizConnect.Time.VietnamTime.IsDayStart(end) && tenant != Guid.Empty);
-        ReportingRules.Require(tenant is not null || producer is "platform-tenant-service" or "iam-service", "TENANT_SCOPE_REQUIRED");
         // Audit evidence is independent of daily statistics. A metric outage must not lose audit freshness.
         var evidence = await SyncEvidenceAsync(producer, tenant, maxPages, ct);
         var snapshots = tenant is { } scope && ReportingCatalog.SnapshotProducers.Contains(producer)
@@ -222,11 +236,11 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
     public async Task<int> SyncEvidenceAsync(string producer, Guid? tenant, int maxPages, CancellationToken ct,
         Action<Guid>? observeTenant = null)
     {
-        ReportingRules.Require(Channels.ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
-        ReportingRules.Require(tenant != Guid.Empty && (tenant is not null || producer is "platform-tenant-service" or "iam-service"), "TENANT_SCOPE_REQUIRED");
+        ReportingRules.Require(ChannelsFor(tenant).ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
+        ReportingRules.Require(tenant != Guid.Empty, "TENANT_SCOPE_REQUIRED");
         var correlation = Guid.NewGuid();
         var evidence = 0;
-        foreach (var channel in Channels[producer])
+        foreach (var channel in ChannelsFor(tenant)[producer])
         {
             Guid? after = null;
             var complete = false;
@@ -237,7 +251,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 ReportingRules.Require(batch.Items.Count <= 100, "SOURCE_CONTRACT_INVALID", 503);
                 foreach (var item in batch.Items)
                 {
-                    ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", 503);
+                    ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service" && channel == "tenant-history") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", 503);
                     if (await audit.IngestAsync(item, ct)) evidence++;
                     if (item.TenantId is { } ownerTenant) observeTenant?.Invoke(ownerTenant);
                 }

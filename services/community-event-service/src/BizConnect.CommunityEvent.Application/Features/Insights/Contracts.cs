@@ -9,6 +9,9 @@ public interface IInsightsStore
 {
     Task<IReadOnlyList<InsightEvidenceSource>> EventEvidenceAsync(Guid tenant, Guid? after, int take, CancellationToken ct);
     Task<IReadOnlyList<InsightEvidenceSource>> AttendanceEvidenceAsync(Guid tenant, Guid? after, int take, CancellationToken ct);
+    /// <summary>Administrative changes of the association (news publication and deletion).</summary>
+    Task<IReadOnlyList<Domain.Integration.AdminActivity>> AdminActivityAsync(Guid tenant, Guid? after, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Domain.Integration.AdminActivity>>([]);
 }
 
 /// <summary>Distinct participation only; weights and caps belong to Insights.</summary>

@@ -58,6 +58,15 @@ def validate_finish(completion):
         raise ExecutionError(ErrorCode.INVALID_RESPONSE, completion=completion, provider_retryable=False)
 
 
+# Capabilities whose invalid output may be regenerated once with the validator's repair hint.
+REPAIRABLE = frozenset({
+    ('assistant.grounded', ErrorCode.ASSISTANT_INVALID_RESPONSE),
+    ('assistant.intent', ErrorCode.ASSISTANT_INVALID_RESPONSE),
+    ('assistant.understanding', ErrorCode.ASSISTANT_INVALID_RESPONSE),
+    ('recommendation.explanation', ErrorCode.EXPLANATION_INVALID_RESPONSE),
+})
+
+
 def repair_request(request,validator):
     instruction = ('Tạo lại đầu ra một lần cho đúng yêu cầu gốc và đúng cấu trúc JSON được cung cấp. '
         'Dùng tiếng Việt có dấu, không xuất ký hiệu nội bộ. Chỉ dùng dữ kiện đã được cấp cho nhiệm vụ, '
@@ -191,11 +200,9 @@ class ExecutionService:
                 try:
                     completion = replace(completion, content=validator.validate(completion.content))
                 except ExecutionError as invalid:
-                    # Explicit opt-in by the conversation orchestrator, whose
-                    # deltas are buffered. Never retry quota/auth/IO/truncation.
-                    if (not repair_invalid_output or request.capability not in {
-                            'assistant.grounded', 'assistant.intent', 'assistant.understanding'}
-                            or invalid.code != ErrorCode.ASSISTANT_INVALID_RESPONSE):
+                    # Explicit opt-in by the conversation orchestrator (deltas buffered) and the
+                    # recommendation explanation. Never retry quota/auth/IO/truncation.
+                    if not repair_invalid_output or (request.capability, invalid.code) not in REPAIRABLE:
                         raise
                     attempt_request = repair_request(request,validator)
                     attempt_request = attempt_request.model_copy(update={'messages': fit_messages(attempt_request.messages, selection)})

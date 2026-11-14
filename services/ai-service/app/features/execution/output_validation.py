@@ -84,15 +84,45 @@ class SearchQueryValidator:
         return value
 
 
+def _numbers(text: str) -> set[str]:
+    """Numbers in model output as bare digit strings ("3.000.000" and "3000000" are the same)."""
+    return {re.sub(r"\D", "", token) for token in re.findall(r"\d[\d.,]*\d|\d", text)}
+
+
+def _evidence_numbers(text: str) -> set[str]:
+    """Numbers the data supports: as written, without a 1-2 digit decimal part ("325000.00" is quoted
+    "325.000"), and a long decimal such as a score 0.80123 rounded to 1-3 places."""
+    found = set()
+    for token in re.findall(r"\d[\d.,]*\d|\d", text):
+        found.add(re.sub(r"\D", "", token))
+        found.add(re.sub(r"\D", "", re.sub(r"[.,]\d{1,2}$", "", token)))
+        if re.fullmatch(r"\d+\.\d{3,}", token):
+            found.update(re.sub(r"\D", "", f"{float(token):.{places}f}") for places in (1, 2, 3))
+    return found
+
+
 @dataclass(frozen=True)
 class RecommendationExplanationOutputValidator:
     max_chars: int
     failure_code: ErrorCode = ErrorCode.EXPLANATION_INVALID_RESPONSE
+    # Text the explanation may draw on; a number of two or more digits that it does not contain is invented.
+    evidence: str = ""
+    repair_instruction: str = ("Gọi bài của người hỏi là \"bài của doanh nghiệp bạn\" và gọi bên kia bằng tên doanh nghiệp; "
+        "không viết SUBJECT, CANDIDATE hay chữ trong ngoặc vuông. Chỉ dùng con số có trong dữ liệu.")
 
     def validate(self, content: str) -> str:
         value = PlainTextOutputValidator(self.max_chars, self.failure_code).validate(content)
         if not looks_vietnamese(value):
             raise ExecutionError(self.failure_code)
+        # Bracketed text is a block label unless the data itself contains it (a name such as "[DEMO G2] …").
+        quoted = {item.casefold() for item in re.findall(r"\[[^\]\n]{1,40}\]", self.evidence)}
+        if re.search(r"\b(?:SUBJECT|CANDIDATE)\b", value, re.IGNORECASE) or any(
+                item.casefold() not in quoted for item in re.findall(r"\[[^\]\n]{1,40}\]", value)):
+            reject_output(self.failure_code, 'INTERNAL_LABEL')
+        if self.evidence:
+            known = _evidence_numbers(self.evidence)
+            if any(len(number) >= 2 and number not in known for number in _numbers(value)):
+                reject_output(self.failure_code, 'UNGROUNDED_NUMBER')
         return value
 
 

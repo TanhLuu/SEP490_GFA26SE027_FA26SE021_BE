@@ -49,21 +49,25 @@ public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncServ
     public override async Task<GetEvidencePageResponse> GetEvidencePage(GetEvidencePageRequest request, ServerCallContext context)
     {
         Guid? tenantId = string.IsNullOrWhiteSpace(request.TenantId) || request.TenantId == "PLATFORM" ? null : Guid.Parse(request.TenantId);
-        if (!ValidateScope(context, tenantId) || tenantId is null || tenantId == Guid.Empty)
+        // Only the administrative history has platform-scope rows (industries).
+        if (!ValidateScope(context, tenantId) || tenantId == Guid.Empty || tenantId is null && request.Channel != "admin-history")
             throw new RpcException(new Status(StatusCode.PermissionDenied, "FORBIDDEN_SCOPE"));
         Guid? after = string.IsNullOrWhiteSpace(request.After) ? null : Guid.Parse(request.After);
         int size = request.HasSize ? request.Size : 100;
         if (size is < 1 or > 100 || !new[]
         {
-            "membership-history"
+            "membership-history", "admin-history"
         }.Contains(request.Channel, StringComparer.Ordinal))
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_CHANNEL_OR_SIZE"));
         }
 
         InsightEvidencePage page;
-        using (BizConnect.Tenancy.TenantData.ForTenant(tenantId.Value))
-            page = await mediator.Send(new ReadInsightEvidenceQuery(tenantId, request.Channel, after, size), context.CancellationToken);
+        if (tenantId is null)
+            page = await mediator.Send(new ReadInsightEvidenceQuery(null, request.Channel, after, size), context.CancellationToken);
+        else
+            using (BizConnect.Tenancy.TenantData.ForTenant(tenantId.Value))
+                page = await mediator.Send(new ReadInsightEvidenceQuery(tenantId, request.Channel, after, size), context.CancellationToken);
         var response = new GetEvidencePageResponse
         {
             Next = page.Next?.ToString("D") ?? string.Empty
