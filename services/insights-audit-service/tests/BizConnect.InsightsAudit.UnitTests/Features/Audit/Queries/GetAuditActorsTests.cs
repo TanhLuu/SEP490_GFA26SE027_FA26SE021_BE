@@ -24,9 +24,9 @@ public sealed class GetAuditActorsTests
     private Task<IReadOnlyList<AuditActorLabel>> Read(TestActor actor, params Guid[] ids) =>
         new GetAuditActorsQueryHandler(actor, _names).Handle(new GetAuditActorsQuery(TestData.Tenant, ids), default);
 
-    [Fact, UnitCase("FN-060-01", "UTCID03", "N", Pre = "Association admin with audit permission", Input = "Two actor ids, one repeated",
+    [Fact, UnitCase("FN-060-01", "UTCID09", "N", Pre = "Association admin with audit permission", Input = "Two actor ids, one repeated",
         Return = "One label per distinct account")]
-    public async Task FN060_01_UTCID03_ResolvesEachActorOnce()
+    public async Task FN060_01_UTCID09_ResolvesEachActorOnce()
     {
         var id = Guid.NewGuid();
 
@@ -35,9 +35,9 @@ public sealed class GetAuditActorsTests
         Assert.Equal(2, labels.Count);
     }
 
-    [Fact, UnitCase("FN-060-01", "UTCID04", "A", Pre = "Admin without audit permission", Input = "One actor id",
+    [Fact, UnitCase("FN-060-01", "UTCID10", "A", Pre = "Admin without audit permission", Input = "One actor id",
         Return = "Refused before any lookup", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public async Task FN060_01_UTCID04_NoAuditPermissionLooksNothingUp()
+    public async Task FN060_01_UTCID10_NoAuditPermissionLooksNothingUp()
     {
         var actor = new TestActor { Permissions = new HashSet<string> { "INSIGHTS_REPORT_READ" } };
 
@@ -45,9 +45,9 @@ public sealed class GetAuditActorsTests
         Assert.Equal(0, _names.Calls);
     }
 
-    [Fact, UnitCase("FN-060-01", "UTCID05", "A", Pre = "Association admin", Input = "51 actor ids",
+    [Fact, UnitCase("FN-060-01", "UTCID11", "A", Pre = "Association admin", Input = "51 actor ids",
         Return = "Refused before any lookup", Exception = "InsightsFailure 400 TOO_MANY_ACTORS")]
-    public async Task FN060_01_UTCID05_TooManyActorsAreRefused()
+    public async Task FN060_01_UTCID11_TooManyActorsAreRefused()
     {
         var ids = Enumerable.Range(0, GetAuditActorsQueryHandler.MaximumAccounts + 1).Select(_ => Guid.NewGuid()).ToArray();
 

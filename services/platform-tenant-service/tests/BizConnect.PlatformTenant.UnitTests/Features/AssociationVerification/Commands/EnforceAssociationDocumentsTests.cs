@@ -1,4 +1,5 @@
 using BizConnect.PlatformTenant.UnitTests.Common;
+using BizConnect.Testing;
 using Xunit;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Domain.Enums;
@@ -9,7 +10,7 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands;
 
-// Required platform documents for existing associations: request, then suspension past the deadline.
+// FN-014-05 Required platform documents for existing associations: request, then suspension past the deadline.
 public sealed class EnforceAssociationDocumentsTests
 {
     private readonly AssociationVerificationWorld _w = new();
@@ -34,7 +35,8 @@ public sealed class EnforceAssociationDocumentsTests
         return row;
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID05", "N", Pre = "ACTIVE association without an approved required document", Input = "Enforcement check",
+        Return = "Reverification DRAFT, severity SUSPEND, due in 14 days; association notified", Exception = "None")]
     public async Task AssociationWithoutApprovedDocumentsGetsARequestWithFourteenDays()
     {
         var result = await Enforce();
@@ -48,7 +50,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID06", "N", Pre = "Required type held in an approved dossier", Input = "Enforcement check",
+        Return = "No request opened", Exception = "None")]
     public async Task AssociationHoldingTheTypeInAnApprovedDossierIsLeftAlone()
     {
         var approved = _w.Store.Seed(AssociationVerificationStatus.APPROVED);
@@ -61,7 +64,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Empty(_w.Store.Outbox);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID07", "N", Pre = "SUSPEND-severity request past its deadline", Input = "Two enforcement checks",
+        Return = "Association SUSPENDED once; one status event", Exception = "None")]
     public async Task OverdueRequestThatMaySuspendSuspendsTheAssociationOnce()
     {
         var row = OverdueRequest(AssociationVerificationSeverity.SUSPEND);
@@ -75,7 +79,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal("platform.tenant.status_changed.v1", Assert.Single(_w.Store.Outbox).EventType);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID08", "B", Pre = "NOTICE-severity request past its deadline", Input = "Enforcement check",
+        Return = "Association stays ACTIVE", Exception = "None")]
     public async Task OverdueNoticeDoesNotSuspend()
     {
         OverdueRequest(AssociationVerificationSeverity.NOTICE);
@@ -86,7 +91,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID09", "A", Pre = "Document catalog unavailable", Input = "Enforcement check",
+        Return = "No request and no event", Exception = "ServiceUnavailableException")]
     public async Task UnreadableCatalogAsksForNothing()
     {
         _requirements.Unavailable = true;
@@ -96,7 +102,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Empty(_w.Store.Outbox);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID10", "N", Pre = "Waiting request; a second type becomes required", Input = "Two enforcement checks",
+        Return = "Type added once, deadline pushed to 14 days, association notified again", Exception = "None")]
     public async Task ANewlyRequiredTypeJoinsTheWaitingRequestAndAsksAgain()
     {
         _requirements.Types.Add(new("LICENSE", "License", null, true));
@@ -114,7 +121,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal(AssociationVerificationRules.NoticeEvent, Assert.Single(_w.Store.Outbox).EventType);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID11", "B", Pre = "Request SUBMITTED for review; a new type is required", Input = "Enforcement check",
+        Return = "Request unchanged; no event", Exception = "None")]
     public async Task ARequestAlreadySentForReviewIsNotExtended()
     {
         _requirements.Types.Add(new("LICENSE", "License", null, true));
@@ -139,7 +147,8 @@ public sealed class EnforceAssociationDocumentsTests
         return row;
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID12", "N", Pre = "Association suspended by a platform request whose type is no longer required", Input = "Enforcement check",
+        Return = "Request CANCELLED, association ACTIVE again; two events", Exception = "None")]
     public async Task ATypeNoLongerRequiredClosesThePlatformRequestAndLiftsItsSuspension()
     {
         _requirements.Types.Clear();
@@ -155,7 +164,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal(2, _w.Store.Outbox.Count);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID13", "N", Pre = "Platform request for one required and one no longer required type", Input = "Enforcement check",
+        Return = "Only the required type stays; request still DRAFT", Exception = "None")]
     public async Task OnlyTheTypesNoLongerRequiredLeaveThePlatformRequest()
     {
         var row = PlatformRequest("ESTABLISHMENT", "LICENSE");
@@ -167,7 +177,8 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal(["ESTABLISHMENT"], row.RequestedDocumentTypes);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-014-05", "UTCID14", "B", Pre = "Super Admin request for a type that is not required", Input = "Enforcement check",
+        Return = "Request unchanged", Exception = "None")]
     public async Task ARequestOpenedByTheSuperAdminKeepsItsTypes()
     {
         _requirements.Types.Clear();

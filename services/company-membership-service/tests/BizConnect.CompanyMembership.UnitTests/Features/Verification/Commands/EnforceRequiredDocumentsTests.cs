@@ -1,4 +1,5 @@
 using BizConnect.CompanyMembership.UnitTests.Common;
+using BizConnect.Testing;
 using Xunit;
 using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using BizConnect.CompanyMembership.Domain.Entities;
@@ -7,7 +8,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.En
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands;
 
-// Required platform documents for existing companies: request, then suspension past the deadline.
+// FN-022-02 Required platform documents for existing companies: request, then suspension past the deadline.
 public sealed class EnforceRequiredDocumentsTests
 {
     private readonly FakeCompanyStore _store = new();
@@ -29,7 +30,8 @@ public sealed class EnforceRequiredDocumentsTests
         CreatedAt = due.AddDays(-14), UpdatedAt = due.AddDays(-14)
     });
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID04", "N", Pre = "Verified ACTIVE company without a required document type", Input = "Enforcement pass",
+        Return = "Platform reverification AWAITING_OWNER for the missing type, due in 14 days; owner notified", Exception = "None")]
     public async Task CompanyMissingARequiredTypeGetsARequestWithFourteenDays()
     {
         TestData.ApprovedBusiness(_store);
@@ -46,7 +48,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID05", "N", Pre = "Required type held in the approved registration", Input = "Enforcement pass",
+        Return = "No request opened", Exception = "None")]
     public async Task CompanyHoldingTheTypeInItsApprovedRegistrationIsLeftAlone()
     {
         var registration = TestData.ApprovedBusiness(_store);
@@ -59,7 +62,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Empty(_store.Rows<CompanyVerificationCase>());
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID06", "B", Pre = "Reverification already waiting with the required type", Input = "Enforcement pass",
+        Return = "No second request", Exception = "None")]
     public async Task AnOpenReverificationIsNotDuplicated()
     {
         TestData.ApprovedBusiness(_store);
@@ -72,7 +76,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Single(_store.Rows<CompanyVerificationCase>());
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID07", "N", Pre = "Platform request past its deadline", Input = "Two enforcement passes",
+        Return = "Company SUSPENDED once with the overdue reason; one status notice", Exception = "None")]
     public async Task OverduePlatformRequestSuspendsTheCompanyOnce()
     {
         TestData.ApprovedBusiness(_store);
@@ -89,7 +94,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(MembershipNotifications.CompanyStatusChanged, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID08", "B", Pre = "Overdue NOTICE reverification opened by the Super Admin", Input = "Enforcement pass",
+        Return = "Company stays ACTIVE", Exception = "None")]
     public async Task OverdueNoticeOpenedByTheSuperAdminDoesNotSuspend()
     {
         TestData.ApprovedBusiness(_store);
@@ -101,7 +107,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID09", "N", Pre = "Waiting platform request; a second type becomes required", Input = "Two enforcement passes",
+        Return = "Type added once, deadline pushed to 14 days, owner notified again", Exception = "None")]
     public async Task ANewlyRequiredTypeJoinsTheWaitingRequestAndAsksAgain()
     {
         TestData.ApprovedBusiness(_store);
@@ -124,7 +131,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(MembershipNotifications.VerificationUpdated, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID10", "B", Pre = "Request SUBMITTED for review", Input = "Extend with a newly required type",
+        Return = "Request unchanged", Exception = "None")]
     public void ARequestAlreadySentForReviewIsNotExtended()
     {
         var item = new CompanyVerificationCase { Status = VerificationCaseStatus.SUBMITTED, RequestedDocumentTypes = ["ESTABLISHMENT"], DueAt = TestData.Now.AddDays(3) };
@@ -133,7 +141,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID11", "N", Pre = "Platform request for a type that is no longer required", Input = "Enforcement pass",
+        Return = "Request CANCELLED with the withdrawal reason; owner notified", Exception = "None")]
     public async Task ATypeNoLongerRequiredClosesThePlatformRequest()
     {
         TestData.ApprovedBusiness(_store);
@@ -146,7 +155,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(MembershipNotifications.VerificationUpdated, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID12", "N", Pre = "Platform request for one required and one no longer required type", Input = "Enforcement pass",
+        Return = "Only the required type stays; request still waiting", Exception = "None")]
     public async Task OnlyTheTypesNoLongerRequiredLeaveThePlatformRequest()
     {
         TestData.ApprovedBusiness(_store);
@@ -161,7 +171,8 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
     }
 
-    [Fact]
+    [Fact, UnitCase("FN-022-02", "UTCID13", "B", Pre = "Super Admin request for a type that is not required", Input = "Enforcement pass",
+        Return = "Request and its types unchanged", Exception = "None")]
     public async Task ARequestOpenedByTheSuperAdminKeepsItsTypes()
     {
         TestData.ApprovedBusiness(_store);
