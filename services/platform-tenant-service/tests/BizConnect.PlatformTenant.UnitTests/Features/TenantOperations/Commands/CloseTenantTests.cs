@@ -5,6 +5,7 @@ using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.CloseTenant;
 
@@ -97,5 +98,35 @@ public sealed class CloseTenantTests
         await Assert.ThrowsAsync<ForbiddenException>(() => Close());
         Assert.Equal(TenantStatus.ACTIVE, _store.Row!.Status);
         Assert.Empty(_store.Added.OfType<OutboxMessage>());
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID02", "N", Pre = "Tenant is ACTIVE", Input = "CloseTenant by the signed-in SA",
+        Return = "History ACTIVE → CLOSED with the SA account and the closing time", Exception = "None")]
+    public async Task FN013_03_UTCID02_RecordsWhoClosedAndWhen()
+    {
+        await Close();
+
+        var history = _store.Row!.StatusHistory.Last();
+        Assert.Equal((TenantStatus.ACTIVE, TenantStatus.CLOSED, _actor.AccountId, TestData.Now), (history.FromStatus, history.ToStatus, history.ChangedByAccountId, history.ChangedAt));
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID05", "B", Pre = "Tenant is ACTIVE; no association administrator recorded", Input = "CloseTenant",
+        Return = "CLOSED without an IAM access event", Exception = "None")]
+    public async Task FN013_03_UTCID05_NoOwnerClosesWithoutAccessEvent()
+    {
+        _store.Owner = null;
+
+        Assert.Equal(TenantStatus.CLOSED, (await Close()).Status);
+        Assert.Empty(_store.Added.OfType<OutboxMessage>());
+    }
+
+    [Fact, UnitCase("FN-013-03", "UTCID09", "A", Pre = "Tenant is ACTIVE", Input = "Domain rule Close with an empty account id",
+        Return = "Tenant stays ACTIVE", Exception = "DomainValidationException")]
+    public void FN013_03_UTCID09_EmptyActorIsRejectedByTheRule()
+    {
+        var tenant = TestData.Tenant(TenantStatus.ACTIVE);
+
+        Assert.Throws<DomainValidationException>(() => tenant.Close(Guid.Empty, TestData.Now));
+        Assert.Equal(TenantStatus.ACTIVE, tenant.Status);
     }
 }
