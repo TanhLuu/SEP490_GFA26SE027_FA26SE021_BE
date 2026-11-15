@@ -58,6 +58,19 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
     {
         if (tenant == Guid.Empty || actor.AccountId is null || actor.TenantId != tenant)
             throw new ForbiddenException();
+        return await ReadCoreAsync(tenant, audience, path, body, ct, maxBytes);
+    }
+
+    // Public content has no user identity. Only this fixed, tenant-bound service lookup may run anonymously.
+    public Task<JsonDocument> ReadCommunityOperationalAsync(Guid tenant, CancellationToken ct)
+    {
+        if (tenant == Guid.Empty)
+            throw new ForbiddenException();
+        return ReadCoreAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/operational", null, ct, 16384);
+    }
+
+    private async Task<JsonDocument> ReadCoreAsync(Guid tenant, string audience, string path, object? body, CancellationToken ct, int maxBytes)
+    {
         var endpoint = audience switch
         {
             "platform-tenant-service" => CommunityHttp.Endpoint(config, environment, "PlatformCapabilities"),

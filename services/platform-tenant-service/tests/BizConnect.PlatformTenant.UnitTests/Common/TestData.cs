@@ -18,7 +18,8 @@ public static class TestData
         if (status != TenantStatus.PENDING) tenant.StartProvisioning(Now.AddDays(-9));
         if (status is not (TenantStatus.PENDING or TenantStatus.PROVISIONING)) tenant.Activate(Now.AddDays(-8));
         if (status == TenantStatus.SUSPENDED) tenant.Suspend(AccountId, "Legal review", Now.AddDays(-1));
-        if (status is TenantStatus.CLOSING or TenantStatus.CLOSED) tenant.StartClosing(AccountId, Now.AddDays(-1));
+        // CLOSING is only left by the former two-step closing; no rule produces it any more.
+        if (status == TenantStatus.CLOSING) tenant.Status = TenantStatus.CLOSING;
         if (status == TenantStatus.CLOSED) tenant.Close(AccountId, Now);
         tenant.Profile = TenantProfileRules.CreateInitial(tenant.TenantId, tenant.LegalName, "HBBA", "office@example.com", "0901234567", "Hoa Binh", Now);
         tenant.Profile.Tenant = tenant;

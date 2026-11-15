@@ -12,8 +12,9 @@ using BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
 using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : IAssociationVerificationReader, IAssociationVerificationFiles, IAssociationVerificationWriter
+public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : IAssociationVerificationReader, IAssociationVerificationFiles, IAssociationVerificationWriter, IAssociationEnforcementTargets
 {
+    public Task<Guid[]> EnforceableTenantIdsAsync(CancellationToken ct) => db.Tenants.AsNoTracking().Where(x => x.Status == TenantStatus.ACTIVE || x.Status == TenantStatus.SUSPENDED).OrderBy(x => x.CreatedAt).Select(x => x.TenantId).ToArrayAsync(ct);
     public Task<AssociationRegistration?> RegistrationAsync(Guid id, CancellationToken ct) => db.AssociationRegistrations.AsNoTracking().SingleOrDefaultAsync(x => x.AssociationRegistrationId == id, ct);
     public Task<Tenant?> TenantAsync(Guid tenantId, CancellationToken ct) => db.Tenants.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId, ct);
     public Task<LegalVerificationCase?> CaseAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.AssociationVerifications : db.AssociationVerifications.AsNoTracking()).SingleOrDefaultAsync(x => x.VerificationId == id, ct);

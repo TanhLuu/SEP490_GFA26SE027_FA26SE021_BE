@@ -29,7 +29,8 @@ Quy tắc chính:
 - Khi tải lên, mã, tên và mức bắt buộc của loại giấy tờ được chép vào hồ sơ: sửa/tắt danh mục sau đó không đổi lịch sử.
 - Gửi hồ sơ ban đầu cần đủ các loại đang bắt buộc với hiệp hội; xác minh lại cần đủ các loại SA yêu cầu, tải sau lần yêu cầu (hoặc sau lần "cần bổ sung" gần nhất).
 - **Chặn mua gói:** chọn gói kỳ đầu trả `409 LEGAL_VERIFICATION_REQUIRED`; endpoint trạng thái thanh toán cho Billing trả `VERIFICATION_REQUIRED` với hiệp hội PENDING chưa được duyệt nên Billing từ chối tạo thanh toán (`TENANT_ON_HOLD`); hoàn tất khởi tạo cũng kiểm tra lại.
-- Xác minh lại quá hạn với mức `SUSPEND`: SA tạm đình chỉ (dùng luồng tạm đình chỉ hiện có, có lịch sử và thông báo). Duyệt hoặc hủy yêu cầu đó thì khôi phục, nếu lần đình chỉ gần nhất đúng là do yêu cầu này.
+- Xác minh lại quá hạn với mức `SUSPEND`: hệ thống tự tạm đình chỉ ở lần kiểm tra kế tiếp (10 phút một lần); SA vẫn có thể bấm tạm đình chỉ ngay (dùng luồng tạm đình chỉ hiện có, có lịch sử và thông báo).
+- Hiệp hội ACTIVE thiếu loại giấy tờ bắt buộc trong các hồ sơ đã APPROVED: hệ thống tự mở `REVERIFICATION` mức `SUSPEND`, hạn 14 ngày, đúng các loại còn thiếu (xem `required-document-enforcement.md`). Duyệt hoặc hủy yêu cầu đó thì khôi phục, nếu lần đình chỉ gần nhất đúng là do yêu cầu này.
 - Danh bạ hiệp hội `GET /platform-tenant/api/associations` có thêm `legalVerifiedAt`.
 
 ## Yêu cầu thay đổi hồ sơ hiệp hội

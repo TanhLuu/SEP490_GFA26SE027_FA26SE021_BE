@@ -16,6 +16,8 @@ public sealed class DownloadApprovedBusinessDocumentQueryHandler(MembershipAppli
         var tenantId = r.TenantId;
         var application = tenantId is { } tenant ? await actions.ReviewApplicationAsync(tenant, id, ct) : await actions.OwnerApplicationAsync(id, ct);
         Rules.Require(tenantId is null || application.Status != MembershipApplicationStatus.DRAFT, 403, "JOIN_REQUEST_NOT_SUBMITTED");
+        // A withdrawn request no longer shares the company dossier with the association.
+        Rules.Require(tenantId is null || application.Status != MembershipApplicationStatus.WITHDRAWN, 403, "JOIN_REQUEST_WITHDRAWN");
         var registration = await ApprovedBusinessProfile.RequireAsync(store, application.CompanyId, ct);
         var document = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == registration.RegistrationId && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
         return await storage.ReadAsync("registration", registration.RegistrationId, document.ObjectKey, document.ChecksumSha256, document.FileName, ct);

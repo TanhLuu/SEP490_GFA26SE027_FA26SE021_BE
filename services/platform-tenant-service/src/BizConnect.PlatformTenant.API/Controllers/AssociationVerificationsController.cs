@@ -14,6 +14,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.Documents;
 namespace BizConnect.PlatformTenant.API.Controllers;
 /// <summary>Legal dossier of an association being set up, sent by its assigned administrator before the first plan.</summary>
 [ApiController]
@@ -35,6 +36,7 @@ public sealed class OnboardingLegalVerificationController(IMediator mediator) : 
     public async Task<AssociationLegalView> Delete(Guid registrationId, Guid documentId, [FromBody] AssociationVerificationVersion input, CancellationToken ct) => await mediator.Send(new DeleteAssociationLegalDocumentCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), documentId, input.Version), ct);
     [HttpPost("submit")]
     public async Task<AssociationLegalView> Submit(Guid registrationId, AssociationVerificationVersion input, CancellationToken ct) => await mediator.Send(new SubmitAssociationLegalCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), input.Version), ct);
+    [ProtectedDocumentPages]
     [HttpGet("documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid registrationId, Guid documentId, CancellationToken ct) => LegalFiles.Preview(this, await mediator.Send(new ReadAssociationLegalDocumentQuery(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), documentId), ct));
 }

@@ -40,8 +40,11 @@ public sealed class MembershipApplicationActions(ICompanyDataStore store, IBusin
     public async Task<MembershipApplicationView> ViewAsync(MembershipApplication application, CancellationToken ct, bool association = false)
     {
         var company = await store.FindAsync<Company>(x => x.CompanyId == application.CompanyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
-        // Company facts and approved evidence only; B2B conversations remain separate.
-        return new(application, new(company.CompanyId, company.TaxId, company.LegalName, company.DisplayName, company.Status, company.FoundedDate, company.Description, company.Email, company.Phone, company.Address), association && application.Status == MembershipApplicationStatus.DRAFT ? null : await ApprovedBusinessProfile.ViewAsync(store, company.CompanyId, ct));
+        // Company facts and approved evidence only; B2B conversations remain separate. The association sees neither a
+        // draft nor a request the company has withdrawn: only who asked, so the record keeps its history.
+        if (association && application.Status is MembershipApplicationStatus.DRAFT or MembershipApplicationStatus.WITHDRAWN)
+            return new(application, new(company.CompanyId, string.Empty, company.LegalName, company.DisplayName, company.Status, null, null, null, null, null));
+        return new(application, new(company.CompanyId, company.TaxId, company.LegalName, company.DisplayName, company.Status, company.FoundedDate, company.Description, company.Email, company.Phone, company.Address), await ApprovedBusinessProfile.ViewAsync(store, company.CompanyId, ct));
     }
 
     public async Task EnsureAvailableAsync(Guid companyId, Guid tenantId, Guid? exceptApplicationId, CancellationToken ct)

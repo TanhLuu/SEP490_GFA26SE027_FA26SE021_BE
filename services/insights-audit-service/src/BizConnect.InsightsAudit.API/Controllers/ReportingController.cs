@@ -31,6 +31,8 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
     private Guid? Correlation=>Guid.TryParse(HttpContext.TraceIdentifier,out var id)?id:null;
     [HttpGet("audit")]
     public Task<PageResult<BizConnect.InsightsAudit.Domain.Entities.AuditEvent>> Audit(Guid tenantId,[FromQuery]AuditFilter filter,CancellationToken ct)=>mediator.Send(new SearchAuditQuery(tenantId,filter,Correlation),ct);
+    [HttpGet("audit/actors")]
+    public Task<IReadOnlyList<AuditActorLabel>> AuditActors(Guid tenantId,[FromQuery] Guid[] ids,CancellationToken ct)=>mediator.Send(new BizConnect.InsightsAudit.Application.Features.Audit.Queries.GetAuditActors.GetAuditActorsQuery(tenantId,ids),ct);
     [HttpGet("reports/{code}")]
     public Task<ReportResult> Report(Guid tenantId,string code,[FromQuery]PeriodFilter period,CancellationToken ct)=>mediator.Send(new GetReportQuery(tenantId,code,period),ct);
     [HttpPost("report-exports")]

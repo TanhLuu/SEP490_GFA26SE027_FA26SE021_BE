@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.CommunityEvent.API.Controllers;
 /// <summary>Anonymous association portal (landing page): upcoming PUBLIC events and PUBLIC published articles only.</summary>
 [ApiController, AllowAnonymous, Route("api/public/tenants/{tenantId:guid}/landing")]
-[ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PublicLandingController(IMediator mediator) : ControllerBase
 {
     [HttpGet]

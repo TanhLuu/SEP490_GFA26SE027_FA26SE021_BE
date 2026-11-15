@@ -15,6 +15,7 @@ public sealed class GetEventsQueryHandler(IEventStore repository, ICommunityAcce
         EventAccessRules.Manage(authorizer, tenant, true);
         if ((message.Status is not null && !EnumText.IsDefined<EventStatus>(message.Status)))
             throw new ArgumentException("Invalid event status.");
-        return repository.ListAsync(tenant, page, null, ct, status: message.Status);
+        // Upcoming: not ended and not cancelled, soonest first (the association overview).
+        return repository.ListAsync(tenant, page, null, ct, view: message.Upcoming ? "upcoming" : null, status: message.Status);
     }
 }

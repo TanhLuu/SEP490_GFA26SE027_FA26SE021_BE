@@ -34,7 +34,7 @@ public sealed class GetQuotaPolicyQueryHandler(ITenantPolicyStore store, TimePro
             foreach (var boundary in terms.SelectMany(t => new DateTimeOffset? [] { t.StartsAt, t.EndsAt }))
                 if (boundary is { } time && time > at && time < until)
                     until = time;
-            return new QuotaPolicy(tenantId, code, operational, limit, at, until);
+            return new QuotaPolicy(tenantId, code, operational, limit, at, until, tenant?.Status.ToString() ?? "NOT_FOUND");
         }, ct);
     }
 }

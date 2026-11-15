@@ -26,3 +26,12 @@ public interface IAuditStore
     Task PrivilegedAsync(Guid actor, Guid? tenant, string action, Guid? resource, Guid? correlation, CancellationToken ct);
     Task<bool> IngestAsync(OwnerEvidence evidence, CancellationToken ct);
 }
+
+/// <summary>Who performed audited actions of one association: PLATFORM (a platform administrator, never named) or ACCOUNT
+/// with its display name. Only accounts recorded in that association's audit log are looked up.</summary>
+public sealed record AuditActorLabel(Guid AccountId, string Kind, string? DisplayName);
+
+public interface IAuditActorNames
+{
+    Task<IReadOnlyList<AuditActorLabel>> ReadAsync(Guid tenant, IReadOnlyCollection<Guid> accounts, CancellationToken ct);
+}

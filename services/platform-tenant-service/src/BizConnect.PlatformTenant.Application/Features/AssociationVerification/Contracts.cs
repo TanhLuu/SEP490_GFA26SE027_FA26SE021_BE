@@ -12,6 +12,16 @@ public interface IAssociationDocumentCatalog
 {
     Task<IReadOnlyList<AssociationDocumentType>> ListAsync(CancellationToken ct);
 }
+/// <summary>The same catalog for the platform's own background checks, read with Platform's machine credential.</summary>
+public interface IAssociationDocumentRequirements
+{
+    Task<IReadOnlyList<AssociationDocumentType>> ListAsync(Guid tenantId, CancellationToken ct);
+}
+/// <summary>Associations the required-document check looks at: active ones, and suspended ones whose request may close.</summary>
+public interface IAssociationEnforcementTargets
+{
+    Task<Guid[]> EnforceableTenantIdsAsync(CancellationToken ct);
+}
 
 public sealed record AssociationVerificationDocumentView(Guid DocumentId, Guid VerificationId, string DocumentTypeCode, string DocumentTypeName, bool Required, string FileName, string ContentType, int Size, DateTimeOffset UploadedAt, bool Submitted);
 public sealed record AssociationVerificationHistoryView(AssociationVerificationStatus? FromStatus, AssociationVerificationStatus ToStatus, string? Reason, DateTimeOffset ChangedAt);

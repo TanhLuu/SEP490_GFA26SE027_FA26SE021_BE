@@ -6,12 +6,16 @@ using MediatR;
 
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Documents;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.EnforceRequiredDocuments;
 namespace BizConnect.CompanyMembership.Application.Features.Documents.Commands.DocumentTypeSave;
-public sealed class DocumentTypeSaveCommandHandler(DocumentTypeCatalogActions actions, ICompanyDataStore store, IBusinessActor actor) : IRequestHandler<DocumentTypeSaveCommand, RegistrationDocumentTypeView>
+public sealed class DocumentTypeSaveCommandHandler(DocumentTypeCatalogActions actions, ICompanyDataStore store, IBusinessActor actor, RequiredDocumentEnforcementSignal? enforcement = null) : IRequestHandler<DocumentTypeSaveCommand, RegistrationDocumentTypeView>
 {
     public async Task<RegistrationDocumentTypeView> Handle(DocumentTypeSaveCommand request, CancellationToken ct)
     {
         var r = await HandleCoreAsync(request, ct);
+        // Making a type required, or no longer required, reaches companies right away; associations are checked by
+        // Platform & Tenant.
+        enforcement?.Wake();
         return RegistrationDocumentTypeView.From(r);
     }
 

@@ -23,4 +23,17 @@ public sealed class GetTenantApplicationTests
         Assert.Null(result.ApprovedBusinessRegistration);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact, UnitCase("FN-025-03", "UTCID05", "N", Pre = "Application WITHDRAWN by the company", Input = "AA opens it in the association workspace",
+        Return = "Only who asked is shown: no dossier, tax code or contacts", Exception = "None")]
+    public async Task FN025_03_UTCID05_AssociationCannotSeeDossierAfterWithdrawal()
+    {
+        var row = _w.Seed(MembershipApplicationStatus.WITHDRAWN);
+
+        var result = await new GetTenantApplicationQueryHandler(_w.Actions()).Handle(new(TestData.TenantId, row.ApplicationId), default);
+
+        Assert.Null(result.ApprovedBusinessRegistration);
+        Assert.Equal((string.Empty, (string?)null, (string?)null, (string?)null), (result.Company.TaxId, result.Company.Email, result.Company.Phone, result.Company.Address));
+        Assert.False(string.IsNullOrEmpty(result.Company.LegalName));
+    }
 }

@@ -36,7 +36,7 @@ public sealed class EventsController(ISender sender) : ControllerBase
     }
 
     [HttpGet]
-    public Task<PageResult<EventSummary>> List(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null) => sender.Send(new GetEventsQuery(tenantId, new(page, pageSize), status), ct);
+    public Task<PageResult<EventSummary>> List(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null, bool upcoming = false) => sender.Send(new GetEventsQuery(tenantId, new(page, pageSize), status, upcoming), ct);
     [HttpGet("{eventId:guid}")]
     public Task<EventDto> Get(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetEventQuery(tenantId, eventId), ct);
     [HttpPut("{eventId:guid}")]

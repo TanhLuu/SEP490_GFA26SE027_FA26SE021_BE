@@ -1,6 +1,9 @@
 namespace BizConnect.CommunityEvent.Application.Common;
 public sealed class UnauthenticatedException : Exception;
-public sealed class ForbiddenException : Exception;
+public sealed class ForbiddenException(string? code = null) : Exception
+{
+    public string? Code { get; } = code;
+}
 public sealed class NotFoundException : Exception;
 public sealed class ConflictException : Exception;
 public sealed class ExternalDependencyUnavailableException : Exception;

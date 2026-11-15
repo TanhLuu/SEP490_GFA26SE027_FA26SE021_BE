@@ -22,13 +22,13 @@ public sealed class TenantRulesTests
         Assert.Equal((TenantStatus.SUSPENDED, version + 1, "Review"), (tenant.Status, tenant.Version, tenant.StatusHistory.Last().Reason));
     }
 
-    [Fact, UnitCase("FN-013-03", "UTCID03", "A", Pre = "Association ACTIVE", Input = "Close ACTIVE tenant directly",
+    [Fact, UnitCase("FN-013-03", "UTCID03", "A", Pre = "Association still PROVISIONING", Input = "Close the tenant",
         Return = "State unchanged", Exception = "DomainValidationException")]
-    public void FN013_03_UTCID03_ActiveTenantCannotSkipClosing()
+    public void FN013_03_UTCID03_TenantNotYetOperatingCannotBeClosed()
     {
-        var tenant = TestData.Tenant();
+        var tenant = TestData.Tenant(TenantStatus.PROVISIONING);
 
         Assert.Throws<DomainValidationException>(() => tenant.Close(TestData.AccountId, TestData.Now));
-        Assert.Equal(TenantStatus.ACTIVE, tenant.Status);
+        Assert.Equal(TenantStatus.PROVISIONING, tenant.Status);
     }
 }

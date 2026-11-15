@@ -57,14 +57,8 @@ if (app.Configuration.GetValue<bool>("HttpsRedirection:Enabled"))
 app.UseAuthentication();
 // Every Community query of an association request runs in that association's storage (schema or row scope).
 app.UseTenantDataScope();
-app.Use(async (context, next) =>
-{
-    var actor = context.RequestServices.GetRequiredService<BizConnect.CommunityEvent.Application.Common.ICurrentActor>();
-    if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !HttpMethods.IsOptions(context.Request.Method) && actor.IsAuthenticated && actor.TenantId is { } tenant && !context.Request.Path.StartsWithSegments("/api/internal"))
-        await context.RequestServices.GetRequiredService<BizConnect.CommunityEvent.Application.Common.ICommunityPackagePolicy>().RequireOperationalAsync(tenant, context.RequestAborted);
-    await next(context);
-});
 app.UseAuthorization();
+app.UseMiddleware<CommunityTenantAccessMiddleware>();
 app.UseBizConnectRedis();
 app.MapGrpcService<BizConnect.CommunityEvent.API.GrpcServices.GrpcInsightsSyncService>();
 app.MapControllers();

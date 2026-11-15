@@ -118,6 +118,12 @@ public static class TenantRules
     }
     public static bool Suspend(this Tenant target, Guid actor, string reason, DateTimeOffset at) =>
         target.Transition(TenantStatus.ACTIVE, TenantStatus.SUSPENDED, actor, at, SuspensionReason(reason));
+    /// <summary>The platform suspends on its own (a missed legal-document deadline); the history records no account.</summary>
+    public static bool SuspendAutomatically(this Tenant target, string reason, DateTimeOffset at) =>
+        target.Transition(TenantStatus.ACTIVE, TenantStatus.SUSPENDED, null, at, SuspensionReason(reason));
+    /// <summary>The platform lifts its own suspension (the documents it asked for are no longer required).</summary>
+    public static bool RestoreAutomatically(this Tenant target, string reason, DateTimeOffset at) =>
+        target.Transition(TenantStatus.SUSPENDED, TenantStatus.ACTIVE, null, at, SuspensionReason(reason));
     public static bool Restore(this Tenant target, Guid actor, string reason, DateTimeOffset at) =>
         target.Transition(TenantStatus.SUSPENDED, TenantStatus.ACTIVE, actor, at, SuspensionReason(reason));
     private static string SuspensionReason(string reason)
@@ -143,33 +149,10 @@ public static class TenantRules
         target.ClosedAt = null;
         return changed;
     }
-    public static bool StartClosing(this Tenant target, Guid changedByAccountId, DateTimeOffset changedAt)
-    {
-        if (target.Status == TenantStatus.CLOSING)
-        {
-            return false;
-        }
-
-        if (target.Status != TenantStatus.ACTIVE)
-        {
-            throw new DomainValidationException(
-                $"Tenant cannot start closing while status is {target.Status}.");
-        }
-
-        var fromStatus = target.Status;
-        var timestamp = changedAt.ToUniversalTime();
-        Guard.NotEmpty(changedByAccountId, nameof(changedByAccountId));
-        target.Status = TenantStatus.CLOSING;
-        target.UpdatedAt = timestamp;
-        target.Version++;
-        target.StatusHistory.Add(TenantStatusHistoryRules.New(
-            target.TenantId,
-            fromStatus,
-            TenantStatus.CLOSING,
-            changedByAccountId,
-            timestamp));
-        return true;
-    }
+    /// <summary>
+    /// Closes the association in one step from ACTIVE or SUSPENDED (or a CLOSING left by the former two-step flow).
+    /// Closing again is reported as already applied.
+    /// </summary>
     public static bool Close(this Tenant target, Guid changedByAccountId, DateTimeOffset changedAt)
     {
         if (target.Status == TenantStatus.CLOSED)
@@ -177,8 +160,15 @@ public static class TenantRules
             return false;
         }
 
+        if (target.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED or TenantStatus.CLOSING))
+        {
+            throw new DomainValidationException(
+                $"Tenant cannot be closed while status is {target.Status}.");
+        }
+
+        Guard.NotEmpty(changedByAccountId, nameof(changedByAccountId));
         var changed = target.Transition(
-            TenantStatus.CLOSING,
+            target.Status,
             TenantStatus.CLOSED,
             changedByAccountId,
             changedAt);
@@ -188,7 +178,7 @@ public static class TenantRules
     private static bool Transition(this Tenant target, 
         TenantStatus requiredStatus,
         TenantStatus nextStatus,
-        Guid changedByAccountId,
+        Guid? changedByAccountId,
         DateTimeOffset changedAt,
         string? reason = null)
     {
@@ -199,7 +189,9 @@ public static class TenantRules
         }
 
         var timestamp = changedAt.ToUniversalTime();
-        Guard.NotEmpty(changedByAccountId, nameof(changedByAccountId));
+        // Null only for the platform acting by itself; a person is always a real account.
+        if (changedByAccountId is { } actor)
+            Guard.NotEmpty(actor, nameof(changedByAccountId));
         target.Status = nextStatus;
         target.UpdatedAt = timestamp;
         target.Version++;

@@ -19,8 +19,6 @@ public sealed class AdminTenantOperationsController(MediatR.IMediator service) :
     public Task<TenantLifecycleResponse> Restore(Guid tenantId, TenantSuspensionRequest request, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.ChangeTenantSuspension.ChangeTenantSuspensionCommand(tenantId, false, request), ct);
     [HttpPost("reactivate")]
     public async Task<ActionResult<TenantLifecycleResponse>> Reactivate(Guid tenantId, CancellationToken cancellationToken) => Ok(await service.Send(new BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.ReactivateTenant.ReactivateTenantCommand(tenantId), cancellationToken));
-    [HttpPost("start-closing")]
-    public async Task<ActionResult<TenantLifecycleResponse>> StartClosing(Guid tenantId, CancellationToken cancellationToken) => Ok(await service.Send(new BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.StartTenantClosing.StartTenantClosingCommand(tenantId), cancellationToken));
     [HttpPost("close")]
     public async Task<ActionResult<TenantLifecycleResponse>> Close(Guid tenantId, CancellationToken cancellationToken) => Ok(await service.Send(new BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.CloseTenant.CloseTenantCommand(tenantId), cancellationToken));
 }

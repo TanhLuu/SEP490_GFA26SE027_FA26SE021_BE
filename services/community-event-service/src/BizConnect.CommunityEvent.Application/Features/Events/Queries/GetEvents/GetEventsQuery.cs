@@ -4,4 +4,4 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvents;
-public sealed record GetEventsQuery(Guid Tenant, PageRequest Page, string? Status = null) : IQuery<PageResult<EventSummary>>;
+public sealed record GetEventsQuery(Guid Tenant, PageRequest Page, string? Status = null, bool Upcoming = false) : IQuery<PageResult<EventSummary>>;

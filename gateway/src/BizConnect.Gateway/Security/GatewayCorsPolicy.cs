@@ -17,6 +17,8 @@ public static class GatewayCorsPolicy
             .SetIsOriginAllowed(origin => normalized.Contains(origin, StringComparer.OrdinalIgnoreCase) || IsPortal(origin, portals))
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .WithHeaders("Authorization", "Content-Type", "Accept", "X-Correlation-ID", "Idempotency-Key")
+            // The protected document viewer reads how many pages a document has.
+            .WithExposedHeaders("X-Page-Count")
             .Build();
     }
 

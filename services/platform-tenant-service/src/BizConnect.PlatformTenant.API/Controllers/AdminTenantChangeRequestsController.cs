@@ -7,6 +7,7 @@ using BizConnect.PlatformTenant.API.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.Documents;
 namespace BizConnect.PlatformTenant.API.Controllers;
 
 /// <summary>The platform's review of association change requests (Super Admin).</summary>
@@ -24,6 +25,7 @@ public sealed class AdminTenantChangeRequestsController(MediatR.IMediator servic
     public Task<TenantChangeRequestView> Reject(Guid requestId, TenantChangeDecision input, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.RejectTenantChangeRequest.RejectTenantChangeRequestCommand(requestId, input), ct);
     [HttpPost("api/admin/tenant-change-requests/{requestId:guid}/request-more-info")]
     public Task<TenantChangeRequestView> MoreInfo(Guid requestId, TenantChangeDecision input, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.RequestTenantChangeInformation.RequestTenantChangeInformationCommand(requestId, input), ct);
+    [ProtectedDocumentPages]
     [HttpGet("api/admin/tenant-change-requests/{requestId:guid}/attachments/{attachmentId:guid}/view")]
     public async Task<IActionResult> View(Guid requestId, Guid attachmentId, CancellationToken ct) => ChangeRequestFiles.Preview(this, await service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Queries.DownloadTenantChangeAttachment.DownloadTenantChangeAttachmentQuery(null, requestId, attachmentId), ct));
     [HttpGet("api/admin/tenants/{tenantId:guid}/profile-changes")]

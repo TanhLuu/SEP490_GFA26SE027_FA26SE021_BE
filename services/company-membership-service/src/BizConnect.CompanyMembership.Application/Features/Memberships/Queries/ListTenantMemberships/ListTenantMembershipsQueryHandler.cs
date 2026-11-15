@@ -16,6 +16,8 @@ public sealed class ListTenantMembershipsQueryHandler(MembershipDisplayReaderAct
         await actor.AssociationAsync(tenant, ct);
         Rules.Page(page, size);
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
-        return await display.MembersAsync(await queries.PageAsync<Membership>(x => x.TenantId == tenant && (status == null || x.Status == status), x => x.MembershipId, page, size, ct), ct);
+        // EndsBefore: members whose current term ends by then (the overview counts those due to renew).
+        var endsBefore = request.EndsBefore;
+        return await display.MembersAsync(await queries.PageAsync<Membership>(x => x.TenantId == tenant && (status == null || x.Status == status) && (endsBefore == null || x.EndsAt != null && x.EndsAt <= endsBefore), x => x.MembershipId, page, size, ct), ct);
     }
 }

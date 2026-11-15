@@ -31,6 +31,17 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         // Do not log exception messages, tokens or request bodies.
         logger.LogWarning("Request failed with status {Status}; trace {TraceId}", status, context.TraceIdentifier);
         context.Response.StatusCode = status;
+        if (exception is ForbiddenException { Code: { } code })
+            return await problems.TryWriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = context,
+                ProblemDetails = new ProblemDetails
+                {
+                    Status = status,
+                    Title = code,
+                    Extensions = new Dictionary<string, object?> { ["code"] = code }
+                }
+            });
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = storageUnavailable ? "Dữ liệu của hiệp hội đang được khởi tạo hoặc bảo trì. Vui lòng thử lại sau." : exception is Application.Features.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" } ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : null, Extensions = storageUnavailable ? new Dictionary<string, object?> { ["code"] = "TENANT_STORAGE_UNAVAILABLE" } : exception is BizConnect.Storage.PrivateFileException fileError ? new Dictionary<string, object?> { ["code"] = fileError.Code } : exception is Domain.Exceptions.InputValidationException invalid ? new Dictionary<string, object?> { ["code"] = invalid.Code, ["field"] = invalid.Field } : exception is Application.Features.Events.EventQuotaExceededException ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" } : exception is Application.Features.Events.EventPaymentConflictException payment ? new Dictionary<string, object?> { ["code"] = payment.Code } : [] } });
     }
 }

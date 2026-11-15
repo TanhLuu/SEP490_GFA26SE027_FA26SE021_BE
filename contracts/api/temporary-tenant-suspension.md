@@ -1,5 +1,15 @@
 # Tạm đình chỉ hiệp hội và kiểm tra thanh toán
 
+## Đọc nội dung cộng đồng khi hiệp hội bị đình chỉ
+
+- Community dùng lại endpoint nội bộ `/api/internal/community/tenants/{tenantId}/operational`; response bổ sung `tenantStatus` vào cùng snapshot với `operational`, `evaluatedAt`, `validUntil`. Trạng thái hiệp hội độc lập với điều kiện gói dịch vụ.
+- Business và khách chỉ đọc/ghi nội dung cộng đồng của tenant `ACTIVE`. Danh sách, chi tiết, tải tệp và landing công khai đều trả 403 ProblemDetails với `code: TENANT_NOT_ACTIVE` khi tenant không hoạt động.
+- AA/Staff đúng tenant vẫn xem nội dung cũ và lịch sử khi `SUSPENDED`; quyền đọc hiện có vẫn bắt buộc. Mọi lệnh ghi tiếp tục kiểm tra trạng thái hoạt động/gói; không mở lại quyền ghi.
+- Tra cứu công khai dùng JWT dịch vụ Community ràng buộc tenant, không cần giả danh người dùng. Không cache trạng thái giữa các request; lỗi phụ thuộc hoặc snapshot không hợp lệ trả 503. Callback nội bộ, đối soát thanh toán và health không đi qua bước chặn nội dung.
+- Web/Mobile hiển thị trạng thái tạm ngưng và bỏ dữ liệu đã giữ lại nếu lần tải sau trả `TENANT_NOT_ACTIVE`. Mobile ẩn hoạt động của hiệp hội đó khỏi Hôm nay; hồ sơ hội viên, hóa đơn và hỗ trợ vẫn giữ riêng.
+
+## Quy tắc quản lý và thanh toán
+
 - SA: POST `/platform-tenant/api/admin/tenants/{tenantId}/suspend` hoặc `/restore`, body `{version, reason}`. Lý do bắt buộc, tối đa 500 ký tự; version lấy từ chi tiết hiệp hội.
 - Chỉ chuyển ACTIVE → SUSPENDED hoặc SUSPENDED → ACTIVE. Không đổi tài khoản, quyền AA, tư cách hội viên hoặc thời hạn gói.
 - GET `/platform-tenant/api/associations/{tenantId}/availability` cần đăng nhập, trả `{tenantId,status,reason,changedAt,version}`. Lý do chỉ trả cho SA hoặc người có scope hiệp hội tương ứng; Business chỉ thấy trạng thái.

@@ -107,6 +107,8 @@ public static class DependencyInjection
         services.AddScoped<IAssociationVerificationReader>(p => p.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.AssociationVerificationStore>());
         services.AddScoped<IAssociationVerificationFiles>(p => p.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.AssociationVerificationStore>());
         services.AddScoped<IAssociationVerificationWriter>(p => p.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.AssociationVerificationStore>());
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationEnforcementTargets>(p => p.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.AssociationVerificationStore>());
+        services.AddScoped<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentRequirements, AssociationDocumentRequirementsClient>();
         services.AddScoped<TenantSiteStore>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantSites.ITenantSiteStore>(provider => provider.GetRequiredService<TenantSiteStore>());
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantSites.ITenantSiteWriteStore>(provider => provider.GetRequiredService<TenantSiteStore>());
@@ -160,6 +162,7 @@ public static class DependencyInjection
         services.AddHostedService<Messaging.BillingInvoiceWorker>();
         services.AddHostedService<SubscriptionTermWorker>();
         services.AddHostedService<AiEntitlementSyncWorker>();
+        services.AddHostedService<Messaging.AssociationDocumentEnforcementWorker>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.Insights.IInsightsStore, Persistence.Stores.InsightsStore>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Common.IAdminActivityLog, Persistence.Stores.AdminActivityLog>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceSource, SubscriptionInvoiceSource>();

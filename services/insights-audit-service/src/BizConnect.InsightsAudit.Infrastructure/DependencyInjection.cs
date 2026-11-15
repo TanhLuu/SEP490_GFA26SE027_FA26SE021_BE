@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
         services.AddScoped<IAuditStore, AuditStore>();
+        services.AddScoped<IAuditActorNames, BizConnect.InsightsAudit.Infrastructure.External.AuditActorNameClient>();
         services.AddScoped<ReportStore>();
         services.AddScoped<IReportStore>(sp => sp.GetRequiredService<ReportStore>());
         services.AddScoped<IExportStore, ExportStore>();

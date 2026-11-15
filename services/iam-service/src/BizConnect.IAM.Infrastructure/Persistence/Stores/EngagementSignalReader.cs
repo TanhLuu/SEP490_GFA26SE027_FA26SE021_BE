@@ -5,7 +5,7 @@ using BizConnect.IAM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.IAM.Infrastructure.Persistence.Stores;
 // Sign-in recency of the company's current owner accounts; no account ids, emails or device data leave IAM.
-public sealed class EngagementSignalReader(IAMDbContext db,TimeProvider clock):IEngagementSignalReader,ITenantAdministratorReader {
+public sealed class EngagementSignalReader(IAMDbContext db,TimeProvider clock):IEngagementSignalReader,ITenantAdministratorReader,IAuditActorNameReader {
  public async Task<EngagementSignals> ReadAsync(GetEngagementSignalsQuery r,CancellationToken ct){
   await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ct);
   var captured=await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
@@ -38,5 +38,16 @@ public sealed class EngagementSignalReader(IAMDbContext db,TimeProvider clock):I
    select x.AccountId;
   var accounts=await administrators.Union(staff).Distinct().OrderBy(x=>x).Take(1000).ToArrayAsync(ct);
   return new(tenant,accounts);
+ }
+ /// <summary>Display names of audit actors; an account that ever held the platform SUPER_ADMIN role is reported as
+ /// PLATFORM without its name, so the association never learns which administrator acted.</summary>
+ public async Task<IReadOnlyList<AuditActorName>> ReadAsync(IReadOnlyCollection<Guid> accounts,CancellationToken ct){
+  if(accounts.Count==0)return [];
+  var platform=await (from a in db.AccountRoleAssignments.AsNoTracking() join role in db.Roles.AsNoTracking() on a.RoleId equals role.RoleId
+   where accounts.Contains(a.AccountId)&&a.TargetScopeType==ScopeType.PLATFORM&&role.RoleType==RoleType.SYSTEM&&role.Code=="SUPER_ADMIN"
+   select a.AccountId).Distinct().ToArrayAsync(ct);
+  var names=await db.Accounts.AsNoTracking().Where(u=>accounts.Contains(u.AccountId)).Select(u=>new{u.AccountId,u.DisplayName}).ToArrayAsync(ct);
+  return names.Select(u=>platform.Contains(u.AccountId)?new AuditActorName(u.AccountId,"PLATFORM",null):new AuditActorName(u.AccountId,"ACCOUNT",u.DisplayName))
+   .OrderBy(x=>x.AccountId).ToArray();
  }
 }

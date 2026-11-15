@@ -34,6 +34,8 @@ GET `/community-event/api/tenants/{tenantId}/events` và `/voting-sessions` thê
 
 EventSummary thêm `capacity` nullable và `registeredCount` (đếm CONFIRMED, không tính CANCELLED/PENDING_PAYMENT/WAITLISTED). Chỉ số trên thẻ ghi rõ đăng ký đã xác nhận; không được hiểu là số chỗ đang giữ hoặc số doanh nghiệp. Các field cũ và API Business giữ tương thích.
 
+Cập nhật 15/11/2026 cho trang Tổng quan: danh sách sự kiện của hiệp hội nhận `upcoming=true` (chỉ sự kiện chưa kết thúc và không bị hủy, sắp theo giờ bắt đầu); EventSummary thêm `waitlistedCount` (đếm WAITLISTED). GET `/company-membership/api/association/tenants/{tenantId}/memberships` nhận `endsBefore` (ISO 8601, tùy chọn): chỉ hội viên có `endsAt` không muộn hơn mốc này, dùng để đếm hội viên sắp hết hạn. Tham số mới đều tùy chọn; không gửi thì kết quả như cũ.
+
 Không có migration, thay đổi entity hay bảng mới. Không thay đổi luồng xác nhận thanh toán, gia hạn/đổi gói, gửi phiếu hay quyền hiển thị nội dung.
 
 API tổng hợp đối soát riêng `/api/billing/reconciliation` và thao tác `/synchronize` đã gỡ cùng controller/service/store/DI. Đối chiếu trong chi tiết hóa đơn tiếp tục dùng `invoices/{id}/payment-attempts` và `payment-intents/{id}/refresh`. Phần đã gỡ không có bảng/cột riêng; giữ dữ liệu hóa đơn, giao dịch và bằng chứng PayOS đang dùng.

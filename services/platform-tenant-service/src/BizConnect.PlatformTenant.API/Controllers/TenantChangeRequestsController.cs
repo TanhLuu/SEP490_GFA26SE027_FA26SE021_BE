@@ -8,6 +8,7 @@ using BizConnect.PlatformTenant.API.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.Documents;
 namespace BizConnect.PlatformTenant.API.Controllers;
 /// <summary>The association asks the platform to change its verified identity and contact values.</summary>
 [ApiController]
@@ -44,6 +45,7 @@ public sealed class TenantChangeRequestsController(MediatR.IMediator service) : 
         return NoContent();
     }
 
+    [ProtectedDocumentPages]
     [HttpGet("change-requests/{requestId:guid}/attachments/{attachmentId:guid}/view")]
     public async Task<IActionResult> View(Guid tenantId, Guid requestId, Guid attachmentId, CancellationToken ct) => ChangeRequestFiles.Preview(this, await service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Queries.DownloadTenantChangeAttachment.DownloadTenantChangeAttachmentQuery(tenantId, requestId, attachmentId), ct));
     [HttpGet("profile-changes")]

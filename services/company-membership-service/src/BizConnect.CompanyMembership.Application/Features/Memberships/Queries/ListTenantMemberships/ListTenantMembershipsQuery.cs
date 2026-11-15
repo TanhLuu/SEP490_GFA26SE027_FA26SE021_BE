@@ -5,4 +5,4 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Memberships;
 namespace BizConnect.CompanyMembership.Application.Features.Memberships.Queries.ListTenantMemberships;
-public sealed record ListTenantMembershipsQuery(Guid TenantId, MembershipStatus? Status, int PageNumber, int PageSize) : IQuery<MembershipPage<MembershipSummary>>;
+public sealed record ListTenantMembershipsQuery(Guid TenantId, MembershipStatus? Status, int PageNumber, int PageSize, DateTimeOffset? EndsBefore = null) : IQuery<MembershipPage<MembershipSummary>>;

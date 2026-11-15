@@ -58,7 +58,10 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
                 }
                 else if (command.Action == "ACTIVATE")
                 {
-                    if (!commands.Any(x => x.Action == "PREPARE")) throw new IamException("ADMIN_NOT_PREPARED", ErrorKind.Conflict);
+                    // A preparation, or an earlier revocation of this same owner (the tenant's commands all name one
+                    // account), proves the account administered this tenant: reopening a closed tenant restores it even
+                    // when the tenant predates the prepare/activate handshake (seeded associations).
+                    if (!commands.Any(x => x.Action is "PREPARE" or "REVOKE")) throw new IamException("ADMIN_NOT_PREPARED", ErrorKind.Conflict);
                     if (await lookups.ActiveAssociationAdminAsync(command.AccountId, command.TenantId, clock.GetUtcNow(), cancel) is null)
                         await roles.GrantAsync(new(command.AccountId, "ASSOCIATION_ADMIN", ScopeType.TENANT, command.TenantId,
                             RoleGrantSourceType.DOMAIN_EVENT, command.CommandId), cancel);

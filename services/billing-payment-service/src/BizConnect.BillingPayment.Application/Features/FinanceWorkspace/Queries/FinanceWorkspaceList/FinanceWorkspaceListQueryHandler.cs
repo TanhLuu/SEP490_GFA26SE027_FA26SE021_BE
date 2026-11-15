@@ -14,7 +14,7 @@ public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinan
         Authorize();
         Page(query.Page, query.PageSize);
         Page(query.UnlinkedPage, query.PageSize);
-        BillingActor.Require(query.TenantId != Guid.Empty && (query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.DateField is "CREATED" or "PAID", 400, "INVALID_FINANCE_FILTER");
+        BillingActor.Require(query.TenantId != Guid.Empty && (query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.DateField is "CREATED" or "PAID" or "DUE", 400, "INVALID_FINANCE_FILTER");
         var search = query.Search?.Trim();
         BillingActor.Require(search is null || search.Length <= 100 && !search.Any(char.IsControl), 400, "INVALID_FINANCE_FILTER");
         Guid[] searchTenants = [];

@@ -24,6 +24,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Queries.Lis
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListMyVerificationCases;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListProfileChanges;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListVerificationCases;
+using BizConnect.Documents;
 namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class VerificationUploadForm
 {
@@ -68,6 +69,7 @@ public sealed class CompanyVerificationController(IMediator mediator) : Controll
         return NoContent();
     }
 
+    [ProtectedDocumentPages(OriginalAllowed = true)] // the Business mobile app opens the file
     [HttpGet("verification-cases/{caseId:guid}/documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid companyId, Guid caseId, Guid documentId, CancellationToken ct) => VerificationFiles.Preview(this, await mediator.Send(new DownloadVerificationDocumentQuery(caseId, documentId, companyId), ct));
     [HttpGet("profile-changes")]
@@ -89,6 +91,7 @@ public sealed class AdminVerificationController(IMediator mediator) : Controller
     public Task<VerificationCaseView> Review(Guid caseId, string decision, VerificationDecisionInput input, CancellationToken ct) => mediator.Send(new ReviewVerificationCaseCommand(caseId, decision, input), ct);
     [HttpPost("api/admin/verification-cases/{caseId:guid}/request-more-info")]
     public Task<VerificationCaseView> MoreInfo(Guid caseId, VerificationMoreInfoInput input, CancellationToken ct) => mediator.Send(new RequestVerificationInfoCommand(caseId, input), ct);
+    [ProtectedDocumentPages]
     [HttpGet("api/admin/verification-cases/{caseId:guid}/documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid caseId, Guid documentId, CancellationToken ct) => VerificationFiles.Preview(this, await mediator.Send(new DownloadVerificationDocumentQuery(caseId, documentId, null), ct));
     [HttpPost("api/admin/companies/{companyId:guid}/reverification")]

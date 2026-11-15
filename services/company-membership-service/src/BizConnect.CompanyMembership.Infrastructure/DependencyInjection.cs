@@ -60,6 +60,8 @@ public static class DependencyInjection
         services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.MembershipTermExpiryWorker>();
         services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.PackagePurchaseOverdueWorker>();
         services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.PackagePaymentSynchronizationWorker>();
+        services.AddSingleton<BizConnect.CompanyMembership.Application.Features.Verification.Commands.EnforceRequiredDocuments.RequiredDocumentEnforcementSignal>();
+        services.AddHostedService<BizConnect.CompanyMembership.Infrastructure.Messaging.RequiredDocumentEnforcementWorker>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.MembershipQuota.IPlatformMembershipQuota>(provider => new BizConnect.CompanyMembership.Infrastructure.External.PlatformMembershipQuotaClient(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 16384 }, configuration, provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), provider.GetRequiredService<TimeProvider>(), provider.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()?.HttpContext?.Request.Headers["X-Correlation-ID"].ToString()));
         services.AddSingleton<BizConnect.CompanyMembership.Application.Features.Documents.IDocumentStorage, BizConnect.CompanyMembership.Infrastructure.External.DevelopmentDocumentStorage>();
         services.AddScoped<Application.Features.Community.ICommunityLookupReader, BizConnect.CompanyMembership.Infrastructure.Persistence.Stores.CommunityLookupStore>();

@@ -4,9 +4,29 @@ using BizConnect.CommunityEvent.Application.Common;
 namespace BizConnect.CommunityEvent.Infrastructure.External;
 public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimeProvider clock) : ICommunityPackagePolicy
 {
+    private readonly Dictionary<Guid, Task<(string Status, bool Operational)>> states = [];
+
+    public async Task<string> TenantStatusAsync(Guid tenant, CancellationToken ct) => (await StateAsync(tenant, ct)).Status;
+
     public async Task RequireOperationalAsync(Guid tenant, CancellationToken ct)
     {
-        using var body = await client.ReadAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/operational", null, ct, 16384);
+        var state = await StateAsync(tenant, ct);
+        if (state.Status != "ACTIVE")
+            throw new ForbiddenException("TENANT_NOT_ACTIVE");
+        if (!state.Operational)
+            throw new ForbiddenException();
+    }
+
+    private Task<(string Status, bool Operational)> StateAsync(Guid tenant, CancellationToken ct)
+    {
+        if (!states.TryGetValue(tenant, out var state))
+            states[tenant] = state = ReadStateAsync(tenant, ct);
+        return state;
+    }
+
+    private async Task<(string Status, bool Operational)> ReadStateAsync(Guid tenant, CancellationToken ct)
+    {
+        using var body = await client.ReadCommunityOperationalAsync(tenant, ct);
         try
         {
             var root = body.RootElement;
@@ -14,8 +34,10 @@ public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimePro
             var until = root.GetProperty("validUntil").GetDateTimeOffset();
             if (root.GetProperty("tenantId").GetGuid() != tenant || at > clock.GetUtcNow().AddSeconds(15) || until <= at || until > at.AddSeconds(10) || clock.GetUtcNow() >= until)
                 throw new ExternalDependencyUnavailableException();
-            if (!root.GetProperty("operational").GetBoolean())
-                throw new ForbiddenException();
+            var status = root.GetProperty("tenantStatus").GetString();
+            if (status is not ("ACTIVE" or "SUSPENDED" or "PENDING" or "PROVISIONING" or "CLOSING" or "CLOSED" or "NOT_FOUND"))
+                throw new ExternalDependencyUnavailableException();
+            return (status, root.GetProperty("operational").GetBoolean());
         }
         catch (Exception error)when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

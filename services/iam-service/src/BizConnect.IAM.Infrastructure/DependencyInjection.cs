@@ -139,6 +139,7 @@ public static class DependencyInjection
         services.AddScoped<EngagementSignalReader>();
         services.AddScoped<BizConnect.IAM.Application.Features.Insights.IEngagementSignalReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
         services.AddScoped<BizConnect.IAM.Application.Features.Insights.ITenantAdministratorReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
+        services.AddScoped<BizConnect.IAM.Application.Features.Insights.IAuditActorNameReader>(sp=>sp.GetRequiredService<EngagementSignalReader>());
         services.AddHttpClient<BizConnect.IAM.Application.Abstractions.ITenantMutationGate, BizConnect.IAM.Infrastructure.External.PlatformTenantMutationGate>(client =>
         { client.Timeout = TimeSpan.FromSeconds(5); client.MaxResponseContentBufferSize = 16384; })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();

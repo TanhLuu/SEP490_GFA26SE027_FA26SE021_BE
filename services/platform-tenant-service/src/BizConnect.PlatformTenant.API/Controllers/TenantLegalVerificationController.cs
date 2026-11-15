@@ -14,6 +14,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.Documents;
 namespace BizConnect.PlatformTenant.API.Controllers;
 
 /// <summary>Legal dossier of an operating (or suspended) association: reverification, and the documents it has sent.</summary>
@@ -51,6 +52,7 @@ public sealed class TenantLegalVerificationController(IMediator mediator) : Cont
         return await mediator.Send(new SubmitAssociationLegalCommand(tenantId, input.Version), ct);
     }
 
+    [ProtectedDocumentPages]
     [HttpGet("documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid tenantId, Guid documentId, CancellationToken ct)
     {

@@ -10,6 +10,7 @@ using BizConnect.CompanyMembership.Application.Features.Documents.Commands.Uploa
 using BizConnect.CompanyMembership.Application.Features.Documents.Queries.DownloadApprovedBusinessDocument;
 using BizConnect.CompanyMembership.Application.Features.Documents.Queries.DownloadRegistrationDocument;
 using BizConnect.CompanyMembership.Application.Features.Registrations;
+using BizConnect.Documents;
 namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class DocumentUploadForm
 {
@@ -43,8 +44,10 @@ public sealed class DocumentFilesController(IMediator mediator) : ControllerBase
 
     [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/download")]
     public async Task<IActionResult> RegistrationDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadRegistrationDocumentQuery(id, documentId, false), ct));
+    [ProtectedDocumentPages]
     [HttpGet("api/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
     public async Task<IActionResult> RegistrationView(Guid id, Guid documentId, CancellationToken ct) => Preview(await mediator.Send(new DownloadRegistrationDocumentQuery(id, documentId, false), ct));
+    [ProtectedDocumentPages]
     [HttpGet("api/admin/business-registrations/{id:guid}/documents/{documentId:guid}/view")]
     public async Task<IActionResult> RegistrationAdminView(Guid id, Guid documentId, CancellationToken ct) => Preview(await mediator.Send(new DownloadRegistrationDocumentQuery(id, documentId, true), ct));
     private FileContentResult Preview(BizConnect.CompanyMembership.Application.Features.Documents.DocumentDownload file)
@@ -56,8 +59,10 @@ public sealed class DocumentFilesController(IMediator mediator) : ControllerBase
         return File(file.Bytes, file.ContentType);
     }
 
+    [ProtectedDocumentPages(OriginalAllowed = true)] // the Business mobile app downloads the file
     [HttpGet("api/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/download")]
     public async Task<IActionResult> ApprovedBusinessOwnerDownload(Guid id, Guid documentId, CancellationToken ct) => Download(await mediator.Send(new DownloadApprovedBusinessDocumentQuery(id, documentId, null), ct));
+    [ProtectedDocumentPages]
     [HttpGet("api/association/tenants/{tenantId:guid}/membership-applications/{id:guid}/approved-business-documents/{documentId:guid}/view")]
     public async Task<IActionResult> ApprovedBusinessReviewView(Guid tenantId, Guid id, Guid documentId, CancellationToken ct)
     {

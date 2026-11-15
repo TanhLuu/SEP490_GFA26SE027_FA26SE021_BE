@@ -11,6 +11,8 @@ public static class MembershipApplicationRules
     {
         (MembershipApplicationStatus.DRAFT, MembershipApplicationStatus.SUBMITTED) => true,
         (MembershipApplicationStatus.SUBMITTED, MembershipApplicationStatus.REJECTED or MembershipApplicationStatus.APPROVED) => true,
+        // The company takes back a request the association has not decided.
+        (MembershipApplicationStatus.DRAFT or MembershipApplicationStatus.SUBMITTED, MembershipApplicationStatus.WITHDRAWN) => true,
         _ => false
     };
 

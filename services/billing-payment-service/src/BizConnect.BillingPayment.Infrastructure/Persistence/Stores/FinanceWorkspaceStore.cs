@@ -22,7 +22,13 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
         if (filter.Status is { } status)
             query = query.Where(i => i.Status == status);
         if (filter.From is { } from && filter.To is { } to)
-            query = filter.DateField == "PAID" ? query.Where(i => i.PaidAt >= from && i.PaidAt < to) : query.Where(i => i.CreatedAt >= from && i.CreatedAt < to);
+            query = filter.DateField switch
+            {
+                "PAID" => query.Where(i => i.PaidAt >= from && i.PaidAt < to),
+                // Due dates: overdue and upcoming invoices on the overview.
+                "DUE" => query.Where(i => i.DueAt >= from && i.DueAt < to),
+                _ => query.Where(i => i.CreatedAt >= from && i.CreatedAt < to)
+            };
         if (filter.Search is { } search)
         {
             var searchTenants = filter.SearchTenantIds?.ToArray() ?? [];

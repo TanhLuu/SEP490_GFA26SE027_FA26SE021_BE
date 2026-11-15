@@ -28,6 +28,10 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
             throw new UnauthenticatedException();
         if (tenant is null || tenant == Guid.Empty || actor.TenantId != tenant)
             throw new ForbiddenException();
+        if (actor.Role is "ASSOCIATION_ADMIN" or "CUSTOM"
+            && request is BizConnect.CommunityEvent.Application.Abstractions.Messaging.IQuery<TResponse>
+            && await policy.TenantStatusAsync(tenant.Value, ct) == "SUSPENDED")
+            return await next();
         var surveyRead = ns.Contains(".Surveys.Queries.", StringComparison.Ordinal) && type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery";
         surveyRead = surveyRead || request is BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQuery { View: "submitted" };
         if (!surveyRead)

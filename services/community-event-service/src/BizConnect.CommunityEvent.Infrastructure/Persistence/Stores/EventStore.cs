@@ -68,14 +68,14 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
             query = query.Where(e => e.Status != EventStatus.DRAFT && (e.Visibility == ContentVisibility.PUBLIC || (e.Visibility == ContentVisibility.MEMBERS_ONLY && participant.MembershipActive && participant.MembershipId != null)));
         var now = clock.GetUtcNow();
         var accountId = participant?.AccountId;
-        if (participant is not null && view == "upcoming")
+        if (view == "upcoming")
             query = query.Where(e => e.EndsAt > now && e.Status != EventStatus.CANCELLED);
         if (participant is not null && view == "past")
             query = query.Where(e => e.EndsAt <= now || e.Status == EventStatus.CANCELLED);
         if (participant is not null && view == "registered")
             query = query.Where(e => db.EventRegistrations.Any(r => r.EventId == e.EventId && r.AccountId == participant.AccountId && r.Status != EventRegistrationStatus.CANCELLED));
         var total = await query.LongCountAsync(ct);
-        var items = await query.OrderBy(e => e.StartsAt).ThenBy(e => e.EventId).Skip(page.Offset).Take(page.PageSize).Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText, accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId).OrderBy(r => r.Status == EventRegistrationStatus.CANCELLED).ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).Select(r => (EventRegistrationStatus? )r.Status).FirstOrDefault(), e.Capacity, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED), e.FeeAmount)).ToArrayAsync(ct);
+        var items = await query.OrderBy(e => e.StartsAt).ThenBy(e => e.EventId).Skip(page.Offset).Take(page.PageSize).Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText, accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId).OrderBy(r => r.Status == EventRegistrationStatus.CANCELLED).ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).Select(r => (EventRegistrationStatus? )r.Status).FirstOrDefault(), e.Capacity, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED), e.FeeAmount, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.WAITLISTED))).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 

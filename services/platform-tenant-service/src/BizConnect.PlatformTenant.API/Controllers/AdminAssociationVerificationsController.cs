@@ -17,6 +17,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.Documents;
 namespace BizConnect.PlatformTenant.API.Controllers;
 
 /// <summary>The platform's review of association legal dossiers (Super Admin).</summary>
@@ -29,6 +30,7 @@ public sealed class AdminAssociationVerificationsController(IMediator mediator) 
     public async Task<IReadOnlyList<AssociationVerificationQueueItem>> Queue([FromQuery] string? status, CancellationToken ct) => await mediator.Send(new ListAssociationLegalQueueQuery(status), ct);
     [HttpGet("api/admin/tenants/{tenantId:guid}/legal-verification")]
     public async Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct) => await mediator.Send(new GetAdminAssociationLegalQuery(tenantId), ct);
+    [ProtectedDocumentPages]
     [HttpGet("api/admin/tenants/{tenantId:guid}/legal-verification/documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid tenantId, Guid documentId, CancellationToken ct) => LegalFiles.Preview(this, await mediator.Send(new ReadAdminAssociationLegalDocumentQuery(tenantId, documentId), ct));
     [HttpPost("api/admin/tenants/{tenantId:guid}/legal-verification/reverification")]
