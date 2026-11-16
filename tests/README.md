@@ -4,7 +4,7 @@ Cả Unit và Integration cùng nằm trong repo BE, nhánh `feature/capstone-co
 
 | Bộ test hiện tại | .NET | Python AI | Tổng |
 |---|---:|---:|---:|
-| Unit | 1078 | 109 | 1187 |
+| Unit | 1080 | 109 | 1189 |
 | Integration | 34 | 5 | 39 |
 
 Đây là số ca hiện có; kết quả chạy không tự chứng minh đã bao phủ toàn bộ nghiệp vụ. Bộ Unit được viết lại cho Report 5: 172 function của `Phan_Tich_Nghiep_Vu.xlsx`, mỗi function đủ tối thiểu 100 ca/KLOC. Mỗi ca gắn `[UnitCase]` (C#, `tests/shared/UnitCase.cs`) hoặc `@unit_case` (Python, `services/ai-service/tests/report5.py`); repository, đồng hồ và dịch vụ ngoài đều là fake trong bộ nhớ, không dùng DB. Project Integration chỉ chứa test Integration: mỗi ca có mã `IT-<SERVICE>-nnn` trong `DisplayName` (Python: docstring), đúng mã ở Test Report.

@@ -147,7 +147,7 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
             request.Content = System.Net.Http.Json.JsonContent.Create(body);
         using var response = await transport.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Service returned {(int)response.StatusCode}.", null, response.StatusCode);
+            throw new HttpRequestException($"{destination} returned {(int)response.StatusCode}{await ErrorCodeAsync(response, ct)}.", null, response.StatusCode);
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var buffer = new MemoryStream();
         var block = new byte[8192];
@@ -161,5 +161,23 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
 
         using var json = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 16 });
         return json.RootElement.Clone();
+    }
+
+    // Only the receiver's error code (e.g. " (UNAUTHENTICATED)") is kept for diagnostics; the body itself is never logged.
+    private static async Task<string> ErrorCodeAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            var block = new byte[4096];
+            var length = await stream.ReadAtLeastAsync(block, block.Length, throwOnEndOfStream: false, ct);
+            using var json = JsonDocument.Parse(block.AsMemory(0, length));
+            foreach (var name in new[] { "code", "title" })
+                if (json.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                    && System.Text.RegularExpressions.Regex.IsMatch(value.GetString()!, "^[A-Z][A-Z0-9_]{1,63}$"))
+                    return $" ({value.GetString()})";
+        }
+        catch (Exception e) when (e is JsonException or IOException or HttpRequestException) { }
+        return "";
     }
 }
