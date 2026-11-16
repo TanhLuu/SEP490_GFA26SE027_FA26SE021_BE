@@ -6,6 +6,8 @@ import state
 
 CM, PT = "/company-membership/api", "/platform-tenant/api"
 
+# Same list as the company-membership migration SeedIndustryCatalog, which creates it on a new system; this step only
+# adds what an older database is missing.
 INDUSTRIES = [
     ("MANUFACTURING", "Sản xuất công nghiệp"), ("FOOD_PROCESSING", "Chế biến nông sản và thực phẩm"), ("TEXTILE_GARMENT", "Dệt may và da giày"),
     ("CONSTRUCTION", "Xây dựng và vật liệu xây dựng"), ("REAL_ESTATE", "Bất động sản"), ("LOGISTICS", "Vận tải, kho bãi và logistics"),
