@@ -562,26 +562,23 @@ Tất cả phải trả **200**. Chỉ `/health` trả 200 thì chưa đủ đ�
 
 ## 13. Dữ liệu mẫu (seed)
 
-Tùy chọn. Chạy sau khi đã áp migration ở cả 9 DB và đã cài Python ở mục 6. Chi tiết ở [CHAY-SEED-LOCAL.md](CHAY-SEED-LOCAL.md).
+Tùy chọn. Chạy sau khi Backend đã chạy (mục 11) và đã tạo Super Admin theo mục 10. Bộ seed tạo dữ liệu qua API thật: 30 hiệp hội, 105 doanh nghiệp, 150 nhân sự, nội dung và các trường hợp để thử. Hướng dẫn từng bước cho máy khác: [CHAY-SEED-DEMO.md](CHAY-SEED-DEMO.md). Chi tiết kỹ thuật: [tools/development/demo_seed/README.md](../tools/development/demo_seed/README.md).
 
 ```powershell
-$env:BIZCONNECT_ENVIRONMENT = 'Development'
-$env:BIZCONNECT_LOCAL_PG_PASSWORD = $secret.POSTGRES_PASSWORD
-try {
-    & .\services\ai-service\.venv\Scripts\python.exe .\tools\development\seed_local_complete.py --apply
-    & .\services\ai-service\.venv\Scripts\python.exe .\tools\development\inspect_local_seed.py
-} finally { Remove-Item Env:BIZCONNECT_LOCAL_PG_PASSWORD -ErrorAction SilentlyContinue }
+cd .\tools\development\demo_seed
+$env:SEED_SA_EMAIL = '<email Super Admin>'
+& ..\..\..\services\ai-service\.venv\Scripts\python.exe .\seed_demo.py check
+& ..\..\..\services\ai-service\.venv\Scripts\python.exe .\seed_demo.py all
 ```
 
-- Thấy `APPLIED` là xong. Bỏ `--apply` thì chỉ chạy thử rồi rollback.
-- Tài khoản mẫu mới tạo dùng mật khẩu `TestPass123!`. **Chỉ dùng ở local.**
-- Seed ghi đúng schema của từng hiệp hội đã READY. Không gửi email và không gọi PayOS hay AI thật.
+- Mật khẩu chung của tài khoản được tạo: `Test@12345`. **Chỉ dùng ở local.** Danh sách ghi vào `TAI_KHOAN_DEMO.md` sau khi chạy xong.
+- Mã MFA của Super Admin được hỏi khi chạy. SMTP tạm tắt trong lúc seed nên không gửi email.
 
 ---
 
 ## 14. Tùy chọn
 
-- **Subdomain hiệp hội:** web dev đã hỗ trợ sẵn `http://<subdomain>.localhost:5173` (ví dụ `http://123.localhost:5173`). Muốn đi qua Traefik giống production (cổng 8088, blue-green), làm theo `deploy/traefik/README.md`.
+- **Subdomain hiệp hội:** web dev đã hỗ trợ sẵn `http://<subdomain>.localhost:5173` (ví dụ `http://hoabinh.localhost:5173`). Muốn đi qua Traefik giống production (cổng 8088, blue-green), làm theo `deploy/traefik/README.md`.
 - **Backup:** `deploy/backup/RUNBOOK.md`. Dump từng DB: `python deploy/backup/backup.py dump-all --config <file-ngoài-repo>`; dump riêng một schema hiệp hội: `dump-schema --database <db> --schema t_<id>`.
 - **Test tải (k6):** script trong `tests/load`, chạy bằng container k6 dùng xong tự xóa (`docker run --rm`). Mục tiêu P95 API nghiệp vụ dưới 500 ms.
 - **Kiểm tra cô lập hai hiệp hội:** `BIZCONNECT_ENVIRONMENT=Development services/ai-service/.venv/Scripts/python.exe tools/development/g2_cross_tenant_check.py --tenant-a <id> --tenant-b <id>` và `tools/development/g4_isolation_audit.py`.

@@ -1,0 +1,6 @@
+.seed_state/
+TAI_KHOAN_DEMO.md
+__pycache__/
+tools/*/bin/
+tools/*/obj/
+secrets.local.json

@@ -48,7 +48,7 @@ Chưa chạy các suite integration tạo DB/container và chưa kiểm thử th
 
 Restart **Company/Membership, B2B và AI Service**, tải lại Web; chạy lại ứng dụng Android. Worker sẽ đồng bộ lại hồ sơ và tính lại gợi ý khi cấu hình dịch vụ phụ thuộc đầy đủ. Trong lúc chưa đồng bộ, danh sách gợi ý có thể tạm trống hoặc đang cập nhật.
 
-Seed mới: `tools/development/seed_local_complete.py`. Đợt này chỉ kiểm tra rollback, không áp lại cả bộ seed.
+Dữ liệu mẫu: `tools/development/demo_seed`.
 
 Bản sao lưu source, dữ liệu và log kiểm tra: `E:/Project/SEP490/audit-company-profile-2026-10-16` (nằm ngoài repo). Chưa commit/push.
 

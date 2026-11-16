@@ -39,7 +39,7 @@ Phạm vi hiển thị, trạng thái doanh nghiệp/hội viên, gói B2B và h
 - **AI — `d6f204b981a7`:** chỉ nhận subject `NEED`; gỡ kết quả/gợi ý phái sinh `OPPORTUNITY`. Giữ lịch sử execution và token.
 - Không đổi bảng connection, conversation, message, meeting hoặc dữ liệu thanh toán.
 
-Seed mới: `tools/development/seed_local_complete.py`, có bài BUY/SELL. Không chạy lại toàn bộ seed chỉ để cập nhật schema.
+Dữ liệu mẫu có bài BUY/SELL: `tools/development/demo_seed` (bước `b2b`).
 
 Sau migration, restart B2B, IAM, Insights và AI để các process nạp code mới. Integration suite có tạo DB/container không được chạy trong đợt refactor này.
 

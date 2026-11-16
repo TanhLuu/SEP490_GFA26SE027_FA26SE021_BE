@@ -10,4 +10,4 @@ Community sở hữu giá vé. `EventConfiguration`, `EventDto` và `EventSummar
 
 Đăng ký và thanh toán giữ nguyên trạng thái, thời hạn hiện có và cơ chế xác minh PayOS. Redirect của nhà cung cấp không xác nhận thanh toán.
 
-Triển khai dữ liệu: duyệt SQL rồi áp migration Community trước; chạy xem trước và duyệt script `tools/development/migrate_event_fees.py`, sau đó mới chạy với `--apply`; cuối cùng mới áp migration Billing xóa bảng biểu phí. Script mặc định chỉ đọc và dừng nếu có giá trùng, sai, thiếu hoặc sự kiện không thuộc schema tenant READY. Không chạy script/migration tự động trên DB dev.
+Triển khai dữ liệu: dữ liệu cũ đã được chuyển sang giá lưu trên sự kiện ngày 10/11/2026; môi trường mới chỉ cần áp migration Community và Billing.

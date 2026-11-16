@@ -49,4 +49,4 @@ Kết nối được chấp nhận lại mở lại cuộc trò chuyện cũ, gi
 
 Migration `20261017074438_AssociationOnlyBusinessPostsAndDelivery` bỏ `BusinessNeed.Visibility`, thêm `Connection.BlockedByCompanyId` và ba cột claim/retry trong `OutboxMessage`. Bài cũ PRIVATE hoặc không có scope hội viên hợp lệ được đưa về DRAFT; không tự mở rộng quyền đọc. Giữ bài đăng, scope, lịch sử và tin nhắn; chỉ bỏ cache gợi ý của phạm vi cũ không còn áp dụng. Migration lịch sử được giữ nguyên. Downgrade không khôi phục giá trị visibility cũ; cần bản sao lưu nếu phải phục hồi dữ liệu nguyên trạng.
 
-`tools/development/seed_local_complete.py` tạo bài BUY/SELL có scope hiệp hội, không ghi cột đã bỏ. Không cần chạy lại seed để dùng code mới.
+Bộ seed `tools/development/demo_seed` tạo bài BUY/SELL có scope hiệp hội qua API.
