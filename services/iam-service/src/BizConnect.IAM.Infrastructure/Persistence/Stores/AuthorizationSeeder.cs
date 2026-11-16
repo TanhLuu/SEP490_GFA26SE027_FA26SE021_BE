@@ -21,16 +21,24 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
             if (roles.Any(r => !IamAuthorizationCatalog.SystemRoles.Contains(r.Code) || r.RoleType != RoleType.SYSTEM || r.OwnerScopeType != OwnerScopeType.PLATFORM || r.OwnerScopeId != null) ||
                 roles.GroupBy(r => r.Code).Any(g => g.Count() > 1)) throw new InvalidOperationException("Canonical IAM system roles are inconsistent.");
             var now = clock.GetUtcNow();
-            foreach (var code in IamAuthorizationCatalog.SystemRoles)
+            foreach (var definition in IamAuthorizationCatalog.SystemRoleDefinitions)
             {
-                var role = roles.SingleOrDefault(r => r.Code == code);
+                var role = roles.SingleOrDefault(r => r.Code == definition.Code);
                 if (role is null)
                 {
-                    role = new Role { RoleId = Guid.NewGuid(), Code = code, Name = code, RoleType = RoleType.SYSTEM,
-                        OwnerScopeType = OwnerScopeType.PLATFORM, Status = RoleStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
+                    role = new Role { RoleId = Guid.NewGuid(), Code = definition.Code, Name = definition.Name, Description = definition.Description,
+                        RoleType = RoleType.SYSTEM, OwnerScopeType = OwnerScopeType.PLATFORM, Status = RoleStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
                     db.Roles.Add(role); roles.Add(role);
                 }
                 else if (role.Status != RoleStatus.ACTIVE) throw new InvalidOperationException("Canonical IAM system role is inactive.");
+                // SYSTEM roles cannot be edited, so their wording follows the catalog (also for roles seeded before it had one).
+                else if (role.Name != definition.Name || role.Description != definition.Description)
+                {
+                    role.Name = definition.Name;
+                    role.Description = definition.Description;
+                    role.UpdatedAt = now;
+                    role.Version++;
+                }
             }
             var codes = IamAuthorizationCatalog.Permissions.Select(p => p.Code).ToArray();
             var permissions = await db.Permissions.Where(p => codes.Contains(p.Code)).ToListAsync(ct);
@@ -62,12 +70,15 @@ public sealed class AuthorizationSeeder(IAMDbContext db, TimeProvider clock) : I
             var mappings = await db.RolePermissions.Where(rp => roleIds.Contains(rp.RoleId)).ToListAsync(ct);
             foreach (var role in roles)
             {
-                // BUSINESS_OWNER keeps Company read authority, never Association staff-management permissions.
-                var expected = permissions.Where(p => role.Code == "SUPER_ADMIN" ||
-                    role.Code == "ASSOCIATION_ADMIN" && p.IsCustomAssignable ||
-                    role.Code == "BUSINESS_OWNER" && p.Code is "iam.permissions.read" or "iam.roles.read" or "iam.role_assignments.read")
+                // BUSINESS_OWNER has only the Company app access permission: there are no Company staff roles, so the
+                // staff-management reads it once carried are not part of what a business can do.
+                var expected = permissions.Where(p => p.Code == IamAuthorizationCatalog.CompanyAppAccess
+                        ? role.Code == "BUSINESS_OWNER"
+                        : role.Code == "SUPER_ADMIN" || role.Code == "ASSOCIATION_ADMIN" && p.IsCustomAssignable)
                     .Select(p => p.PermissionId).ToHashSet();
-                if (mappings.Any(m => m.RoleId == role.RoleId && !expected.Contains(m.PermissionId))) throw new InvalidOperationException("Canonical IAM system-role permissions are inconsistent.");
+                var unexpected = mappings.Where(m => m.RoleId == role.RoleId && !expected.Contains(m.PermissionId)).ToList();
+                if (role.Code == "BUSINESS_OWNER") db.RolePermissions.RemoveRange(unexpected); // the three legacy staff reads
+                else if (unexpected.Count > 0) throw new InvalidOperationException("Canonical IAM system-role permissions are inconsistent.");
                 foreach (var permissionId in expected.Where(id => !mappings.Any(m => m.RoleId == role.RoleId && m.PermissionId == id)))
                     db.RolePermissions.Add(new RolePermission { RoleId = role.RoleId, PermissionId = permissionId, GrantedAt = now });
             }

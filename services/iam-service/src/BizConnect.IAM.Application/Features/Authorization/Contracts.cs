@@ -39,9 +39,28 @@ public sealed record SystemRoleGrant(Guid AccountId, string RoleCode, ScopeType 
 /// <summary>Name and Description are what administrators read when choosing permissions; IAM keeps them in sync.</summary>
 public sealed record PermissionDefinition(string Code, string Name, string Description, bool CustomAssignable, params ScopeType[] Scopes);
 
+/// <summary>Display name and description of a SYSTEM role; the code is the stable identity.</summary>
+public sealed record SystemRoleDefinition(string Code, string Name, string Description);
+
 public static class IamAuthorizationCatalog
 {
-    public static readonly IReadOnlyList<string> SystemRoles = Array.AsReadOnly(new[] { "SUPER_ADMIN", "ASSOCIATION_ADMIN", "BUSINESS_OWNER" });
+    public static readonly IReadOnlyList<SystemRoleDefinition> SystemRoleDefinitions = Array.AsReadOnly(new[]
+    {
+        new SystemRoleDefinition("SUPER_ADMIN", "Quản trị nền tảng",
+            "Vận hành toàn bộ nền tảng BizConnect: duyệt và quản lý hiệp hội, gói dịch vụ và tài chính, danh mục hệ thống, cấu hình AI, tài khoản quản trị và nhật ký nền tảng. Vai trò hệ thống, không chỉnh sửa được."),
+        new SystemRoleDefinition("ASSOCIATION_ADMIN", "Quản trị hiệp hội",
+            "Quản trị một hiệp hội: hội viên và gói hội viên, tin tức, thông báo, sự kiện, biểu quyết, khảo sát, báo cáo và vai trò của nhân sự hiệp hội. Vai trò hệ thống, không chỉnh sửa được."),
+        new SystemRoleDefinition("BUSINESS_OWNER", "Chủ doanh nghiệp",
+            "Đại diện doanh nghiệp trên ứng dụng di động: hồ sơ doanh nghiệp, gia nhập và đóng phí hiệp hội, tham gia hoạt động cộng đồng và giao thương B2B. Vai trò hệ thống, không chỉnh sửa được."),
+    });
+
+    public static readonly IReadOnlyList<string> SystemRoles = Array.AsReadOnly(SystemRoleDefinitions.Select(r => r.Code).ToArray());
+
+    /// <summary>
+    /// The only permission of BUSINESS_OWNER. Effective access is read through role → permission rows, so the
+    /// role needs one permission to be recognised in its Company; it grants nothing else.
+    /// </summary>
+    public const string CompanyAppAccess = "iam.company_app.access";
     public static readonly IReadOnlyList<PermissionDefinition> Permissions = Array.AsReadOnly(new[]
     {
         new PermissionDefinition("iam.permissions.read", "Xem danh mục quyền", "Xem các quyền có thể gán cho vai trò.", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
@@ -50,6 +69,7 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("iam.role_permissions.manage", "Phân quyền cho vai trò", "Chọn các quyền mà một vai trò được làm.", true, ScopeType.TENANT),
         new PermissionDefinition("iam.role_assignments.read", "Xem nhân sự", "Xem danh sách và thông tin nhân sự.", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
         new PermissionDefinition("iam.role_assignments.manage", "Quản lý nhân sự", "Thêm nhân sự, gửi lại mật khẩu tạm và thu hồi quyền.", true, ScopeType.TENANT),
+        new PermissionDefinition(CompanyAppAccess, "Truy cập ứng dụng doanh nghiệp", "Đăng nhập và dùng ứng dụng di động cho doanh nghiệp mình đại diện.", false, ScopeType.COMPANY),
         new PermissionDefinition("iam.accounts.read", "Xem tài khoản người dùng", "Xem toàn bộ tài khoản trên nền tảng.", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.accounts.manage", "Quản lý tài khoản người dùng", "Khóa, mở khóa và vô hiệu hóa tài khoản trên nền tảng.", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.sessions.force_revoke", "Buộc đăng xuất", "Thu hồi phiên đăng nhập của tài khoản.", false, ScopeType.PLATFORM),
