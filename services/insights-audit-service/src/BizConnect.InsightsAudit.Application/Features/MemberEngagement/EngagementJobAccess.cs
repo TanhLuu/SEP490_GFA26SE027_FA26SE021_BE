@@ -10,7 +10,7 @@ public static class EngagementJobAccess
     public static async Task<EngagementNarrativeJobView> ProtectAsync(ICurrentActor actor, IInsightsPackagePolicy policy,
         EngagementNarrativeJobView job, CancellationToken ct)
     {
-        ReportingRules.Require(!job.RequiresFinancialRead || actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ"), "FORBIDDEN", 403);
+        ReportingRules.Require(!job.RequiresFinancialRead || actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ"), "FORBIDDEN", InsightsFailureKind.Forbidden);
         // Queued status is local and fast. A completed result must still be covered by the current subscription.
         if (job.Status == EngagementJobStatus.SUCCEEDED)
         {

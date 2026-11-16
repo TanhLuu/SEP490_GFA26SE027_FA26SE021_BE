@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -117,52 +117,8 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
-            migrationBuilder.InsertData(
-                table: "EngagementRiskPolicy",
-                columns: new[] { "engagement_risk_policy_id", "analysis_interval_hours", "auto_analysis_enabled", "base_score", "expiring_within_days", "low_threshold", "medium_threshold", "notify_on_high_risk", "tenant_id", "updated_at", "updated_by_account_id", "version", "window_days" },
-                values: new object[] { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), 24, true, 0m, 30, 70m, 40m, true, null, new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), null, 1L, 30 });
 
-            migrationBuilder.InsertData(
-                table: "EngagementSignalDefinition",
-                columns: new[] { "engagement_signal_definition_id", "code", "created_at", "description", "direction", "display_order", "name", "source_service", "status", "updated_at", "version" },
-                values: new object[,]
-                {
-                    { new Guid("0483d1e1-8bf7-6319-4439-1663d1901f21"), "INVOICES_OVERDUE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số hóa đơn hội viên đang quá hạn chưa thanh toán.", "NEGATIVE", 140, "Hóa đơn quá hạn", "billing-payment-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("12466ee4-747d-5e54-ed87-78ea0243331b"), "B2B_MESSAGES_SENT", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số tin nhắn doanh nghiệp đã gửi cho đối tác.", "POSITIVE", 100, "Tin nhắn B2B đã gửi", "b2b-networking-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("43f9a840-b337-c033-f66b-92e2a4d2f127"), "EVENTS_ATTENDED", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số sự kiện khác nhau đã điểm danh trong kỳ.", "POSITIVE", 30, "Tham dự sự kiện", "community-event-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("4d0b2f08-4c63-1502-f317-b448e6be9317"), "MEMBERSHIP_EXPIRING", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Gói hết hạn trong số ngày cấu hình mà chưa có kỳ tiếp theo đã thanh toán.", "NEGATIVE", 20, "Gói sắp hết hạn chưa gia hạn", "company-membership-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("5302bb17-4f12-9561-9b15-53c7b0c1b59c"), "INVOICES_PAID_ON_TIME", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số hóa đơn hội viên thanh toán trước hạn trong kỳ.", "POSITIVE", 120, "Thanh toán đúng hạn", "billing-payment-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("69ccbb61-7549-ab04-c10b-cf76a87ad5f0"), "B2B_CONNECTION_REQUESTS", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số yêu cầu kết nối doanh nghiệp đã gửi.", "POSITIVE", 80, "Gửi yêu cầu kết nối B2B", "b2b-networking-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("79ca878b-5133-a247-edc9-982cf8b969c0"), "MEMBERSHIP_ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Hội viên có gói còn hiệu lực tại thời điểm phân tích.", "POSITIVE", 10, "Hội viên đang hoạt động", "company-membership-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("82a5577d-fcf3-dcce-e9d0-4481b35980ea"), "EVENT_REGISTRATIONS", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số sự kiện đã đăng ký (không tính đăng ký đã hủy).", "POSITIVE", 40, "Đăng ký sự kiện", "community-event-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("9bbc403c-1705-ffc7-d284-bae171f13362"), "B2B_MEETINGS_HELD", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số lịch hẹn đã xác nhận hoặc hoàn thành trong kỳ.", "POSITIVE", 110, "Lịch hẹn B2B", "b2b-networking-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("a420cb41-919f-f233-aa8f-a7deb938ef90"), "B2B_CONNECTIONS_MADE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số kết nối được chấp nhận trong kỳ.", "POSITIVE", 90, "Kết nối B2B thành công", "b2b-networking-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("af7cd118-dc40-cb86-bad7-178a8d69c2c4"), "EVENT_NO_SHOWS", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Đăng ký đã xác nhận cho sự kiện đã kết thúc nhưng không điểm danh.", "NEGATIVE", 50, "Đăng ký nhưng vắng mặt", "community-event-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("d3271758-0f7f-9f7f-d96e-4f4e4252c251"), "SURVEYS_RESPONDED", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số khảo sát không ẩn danh đã trả lời.", "POSITIVE", 60, "Trả lời khảo sát", "community-event-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("db395be3-d6dc-7208-be1b-725769511f68"), "INVOICES_PAID_LATE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số hóa đơn hội viên thanh toán sau hạn trong kỳ.", "NEGATIVE", 130, "Thanh toán trễ hạn", "billing-payment-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("f1119e28-55b3-716b-cf0e-6521bd752678"), "OWNER_SIGNED_IN", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Có ít nhất một tài khoản chủ doanh nghiệp đăng nhập trong kỳ.", "POSITIVE", 70, "Chủ doanh nghiệp đăng nhập", "iam-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L }
-                });
 
-            migrationBuilder.InsertData(
-                table: "EngagementRiskPolicyWeight",
-                columns: new[] { "engagement_risk_policy_id", "signal_code", "cap", "weight" },
-                values: new object[,]
-                {
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "B2B_CONNECTION_REQUESTS", 3m, 3m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "B2B_CONNECTIONS_MADE", 2m, 5m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "B2B_MEETINGS_HELD", 2m, 5m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "B2B_MESSAGES_SENT", 10m, 1m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "EVENT_NO_SHOWS", 2m, 5m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "EVENT_REGISTRATIONS", 3m, 3m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "EVENTS_ATTENDED", 3m, 10m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "INVOICES_OVERDUE", 2m, 15m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "INVOICES_PAID_LATE", 2m, 5m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "INVOICES_PAID_ON_TIME", 1m, 5m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "MEMBERSHIP_ACTIVE", 1m, 15m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "MEMBERSHIP_EXPIRING", 1m, 10m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "OWNER_SIGNED_IN", 1m, 10m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "SURVEYS_RESPONDED", 2m, 5m }
-                });
 
             migrationBuilder.CreateIndex(
                 name: "IX_EngagementRiskPolicy_tenant_id",

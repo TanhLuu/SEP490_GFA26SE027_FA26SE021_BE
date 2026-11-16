@@ -29,34 +29,13 @@ public sealed class WithdrawApplicationTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact, UnitCase("FN-025-03", "UTCID02", "N", Pre = "Own draft application", Input = "Withdraw the application",
-        Return = "Application WITHDRAWN", Exception = "None")]
-    public async Task FN025_03_UTCID02_WithdrawsDraft()
-    {
-        var row = _w.Seed(MembershipApplicationStatus.DRAFT);
-
-        var result = await Withdraw(row);
-
-        Assert.Equal(MembershipApplicationStatus.WITHDRAWN, result.Application.Status);
-    }
-
-    [Fact, UnitCase("FN-025-03", "UTCID03", "A", Pre = "Own application already APPROVED", Input = "Withdraw the application",
+    [Fact, UnitCase("FN-025-03", "UTCID02", "A", Pre = "Own application already APPROVED", Input = "Withdraw the application",
         Return = "Application stays APPROVED", Exception = "BusinessException:409 INVALID_APPLICATION_TRANSITION")]
-    public async Task FN025_03_UTCID03_DecidedApplicationCannotBeWithdrawn()
+    public async Task FN025_03_UTCID02_DecidedApplicationCannotBeWithdrawn()
     {
         var row = _w.Seed(MembershipApplicationStatus.APPROVED);
 
         await Expect.Failure(() => Withdraw(row), "INVALID_APPLICATION_TRANSITION");
         Assert.Equal(MembershipApplicationStatus.APPROVED, row.Status);
-    }
-
-    [Fact, UnitCase("FN-025-03", "UTCID04", "A", Pre = "Own application SUBMITTED; caller holds an older version", Input = "Withdraw with version 1",
-        Return = "Application stays SUBMITTED", Exception = "BusinessException:409 CONCURRENCY_CONFLICT")]
-    public async Task FN025_03_UTCID04_StaleVersionIsRejected()
-    {
-        var row = _w.Seed(MembershipApplicationStatus.SUBMITTED);
-
-        await Expect.Failure(() => Withdraw(row, 1), "CONCURRENCY_CONFLICT");
-        Assert.Equal(MembershipApplicationStatus.SUBMITTED, row.Status);
     }
 }

@@ -23,8 +23,14 @@ public interface IProductCategoryStore
     Task<PagedResult<ProductCategory>> ListAsync(string? search, bool? active, Guid? parentId, bool rootsOnly,
         int page, int pageSize, CancellationToken ct);
     Task<IReadOnlyList<ProductCategory>> ActiveTreeAsync(CancellationToken ct);
-    Task<ProductCategory> SaveAsync(Guid? id, ProductCategoryInput input, DateTimeOffset now, CancellationToken ct);
-    Task DeleteAsync(Guid id, long version, CancellationToken ct);
+    Task<T> TransactionAsync<T>(Func<Task<T>> action, CancellationToken ct);
+    Task<ProductCategory?> FindAsync(Guid id, CancellationToken ct);
+    Task<bool> HasChildrenAsync(Guid id, CancellationToken ct);
+    Task<bool> IsUsedAsync(Guid id, CancellationToken ct);
+    Task<bool> HasDuplicateAsync(ProductCategory item, CancellationToken ct);
+    void Add(ProductCategory item);
+    void Remove(ProductCategory item);
+    Task SaveAsync(CancellationToken ct);
 }
 public static class ProductCategoryAccess
 {

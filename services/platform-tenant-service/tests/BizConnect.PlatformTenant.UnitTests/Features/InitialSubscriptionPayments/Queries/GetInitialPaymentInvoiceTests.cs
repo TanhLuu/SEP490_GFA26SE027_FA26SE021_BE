@@ -27,7 +27,7 @@ public sealed class GetInitialPaymentInvoiceTests
         Assert.Equal("invoice-1", result.GetProperty("invoiceId").GetString());
         var call = Assert.Single(_billing.BillingCalls);
 
-        Assert.Equal((HttpMethod.Get, TestData.TenantId), (call.Method, call.Tenant));
-        Assert.Contains(_store.Tenant!.Subscriptions[0].SubscriptionId.ToString("D"), call.Path);
+        Assert.Equal(("GET_INVOICE", TestData.TenantId), (call.Operation, call.Tenant));
+        Assert.Equal(_store.Tenant!.Subscriptions[0].SubscriptionId, call.Subscription);
     }
 }

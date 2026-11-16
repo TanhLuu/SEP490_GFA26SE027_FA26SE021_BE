@@ -46,7 +46,17 @@ public sealed class SweepRecommendationsCommandHandler(IRecommendationStore stor
                 candidates[set.Key.TenantId] = tenantMembers = await matching.TenantCandidatesAsync(set.Key.TenantId, limits, null, ct);
             IReadOnlySet<Guid> excluded = await matching.ExcludedForNeedAsync(set.Subject.OwnerCompanyId!.Value, set.Key.SubjectId, ct);
             excluded = MatchingPolicy.PreferredExclusions(set.Subject.NeedType, tenantMembers, excluded);
-            if (MatchingText.CandidateSetVersion(tenantMembers, excluded) != set.CandidateSetVersion) dirty.Add(set.Key);
+            if (MatchingText.CandidateSetVersion(tenantMembers, excluded) != set.CandidateSetVersion)
+            {
+                dirty.Add(set.Key); continue;
+            }
+            // Missing/changed evidence must also refresh older lists whose candidate hash still matches.
+            var stored = await store.NeedSetAsync(set.Key.SubjectId, set.Key.TenantId, ct);
+            var current = tenantMembers.ToDictionary(x => x.CompanyId);
+            if (stored is not null && stored.Items.Any(x => !excluded.Contains(x.CompanyId) &&
+                current.TryGetValue(x.CompanyId, out var company) &&
+                MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, set.Subject.NeedType, company.Posts) is null))
+                dirty.Add(set.Key);
         }
         return new(created, await store.MarkDirtyAsync(dirty, now, ct));
     }

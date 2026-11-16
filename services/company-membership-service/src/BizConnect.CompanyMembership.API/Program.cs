@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.Caching;
 using BizConnect.Tenancy;
@@ -10,7 +11,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi.Models;
 
-var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-context").ToArray());
+if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
+    throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-context" && x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "company-membership-service");
 // APIs accept document metadata, never binary uploads. Bound JSON intake before model binding.
@@ -60,6 +63,15 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddPlatformStorageAuthentication("company-membership-service", "company.tenant-storage.manage");
 var app = builder.Build();
+if (args is ["system-seed"])
+{
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.CompanyMembership.Infrastructure.Persistence.CompanyMembershipDbContext>();
+    using var seedScope = app.Services.CreateScope();
+    await seedScope.ServiceProvider.GetRequiredService<BizConnect.CompanyMembership.Infrastructure.Persistence.Seeding.CompanyMembershipSeed>().SeedAsync(CancellationToken.None);
+    await app.DisposeAsync();
+    return;
+}
+
 if (args is ["personal-data", ..])
 {
     using var scope = app.Services.CreateScope();

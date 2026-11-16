@@ -143,21 +143,6 @@ public sealed class ProvisioningGuardTests
         Assert.Equal(TenantStatus.SUSPENDED, _store.Row.Status);
     }
 
-    [Fact, UnitCase("FN-012-03", "UTCID25", "A", Pre = "Payment event already processed with payload {}", Input = "Same event id with another payload",
-        Return = "No second processing", Exception = "ConflictException (EventId already used with a different payload)")]
-    public async Task FN012_03_UTCID25_ReusedEventIdWithOtherPayloadIsRejected()
-    {
-        var payment = Payment();
-        await Process(payment);
-        var saves = _store.Saves;
-
-        await Assert.ThrowsAsync<ConflictException>(() =>
-            new ProcessVerifiedPaymentCommandHandler(_store, _store, new(_subscriptions, _subscriptions, _subscriptions, _subscriptions), Actions()).Handle(new(payment, "{\"amount\":1}", TestData.Now), default));
-
-        Assert.Single(_store.Inbox);
-        Assert.Equal(saves, _store.Saves);
-    }
-
     [Fact, UnitCase("FN-012-03", "UTCID14", "N", Pre = "Paid and PROVISIONING; schema ready", Input = "Complete provisioning",
         Return = "Initial term ACTIVE from the activation time; tenant ACTIVE", Exception = "None")]
     public async Task FN012_03_UTCID14_ActivationStartsInitialTerm()

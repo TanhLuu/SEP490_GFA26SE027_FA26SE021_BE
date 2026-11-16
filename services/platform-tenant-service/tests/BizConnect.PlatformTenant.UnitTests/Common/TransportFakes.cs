@@ -11,7 +11,7 @@ public sealed class FakeIntegrationTransport : IBillingInboxTransport, IBillingI
     public List<string> Retried { get; } = [];
     public int Recoveries { get; private set; }
     public int Dispatches { get; private set; }
-    public List<(HttpMethod Method, string Path, Guid Tenant, string Scopes, object? Body)> BillingCalls { get; } = [];
+    public List<(string Operation, Guid Subscription, Guid Tenant, InitialPaymentRequest? Request, Guid? Intent)> BillingCalls { get; } = [];
     public List<(Guid Tenant, Guid Subscription, Guid? Invoice)> Synchronizations { get; } = [];
     public OutboxDispatchResult DispatchResult { get; set; } = new(3, 2, 1);
     public JsonElement BillingResult { get; set; } = JsonSerializer.SerializeToElement(new { invoiceId = "invoice-1" });
@@ -25,9 +25,15 @@ public sealed class FakeIntegrationTransport : IBillingInboxTransport, IBillingI
     public Task RecoverAsync(CancellationToken ct) { Recoveries++; return Task.CompletedTask; }
     public Task<OutboxDispatchResult> DispatchDueAsync(CancellationToken ct) { Dispatches++; return Task.FromResult(DispatchResult); }
     Task<int> IInvoiceOutboxTransport.DispatchDueAsync(CancellationToken ct) { Dispatches++; return Task.FromResult(2); }
-    public Task<JsonElement> SendAsync(HttpMethod method, string path, Guid tenant, string scopes, object? body, CancellationToken ct)
+    public Task<JsonElement> GetInvoiceAsync(Guid tenant, Guid subscription, CancellationToken ct) =>
+        BillingAsync("GET_INVOICE", tenant, subscription);
+    public Task<JsonElement> CreatePaymentAsync(Guid tenant, Guid subscription, InitialPaymentRequest request, CancellationToken ct) =>
+        BillingAsync("CREATE_PAYMENT", tenant, subscription, request);
+    public Task<JsonElement> RefreshPaymentAsync(Guid tenant, Guid subscription, Guid intent, CancellationToken ct) =>
+        BillingAsync("REFRESH_PAYMENT", tenant, subscription, intent: intent);
+    private Task<JsonElement> BillingAsync(string operation, Guid tenant, Guid subscription, InitialPaymentRequest? request = null, Guid? intent = null)
     {
-        BillingCalls.Add((method, path, tenant, scopes, body));
+        BillingCalls.Add((operation, subscription, tenant, request, intent));
         if (Failure is not null) throw Failure;
         return Task.FromResult(BillingResult);
     }

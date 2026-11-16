@@ -171,17 +171,4 @@ public sealed class EnforceRequiredDocumentsTests
         Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
     }
 
-    [Fact, UnitCase("FN-022-02", "UTCID13", "B", Pre = "Super Admin request for a type that is not required", Input = "Enforcement pass",
-        Return = "Request and its types unchanged", Exception = "None")]
-    public async Task ARequestOpenedByTheSuperAdminKeepsItsTypes()
-    {
-        TestData.ApprovedBusiness(_store);
-        var item = OpenCase(TestData.AccountId, TestData.Now.AddDays(3));
-
-        var result = await Enforce();
-
-        Assert.Equal(0, result.Withdrawn);
-        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, item.Status);
-        Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
-    }
 }

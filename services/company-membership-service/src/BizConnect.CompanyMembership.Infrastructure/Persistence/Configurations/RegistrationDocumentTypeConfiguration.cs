@@ -27,6 +27,5 @@ public sealed class RegistrationDocumentTypeConfiguration : IEntityTypeConfigura
         b.Property(x => x.ForAssociation).HasColumnName("for_association").HasDefaultValue(false);
         b.Property(x => x.RequiredForAssociation).HasColumnName("required_for_association").HasDefaultValue(false);
         b.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
-        b.HasData(new RegistrationDocumentType { DocumentTypeId = Guid.Parse("b836c745-9d49-4a54-8578-02f5d1ad0001"), Code = "BUSINESS_REGISTRATION_CERTIFICATE", Name = "Giấy chứng nhận đăng ký doanh nghiệp", Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.", Status = ActiveStatus.ACTIVE, IsRequired = true }, new RegistrationDocumentType { DocumentTypeId = Guid.Parse("b836c745-9d49-4a54-8578-02f5d1ad0002"), Code = "EVIDENCE", Name = "Tài liệu bổ sung", Status = ActiveStatus.ACTIVE });
     }
 }

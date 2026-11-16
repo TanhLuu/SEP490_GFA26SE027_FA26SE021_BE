@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -186,31 +186,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
-            migrationBuilder.InsertData(
-                table: "AssociationAiPolicy",
-                columns: new[] { "scope_key", "disclaimer", "no_evidence_message", "tenant_id", "updated_at", "version" },
-                values: new object[] { "PLATFORM", "Thông tin do trợ lý AI cung cấp chỉ để tham khảo. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.", "Không tìm thấy thông tin phù hợp trong tài liệu của hiệp hội. Vui lòng liên hệ hiệp hội để được hướng dẫn.", null, new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 0L });
 
-            migrationBuilder.InsertData(
-                table: "KnowledgeDocumentCategory",
-                columns: new[] { "code", "display_order", "name", "status", "version" },
-                values: new object[,]
-                {
-                    { "CHARTER", 10, "Điều lệ", "ACTIVE", 0L },
-                    { "GUIDE", 30, "Hướng dẫn", "ACTIVE", 0L },
-                    { "REGULATION", 20, "Quy chế", "ACTIVE", 0L }
-                });
 
-            migrationBuilder.InsertData(
-                table: "MembershipBenefitDefinition",
-                columns: new[] { "code", "created_at", "default_when_unset", "description", "display_order", "enforced_by", "measure_kind", "name", "reset_period", "status", "unit", "updated_at", "version" },
-                values: new object[,]
-                {
-                    { "AI_ASSISTANT_QUESTION", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "UNLIMITED", "Số câu hỏi gửi trợ lý AI trong tháng.", 40, "company-membership-service", "COUNTER", "Câu hỏi trợ lý AI", "MONTH", "ACTIVE", "câu hỏi", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 0L },
-                    { "B2B_ACTIVE_BUSINESS_NEED", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "UNLIMITED", "Số nhu cầu đang hoạt động trong từng hiệp hội.", 20, "b2b-networking-service", "CONCURRENT", "Nhu cầu B2B đang hoạt động", "NONE", "ACTIVE", "nhu cầu", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 0L },
-                    { "B2B_CONNECTION_REQUEST", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "UNLIMITED", "Số yêu cầu kết nối mới trong tháng.", 10, "b2b-networking-service", "COUNTER", "Yêu cầu kết nối B2B", "MONTH", "ACTIVE", "lượt", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 0L },
-                    { "B2B_MEETING_REQUEST", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "UNLIMITED", "Số lịch hẹn mới trong tháng.", 30, "b2b-networking-service", "COUNTER", "Yêu cầu lịch hẹn B2B", "MONTH", "ACTIVE", "lượt", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 0L }
-                });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AssociationAiPolicy_tenant_id",

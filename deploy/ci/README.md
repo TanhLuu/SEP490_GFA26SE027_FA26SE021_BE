@@ -1,6 +1,6 @@
 # Kiểm chứng B2B biệt lập
 
-CI/CD tự động hiện dùng workflow chung `service-ci.yml` và runner `tests/report5-integration/run.ps1 -Service <service>`. Quy tắc chọn service, các bước kiểm tra/publish và tag image nằm ở [hướng dẫn CI/CD](../../tests/README.md#cicd).
+CI/CD tự động hiện dùng workflow chung `service-ci.yml` và runner `tests/integration/run-integration.ps1 -Service <service>`. Quy tắc chọn service, các bước kiểm tra/publish và tag image nằm ở [hướng dẫn CI/CD](../../tests/README.md#cicd).
 
 `run_b2b_tests.py` là bộ kiểm chứng B2B riêng, không được gọi bởi workflow CI/CD service hiện tại. Chỉ chạy sau khi có quyền tạo/dọn tài nguyên test:
 

@@ -24,7 +24,7 @@ public sealed class FakeFacts : IEngagementAssessmentFacts
 
     public Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct, DateTimeOffset? windowEnd = null)
     {
-        if (Unavailable.Contains(company)) throw new InsightsFailure(503, "SOURCE_UNAVAILABLE");
+        if (Unavailable.Contains(company)) throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_UNAVAILABLE");
         var (now, before, applies, endsAt, renewed) = Members[company];
         var end = windowEnd ?? TestData.T0;
         var counts = windowEnd is null ? now : before;
@@ -54,7 +54,7 @@ public sealed class FakeClassifier : IEngagementClassifier
     public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct)
     {
         Threshold = threshold;
-        if (Down) throw new InsightsFailure(503, "AI_CLASSIFIER_UNAVAILABLE");
+        if (Down) throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_CLASSIFIER_UNAVAILABLE");
         Calls++;
         Seen.AddRange(members);
         return Task.FromResult(new ClassificationBatch(Model, members.Select(m => m.CurrentTotal == 0
@@ -95,7 +95,7 @@ public sealed class FakeAlerts : IEngagementAlerts
     public bool Down { get; set; }
     public Task NotifyAsync(Guid tenant, DateOnly period, IReadOnlyList<string> companyNames, int count, CancellationToken ct)
     {
-        if (Down) throw new InsightsFailure(503, "NOTIFICATION_UNAVAILABLE");
+        if (Down) throw new InsightsFailure(InsightsFailureKind.Unavailable, "NOTIFICATION_UNAVAILABLE");
         Sent.Add((count, companyNames));
         return Task.CompletedTask;
     }

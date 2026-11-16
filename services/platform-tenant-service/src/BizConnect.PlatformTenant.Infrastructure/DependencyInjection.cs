@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+using BizConnect.PlatformTenant.Infrastructure.Persistence.Seeding;
 using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
@@ -44,6 +46,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPrivateFileStorage();
+        services.AddOwnedDatabase<PlatformTenantDbContext>(options => new PlatformTenantDbContext(options));
+        services.AddHostedService<PlatformTenantSeedStartup>();
         services.AddIntegrationRetention<PlatformTenantDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (phone, contact e-mail); Production refuses to start without them.
@@ -170,6 +174,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantAccessAuthorizer, TenantAccessPolicy>();
         services.TryAddScoped<ITenantStorageProvisioner, SharedTenantStorage>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantAvailability.ITenantAvailabilityStore, TenantAvailabilityStore>();
+        services.AddScoped<PlatformTenantSeed>();
         return services;
     }
 

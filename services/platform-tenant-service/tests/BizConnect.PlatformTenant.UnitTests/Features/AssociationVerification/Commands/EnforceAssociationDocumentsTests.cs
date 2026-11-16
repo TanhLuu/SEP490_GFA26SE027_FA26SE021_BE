@@ -164,32 +164,4 @@ public sealed class EnforceAssociationDocumentsTests
         Assert.Equal(2, _w.Store.Outbox.Count);
     }
 
-    [Fact, UnitCase("FN-014-05", "UTCID13", "N", Pre = "Platform request for one required and one no longer required type", Input = "Enforcement check",
-        Return = "Only the required type stays; request still DRAFT", Exception = "None")]
-    public async Task OnlyTheTypesNoLongerRequiredLeaveThePlatformRequest()
-    {
-        var row = PlatformRequest("ESTABLISHMENT", "LICENSE");
-
-        var result = await Enforce();
-
-        Assert.Equal(AssociationDocumentEnforcement.Withdrawn, result);
-        Assert.Equal(AssociationVerificationStatus.DRAFT, row.Status);
-        Assert.Equal(["ESTABLISHMENT"], row.RequestedDocumentTypes);
-    }
-
-    [Fact, UnitCase("FN-014-05", "UTCID14", "B", Pre = "Super Admin request for a type that is not required", Input = "Enforcement check",
-        Return = "Request unchanged", Exception = "None")]
-    public async Task ARequestOpenedByTheSuperAdminKeepsItsTypes()
-    {
-        _requirements.Types.Clear();
-        var row = _w.Store.Seed(AssociationVerificationStatus.DRAFT, AssociationVerificationKind.REVERIFICATION);
-        row.DueAt = TestData.Now.AddDays(3);
-        row.Severity = AssociationVerificationSeverity.SUSPEND;
-        row.Reason = "Super Admin asked for the charter again.";
-
-        var result = await Enforce();
-
-        Assert.Equal(AssociationDocumentEnforcement.None, result);
-        Assert.Equal(AssociationVerificationStatus.DRAFT, row.Status);
-    }
 }

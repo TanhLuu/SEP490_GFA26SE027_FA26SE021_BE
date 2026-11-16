@@ -45,7 +45,6 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
         bool HasEvidence(RecommendedCompany x) => !subjectChanged && validPosts.TryGetValue(x.CompanyId, out var posts)
             && MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, need.NeedType.ToString(), posts) is not null;
         var stale = subjectChanged || set.Items.Any(x => current.ContainsKey(x.CompanyId) && !excluded.Contains(x.CompanyId) && !HasEvidence(x));
-        if (stale) await store.MarkDirtyAsync([new(type, subject, tenant)], clock.UtcNow, ct);
         var units = await matching.UnitsAsync(ct);
         var subjectView = MatchingEvidence.Subject(need);
         // Every valid stored item (up to MaxTopK) is evaluated; the plan uses them all, the response returns the top k.

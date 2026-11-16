@@ -22,18 +22,18 @@ public static class InsightsAuthorization
     /// <summary>Signed-in Super Admin, Association Admin or custom role of the tenant holding the permission; returns the account.</summary>
     public static Guid Require(ICurrentActor actor, Guid? tenant, string permission)
     {
-        ReportingRules.Require(actor.AccountId is not null,"UNAUTHORIZED",401);
-        ReportingRules.Require(actor.Role is "SUPER_ADMIN" or "ASSOCIATION_ADMIN" or "CUSTOM","FORBIDDEN",403);
-        ReportingRules.Require(actor.Role == "SUPER_ADMIN" || tenant is not null && tenant != Guid.Empty && actor.TenantId == tenant,"FORBIDDEN",403);
-        ReportingRules.Require(actor.Permissions.Contains(permission),"FORBIDDEN",403);
+        ReportingRules.Require(actor.AccountId is not null,"UNAUTHORIZED",InsightsFailureKind.Unauthenticated);
+        ReportingRules.Require(actor.Role is "SUPER_ADMIN" or "ASSOCIATION_ADMIN" or "CUSTOM","FORBIDDEN",InsightsFailureKind.Forbidden);
+        ReportingRules.Require(actor.Role == "SUPER_ADMIN" || tenant is not null && tenant != Guid.Empty && actor.TenantId == tenant,"FORBIDDEN",InsightsFailureKind.Forbidden);
+        ReportingRules.Require(actor.Permissions.Contains(permission),"FORBIDDEN",InsightsFailureKind.Forbidden);
         return actor.AccountId!.Value;
     }
 
     /// <summary>Platform settings (the classification schedule): a signed-in Super Admin only.</summary>
     public static Guid RequireSuperAdmin(ICurrentActor actor)
     {
-        ReportingRules.Require(actor.AccountId is not null,"UNAUTHORIZED",401);
-        ReportingRules.Require(actor.Role=="SUPER_ADMIN","FORBIDDEN",403);
+        ReportingRules.Require(actor.AccountId is not null,"UNAUTHORIZED",InsightsFailureKind.Unauthenticated);
+        ReportingRules.Require(actor.Role=="SUPER_ADMIN","FORBIDDEN",InsightsFailureKind.Forbidden);
         return actor.AccountId!.Value;
     }
 
@@ -41,7 +41,7 @@ public static class InsightsAuthorization
     public static Guid RequireMemberSupport(ICurrentActor actor, Guid tenant)
     {
         var account = Require(actor, tenant, "INSIGHTS_REPORT_READ");
-        ReportingRules.Require(actor.Role is "ASSOCIATION_ADMIN" or "CUSTOM", "FORBIDDEN", 403);
+        ReportingRules.Require(actor.Role is "ASSOCIATION_ADMIN" or "CUSTOM", "FORBIDDEN", InsightsFailureKind.Forbidden);
         return account;
     }
 

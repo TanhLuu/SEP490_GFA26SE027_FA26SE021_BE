@@ -19,7 +19,7 @@ public static class ReportingCatalog
     public static readonly string[] Families = ["MEMBERSHIP","TRADE_PROMOTION","PAYMENT"];
     /// <summary>Owner services that publish daily metric snapshots, always per association.</summary>
     public static readonly string[] SnapshotProducers = Definitions.Select(x => x.Producer).Distinct().ToArray();
-    public static Definition DefinitionFor(string code) => Definitions.SingleOrDefault(x => x.Code == code) ?? throw new InsightsFailure(400,"METRIC_NOT_SUPPORTED");
+    public static Definition DefinitionFor(string code) => Definitions.SingleOrDefault(x => x.Code == code) ?? throw new InsightsFailure(InsightsFailureKind.Invalid,"METRIC_NOT_SUPPORTED");
     public static void Validate(string code, PeriodFilter period)
     { ReportingRules.Require(Families.Contains(code),"REPORT_NOT_SUPPORTED"); ReportingRules.Period(period.Start,period.End); }
 }

@@ -3,7 +3,7 @@
 param()
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
-$runner = Join-Path $root "tests/report5-integration/run.ps1"
+$runner = Join-Path $root "tests/integration/run-integration.ps1"
 $temporary = Join-Path $root (".artifacts/ci-runner-tests/" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $temporary | Out-Null
 $fakePython = Join-Path $temporary "python.ps1"
@@ -34,7 +34,7 @@ function global:Invoke-CiFakeDocker {
         "inspect" {
             $label = $global:CiRunnerTest.RunLabel
             if ($global:CiRunnerTest.WrongOwnership) { $label = "another-run" }
-            @{ 'bizconnect.purpose' = 'report5-integration'; 'bizconnect.run' = $label } | ConvertTo-Json -Compress
+            @{ 'bizconnect.purpose' = 'integration'; 'bizconnect.run' = $label } | ConvertTo-Json -Compress
         }
         "rm" { $global:CiRunnerTest.Removed++ }
         default { throw "Unexpected fake Docker command: $($args[0])" }

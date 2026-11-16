@@ -23,6 +23,20 @@ public sealed class ProductCategoryHandlerTests
 
     [Fact, UnitCase("FN-064-01", "UTCID04", "A", Pre = "Business owner", Input = "Save shared category", Return = "No store call", Exception = "RequestFailure 403 PRODUCT_CATEGORY_ADMIN_REQUIRED", Log = "None")]
     public async Task FN064_01_UTCID04_BusinessCannotManage() { _actor.Role = "BUSINESS_OWNER"; await Expect.Failure(() => Save(), "PRODUCT_CATEGORY_ADMIN_REQUIRED"); Assert.Equal(0, _store.Writes); }
+    [Fact, UnitCase("FN-064-01", "UTCID05", "A", Pre = "Super Admin; leaf category used by a BUY/SELL post", Input = "Delete the category at its version",
+        Return = "Category kept; nothing saved", Exception = "RequestFailure 409 PRODUCT_CATEGORY_IN_USE", Log = "None")]
+    public async Task FN064_01_UTCID05_CategoryUsedByPostsIsNotDeleted()
+    {
+        var root = ProductCategoryRules.Create("FOOD", "Food", null, 1, true, TestData.T0);
+        var leaf = ProductCategoryRules.Create("RICE", "Rice", root.ProductCategoryId, null, true, TestData.T0);
+        _store.Items.AddRange([root, leaf]);
+        _store.Used.Add(leaf.ProductCategoryId);
+
+        await Expect.Failure(() => new DeleteProductCategoryCommandHandler(_store, _actor).Handle(new(leaf.ProductCategoryId, leaf.Version), default),
+            "PRODUCT_CATEGORY_IN_USE");
+        Assert.Contains(leaf, _store.Items);
+        Assert.Equal(0, _store.Writes);
+    }
     [Fact, UnitCase("FN-064-02", "UTCID01", "N", Pre = "Business owner; enabled/disabled groups and children", Input = "Read tree", Return = "Groups by display order/name/code, leaves by name/code; disabled branches hidden", Exception = "None", Log = "None")]
     public async Task FN064_02_UTCID01_TreeHidesDisabledBranches() {
         var root = ProductCategoryRules.Create("FOOD", "Food", null, 20, true, TestData.T0);
@@ -46,7 +60,15 @@ public sealed class ProductCategoryHandlerTests
         public (Guid, long) Deleted;
         public Task<IReadOnlyList<ProductCategory>> ActiveTreeAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ProductCategory>>(Items);
         public Task<PagedResult<ProductCategory>> ListAsync(string? search, bool? active, Guid? parent, bool rootsOnly, int page, int size, CancellationToken ct) { (Search, Active, Parent, Page, Size) = (search, active, parent, page, size); return Task.FromResult(new PagedResult<ProductCategory>([], page, size, 0)); }
-        public Task<ProductCategory> SaveAsync(Guid? id, ProductCategoryInput input, DateTimeOffset now, CancellationToken ct) { Writes++; return Task.FromResult(ProductCategoryRules.Create(input.Code, input.Name, input.ParentId, input.SortOrder, input.IsActive, now)); }
-        public Task DeleteAsync(Guid id, long version, CancellationToken ct) { Writes++; Deleted = (id, version); return Task.CompletedTask; }
+        public Task<T> TransactionAsync<T>(Func<Task<T>> action, CancellationToken ct) => action();
+        public Task<ProductCategory?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.SingleOrDefault(x => x.ProductCategoryId == id));
+        public Task<bool> HasChildrenAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.Any(x => x.ParentId == id));
+        public Task<bool> IsUsedAsync(Guid id, CancellationToken ct) => Task.FromResult(Used.Contains(id));
+        public HashSet<Guid> Used = [];
+        public Task<bool> HasDuplicateAsync(ProductCategory item, CancellationToken ct) => Task.FromResult(Items.Any(x => x.ProductCategoryId != item.ProductCategoryId &&
+            (x.Code == item.Code || x.ParentId == item.ParentId && string.Equals(x.Name, item.Name, StringComparison.OrdinalIgnoreCase))));
+        public void Add(ProductCategory item) => Items.Add(item);
+        public void Remove(ProductCategory item) { Items.Remove(item); Deleted = (item.ProductCategoryId, item.Version); }
+        public Task SaveAsync(CancellationToken ct) { Writes++; return Task.CompletedTask; }
     }
 }

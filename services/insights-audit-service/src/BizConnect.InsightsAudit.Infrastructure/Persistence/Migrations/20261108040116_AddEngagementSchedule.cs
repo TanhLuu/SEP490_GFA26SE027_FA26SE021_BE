@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -32,10 +32,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("ck_engagement_schedule_singleton", "settings_id = 1");
                 });
 
-            migrationBuilder.InsertData(
-                table: "engagement_schedule_settings",
-                columns: new[] { "settings_id", "enabled", "interval_hours", "last_run_at", "run_at_hour", "updated_at", "updated_by_account_id", "version" },
-                values: new object[] { 1, true, 24, null, 2, new DateTimeOffset(new DateTime(2026, 11, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), null, 1 });
         }
 
         /// <inheritdoc />

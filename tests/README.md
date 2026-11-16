@@ -4,10 +4,10 @@ Cả Unit và Integration cùng nằm trong repo BE, nhánh `feature/capstone-co
 
 | Bộ test hiện tại | .NET | Python AI | Tổng |
 |---|---:|---:|---:|
-| Unit | 1392 | 57 | 1449 |
-| Integration | 43 | 3 | 46 |
+| Unit | 1078 | 109 | 1187 |
+| Integration | 34 | 5 | 39 |
 
-Đây là số ca hiện có; kết quả chạy không tự chứng minh đã bao phủ toàn bộ nghiệp vụ. Bộ Unit được viết lại cho Report 5: 172 function của `Phan_Tich_Nghiep_Vu.xlsx`, mỗi function đủ tối thiểu 100 ca/KLOC. Mỗi ca gắn `[UnitCase]` (C#, `tests/shared/UnitCase.cs`) hoặc `@unit_case` (Python, `services/ai-service/tests/report5.py`); repository, đồng hồ và dịch vụ ngoài đều là fake trong bộ nhớ, không dùng DB. Project Integration chỉ chứa test Integration.
+Đây là số ca hiện có; kết quả chạy không tự chứng minh đã bao phủ toàn bộ nghiệp vụ. Bộ Unit được viết lại cho Report 5: 172 function của `Phan_Tich_Nghiep_Vu.xlsx`, mỗi function đủ tối thiểu 100 ca/KLOC. Mỗi ca gắn `[UnitCase]` (C#, `tests/shared/UnitCase.cs`) hoặc `@unit_case` (Python, `services/ai-service/tests/report5.py`); repository, đồng hồ và dịch vụ ngoài đều là fake trong bộ nhớ, không dùng DB. Project Integration chỉ chứa test Integration: mỗi ca có mã `IT-<SERVICE>-nnn` trong `DisplayName` (Python: docstring), đúng mã ở Test Report.
 
 
 ## Chạy chung hoặc riêng
@@ -27,7 +27,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-tests.ps1 -Suite I
 
 Runner tự tìm Python trong `services/ai-service/.venv`. Có thể truyền `-Python <đường-dẫn-python>`, `-Docker <đường-dẫn-docker>`, `-Configuration Debug|Release` và `-ResultsDirectory <thư-mục>`. Mặc định chạy Release và lưu log/TRX/JUnit/summary vào `.artifacts/tests/<lượt-chạy>/unit` và `integration`.
 
-Unit không cần database ngoài. Integration tạo PostgreSQL18/pgvector tạm trong container riêng, chạy migration hiện có trong DB kiểm thử, rồi dọn đúng tài nguyên do runner tạo. Không dùng DB chương trình và không gọi PayOS/FCM/SMTP/model thương mại. Chi tiết: [bộ Integration](report5-integration/README.md).
+Unit không cần database ngoài. Integration tạo PostgreSQL18/pgvector tạm trong container riêng, chạy migration hiện có trong DB kiểm thử, rồi dọn đúng tài nguyên do runner tạo. Không dùng DB chương trình và không gọi PayOS/FCM/SMTP/model thương mại. Chi tiết: [bộ Integration](integration/README.md).
 
 Hai solution tiện mở/chạy test .NET:
 
@@ -55,15 +55,15 @@ Chạy Integration từng service tại local bằng runner:
 
 ```powershell
 # .NET: không cần Python. Gateway còn không cần Docker.
-powershell -NoProfile -ExecutionPolicy Bypass -File tests/report5-integration/run.ps1 -Service billing-payment
-powershell -NoProfile -ExecutionPolicy Bypass -File tests/report5-integration/run.ps1 -Service gateway
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/integration/run-integration.ps1 -Service billing-payment
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/integration/run-integration.ps1 -Service gateway
 
 # AI: cần Python 3.12 đã cài runtime AI và dependencies test.
-powershell -NoProfile -ExecutionPolicy Bypass -File tests/report5-integration/run.ps1 -Service ai -Python services/ai-service/.venv/Scripts/python.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/integration/run-integration.ps1 -Service ai -Python services/ai-service/.venv/Scripts/python.exe
 ```
 
 Tham số `-Service` nhận `iam`, `platform-tenant`, `company-membership`, `billing-payment`, `community-event`, `b2b-networking`, `notification`, `insights-audit`, `gateway`, `ai`; mặc định `All` giữ cách chạy toàn bộ trước đây. CI truyền `-NoBuild` sau khi build solution để tránh build/restore lại .NET. Local mặc định vẫn build/restore; chỉ dùng `-NoBuild` sau khi đã build đúng configuration. Trên Linux gọi cùng runner bằng `pwsh`; chỉ AI/All cần truyền Python của môi trường AI. Kết quả remote cần xem ở từng lượt GitHub Actions sau khi push.
 
-Kế hoạch Integration đã rà 195 dòng thành 122 kịch bản nằm ở [bảng đối chiếu](report5-integration/audit-195.md). Bộ 46 test hiện có chưa hoàn thành toàn bộ kế hoạch đó. Báo cáo `KET-QUA.md` trong thư mục Integration ghi nhận lượt kiểm tra trước khi ghép; kết quả mới phải lấy từ lượt chạy trên nhánh chung.
+Danh sách 39 ca Integration và sheet Test Report tương ứng nằm ở [bộ Integration](integration/README.md).
 
 Thư mục `load/` giữ các kịch bản tải hiện có, không nằm trong lệnh Unit/Integration trên.

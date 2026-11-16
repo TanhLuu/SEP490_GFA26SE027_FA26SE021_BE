@@ -72,7 +72,7 @@ class WorkflowTests(unittest.TestCase):
         for first, second in combinations(SERVICES, 2):
             # Also models a file moved between two service directories.
             scenarios.append(([f"{directory(first)}/deleted.cs", f"{directory(second)}/added.cs"], {first, second}))
-        for path in ("docs/readme.md", "tests/README.md", "tests/shared/UnitCase.cs", "tests/requirements-python.txt", "contracts/grpc/iam/v1/account_service.proto", "building-blocks/Redis/RedisRuntime.cs", "Directory.Build.props", "Directory.Build.targets", ".dockerignore", "deploy/postgres/init/init.sql", ".github/workflows/backend-ci.yml", ".github/workflows/service-ci.yml", "tests/report5-integration/run.ps1"):
+        for path in ("docs/readme.md", "tests/README.md", "tests/shared/UnitCase.cs", "tests/requirements-python.txt", "contracts/grpc/iam/v1/account_service.proto", "building-blocks/Redis/RedisRuntime.cs", "Directory.Build.props", "Directory.Build.targets", ".dockerignore", "deploy/postgres/init/init.sql", ".github/workflows/backend-ci.yml", ".github/workflows/service-ci.yml", "tests/integration/run-integration.ps1"):
             scenarios.append(([path], set()))
         scenarios.append(([], set()))
         for paths, expected in scenarios:

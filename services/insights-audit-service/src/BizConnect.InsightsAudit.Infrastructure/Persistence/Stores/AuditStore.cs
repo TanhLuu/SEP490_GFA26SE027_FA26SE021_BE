@@ -50,8 +50,8 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
             ReportingRules.Require(JsonSerializer.Deserialize<OwnerEvidence>(old.Payload,
                 Json) == e && old.ProducerService == e.Producer && old.EventType == e.EventType,
                 "EVENT_REPLAY_CONFLICT",
-                409);
-            ReportingRules.Require(old.Status == InboxStatus.PROCESSED, "EVENT_NOT_PROCESSED", 409);
+                InsightsFailureKind.Conflict);
+            ReportingRules.Require(old.Status == InboxStatus.PROCESSED, "EVENT_NOT_PROCESSED", InsightsFailureKind.Conflict);
             await tx.CommitAsync(ct);
             return false;
         }

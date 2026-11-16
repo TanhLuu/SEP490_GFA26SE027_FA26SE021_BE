@@ -26,10 +26,10 @@ public sealed class EngagementAssessmentFacts(OwnerProjectionSync owners,TimePro
             (producer=="company-membership-service"?"&expiringWithinDays=30":"");
         void Validate(Source source)=>ReportingRules.Require(source.TenantId==tenant && source.CompanyId==company && source.WindowStart==start && source.WindowEnd==end
             && source.CapturedAt>=now.AddMinutes(-5) && source.CapturedAt<=clock.GetUtcNow().AddSeconds(30)
-            && source.Signals is {Count:<=64} && source.Signals.Values.All(v=>v is >=0 and <=1000000 && v==decimal.Truncate(v)),"SOURCE_CONTRACT_INVALID",503);
+            && source.Signals is {Count:<=64} && source.Signals.Values.All(v=>v is >=0 and <=1000000 && v==decimal.Truncate(v)),"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
         var member=await owners.GetAsync<Source>("company-membership-service",tenant,Path("company-membership-service"),correlation,ct);Validate(member);
         ReportingRules.Require(member.MembershipId is {} id && id!=Guid.Empty && member.Renewal is not null && member.Availability is not null
-            && member.MembershipPeriods is {Length:<=64} && member.MembershipPeriods.All(p=>p.Start>=start && p.End<=end && p.Start<p.End && p.PackageId!=Guid.Empty),"SOURCE_CONTRACT_INVALID",503);
+            && member.MembershipPeriods is {Length:<=64} && member.MembershipPeriods.All(p=>p.Start>=start && p.End<=end && p.Start<p.End && p.PackageId!=Guid.Empty),"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
         var periods=Uri.EscapeDataString(JsonSerializer.Serialize(member.MembershipPeriods,MemberAssessmentContract.Json));
         var communityTask=owners.GetAsync<Source>("community-event-service",tenant,Path("community-event-service")+$"&membershipId={member.MembershipId:D}&membershipPeriods={periods}",correlation,ct);
         var b2bTask=owners.GetAsync<Source>("b2b-networking-service",tenant,Path("b2b-networking-service"),correlation,ct);
@@ -40,26 +40,26 @@ public sealed class EngagementAssessmentFacts(OwnerProjectionSync owners,TimePro
                 var payment=await owners.GetAsync<Payment>("billing-payment-service",tenant,$"api/internal/insights/engagement-signals/{company:D}?tenantId={tenant:D}",correlation,ct);
                 ReportingRules.Require(payment.TenantId==tenant && payment.CompanyId==company && payment.CapturedAt>=now.AddMinutes(-5)
                     && payment.CapturedAt<=clock.GetUtcNow().AddSeconds(30) && payment.OverdueInvoices is >=0 and <=1000000
-                    && (payment.OverdueInvoices==0?payment.OldestDueAt is null:payment.OldestDueAt<payment.CapturedAt),"SOURCE_CONTRACT_INVALID",503);
+                    && (payment.OverdueInvoices==0?payment.OldestDueAt is null:payment.OldestDueAt<payment.CapturedAt),"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
                 return payment;
             } catch(InsightsFailure){return null;}
         }
         var paymentTask=ReadPayment();await Task.WhenAll(communityTask,b2bTask,paymentTask);
         var community=await communityTask;var b2b=await b2bTask;var payment=await paymentTask;Validate(community);Validate(b2b);
         ReportingRules.Require(b2b.Context is {} context && context.Industries is {Length:<=20} && context.Industries.All(x=>x is {Length:>0 and <=300})
-            && context.CompanyName is null or {Length:<=300} && context.ActiveSellPosts>=0,"SOURCE_CONTRACT_INVALID",503);
+            && context.CompanyName is null or {Length:<=300} && context.ActiveSellPosts>=0,"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
         var activities=new List<MemberActivity>();
         foreach(var code in MemberAssessmentContract.Codes)
         {
             var source=code is "EVENTS_ATTENDED" or "COMMUNITY_PARTICIPATIONS"?community:b2b;
-            ReportingRules.Require(source.Signals.ContainsKey(code) && member.Availability!.ContainsKey(code),"SOURCE_CONTRACT_INVALID",503);
+            ReportingRules.Require(source.Signals.ContainsKey(code) && member.Availability!.ContainsKey(code),"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
             var count=source.Signals[code];decimal? opportunities=null;var applicable=member.Availability![code];
             if(source==community)
             {
-                ReportingRules.Require(source.OpportunityCounts?.ContainsKey(code)==true && source.Availability?.ContainsKey(code)==true,"SOURCE_CONTRACT_INVALID",503);
+                ReportingRules.Require(source.OpportunityCounts?.ContainsKey(code)==true && source.Availability?.ContainsKey(code)==true,"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
                 opportunities=source.OpportunityCounts![code];
                 ReportingRules.Require(opportunities>=count && opportunities<=1000000 && opportunities==decimal.Truncate(opportunities.Value)
-                    && source.Availability![code]==(opportunities>0),"SOURCE_CONTRACT_INVALID",503);
+                    && source.Availability![code]==(opportunities>0),"SOURCE_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
                 applicable &= source.Availability![code];
             }
             activities.Add(new(code,count,opportunities,count>0||applicable));
@@ -69,7 +69,7 @@ public sealed class EngagementAssessmentFacts(OwnerProjectionSync owners,TimePro
             async Task<bool> Enabled(string code)
             {
                 try {await access.RequireAsync(tenant,code,ct);return true;}
-                catch(InsightsFailure error) when(error.Status==403&&error.Code=="PACKAGE_CAPABILITY_DISABLED"){return false;}
+                catch(InsightsFailure error) when(error.Kind==InsightsFailureKind.Forbidden&&error.Code=="PACKAGE_CAPABILITY_DISABLED"){return false;}
             }
             var b2bAccess=Enabled("B2B_NETWORKING");var events=Enabled("EVENT_CREATION");var surveys=Enabled("SURVEYS");var votes=Enabled("VOTING");
             await Task.WhenAll(b2bAccess,events,surveys,votes);

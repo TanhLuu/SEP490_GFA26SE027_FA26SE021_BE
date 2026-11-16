@@ -1,5 +1,8 @@
 ﻿<Project>
   <!-- Source-linked infrastructure only: no shared business models or cross-service ProjectReference. -->
+  <ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.IntegrationTests')) And '$(MSBuildProjectName)' != 'BizConnect.Gateway.IntegrationTests'">
+    <Compile Include="$(MSBuildThisFileDirectory)tests/shared/Integration/*.cs" LinkBase="Integration" />
+  </ItemGroup>
   <PropertyGroup>
     <RedisApplicationProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Application'))</RedisApplicationProject>
     <RedisInfrastructureProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Infrastructure'))</RedisInfrastructureProject>
@@ -48,6 +51,8 @@
   <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/EnumCheckConstraints.cs" Link="Persistence/EnumCheckConstraints.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/IntegrationRetention.cs" Link="Persistence/IntegrationRetention.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/SystemSeedState.cs" Link="Persistence/SystemSeedState.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/OwnedDatabaseStartup.cs" Link="Persistence/OwnedDatabaseStartup.cs" />
   </ItemGroup>
   <!-- Field encryption of personal data (phone, contact e-mail, tax id) with blind indexes. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">

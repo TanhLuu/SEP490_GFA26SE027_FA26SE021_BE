@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+using BizConnect.B2BNetworking.Infrastructure.Persistence.Seeding;
 using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.Persistence;
@@ -20,6 +22,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOwnedDatabase<B2BNetworkingDbContext>(options => new B2BNetworkingDbContext(options));
+        services.AddHostedService<B2BNetworkingSeedStartup>();
         services.AddIntegrationRetention<B2BNetworkingDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
@@ -98,6 +102,7 @@ public static class DependencyInjection
         services.AddHostedService<MemberBenefitBaselineWorker>();
         services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IInsightsReader,InsightsReader>();
         services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IEngagementSignalReader,EngagementSignalReader>();
+        services.AddScoped<B2BNetworkingSeed>();
         return services;
     }
 }

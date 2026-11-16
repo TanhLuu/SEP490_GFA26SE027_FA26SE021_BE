@@ -104,7 +104,7 @@ jobs:
           if ($env:SERVICE -eq "ai") {
               $options.Python = "$env:GITHUB_WORKSPACE/services/ai-service/.venv/bin/python"
           }
-          ./tests/report5-integration/run.ps1 @options
+          ./tests/integration/run-integration.ps1 @options
 
       - name: Preserve test results and logs
         if: always()

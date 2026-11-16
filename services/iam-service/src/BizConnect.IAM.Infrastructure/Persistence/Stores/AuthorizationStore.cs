@@ -67,7 +67,8 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     {
         var permissions = await db.Permissions.AsNoTracking().OrderBy(p => p.Code).ToListAsync(ct);
         var scopes = await db.PermissionScopes.AsNoTracking().ToListAsync(ct);
-        return permissions.Select(p => new PermissionView(p.Code, p.Name, p.Description, p.ServiceName, p.IsCustomAssignable,
+        return permissions.Select(p => new PermissionView(p.Code, p.Name, p.Description, p.ServiceName,
+            p.IsCustomAssignable && !ScopeRules.AdministrationPermission(p.Code),
             scopes.Where(s => s.PermissionId == p.PermissionId).Select(s => s.ScopeType).Order().ToArray(), p.Status.ToString())).ToArray();
     }
     public Task<Role?> RoleAsync(Guid id, CancellationToken ct) => db.Roles.SingleOrDefaultAsync(r => r.RoleId == id, ct);

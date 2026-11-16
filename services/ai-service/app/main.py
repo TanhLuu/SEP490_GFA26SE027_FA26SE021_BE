@@ -9,12 +9,14 @@ from fastapi.exceptions import RequestValidationError
 from app import __version__
 from app.api.routes import health, integration, admin, tenant_storage
 from app.auth.service_jwt import AuthError, ServiceJwtVerifier
-from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
+from app.core.errors import BoundaryError
+from app.api.dependencies.service_auth import bearer, require_service_call
 from app.api.errors import safe_error, domain_status
 from app.core.errors import ExecutionError
 from app.core.config import Settings
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.db.startup import initialize_database
 from app.db import tenancy
 from app.db.tenancy import each_scope
 from app.api.tenant_scope import request_tenant
@@ -36,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        await initialize_database(settings)
         database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None,
                             settings.tenant_schemas_mode)
         application.state.database = database

@@ -21,11 +21,11 @@ public sealed class EngagementAlertNotifier(HttpClient http, OwnerProjectionSync
         ReportingRules.Require(root is not null && root.Scheme == "https" && root.AbsolutePath == "/"
             && string.Equals(root.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase)
             && key is { Length: > 0 and <= 50 } && credential is { Length: >= 32 and <= 512 } && !credential.Any(char.IsWhiteSpace),
-            "NOTIFICATION_NOT_CONFIGURED", 503);
+            "NOTIFICATION_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
         var administrators = await owners.GetAsync<Administrators>("iam-service", tenant,
             "api/internal/insights/tenant-administrators?tenantId=" + tenant.ToString("D"), Guid.NewGuid(), ct);
         ReportingRules.Require(administrators.TenantId == tenant && administrators.AccountIds.Length <= 1000
-            && administrators.AccountIds.All(x => x != Guid.Empty), "SOURCE_CONTRACT_INVALID", 503);
+            && administrators.AccountIds.All(x => x != Guid.Empty), "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
         if (administrators.AccountIds.Length == 0) return;
         var names = companyNames.Count == 0 ? "" : " gồm " + string.Join(", ", companyNames) + (count > companyNames.Count ? "…" : "");
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root!, "/api/internal/notifications/in-app"));
@@ -43,9 +43,9 @@ public sealed class EngagementAlertNotifier(HttpClient http, OwnerProjectionSync
         try
         {
             using var response = await http.SendAsync(request, ct);
-            ReportingRules.Require(response.IsSuccessStatusCode, "NOTIFICATION_REJECTED", 503);
+            ReportingRules.Require(response.IsSuccessStatusCode, "NOTIFICATION_REJECTED", InsightsFailureKind.Unavailable);
         }
-        catch (HttpRequestException) { throw new InsightsFailure(503, "NOTIFICATION_UNAVAILABLE"); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(503, "NOTIFICATION_UNAVAILABLE"); }
+        catch (HttpRequestException) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "NOTIFICATION_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "NOTIFICATION_UNAVAILABLE"); }
     }
 }

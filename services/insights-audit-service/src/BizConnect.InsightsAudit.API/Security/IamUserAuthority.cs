@@ -30,7 +30,7 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config)
             var profile = await iamClient.GetAccountProfileAsync(new GetAccountProfileRequest(), headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
             if (Guid.Parse(profile.AccountId) != account || profile.Status != "ACTIVE" ||
                 string.IsNullOrWhiteSpace(profile.EmailVerifiedAt) || !DateTimeOffset.TryParse(profile.EmailVerifiedAt, out _))
-                throw new InsightsFailure(401, "UNAUTHORIZED");
+                throw new InsightsFailure(InsightsFailureKind.Unauthenticated, "UNAUTHORIZED");
 
             var claims = new List<Claim> { new("sub", account.ToString("D")) };
             var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
@@ -61,9 +61,9 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config)
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.Unauthenticated)
         {
-            throw new InsightsFailure(401, "UNAUTHORIZED");
+            throw new InsightsFailure(InsightsFailureKind.Unauthenticated, "UNAUTHORIZED");
         }
-        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
+        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? InsightsFailureKind.Unauthenticated : error.StatusCode == StatusCode.PermissionDenied ? InsightsFailureKind.Forbidden : InsightsFailureKind.Unavailable, "GRPC_AUTHORITY_REJECTED"); }
     }
     private static bool ProjectGrpc(EffectivePermissionsResponse root, List<Claim> claims, string type, Guid? id)
     {
@@ -93,5 +93,5 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config)
             (uri.Scheme != "https" && !(local && uri.Scheme == "http" && (uri.IsLoopback || uri.Host == "iam-service")))) throw Unavailable();
         return new(uri, path);
     }
-    private static InsightsFailure Unavailable() => new(503, "IAM_DEPENDENCY_UNAVAILABLE");
+    private static InsightsFailure Unavailable() => new(InsightsFailureKind.Unavailable, "IAM_DEPENDENCY_UNAVAILABLE");
 }

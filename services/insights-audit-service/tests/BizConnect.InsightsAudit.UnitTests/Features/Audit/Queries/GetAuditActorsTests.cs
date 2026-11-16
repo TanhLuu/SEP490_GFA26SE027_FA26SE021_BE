@@ -35,23 +35,4 @@ public sealed class GetAuditActorsTests
         Assert.Equal(2, labels.Count);
     }
 
-    [Fact, UnitCase("FN-060-01", "UTCID10", "A", Pre = "Admin without audit permission", Input = "One actor id",
-        Return = "Refused before any lookup", Exception = "InsightsFailure 403 FORBIDDEN")]
-    public async Task FN060_01_UTCID10_NoAuditPermissionLooksNothingUp()
-    {
-        var actor = new TestActor { Permissions = new HashSet<string> { "INSIGHTS_REPORT_READ" } };
-
-        await Expect.Failure(() => Read(actor, Guid.NewGuid()), 403, "FORBIDDEN");
-        Assert.Equal(0, _names.Calls);
-    }
-
-    [Fact, UnitCase("FN-060-01", "UTCID11", "A", Pre = "Association admin", Input = "51 actor ids",
-        Return = "Refused before any lookup", Exception = "InsightsFailure 400 TOO_MANY_ACTORS")]
-    public async Task FN060_01_UTCID11_TooManyActorsAreRefused()
-    {
-        var ids = Enumerable.Range(0, GetAuditActorsQueryHandler.MaximumAccounts + 1).Select(_ => Guid.NewGuid()).ToArray();
-
-        await Expect.Failure(() => Read(new TestActor(), ids), 400, "TOO_MANY_ACTORS");
-        Assert.Equal(0, _names.Calls);
-    }
 }

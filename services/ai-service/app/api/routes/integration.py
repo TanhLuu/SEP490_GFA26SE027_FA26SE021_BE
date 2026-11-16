@@ -16,7 +16,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 
-from app.api.dependencies.service_auth import BoundaryError, ServiceCall, require_service_call
+from app.core.errors import BoundaryError
+from app.api.dependencies.service_auth import ServiceCall, require_service_call
 from app.prompts.registry import PROMPTS
 from app.features.advisory.schemas import AssistantRequest, EngagementRequest, ExplanationRequest
 from app.features.integration.schemas import AssistantBody, CandidateBody, CandidateDeactivationBody, EngagementBody, ExplanationBody, RecommendationBody

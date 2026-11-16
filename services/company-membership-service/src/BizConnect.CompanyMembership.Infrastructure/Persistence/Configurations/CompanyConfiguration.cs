@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 using BizConnect.CompanyMembership.Application.Features.Companies;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations;
+
 public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
 {
     public void Configure(EntityTypeBuilder<Company> builder)
@@ -42,13 +43,4 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.HasBlindIndex(nameof(Company.TaxId), CompanyPersonalData.TaxIdIndex, "tax_id_index", CompanyPersonalData.TaxId);
         builder.HasIndex(CompanyPersonalData.TaxIdIndex).IsUnique();
     }
-}
-
-/// <summary>Purposes (key binding) of the company's encrypted columns, and the tax id's blind index (duplicate check and
-/// exact search; a tax id can no longer be searched by part).</summary>
-public static class CompanyPersonalData
-{
-    public const string TaxId = "company.tax_id", Email = "company.email", Phone = "company.phone";
-    public const string TaxIdIndex = "TaxIdIndex";
-    public static string Index(string normalizedTaxId) => PersonalData.Index(TaxId, normalizedTaxId);
 }

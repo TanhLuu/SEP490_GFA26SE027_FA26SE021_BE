@@ -1,3 +1,4 @@
+using BizConnect.Notification.Infrastructure.Persistence.Seeding;
 using Microsoft.Extensions.Options;
 using BizConnect.Caching;
 using BizConnect.Notification.Application.Features.EmailConfigurations;
@@ -26,6 +27,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOwnedDatabase<NotificationDbContext>(options => new NotificationDbContext(options));
+        services.AddHostedService<NotificationSeedStartup>();
         services.AddIntegrationRetention<NotificationDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
@@ -71,7 +74,6 @@ public static class DependencyInjection
         services.AddScoped<IEmailDeliveryStore, EmailDeliveryStore>();
         services.AddScoped<IInAppNotificationStore, InAppNotificationStore>();
         services.AddScoped<NotificationSeedService>();
-        services.AddHostedService<NotificationSeedStartup>();
         services.AddHealthChecks().AddCheck<NotificationReadinessCheck>("notification_database", tags: ["ready"]);
         return services;
     }

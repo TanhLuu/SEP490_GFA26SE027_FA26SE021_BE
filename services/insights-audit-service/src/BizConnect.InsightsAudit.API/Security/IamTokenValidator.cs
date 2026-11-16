@@ -39,10 +39,10 @@ public sealed class IamTokenValidator(IConfiguration configuration)
             !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins) ||
             !token.TryGetPayloadValue<long>("exp", out var expires) || begins != issued || expires <= issued || expires - issued > 3600 ||
             issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30)
-            throw new InsightsFailure(401, "UNAUTHORIZED");
+            throw new InsightsFailure(InsightsFailureKind.Unauthenticated, "UNAUTHORIZED");
         return account;
     }
     private static bool Id(JsonWebToken token, string name, out Guid id)
     { id = Guid.Empty; return token.TryGetPayloadValue<string>(name, out var text) && Guid.TryParse(text, out id) && id != Guid.Empty; }
-    private static InsightsFailure Unconfigured() => new(503, "TRUSTED_IDENTITY_ADAPTER_NOT_CONFIGURED");
+    private static InsightsFailure Unconfigured() => new(InsightsFailureKind.Unavailable, "TRUSTED_IDENTITY_ADAPTER_NOT_CONFIGURED");
 }

@@ -6,38 +6,9 @@ import state
 
 CM, PT = "/company-membership/api", "/platform-tenant/api"
 
-# Same list as the company-membership migration SeedIndustryCatalog, which creates it on a new system; this step only
-# adds what an older database is missing.
-INDUSTRIES = [
-    ("MANUFACTURING", "Sản xuất công nghiệp"), ("FOOD_PROCESSING", "Chế biến nông sản và thực phẩm"), ("TEXTILE_GARMENT", "Dệt may và da giày"),
-    ("CONSTRUCTION", "Xây dựng và vật liệu xây dựng"), ("REAL_ESTATE", "Bất động sản"), ("LOGISTICS", "Vận tải, kho bãi và logistics"),
-    ("WHOLESALE_RETAIL", "Thương mại bán buôn và bán lẻ"), ("IMPORT_EXPORT", "Xuất nhập khẩu"), ("IT_SOFTWARE", "Công nghệ thông tin và phần mềm"),
-    ("ELECTRONICS", "Điện và điện tử"), ("MECHANICAL", "Cơ khí và chế tạo máy"), ("CHEMICAL_PLASTIC", "Hóa chất, nhựa và cao su"),
-    ("PACKAGING_PRINTING", "Bao bì và in ấn"), ("FINANCE_BANKING", "Tài chính, ngân hàng và bảo hiểm"),
-    ("ACCOUNTING_LEGAL", "Kế toán, kiểm toán và tư vấn pháp lý"), ("MARKETING_MEDIA", "Truyền thông, quảng cáo và tiếp thị"),
-    ("HOSPITALITY_TOURISM", "Du lịch, khách sạn và nhà hàng"), ("EDUCATION_TRAINING", "Giáo dục và đào tạo"), ("HEALTHCARE_PHARMA", "Y tế và dược phẩm"),
-    ("AGRICULTURE_FISHERY", "Nông nghiệp và thủy sản"), ("ENERGY_ENVIRONMENT", "Năng lượng và môi trường"), ("FURNITURE_WOOD", "Gỗ và nội thất"),
-    ("COSMETICS_CONSUMER", "Mỹ phẩm và hàng tiêu dùng"), ("HR_SERVICES", "Dịch vụ nhân sự và việc làm"),
-]
-FEATURES = [
-    ("ADVANCED_ANALYTICS", "Phân tích nâng cao", "Dashboard, báo cáo và tính điểm mức độ tham gia; cấu hình riêng lượt AI giải thích cho hiệp hội."),
-    ("AI_ACCESS", "Trợ lý AI", "Chatbox tư vấn cho hội viên từ tài liệu và thông tin của hiệp hội."),
-    ("B2B_NETWORKING", "Xúc tiến và kết nối B2B", "Bài đăng, kết nối và matching AI đối tác; không giới hạn tổng lượt matching, vẫn kiểm soát tần suất và tải."),
-    ("EVENT_CREATION", "Sự kiện và điểm danh", "Tạo, quản lý, đăng ký sự kiện; điểm danh QR, thủ công và đồng bộ offline."),
-    ("MEMBERSHIP_ACTIVATION", "Quản lý hội viên cơ bản", "Có trong mọi gói hợp lệ: xét duyệt, kích hoạt và quản lý hội viên; hạn mức đếm ACTIVE và PENDING_FEE."),
-    ("REPORT_EXPORT", "Xuất báo cáo", "Xuất và tải báo cáo CSV, Excel, PDF; vẫn yêu cầu quyền đọc dữ liệu tương ứng."),
-    ("SURVEYS", "Khảo sát hội viên", "Tạo, quản lý, trả lời khảo sát và xem kết quả theo quyền và đối tượng tham gia."),
-    ("VOTING", "Biểu quyết", "Cho phép sử dụng biểu quyết của hiệp hội."),
-]
-QUOTAS = [
-    ("ACTIVE_MEMBERS", "Số hội viên tối đa", "hội viên", "Đếm ACTIVE và chỗ đã giữ cho PENDING_FEE, riêng từng hiệp hội."),
-    ("AI_ANALYSES_PER_MONTH", "Lượt AI giải thích của hiệp hội/tháng", "lượt/tháng", "Chỉ AI giải thích thành công mới tính lượt. 0 = tắt AI giải thích."),
-    ("AI_CONCURRENT_REQUESTS", "Yêu cầu AI chạy cùng lúc", "yêu cầu", "Số yêu cầu AI của hiệp hội được chạy cùng lúc trên một máy chủ model (1–16)."),
-    ("AI_PRIORITY_WEIGHT", "Trọng số ưu tiên AI", "lần", "Phần lượt của hiệp hội trên các suất dùng chung khi nhiều hiệp hội cùng chờ (1–10)."),
-    ("AI_QUESTIONS_PER_MEMBER_MONTH", "Lượt hỏi AI tư vấn mỗi hội viên/tháng", "lượt/hội viên/tháng", "AA chia cho gói hội viên không vượt mức này. 0 = tắt chatbox."),
-    ("AI_RESERVED_SLOTS", "Suất AI giữ riêng", "suất", "Số suất trên máy chủ model chỉ dành cho hiệp hội này (0–16). 0 = dùng chung."),
-    ("EVENTS_PER_MONTH", "Sự kiện mỗi tháng", "sự kiện/tháng", "Số sự kiện tạo trong tháng lịch UTC, kể cả DRAFT và CANCELLED."),
-]
+# Capabilities selected by these demo plans. System definitions are owned by each service seed.
+FEATURES = ['ADVANCED_ANALYTICS', 'AI_ACCESS', 'B2B_NETWORKING', 'EVENT_CREATION', 'MEMBERSHIP_ACTIVATION', 'REPORT_EXPORT', 'SURVEYS', 'VOTING']
+QUOTAS = ['ACTIVE_MEMBERS', 'AI_ANALYSES_PER_MONTH', 'AI_CONCURRENT_REQUESTS', 'AI_PRIORITY_WEIGHT', 'AI_QUESTIONS_PER_MEMBER_MONTH', 'AI_RESERVED_SLOTS', 'EVENTS_PER_MONTH']
 QUOTA_OF_FEATURE = {"MEMBERSHIP_ACTIVATION": ["ACTIVE_MEMBERS"], "EVENT_CREATION": ["EVENTS_PER_MONTH"], "ADVANCED_ANALYTICS": ["AI_ANALYSES_PER_MONTH"],
                     "AI_ACCESS": ["AI_QUESTIONS_PER_MEMBER_MONTH", "AI_RESERVED_SLOTS", "AI_PRIORITY_WEIGHT", "AI_CONCURRENT_REQUESTS"]}
 PLANS = [
@@ -62,9 +33,8 @@ def smtp_off():
 def industries():
     a = api.sa()
     have = {i["code"] for i in api.items(a.get(f"{CM}/admin/industries/", params={"pageSize": 200}))}
-    for code, name in INDUSTRIES:
-        if code not in have:
-            a.post(f"{CM}/admin/industries/", {"code": code, "name": name, "status": "ACTIVE"})
+    if not have:
+        raise RuntimeError("Missing system industry catalog. Run tools/seed-system.ps1 before demo seed.")
 
 
 def document_types():
@@ -79,13 +49,10 @@ def document_types():
 
 
 def units():
-    """Tonne is used by the trade posts; created (1 tấn = 1000 kg) when the catalog does not have it."""
-    a = api.sa()
-    have = api.items(a.get("/b2b-networking/api/admin/measurement-units/", params={"pageSize": 200}))
-    if any(u["name"].lower() == "tấn" for u in have):
-        return
-    kg = next(u for u in have if u["name"] == "kg")
-    a.post("/b2b-networking/api/admin/measurement-units/", {"name": "Tấn", "isActive": True, "baseUnitId": kg["measurementUnitId"], "factorToBase": 1000})
+    """Demo posts use the tonne unit supplied by B2BNetworkingSeed."""
+    have = api.items(api.sa().get("/b2b-networking/api/admin/measurement-units/", params={"pageSize": 200}))
+    if not any(u["name"].lower() == "tấn" for u in have):
+        raise RuntimeError("Missing system measurement units. Run tools/seed-system.ps1 before demo seed.")
 
 
 def ai_models():
@@ -110,13 +77,9 @@ def ai_models():
 def plans():
     a = api.sa()
     feats = {f["code"] for f in api.items(a.get(f"{PT}/admin/platform/features"))}
-    for code, name, desc in FEATURES:
-        if code not in feats:
-            a.post(f"{PT}/admin/platform/features", {"code": code, "name": name, "description": desc, "status": "ACTIVE"})
     quotas = {q["code"] for q in api.items(a.get(f"{PT}/admin/platform/quotas"))}
-    for code, name, unit, desc in QUOTAS:
-        if code not in quotas:
-            a.post(f"{PT}/admin/platform/quotas", {"code": code, "name": name, "unit": unit, "description": desc})
+    if not set(FEATURES).issubset(feats) or not set(QUOTAS).issubset(quotas):
+        raise RuntimeError("Missing system feature/quota catalog. Run tools/seed-system.ps1 before demo seed.")
     models = ai_models()
     existing = {p["name"]: p for p in api.items(a.get(f"{PT}/admin/platform/plans"))}
     result = {}
@@ -124,7 +87,7 @@ def plans():
         plan = existing.get(name)
         if plan is None:
             features = [{"code": f, "quotas": [{"code": q, "limitValue": limits[q]} for q in QUOTA_OF_FEATURE.get(f, []) if q in limits]}
-                        for f, _, _ in FEATURES]
+                        for f in FEATURES]
             plan = a.post(f"{PT}/admin/platform/plans", {"code": code, "name": name, "description": desc, "status": "ACTIVE", "configuration": {
                 "priceAmount": price, "billingPeriod": period, "effectiveFrom": None, "effectiveTo": None, "features": features, "aiModels": models}})
         detail = a.get(f"{PT}/admin/platform/plans/{plan['planId']}")

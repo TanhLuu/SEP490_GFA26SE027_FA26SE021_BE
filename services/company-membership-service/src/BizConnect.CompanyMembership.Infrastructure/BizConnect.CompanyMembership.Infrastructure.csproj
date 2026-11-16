@@ -19,9 +19,6 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.8" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Persistence/SeedData/association-ai-policy.json" LogicalName="BizConnect.CompanyMembership.Infrastructure.SeedData.association-ai-policy.json" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="../BizConnect.CompanyMembership.Application/BizConnect.CompanyMembership.Application.csproj" />
     <ProjectReference Include="../BizConnect.CompanyMembership.Domain/BizConnect.CompanyMembership.Domain.csproj" />
   </ItemGroup>

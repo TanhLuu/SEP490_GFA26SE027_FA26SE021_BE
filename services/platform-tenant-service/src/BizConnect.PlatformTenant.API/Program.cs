@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Tenancy;
 
 using BizConnect.Caching;
@@ -7,7 +8,9 @@ using BizConnect.PlatformTenant.Application;
 using BizConnect.PlatformTenant.API.Extensions;
 using BizConnect.PlatformTenant.Infrastructure;
 
-var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-entitlements").ToArray());
+if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
+    throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-entitlements" && x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "platform-tenant-service");
 builder.Services.AddAuditForwarding(builder.Configuration);
@@ -41,6 +44,15 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.AddScoped<BizConnect.PlatformTenant.Application.Abstractions.Security.ICallerAuthorization, BizConnect.PlatformTenant.API.Authentication.HttpContextCallerAuthorization>();
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app = builder.Build();
+if (args is ["system-seed"])
+{
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.PlatformTenant.Infrastructure.Persistence.PlatformTenantDbContext>();
+    using var seedScope = app.Services.CreateScope();
+    await seedScope.ServiceProvider.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Seeding.PlatformTenantSeed>().SeedAsync(CancellationToken.None);
+    await app.DisposeAsync();
+    return;
+}
+
 if (args is ["personal-data", ..])
 {
     using var scope = app.Services.CreateScope();

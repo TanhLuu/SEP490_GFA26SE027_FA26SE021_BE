@@ -75,3 +75,9 @@ class ExecutionError(Exception):
         self.completion = completion
         self.provider_retryable = self.code in {ErrorCode.TIMEOUT, ErrorCode.UNAVAILABLE} if provider_retryable is None else provider_retryable
         super().__init__(self.code.value)
+
+
+class BoundaryError(Exception):
+    def __init__(self, code: str, status: int = 400):
+        self.code, self.status = code, status
+        super().__init__(code)

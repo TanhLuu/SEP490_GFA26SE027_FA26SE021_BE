@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Caching;
 using BizConnect.Tenancy;
 using BizConnect.B2BNetworking.Application;
@@ -7,7 +8,9 @@ using BizConnect.B2BNetworking.API.Security;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 
-var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
+    throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "b2b-networking-service");
 
@@ -47,6 +50,15 @@ builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authenticati
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddBizConnectRedisBackplane(builder.Configuration, builder.Environment.EnvironmentName, "b2b-messages");
 var app = builder.Build();
+if (args is ["system-seed"])
+{
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.B2BNetworking.Infrastructure.Persistence.B2BNetworkingDbContext>();
+    using var seedScope = app.Services.CreateScope();
+    await seedScope.ServiceProvider.GetRequiredService<BizConnect.B2BNetworking.Infrastructure.Persistence.Seeding.B2BNetworkingSeed>().SeedAsync(CancellationToken.None);
+    await app.DisposeAsync();
+    return;
+}
+
 
 app.Use(async (context, next) =>
 {

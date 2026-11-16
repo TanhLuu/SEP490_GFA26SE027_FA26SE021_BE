@@ -5,7 +5,8 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
 
 from app.api.errors import safe_error
-from app.api.dependencies.service_auth import BoundaryError, bearer, require_service_call
+from app.core.errors import BoundaryError
+from app.api.dependencies.service_auth import bearer, require_service_call
 from app.auth.service_jwt import AuthError
 from app.documents.upload import UPLOAD_PATH, MULTIPART_OVERHEAD_BYTES
 

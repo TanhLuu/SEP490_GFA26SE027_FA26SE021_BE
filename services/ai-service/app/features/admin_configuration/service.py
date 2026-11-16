@@ -1,7 +1,7 @@
 from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.api.dependencies.service_auth import BoundaryError
+from app.core.errors import BoundaryError
 from app.db.tenancy import across_associations
 from app.models.entitlement import AiEntitlementProjection
 from app.models import AiExecution, AiModel, AiProvider

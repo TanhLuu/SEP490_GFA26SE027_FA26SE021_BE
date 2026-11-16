@@ -1,3 +1,4 @@
+using BizConnect.IAM.Infrastructure.Persistence.Seeding;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Administration.Commands.BootstrapSuperAdmin;
@@ -5,7 +6,7 @@ using MediatR;
 
 namespace BizConnect.IAM.API.Administration;
 
-/// <summary>Explicit operator action. Never starts listeners, hosted services, migrations or demo seeders.</summary>
+/// <summary>Explicit operator action after database initialization; no listeners, background workers or demo seeders.</summary>
 public static class SuperAdminBootstrapCommand
 {
     public static async Task<int> RunAsync(IServiceProvider services, CancellationToken ct = default)

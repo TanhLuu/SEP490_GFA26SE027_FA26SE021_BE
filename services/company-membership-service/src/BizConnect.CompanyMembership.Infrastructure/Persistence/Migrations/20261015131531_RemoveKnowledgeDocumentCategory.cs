@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -54,15 +54,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("PK_KnowledgeDocumentCategory", x => x.code);
                 });
 
-            migrationBuilder.InsertData(
-                table: "KnowledgeDocumentCategory",
-                columns: new[] { "code", "display_order", "name", "status", "version" },
-                values: new object[,]
-                {
-                    { "CHARTER", 10, "Điều lệ", "ACTIVE", 0L },
-                    { "GUIDE", 30, "Hướng dẫn", "ACTIVE", 0L },
-                    { "REGULATION", 20, "Quy chế", "ACTIVE", 0L }
-                });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AssociationKnowledgeDocument_category",

@@ -34,23 +34,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("CK_RegistrationDocumentType_status", "\"status\" IN ('ACTIVE','INACTIVE')");
                 });
 
-            migrationBuilder.InsertData(
-                table: "RegistrationDocumentType",
-                columns: new[] { "document_type_id", "code", "description", "is_required", "name", "status", "version" },
-                values: new object[,]
-                {
-                    { new Guid("b836c745-9d49-4a54-8578-02f5d1ad0001"), "BUSINESS_REGISTRATION_CERTIFICATE", "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.", true, "Giấy chứng nhận đăng ký doanh nghiệp", "ACTIVE", 0L },
-                    { new Guid("b836c745-9d49-4a54-8578-02f5d1ad0002"), "EVIDENCE", null, false, "Tài liệu bổ sung", "ACTIVE", 0L }
-                });
 
-            // Retain every legacy classification without allowing arbitrary new uploads with it.
-            migrationBuilder.Sql("""
-                INSERT INTO "RegistrationDocumentType" (document_type_id, code, name, status, is_required, version)
-                SELECT gen_random_uuid(), legacy.document_type,
-                    'Giấy tờ bổ sung cũ ' || row_number() OVER (ORDER BY legacy.document_type), 'INACTIVE', false, 0
-                FROM (SELECT DISTINCT document_type FROM "BusinessRegistrationDocument") legacy
-                WHERE NOT EXISTS (SELECT 1 FROM "RegistrationDocumentType" t WHERE t.code = legacy.document_type);
-                """);
+            // Preserve existing dossier classifications; unused defaults are provided by the service seed.
+            migrationBuilder.Sql(BizConnect.CompanyMembership.Infrastructure.Persistence.Seeding.CompanyMembershipSeed.LegacyDocumentTypesSql);
 
             migrationBuilder.CreateIndex(
                 name: "IX_BusinessRegistrationDocument_document_type",

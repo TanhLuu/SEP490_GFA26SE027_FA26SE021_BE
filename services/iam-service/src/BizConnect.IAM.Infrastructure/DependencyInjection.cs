@@ -1,3 +1,4 @@
+using BizConnect.IAM.Infrastructure.Persistence.Seeding;
 using BizConnect.Persistence;
 ﻿using BizConnect.Tenancy;
 using BizConnect.Caching;
@@ -24,6 +25,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOwnedDatabase<IAMDbContext>(options => new IAMDbContext(options));
+        services.AddHostedService<AuthorizationSeedStartup>();
         services.AddIntegrationRetention<IAMDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
@@ -114,7 +117,6 @@ public static class DependencyInjection
         services.AddScoped<IAuthorizationStore, AuthorizationStore>();
         services.AddScoped<IRoleHolderReader, RoleHolderReader>();
         services.AddScoped<IAuthorizationSeeder, AuthorizationSeeder>();
-        services.AddHostedService<AuthorizationSeedStartup>();
         services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
         services.AddScoped<ILastSuperAdminGuard, AccountAdministrationStore>();
         services.AddTransient<IStaffWelcomeMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());

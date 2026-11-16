@@ -12,5 +12,9 @@ public interface IInitialPaymentStore
 
 public interface ISubscriptionBillingClient
 {
-    Task<JsonElement> SendAsync(HttpMethod method, string path, Guid tenant, string scopes, object? body, CancellationToken ct);
+    Task<JsonElement> GetInvoiceAsync(Guid tenant, Guid subscription, CancellationToken ct);
+    Task<JsonElement> CreatePaymentAsync(Guid tenant, Guid subscription, InitialPaymentRequest request, CancellationToken ct);
+    Task<JsonElement> RefreshPaymentAsync(Guid tenant, Guid subscription, Guid intent, CancellationToken ct);
 }
+
+public sealed record InitialPaymentRequest(Guid ClientRequestId, string? ReturnOrigin, string? ReturnPath, Guid RegistrationId);

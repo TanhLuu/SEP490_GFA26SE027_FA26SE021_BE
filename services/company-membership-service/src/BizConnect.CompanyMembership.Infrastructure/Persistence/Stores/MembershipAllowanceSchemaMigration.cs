@@ -22,7 +22,8 @@ public static class MembershipAllowanceSchemaMigration
                 OR (benefit_code='B2B_ACTIVE_BUSINESS_NEED' AND (measure_kind<>'CONCURRENT' OR reset_period<>'NONE'))
                 OR (benefit_code<>'B2B_ACTIVE_BUSINESS_NEED' AND (measure_kind<>'COUNTER' OR reset_period<>'MONTH')))
               THEN RAISE EXCEPTION 'Unsupported historical allowance configuration; preserve data and stop'; END IF;
-              IF (SELECT count(*) FROM public."MembershipBenefitDefinition" WHERE code IN
+              IF EXISTS (SELECT 1 FROM {{q}}."MembershipPackageVersion") AND
+                (SELECT count(*) FROM public."MembershipBenefitDefinition" WHERE code IN
                 ('AI_ASSISTANT_QUESTION','B2B_CONNECTION_REQUEST','B2B_MEETING_REQUEST','B2B_ACTIVE_BUSINESS_NEED')) <> 4
               THEN RAISE EXCEPTION 'Required legacy definitions missing'; END IF;
               IF EXISTS (SELECT 1 FROM public."MembershipBenefitDefinition" WHERE code IN

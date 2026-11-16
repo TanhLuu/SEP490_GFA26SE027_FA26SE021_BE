@@ -10,29 +10,10 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 public sealed class ReportStore(InsightsAuditDbContext db, TimeProvider clock) : IReportStore
 {
     private DateTimeOffset Now => Micro(clock.GetUtcNow());
-    public async Task SeedCatalogAsync(CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockAsync(db, "fixed-metric-catalog", ct);
-        foreach (var definition in ReportingCatalog.Definitions)
-        {
-            var id = ReportingRules.StableId("metric:" + definition.Code);
-            if (!await db.MetricDefinitions.AnyAsync(x => x.MetricDefinitionId == id, ct))
-                db.MetricDefinitions.Add(new()
-                {
-                    MetricDefinitionId = id,
-                    Code = definition.Code,
-                    Unit = definition.Unit,
-                    Description = definition.Semantics
-                });
-        }
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-    }
     public async Task CaptureAsync(OwnerMetric value, CancellationToken ct)
     {
         var definition = ReportingCatalog.DefinitionFor(value.Code);
-        ReportingRules.Require(value.Producer == definition.Producer, "METRIC_OWNER_MISMATCH", 403);
+        ReportingRules.Require(value.Producer == definition.Producer, "METRIC_OWNER_MISMATCH", InsightsFailureKind.Forbidden);
         ReportingRules.Period(value.PeriodStart, value.PeriodEnd);
         ReportingRules.Require(value.CapturedAt.Offset == TimeSpan.Zero && value.CapturedAt <= Now.AddSeconds(30) && value.Value >= 0);
         ReportingRules.Require(value.TenantId != Guid.Empty && value.DimensionId != Guid.Empty);
@@ -70,7 +51,7 @@ public sealed class ReportStore(InsightsAuditDbContext db, TimeProvider clock) :
         }
         if (row is not null && row.CapturedAt == value.CapturedAt)
         {
-            ReportingRules.Require(row.NumericValue == value.Value && row.DimensionLabel == value.DimensionLabel, "SNAPSHOT_REPLAY_CONFLICT", 409);
+            ReportingRules.Require(row.NumericValue == value.Value && row.DimensionLabel == value.DimensionLabel, "SNAPSHOT_REPLAY_CONFLICT", InsightsFailureKind.Conflict);
             await tx.CommitAsync(ct);
             return;
         }
@@ -132,7 +113,7 @@ public sealed class ReportStore(InsightsAuditDbContext db, TimeProvider clock) :
                                   s.PeriodStart,
                                   s.PeriodEnd,
                                   s.CapturedAt)).Take(5001).ToArrayAsync(ct);
-            ReportingRules.Require(rows.Length <= 5000, "REPORT_LIMIT_EXCEEDED", 413);
+            ReportingRules.Require(rows.Length <= 5000, "REPORT_LIMIT_EXCEEDED", InsightsFailureKind.TooLarge);
             return rows.GroupBy(x => new { x.Code, x.DimensionType, x.DimensionId }).Select(g =>
             {
                 var latest = g.OrderByDescending(x => x.CapturedAt).First();

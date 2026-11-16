@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     connection_string: SecretStr | None = Field(
         default=None, validation_alias="ConnectionStrings__DefaultConnection"
     )
+    database_auto_migrate: bool = Field(default=True, validation_alias="Database__AutoMigrate")
+    database_admin_connection: SecretStr | None = Field(default=None, repr=False,
+        validation_alias="ConnectionStrings__DatabaseAdmin")
+
+    @field_validator("database_admin_connection", mode="before")
+    @classmethod
+    def empty_database_admin(cls, value):
+        return value or None
+
     # Shared: association rows in public under row-level security. Isolated: each READY association in schema t_<id>.
     tenant_schemas_mode: Literal["Shared", "Isolated"] = Field(default="Shared", validation_alias="AI_TENANT_SCHEMAS_MODE")
     # Platform machine trust, only for POST /api/internal/tenant-storage/{tenant_id} (audience ai-service).
@@ -202,7 +211,7 @@ class Settings(BaseSettings):
             raise ValueError("Các bước xử lý hội thoại không được vượt giới hạn trả lời chat.")
         return self
 
-    @field_validator("connection_string")
+    @field_validator("connection_string", "database_admin_connection")
     @classmethod
     def validate_connection(cls, value: SecretStr | None) -> SecretStr | None:
         if value is None:

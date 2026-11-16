@@ -29,7 +29,7 @@ public static class EngagementScheduleRules
         Guid actor, DateTimeOffset now)
     {
         Validate(intervalHours, runAtHour);
-        ReportingRules.Require(settings.Version == expectedVersion, "SCHEDULE_VERSION_CONFLICT", 409);
+        ReportingRules.Require(settings.Version == expectedVersion, "SCHEDULE_VERSION_CONFLICT", InsightsFailureKind.Conflict);
         (settings.Enabled, settings.IntervalHours, settings.RunAtHour) = (enabled, intervalHours, runAtHour);
         (settings.UpdatedAt, settings.UpdatedByAccountId) = (now, actor);
         settings.Version++;

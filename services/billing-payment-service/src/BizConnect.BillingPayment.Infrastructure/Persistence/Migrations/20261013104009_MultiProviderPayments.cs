@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -37,12 +37,8 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                 table: "PaymentChannel",
                 sql: "\"provider_code\" IN ('PAYOS')");
 
-            // PayOS channel row, INACTIVE until an operator activates it and sets Payments:Provider=PAYOS.
-            migrationBuilder.Sql("""
-                INSERT INTO "PaymentChannel" (payment_channel_id, code, provider_code, channel_type, display_name, status)
-                VALUES ('7c0b9f1e-5a3d-4c2b-9e61-0d4f2a8b6c01', 'PAYOS', 'PAYOS', 'ONLINE_GATEWAY', 'PayOS (VietQR)', 'INACTIVE')
-                ON CONFLICT (code) DO NOTHING;
-                """);
+            // Retired PaymentChannel defaults are no longer initialized.
+
         }
 
         /// <inheritdoc />

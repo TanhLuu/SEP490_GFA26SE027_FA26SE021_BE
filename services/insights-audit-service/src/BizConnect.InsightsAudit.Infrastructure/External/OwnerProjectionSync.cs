@@ -53,7 +53,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         var local = config["OwnerSync:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
         ReportingRules.Require(Uri.TryCreate(config[prefix + "BaseUrl"], UriKind.Absolute, out var root) && root.AbsolutePath == "/" && root.UserInfo.Length == 0 && root.Query.Length == 0 && root.Fragment.Length == 0 &&
             string.Equals(root.Authority, config[prefix + "AllowedAuthority"], StringComparison.OrdinalIgnoreCase) &&
-            (root.Scheme == "https" || local && root.Scheme == "http" && (root.IsLoopback || root.Host == producer)), "SOURCE_TRANSPORT_NOT_CONFIGURED", 503);
+            (root.Scheme == "https" || local && root.Scheme == "http" && (root.IsLoopback || root.Host == producer)), "SOURCE_TRANSPORT_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
         return root!;
     }
 
@@ -62,15 +62,15 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
     internal string Token(string producer, Guid? tenant, string scope = "insights.read")
     {
         var issuer = config["OwnerSync:Issuer"]; var kid = config["OwnerSync:KeyId"]; var path = config["OwnerSync:PrivateKeyPath"];
-        ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(kid) && !string.IsNullOrWhiteSpace(path), "SOURCE_SIGNING_NOT_CONFIGURED", 503);
+        ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(kid) && !string.IsNullOrWhiteSpace(path), "SOURCE_SIGNING_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
         using var rsa = RSA.Create();
         try
         {
             rsa.ImportFromPem(File.ReadAllText(path!));
-            ReportingRules.Require(rsa.KeySize >= 2048, "SOURCE_SIGNING_NOT_CONFIGURED", 503);
+            ReportingRules.Require(rsa.KeySize >= 2048, "SOURCE_SIGNING_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
             rsa.ExportParameters(true);
         }
-        catch (Exception e) when (e is IOException or ArgumentException or CryptographicException) { throw new InsightsFailure(503, "SOURCE_SIGNING_NOT_CONFIGURED"); }
+        catch (Exception e) when (e is IOException or ArgumentException or CryptographicException) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_SIGNING_NOT_CONFIGURED"); }
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
@@ -99,21 +99,21 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            ReportingRules.Require(response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "application/json", "SOURCE_DEPENDENCY_UNAVAILABLE", 503);
-            ReportingRules.Require(response.Content.Headers.ContentLength is null or <= 524288, "SOURCE_CONTRACT_INVALID", 503);
+            ReportingRules.Require(response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "application/json", "SOURCE_DEPENDENCY_UNAVAILABLE", InsightsFailureKind.Unavailable);
+            ReportingRules.Require(response.Content.Headers.ContentLength is null or <= 524288, "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
             await using var source = await response.Content.ReadAsStreamAsync(ct);
             using var buffer = new MemoryStream();
             var block = new byte[8192];
             int read;
             while ((read = await source.ReadAsync(block, ct)) > 0)
             {
-                ReportingRules.Require(buffer.Length + read <= 524288, "SOURCE_CONTRACT_INVALID", 503);
+                ReportingRules.Require(buffer.Length + read <= 524288, "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
                 buffer.Write(block, 0, read);
             }
-            return JsonSerializer.Deserialize<T>(buffer.ToArray(), Json) ?? throw new InsightsFailure(503, "SOURCE_CONTRACT_INVALID");
+            return JsonSerializer.Deserialize<T>(buffer.ToArray(), Json) ?? throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_CONTRACT_INVALID");
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException) { throw new InsightsFailure(503, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(503, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
+        catch (Exception e) when (e is HttpRequestException or JsonException) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
     }
 
     internal async Task<OwnerMetric[]> GetSnapshotsGrpcAsync(string producer, Guid tenant, DateTimeOffset day, Guid correlation, CancellationToken ct)
@@ -150,7 +150,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 DateTimeOffset.Parse(m.CapturedAt, CultureInfo.InvariantCulture)
             )).ToArray();
         }
-        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
+        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? InsightsFailureKind.Unauthenticated : error.StatusCode == StatusCode.PermissionDenied ? InsightsFailureKind.Forbidden : InsightsFailureKind.Unavailable, "GRPC_AUTHORITY_REJECTED"); }
     }
 
     internal async Task<EvidencePage> GetEvidenceGrpcAsync(string producer, Guid? tenant, string channelName, Guid? after, int size, Guid correlation, CancellationToken ct)
@@ -195,7 +195,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             Guid? next = string.IsNullOrWhiteSpace(res.Next) ? null : Guid.Parse(res.Next);
             return new EvidencePage(items, next);
         }
-        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? 401 : error.StatusCode == StatusCode.PermissionDenied ? 403 : 503, "GRPC_AUTHORITY_REJECTED"); }
+        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? InsightsFailureKind.Unauthenticated : error.StatusCode == StatusCode.PermissionDenied ? InsightsFailureKind.Forbidden : InsightsFailureKind.Unavailable, "GRPC_AUTHORITY_REJECTED"); }
     }
 
     public async Task<SyncResult> RunAsync(string producer, Guid? tenant, DateTimeOffset start, DateTimeOffset end, int maxPages, CancellationToken ct)
@@ -221,10 +221,10 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         for (var day = start; day < end; day = day.AddDays(1))
         {
             var metrics = await GetSnapshotsGrpcAsync(producer, tenant, day, correlation, ct);
-            ReportingRules.Require(metrics.Length <= 120, "SOURCE_CONTRACT_INVALID", 503);
+            ReportingRules.Require(metrics.Length <= 120, "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
             foreach (var metric in metrics)
             {
-                ReportingRules.Require(metric.Producer == producer && metric.TenantId == tenant && metric.PeriodStart == day && metric.PeriodEnd == day.AddDays(1), "SOURCE_SCOPE_MISMATCH", 503);
+                ReportingRules.Require(metric.Producer == producer && metric.TenantId == tenant && metric.PeriodStart == day && metric.PeriodEnd == day.AddDays(1), "SOURCE_SCOPE_MISMATCH", InsightsFailureKind.Unavailable);
                 await reports.CaptureAsync(metric, ct);
                 snapshots++;
             }
@@ -248,18 +248,18 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             for (var page = 0; page < maxPages; page++)
             {
                 var batch = await GetEvidenceGrpcAsync(producer, tenant, channel, after, 100, correlation, ct);
-                ReportingRules.Require(batch.Items.Count <= 100, "SOURCE_CONTRACT_INVALID", 503);
+                ReportingRules.Require(batch.Items.Count <= 100, "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
                 foreach (var item in batch.Items)
                 {
-                    ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service" && channel == "tenant-history") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", 503);
+                    ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service" && channel == "tenant-history") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", InsightsFailureKind.Unavailable);
                     if (await audit.IngestAsync(item, ct)) evidence++;
                     if (item.TenantId is { } ownerTenant) observeTenant?.Invoke(ownerTenant);
                 }
                 if (batch.Next is null) { complete = true; break; }
-                ReportingRules.Require(batch.Next != Guid.Empty && visited.Add(batch.Next.Value), "SOURCE_CURSOR_INVALID", 503);
+                ReportingRules.Require(batch.Next != Guid.Empty && visited.Add(batch.Next.Value), "SOURCE_CURSOR_INVALID", InsightsFailureKind.Unavailable);
                 after = batch.Next;
             }
-            ReportingRules.Require(complete, "SOURCE_SCAN_INCOMPLETE", 503); // Never announce success for truncated coverage.
+            ReportingRules.Require(complete, "SOURCE_SCAN_INCOMPLETE", InsightsFailureKind.Unavailable); // Never announce success for truncated coverage.
         }
         return evidence;
     }

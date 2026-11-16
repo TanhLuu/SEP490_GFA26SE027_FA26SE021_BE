@@ -89,6 +89,7 @@ public static class DependencyInjection
         services.AddSingleton<Messaging.RabbitMqConnection>();
         services.AddSingleton<BizConnect.BillingPayment.Application.IntegrationEvents.IEventTransport, Messaging.RabbitMqEventTransport>();
         services.AddSingleton<Messaging.RabbitMqInboxAdapter>();
+        services.AddOwnedDatabase<BillingPaymentDbContext>(options => new BillingPaymentDbContext(options));
         services.AddHostedService<Messaging.RabbitMqInboxWorker>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSynchronizationQueue, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentSynchronizationStore>();
         services.AddHostedService<BizConnect.BillingPayment.Infrastructure.Messaging.PaymentSynchronizationWorker>();

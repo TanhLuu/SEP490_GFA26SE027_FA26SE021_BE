@@ -1,3 +1,4 @@
+using BizConnect.InsightsAudit.Application.Features.Exports;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -6,12 +7,6 @@ using BizConnect.InsightsAudit.Domain.Rules;
 using PdfSharpCore.Drawing;
 using PdfSharpCore.Pdf;
 namespace BizConnect.InsightsAudit.Infrastructure.External;
-public interface IExportFiles
-{
-    Task WriteAsync(string key,byte[] bytes,CancellationToken ct);
-    Task<byte[]> ReadAsync(string key,CancellationToken ct);
-    void Delete(string key);
-}
 public sealed class LocalExportFiles(string root) : IExportFiles
 {
     private string PathFor(string key)
@@ -21,9 +16,9 @@ public sealed class LocalExportFiles(string root) : IExportFiles
         Directory.CreateDirectory(directory);
         // Refuse symlinks/reparse points on every existing ancestor and object.
         for(var parent=new DirectoryInfo(directory);parent is not null;parent=parent.Parent)
-            ReportingRules.Require(!parent.Attributes.HasFlag(FileAttributes.ReparsePoint),"UNSAFE_STORAGE_PATH",503);
+            ReportingRules.Require(!parent.Attributes.HasFlag(FileAttributes.ReparsePoint),"UNSAFE_STORAGE_PATH",InsightsFailureKind.Unavailable);
         var path=Path.Combine(directory,key);
-        ReportingRules.Require(!File.Exists(path)||!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),"UNSAFE_STORAGE_PATH",503);
+        ReportingRules.Require(!File.Exists(path)||!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),"UNSAFE_STORAGE_PATH",InsightsFailureKind.Unavailable);
         return path;
     }
     public async Task WriteAsync(string key,byte[] bytes,CancellationToken ct)
@@ -45,7 +40,7 @@ public static class ExportRenderer
     }
     public static byte[] Render(string format,IReadOnlyList<string[]> rows,string fontFamily="DejaVu Sans",string sheetName="Báo cáo") => format switch {
         "CSV"=>Encoding.UTF8.GetBytes("\uFEFF"+string.Join("\r\n",rows.Select(row=>string.Join(",",row.Select(x=>"\""+Cell(x).Replace("\"","\"\"")+"\""))))+"\r\n"),
-        "XLSX"=>Workbook(rows,sheetName),"PDF"=>Document(rows,fontFamily), _=>throw new InsightsFailure(400,"FORMAT_NOT_SUPPORTED")
+        "XLSX"=>Workbook(rows,sheetName),"PDF"=>Document(rows,fontFamily), _=>throw new InsightsFailure(InsightsFailureKind.Invalid,"FORMAT_NOT_SUPPORTED")
     };
     // Cell styles (index into cellXfs): title, heading label, column header, body, then the result colours;
     // every body style has a banded twin at index + 1.

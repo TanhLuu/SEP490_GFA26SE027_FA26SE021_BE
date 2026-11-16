@@ -32,9 +32,9 @@ public static class MemberAssessmentContract
             && facts.Activities is {Count:4} && facts.Activities.Select(a=>a.Code).Order().SequenceEqual(Codes.Order())
             && (facts.FinancialRead || facts.OverdueInvoices is null && facts.OldestDueAt is null)
             && (facts.ModelClassification is null || Enum.TryParse<Domain.Enums.EngagementClassification>(facts.ModelClassification.Result, out _)
-                && facts.ModelClassification.Reasons is {Count: <= 3} && facts.ModelClassification.Reasons.All(r => r is {Length: > 0 and <= 300})),"AI_CONTRACT_INVALID",503);
+                && facts.ModelClassification.Reasons is {Count: <= 3} && facts.ModelClassification.Reasons.All(r => r is {Length: > 0 and <= 300})),"AI_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
         var text=JsonSerializer.Serialize(facts,Snake);
-        ReportingRules.Require(System.Text.Encoding.UTF8.GetByteCount(text)<=16384,"AI_CONTRACT_INVALID",503);
+        ReportingRules.Require(System.Text.Encoding.UTF8.GetByteCount(text)<=16384,"AI_CONTRACT_INVALID",InsightsFailureKind.Unavailable);
         return new(text,Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Version+":"+text))).ToLowerInvariant(),"UNKNOWN");
     }
     /// <summary>Adds the latest classification when it belongs to the same membership; otherwise the facts stay as read.</summary>
@@ -42,12 +42,12 @@ public static class MemberAssessmentContract
         flag is null || flag.TenantId != facts.TenantId || flag.CompanyId != facts.CompanyId || flag.MembershipId != facts.MembershipId ? facts
         : facts with { ModelClassification = new(flag.Classification.ToString(), EngagementFlagJson.Reasons(flag.ReasonsJson).Select(r => r.Text).Take(3).ToArray(), flag.EvaluatedAt) };
     public static MemberAssessmentFacts Facts(EngagementNarrativePreparation prepared)
-        => JsonSerializer.Deserialize<MemberAssessmentFacts>(prepared.InteractionSummaryJson,Snake) ?? throw new InsightsFailure(503,"AI_CONTRACT_INVALID");
+        => JsonSerializer.Deserialize<MemberAssessmentFacts>(prepared.InteractionSummaryJson,Snake) ?? throw new InsightsFailure(InsightsFailureKind.Unavailable,"AI_CONTRACT_INVALID");
     public static void Validate(MemberAssessment value)
     {
         static bool Text(string? value)=>!string.IsNullOrWhiteSpace(value) && value.Length<=1200;
         ReportingRules.Require(value.Observations is {Count:>0 and <=6} && value.Observations.All(Text)
-            && value.SuggestedActions is {Count:>0 and <=3} && value.SuggestedActions.All(Text),"AI_ENGAGEMENT_INVALID_RESPONSE",502);
+            && value.SuggestedActions is {Count:>0 and <=3} && value.SuggestedActions.All(Text),"AI_ENGAGEMENT_INVALID_RESPONSE",InsightsFailureKind.BadDependency);
     }
 
     public static StoredMemberAssessment? Read(string? text)

@@ -14,7 +14,7 @@ public sealed class GetAuditActorsQueryHandler(ICurrentActor actor, IAuditActorN
         // Same permission as reading the log itself.
         InsightsAuthorization.Require(actor, request.TenantId, "INSIGHTS_AUDIT_READ");
         var accounts = request.Accounts.Where(x => x != Guid.Empty).Distinct().ToArray();
-        ReportingRules.Require(accounts.Length <= MaximumAccounts, "TOO_MANY_ACTORS", 400);
+        ReportingRules.Require(accounts.Length <= MaximumAccounts, "TOO_MANY_ACTORS", InsightsFailureKind.Invalid);
         return accounts.Length == 0 ? [] : await names.ReadAsync(request.TenantId, accounts, ct);
     }
 }

@@ -12,7 +12,7 @@ public static class EngagementTenantRules
     public static void Change(EngagementTenantSettings settings, bool share, decimal? threshold, int expectedVersion, Guid actor, DateTimeOffset now)
     {
         ReportingRules.Require(threshold is null or (>= MinThreshold and <= MaxThreshold), "INVALID_ENGAGEMENT_THRESHOLD");
-        ReportingRules.Require(settings.Version == expectedVersion, "ENGAGEMENT_SETTINGS_CONFLICT", 409);
+        ReportingRules.Require(settings.Version == expectedVersion, "ENGAGEMENT_SETTINGS_CONFLICT", InsightsFailureKind.Conflict);
         settings.ShareForTraining = share;
         settings.Threshold = threshold is { } value ? Math.Round(value, 2) : null;
         (settings.UpdatedAt, settings.UpdatedByAccountId) = (now, actor);

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+using BizConnect.CompanyMembership.Infrastructure.Persistence.Seeding;
 using BizConnect.Persistence;
 using BizConnect.Caching;
 using BizConnect.Tenancy;
@@ -31,6 +33,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOwnedDatabase<CompanyMembershipDbContext>(options => new CompanyMembershipDbContext(options));
+        services.AddHostedService<CompanyMembershipSeedStartup>();
         services.AddIntegrationRetention<CompanyMembershipDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (tax id, contact e-mail, phone); Production refuses to start without them.
@@ -112,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<Persistence.Stores.EngagementSignalStore>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IEngagementSignalReader>(sp => sp.GetRequiredService<Persistence.Stores.EngagementSignalStore>());
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IEngagementMemberReader>(sp => sp.GetRequiredService<Persistence.Stores.EngagementSignalStore>());
+        services.AddScoped<CompanyMembershipSeed>();
         return services;
     }
 }

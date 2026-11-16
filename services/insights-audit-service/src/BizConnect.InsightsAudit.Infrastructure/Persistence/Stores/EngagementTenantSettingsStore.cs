@@ -15,8 +15,8 @@ public sealed class EngagementTenantSettingsStore(InsightsAuditDbContext db) : I
         if (isNew) db.EngagementTenantSettings.Add(settings);
         // Read tracked with Version as concurrency token: a change saved meanwhile is refused, never overwritten.
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { throw new InsightsFailure(409, "ENGAGEMENT_SETTINGS_CONFLICT"); }
-        catch (DbUpdateException) when (isNew) { throw new InsightsFailure(409, "ENGAGEMENT_SETTINGS_CONFLICT"); }
+        catch (DbUpdateConcurrencyException) { throw new InsightsFailure(InsightsFailureKind.Conflict, "ENGAGEMENT_SETTINGS_CONFLICT"); }
+        catch (DbUpdateException) when (isNew) { throw new InsightsFailure(InsightsFailureKind.Conflict, "ENGAGEMENT_SETTINGS_CONFLICT"); }
     }
 
     public async Task<IReadOnlyList<Guid>> SharingTenantsAsync(CancellationToken ct) =>

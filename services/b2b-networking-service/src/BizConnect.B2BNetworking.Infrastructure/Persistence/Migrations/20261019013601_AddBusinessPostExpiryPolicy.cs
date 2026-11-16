@@ -34,8 +34,8 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.Sql("""
-                INSERT INTO "BusinessPostPolicy" ("Id", "DefaultLifetimeDays", "Version") VALUES (1, 30, 0);
-                UPDATE "BusinessNeed" SET "ExpiresAt" = CURRENT_TIMESTAMP + (SELECT "DefaultLifetimeDays" FROM "BusinessPostPolicy" WHERE "Id" = 1) * INTERVAL '1 day',
+
+                UPDATE "BusinessNeed" SET "ExpiresAt" = CURRENT_TIMESTAMP + COALESCE((SELECT "DefaultLifetimeDays" FROM "BusinessPostPolicy" WHERE "Id" = 1), 30) * INTERVAL '1 day',
                     "Version" = "Version" + 1, "UpdatedAt" = CURRENT_TIMESTAMP WHERE "Status" IN ('ACTIVE','PAUSED');
                 """);
 

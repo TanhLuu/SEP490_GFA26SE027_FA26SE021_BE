@@ -1,3 +1,4 @@
+using BizConnect.Notification.Infrastructure.Persistence.Configurations;
 using BizConnect.Notification.Domain.Rules;
 using BizConnect.Notification.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,7 @@ public class NotificationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        NotificationModel.Configure(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(NotificationDbContext).Assembly);
         foreach (var type in SharedEntities)
         {
             var entity = modelBuilder.Entity(type);
@@ -40,7 +41,7 @@ public class NotificationDbContext : DbContext
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())
             {
-                property.SetColumnName(NotificationModel.Snake(property.Name));
+                property.SetColumnName(NotificationConfigurationSupport.Snake(property.Name));
                 if ((Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType) == typeof(DateTimeOffset))
                     property.SetColumnType("timestamp with time zone");
             }

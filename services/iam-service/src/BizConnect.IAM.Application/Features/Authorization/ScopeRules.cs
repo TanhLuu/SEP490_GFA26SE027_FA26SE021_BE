@@ -24,16 +24,19 @@ public sealed class ScopeRules
         throw new IamException(hidden ? "RESOURCE_NOT_FOUND" : "ASSOCIATION_ADMIN_REQUIRED",
             hidden ? ErrorKind.NotFound : ErrorKind.Forbidden);
     }
-    public static bool RoleDefinitionPermission(string code) => code is "iam.roles.manage" or "iam.role_permissions.manage";
-    // Persisted catalog flags remain compatible with existing deployments. Product policy additionally reserves
-    // definition writes to SYSTEM SA/AA; a legacy CUSTOM mapping must never make this authority effective.
-    public static bool CustomDelegable(PermissionView permission) => permission.IsCustomAssignable && !RoleDefinitionPermission(permission.Code);
+    public static bool AdministrationPermission(string code) => code is
+        "iam.permissions.read" or "iam.roles.read" or "iam.roles.manage" or
+        "iam.role_permissions.manage" or "iam.role_assignments.read" or "iam.role_assignments.manage";
+    // Persisted catalog flags also seed AA's system grants. Product policy reserves staff/role administration
+    // to SYSTEM SA/AA, including reads; legacy CUSTOM mappings must never make it effective.
+    public static bool CustomDelegable(PermissionView permission) => permission.IsCustomAssignable && !AdministrationPermission(permission.Code);
     public static bool Effective(AuthorizationPath path, Guid accountId, DateTimeOffset now) =>
         path.Assignment.AccountId == accountId && path.Assignment.RoleId == path.Role.RoleId &&
         path.Assignment.Status == RoleAssignmentStatus.ACTIVE && path.Assignment.RevokedAt == null &&
         path.Assignment.EffectiveFrom <= now && (path.Assignment.ExpiresAt == null || path.Assignment.ExpiresAt > now) &&
         path.Role.Status == RoleStatus.ACTIVE && path.Permission.Status == PermissionStatus.ACTIVE &&
-        (!RoleDefinitionPermission(path.Permission.Code) ||
+        (path.Role.RoleType != RoleType.CUSTOM || path.Permission.IsCustomAssignable) &&
+        (!AdministrationPermission(path.Permission.Code) ||
             path.Role.RoleType == RoleType.SYSTEM && path.Role.Code is "SUPER_ADMIN" or "ASSOCIATION_ADMIN");
     public static bool Valid(Scope scope) => Enum.IsDefined(scope.Type) && (scope.Type == ScopeType.PLATFORM ? scope.Id is null : scope.Id is { } id && id != Guid.Empty);
     public static void Validate(Scope scope) { if (!Valid(scope)) throw new IamException("INVALID_ASSIGNMENT_SCOPE"); }

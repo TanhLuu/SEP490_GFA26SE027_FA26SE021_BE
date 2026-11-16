@@ -4,7 +4,7 @@ using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPayments;
-// Shared registration-owner read and outbound transport; public handlers own each mutation's input checks.
+// Shared registration-owner checks; public handlers own each mutation's input checks.
 public abstract class InitialPaymentContext(IInitialPaymentStore store, ICurrentAccount actor, ISubscriptionBillingClient billing, ISubscriptionInvoiceSynchronization? synchronization)
 {
     protected async Task<JsonElement> SendAsync(Guid registrationId, Guid? requestId, CancellationToken ct, string? returnOrigin = null, Guid? intentId = null, string? returnPath = null)
@@ -18,22 +18,14 @@ public abstract class InitialPaymentContext(IInitialPaymentStore store, ICurrent
         var state = await store.StatusAsync(tenant, ct);
         if (requestId is not null && (subscription.Status != TenantSubscriptionStatus.PENDING_PAYMENT || state is not (TenantStatus.PENDING or TenantStatus.PROVISIONING)))
             throw new ConflictException("Initial payment is no longer available.");
-        var path = $"api/internal/billing/platform-subscription-invoices/by-source/{subscription.SubscriptionId:D}";
-        if (requestId is not null)
-            path += "/payment-intents";
-        if (intentId is not null)
-            path += $"/payment-intents/{intentId:D}/refresh";
-        path += $"?tenantId={tenant:D}";
-        try
-        {
-            var result = await billing.SendAsync(requestId is null && intentId is null ? HttpMethod.Get : HttpMethod.Post, path, tenant, requestId is null && intentId is null ? "billing.platform-subscription.read" : "billing.platform-subscription.read billing.platform-subscription.pay", requestId is null ? null : new { ClientRequestId = requestId, ReturnOrigin = returnOrigin, ReturnPath = returnPath, RegistrationId = registrationId }, ct);
-            if (intentId is not null && synchronization is not null)
-                await synchronization.SynchronizeAsync(tenant, subscription.SubscriptionId, null, ct);
-            return result;
-        }
-        catch (HttpRequestException)
-        {
-            throw new ServiceUnavailableException("Initial billing is temporarily unavailable.");
-        }
+        var result = requestId is { } clientRequest
+            ? await billing.CreatePaymentAsync(tenant, subscription.SubscriptionId,
+                new(clientRequest, returnOrigin, returnPath, registrationId), ct)
+            : intentId is { } intent
+                ? await billing.RefreshPaymentAsync(tenant, subscription.SubscriptionId, intent, ct)
+                : await billing.GetInvoiceAsync(tenant, subscription.SubscriptionId, ct);
+        if (intentId is not null && synchronization is not null)
+            await synchronization.SynchronizeAsync(tenant, subscription.SubscriptionId, null, ct);
+        return result;
     }
 }

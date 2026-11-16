@@ -109,6 +109,7 @@ internal static class IntegrationRegistration
         // "Event published" → in-app notifications for member Business Owners (Company lookup + Notification).
         services.AddHttpClient(nameof(EventAnnouncementClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
         services.AddScoped<IEventAnnouncementClient, EventAnnouncementClient>();
+        services.AddOwnedDatabase<CommunityEventDbContext>(options => new CommunityEventDbContext(options));
         services.AddHostedService<EventAnnouncementWorker>();
         services.AddHttpClient(nameof(ArticleAnnouncementClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
         services.AddScoped<IArticleAnnouncementClient, ArticleAnnouncementClient>();

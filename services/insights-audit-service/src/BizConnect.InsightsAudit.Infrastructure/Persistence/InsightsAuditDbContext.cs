@@ -1,3 +1,4 @@
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Configurations;
 using BizConnect.InsightsAudit.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
@@ -14,7 +15,11 @@ public sealed class InsightsAuditDbContext(DbContextOptions<InsightsAuditDbConte
     public DbSet<MemberEngagementFlag> MemberEngagementFlags => Set<MemberEngagementFlag>();
     public DbSet<EngagementScheduleSettings> EngagementSchedules => Set<EngagementScheduleSettings>();
     public DbSet<EngagementTenantSettings> EngagementTenantSettings => Set<EngagementTenantSettings>();
-    protected override void OnModelCreating(ModelBuilder model) { ReportingModel.Configure(model); EngagementNarrativeJobModel.Configure(model); EngagementFlagModel.Configure(model); }
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(InsightsAuditDbContext).Assembly);
+    }
     private void CheckEvidence()
     {
         if (ChangeTracker.Entries<AuditEvent>().Any(x => x.State is EntityState.Modified or EntityState.Deleted))

@@ -1,4 +1,5 @@
-using BizConnect.InsightsAudit.Application.Features.Exports;
+using BizConnect.InsightsAudit.Application.Features.Exports.Commands.ProcessExports;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,7 +13,7 @@ public sealed class ExportWorker(IServiceScopeFactory scopes,IConfiguration conf
         if(!config.GetValue("Exports:WorkerEnabled",true))return;
         using var timer=new PeriodicTimer(TimeSpan.FromSeconds(5));
         while(await timer.WaitForNextTickAsync(ct)) {
-            try {using var scope=scopes.CreateScope();await scope.ServiceProvider.GetRequiredService<IExportStore>().ProcessExportsAsync(ct);}
+            try {using var scope=scopes.CreateScope();await scope.ServiceProvider.GetRequiredService<ISender>().Send(new ProcessExportsCommand(), ct);}
             catch(OperationCanceledException)when(ct.IsCancellationRequested){return;}
             catch{log.LogWarning("Insights export worker could not complete its cycle.");}
         }

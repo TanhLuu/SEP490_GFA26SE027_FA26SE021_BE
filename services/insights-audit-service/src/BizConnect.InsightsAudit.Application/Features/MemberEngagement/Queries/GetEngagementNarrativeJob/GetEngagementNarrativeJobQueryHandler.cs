@@ -10,7 +10,7 @@ public sealed class GetEngagementNarrativeJobQueryHandler(ICurrentActor actor, I
     public async Task<EngagementNarrativeJobView> Handle(GetEngagementNarrativeJobQuery request, CancellationToken ct)
     {
         var account = InsightsAuthorization.RequireMemberSupport(actor, request.TenantId);
-        var job = await jobs.GetAsync(request.TenantId, account, request.JobId, ct) ?? throw new InsightsFailure(404, "AI_ANALYSIS_JOB_NOT_FOUND");
+        var job = await jobs.GetAsync(request.TenantId, account, request.JobId, ct) ?? throw new InsightsFailure(InsightsFailureKind.NotFound, "AI_ANALYSIS_JOB_NOT_FOUND");
         return await EngagementJobAccess.ProtectAsync(actor, policy, job, ct);
     }
 }

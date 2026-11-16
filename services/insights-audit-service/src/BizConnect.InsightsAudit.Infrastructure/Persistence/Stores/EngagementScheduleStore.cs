@@ -9,13 +9,13 @@ public sealed class EngagementScheduleStore(InsightsAuditDbContext db) : IEngage
 {
     public async Task<EngagementScheduleSettings> GetAsync(CancellationToken ct) =>
         await db.EngagementSchedules.SingleOrDefaultAsync(x => x.SettingsId == EngagementScheduleSettings.SingletonId, ct)
-        ?? throw new InsightsFailure(503, "SCHEDULE_NOT_CONFIGURED");
+        ?? throw new InsightsFailure(InsightsFailureKind.Unavailable, "SCHEDULE_NOT_CONFIGURED");
 
     public async Task SaveAsync(EngagementScheduleSettings settings, CancellationToken ct)
     {
         // The row was read tracked and Version is a concurrency token: a change saved meanwhile by someone else is refused.
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { throw new InsightsFailure(409, "SCHEDULE_VERSION_CONFLICT"); }
+        catch (DbUpdateConcurrencyException) { throw new InsightsFailure(InsightsFailureKind.Conflict, "SCHEDULE_VERSION_CONFLICT"); }
     }
 
     public Task MarkRunAsync(DateTimeOffset at, CancellationToken ct) =>

@@ -2,7 +2,6 @@ using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Application.Features.ProductCategories;
 using BizConnect.B2BNetworking.Domain.Entities;
-using BizConnect.B2BNetworking.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -31,38 +30,32 @@ public sealed class ProductCategoryStore(B2BNetworkingDbContext db) : IProductCa
             .ThenBy(x => x.Parent == null ? x.Code : x.Parent.Code).ThenBy(x => x.ParentId != null)
             .ThenBy(x => x.Name).ThenBy(x => x.Code).ToArrayAsync(ct);
 
-    public async Task<ProductCategory> SaveAsync(Guid? id, ProductCategoryInput input, DateTimeOffset now, CancellationToken ct)
+    public async Task<T> TransactionAsync<T>(Func<Task<T>> action, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var item = id.HasValue ? await db.ProductCategories.SingleOrDefaultAsync(x => x.ProductCategoryId == id, ct)
-            ?? throw new RequestFailure(404, "PRODUCT_CATEGORY_NOT_FOUND")
-            : ProductCategoryRules.Create(input.Code, input.Name, input.ParentId, input.SortOrder, input.IsActive, now);
-        // A used leaf cannot become a group: existing posts must continue to point at a leaf (Q1).
-        if (id.HasValue && item.ParentId is not null && input.ParentId is null &&
-            await db.BusinessNeeds.AnyAsync(x => x.ProductCategoryId == id, ct))
-            throw new RequestFailure(409, "PRODUCT_CATEGORY_IN_USE");
-        if (id.HasValue) item.Update(input.Code, input.Name, input.ParentId, input.SortOrder, input.IsActive, input.ExpectedVersion ?? -1, now);
-        item.Parent = item.ParentId is { } parentId
-            ? await db.ProductCategories.SingleOrDefaultAsync(x => x.ProductCategoryId == parentId, ct) : null;
-        ProductCategoryRules.ValidateParent(item, item.Parent,
-            id.HasValue && await db.ProductCategories.AnyAsync(x => x.ParentId == id, ct));
-        var name = item.Name.ToLowerInvariant();
-        if (await db.ProductCategories.AnyAsync(x => x.ProductCategoryId != item.ProductCategoryId &&
-            (x.Code == item.Code || x.ParentId == item.ParentId && x.Name.ToLower() == name), ct))
-            throw new RequestFailure(409, "PRODUCT_CATEGORY_SAVE_CONFLICT");
-        if (!id.HasValue) db.ProductCategories.Add(item);
-        await SaveAsync(ct); await transaction.CommitAsync(ct); return item;
+        try
+        {
+            var result = await action();
+            await transaction.CommitAsync(ct);
+            return result;
+        }
+        catch { db.ChangeTracker.Clear(); throw; }
     }
-    public async Task DeleteAsync(Guid id, long version, CancellationToken ct)
+    public Task<ProductCategory?> FindAsync(Guid id, CancellationToken ct) =>
+        db.ProductCategories.SingleOrDefaultAsync(x => x.ProductCategoryId == id, ct);
+    public Task<bool> HasChildrenAsync(Guid id, CancellationToken ct) =>
+        db.ProductCategories.AnyAsync(x => x.ParentId == id, ct);
+    public Task<bool> IsUsedAsync(Guid id, CancellationToken ct) =>
+        db.BusinessNeeds.AnyAsync(x => x.ProductCategoryId == id, ct);
+    public Task<bool> HasDuplicateAsync(ProductCategory item, CancellationToken ct)
     {
-        var item = await db.ProductCategories.SingleOrDefaultAsync(x => x.ProductCategoryId == id, ct)
-            ?? throw new RequestFailure(404, "PRODUCT_CATEGORY_NOT_FOUND");
-        if (item.Version != version) throw new RequestFailure(409, "PRODUCT_CATEGORY_VERSION_CONFLICT");
-        if (await db.ProductCategories.AnyAsync(x => x.ParentId == id, ct) ||
-            await db.BusinessNeeds.AnyAsync(x => x.ProductCategoryId == id, ct)) throw new RequestFailure(409, "PRODUCT_CATEGORY_IN_USE");
-        db.ProductCategories.Remove(item); await SaveAsync(ct);
+        var name = item.Name.ToLowerInvariant();
+        return db.ProductCategories.AnyAsync(x => x.ProductCategoryId != item.ProductCategoryId &&
+            (x.Code == item.Code || x.ParentId == item.ParentId && x.Name.ToLower() == name), ct);
     }
-    private async Task SaveAsync(CancellationToken ct)
+    public void Add(ProductCategory item) => db.ProductCategories.Add(item);
+    public void Remove(ProductCategory item) => db.ProductCategories.Remove(item);
+    public async Task SaveAsync(CancellationToken ct)
     {
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new RequestFailure(409, "PRODUCT_CATEGORY_VERSION_CONFLICT"); }

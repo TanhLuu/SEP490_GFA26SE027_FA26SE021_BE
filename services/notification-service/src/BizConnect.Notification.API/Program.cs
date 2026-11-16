@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.Notification.Application;
@@ -10,7 +11,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Models;
 using System.Text.Json.Serialization;
 
-var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
+    throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "notification-service");
 
@@ -91,6 +94,15 @@ builder.Services.AddSingleton<RedisRateSelector>(_ => context =>
 });
 builder.Services.AddPlatformStorageAuthentication("notification-service", "notification.tenant-storage.manage");
 var app = builder.Build();
+if (args is ["system-seed"])
+{
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.Notification.Infrastructure.Persistence.NotificationDbContext>();
+    using var seedScope = app.Services.CreateScope();
+    await seedScope.ServiceProvider.GetRequiredService<BizConnect.Notification.Infrastructure.Persistence.Seeding.NotificationSeedService>().SeedAsync(CancellationToken.None);
+    await app.DisposeAsync();
+    return;
+}
+
 
 if (args is ["tenant-schemas", ..])
 {

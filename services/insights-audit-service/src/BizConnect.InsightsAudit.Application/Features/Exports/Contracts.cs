@@ -13,11 +13,42 @@ public sealed record ExportDownload(byte[] Bytes, string ContentType, string Fil
 /// <summary>Report and audit export jobs. Files are rendered later by the export worker.</summary>
 public interface IExportStore
 {
-    Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null);
+    Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null, int capacity = 10);
     Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct);
     /// <summary>The caller's own exports in this scope, newest first.</summary>
     Task<IReadOnlyList<ExportStatus>> ListAsync(Guid? tenant, Guid actor, int limit, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ExportStatus>>([]);
     Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct);
-    Task<int> ProcessExportsAsync(CancellationToken ct);
+}
+
+public interface IExportFiles
+{
+    Task WriteAsync(string key, byte[] bytes, CancellationToken ct);
+    Task<byte[]> ReadAsync(string key, CancellationToken ct);
+    void Delete(string key);
+}
+public interface IExportRenderer
+{
+    byte[] Render(string format, IReadOnlyList<string[]> rows, string fontFamily, string sheetName);
+}
+public interface IExportDiagnostics
+{
+    void Failed(Guid job, string code);
+}
+public sealed record ExportJobKey(Guid Id, bool Audit);
+public sealed record ExportWorkItem(BizConnect.InsightsAudit.Domain.Entities.ReportExportJob? Report,
+    BizConnect.InsightsAudit.Domain.Entities.AuditExportJob? Audit);
+
+/// <summary>A connection-scoped processing session; each acquired job remains locked until its lease is disposed.</summary>
+public interface IExportJobStore
+{
+    Task<IExportJobSession> OpenAsync(CancellationToken ct);
+}
+public interface IExportJobSession : IAsyncDisposable
+{
+    Task<IReadOnlyList<ExportWorkItem>> ExpiredAsync(DateTimeOffset now, CancellationToken ct);
+    Task<IReadOnlyList<ExportJobKey>> PendingAsync(CancellationToken ct);
+    Task<IAsyncDisposable?> TryLockAsync(Guid id, CancellationToken ct);
+    Task<ExportWorkItem> LoadAsync(ExportJobKey key, CancellationToken ct);
+    Task SaveAsync(CancellationToken ct);
 }

@@ -18,23 +18,23 @@ public sealed class PlatformPackagePolicy(OwnerProjectionSync client, HttpClient
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             ReportingRules.Require(response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "application/json"
-                && response.Content.Headers.ContentLength is null or <= 16384, "PLATFORM_CAPABILITY_UNAVAILABLE", 503);
+                && response.Content.Headers.ContentLength is null or <= 16384, "PLATFORM_CAPABILITY_UNAVAILABLE", InsightsFailureKind.Unavailable);
             await using var source = await response.Content.ReadAsStreamAsync(ct);
             using var buffer = new MemoryStream(); var block = new byte[4096]; int read;
             while ((read = await source.ReadAsync(block, ct)) > 0)
             {
-                ReportingRules.Require(buffer.Length + read <= 16384, "PLATFORM_CAPABILITY_INVALID", 503);
+                ReportingRules.Require(buffer.Length + read <= 16384, "PLATFORM_CAPABILITY_INVALID", InsightsFailureKind.Unavailable);
                 buffer.Write(block, 0, read);
             }
             using var json = JsonDocument.Parse(buffer.ToArray()); var r = json.RootElement;
             var at = r.GetProperty("evaluatedAt").GetDateTimeOffset(); var until = r.GetProperty("validUntil").GetDateTimeOffset();
             var now = clock.GetUtcNow();
             ReportingRules.Require(r.GetProperty("tenantId").GetGuid() == tenant && r.GetProperty("code").GetString() == code
-                && at <= now.AddSeconds(15) && until > at && until <= at.AddSeconds(10) && now < until, "PLATFORM_CAPABILITY_INVALID", 503);
-            ReportingRules.Require(r.GetProperty("isEnabled").GetBoolean(), "PACKAGE_CAPABILITY_DISABLED", 403);
+                && at <= now.AddSeconds(15) && until > at && until <= at.AddSeconds(10) && now < until, "PLATFORM_CAPABILITY_INVALID", InsightsFailureKind.Unavailable);
+            ReportingRules.Require(r.GetProperty("isEnabled").GetBoolean(), "PACKAGE_CAPABILITY_DISABLED", InsightsFailureKind.Forbidden);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(503, "PLATFORM_CAPABILITY_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "PLATFORM_CAPABILITY_UNAVAILABLE"); }
         catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
-        { throw new InsightsFailure(503, "PLATFORM_CAPABILITY_UNAVAILABLE"); }
+        { throw new InsightsFailure(InsightsFailureKind.Unavailable, "PLATFORM_CAPABILITY_UNAVAILABLE"); }
     }
 }

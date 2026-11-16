@@ -39,7 +39,7 @@ public sealed class FakePackagePolicy : IInsightsPackagePolicy
     public Task RequireAsync(Guid tenant, string code, CancellationToken ct)
     {
         Checked.Add(code);
-        return code == Disabled ? throw new InsightsFailure(403, "PACKAGE_CAPABILITY_DISABLED") : Task.CompletedTask;
+        return code == Disabled ? throw new InsightsFailure(InsightsFailureKind.Forbidden, "PACKAGE_CAPABILITY_DISABLED") : Task.CompletedTask;
     }
 }
 
@@ -92,7 +92,7 @@ public sealed class FakeExportStore : IExportStore
         return job;
     }
 
-    public Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null)
+    public Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null, int capacity = 10)
     {
         Queued++;
         return Task.FromResult(Add(report?.ReportCode ?? "AUDIT", ExportJobStatus.QUEUED));
@@ -103,7 +103,6 @@ public sealed class FakeExportStore : IExportStore
     public Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct) =>
         Task.FromResult(new ExportDownload([1, 2, 3], "text/csv", "report.csv", "sha256"));
 
-    public Task<int> ProcessExportsAsync(CancellationToken ct) => Task.FromResult(0);
 
     public (Guid? Tenant, Guid Actor, int Limit)? Listed { get; private set; }
 

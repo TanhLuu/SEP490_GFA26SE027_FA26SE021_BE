@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Seeding;
 using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
@@ -18,6 +20,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services,IConfiguration config)
     {
+        services.AddOwnedDatabase<InsightsAuditDbContext>(options => new InsightsAuditDbContext(options));
+        services.AddHostedService<InsightsAuditSeedServiceStartup>();
         services.AddIntegrationRetention<InsightsAuditDbContext>(config, keepInbox: true);
         var connection=config.GetConnectionString("DefaultConnection")??throw new InvalidOperationException("Owned database connection must be configured.");
         if(new Npgsql.NpgsqlConnectionStringBuilder(connection).Database!="insights_audit_db")throw new InvalidOperationException("Insights must use its owned insights_audit_db.");
@@ -28,8 +32,17 @@ public static class DependencyInjection
         services.AddScoped<IAuditStore, AuditStore>();
         services.AddScoped<IAuditActorNames, BizConnect.InsightsAudit.Infrastructure.External.AuditActorNameClient>();
         services.AddScoped<ReportStore>();
+        services.AddScoped<InsightsAuditSeedService>();
         services.AddScoped<IReportStore>(sp => sp.GetRequiredService<ReportStore>());
         services.AddScoped<IExportStore, ExportStore>();
+        services.AddScoped<IExportJobStore, ExportJobStore>();
+        services.AddSingleton<IExportRenderer, ExportRendering>();
+        services.AddSingleton<IExportDiagnostics, ExportDiagnostics>();
+        services.AddSingleton(_ => new ExportOptions(
+            ExportLimit(config, "Exports:MaxOutstandingPerAccount", 10, 1, 1000),
+            ExportLimit(config, "Exports:MaxAuditRows", 200000, 1, 1000000),
+            ExportLimit(config, "Exports:LifetimeMinutes", 10080, 1, 10080),
+            config["Exports:PdfFontFamily"] ?? "DejaVu Sans"));
         services.AddScoped<IEngagementRiskStore, EngagementRiskStore>();
         services.AddSingleton<IAuditRefresh,AuditRefresh>();
         services.AddHttpClient<IInsightsPackagePolicy,PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
@@ -61,4 +74,12 @@ public static class DependencyInjection
         services.AddHealthChecks().AddCheck<DatabaseReadiness>("owned_database",tags:["ready"]);
         return services;
     }
+    private static int ExportLimit(IConfiguration config, string key, int fallback, int min, int max)
+    {
+        if (config[key] is not { } raw) return fallback;
+        BizConnect.InsightsAudit.Domain.Rules.ReportingRules.Require(int.TryParse(raw, out var value) && value >= min && value <= max,
+            "EXPORT_CONFIGURATION_INVALID", BizConnect.InsightsAudit.Domain.Rules.InsightsFailureKind.Unavailable);
+        return value;
+    }
+
 }

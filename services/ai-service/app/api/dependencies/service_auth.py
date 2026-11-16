@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.auth.service_jwt import AuthError
+from app.core.errors import BoundaryError
 from app.documents.upload import UPLOAD_PATH
 
 bearer = HTTPBearer(auto_error=False, scheme_name="ServiceBearer",
@@ -24,12 +25,6 @@ def require_admin_subject(request, subject):
         token = request.headers.get("Authorization", "").split(" ", 1)[-1]
         if jwt.get_unverified_header(token).get("kid") != key_id:
             raise AuthError("AI_AUTH_ADMIN_FORBIDDEN", 403)
-
-
-class BoundaryError(Exception):
-    def __init__(self, code: str, status: int = 400):
-        self.code, self.status = code, status
-        super().__init__(code)
 
 
 @dataclass(frozen=True)

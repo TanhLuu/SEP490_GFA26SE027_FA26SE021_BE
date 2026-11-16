@@ -18,7 +18,7 @@ public sealed class RunEngagementNarrativeJobCommandHandler(IEngagementNarrative
         var (job, leaseToken) = (command.Job, command.LeaseToken);
         try
         {
-            ReportingRules.Require(job.Attempts <= 5, "AI_ANALYSIS_RECOVERY_EXHAUSTED", 503);
+            ReportingRules.Require(job.Attempts <= 5, "AI_ANALYSIS_RECOVERY_EXHAUSTED", InsightsFailureKind.Unavailable);
             await policy.RequireAsync(job.TenantId, "ADVANCED_ANALYTICS", ct);
             var prepared = job.PreparedSummaryJson is null
                 ? await narrative.PrepareAsync(job.TenantId, job.CompanyId, job.JobId, ct)

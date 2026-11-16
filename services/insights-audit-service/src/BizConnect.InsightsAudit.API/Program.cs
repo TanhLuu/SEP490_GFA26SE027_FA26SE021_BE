@@ -1,3 +1,5 @@
+using BizConnect.Persistence;
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Seeding;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.InsightsAudit.API.Security;
@@ -5,10 +7,11 @@ using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain.Rules;
 using BizConnect.InsightsAudit.Infrastructure;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
-using BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
-var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights").ToArray());
+if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
+    throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
+var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights" && x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "insights-audit-service");
 builder.Services.AddAuditForwarding(builder.Configuration);
@@ -22,11 +25,20 @@ builder.Services.AddTrustedAuthentication();
 builder.Services.AddHealthChecks();
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 var app=builder.Build();
+if (args is ["system-seed"])
+{
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.InsightsAudit.Infrastructure.Persistence.InsightsAuditDbContext>();
+    using var seedScope = app.Services.CreateScope();
+    await seedScope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.Persistence.Seeding.InsightsAuditSeedService>().SeedAsync(CancellationToken.None);
+    await app.DisposeAsync();
+    return;
+}
+
 app.UseForwardedHeaders();
 if(args.Contains("database-migrate",StringComparer.Ordinal)) {
     using(var scope=app.Services.CreateScope()){
-        await scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>().Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<ReportStore>().SeedCatalogAsync(CancellationToken.None);
+        await app.Services.InitializeOwnedDatabaseAsync<InsightsAuditDbContext>();
+        await scope.ServiceProvider.GetRequiredService<InsightsAuditSeedService>().SeedAsync(CancellationToken.None);
     }
     await app.DisposeAsync();return;
 }
@@ -54,7 +66,7 @@ app.Use(async(context,next)=>{
 });
 app.UseExceptionHandler(error=>error.Run(async context=>{
     var exception=context.Features.Get<IExceptionHandlerFeature>()?.Error;
-    var failure=exception as InsightsFailure;var status=failure?.Status??500;var code=failure?.Code??"INTERNAL_ERROR";
+    var failure=exception as InsightsFailure;var status=failure is null ? 500 : InsightsHttpErrors.Status(failure.Kind);var code=failure?.Code??"INTERNAL_ERROR";
     await Results.Problem(statusCode:status,title:code,extensions:new Dictionary<string,object?>{{"code",code}}).ExecuteAsync(context);
 }));
 if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}

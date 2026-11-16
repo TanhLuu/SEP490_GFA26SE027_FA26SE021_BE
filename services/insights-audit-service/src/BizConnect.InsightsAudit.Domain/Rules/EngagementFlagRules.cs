@@ -36,5 +36,5 @@ public static class EngagementFlagRules
     /// </summary>
     public static void EnsureCanRerun(DateTimeOffset? lastEvaluatedAt, DateTimeOffset now, DateTimeOffset? settingsChangedAt = null) =>
         ReportingRules.Require(lastEvaluatedAt is null || now - lastEvaluatedAt.Value >= MinimumRerunInterval
-            || settingsChangedAt > lastEvaluatedAt, "ENGAGEMENT_EVALUATION_TOO_SOON", 429);
+            || settingsChangedAt > lastEvaluatedAt, "ENGAGEMENT_EVALUATION_TOO_SOON", InsightsFailureKind.RateLimited);
 }

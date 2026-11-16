@@ -147,6 +147,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=iam_db;Username=iam_user;Password=${IAM_DB_PASSWORD:-iam_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
       CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
       CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
       CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
@@ -170,6 +171,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
       CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
       CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
       CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
@@ -198,6 +200,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
       CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
       CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
       CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
@@ -231,6 +234,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=community_event_db;Username=community_event_user;Password=${COMMUNITY_EVENT_DB_PASSWORD:-community_event_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
       Jwt__Issuer: "${IAM_JWT_ISSUER:-}"
       Jwt__Audience: "${IAM_JWT_AUDIENCE:-}"
       Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
@@ -265,6 +269,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
     volumes:
       - b2b-message-files:/app/App_Data/PrivateMessageFiles
     ports:
@@ -296,6 +301,7 @@ services:
       RabbitMQ__InboxEnabled: "false"
       Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
     ports:
       - "5601:8080"
     healthcheck:
@@ -318,6 +324,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
       # Firebase is configured here only: put the service account JSON in FIREBASE_CREDENTIALS_DIR (never in Git).
       Push__Fcm__Enabled: "${FCM_ENABLED:-false}"
       Push__Fcm__ProjectId: "${FCM_PROJECT_ID:-}"
@@ -344,6 +351,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
     ports:
       - "5801:8080"
     healthcheck:
@@ -364,6 +372,7 @@ services:
     environment:
       AI_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres:5432/ai_db"
+      ConnectionStrings__DatabaseAdmin: "${AI_DATABASE_ADMIN_URL:-}"
       AI_IAM_ISSUER: "${AI_IAM_ISSUER:-https://bizconnect.local/development-services}"
       AI_IAM_AUDIENCE: "${AI_IAM_AUDIENCE:-ai-service}"
       AI_GRPC_ENABLED: "true"

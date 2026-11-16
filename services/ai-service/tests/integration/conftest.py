@@ -20,9 +20,9 @@ def database_url():
     raw = os.environ.get("BIZCONNECT_IT_ADMIN", "")
     parts = dict(item.split("=", 1) for item in raw.split(";") if "=" in item)
     if (parts.get("Host") != "127.0.0.1" or parts.get("Database") != "postgres"
-            or parts.get("Application Name") != "report5-isolated"):
-        raise RuntimeError("Use tests/report5-integration/run.ps1: an isolated test cluster is required")
-    name = "report5_it_" + uuid4().hex
+            or parts.get("Application Name") != "bizconnect-it"):
+        raise RuntimeError("Use tests/integration/run-integration.ps1: an isolated test cluster is required")
+    name = "it_" + uuid4().hex
     admin = dict(host=parts["Host"], port=int(parts["Port"]), database="postgres",
                  user=parts["Username"], password=parts["Password"])
 
@@ -53,5 +53,5 @@ def database_url():
         else:
             os.environ["AI_ENVIRONMENT"] = previous_environment
         # name is generated locally, never derived from a caller-supplied database name.
-        assert name.startswith("report5_it_") and len(name) == 43
+        assert name.startswith("it_") and len(name) == 35
         asyncio.run(sql(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))

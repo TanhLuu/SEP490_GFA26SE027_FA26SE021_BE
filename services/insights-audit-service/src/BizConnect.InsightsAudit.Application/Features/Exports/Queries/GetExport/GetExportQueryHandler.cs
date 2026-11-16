@@ -10,8 +10,8 @@ public sealed class GetExportQueryHandler(ICurrentActor actor, IExportStore expo
     public async Task<ExportStatus> Handle(GetExportQuery request, CancellationToken ct)
     {
         var id = InsightsAuthorization.Require(actor, request.TenantId, "INSIGHTS_EXPORT");
-        var job = await exports.StatusAsync(request.Id, request.Audit, request.TenantId, id, ct) ?? throw new InsightsFailure(404, "EXPORT_NOT_FOUND");
-        if (!request.Audit) ReportingRules.Require(ReportingCatalog.Families.Contains(job.Kind), "REPORT_NOT_SUPPORTED", 410);
+        var job = await exports.StatusAsync(request.Id, request.Audit, request.TenantId, id, ct) ?? throw new InsightsFailure(InsightsFailureKind.NotFound, "EXPORT_NOT_FOUND");
+        if (!request.Audit) ReportingRules.Require(ReportingCatalog.Families.Contains(job.Kind), "REPORT_NOT_SUPPORTED", InsightsFailureKind.Gone);
         return job;
     }
 }

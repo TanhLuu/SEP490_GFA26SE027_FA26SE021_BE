@@ -1,0 +1,237 @@
+using BizConnect.BillingPayment.Infrastructure.External;
+using BizConnect.BillingPayment.Infrastructure.Persistence;
+using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Common;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Domain.Enums;
+using BizConnect.Testing.Integration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
+
+namespace BizConnect.BillingPayment.IntegrationTests;
+// Feature 9 "Invoices, PayOS payments and receiving accounts" of the Test Report.
+public sealed class PaymentSettlementTests(BillingDatabase fixture) : IClassFixture<BillingDatabase>
+{
+    private const string Merchant = "it-merchant", Checksum = "it-fixture-checksum", Secret = "it-fixture-reference";
+    private sealed class Runtime : IPayOsRuntime
+    {
+        private static readonly PayOsDestination Destination = new(Merchant, Secret, new("https://provider.invalid/"), new("https://return.invalid/"), new("https://cancel.invalid/"));
+        public Task<PayOsDestination> PlatformAsync(CancellationToken ct) => Task.FromResult(Destination);
+        public Task<PayOsDestination> DestinationAsync(string clientId, string reference, CancellationToken ct) =>
+            clientId == Merchant ? Task.FromResult(Destination) : throw new InvalidOperationException("Unexpected merchant configuration");
+    }
+
+    private sealed class Secrets : IPayOsSecretResolver
+    {
+        public Task<PayOsCredentials> ResolveAsync(string reference, CancellationToken ct)
+        {
+            Assert.Equal(Secret, reference);
+            return Task.FromResult(new PayOsCredentials(Merchant, "it-fixture-api-key", Checksum));
+        }
+    }
+
+    private sealed record Order(long Code, long Amount, string Reference, DateTimeOffset PaidAt, bool Timeout = false);
+    private sealed class Provider : HttpMessageHandler
+    {
+        public readonly ConcurrentDictionary<long, Order> Orders = new();
+        public int QueryCalls;
+        public bool GateFirstTwoQueries;
+        private readonly TaskCompletionSource bothQueries = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public HttpClient Client { get; }
+
+        public Provider() => Client = new HttpClient(this, disposeHandler: false);
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("provider.invalid", request.RequestUri!.Host);
+            Assert.Equal(Merchant, request.Headers.GetValues("x-client-id").Single());
+            var code = long.Parse(request.RequestUri.Segments.Last());
+            var order = Orders[code];
+            var calls = Interlocked.Increment(ref QueryCalls);
+            if (GateFirstTwoQueries && calls <= 2)
+            {
+                if (calls == 2)
+                    bothQueries.TrySetResult();
+                await bothQueries.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+            }
+
+            if (order.Timeout)
+                throw new TaskCanceledException("Fixture provider timeout");
+            var data = JsonSerializer.SerializeToElement(new { orderCode = order.Code, amount = order.Amount, amountPaid = order.Amount, status = "PAID", transactions = new[] { new { reference = order.Reference, amount = order.Amount, transactionDateTime = order.PaidAt.ToString("O") } } });
+            // The real HTTP adapter verifies this signature and parses the provider response.
+            var signature = PayOsProtocol.Sign(PayOsProtocol.DataInput(data), Checksum);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { code = "00", data, signature })
+            };
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                Client.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    private ServiceHost Api(Provider provider) => new(fixture.ConnectionString, ServiceHost.DirectoryFor("billing-payment-service", "BizConnect.BillingPayment.API"), services =>
+    {
+        services.RemoveAll<IPayOsRuntime>();
+        services.AddSingleton<IPayOsRuntime>(new Runtime());
+        services.RemoveAll<IPayOsClient>();
+        services.AddSingleton<IPayOsClient>(new PayOsClient(provider.Client, new Secrets()));
+    });
+    private async Task<PaymentIntent> Seed(Provider provider, string? bankReference = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var tenant = Guid.NewGuid();
+        await using var db = fixture.Open();
+        var account = await db.PayoutAccounts.FirstOrDefaultAsync(x => x.TenantId == null && x.Status == ActiveStatus.ACTIVE);
+        if (account is null)
+        {
+            account = new()
+            {
+                PayoutAccountId = Guid.NewGuid(), ScopeType = "PLATFORM", MerchantId = Merchant, Status = ActiveStatus.ACTIVE,
+                CredentialCiphertext = new byte[32], CredentialKeyVersion = "test", CreatedAt = now, UpdatedAt = now, Version = Guid.NewGuid()
+            };
+            db.Add(account);
+        }
+
+        var invoice = new Invoice
+        {
+            InvoiceId = Guid.NewGuid(),
+            TenantId = tenant,
+            PayerType = PayerType.TENANT,
+            PayerId = tenant,
+            PayeeType = PayeeType.PLATFORM,
+            PayeeId = null,
+            SourceType = InvoiceSourceType.PLATFORM_SUBSCRIPTION,
+            SourceId = Guid.NewGuid(),
+            InvoiceNumber = "IT-" + Guid.NewGuid().ToString("N"),
+            Description = "Platform subscription", PriceSourceType = "PLATFORM_PLAN_VERSION", PriceSourceId = Guid.NewGuid(),
+            Subtotal = 10000,
+            TotalAmount = 10000,
+            Status = InvoiceStatus.ISSUED,
+            IssuedAt = now,
+            DueAt = now.AddDays(1),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var code = Random.Shared.NextInt64(1, 9007199254740991);
+        var intent = new PaymentIntent
+        {
+            PaymentIntentId = Guid.NewGuid(),
+            InvoiceId = invoice.InvoiceId,
+            PayoutAccountId = account.PayoutAccountId,
+            ClientRequestId = Guid.NewGuid(),
+            RequestedAmount = 10000,
+            Status = PaymentIntentStatus.PENDING,
+            ProviderReference = code.ToString(),
+            DestinationReferenceSnapshot = Merchant,
+            CreatedAt = now,
+            UpdatedAt = now,
+            ExpiresAt = now.AddDays(1)
+        };
+        db.AddRange(invoice, intent);
+        await db.SaveChangesAsync();
+        provider.Orders[code] = new(code, 10000, bankReference ?? Guid.NewGuid().ToString("N"), now);
+        return intent;
+    }
+
+    private static object Payload(PaymentIntent intent, bool valid = true)
+    {
+        var data = JsonSerializer.SerializeToElement(new { orderCode = long.Parse(intent.ProviderReference!) });
+        return new
+        {
+            data,
+            signature = valid ? PayOsProtocol.Sign(PayOsProtocol.DataInput(data), Checksum) : new string ('0', 64)
+        };
+    }
+
+    private async Task AssertSettled(PaymentIntent intent)
+    {
+        await using var db = fixture.Open();
+        var invoice = await db.Invoices.SingleAsync(x => x.InvoiceId == intent.InvoiceId);
+        Assert.Equal(InvoiceStatus.PAID, invoice.Status);
+        Assert.Equal(10000, invoice.PaidAmount);
+        Assert.Equal(PaymentIntentStatus.SUCCEEDED, (await db.PaymentIntents.SingleAsync(x => x.PaymentIntentId == intent.PaymentIntentId)).Status);
+        Assert.Equal(1, await db.PaymentTransactions.CountAsync(x => x.PaymentIntentId == intent.PaymentIntentId));
+        Assert.Equal(invoice.PaidAmount, await db.PaymentTransactions.Where(x => x.InvoiceId == intent.InvoiceId && x.Status == PaymentTransactionStatus.SUCCEEDED && x.TransactionType == TransactionType.PAYMENT).SumAsync(x => x.Amount));
+        Assert.Equal(1, await db.Receipts.CountAsync(x => x.InvoiceId == intent.InvoiceId));
+        Assert.Equal(1, await db.OutboxMessages.CountAsync(x => x.AggregateId == intent.InvoiceId));
+    }
+
+    private async Task AssertUnsettled(PaymentIntent intent)
+    {
+        await using var db = fixture.Open();
+        var invoice = await db.Invoices.SingleAsync(x => x.InvoiceId == intent.InvoiceId);
+        Assert.Equal(InvoiceStatus.ISSUED, invoice.Status);
+        Assert.Equal(0, invoice.PaidAmount);
+        Assert.Equal(PaymentIntentStatus.PENDING, (await db.PaymentIntents.SingleAsync(x => x.PaymentIntentId == intent.PaymentIntentId)).Status);
+        Assert.False(await db.PaymentTransactions.AnyAsync(x => x.PaymentIntentId == intent.PaymentIntentId));
+        Assert.False(await db.PaymentTransactions.AnyAsync(x => x.InvoiceId == intent.InvoiceId));
+        Assert.False(await db.Receipts.AnyAsync(x => x.InvoiceId == intent.InvoiceId));
+        Assert.False(await db.OutboxMessages.AnyAsync(x => x.AggregateId == intent.InvoiceId));
+    }
+
+    [Fact(DisplayName = "IT-BILLING-001: A signed PayOS webhook racing a status refresh settles the invoice once; replaying the webhook changes nothing")]
+    public async Task IT_BILLING_001_WebhookAndRefreshSettleOnce()
+    {
+        using var provider = new Provider
+        {
+            GateFirstTwoQueries = true
+        };
+        var intent = await Seed(provider);
+        await using var api = Api(provider);
+        using var client = api.CreateClient();
+        async Task Webhook()
+        {
+            using var response = await client.PostAsJsonAsync("/api/billing/payos/webhook", Payload(intent));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        async Task Refresh()
+        {
+            using var scope = api.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<MediatR.IMediator>().Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentSynchronizeKnown.PaymentSynchronizeKnownCommand(intent.PaymentIntentId), default);
+        }
+
+        await Task.WhenAll(Webhook(), Refresh());
+        await Webhook();
+        await AssertSettled(intent);
+        await using var db = fixture.Open();
+        Assert.Single(await db.PaymentWebhookEvents.ToArrayAsync(), x => x.Payload.Contains(intent.ProviderReference!));
+    }
+
+    [Fact(DisplayName = "IT-BILLING-002: Malformed, wrongly signed, unknown-order or wrong-amount webhooks leave the invoice unpaid")]
+    public async Task IT_BILLING_002_InvalidWebhooksDoNotSettle()
+    {
+        using var provider = new Provider();
+        var intent = await Seed(provider);
+        await using var api = Api(provider);
+        using var client = api.CreateClient();
+        using (var malformed = await client.PostAsJsonAsync("/api/billing/payos/webhook", new { signature = "missing-data" }))
+            Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        using (var invalid = await client.PostAsJsonAsync("/api/billing/payos/webhook", Payload(intent, false)))
+            Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
+        Assert.Equal(0, provider.QueryCalls);
+        await AssertUnsettled(intent);
+        using (var unknown = await client.PostAsJsonAsync("/api/billing/payos/webhook", Payload(new PaymentIntent { ProviderReference = "9007199254740990" })))
+            Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Equal(0, provider.QueryCalls);
+        var code = long.Parse(intent.ProviderReference!);
+        provider.Orders[code] = provider.Orders[code] with
+        {
+            Amount = 9999
+        };
+        using (var mismatch = await client.PostAsJsonAsync("/api/billing/payos/webhook", Payload(intent)))
+            Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
+        await AssertUnsettled(intent);
+    }
+}

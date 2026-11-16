@@ -26,12 +26,12 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
         var existing = await db.EngagementNarrativeJobs.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.RequestedByAccountId == actor && x.ClientRequestId == requestId, ct);
         if (existing is not null)
         {
-            ReportingRules.Require(existing.CompanyId == company, "AI_ANALYSIS_REQUEST_CONFLICT", 409);
+            ReportingRules.Require(existing.CompanyId == company, "AI_ANALYSIS_REQUEST_CONFLICT", InsightsFailureKind.Conflict);
             await tx.CommitAsync(ct); return View(existing);
         }
         var pending = await db.EngagementNarrativeJobs.CountAsync(x => x.TenantId == tenant && x.RequestedByAccountId == actor && (x.Status == EngagementJobStatus.QUEUED || x.Status == EngagementJobStatus.RUNNING), ct);
         // Jobs run in turn on the association's model slots, so an AA may queue a whole review session.
-        ReportingRules.Require(pending < MaxPendingPerAccount, "AI_ANALYSIS_QUEUE_LIMIT", 429);
+        ReportingRules.Require(pending < MaxPendingPerAccount, "AI_ANALYSIS_QUEUE_LIMIT", InsightsFailureKind.RateLimited);
         var job = new EngagementNarrativeJob { JobId = Guid.NewGuid(), TenantId = tenant, CompanyId = company,
             RequestedByAccountId = actor, ClientRequestId = requestId, RequestedAt = Now,
             PreparedSummaryJson = preparation?.InteractionSummaryJson, SubjectVersion = preparation?.SubjectVersion, ExpectedLevel = preparation?.ExpectedLevel };
@@ -87,7 +87,7 @@ public sealed class EngagementNarrativeJobs(InsightsAuditDbContext db, TimeProvi
 
     public async Task<bool> PrepareAsync(Guid jobId, Guid leaseToken, EngagementNarrativePreparation preparation, CancellationToken ct)
     {
-        ReportingRules.Require(Encoding.UTF8.GetByteCount(preparation.InteractionSummaryJson) <= 16384 && preparation.SubjectVersion.Length == 64 && preparation.ExpectedLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN", "AI_CONTRACT_INVALID", 503);
+        ReportingRules.Require(Encoding.UTF8.GetByteCount(preparation.InteractionSummaryJson) <= 16384 && preparation.SubjectVersion.Length == 64 && preparation.ExpectedLevel is "LOW" or "MEDIUM" or "HIGH" or "UNKNOWN", "AI_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
         var now = Now;
         return await db.EngagementNarrativeJobs.Where(x => x.JobId == jobId && x.Status == EngagementJobStatus.RUNNING && x.LeaseToken == leaseToken && x.LeaseUntil > now && x.PreparedSummaryJson == null)
             .ExecuteUpdateAsync(x => x.SetProperty(j => j.PreparedSummaryJson, preparation.InteractionSummaryJson)

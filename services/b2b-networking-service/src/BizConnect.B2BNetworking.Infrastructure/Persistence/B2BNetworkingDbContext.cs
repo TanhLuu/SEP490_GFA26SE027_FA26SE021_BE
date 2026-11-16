@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Rules;
@@ -36,13 +37,8 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        ProjectionModel.Configure(modelBuilder);
-        BusinessNeedModel.Configure(modelBuilder);
-        NetworkingModel.Configure(modelBuilder);
-        MessagingModel.Configure(modelBuilder);
-        MeetingModel.Configure(modelBuilder);
-        RecommendationModel.Configure(modelBuilder);
-        AdminActivityModel.Configure(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(B2BNetworkingDbContext).Assembly);
+        ConfigurationConventions.Apply(modelBuilder);
         BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
     }
 

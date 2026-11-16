@@ -1,3 +1,4 @@
+using BizConnect.Persistence;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
 using BizConnect.IAM.Application;
@@ -22,7 +23,9 @@ if (args.Contains("--bootstrap-super-admin", StringComparer.Ordinal))
     }
 }
 var bootstrapCommand = args is ["--bootstrap-super-admin"];
-var builder = WebApplication.CreateBuilder(bootstrapCommand ? Array.Empty<string>() : args);
+if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
+    throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
+var builder = WebApplication.CreateBuilder(bootstrapCommand ? Array.Empty<string>() : args.Where(x => x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "iam-service");
 
@@ -103,6 +106,15 @@ builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
         "iam-mfa" => new(policy, caller, mfa.PermitLimit, mfa.WindowSeconds), _ => null };
 });
 var app = builder.Build();
+if (args is ["system-seed"])
+{
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.IAM.Infrastructure.Persistence.IAMDbContext>();
+    using var seedScope = app.Services.CreateScope();
+    await seedScope.ServiceProvider.GetRequiredService<BizConnect.IAM.Application.Abstractions.IAuthorizationSeeder>().SeedAsync(CancellationToken.None);
+    await app.DisposeAsync();
+    return;
+}
+
 
 if (args is ["personal-data", ..])
 {
@@ -113,6 +125,7 @@ if (args is ["personal-data", ..])
 }
 if (bootstrapCommand)
 {
+    await app.Services.InitializeOwnedDatabaseAsync<BizConnect.IAM.Infrastructure.Persistence.IAMDbContext>();
     Environment.ExitCode = await BizConnect.IAM.API.Administration.SuperAdminBootstrapCommand.RunAsync(app.Services);
     await app.DisposeAsync();
     return;

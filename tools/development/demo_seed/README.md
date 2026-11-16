@@ -22,6 +22,7 @@ Mật khẩu chung cho mọi tài khoản tạo ra: **Test@12345**. Danh sách t
 ## Yêu cầu
 
 - Các service, Gateway, PostgreSQL và RabbitMQ đang chạy trên **DB mới** và đã chạy migration.
+- Seed nền tự nạp một lần khi khởi động service sau migration; cũng có thể nạp trước bằng `powershell -NoProfile -ExecutionPolicy Bypass -File tools/seed-system.ps1`. Demo chỉ sử dụng danh mục hệ thống, không tạo lại ngành nghề, đơn vị tính hoặc định nghĩa tính năng/hạn mức.
 - Super Admin tạo theo cách cũ: bootstrap theo [SUPER-ADMIN-BOOTSTRAP.md](../../../docs/SUPER-ADMIN-BOOTSTRAP.md) (mục 10 của tài liệu cấu hình lần đầu), rồi cài MFA. Bộ seed không tạo SA.
 - .NET 8 SDK, để build 2 công cụ phụ trong `tools/`:
   - `hasher`: băm mật khẩu bằng chính `AccountPasswordHasher` của IAM.

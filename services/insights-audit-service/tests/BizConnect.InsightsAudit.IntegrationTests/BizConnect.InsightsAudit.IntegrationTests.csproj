@@ -12,9 +12,4 @@
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Infrastructure/BizConnect.InsightsAudit.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.API/BizConnect.InsightsAudit.API.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../../../../tests/shared/Report5Assembly.cs" Link="Report5/Report5Assembly.cs" />
-    <Compile Include="../../../../tests/shared/Report5Postgres.cs" Link="Report5/Report5Postgres.cs" />
-    <Compile Include="../../../../tests/shared/Report5Api.cs" Link="Report5/Report5Api.cs" />
-  </ItemGroup>
 </Project>

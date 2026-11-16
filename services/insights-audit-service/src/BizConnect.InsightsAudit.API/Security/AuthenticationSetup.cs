@@ -28,7 +28,7 @@ public sealed class IamAuthentication(IOptionsMonitor<AuthenticationSchemeOption
             !string.Equals(value.Scheme,"Bearer",StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(value.Parameter) || value.Parameter.Length>8192 || value.Parameter.Any(char.IsWhiteSpace))return AuthenticateResult.Fail("Invalid authentication.");
         try { var claims=await iam.ProjectAsync(value.Parameter,Request.Path,Context.RequestAborted);
             return AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity(claims,Scheme.Name)),Scheme.Name));
-        }catch(InsightsFailure e)when(e.Status==401){return AuthenticateResult.Fail("Invalid authentication.");}
+        }catch(InsightsFailure e)when(e.Kind==BizConnect.InsightsAudit.Domain.Rules.InsightsFailureKind.Unauthenticated){return AuthenticateResult.Fail("Invalid authentication.");}
     }
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {Response.Headers.WWWAuthenticate="Bearer";return Results.Problem(statusCode:401,title:"UNAUTHORIZED",extensions:new Dictionary<string,object?>{{"code","UNAUTHORIZED"}}).ExecuteAsync(Context);}

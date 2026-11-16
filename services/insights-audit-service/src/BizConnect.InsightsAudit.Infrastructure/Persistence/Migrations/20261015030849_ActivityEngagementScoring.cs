@@ -227,23 +227,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                 columns: new[] { "description", "display_order", "name" },
                 values: new object[] { "Có tài khoản chủ doanh nghiệp đăng nhập thành công trong kỳ; đây là hoạt động toàn nền tảng.", 10, "Đăng nhập ứng dụng" });
 
-            migrationBuilder.InsertData(
-                table: "EngagementSignalDefinition",
-                columns: new[] { "engagement_signal_definition_id", "code", "created_at", "description", "direction", "display_order", "name", "source_service", "status", "updated_at", "version" },
-                values: new object[,]
-                {
-                    { new Guid("27696833-1ffa-9578-5207-f4ce78b9ea46"), "COMMUNITY_PARTICIPATIONS", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số khảo sát không ẩn danh và phiên biểu quyết đã tham gia; không lấy nội dung câu trả lời hoặc lá phiếu.", "POSITIVE", 30, "Khảo sát và biểu quyết", "community-event-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L },
-                    { new Guid("bcfffff9-35fc-da15-169d-b91a63cf6e08"), "B2B_POSTS_PUBLISHED", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), "Số bài Muốn Mua/Muốn Bán đăng lần đầu trong kỳ và có phạm vi hiệp hội; không tính bản nháp hoặc bài riêng tư.", "POSITIVE", 40, "Đăng bài B2B", "b2b-networking-service", "ACTIVE", new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), 1L }
-                });
 
-            migrationBuilder.InsertData(
-                table: "EngagementRiskPolicyWeight",
-                columns: new[] { "engagement_risk_policy_id", "signal_code", "cap", "weight" },
-                values: new object[,]
-                {
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "B2B_POSTS_PUBLISHED", 3m, 5m },
-                    { new Guid("6f1c2b7e-3d4a-4e59-9a8b-1c2d3e4f5a60"), "COMMUNITY_PARTICIPATIONS", 2m, 5m }
-                });
 
             // All associations adopt the five approved criteria. Scheduling and renewal horizons are retained.
             migrationBuilder.Sql("""

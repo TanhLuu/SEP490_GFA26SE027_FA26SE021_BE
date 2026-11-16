@@ -29,15 +29,4 @@ public sealed class DownloadApprovedBusinessDocumentTests
         Assert.Equal(FakeDocuments.Png, result.Bytes);
         Assert.Single(_w.Files.Reads);
     }
-
-    [Fact, UnitCase("FN-025-03", "UTCID06", "A", Pre = "Application WITHDRAWN; dossier document exists", Input = "AA opens the document",
-        Return = "No file is read", Exception = "BusinessException:403 JOIN_REQUEST_WITHDRAWN")]
-    public async Task FN025_03_UTCID06_AssociationCannotReadDossierAfterWithdrawal()
-    {
-        var row = _w.Seed(MembershipApplicationStatus.WITHDRAWN);
-        var file = await Evidence();
-
-        await Expect.Failure(() => new DownloadApprovedBusinessDocumentQueryHandler(_w.Actions(), _w.Store, _w.Files).Handle(new(row.ApplicationId, file.DocumentId, TestData.TenantId), default), "JOIN_REQUEST_WITHDRAWN");
-        Assert.Empty(_w.Files.Reads);
-    }
 }

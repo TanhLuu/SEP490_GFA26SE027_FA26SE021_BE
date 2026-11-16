@@ -312,13 +312,18 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
 
 ## 7. Áp migration
 
+Mặc định service tự tạo DB còn thiếu và áp migration khi khởi động, trước seed và worker.
+Sau khi pull code, chỉ cần chạy bản service mới có migration đi kèm; các schema hiệp hội đã READY
+cũng được nâng cấp tự động. Quyền DB và cấu hình VPS: [DATABASE-STARTUP.md](DATABASE-STARTUP.md).
+Các lệnh bên dưới là lựa chọn chạy thủ công trước khi mở service.
+
 Cài công cụ EF Core (một lần; đã có thì bỏ qua):
 
 ```powershell
 dotnet tool install dotnet-ef --tool-path .artifacts/ef-local --version 8.0.11
 ```
 
-**Dừng mọi service trước khi áp migration.** Lệnh dưới chỉ cập nhật schema theo repo, không xóa dữ liệu.
+**Nếu chọn áp migration thủ công, dừng service trước.** Nội dung thay đổi dữ liệu/cấu trúc tuân theo từng migration.
 
 Mỗi service cần đúng project khởi động (project có package `Microsoft.EntityFrameworkCore.Design`). Company và Notification có hai DbContext (bảng dùng chung và schema hiệp hội) nên phải chỉ rõ context của bảng dùng chung. Schema hiệp hội được cập nhật riêng ở [mục 8](#8-schema-riêng-theo-hiệp-hội).
 
@@ -360,9 +365,23 @@ try { & ./.venv/Scripts/python.exe -m alembic upgrade head; if ($LASTEXITCODE -n
 finally { Pop-Location; Remove-Item Env:ConnectionStrings__DefaultConnection -ErrorAction SilentlyContinue; $cfg = $null }
 ```
 
-Migration đã bao gồm RLS (policy `bizconnect_tenant_isolation`), mã hóa dữ liệu cá nhân và sổ đăng ký schema hiệp hội. Mỗi lần **pull code mới có migration**, chạy lại mục này, rồi chạy `upgrade` cho schema hiệp hội ở [mục 8](#8-schema-riêng-theo-hiệp-hội).
+Migration đã bao gồm RLS (policy `bizconnect_tenant_isolation`), mã hóa dữ liệu cá nhân và sổ đăng ký schema hiệp hội.
+Các bước thủ công ở mục này và mục 8 chỉ cần khi tắt `Database__AutoMigrate` hoặc cần chạy riêng để chẩn đoán.
 
 ---
+
+### Nạp dữ liệu nền sau migration
+
+Mỗi service có một bộ seed tại `Persistence/Seeding/`, tự nạp một lần khi chạy service sau migration.
+Nếu cần nạp trước khi mở API, chạy từ thư mục BE:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/seed-system.ps1
+```
+
+Lệnh này tự khởi tạo DB/migration trước khi nạp dữ liệu nền vào DB thuộc từng service; phần seed
+đã có dấu hoàn tất sẽ được bỏ qua, kể cả khi quản trị viên sửa hoặc xóa giá trị mặc định.
+Không tạo tài khoản SA hay dữ liệu demo. Chi tiết: [SYSTEM-SEEDS.md](SYSTEM-SEEDS.md).
 
 ## 8. Schema riêng theo hiệp hội
 
@@ -370,7 +389,9 @@ Migration đã bao gồm RLS (policy `bizconnect_tenant_isolation`), mã hóa d�
 - **Schema được tạo khi hiệp hội được kích hoạt**, không phải lúc gửi đơn. Luồng: đăng ký → SA duyệt → thanh toán gói nền tảng → Platform gọi `POST api/internal/tenant-storage/{tenantId}` tới 4 service → mỗi service tạo schema, chạy migration của schema và ghi **READY** → hiệp hội chuyển **ACTIVE** khi cả 4 nơi READY. Bước kích hoạt sau thanh toán cần RabbitMQ ([mục 9.2](#92-rabbitmq)).
 - Chế độ `Isolated` được bật ở [mục 5.1](#51-khóa-rsa-trust-giữa-service-schema-theo-hiệp-hội). Nếu máy đã đặt sẵn `TenantSchemas:Mode` khác thì giữ nguyên giá trị đó.
 
-**Sau khi pull code có migration mới của schema hiệp hội** (`AssociationMigrations` ở Company/Community/Notification, `app/migrations_association` ở AI): dừng service rồi áp cho mọi hiệp hội đã READY:
+**Sau khi pull code có migration mới của schema hiệp hội**, khởi động service sẽ tự nâng cấp.
+Nếu cần chạy riêng khi service đang dừng (`AssociationMigrations` ở Company/Community/Notification,
+`app/migrations_association` ở AI), dùng các lệnh thủ công sau:
 
 ```powershell
 foreach ($s in @(@('company-membership','CompanyMembership'), @('community-event','CommunityEvent'), @('notification','Notification'))) {

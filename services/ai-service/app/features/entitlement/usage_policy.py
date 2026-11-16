@@ -5,7 +5,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from functools import wraps
 
-from app.api.dependencies.service_auth import BoundaryError
+from app.core.errors import BoundaryError
 from app.models.usage_policy import AiUsagePolicy
 from app.features.entitlement.usage_policy_schemas import UsageConfiguration, DEFAULT_USAGE_CONFIGURATION
 from app.core.errors import ErrorCode, ExecutionError

@@ -11,7 +11,7 @@ public sealed class UpdateEngagementSettingsCommandHandler(ICurrentActor actor, 
     public async Task<EngagementTenantSettingsView> Handle(UpdateEngagementSettingsCommand request, CancellationToken ct)
     {
         var account = InsightsAuthorization.RequireMemberSupport(actor, request.TenantId);
-        ReportingRules.Require(actor.Role == "ASSOCIATION_ADMIN", "FORBIDDEN", 403);
+        ReportingRules.Require(actor.Role == "ASSOCIATION_ADMIN", "FORBIDDEN", InsightsFailureKind.Forbidden);
         var stored = await store.FindAsync(request.TenantId, ct);
         var settings = stored ?? EngagementTenantRules.Default(request.TenantId);
         var change = request.Change;

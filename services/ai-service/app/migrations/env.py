@@ -43,5 +43,7 @@ if context.is_offline_mode():
     context.configure(url=connection_url(), target_metadata=target_metadata, literal_binds=True, dialect_opts={"paramstyle": "named"})
     with context.begin_transaction():
         context.run_migrations()
+elif (connection := context.config.attributes.get("connection")) is not None:
+    run_migrations(connection)
 else:
     asyncio.run(run_online())

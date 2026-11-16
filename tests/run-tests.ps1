@@ -80,7 +80,7 @@ Push-Location $root
 try {
     if ($Suite -in @("All", "Unit")) { Invoke-UnitTests }
     if ($Suite -in @("All", "Integration")) {
-        & (Join-Path $PSScriptRoot "report5-integration/run.ps1") -Python $Python -Docker $Docker -Configuration $Configuration -ResultsDirectory (Join-Path $results "integration")
+        & (Join-Path $PSScriptRoot "integration/run-integration.ps1") -Python $Python -Docker $Docker -Configuration $Configuration -ResultsDirectory (Join-Path $results "integration")
     }
     Write-Output "Completed $Suite tests. Results: $results"
 }
