@@ -2,9 +2,7 @@ using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AcceptMeet
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CancelMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CompleteMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CreateMeeting;
-using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.DeclineMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.RescheduleMeeting;
-using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetConnectionParticipants;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetMeetingHistory;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Queries.GetMeetings;
@@ -18,20 +16,17 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 public sealed record CreateMeetingInput([Required, MaxLength(250)] string Title, string? Description, [Required] string MeetingType,
-    string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, [Required] IReadOnlyList<ParticipantIdentity> InvitedParticipants, Guid? TenantId = null);
+    string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, Guid? TenantId = null);
 public sealed record RescheduleMeetingInput([Required] long? ExpectedVersion, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 public sealed record MeetingVersionInput([Required] long? ExpectedVersion);
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b")]
 public sealed class MeetingsController(ISender sender) : ControllerBase
 {
-    [HttpGet("connections/{connectionId:guid}/participants")]
-    public Task<IReadOnlyList<CompanyRepresentative>> Participants(Guid companyId, Guid connectionId, CancellationToken ct) =>
-        sender.Send(new GetConnectionParticipantsQuery(companyId, connectionId), ct);
     [HttpPost("connections/{connectionId:guid}/meetings")]
     public async Task<ActionResult<MeetingView>> Create(Guid companyId, Guid connectionId, CreateMeetingInput input, CancellationToken ct)
     {
         var result = await sender.Send(new CreateMeetingCommand(companyId, connectionId, input.Title, input.Description,
-            input.MeetingType, input.LocationText, input.MeetingUrl, input.StartsAt, input.EndsAt, input.InvitedParticipants, input.TenantId), ct);
+            input.MeetingType, input.LocationText, input.MeetingUrl, input.StartsAt, input.EndsAt, input.TenantId), ct);
         return StatusCode(StatusCodes.Status201Created, result);
     }
     [HttpGet("meetings")]
@@ -46,8 +41,6 @@ public sealed class MeetingsController(ISender sender) : ControllerBase
         sender.Send(new GetMeetingHistoryQuery(companyId, meetingId, page, pageSize), ct);
     [HttpPost("meetings/{meetingId:guid}/accept")]
     public Task<MeetingView> Accept(Guid companyId, Guid meetingId, CancellationToken ct) => sender.Send(new AcceptMeetingCommand(companyId, meetingId), ct);
-    [HttpPost("meetings/{meetingId:guid}/decline")]
-    public Task<MeetingView> Decline(Guid companyId, Guid meetingId, CancellationToken ct) => sender.Send(new DeclineMeetingCommand(companyId, meetingId), ct);
     [HttpPost("meetings/{meetingId:guid}/reschedule")]
     public Task<MeetingView> Reschedule(Guid companyId, Guid meetingId, RescheduleMeetingInput input, CancellationToken ct) =>
         sender.Send(new RescheduleMeetingCommand(companyId, meetingId, input.ExpectedVersion!.Value, input.StartsAt, input.EndsAt), ct);

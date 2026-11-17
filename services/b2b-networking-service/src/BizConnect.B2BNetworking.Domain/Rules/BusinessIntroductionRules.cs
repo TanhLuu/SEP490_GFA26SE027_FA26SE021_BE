@@ -11,6 +11,9 @@ public static class BusinessIntroductionRules
         _ = CompanyPairRules.Create(from, to);
         if (!DomainEnum.TryParse<IntroducerType>(type, out var introducerType) || introducer == Guid.Empty || need == Guid.Empty)
             throw new NetworkingRuleViolation("INVALID_INTRODUCTION");
+        // An introduction is made by a third company; introducing oneself is simply a connection request.
+        if (introducer == from || introducer == to)
+            throw new NetworkingRuleViolation("SELF_INTRODUCTION_NOT_ALLOWED");
         return new()
         {
             IntroductionId = Guid.NewGuid(),

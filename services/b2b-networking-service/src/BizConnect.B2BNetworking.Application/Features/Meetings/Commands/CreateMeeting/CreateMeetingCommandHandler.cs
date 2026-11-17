@@ -7,9 +7,10 @@ using MediatR;
 
 namespace BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CreateMeeting;
 
-/// <summary>Proposes a meeting on a connection; every participant must represent one of its two companies.</summary>
+/// <summary>Proposes a meeting from a conversation: the proposer and the counterpart company's representative are invited;
+/// the app does not choose participants.</summary>
 public sealed class CreateMeetingCommandHandler(IMeetingStore repository, IMeetingUnitOfWork uow, ICurrentActor actor, IClock clock,
-    MemberBenefitGate benefits, MeetingActions meetings) : IRequestHandler<CreateMeetingCommand, MeetingView>
+    MemberBenefitGate benefits, MeetingActions meetings, ICompanyRepresentativeDirectory representatives) : IRequestHandler<CreateMeetingCommand, MeetingView>
 {
     public Task<MeetingView> Handle(CreateMeetingCommand r, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
     {
@@ -18,15 +19,12 @@ public sealed class CreateMeetingCommandHandler(IMeetingStore repository, IMeeti
         // Validate and verify every identity before opening the write transaction.
         var meeting = MeetingRules.Create(r.ConnectionId, account, r.Title, r.Description, r.MeetingType,
             r.LocationText, r.MeetingUrl, r.StartsAt, r.EndsAt, clock.UtcNow);
+        var counterpart = connection.CompanyAId == r.CompanyId ? connection.CompanyBId : connection.CompanyAId;
+        var invited = (await representatives.GetAsync(counterpart, ct))
+            .Where(x => x.AccountId != account).Select(x => new ParticipantIdentity(counterpart, x.AccountId)).Distinct().ToList();
+        if (invited.Count == 0) throw new RequestFailure(409, "MEETING_COUNTERPART_REPRESENTATIVE_REQUIRED");
         var identities = new List<ParticipantIdentity> { new(r.CompanyId, account) };
-        if (r.InvitedParticipants is null || r.InvitedParticipants.Count is < 1 or > 99)
-            throw new RequestFailure(400, "INVALID_MEETING_PARTICIPANT_COUNT");
-        identities.AddRange(r.InvitedParticipants);
-        if (identities.Any(x => x is null || x.CompanyId == Guid.Empty || x.AccountId == Guid.Empty) ||
-            identities.Select(x => x.AccountId).Distinct().Count() != identities.Count)
-            throw new RequestFailure(400, "INVALID_OR_DUPLICATE_MEETING_PARTICIPANT");
-        if (!identities.Any(x => x.CompanyId == connection.CompanyAId) || !identities.Any(x => x.CompanyId == connection.CompanyBId))
-            throw new RequestFailure(400, "MEETING_BOTH_COMPANIES_REQUIRED");
+        identities.AddRange(invited);
         foreach (var identity in identities) await meetings.VerifyAsync(identity, connection, ct);
         var contexts = await repository.TenantContextsAsync(r.ConnectionId, ct);
         var tenant = r.TenantId ?? (contexts.Count == 1 ? contexts[0] : throw new RequestFailure(400, "MEMBERSHIP_BENEFIT_TENANT_REQUIRED"));

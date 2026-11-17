@@ -12,7 +12,8 @@ namespace BizConnect.B2BNetworking.Application.Features.Meetings;
 public sealed class MeetingActions(IMeetingStore repository, IMeetingUnitOfWork uow, IMeetingParticipantVerifier verifier,
     ICurrentActor actor, IClock clock, IOutboxStore outbox)
 {
-    public Task<MeetingView> RespondAsync(Guid company, Guid id, bool accept, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
+    /// <summary>An invitee accepts. Not taking part is a cancellation (Cancel), so there is no separate decline.</summary>
+    public Task<MeetingView> AcceptAsync(Guid company, Guid id, CancellationToken ct) => MeetingExecution.RunAsync(async () =>
     {
         var account = NetworkingExecution.Owner(actor, company);
         return await uow.ExecuteAsync(async token =>
@@ -22,15 +23,10 @@ public sealed class MeetingActions(IMeetingStore repository, IMeetingUnitOfWork 
             var participants = await repository.ParticipantsAsync(id, token);
             var own = participants.SingleOrDefault(x => x.AccountId == account && x.CompanyId == company)
                 ?? throw new RequestFailure(403, "MEETING_OWN_PARTICIPANT_REQUIRED");
-            own.Respond(account, accept, clock.UtcNow);
+            own.Respond(account, true, clock.UtcNow);
             var connection = await RequireConnectionAsync(company, meeting.ConnectionId, false, token);
-            if (accept && meeting.ConfirmIfReady(participants, CompanyPairRules.Create(connection.CompanyAId, connection.CompanyBId)))
+            if (meeting.ConfirmIfReady(participants, CompanyPairRules.Create(connection.CompanyAId, connection.CompanyBId)))
                 await RecordAsync(meeting, "CONFIRMED", "Meeting confirmed", account, token);
-            if (!accept)
-            {
-                meeting.Cancel(meeting.Version);
-                await RecordAsync(meeting, "DECLINED", "Đối tác từ chối lời mời tham gia lịch hẹn", account, token);
-            }
             return MeetingView.From(meeting);
         }, ct);
     });
@@ -78,7 +74,6 @@ public sealed class MeetingActions(IMeetingStore repository, IMeetingUnitOfWork 
                 "CONFIRMED" => "BizConnect.B2BNetworking.MeetingConfirmed.v1",
                 "RESCHEDULED" => "BizConnect.B2BNetworking.MeetingRescheduled.v1",
                 "CANCELLED" => "BizConnect.B2BNetworking.MeetingCancelled.v1",
-                "DECLINED" => "BizConnect.B2BNetworking.MeetingDeclined.v1",
                 _ => "BizConnect.B2BNetworking.MeetingCompleted.v1"
             },
             AggregateType = "Meeting",

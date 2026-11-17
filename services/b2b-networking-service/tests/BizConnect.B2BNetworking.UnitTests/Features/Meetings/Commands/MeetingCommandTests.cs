@@ -1,6 +1,7 @@
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.Meetings;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AcceptMeeting;
 using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.CancelMeeting;
-using BizConnect.B2BNetworking.Application.Features.Meetings.Commands.DeclineMeeting;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.B2BNetworking.Domain.Rules;
@@ -41,12 +42,18 @@ public sealed class MeetingCommandTests
         Assert.Single(_w.Meetings.History);
     }
 
-    [Fact, UnitCase("FN-040-02", "UTCID04", "N", Pre = "Meeting proposed by A; B invited", Input = "B declines", Return = "Meeting CANCELLED")]
-    public async Task FN040_02_UTCID04_DeclineCancelsMeeting()
+    [Fact, UnitCase("FN-040-02", "UTCID04", "B", Pre = "Meeting proposed by A; B invited; the start time has come", Input = "B accepts",
+        Return = "Still PROPOSED", Exception = "RequestFailure 409 MEETING_RESPONSE_WINDOW_ENDED")]
+    public async Task FN040_02_UTCID04_AcceptingAtStartTimeIsRefused()
     {
         var (meeting, _) = ProposedToB();
+        meeting.StartsAt = _w.Clock.UtcNow;
 
-        Assert.Equal("CANCELLED", (await new DeclineMeetingCommandHandler(_w.MeetingActions()).Handle(new DeclineMeetingCommand(_w.B, meeting.MeetingId), default)).Status);
+        var failure = await Assert.ThrowsAsync<RequestFailure>(() =>
+            new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId), default));
+
+        Assert.Equal("MEETING_RESPONSE_WINDOW_ENDED", failure.Code);
+        Assert.Equal("PROPOSED", MeetingView.From(meeting).Status);
     }
 
     // FN-040-03 Cancel or complete a meeting

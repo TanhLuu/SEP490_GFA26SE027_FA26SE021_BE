@@ -35,6 +35,13 @@ public sealed class NetworkingRulesTests
         Assert.Equal("Hai bên cùng lĩnh vực logistics", intro.Message);
     }
 
+    [Fact]
+    public void Introducing_oneself_is_refused_because_it_is_a_connection_request()
+    {
+        Assert.Equal("SELF_INTRODUCTION_NOT_ALLOWED", Violation(() => BusinessIntroductionRules.Send("BUSINESS", _a, _a, _b, null, null, T0)));
+        Assert.Equal("SELF_INTRODUCTION_NOT_ALLOWED", Violation(() => BusinessIntroductionRules.Send("BUSINESS", _b, _a, _b, null, null, T0)));
+    }
+
     // FN-038-02 View, accept or decline requests
     [Fact, UnitCase("FN-038-02", "UTCID01", "N", Pre = "PENDING request A -> B", Input = "B accepts", Return = "CONNECTED; connected time set")]
     public void FN038_02_UTCID01_RecipientAccepts()

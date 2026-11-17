@@ -29,7 +29,9 @@ public sealed class PaymentStore(BillingPaymentDbContext db) : IPaymentStore, IP
     public async Task<PayoutAccount?> ActiveAccountAsync(Guid? tenant, CancellationToken ct)
     {
         await BillingTransactions.LockAsync(db, tenant is { } id ? BillingTransactions.TenantKey(id) : "billing-platform-merchant", ct);
-        return await db.PayoutAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.Status == ActiveStatus.ACTIVE, ct);
+        return tenant is null
+            ? await PayoutAccountStore.PlatformAsync(() => db.PayoutAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == null && x.Status == ActiveStatus.ACTIVE, ct))
+            : await db.PayoutAccounts.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenant && x.Status == ActiveStatus.ACTIVE, ct);
     }
 
     public Task<PaymentTransaction?> TransactionAsync(string id, CancellationToken ct) => db.PaymentTransactions.SingleOrDefaultAsync(x => x.ProviderTransactionId == id, ct);

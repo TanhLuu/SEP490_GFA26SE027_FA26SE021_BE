@@ -4,7 +4,7 @@ using MediatR;
 
 namespace BizConnect.B2BNetworking.Application.Features.Networking.Commands.SendBusinessIntroduction;
 
-/// <summary>An eligible member introduces one company to another inside their association.</summary>
+/// <summary>An eligible member introduces two other companies of their association to each other.</summary>
 public sealed class SendBusinessIntroductionCommandHandler(ICurrentActor actor, IMemberReferralFeatureGate feature,
     INetworkingStore repository, ConnectionContextValidator contexts, INetworkingUnitOfWork unitOfWork, IClock clock,
     NetworkingActions networking) : IRequestHandler<SendBusinessIntroductionCommand, IntroductionView>

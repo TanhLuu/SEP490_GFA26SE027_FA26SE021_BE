@@ -48,7 +48,7 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         "BizConnect.B2BNetworking.BusinessIntroductionResponded.v1", "BizConnect.B2BNetworking.B2BMessageSent.v1",
         "BizConnect.B2BNetworking.MeetingProposed.v1", "BizConnect.B2BNetworking.MeetingConfirmed.v1",
         "BizConnect.B2BNetworking.MeetingRescheduled.v1", "BizConnect.B2BNetworking.MeetingCancelled.v1",
-        "BizConnect.B2BNetworking.MeetingCompleted.v1", "BizConnect.B2BNetworking.MeetingDeclined.v1"
+        "BizConnect.B2BNetworking.MeetingCompleted.v1"
     ];
 
     public async Task<bool> DispatchOneAsync(CancellationToken ct)

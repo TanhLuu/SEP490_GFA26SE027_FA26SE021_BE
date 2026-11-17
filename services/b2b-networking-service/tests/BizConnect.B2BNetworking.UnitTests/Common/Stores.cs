@@ -141,6 +141,9 @@ public sealed class MeetingStore : IMeetingStore
     public readonly List<Meeting> Meetings = new();
     public readonly List<MeetingParticipant> Participants = new();
     public readonly List<MeetingHistory> History = new();
+    public readonly List<Guid> Contexts = new();
+
+    public Task<IReadOnlyList<Guid>> TenantContextsAsync(Guid connection, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>(Contexts);
 
     public Task<Connection?> ConnectionAsync(Guid company, Guid id, CancellationToken ct) =>
         Task.FromResult(Connections.FirstOrDefault(c => c.ConnectionId == id && (c.CompanyAId == company || c.CompanyBId == company)));
