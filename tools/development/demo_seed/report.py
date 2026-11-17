@@ -31,6 +31,10 @@ def write():
             (select count(*) from mfa_factor m where m.account_id=a.account_id and m.status='ACTIVE') mfa
         from account a left join account_role_assignment ara on ara.account_id=a.account_id and ara.status='ACTIVE'
         left join role r on r.role_id=ara.role_id order by a.email""")
+    demo_emails = {f"b{n}@gmail.com" for n in D.BUSINESS_NUMBERS}
+    demo_emails.update(f"aa{i}@gmail.com" for i in range(1, 31))
+    demo_emails.update(f"aa{i}c{k}@gmail.com" for i in range(1, 31) for k in range(1, 6))
+    accts = [a for a in accts if a["email"].lower() in demo_emails]
     companies = {r["company_id"]: r for r in db.rows("company_membership_db", 'select company_id, legal_name from public."Company"')}
     members = {}
     for t in tenants.values():

@@ -148,12 +148,12 @@ def admin_action(i, n, action, reason):
                {"version": full["version"], "reason": reason, "cancelPendingPurchase": False})
 
 
-async def _expire(i, n, days):
+async def _expire(i, n, days, company):
     T = A.tenant_id(i)
     S = "t_" + T.replace("-", "")
     cm, bp = await db.connect("company_membership_db"), await db.connect("billing_payment_db")
     try:
-        m = await cm.fetchrow(f'select * from {S}."Membership" where company_id=$1 and status=\'ACTIVE\'', uuid.UUID(cid(n)))
+        m = await cm.fetchrow(f'select * from {S}."Membership" where company_id=$1 and status=\'ACTIVE\'', uuid.UUID(company))
         sub = await cm.fetchrow(f'select * from {S}."MembershipPackageSubscription" where membership_id=$1 and status=\'PAID\' order by starts_at desc limit 1',
                                 m["membership_id"])
         end = db.now() + timedelta(days=days)
@@ -184,11 +184,13 @@ def cases(i):
     for n in p["draft"]:
         apply(n, i, submit=False)
     for n in p["withdrawn"]:
-        app = apply(n, i)
+        app = application(api.Api(email(n)), cid(n), A.tenant_id(i)) or apply(n, i)
         if app["status"] == "SUBMITTED":
             api.Api(email(n)).post(f"{CM}/membership-applications/{app['applicationId']}/withdraw", {"version": app["version"]})
     for n in p["rejected"]:
-        decide(i, apply(n, i), approve=False)
+        app = application(api.Api(email(n)), cid(n), A.tenant_id(i)) or apply(n, i)
+        if app["status"] != "REJECTED":
+            decide(i, app, approve=False)
     for n in p["invite_pending"]:
         invite(i, n)
     for n in p["invite_accepted"]:
@@ -203,7 +205,7 @@ def cases(i):
         admin_action(i, n, "cancel", CANCEL)
     if not state.is_done("expiring", str(i)):
         for n, days in p["expiring"]:
-            db.run(_expire(i, n, days))
+            db.run(_expire(i, n, days, cid(n)))
         state.add_done("expiring", str(i))
 
 

@@ -1,6 +1,7 @@
 """Progress of the seed (ids of created things), kept in .seed_state/state.json so every step can be re-run safely."""
 import json
 import threading
+import time
 
 import config
 from session import _Lock
@@ -10,10 +11,27 @@ _lock = threading.RLock()
 
 
 def load():
-    try:
-        return json.loads(FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    for attempt in range(20):
+        try:
+            return json.loads(FILE.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
+
+
+def _replace(tmp):
+    # Windows readers can briefly hold a handle that prevents an atomic rename.
+    for attempt in range(20):
+        try:
+            tmp.replace(FILE)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def get(key, default=None):
@@ -26,7 +44,7 @@ def put(key, value):
         s[key] = value
         tmp = FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(FILE)
+        _replace(tmp)
 
 
 def update(key, **fields):
@@ -37,7 +55,7 @@ def update(key, **fields):
         s[key] = rec
         tmp = FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(FILE)
+        _replace(tmp)
         return rec
 
 
@@ -49,7 +67,7 @@ def add_done(group, key):
         s[group] = sorted(done)
         tmp = FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(FILE)
+        _replace(tmp)
 
 
 def is_done(group, key):

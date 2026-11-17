@@ -32,25 +32,32 @@ def smtp_off():
 
 def industries():
     a = api.sa()
-    have = {i["code"] for i in api.items(a.get(f"{CM}/admin/industries/", params={"pageSize": 200}))}
+    have = {i["code"] for i in api.items(a.get(f"{CM}/admin/industries/", params={"pageSize": 100}))}
     if not have:
         raise RuntimeError("Missing system industry catalog. Run tools/seed-system.ps1 before demo seed.")
 
 
 def document_types():
     a = api.sa()
-    for d in api.items(a.get(f"{CM}/admin/registration-document-types")):
-        if d["code"] == "EVIDENCE" and d["name"] != "Căn cước công dân của người đại diện theo pháp luật":
+    documents = api.items(a.get(f"{CM}/admin/registration-document-types"))
+    for d in documents:
+        if d["code"] == "EVIDENCE" and (d["name"] != "Căn cước công dân của người đại diện theo pháp luật"
+                                         or not d["forAssociation"] or not d["requiredForAssociation"]):
             a.put(f"{CM}/admin/registration-document-types/{d['documentTypeId']}", {
                 "name": "Căn cước công dân của người đại diện theo pháp luật",
                 "description": "Bản chụp hai mặt căn cước công dân còn hiệu lực của người đại diện theo pháp luật.", "status": "ACTIVE",
-                "isRequired": d["isRequired"], "forBusiness": d["forBusiness"], "forAssociation": d["forAssociation"],
-                "requiredForAssociation": d["requiredForAssociation"], "version": d["version"]})
+                "isRequired": d["isRequired"], "forBusiness": d["forBusiness"], "forAssociation": True,
+                "requiredForAssociation": True, "version": d["version"]})
+    if not any(d["name"] == "Quyết định thành lập hiệp hội" for d in documents):
+        a.post(f"{CM}/admin/registration-document-types", {
+            "name": "Quyết định thành lập hiệp hội", "description": "Quyết định thành lập dùng trong hồ sơ pháp lý hiệp hội demo.",
+            "status": "ACTIVE", "isRequired": False, "forBusiness": False,
+            "forAssociation": True, "requiredForAssociation": True})
 
 
 def units():
     """Demo posts use the tonne unit supplied by B2BNetworkingSeed."""
-    have = api.items(api.sa().get("/b2b-networking/api/admin/measurement-units/", params={"pageSize": 200}))
+    have = api.items(api.sa().get("/b2b-networking/api/admin/measurement-units/", params={"pageSize": 100}))
     if not any(u["name"].lower() == "tấn" for u in have):
         raise RuntimeError("Missing system measurement units. Run tools/seed-system.ps1 before demo seed.")
 

@@ -1,5 +1,6 @@
 """Signed-in sessions of the seed. Tokens stay in a runtime folder outside the repo and are removed by `finalize`.
 IAM limits per IP: login 10/min, refresh 30/min, MFA 5/min; calls are paced below those limits (shared by threads and processes)."""
+import base64
 import json
 import os
 import threading
@@ -14,6 +15,7 @@ PACE = config.RUNTIME / "pace.json"
 LOCK_DIR = config.RUNTIME / "sessions.lock"
 LIMITS = {"login": (8, 60), "refresh": (25, 60), "mfa": (4, 60)}
 _thread_lock = threading.RLock()
+_refresh_lock = threading.Lock()
 
 
 class _Lock:
@@ -41,16 +43,28 @@ class _Lock:
 
 
 def _read(p, default):
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except Exception:
-        return default
+    for attempt in range(20):
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            return default
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def _write(p, data):
     tmp = p.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, p)
+    for attempt in range(20):
+        try:
+            os.replace(tmp, p)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def load():
@@ -117,13 +131,18 @@ def refresh(email):
 
 
 def token(email):
-    s = load().get(email.lower())
-    if s is None:
-        raise KeyError("no session for " + email)
-    if time.time() - s["t"] > 600:  # access tokens last 15 minutes
-        refresh(email)
-        s = load()[email.lower()]
-    return s["access"]
+    # Read the actual expiry: machines can configure a shorter access-token lifetime.
+    # Serialize refreshes so worker threads never rotate the same refresh token twice.
+    with _refresh_lock:
+        s = load().get(email.lower())
+        if s is None:
+            raise KeyError("no session for " + email)
+        payload = s["access"].split(".")[1]
+        expires = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["exp"]
+        if time.time() >= expires - 30:
+            refresh(email)
+            s = load()[email.lower()]
+        return s["access"]
 
 
 def forget_all():

@@ -1,6 +1,7 @@
 """Step 6 - BUY/SELL posts for every business in all of its active associations; connections between matching posts with
 conversations and meetings."""
 import random
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -47,22 +48,40 @@ def publish(n, units, cats):
     tenants = [m["tenantId"] for m in api.items(c.get(f"{CM}/companies/{company}/memberships/", params={"pageSize": 100})) if m["status"] == "ACTIVE"]
     if not tenants:
         return 0
-    existing = {(p["title"], p["needType"]) for p in api.items(c.get(f"{B2B}/companies/{company}/b2b/needs", params={"pageSize": 100}))}
+    existing = {(p["title"], p["needType"]): p for p in api.items(c.get(f"{B2B}/companies/{company}/b2b/needs", params={"pageSize": 100}))}
     rng = random.Random(b["email"])
     location = b["address"].split(", ")[-2] + ", TP. Hồ Chí Minh"
     made = 0
     for kind, rows in (("SELL", b["offers"]), ("BUY", b["wants"])):
         for item in rows:
-            if (item[0], kind) in existing:
-                continue
-            need = api.unwrap(c.post(f"{B2B}/companies/{company}/b2b/needs", need_body(kind, item, tenants, rng, location, units, cats)), "need")
+            need = existing.get((item[0], kind))
+            if need is None:
+                body = need_body(kind, item, tenants, rng, location, units, cats)
+                for attempt in range(5):
+                    try:
+                        need = api.unwrap(c.post(f"{B2B}/companies/{company}/b2b/needs", body), "need")
+                        break
+                    except api.ApiError as e:
+                        # Serializable PostgreSQL transactions can abort even a new post.
+                        if e.code() != "NEED_VERSION_CONFLICT" or attempt == 4:
+                            raise
+                        time.sleep(0.25 * (attempt + 1))
+                made += 1
             if need.get("status") == "DRAFT":
-                try:
-                    c.post(f"{B2B}/companies/{company}/b2b/needs/{need['businessNeedId']}/activate", {"expectedVersion": need["version"]})
-                except api.ApiError as e:  # package limit of open posts: the post stays a draft
-                    if e.code() != "MEMBERSHIP_BENEFIT_LIMIT_REACHED":
-                        raise
-            made += 1
+                path = f"{B2B}/companies/{company}/b2b/needs/{need['businessNeedId']}"
+                for attempt in range(3):
+                    try:
+                        c.post(path + "/activate", {"expectedVersion": need["version"]})
+                        break
+                    except api.ApiError as e:  # package limit of open posts: the post stays a draft
+                        if e.code() == "MEMBERSHIP_BENEFIT_LIMIT_REACHED":
+                            break
+                        if e.code() != "NEED_VERSION_CONFLICT" or attempt == 2:
+                            raise
+                        need = api.unwrap(c.get(path), "need")
+                        if need.get("status") != "DRAFT":
+                            break
+                        time.sleep(0.25 * (attempt + 1))
     state.add_done("posts", str(n))
     return made
 

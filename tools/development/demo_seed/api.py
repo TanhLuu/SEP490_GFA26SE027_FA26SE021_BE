@@ -1,6 +1,7 @@
 """Gateway client: one authenticated client per account; sessions re-established automatically when lost."""
 import json
 import re
+import threading
 import time
 import uuid
 import warnings
@@ -12,6 +13,7 @@ import session
 
 warnings.filterwarnings("ignore")
 LOG = config.STATE_DIR / "api.log"
+_reauth_lock = threading.Lock()
 
 
 class ApiError(Exception):
@@ -43,8 +45,17 @@ class Api:
     def call(self, method, path, json_body=None, files=None, data=None, params=None, ok=(200, 201, 202, 204), headers=None):
         h = {"Authorization": "Bearer " + self.token(), "X-Correlation-Id": uuid.uuid4().hex, **(headers or {})}
         r = None
+        reauthenticated = False
         for attempt in range(4):
             r = self.http.request(method, path, json=json_body, files=files, data=data, params=params, headers=h)
+            if r.status_code == 401 and self.email and not self._token and not reauthenticated:
+                with _reauth_lock:
+                    current = session.load().get(self.email.lower(), {}).get("access")
+                    if not current or h["Authorization"] == "Bearer " + current:
+                        relogin(self.email)
+                    h["Authorization"] = "Bearer " + session.token(self.email)
+                reauthenticated = True
+                continue
             if r.status_code == 429 or (r.status_code >= 502 and attempt < 3):
                 time.sleep(2 + attempt * 3)
                 continue
