@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Features.Authentication;
+using BizConnect.IAM.Application.Features.Administration;
+using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.Testing.Integration;
@@ -103,5 +105,78 @@ public sealed class SignInTests(IamDatabase database) : IClassFixture<IamDatabas
         await IamDatabase.Reject(() => duplicate.SaveChangesAsync(), PostgresErrorCodes.UniqueViolation);
         await using var check = database.Open();
         Assert.Equal(1, await check.Accounts.CountAsync(x => x.Email.ToLower() == email));
+    }
+
+    [Fact(DisplayName = "IT-IAM-013: Account lock revokes access and refresh; unlock requires a new login and both actions remain in history")]
+    public async Task IT_IAM_013_LockUnlockSessionPipeline()
+    {
+        await using var api = database.Api();
+        using var targetClient = api.CreateClient();
+        var pair = await Login(api, targetClient);
+        targetClient.DefaultRequestHeaders.Authorization = new("Bearer", pair.AccessToken);
+        using (var initial = await targetClient.GetAsync("/api/accounts/me")) Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        Guid targetId;
+        string targetEmail;
+        await using (var db = database.Open())
+        {
+            targetId = (await db.Sessions.SingleAsync(x => x.SessionId == pair.SessionId)).AccountId;
+            targetEmail = (await db.Accounts.SingleAsync(x => x.AccountId == targetId)).Email;
+        }
+        using var adminClient = api.CreateClient();
+        adminClient.DefaultRequestHeaders.Authorization = new("Bearer", await AdminToken(api));
+        var detail = (await adminClient.GetFromJsonAsync<AdminAccountDetail>($"/api/admin/accounts/{targetId}"))!;
+        using (var locked = await adminClient.PostAsJsonAsync($"/api/admin/accounts/{targetId}/suspend",
+            new AdminActionRequest { Reason = "Lock integration fixture", Version = detail.Account.Version }))
+            Assert.Equal(HttpStatusCode.OK, locked.StatusCode);
+        using (var denied = await targetClient.GetAsync("/api/accounts/me")) Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        using (var login = await targetClient.PostAsJsonAsync("/api/auth/login", new LoginRequest { Email = targetEmail, Password = Password }))
+            Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+        using (var refresh = await targetClient.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest { RefreshToken = pair.RefreshToken }))
+            Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+
+        detail = (await adminClient.GetFromJsonAsync<AdminAccountDetail>($"/api/admin/accounts/{targetId}"))!;
+        using (var unlocked = await adminClient.PostAsJsonAsync($"/api/admin/accounts/{targetId}/reactivate",
+            new AdminActionRequest { Reason = "Unlock integration fixture", Version = detail.Account.Version }))
+            Assert.Equal(HttpStatusCode.OK, unlocked.StatusCode);
+        using (var stillDenied = await targetClient.GetAsync("/api/accounts/me")) Assert.Equal(HttpStatusCode.Unauthorized, stillDenied.StatusCode);
+        targetClient.DefaultRequestHeaders.Authorization = null;
+        using var relogin = await targetClient.PostAsJsonAsync("/api/auth/login", new LoginRequest { Email = targetEmail, Password = Password });
+        Assert.Equal(HttpStatusCode.OK, relogin.StatusCode);
+        var freshPair = (await relogin.Content.ReadFromJsonAsync<TokenPair>())!;
+        Assert.NotEqual(pair.SessionId, freshPair.SessionId);
+        targetClient.DefaultRequestHeaders.Authorization = new("Bearer", freshPair.AccessToken);
+        using (var allowed = await targetClient.GetAsync("/api/accounts/me")) Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        var history = (await adminClient.GetFromJsonAsync<AccountStatusHistoryEntry[]>($"/api/admin/accounts/{targetId}/status-history"))!;
+        Assert.Contains(history, x => x.Action == "AccountLocked" && x.Reason == "Lock integration fixture");
+        Assert.Contains(history, x => x.Action == "AccountUnlocked" && x.Reason == "Unlock integration fixture");
+        using var removed = await adminClient.PostAsJsonAsync($"/api/admin/accounts/{targetId}/deactivate",
+            new AdminActionRequest { Reason = "Removed operation", Version = 0 });
+        Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
+    }
+
+    // Trusted fixture setup: create an already MFA-verified SA session, signed by the real test API keys.
+    private async Task<string> AdminToken(ServiceHost api)
+    {
+        using var scope = api.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IAuthorizationSeeder>().SeedAsync();
+        var db = services.GetRequiredService<BizConnect.IAM.Infrastructure.Persistence.IAMDbContext>();
+        var admin = NewAccount(Guid.NewGuid().ToString("N") + "@admin.example.test");
+        var passwords = services.GetRequiredService<IPasswordHasher>();
+        var now = DateTimeOffset.UtcNow;
+        db.AddRange(admin,
+            new PasswordCredential { AccountId = admin.AccountId, PasswordHash = passwords.HashPassword(Password), Algorithm = passwords.Algorithm, PasswordChangedAt = now },
+            new AccountSecurityState { AccountId = admin.AccountId, SecurityStamp = Guid.NewGuid(), UpdatedAt = now });
+        await db.SaveChangesAsync();
+        await services.GetRequiredService<ISystemRoleAssignmentService>().GrantAsync(
+            new SystemRoleGrant(admin.AccountId, "SUPER_ADMIN", ScopeType.PLATFORM, null, RoleGrantSourceType.BOOTSTRAP));
+        var session = new Session { SessionId = Guid.NewGuid(), AccountId = admin.AccountId, CreatedAt = now,
+            LastSeenAt = now, IdleExpiresAt = now.AddHours(1), AbsoluteExpiresAt = now.AddHours(4), MfaVerifiedAt = now };
+        db.Add(session);
+        db.Add(new MfaFactor { FactorId = Guid.NewGuid(), AccountId = admin.AccountId, FactorType = MfaFactorType.TOTP,
+            Status = MfaFactorStatus.ACTIVE, SecretCiphertext = [1], EncryptionKeyVersion = "integration", CreatedAt = now, VerifiedAt = now });
+        await db.SaveChangesAsync();
+        var stamp = (await db.AccountSecurityStates.SingleAsync(x => x.AccountId == admin.AccountId)).SecurityStamp;
+        return services.GetRequiredService<IAccessTokenService>().Issue(admin.AccountId, session.SessionId, stamp, now, "totp").Token;
     }
 }

@@ -40,7 +40,6 @@ public sealed class HandOverAccountCommandHandler(IProvisioningLedger ledger, IP
             var now = clock.GetUtcNow();
             // Platform administrators are never handed over; each holds their own account.
             if (await lookups.HoldsSuperAdminAsync(id, cancel)) throw new IamException("SUPER_ADMIN_HANDOVER_FORBIDDEN", ErrorKind.Conflict);
-            if (account.Status == AccountStatus.DEACTIVATED) throw new IamException("INVALID_ACCOUNT_STATE_TRANSITION", ErrorKind.Conflict);
             if (await lookups.EmailTakenAsync(email, id, cancel)) throw new IamException("EMAIL_ALREADY_REGISTERED", ErrorKind.Conflict);
             var credential = await accounts.CredentialAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");
             var state = await accounts.SecurityAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");

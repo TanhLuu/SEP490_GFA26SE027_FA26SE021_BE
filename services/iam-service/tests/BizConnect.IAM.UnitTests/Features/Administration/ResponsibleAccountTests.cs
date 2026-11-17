@@ -49,17 +49,18 @@ public sealed class ResponsibleAccountTests
     public Task FN008_01_UTCID02_NeedsReadPermission() => Expect.Failure(() => Owners(Guid.NewGuid()), "FORBIDDEN");
 
     // FN-008-02 Hand over the responsible account
-    [Fact, UnitCase("FN-008-02", "UTCID01", "N", Pre = "SA may manage accounts; owner account ACTIVE", Input = "hand over to new@abc.vn with a reason",
+    [Fact, UnitCase("FN-008-02", "UTCID01", "N", Pre = "SA may manage accounts; owner account SUSPENDED", Input = "hand over to new@abc.vn with a reason",
         Return = "Same account now new@abc.vn, PENDING_VERIFICATION, must change password; old sessions revoked; welcome sent", Log = "AccountHandedOver")]
-    public async Task FN008_02_UTCID01_HandsOverAccount()
+    public async Task FN008_02_UTCID01_HandsOverLockedAccount()
     {
         Grant("iam.accounts.manage");
-        var owner = _h.Accounts.Seed("ceo@abc.vn");
+        var owner = _h.Accounts.Seed("ceo@abc.vn", status: AccountStatus.SUSPENDED);
 
         await HandOver(owner.AccountId);
 
         Assert.Equal("new@abc.vn", owner.Email);
         Assert.Equal(AccountStatus.PENDING_VERIFICATION, owner.Status);
+        Assert.Null(owner.EmailVerifiedAt);
         Assert.True(_h.Accounts.Credentials[owner.AccountId].MustChangePassword);
         Assert.Contains(owner.AccountId, _h.Accounts.SessionRevocations);
         Assert.Equal("new@abc.vn", _welcome.LastEmail);

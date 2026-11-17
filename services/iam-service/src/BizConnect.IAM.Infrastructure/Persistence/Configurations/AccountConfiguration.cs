@@ -11,7 +11,7 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
     {
         builder.ToTable("account", table =>
         {
-            table.HasCheckConstraint("ck_account_status", "status IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
+            table.HasCheckConstraint("ck_account_status", "status IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED')");
             table.HasCheckConstraint("ck_account_creation_source", "creation_source IN ('SELF_REGISTRATION', 'INVITATION', 'BOOTSTRAP')");
         });
         builder.HasKey(x => x.AccountId).HasName("pk_account");

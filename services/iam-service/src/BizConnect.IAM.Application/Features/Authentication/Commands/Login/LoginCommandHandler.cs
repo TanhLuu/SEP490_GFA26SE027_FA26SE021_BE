@@ -48,8 +48,8 @@ public sealed class LoginCommandHandler(IAccountLifecycleStore accounts, IAuthen
             {
                 AccountStatus.PENDING_VERIFICATION => "EMAIL_VERIFICATION_REQUIRED",
                 AccountStatus.SUSPENDED => "ACCOUNT_SUSPENDED",
-                AccountStatus.DEACTIVATED => "ACCOUNT_DEACTIVATED",
-                _ => account.EmailVerifiedAt is null ? "EMAIL_VERIFICATION_REQUIRED" : null
+                AccountStatus.ACTIVE => account.EmailVerifiedAt is null ? "EMAIL_VERIFICATION_REQUIRED" : null,
+                _ => "ACCOUNT_NOT_ELIGIBLE"
             };
             if (statusError is not null) return new Outcome(null, new IamException(statusError, ErrorKind.Forbidden));
             if (security.IsLocked(state, now)) return new Outcome(null, new IamException("ACCOUNT_TEMPORARILY_LOCKED", ErrorKind.Locked));
