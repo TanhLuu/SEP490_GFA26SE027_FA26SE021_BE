@@ -47,6 +47,8 @@ class AssistantAccountContext(BaseModel):
     package_ends_at: datetime | None = None
     package_name: str | None = Field(default=None, max_length=200)
     packages: tuple[AssistantPackageOffer, ...] = ()
+    # The version the member paid for; it can differ from today's offer after a rename or repricing.
+    current_package: AssistantPackageOffer | None = None
     membership_fee_status: Literal['DRAFT', 'ISSUED', 'PAID', 'VOID'] | None = None
 
     @field_validator('observed_at', 'membership_ends_at', 'package_ends_at')

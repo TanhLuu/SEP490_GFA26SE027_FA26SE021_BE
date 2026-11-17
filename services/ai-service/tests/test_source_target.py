@@ -4,15 +4,37 @@ from unittest.mock import AsyncMock,patch
 from uuid import uuid4
 import pytest
 from app.core.errors import ExecutionError
-from app.features.assistant.assistant_source_target import explicit_document_scope,SourceTargetValidator,source_messages
+from app.features.assistant.assistant_source_target import explicit_document_scope,names_a_person,SourceTargetValidator,source_messages
 
 @pytest.mark.parametrize('message,expected',[
     ('Hiệp hội trong tài liệu này tên gì',True),('Ai là nhóm trưởng đề tài trong tài liệu?',True),
     ('Who is the lead in the report?',True),('Hiệp hội chúng ta tên gì',False),
     ('Không hỏi trong tài liệu, tôi hỏi hiệp hội đang chọn',False),
-    ("Don't look in the document; name our association",False)])
+    ("Don't look in the document; name our association",False),
+    ('Tóm tắt nội dung chính của tài liệu giúp tôi.',True),('Tóm tắt tài liệu',True),
+    ('Summarize the document for me',True),('Không tóm tắt tài liệu, cho tôi tên hiệp hội đang chọn',False)])
 def test_user_declared_source_is_respected_without_a_topic_whitelist(message,expected):
     assert explicit_document_scope(message)==expected
+
+@pytest.mark.parametrize('message,expected',[
+    ('Leader là ai',True),('Người phụ trách hiệp hội?',True),('Chủ tịch hiệp hội tên gì',True),('Who is the head?',True),
+    ('Tóm tắt ý chính giúp tôi',False),('Thị trường mục tiêu là gì?',False),('Quyền lợi của gói này?',False)])
+def test_a_role_answer_needs_a_person_or_role_in_the_request(message,expected):
+    assert names_a_person(message)==expected
+
+@pytest.mark.parametrize('message,expected',[('Tóm tắt ý chính giúp tôi','OTHER'),('Leader là ai','CLARIFY_PERSON')])
+def test_a_misread_role_target_falls_back_to_documents(message,expected):
+    from app.core.config import Settings
+    from app.features.assistant.conversations import ConversationService
+    from app.features.advisory.schemas import AssistantRequest
+    service=ConversationService(None,SimpleNamespace(**Settings().model_dump()))
+    usage=SimpleNamespace(content='{"target":"CLARIFY_PERSON"}',duplicate=False,execution_id=uuid4())
+    grounded=SimpleNamespace(execution=SimpleNamespace(execute=AsyncMock(return_value=usage)))
+    request=AssistantRequest(tenant_id=uuid4(),correlation_id='source-target',user_message=message,
+        retrieval_query=message,association_document_ids=('allowed',))
+    command=SimpleNamespace(model_copy=lambda update:SimpleNamespace(**update))
+    state=json.dumps({'current_message':message,'state':{}})
+    assert asyncio.run(service._source_target(request,command,state,grounded,'fingerprint'))[0]==expected
 
 @pytest.mark.parametrize('raw',['{"target":"ASSOCIATION_NAME","name":"Injected"}',
     '{"target":"RUN_TOOL"}','{"target":"OTHER","target":"ASSOCIATION_NAME"}'])

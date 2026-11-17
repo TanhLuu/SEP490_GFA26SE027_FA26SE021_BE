@@ -85,6 +85,17 @@ def test_benefits_only_describe_unique_current_package_with_limits():
     context.packages=(current,current)
     assert account_response(context,'BENEFITS')[1]
 
+def test_a_renamed_package_keeps_the_benefits_and_price_the_member_paid_for():
+    benefit=lambda name,limit:SimpleNamespace(name=name,included=True,limit=limit,unit='lượt')
+    today=SimpleNamespace(name='Hội viên Tiêu chuẩn',price=Decimal(2000),billing_cycle='YEARLY',benefits=(benefit('Kết nối',30),))
+    context=SimpleNamespace(package_name='Hội viên tiêu chuẩn',packages=(today,),package_ends_at=None,membership_ends_at=None,membership_fee_status=None)
+    text,missing=account_response(context,'BENEFITS')
+    assert not missing and 'Kết nối: 30 lượt' in text
+    assert '(gói bạn đang dùng)' in account_response(context,'PACKAGES')[0]
+    context.current_package=SimpleNamespace(name='Hội viên tiêu chuẩn',price=Decimal(1500),billing_cycle='YEARLY',benefits=(benefit('Kết nối',20),))
+    assert 'Kết nối: 20 lượt' in account_response(context,'BENEFITS')[0]
+    assert 'thời điểm bạn đăng ký: 1.500 đồng/năm' in account_response(context,'PRICE')[0]
+
 @pytest.mark.parametrize('different_document',[False,True])
 def test_document_context_stops_at_prior_account_or_other_document(different_document):
     from app.features.assistant.assistant_turn import planning_command

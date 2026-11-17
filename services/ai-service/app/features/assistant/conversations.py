@@ -512,7 +512,7 @@ class ConversationService:
         return list(dict.fromkeys((queries[0],translated)))[:2],usage
 
     async def _source_target(self,request,command,state,grounded,fingerprint):
-        from app.features.assistant.assistant_source_target import SOURCE_PROMPT,SOURCE_SCHEMA,source_messages,SourceTargetValidator,explicit_document_scope
+        from app.features.assistant.assistant_source_target import SOURCE_PROMPT,SOURCE_SCHEMA,source_messages,SourceTargetValidator,explicit_document_scope,names_a_person
         if explicit_document_scope(request.user_message):return 'DOCUMENT',ExecutionResult(None,'SUCCEEDED',None,None)
         if social_act(request.user_message):return 'OTHER',ExecutionResult(None,'SUCCEEDED',None,None)
         source=command.model_copy(update={'messages':source_messages(state),
@@ -523,7 +523,10 @@ class ConversationService:
                 validator=SourceTargetValidator(),repair_invalid_output=True,
                 request_identity=fingerprint if request.idempotency_key is not None else None)
             if usage.duplicate:raise ExecutionError(ErrorCode.UNAVAILABLE,usage.execution_id)
-            return json.loads(usage.content)['target'],usage
+            target=json.loads(usage.content)['target']
+            # A role answer (ask which person, or the association's head) needs a person or role in the request.
+            if target in {'CLARIFY_PERSON','ASSOCIATION_LEADERSHIP'} and not names_a_person(request.user_message):target='OTHER'
+            return target,usage
         except ExecutionError as error:
             if error.code!=ErrorCode.ASSISTANT_INVALID_RESPONSE or error.execution_id is None:raise
             async with self.database.sessions() as session:

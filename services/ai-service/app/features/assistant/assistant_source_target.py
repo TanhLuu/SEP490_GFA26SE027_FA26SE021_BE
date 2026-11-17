@@ -14,10 +14,21 @@ def explicit_document_scope(message):
     """Respect a positive user-declared source, not a topic/answer keyword gate."""
     from app.features.assistant.assistant_planner import normalized_phrase
     text=normalized_phrase(message)
-    for match in re.finditer(r'\b(?:(?:trong|theo|tu|o) (?:tai lieu|bao cao|de tai|ho so)|(?:in|from|according to) (?:the |this )?(?:document|report|proposal))\b',text):
-        prefix=text[:match.start()].split()[-6:]
+    for match in re.finditer(r'\b(?:(?:trong|theo|tu|o|cua) (?:tai lieu|bao cao|de tai|ho so)|tom tat (?:lai )?(?:tai lieu|bao cao|de tai|ho so)'
+            r'|(?:in|from|according to|of) (?:the |this )?(?:document|report|proposal)|summari[sz]e (?:the |this )?(?:document|report|proposal))\b',text):
+        # "dung" is "đừng" here, never the "dung" of "nội dung".
+        prefix=text[:match.start()].replace('noi dung','noi_dung').split()[-6:]
         if not {'khong','dung','not','never','without'}.intersection(prefix) and 'don t' not in ' '.join(prefix):return True
     return False
+
+# A small model can label any request a role question ("Tóm tắt nội dung chính của tài liệu" came back
+# CLARIFY_PERSON); a role answer is only right when the user names a person or a role.
+PERSON_CUE=re.compile(r'\b(?:ai|nguoi|leader|lead|truong nhom|nhom truong|hoi truong|chu tich|giam doc|phu trach|lanh dao'
+    r'|dai dien|sang lap|who|whom|head|president|chair(?:man|woman)?|manager|founder|owner)\b')
+
+def names_a_person(message):
+    from app.features.assistant.assistant_planner import normalized_phrase
+    return bool(PERSON_CUE.search(normalized_phrase(message)))
 SOURCE_PROMPT=PromptContract('assistant.understanding','source-target-v1',
     'Phân biệt đối tượng của yêu cầu hiện tại trước khi tìm nguồn. Chỉ trả JSON có target. '
     'DOCUMENT: hỏi rõ nội dung trong tài liệu/báo cáo/đề tài, gồm tên hiệp hội được nhắc hoặc trưởng nhóm đề tài. Kiểm tra trường hợp này trước. '

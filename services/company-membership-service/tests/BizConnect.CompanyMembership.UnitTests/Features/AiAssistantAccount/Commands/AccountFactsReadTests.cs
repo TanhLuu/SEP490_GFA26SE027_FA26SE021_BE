@@ -31,6 +31,7 @@ public sealed class AccountFactsReadTests
 
         Assert.Null(result.MembershipFeeStatus);
         Assert.Equal("Standard", result.PackageName);
+        Assert.Equal(("Standard", 100_000m), (result.CurrentPackage!.Name, result.CurrentPackage.Price));
         Assert.Single(_billing.Reads);
     }
 }

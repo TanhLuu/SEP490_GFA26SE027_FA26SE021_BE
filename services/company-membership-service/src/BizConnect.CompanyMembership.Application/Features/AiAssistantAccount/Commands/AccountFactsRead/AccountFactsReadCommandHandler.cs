@@ -51,19 +51,22 @@ public sealed class AccountFactsReadCommandHandler(ICompanyDataStore store, Time
         if (platformQuota is null)
             throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE");
         var ceiling = await platformQuota.AiQuestionsAsync(tenant, ct);
+        AiAssistantPackageOffer Offer(MembershipPackageVersion offer) => new(offer.Name, offer.Price, offer.BillingCycle, PackageAllowances.Rules.Select(rule =>
+        {
+            var limit = rule.Code == PackageAllowances.AiQuestions ? Math.Min(offer.AiQuestionsPerMonth ?? ceiling, ceiling) : rule.Limit(offer);
+            return new AiAssistantPackageBenefit(rule.Code, rule.Name, rule.Unit, limit != 0, limit);
+        }).ToArray());
         var packages = await store.ListAsync<MembershipPackage>(x => x.TenantId == tenant && x.Status == ActiveStatus.ACTIVE, ct);
         foreach (var package in packages.OrderBy(x => x.Name))
         {
             var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == package.CurrentVersionId, ct);
             if (offer is null)
                 continue;
-            offers.Add(new(offer.Name, offer.Price, offer.BillingCycle, PackageAllowances.Rules.Select(rule =>
-            {
-                var limit = rule.Code == PackageAllowances.AiQuestions ? Math.Min(offer.AiQuestionsPerMonth ?? ceiling, ceiling) : rule.Limit(offer);
-                return new AiAssistantPackageBenefit(rule.Code, rule.Name, rule.Unit, limit != 0, limit);
-            }).ToArray()));
+            offers.Add(Offer(offer));
         }
 
-        return new(tenant, actor.ToString("D"), scope.CompanyId, now, "ACTIVE", member.EndsAt, name, status, active?.EndsAt, offers);
+        // The version the member paid for: a package renamed or repriced later keeps its own name, so
+        // matching the current offers by name would lose the member's benefits and price.
+        return new(tenant, actor.ToString("D"), scope.CompanyId, now, "ACTIVE", member.EndsAt, name, status, active?.EndsAt, offers, version is null ? null : Offer(version));
     }
 }

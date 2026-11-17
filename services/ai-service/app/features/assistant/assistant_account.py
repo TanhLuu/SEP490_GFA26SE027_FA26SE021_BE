@@ -7,6 +7,11 @@ ACCOUNT_PROMPT = PromptContract('assistant.grounded', 'dialogue-account-v5',
     'Owner-authorized account facts rendered from typed tool data; no generation.')
 
 
+def same_name(left, right):
+    """A renamed package often only changes letter case or spacing ("tiêu chuẩn" → "Tiêu chuẩn")."""
+    return bool(left and right) and ' '.join(left.split()).casefold() == ' '.join(right.split()).casefold()
+
+
 def account_response(context, field):
     if context is None:
         return ('Hiện chưa kiểm tra được thông tin tài khoản của doanh nghiệp bạn. '
@@ -36,7 +41,7 @@ def account_response(context, field):
             cycle = {'MONTHLY': 'tháng', 'YEARLY': 'năm'}[offer.billing_cycle]
             whole, _, fraction = format(offer.price, 'f').partition('.')
             price = format(int(whole), ',').replace(',', '.') + (',' + fraction.rstrip('0') if fraction.rstrip('0') else '')
-            current = ' (gói bạn đang dùng)' if offer.name == context.package_name else ''
+            current = ' (gói bạn đang dùng)' if same_name(offer.name, context.package_name) else ''
             rows.append(f'**{title}{current}**: {price} đồng/{cycle}.')
             for benefit in offer.benefits:
                 if not benefit.included:
@@ -54,7 +59,10 @@ def account_response(context, field):
         return '\n\n'.join((package,package_expiry,expiry)), context.package_ends_at is None and context.membership_ends_at is None
     if field == 'FEE': return fee, context.membership_fee_status is None
     if field == 'PACKAGE': return package, not bool(name)
-    offers=[offer for offer in context.packages if offer.name==context.package_name]
+    # The paid version first; an older account service only sends today's offers, matched by name.
+    paid=getattr(context,'current_package',None)
+    offers=[paid] if paid else [
+        offer for offer in context.packages if same_name(offer.name,context.package_name)]
     benefits='Hiện chưa xác định được quyền lợi của gói đang dùng từ dữ liệu tài khoản.'
     if len(offers)==1:
         included=[benefit for benefit in offers[0].benefits if benefit.included]
@@ -71,6 +79,7 @@ def account_response(context, field):
         whole,_,fraction=amount.partition('.')
         formatted=format(int(whole),',').replace(',','.')+(','+fraction if fraction else '')
         cycle={'MONTHLY':'tháng','YEARLY':'năm'}[offer.billing_cycle]
-        price=f'Giá niêm yết hiện tại của gói: {formatted} đồng/{cycle}. Đây không phải xác nhận số tiền bạn đã thanh toán.'
+        price=(f'Giá của gói tại thời điểm bạn đăng ký: {formatted} đồng/{cycle}.' if paid else
+            f'Giá niêm yết hiện tại của gói: {formatted} đồng/{cycle}.')+' Đây không phải xác nhận số tiền bạn đã thanh toán.'
     if field=='PRICE':return package+'\n\n'+price,len(offers)!=1
     return '\n\n'.join(('Tư cách hội viên của doanh nghiệp bạn đang hoạt động.', package, benefits, price, package_expiry, expiry, fee)), False
