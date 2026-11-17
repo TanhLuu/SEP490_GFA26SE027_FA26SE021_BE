@@ -102,7 +102,9 @@ def create(i):
         lv = a.get(f"{PT}/admin/tenants/{rec['tenantId']}/legal-verification")["current"]["verification"]
         a.post(f"{PT}/admin/association-verifications/{lv['verificationId']}/approve", {"version": lv["version"], "reason": "Hồ sơ pháp lý đầy đủ, hợp lệ."})
     # platform plan (monthly for every fifth association), payment result recorded, provisioning by the platform
-    plans = state.get("plans")
+    # Use current versions if a plan was edited after catalog seeding.
+    import catalog
+    plans = catalog.plans()
     plan = plans["MONTHLY" if i % 5 == 0 else "YEARLY"]
     try:
         c.post(base + "/select-plan", {"planVersionId": plan})
@@ -158,7 +160,8 @@ def payout_first(i=1):
     keys = config.payos()
     T, email = tenant_id(i), aa_email(i)
     c = api.Api(email)
-    cur = c.get("/billing-payment/api/billing/payout-account", params={"tenantId": T})
+    scope = {"tenantId": T, "iamScopeType": "TENANT", "iamScopeId": T}
+    cur = c.get("/billing-payment/api/billing/payout-account", params=scope)
     if (cur.get("current") or {}).get("status") == "ACTIVE":
         return cur["current"]["payoutAccountId"]
     if not keys:
@@ -168,12 +171,12 @@ def payout_first(i=1):
         tok = c.post("/iam/api/accounts/me/step-up", {"purpose": "payout-account", "currentPassword": config.PASSWORD,
                                                        "code": totp.fresh_code(totp.secret(email))})
         c.put("/billing-payment/api/billing/payout-account", {**keys, "expectedVersion": cur.get("version"), "stepUpToken": tok["token"]},
-              params={"tenantId": T})
+              params=scope)
     a = api.sa()
     req = next(r for r in a.get("/billing-payment/api/admin/billing/payout-account-requests", params={"tenantId": T}) if r["status"] != "ACTIVE")
     a.post(f"/billing-payment/api/admin/billing/payout-account-requests/{req['payoutAccountId']}/approve",
            {"expectedVersion": req["version"], "reason": "Đã đối chiếu tài khoản nhận tiền với PayOS."})
-    cur = c.get("/billing-payment/api/billing/payout-account", params={"tenantId": T})
+    cur = c.get("/billing-payment/api/billing/payout-account", params=scope)
     return cur["current"]["payoutAccountId"]
 
 
@@ -217,6 +220,8 @@ def staff(i):
         role = roles.get(code)
         if role is None:
             role = c.post("/iam/api/roles/", {"code": code, "name": name, "description": desc, "ownerScopeType": "TENANT", "ownerScopeId": T})
+        assigned = c.get(f"/iam/api/roles/{role['roleId']}/permissions")
+        if {p["code"] for p in assigned} != set(perms):
             cur = c.get(f"/iam/api/roles/{role['roleId']}")
             c.put(f"/iam/api/roles/{role['roleId']}/permissions", {"version": cur["version"], "permissionCodes": perms})
         email = f"aa{i}c{k}@gmail.com"

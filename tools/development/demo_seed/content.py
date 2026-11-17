@@ -224,7 +224,7 @@ def read_articles(i, emails, rng):
         feed = api.items(b.get(f"{CE}/tenants/{T}/content/feed/", params={"pageSize": 20}))
         for a in rng.sample(feed, min(len(feed), rng.randint(1, 3))):
             try:
-                b.post(f"{CE}/tenants/{T}/articles/read", params={"articleId": a["articleId"]})
+                b.post(f"{CE}/tenants/{T}/content/feed/{a['articleId']}/read")
             except api.ApiError:
                 pass
 

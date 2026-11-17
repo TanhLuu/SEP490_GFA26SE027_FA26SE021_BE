@@ -94,8 +94,8 @@ STAFF_ROLES = [
      ["INSIGHTS_REPORT_READ", "INSIGHTS_FINANCIAL_READ", "INSIGHTS_EXPORT", "TENANT_SUBSCRIPTION_READ", "TENANT_USAGE_READ",
       "TENANT_QUOTA_READ"]),
     ("CHAM_SOC", "Chăm sóc hội viên", "Tiếp nhận yêu cầu hỗ trợ, theo dõi nhật ký hoạt động và hỗ trợ check-in.",
-     ["TENANT_SUPPORT_READ", "TENANT_SUPPORT_CREATE", "INSIGHTS_REPORT_READ", "INSIGHTS_AUDIT_READ", "iam.roles.read",
-      "iam.role_assignments.read", "COMMUNITY_EVENT_READ", "COMMUNITY_EVENT_CHECKIN", "TENANT_PROFILE_READ"]),
+     ["TENANT_SUPPORT_READ", "TENANT_SUPPORT_CREATE", "INSIGHTS_REPORT_READ", "INSIGHTS_AUDIT_READ",
+      "COMMUNITY_EVENT_READ", "COMMUNITY_EVENT_CHECKIN", "TENANT_PROFILE_READ"]),
 ]
 
 # Membership packages (price 2,000 VND as requested); allowances per month

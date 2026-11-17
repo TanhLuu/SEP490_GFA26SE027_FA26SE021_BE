@@ -15,7 +15,7 @@ PENDING = {23}
 
 
 def industry_ids():
-    return {i["code"]: i["industryId"] for i in api.items(api.sa().get(f"{CM}/admin/industries/", params={"pageSize": 200}))}
+    return {i["code"]: i["industryId"] for i in api.items(api.sa().get(f"{CM}/admin/industries/", params={"pageSize": 100}))}
 
 
 def sign_in(email):

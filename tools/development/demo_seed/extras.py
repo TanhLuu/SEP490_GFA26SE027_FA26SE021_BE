@@ -84,7 +84,7 @@ def pending_cases():
     email = "b21@gmail.com"
     c, company = api.Api(email), str(db.company_of(email))
     cases = c.get(f"{CM}/companies/{company}/verification-cases")
-    if not any(x["case"]["kind"] == "CHANGE" and x["case"]["status"] == "SUBMITTED" for x in cases):
+    if not any(x["case"]["kind"] == "CHANGE_REQUEST" and x["case"]["status"] == "SUBMITTED" for x in cases):
         addr = "Số 18 Đường số 7, Khu công nghiệp Tân Bình, Phường Tây Thạnh, Quận Tân Phú, TP. Hồ Chí Minh"
         ch = api.unwrap(c.post(f"{CM}/companies/{company}/change-requests", {"reason": "Doanh nghiệp chuyển trụ sở chính sang địa điểm mới từ tháng 12.", "address": addr}))
         cur = api.unwrap(c.get(f"{CM}/companies/{company}/verification-cases/{ch['caseId']}"))
