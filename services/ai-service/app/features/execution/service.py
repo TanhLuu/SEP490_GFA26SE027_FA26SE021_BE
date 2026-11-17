@@ -35,6 +35,9 @@ SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 def last_complete_sentence(text, minimum=40):
     """Prose cut at its last finished sentence (or list line); None when too little would remain."""
     value = (text or '').rstrip()
+    # A list marker at the token boundary (including an inline "... . 2.")
+    # is not a completed sentence. Keep the preceding prose instead.
+    value = re.sub(r'(?:^|\n|(?<=[.!?…])[ \t]+)\d+[.)][ \t]*$', '', value).rstrip()
     # A full stop inside a number ("7.500.000", "12.03") is not a sentence end: require whitespace or the end after it.
     ends = [m.end() for m in re.finditer(r'[.!?…](?=\s|$)', value)]
     cut = value[:ends[-1]].strip() if ends else ''
@@ -69,7 +72,7 @@ REPAIRABLE = frozenset({
 
 def repair_request(request,validator):
     instruction = ('Tạo lại đầu ra một lần cho đúng yêu cầu gốc và đúng cấu trúc JSON được cung cấp. '
-        'Dùng tiếng Việt có dấu, không xuất ký hiệu nội bộ. Chỉ dùng dữ kiện đã được cấp cho nhiệm vụ, '
+        'Giữ ngôn ngữ trả lời theo chỉ dẫn nhiệm vụ, không xuất ký hiệu nội bộ. Chỉ dùng dữ kiện đã được cấp cho nhiệm vụ, '
         'giữ đúng số liệu và ngày giờ; nếu thiếu dữ kiện thì nói rõ hoặc hỏi làm rõ. '
         'Không nhắc tới lần sửa, không thêm suy nghĩ nội bộ.')
     instruction += '\n'+getattr(validator,'repair_instruction','')

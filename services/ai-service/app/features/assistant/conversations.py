@@ -34,6 +34,9 @@ from app.features.assistant.assistant_turn import (PLANNING_CAPABILITY, JsonText
 from app.features.assistant.assistant_planner import planning_prompt, planning_schema, account_tool_allowed, personal_request, PlanValidator, parse_plan, TurnPlan
 from app.features.assistant.assistant_reply import reply_prompt, reply_messages
 from app.features.assistant.assistant_social import social_act
+from app.features.assistant.assistant_documents import (planning_documents, document_first_plan,
+    selected_documents, explicit_document_choice, reference_documents, read_document, SummaryValidator, PARTIAL_SUMMARY_NOTICE, PARTIAL_SUMMARY_NOTICE_EN)
+from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, bounded_search_plan, reference_queries
 from app.features.assistant.assistant_topic import citation_records, public_citation
 
 
@@ -171,7 +174,7 @@ class ConversationService:
             raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
         association_chat = bool(self.settings.association_document_source_type) and set(request.source_types or ()) == {
             self.settings.association_document_source_type} and request.association_document_ids is not None
-        prompt = PROMPTS['assistant.grounded.v7'] if association_chat else PROMPTS["assistant.grounded." + self.settings.assistant_prompt_version]
+        prompt = PROMPTS['assistant.grounded.v9'] if association_chat else PROMPTS["assistant.grounded." + self.settings.assistant_prompt_version]
         # Stable logical request identity, intentionally excludes mutable history,
         # current DB templates/model/context and correlation ID. Existing stateless
         # replay keeps its original full-context fingerprint behavior.
@@ -245,7 +248,7 @@ class ConversationService:
         return await self._semantic_stateless(request, subject, message, grounded, on_delta)
 
     async def _semantic_stateless(self, request, subject, message, grounded, on_delta=None):
-        prompt = PROMPTS['assistant.grounded.v7']
+        prompt = PROMPTS['assistant.grounded.v9']
         logical = request.model_dump(mode='json', exclude={'correlation_id', 'idempotency_key',
             'no_evidence_message', 'association_document_ids', 'owner_tool'})
         logical.update(subject=subject, prompt_version=prompt.version)
@@ -266,10 +269,9 @@ class ConversationService:
                              fingerprint, count, history):
         cache = AssistantAnswerCache(self.settings, self.database)
         key = None
-        # No private conversational context enters a shared answer. A public question that stands on its own may
-        # reuse a version-scoped answer before calling models, in any turn, unless it may be the reply to a question
-        # the assistant just asked ("gói nào?" -> "gói nâng cao" means something only in this conversation).
-        if independent_question(message) and cache.enabled and not awaiting_reply(history):
+        # Only a first turn can safely reuse an answer before semantic planning.
+        # Later terse requests can omit a subject without using a demonstrative.
+        if not history and independent_question(message) and cache.enabled:
             async with self.database.sessions() as session:
                 key = await cache.fingerprint(session, request, message, prompt)
         if key:
@@ -282,9 +284,23 @@ class ConversationService:
 
     async def _semantic_run(self, request, subject, message, grounded, on_delta, prompt,
                             fingerprint, count, history, cache, key):
+        # Select the requested entity before a document or its shared cache can
+        # turn a quoted association into the identity of this tenant.
+        command, history_count, _, state = planning_command(request, message, self.settings, history)
+        target,source_usage=await self._source_target(request,command,state,grounded,fingerprint)
+        if target not in {'OTHER','DOCUMENT'}:
+            from app.features.assistant.assistant_source_target import source_reply
+            target_prompt,text,missing=await source_reply(self.database,request,target)
+            result=await self.reuse(request,subject,message,target_prompt,fingerprint,
+                CachedAnswer(text,(),None,0),expected_count=count,resolution_kind='NO_EVIDENCE' if missing else 'EVIDENCE')
+            if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
+            return replace(turn_metadata(result,source_usage,history_count),citations=(),retrieved_chunk_count=0,no_evidence=missing)
+        if (target=='DOCUMENT' and not json.loads(state)['state'].get('pending_question')
+                and json.loads(state)['state'].get('last_answer_source') not in {None,'DOCUMENTS'}):
+            command,history_count,_,state=planning_command(request,message,self.settings,())
         # Only independent questions receive a key. This cache contains
         # document-only answers; API/private/advice branches never publish here.
-        if key:
+        if key and not history:
             async with self.database.sessions() as session:
                 if await cache.fingerprint(session, request, message, prompt) != key:
                     key = None
@@ -294,14 +310,15 @@ class ConversationService:
                     expected_count=count, resolution_kind='CACHE',
                     verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
                 if result is not None:
-                    return result
-        # Bounded discourse state is independent of message length. Explicit
-        # personal requests start from the current question so an older program
-        # cannot redefine which private account field is being requested.
-        command, history_count, _, state = planning_command(request, message, self.settings,
-            () if personal_request(message) else history)
+                    return turn_metadata(result,source_usage,history_count)
+        # A short request can omit its subject (e.g. a language switch). Do not
+        # load OR publish shared answers when this conversation has history.
+        if history: key=None
+        # Keep bounded, source-backed discourse state for polite requests and
+        # follow-ups. Private account fields still pass the ownership guards.
+        command,state=await planning_documents(grounded,request,command,state)
         resolve=(json.loads(state)['state'].get('last_answer_source')=='DOCUMENTS'
-            and bool(json.loads(state)['state'].get('grounded_reference')) and not personal_request(message))
+            and bool(json.loads(state)['state'].get('grounded_reference')))
         # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
         # ("lô", "rồi") as out-of-scope. While the assistant awaits an answer, "rồi"/"ok" may answer it.
         courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
@@ -313,9 +330,12 @@ class ConversationService:
             # Interpret the current speech act before adding a prior subject.
             # Otherwise a greeting can be rewritten into another factual query.
             current,_,_,current_state=planning_command(request,message,self.settings,())
-            plan,planning=await self._understand(request,current,current_state,grounded,fingerprint)
+            current,current_state=await planning_documents(grounded,request,current,current_state)
+            plan,planning=await self._understand(request,current,current_state,grounded,fingerprint,repaired=source_usage.output_repaired)
         else:
-            plan,planning=await self._understand(request,command,state,grounded,fingerprint)
+            plan,planning=await self._understand(request,command,state,grounded,fingerprint,repaired=source_usage.output_repaired)
+        planning=turn_metadata(planning,source_usage,history_count)
+        used_reference=False
         if resolve and plan.mode not in {'ANSWER_DIRECTLY','READ_MY_ACCOUNT'}:
             from app.features.assistant.assistant_reference import reference_messages
             reference_command=command.model_copy(update={'messages':reference_messages(state),'idempotency_key':
@@ -323,8 +343,37 @@ class ConversationService:
             reference,reference_usage=await self._understand(request,reference_command,state,grounded,fingerprint,
                 repaired=planning.output_repaired,reference=True)
             planning=turn_metadata(reference_usage,planning,history_count)
-            if reference is not None:plan=reference
-        logging.getLogger(__name__).info('assistant_turn_planned mode=%s history_messages=%s',plan.mode,history_count)
+            if reference is not None:
+                used_reference=True
+                plan=replace(reference,document_index=plan.document_index)
+        plan=document_first_plan(plan,request,message)
+        documents=json.loads(state)['state'].get('documents',[])
+        document_ids=selected_documents(plan,documents)
+        summary=plan.operation=='SUMMARIZE_DOCUMENT'
+        explicit_choice=explicit_document_choice(state,documents)
+        if explicit_choice:
+            document_ids=explicit_choice
+        elif used_reference:
+            document_ids=reference_documents(state,documents) or None
+        elif summary and len(documents)>1:
+            # A valid model ordinal alone does not prove the user selected a
+            # document. Ask instead of silently choosing among several sources.
+            document_ids=None
+        expired_reference=(used_reference and document_ids is None and bool(
+            json.loads(state)['state'].get('grounded_reference',{}).get('document_ids')))
+        if (summary and document_ids is None and documents) or expired_reference:
+            choices='\n'.join(f"{d['index']}. {d['title']}" for d in documents)
+            text=('Tài liệu của lượt trước không còn trong các nguồn được phép đọc. Bạn muốn chọn tài liệu nào?\n'
+                if expired_reference else 'Bạn muốn tóm tắt tài liệu nào? Vui lòng chọn tên tài liệu:\n')+choices
+            if answer_language(message)=='en':
+                text=('The previous document is no longer available to read. Which document would you like to choose?\n'
+                    if expired_reference else 'Which document would you like summarized? Please choose a title:\n')+choices
+            result=await self.reuse(request,subject,message,reply_prompt('ASK_CLARIFICATION',None),fingerprint,
+                CachedAnswer(text,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
+            if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
+            return replace(turn_metadata(result,planning,history_count),citations=(),retrieved_chunk_count=0)
+        logging.getLogger(__name__).info('assistant_turn_planned mode=%s operation=%s documents=%s history_messages=%s',
+            plan.mode,plan.operation,len(document_ids or ()),history_count)
         if plan.mode != 'SEARCH_ASSOCIATION_DOCUMENTS':
             key = None
         if plan.mode == 'READ_MY_ACCOUNT':
@@ -343,13 +392,13 @@ class ConversationService:
             limit=min(1000,self.settings.assistant_max_output_chars,self.settings.conversation_message_max_chars)
             direct=command.model_copy(update={'capability':prompt.key,'idempotency_key':request.idempotency_key,
                 'requested_max_output_tokens':self.settings.clarification_output_tokens,
-                'messages':reply_messages(message,plan.mode,plan.social_act)})
+                'messages':(*reply_messages(message,plan.mode,plan.social_act),Message(role='system',content=language_instruction(message)))})
             async def persist_dialogue(session,identity,content):
                 await self._persist_pair(session,request,subject,message,count,identity,content)
             result=await grounded.execution.execute(direct,prompt=reply_prompt(plan.mode,plan.social_act),
                 response_schema=text_schema(dialogue=True),
-                validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(limit),0,message),
-                    require_question=True),repair_invalid_output=not planning.output_repaired,
+                validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(limit,allow_english=True),0,message),
+                    require_question=True,output_language=answer_language(message)),repair_invalid_output=not planning.output_repaired,
                 success_writer=persist_dialogue,request_identity=fingerprint if request.idempotency_key is not None else None)
             return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=())
 
@@ -357,12 +406,14 @@ class ConversationService:
         command = GroundedExecutionRequest(**request.model_dump(exclude={
             'user_message', 'conversation_id', 'external_actor_id', 'no_evidence_message', 'retrieval_query', 'owner_tool'}),
             capability=prompt.key, retrieval_query=task,
-            requested_max_output_tokens=output_token_limit(message, self.settings),
-            # The plan already resolves the subject. Repeating the entire
-            # dialogue state here wastes tokens and lets an earlier, wrong
-            # clarification compete with the current grounded question.
-            messages=(Message(role='user', content='Câu hỏi cần trả lời: ' + task +
-                              '\nLời nhắn hiện tại: ' + message),))
+            requested_max_output_tokens=output_token_limit(message, self.settings, operation=plan.operation),
+            # User requests resolve reminders/follow-ups; old assistant prose
+            # never enters the factual evidence or expands document authority.
+            messages=(Message(role='system',content=language_instruction(message)),
+                      Message(role='user',content=generation_question(message,task,state))))
+        if document_ids is not None:
+            command=command.model_copy(update={'association_document_ids':document_ids})
+        summary_total=None
         try:
             # Preserve explicit literal constraints even if the rewrite omits a
             # date/amount; context resolves pronouns, not the original inputs.
@@ -374,7 +425,14 @@ class ConversationService:
                 extra=[raw for raw in re.findall(r'\d+(?:[.,:/-]\d+)*',message)
                        if not evidence_numbers(raw) <= evidence_numbers(query)]
                 queries.append(_clip(query+(' '+ ' '.join(extra) if extra else ''),2048))
-            hits = await retrieve_for_plan(grounded, command, queries, subject=plan.subject)
+            queries=reference_queries(queries,state,used_reference,message)
+            if not summary and any(request.association_document_ids or ()):
+                queries,translation_usage=await self._translate_queries(request,queries,grounded,fingerprint)
+                planning=turn_metadata(planning,translation_usage,history_count)
+            if summary:
+                hits,summary_total=await read_document(grounded,command)
+            else:
+                hits = await retrieve_for_plan(grounded, command, queries, subject=plan.subject)
             augmented, grounding = await grounded.prepare(command, prompt=prompt, evidence_hits=hits)
         except ExecutionError as error:
             if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
@@ -395,12 +453,18 @@ class ConversationService:
                     return await self._account_turn(request,subject,message,field,fingerprint,count,planning,history_count)
             # Persist the approved no-evidence reply so retries do not charge for
             # understanding again or leave the conversation unaware of this turn.
-            text = AssistantOutputValidator(self.settings.assistant_max_output_chars).validate(request.no_evidence_message)
+            text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(request.no_evidence_message)
             result = await self.reuse(request, subject, message, prompt, fingerprint,
                 CachedAnswer(text, (), None, 0), expected_count=count, resolution_kind='NO_EVIDENCE')
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(turn_metadata(result, planning, history_count), no_evidence=True)
+        partial_summary=summary_total is not None and grounding.retrieved_chunk_count<summary_total
+        if summary:
+            guidance=('Tóm tắt các phần tài liệu tham khảo theo thứ tự. Nêu mục đích và các ý chính, không chỉ liệt kê tiêu đề. '
+                + ('Chỉ tóm tắt phần được cung cấp; không tuyên bố đã đọc toàn bộ tài liệu.' if partial_summary else 'Đã cung cấp đủ các đoạn của tài liệu được chọn.'))
+            augmented=augmented.model_copy(update={'messages':(*augmented.messages,
+                Message(role='system',content=guidance))})
         if sum(len(m.content) for m in augmented.messages) > self.settings.conversation_input_max_chars:
             raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
 
@@ -408,15 +472,22 @@ class ConversationService:
             await self._persist_pair(session, request, subject, message, count, identity, content, grounding.citations,
                 topic=plan.subject)
 
+        answer_limit=min(self.settings.assistant_max_output_chars,self.settings.conversation_message_max_chars)
+        summary_notice=PARTIAL_SUMMARY_NOTICE_EN if answer_language(message)=='en' else PARTIAL_SUMMARY_NOTICE
+        if partial_summary:
+            answer_limit-=len(summary_notice)
+            if answer_limit<=0:
+                raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
+        answer_validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(answer_limit,allow_english=True), grounding.retrieved_chunk_count,
+            grounding.evidence_text,complete_dates=True,user_text=message),allow_plain=True,output_language=answer_language(message),language_evidence=grounding.evidence_text)
+        if summary:answer_validator=SummaryValidator(answer_validator,partial_summary,summary_notice)
         result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
             repair_invalid_output=not planning.output_repaired,
             request_identity=fingerprint if request.idempotency_key is not None else None,
             # Plain prose, as prompt v5 asks: under a JSON grammar small models emitted garbled escaped Vietnamese.
             # Provider deltas are held by GroundedAssistantService until this validation and persistence succeed.
             response_schema=None, trim_truncated_prose=True,
-            validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(min(self.settings.assistant_max_output_chars,
-                self.settings.conversation_message_max_chars)), grounding.retrieved_chunk_count, grounding.evidence_text,
-                complete_dates=True, user_text=message), allow_plain=True),
+            validator=answer_validator,
             success_writer=persist, **({'on_delta': on_delta} if on_delta is not None else {}))
         if result.status == 'SUCCEEDED' and result.content is not None and not result.duplicate:
             await self._cache_answer(cache, key, request, message, prompt,
@@ -425,11 +496,49 @@ class ConversationService:
                     question=message))
         return replace(turn_metadata(result, planning, history_count), citations=grounding.citations)
 
+    async def _translate_queries(self,request,queries,grounded,fingerprint):
+        if any(answer_language(query)=='en' for query in queries):return queries,ExecutionResult(None,'SUCCEEDED',None,None)
+        from app.features.assistant.assistant_query_translation import TRANSLATION_PROMPT,TRANSLATION_SCHEMA,TranslationValidator,translation_messages
+        from app.features.execution.schemas import ExecutionRequest
+        original=queries[-1]
+        command=ExecutionRequest(tenant_id=request.tenant_id,capability=PLANNING_CAPABILITY,
+            correlation_id=request.correlation_id,idempotency_key=planning_key(request)+':translate' if request.idempotency_key else None,
+            requested_max_output_tokens=min(256,self.settings.planning_output_tokens),messages=translation_messages(original))
+        usage=await grounded.execution.execute(command,prompt=TRANSLATION_PROMPT,response_schema=TRANSLATION_SCHEMA,
+            validator=TranslationValidator(original),repair_invalid_output=False,
+            request_identity=fingerprint if request.idempotency_key is not None else None)
+        if usage.duplicate:raise ExecutionError(ErrorCode.UNAVAILABLE,usage.execution_id)
+        translated=json.loads(usage.content)['query']
+        return list(dict.fromkeys((queries[0],translated)))[:2],usage
+
+    async def _source_target(self,request,command,state,grounded,fingerprint):
+        from app.features.assistant.assistant_source_target import SOURCE_PROMPT,SOURCE_SCHEMA,source_messages,SourceTargetValidator,explicit_document_scope
+        if explicit_document_scope(request.user_message):return 'DOCUMENT',ExecutionResult(None,'SUCCEEDED',None,None)
+        if social_act(request.user_message):return 'OTHER',ExecutionResult(None,'SUCCEEDED',None,None)
+        source=command.model_copy(update={'messages':source_messages(state),
+            'requested_max_output_tokens':min(self.settings.planning_output_tokens,128),
+            'idempotency_key':planning_key(request)+':source' if request.idempotency_key else None})
+        try:
+            usage=await grounded.execution.execute(source,prompt=SOURCE_PROMPT,response_schema=SOURCE_SCHEMA,
+                validator=SourceTargetValidator(),repair_invalid_output=True,
+                request_identity=fingerprint if request.idempotency_key is not None else None)
+            if usage.duplicate:raise ExecutionError(ErrorCode.UNAVAILABLE,usage.execution_id)
+            return json.loads(usage.content)['target'],usage
+        except ExecutionError as error:
+            if error.code!=ErrorCode.ASSISTANT_INVALID_RESPONSE or error.execution_id is None:raise
+            async with self.database.sessions() as session:
+                failed=await session.get(AiExecution,error.execution_id)
+                if failed is None or failed.status!='FAILED':raise
+            return 'UNRESOLVED',ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,output_repaired=True)
+
     async def _understand(self, request, command, state, grounded, fingerprint, *, repaired=False,reference=False):
         from app.features.assistant.assistant_reference import REFERENCE_PROMPT,REFERENCE_SCHEMA,ReferenceValidator
         try:
             planning = await grounded.execution.execute(command, prompt=REFERENCE_PROMPT if reference else planning_prompt(state),
-                response_schema=REFERENCE_SCHEMA if reference else planning_schema(state),
+                # Qwen's oneOf grammar favours the shortest branch (HELP) even
+                # for document questions. Server validators retain the strict
+                # per-tool contract; the transport only constrains valid JSON.
+                response_schema={'type':'object'},
                 validator=(ReferenceValidator if reference else PlanValidator)(frozenset(evidence_numbers(state)),state),
                 repair_invalid_output=not repaired,
                 request_identity=fingerprint if request.idempotency_key is not None else None)
@@ -445,9 +554,10 @@ class ConversationService:
                     raise invalid
                 planning=ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,
                     output_repaired=True)
-            # The persisted plan failed its contract. Ask for clarification rather
-            # than running an invented search or pretending to know the answer.
-            plan=None if reference else TurnPlan('ASK_CLARIFICATION')
+            # A failed tool plan cannot authorize an account read. A literal,
+            # bounded search of the existing allowlist is still safe and useful.
+            plan=None if reference else (bounded_search_plan(state,request.user_message)
+                if request.association_document_ids is not None else TurnPlan('ASK_CLARIFICATION'))
         return plan, planning
 
     async def _account_turn(self,request,subject,message,field,fingerprint,count,planning,history_count):

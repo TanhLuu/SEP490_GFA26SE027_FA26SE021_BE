@@ -325,7 +325,9 @@ public sealed class TenantSchemaProvisioner(string connectionString, TenantSchem
     private async Task<int> MigrateAsync(string schema, CancellationToken ct)
     {
         // Unqualified DDL lands in the first schema on the path; the history table is pinned to the same schema.
-        var connection = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString;
+        // Each search path is a distinct Npgsql pool. Migration connections are short-lived;
+        // do not retain an idle connection for every association during startup.
+        var connection = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema, Pooling = false }.ConnectionString;
         await using var db = migrationContext(connection, schema);
         await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {TenantSchemaNames.Quote(schema)}", ct);
         if (initializeFresh is not null && !(await db.Database.GetAppliedMigrationsAsync(ct)).Any())

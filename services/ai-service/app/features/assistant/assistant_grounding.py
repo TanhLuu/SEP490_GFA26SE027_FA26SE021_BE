@@ -9,7 +9,7 @@ import unicodedata
 from collections import Counter
 
 
-ANSWER_REVISION = "association-documents-only-20261030-plain-text"
+ANSWER_REVISION = "bilingual-document-chat-20261117-v9"
 _FILLER = frozenset((
     "toi ban cho hay la cua ve va co khong bao nhieu khi nao theo trong duoc de cac nhung mot nay do thi ra sao "
     "giup can moi nam mau luc may the tu den nhu gi biet xin vui long noi dung thong tin cu the"
@@ -42,7 +42,11 @@ def rank_passages(hits, query, limit):
     """
     if not hits:
         return ()
-    wanted, phrases = _features(query)
+    # References to the container are not the subject being looked up. Keeping
+    # "tài liệu" in a question about a name/method makes generic deliverables
+    # outrank the actual field in a report. This affects relevance, never scope.
+    focused_query = re.sub(r'\btài\s+liệu\b', ' ', query, flags=re.I)
+    wanted, phrases = _features(focused_query)
     if not wanted:
         return tuple(hits[:limit])
     features = [_features(body(hit.content)) for hit in hits]
@@ -66,7 +70,23 @@ def rank_passages(hits, query, limit):
         _,section_pairs=_features(section)
         section_pairs={pair for pair in section_pairs if all(word not in _FILLER and not word.isdigit() for word in pair)}
         section_match=len(useful_phrases & section_pairs)/max(1,len(section_pairs))
-        return coverage + .6 * exact + period + 2 * section_match
+        # Short inline field/section labels are useful even when an extractor
+        # left them inside a large section (e.g. "Tác giả:", "Mục đích:").
+        # Incidental words deep in prose should not outrank the requested field.
+        labels=[line.split(':',1)[0] for line in body(hits[index].content).splitlines()
+                if ':' in line and 1<=len(line.split(':',1)[0].split())<=12]
+        field_match=max((sum(weight for word,weight in weights.items() if word in _features(label)[0])/total
+                         for label in labels),default=0)
+        # Extracted tables keep cells on separate lines. Their concise labels
+        # should not lose to long prose merely because the latter repeats more
+        # generic query words. Latin prefixes mirror the English lexical hint.
+        cells=set()
+        for line in body(hits[index].content).splitlines():
+            tokens=words(line)
+            if 1<=len(tokens)<=3:cells.update(tokens)
+        cell_match=sum(weight for word,weight in weights.items() if len(word)>=4 and word.isalpha()
+            and any(cell==word or (word.isascii() and cell.startswith(word)) for cell in cells))/total
+        return coverage + .6 * exact + period + 2 * section_match + 1.5 * field_match + 2 * cell_match
 
     def basis(index):
         # An explicit requested basis precedes mere lexical similarity:

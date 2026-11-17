@@ -56,11 +56,12 @@ def looks_vietnamese(text: str) -> bool:
 class AssistantOutputValidator:
     max_chars: int
     failure_code: ErrorCode = ErrorCode.ASSISTANT_INVALID_RESPONSE
+    allow_english: bool = False
 
     def validate(self, content: str) -> str:
         value = SearchQueryValidator(self.max_chars, self.failure_code).validate(content)
         words = re.findall(r"[^\W\d_]+", value.casefold())
-        if words and not (looks_vietnamese(value) or
+        if not self.allow_english and words and not (looks_vietnamese(value) or
                 len(words) <= 4 and any(char in VIETNAMESE_MARKS for char in value.casefold())):
             reject_output(self.failure_code, 'VIETNAMESE_PROSE')
         return value
@@ -199,6 +200,13 @@ class EvidenceBoundOutputValidator:
     def validate(self, content):
         value = GroundedOutputValidator(self.inner, self.citation_count).validate(content)
         supplied = self.evidence + ('\n' + self.user_text if self.user_text else '')
+        # Machine identifiers must match as whole tokens. Checking their
+        # component numbers separately permits mixing a document code with a
+        # number from a different identifier in the same evidence.
+        identifiers=lambda text:{token.casefold() for token in re.findall(r'\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b',text)
+                                 if any(char.isdigit() for char in token)}
+        if not identifiers(value)<=identifiers(supplied):
+            reject_output(self.failure_code,'IDENTIFIER_NOT_IN_EVIDENCE')
         # Accept only valid historical source markers, then omit them from user-facing prose.
         value = re.sub(r"\s*\[\d+\]", "", value).strip()
         if self.complete_dates:

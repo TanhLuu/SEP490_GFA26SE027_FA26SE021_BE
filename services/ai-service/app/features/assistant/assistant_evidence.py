@@ -15,12 +15,12 @@ SHORT_QUESTION_WORDS = 15
 SHORT_ANSWER_MIN_TOKENS = 160
 
 
-def output_token_limit(message, settings):
+def output_token_limit(message, settings, *, operation=None):
     folded = "".join(char for char in unicodedata.normalize("NFD", message.casefold()) if unicodedata.category(char) != "Mn")
-    detailed = any(value in folded for value in ('tom tat', 'tong hop', 'so sanh', 'chi tiet', 'phan tich', 'liet ke')) or message.count('?') > 1
+    detailed = operation in {'EXPLAIN','COMPARE','SUMMARIZE_SECTION','SUMMARIZE_DOCUMENT'} or any(value in folded for value in ('tom tat', 'tong hop', 'so sanh', 'chi tiet', 'phan tich', 'liet ke')) or message.count('?') > 1
     style = getattr(settings, 'assistant_answer_style', 'STANDARD')
     cap = settings.assistant_summary_max_output_tokens if detailed else settings.assistant_max_output_tokens
-    if not detailed and len(message.split()) <= SHORT_QUESTION_WORDS:
+    if operation is None and not detailed and len(message.split()) <= SHORT_QUESTION_WORDS:
         # A short single question ("Hội phí hạng Vàng bao nhiêu?") needs a short answer; a smaller budget bounds
         # generation time. Answers that still reach it keep their finished sentences (finish_or_trim).
         cap = max(SHORT_ANSWER_MIN_TOKENS, cap // 2)
@@ -46,7 +46,7 @@ def independent_question(message):
 
 
 # Words that point back to something said before ("gói đó", "còn …", "điều kia").
-_REFERENCE_WORDS = frozenset("này đó kia ấy nó còn".split())
+_REFERENCE_WORDS = frozenset("này đó kia ấy đấy nó còn that those it".split())
 _REFERENCE_PHRASES = ("thì sao", "như trên", "ở trên", "nói trên", "câu trước", "vừa rồi", "vừa nói", "tiếp theo",
     "vừa gửi", "vừa hỏi", "đã nói", "đã hỏi", "did i give", "did i tell", "previous question")
 # Syllables that only ask about an aspect (when, how much, how, where, conditions…) without naming a subject.

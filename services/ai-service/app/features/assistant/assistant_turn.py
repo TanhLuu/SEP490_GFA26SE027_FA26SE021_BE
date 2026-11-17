@@ -43,6 +43,8 @@ class JsonTextValidator:
     # Plain-prose generation: under a JSON grammar small models sometimes switch to unicode escapes and
     # misspell Vietnamese. A {"text"} object is still accepted when the model writes one by itself.
     allow_plain: bool = False
+    output_language: str | None = None
+    language_evidence: str = ''
 
     @property
     def failure_code(self):
@@ -50,8 +52,11 @@ class JsonTextValidator:
 
     @property
     def repair_instruction(self):
-        return '' if self.questions else ('Đây là lời ghi nhận hoặc kết thúc. Chỉ đáp ngắn gọn rồi dừng. '
+        guidance='' if self.questions else ('Đây là lời ghi nhận hoặc kết thúc. Chỉ đáp ngắn gọn rồi dừng. '
             'Không viết câu hỏi, kể cả câu hỏi dùng dấu chấm; không hỏi người dùng có cần hỗ trợ nữa không.')
+        if self.output_language:
+            guidance+=' Ngôn ngữ giải thích: '+('English' if self.output_language=='en' else 'tiếng Việt')+'. Giữ nguyên tên riêng/đoạn trích có nguồn.'
+        return guidance+' '+getattr(self.inner,'repair_instruction','')
 
     def validate(self, value):
         text = None
@@ -69,7 +74,11 @@ class JsonTextValidator:
         interrogative=re.search(r'\b(?:có|cần|muốn)\b[^.!?\n]{0,120}\b(?:không|chưa|gì|nào)\s*(?:ạ|nhỉ|nhé|vậy)?[.!]?\s*$',text,re.I)
         if (not self.questions and ('?' in text or interrogative)) or (self.require_question and '?' not in text):
             reject_output(self.failure_code, 'DIALOGUE_STATE')
-        return self.inner.validate(text)
+        validated=self.inner.validate(text)
+        if self.output_language:
+            from app.features.assistant.assistant_answer_language import validate_preferred_language
+            validate_preferred_language(validated,self.output_language,self.language_evidence,self.failure_code)
+        return validated
 
 
 def _clip(value, limit):
@@ -174,9 +183,15 @@ def grounded_reference(history, budget):
             title=next((c.get('title') for c in citations if isinstance(c,dict)
                 and isinstance(c.get('title'),str) and c['title'].strip()),None)
             title=title[:256] if title else None
-            reserved=len(topic) if topic else 0
-            if title and budget<2*len(title)+reserved+192:return None
-            allowance=min(1200,budget-128-(len(title) if title else 0)-reserved)
+            # Reserve identity and JSON overhead BEFORE dividing the text
+            # budget. Dropping IDs after allocating all space to prose made
+            # ordinary follow-ups lose their selected document.
+            value={'reply':'','cited_text':'','document_ids':list(dict.fromkeys(
+                c['external_document_id'] for c in citations if isinstance(c,dict) and c.get('external_document_id')))}
+            if title:value['document_title']=title
+            if topic:value['topic']=topic
+            cap=min(1200,budget)
+            allowance=cap-len(json.dumps(value,ensure_ascii=False))
             cited_limit=max(len(title)+1 if title else 0,allowance//2)
             reply_limit=allowance-cited_limit
             if reply_limit<64:return None
@@ -187,26 +202,58 @@ def grounded_reference(history, budget):
                 remainder=cited[len(sources[0]):].lstrip('\n')
                 cited=title+'\n'+_clip(remainder,max(0,cited_limit-len(title)-1))
             else:cited=_clip(cited,cited_limit)
-            value={'reply':_clip(assistant.content,reply_limit),'cited_text':cited}
-            if title:value['document_title']=title
-            if topic:value['topic']=topic
-            return value
+            value.update(reply=_clip(assistant.content,reply_limit),cited_text=cited)
+            # Quotes/newlines take extra JSON characters. Trim prose, keeping
+            # the identity and at least a short source-backed reference.
+            overflow=len(json.dumps(value,ensure_ascii=False))-cap
+            if overflow>0:value['reply']=_clip(value['reply'],max(0,len(value['reply'])-overflow))
+            return value if len(value['reply'])>=64 and len(json.dumps(value,ensure_ascii=False))<=cap else None
     return None
+
+
+def turn_source(assistant,user):
+    from app.features.assistant.assistant_planner import personal_request
+    if getattr(assistant,'citations',()):return 'DOCUMENTS'
+    kind=getattr(assistant,'turn_kind','')
+    if kind in {'dialogue-association-v1','dialogue-association-leader-v1'}:return 'ASSOCIATION'
+    if kind in {'dialogue-account-v3','dialogue-account-v4','dialogue-account-v5'} or (kind.startswith('dialogue-account-') and personal_request(user.content)):
+        return 'ACCOUNT'
+    return 'CHAT'
+
+
+def active_history_users(history,selected,source):
+    """An ephemeral topic segment inside the existing history budget.
+
+    Do not send account questions into a later document discussion, or an older
+    document's subject into the next one. This cannot grant source access.
+    """
+    users=[m.content for m in selected if m.role=='user']
+    if source=='CHAT':return users
+    active=[];documents=None
+    for index,(assistant,user) in enumerate(zip(history[:len(selected):2],history[1:len(selected):2])):
+        kind=turn_source(assistant,user)
+        if kind not in {'CHAT',source}:break
+        if kind=='DOCUMENTS':
+            ids={c.get('external_document_id') for c in assistant.citations if isinstance(c,dict) and c.get('external_document_id')}
+            if ids and documents and not ids.intersection(documents):break
+            if ids:documents=ids if documents is None else documents.intersection(ids)
+        active.append(users[-1-index])
+    return list(reversed(active))
 
 
 def planning_command(request, message, settings, history):
     from app.features.assistant.assistant_planner import planner_prefix, planner_payload, account_tool_allowed, personal_request
     # Reserve for the larger prefix first; add its examples only when an
     # actual grounded referent survived the history allowance.
-    prefix = planner_prefix(reference=True)
-    overhead = sum(len(m.content) for m in prefix)
+    overhead = max(sum(len(m.content) for m in planner_prefix(reference=True,allow_account=allow))
+        for allow in (False,True))
     budget = min(settings.assistant_history_max_chars, settings.conversation_history_max_chars,
                  max(0, settings.conversation_input_max_chars - overhead - len(message) - 512))
     # Reserve room for the explicit topic hint/pending question as well as the
     # paired dialogue view. A zero SA budget disables both representations.
     selected = compact_history(history, budget // 2)
     users = [m.content for m in selected if m.role == 'user']
-    pending = selected[-1].content if selected and history and getattr(history[0],'turn_kind','').startswith('dialogue-clarify-v6') and '?' in selected[-1].content else None
+    pending = selected[-1].content if selected and history and getattr(history[0],'turn_kind','').startswith(('dialogue-clarify-v6','dialogue-source-clarify-v1')) and '?' in selected[-1].content else None
     hint = None
     for i in range(0, len(selected), 2):
         assistant, user = history[i:i+2]
@@ -222,12 +269,12 @@ def planning_command(request, message, settings, history):
         for assistant,user in zip(history[:len(selected):2],history[1:len(selected):2]):
             if assistant.execution_id!=user.execution_id:
                 break
-            if getattr(assistant,'citations',()):
-                source='DOCUMENTS';break
-            if (getattr(assistant,'turn_kind','').startswith('dialogue-account-')
-                    and personal_request(user.content)):
-                source='ACCOUNT';break
+            kind=turn_source(assistant,user)
+            if kind!='CHAT':source=kind;break
         data=json.loads(state);data['state']['last_answer_source']=source
+        scoped=active_history_users(history,selected,source)
+        data['state']['recent_user_requests']=scoped
+        data['state']['topic_hint']=scoped[-1] if scoped else None
         state=json.dumps(data,ensure_ascii=False,separators=(',',':'))
     if selected and json.loads(state)['state'].get('last_answer_source')=='DOCUMENTS':
         data = json.loads(state)

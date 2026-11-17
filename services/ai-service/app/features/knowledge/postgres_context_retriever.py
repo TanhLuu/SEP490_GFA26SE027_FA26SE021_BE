@@ -7,6 +7,7 @@ from app.models import AiContextChunk, AiContextDocument, AiContextSource
 from app.features.knowledge.schemas import ContextHit, RetrievalRequest
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.assistant.assistant_evidence import question_terms
+import re
 
 
 def lexical_expression(query: str) -> str:
@@ -19,7 +20,15 @@ def lexical_expression(query: str) -> str:
         return " | ".join(words)
     phrases = list(dict.fromkeys(f"{first} <-> {second}" for first, second in zip(words, words[1:])))
     numbers = [word for word in words if any(char.isdigit() for char in word)]
-    return " | ".join([*phrases, *numbers])
+    # English labels in tables need word matches as well as adjacent phrases:
+    # a translated query can say "lead group member" while a cell says Leader.
+    # Prefixes are built solely from tokenized letters, never user tsquery code.
+    from app.features.assistant.assistant_language import answer_language
+    english=[]
+    if answer_language(query)=='en':
+        stop={'what','which','where','when','does','have','this','that','with','from','into','please','according','there','their'}
+        english=list(dict.fromkeys(word+':*' for word in words if re.fullmatch(r'[a-z]{4,}',word) and word not in stop))
+    return " | ".join([*phrases, *numbers, *english])
 
 
 class PostgresContextRetriever:
