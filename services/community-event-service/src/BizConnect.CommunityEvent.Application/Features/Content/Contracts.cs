@@ -40,8 +40,7 @@ public interface IArticleUploadMaintenanceStore
 
 public sealed record ArticleWriteRequest(string Title, string Body, [property: System.Text.Json.Serialization.JsonRequired] ContentVisibility Visibility, string? Summary = null, IReadOnlyList<MediaMetadata>? Media = null, string BodyFormat = "TEXT", string? CoverObjectKey = null);
 public sealed record ArticleUpdateRequest(long Version, ArticleWriteRequest Content);
-/// <param name="NotifyMembers">Publish only: whether members get an in-app notice; other transitions ignore it.</param>
-public sealed record ArticleTransitionRequest(long Version, bool NotifyMembers = true);
+public sealed record ArticleTransitionRequest(long Version);
 public sealed record MediaResponse(Guid ArticleMediaId, ArticleMediaType MediaType, string? FileName, string? ObjectKey, string? ExternalUrl, int SortOrder);
 public sealed record ArticleResponse(Guid ArticleId, Guid TenantId, string Title, string? Summary, string Body, ArticleStatus Status, ContentVisibility Visibility, IReadOnlyList<MediaResponse> Media, Guid AuthorAccountId, DateTimeOffset? PublishedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, string BodyFormat = "TEXT", string? CoverObjectKey = null)
 {

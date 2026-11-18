@@ -30,7 +30,7 @@ public sealed class ArticlesController(ISender sender) : ControllerBase
     [HttpPut("{articleId:guid}")]
     public Task<ArticleResponse> Update(Guid tenantId, Guid articleId, ArticleUpdateRequest request, CancellationToken ct) => sender.Send(new UpdateArticleCommand(tenantId, articleId, request), ct);
     [HttpPost("{articleId:guid}/publish")]
-    public Task<ArticleResponse> Publish(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new PublishArticleCommand(tenantId, articleId, request.Version, request.NotifyMembers), ct);
+    public Task<ArticleResponse> Publish(Guid tenantId, Guid articleId, ArticleTransitionRequest request, CancellationToken ct) => sender.Send(new PublishArticleCommand(tenantId, articleId, request.Version), ct);
     /// <summary>A new draft copied from the article, to publish edited content as a new article.</summary>
     [HttpPost("{articleId:guid}/duplicate")]
     [ProducesResponseType(typeof(ArticleResponse), StatusCodes.Status201Created)]

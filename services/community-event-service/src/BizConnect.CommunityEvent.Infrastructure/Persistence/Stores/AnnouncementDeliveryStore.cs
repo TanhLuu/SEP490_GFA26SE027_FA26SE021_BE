@@ -43,7 +43,6 @@ public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnn
             """, false, work, ct);
     public Task<T> WithArticleAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => WithMessageAsync($"""
             SELECT * FROM outbox_messages WHERE event_type = 'CommunityArticlePublished'
-            AND payload->>'notifyReaders' = 'true'
             AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
             ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, true, work, ct);
