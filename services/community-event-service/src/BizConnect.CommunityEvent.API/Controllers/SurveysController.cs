@@ -1,5 +1,6 @@
 using MediatR;
 using BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetSurveyTextAnswers;
+using BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetSurveyResponses;
 using BizConnect.CommunityEvent.Application.Features.Surveys.Commands.CreateSurvey;
 using BizConnect.CommunityEvent.Application.Features.Surveys.Commands.UpdateSurvey;
 using BizConnect.CommunityEvent.Application.Features.Surveys.Commands.OpenSurvey;
@@ -44,6 +45,8 @@ public sealed class SurveysController(ISender sender) : ControllerBase
     public Task<SurveyResults> Results(Guid tenantId, Guid surveyId, CancellationToken ct) => sender.Send(new GetSurveyResultsQuery(tenantId, surveyId), ct);
     [HttpGet("{surveyId:guid}/questions/{questionId:guid}/text-answers")]
     public Task<PageResult<SurveyTextAnswer>> TextAnswers(Guid tenantId, Guid surveyId, Guid questionId, CancellationToken ct, int page = 1, int pageSize = 20) => sender.Send(new GetSurveyTextAnswersQuery(tenantId, surveyId, questionId, new PageRequest(page, pageSize)), ct);
+    [HttpGet("{surveyId:guid}/responses")]
+    public Task<PageResult<SurveyResponseDetail>> Responses(Guid tenantId, Guid surveyId, CancellationToken ct, int page = 1, int pageSize = 20) => sender.Send(new GetSurveyResponsesQuery(tenantId, surveyId, new PageRequest(page, pageSize)), ct);
     [HttpGet("available")]
     public Task<PageResult<SurveySummary>> Available(Guid tenantId, CancellationToken ct, int page = 1, int pageSize = 20, string? view = null) => sender.Send(new GetAvailableSurveysQuery(tenantId, new PageRequest(page, pageSize), view), ct);
     [HttpGet("{surveyId:guid}/participation")]

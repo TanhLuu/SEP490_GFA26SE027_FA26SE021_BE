@@ -95,6 +95,18 @@ public sealed class SurveyStore(CommunityEventDbContext db) : ISurveyStore, ISur
         return new(items, total, page.Page, page.PageSize);
     }
 
+    public async Task<PageResult<SurveyResponseDetail>> ResponsesAsync(Guid tenantId, Guid surveyId, PageRequest page, CancellationToken ct)
+    {
+        var query = db.SurveyResponses.AsNoTracking().Where(r => r.SurveyId == surveyId &&
+            db.Surveys.Any(s => s.TenantId == tenantId && s.SurveyId == r.SurveyId && !s.AnonymousResponse));
+        var total = await query.LongCountAsync(ct);
+        var items = await query.OrderByDescending(r => r.SubmittedAt).ThenBy(r => r.ResponseId)
+            .Skip(page.Offset).Take(page.PageSize).Select(r => new SurveyResponseDetail(r.ResponseId, r.AccountId,
+                r.CompanyId, r.SubmittedAt, r.Answers.Select(a => new SurveyOwnAnswerDto(a.QuestionId,
+                    a.TextValue, a.NumberValue, a.Options.Select(o => o.OptionId).ToList())).ToList(), null, null)).ToListAsync(ct);
+        return new(items, total, page.Page, page.PageSize);
+    }
+
     public async Task<SurveyResultData> ReadResultsAsync(Guid surveyId, IReadOnlyList<Guid>? eligible, CancellationToken ct)
     {
         var responses = db.SurveyResponses.Where(r => r.SurveyId == surveyId);

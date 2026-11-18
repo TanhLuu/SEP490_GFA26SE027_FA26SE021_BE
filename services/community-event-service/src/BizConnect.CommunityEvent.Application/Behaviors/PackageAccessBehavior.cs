@@ -32,7 +32,7 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
             && request is BizConnect.CommunityEvent.Application.Abstractions.Messaging.IQuery<TResponse>
             && await policy.TenantStatusAsync(tenant.Value, ct) == "SUSPENDED")
             return await next();
-        var surveyRead = ns.Contains(".Surveys.Queries.", StringComparison.Ordinal) && type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery";
+        var surveyRead = ns.Contains(".Surveys.Queries.", StringComparison.Ordinal) && type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery" or "GetSurveyResponsesQuery";
         surveyRead = surveyRead || request is BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQuery { View: "submitted" };
         if (!surveyRead)
             await policy.RequireAsync(tenant.Value, code, ct);

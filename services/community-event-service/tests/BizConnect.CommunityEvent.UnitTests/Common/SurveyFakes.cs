@@ -77,5 +77,14 @@ internal sealed class SurveyStore : ISurveyStore, ISurveyResultStore, ISurveyAud
         return Task.FromResult(new PageResult<SurveyTextAnswer>(rows.Skip(page.Offset).Take(page.PageSize).ToArray(), rows.Length, page.Page, page.PageSize));
     }
     public Task<IReadOnlyList<Guid>> CompaniesAsync(Survey survey, CancellationToken ct) => DirectoryFailure is null ? Task.FromResult<IReadOnlyList<Guid>>(Eligible) : Task.FromException<IReadOnlyList<Guid>>(DirectoryFailure);
+    public Task<PageResult<SurveyResponseDetail>> ResponsesAsync(Guid tenantId, Guid surveyId, PageRequest page, CancellationToken ct)
+    {
+        var rows = Responses.Where(r => r.SurveyId == surveyId && Surveys.Any(s => s.TenantId == tenantId && s.SurveyId == surveyId && !s.AnonymousResponse))
+            .OrderByDescending(r => r.SubmittedAt).ThenBy(r => r.ResponseId).ToArray();
+        return Task.FromResult(new PageResult<SurveyResponseDetail>(rows.Skip(page.Offset).Take(page.PageSize)
+            .Select(r => new SurveyResponseDetail(r.ResponseId, r.AccountId, r.CompanyId, r.SubmittedAt,
+                r.Answers.Select(a => new SurveyOwnAnswerDto(a.QuestionId, a.TextValue, a.NumberValue, a.Options.Select(o => o.OptionId).ToArray())).ToArray())).ToArray(),
+            rows.Length, page.Page, page.PageSize));
+    }
     public Task<SurveyMemberPage> PageAsync(Survey survey, int page, CancellationToken ct) => Task.FromResult(AudiencePage);
 }

@@ -26,6 +26,8 @@ public sealed record SurveyOptionResult(Guid OptionId, string OptionText, long C
 public sealed record SurveyQuestionResult(Guid QuestionId, string QuestionText, SurveyQuestionType QuestionType, long AnsweredCount, long NumericCount, double? Average, IReadOnlyList<SurveyOptionResult> Options);
 public sealed record SurveyResults(Guid SurveyId, long TotalResponses, IReadOnlyList<SurveyQuestionResult> Questions, long? ParticipatingCompanies = null, long? EligibleCompanies = null, long? EligibleParticipatingCompanies = null, decimal? ParticipationRate = null);
 public sealed record SurveyTextAnswer(string Text);
+public sealed record SurveyResponseDetail(Guid ResponseId, Guid? AccountId, Guid? CompanyId, DateTimeOffset SubmittedAt,
+    IReadOnlyList<SurveyOwnAnswerDto> Answers, string? CompanyName = null, string? AccountName = null);
 public interface ISurveyAudienceDirectory
 {
     Task<IReadOnlyList<Guid>> CompaniesAsync(Survey survey, CancellationToken ct);
@@ -55,6 +57,7 @@ public interface ISurveyResultStore
 {
     Task<SurveyResultData> ReadResultsAsync(Guid surveyId, IReadOnlyList<Guid>? eligible, CancellationToken ct);
     Task<PageResult<SurveyTextAnswer>> TextAnswersAsync(Guid surveyId, Guid questionId, PageRequest page, CancellationToken ct);
+    Task<PageResult<SurveyResponseDetail>> ResponsesAsync(Guid tenantId, Guid surveyId, PageRequest page, CancellationToken ct);
 }
 
 public sealed record SurveyMemberPage(Guid[] CompanyIds, Guid[] AccountIds, bool HasMore);
