@@ -18,3 +18,13 @@ public interface IInsightsStore
 }
 
 public sealed record MembershipPackageCount(Guid? PackageId, string Name, int Count);
+
+public sealed record EngagementRenewalOutcome(Guid TenantId, Guid CompanyId, Guid MembershipId,
+    Guid SubscriptionId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int NonRenewal);
+public sealed record EngagementRenewalOutcomePage(IReadOnlyList<EngagementRenewalOutcome> Items, Guid? Next);
+public sealed record EngagementRenewalSnapshot(IReadOnlyList<(MembershipPackageSubscription Term, Guid CompanyId)> Candidates,
+    IReadOnlyList<MembershipPackageSubscription> PaidTerms, Guid? Next);
+public interface IEngagementRenewalReader
+{
+    Task<EngagementRenewalSnapshot> ReadAsync(Guid tenant, DateTimeOffset since, DateTimeOffset asOf, Guid? after, int size, CancellationToken ct);
+}

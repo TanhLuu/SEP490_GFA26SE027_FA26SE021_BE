@@ -36,10 +36,6 @@ public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagement
     public async Task<IReadOnlyList<MemberEngagementFlag>> FlagsAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct) =>
         await db.MemberEngagementFlags.AsNoTracking().Where(x => tenants.Contains(x.TenantId) && x.PeriodDate >= since).ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<(Guid TenantId, DateOnly Day)>> EvaluationDaysAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct) =>
-        (await db.EngagementEvaluations.AsNoTracking().Where(x => tenants.Contains(x.TenantId) && x.PeriodDate >= since)
-            .Select(x => new { x.TenantId, x.PeriodDate }).ToArrayAsync(ct)).Select(x => (x.TenantId, x.PeriodDate)).ToArray();
-
     /// <summary>Associations Insights already holds member data for; the worker evaluates each of them.</summary>
     public async Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct) =>
         await db.MetricSnapshots.AsNoTracking().Select(x => x.TenantId).Distinct().ToArrayAsync(ct);

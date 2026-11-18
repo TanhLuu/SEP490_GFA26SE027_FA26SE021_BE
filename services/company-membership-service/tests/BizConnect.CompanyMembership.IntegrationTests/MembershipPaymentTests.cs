@@ -17,6 +17,35 @@ namespace BizConnect.CompanyMembership.IntegrationTests;
 // Feature 8 "Company registration and membership" of the Test Report.
 public sealed class MembershipPaymentTests(CompanyDatabase fixture) : IClassFixture<CompanyDatabase>
 {
+    [Fact]
+    public async Task RenewalTrainingReadsOnlyMaturePaidTermsOfTheRequestedTenant()
+    {
+        var purchase = await Seed();
+        var now = DateTimeOffset.UtcNow;
+        var end = now.AddDays(-60);
+        await using var db = fixture.Open();
+        var old = await db.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == purchase.Term.SubscriptionId);
+        old.Status = PackageSubscriptionStatus.PAID; old.StartsAt = end.AddYears(-1); old.EndsAt = end; old.CreatedAt = old.StartsAt.Value;
+        var next = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = old.MembershipId,
+            PackageVersionId = old.PackageVersionId, ClientRequestId = Guid.NewGuid(), BillingInvoiceId = Guid.NewGuid(),
+            Status = PackageSubscriptionStatus.PAID, StartsAt = end, EndsAt = end.AddYears(1), DueAt = end,
+            CreatedAt = end.AddDays(-1), Operation = MembershipPackageOperation.RENEW };
+        db.Add(next);
+        await db.SaveChangesAsync();
+        var reader = new EngagementRenewalStore(db);
+        var query = new BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementRenewalOutcomes.ReadEngagementRenewalOutcomesQuery(
+            purchase.Member.TenantId, now.AddYears(-2), now);
+        var handler = new BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementRenewalOutcomes.ReadEngagementRenewalOutcomesQueryHandler(reader);
+        Assert.Equal(0, Assert.Single((await handler.Handle(query, default)).Items).NonRenewal);
+        Assert.Empty((await handler.Handle(query with { TenantId = Guid.NewGuid() }, default)).Items);
+        next.Status = PackageSubscriptionStatus.PENDING; next.StartsAt = null; next.EndsAt = null;
+        await db.SaveChangesAsync();
+        Assert.Equal(1, Assert.Single((await handler.Handle(query, default)).Items).NonRenewal);
+        old.EndsAt = now.AddDays(-29);
+        await db.SaveChangesAsync();
+        Assert.Empty((await handler.Handle(query, default)).Items);
+    }
+
     private sealed class Billing(BillingInvoiceReference current) : IBillingMembershipFeeClient
     {
         public Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 input, CancellationToken ct) => throw new InvalidOperationException("Consumer must not create an invoice");

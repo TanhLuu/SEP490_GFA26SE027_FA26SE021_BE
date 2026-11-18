@@ -2,7 +2,7 @@
 
   python seed_demo.py check                 preflight only
   python seed_demo.py all                   every step (resumable: done items are skipped on re-run)
-  python seed_demo.py <step> [<step> ...]   catalog businesses associations memberships content b2b extras finalize
+  python seed_demo.py <step> [<step> ...]   catalog businesses associations memberships content b2b extras finalize renewal_history
 
 Read README.md first (environment variables, prerequisites)."""
 import subprocess
@@ -11,7 +11,7 @@ import time
 
 import config
 
-STEPS = ["catalog", "businesses", "associations", "memberships", "content", "b2b", "extras", "finalize"]
+STEPS = ["catalog", "businesses", "associations", "memberships", "content", "b2b", "extras", "finalize", "renewal_history"]
 
 
 def tools():

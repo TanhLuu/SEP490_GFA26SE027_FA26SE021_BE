@@ -4,14 +4,12 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
 using BizConnect.InsightsAudit.Domain.Rules;
-using PdfSharpCore.Drawing;
-using PdfSharpCore.Pdf;
 namespace BizConnect.InsightsAudit.Infrastructure.External;
 public sealed class LocalExportFiles(string root) : IExportFiles
 {
     private string PathFor(string key)
     {
-        ReportingRules.Require(System.Text.RegularExpressions.Regex.IsMatch(key,@"^[0-9a-f]{32}\.(csv|xlsx|pdf)$"),"INVALID_OBJECT_KEY");
+        ReportingRules.Require(System.Text.RegularExpressions.Regex.IsMatch(key,@"^[0-9a-f]{32}\.xlsx$"),"INVALID_OBJECT_KEY");
         var directory=Path.GetFullPath(root);
         Directory.CreateDirectory(directory);
         // Refuse symlinks/reparse points on every existing ancestor and object.
@@ -30,18 +28,10 @@ public sealed class LocalExportFiles(string root) : IExportFiles
     public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>File.ReadAllBytesAsync(PathFor(key),ct);
     public void Delete(string key) { var path=PathFor(key); if(File.Exists(path))File.Delete(path); }
 }
+/// <summary>Reports and audit logs are exported as a formatted Excel workbook.</summary>
 public static class ExportRenderer
 {
-    public static string Cell(string value)
-    {
-        // Spreadsheet formula injection applies to CSV as well as imported text.
-        var trimmed=value.TrimStart();
-        return trimmed.Length>0 && "=+-@\t\r".Contains(trimmed[0])?"'"+value:value;
-    }
-    public static byte[] Render(string format,IReadOnlyList<string[]> rows,string fontFamily="DejaVu Sans",string sheetName="Báo cáo") => format switch {
-        "CSV"=>Encoding.UTF8.GetBytes("\uFEFF"+string.Join("\r\n",rows.Select(row=>string.Join(",",row.Select(x=>"\""+Cell(x).Replace("\"","\"\"")+"\""))))+"\r\n"),
-        "XLSX"=>Workbook(rows,sheetName),"PDF"=>Document(rows,fontFamily), _=>throw new InsightsFailure(InsightsFailureKind.Invalid,"FORMAT_NOT_SUPPORTED")
-    };
+    public static byte[] Render(IReadOnlyList<string[]> rows,string sheetName="Báo cáo") => Workbook(rows,sheetName);
     // Cell styles (index into cellXfs): title, heading label, column header, body, then the result colours;
     // every body style has a banded twin at index + 1.
     private const int TitleStyle = 1, LabelStyle = 2, HeaderStyle = 3, BodyStyle = 4, SuccessStyle = 6, FailureStyle = 8, DeniedStyle = 10;
@@ -116,25 +106,4 @@ public static class ExportRenderer
         return output.ToArray();
     }
     private static string Column(int i) { var value=""; do{value=(char)('A'+i%26)+value;i=i/26-1;}while(i>=0);return value; }
-    private static byte[] Document(IReadOnlyList<string[]> rows,string fontFamily)
-    {
-        using var document=new PdfDocument();
-        var font=new XFont(fontFamily,9,XFontStyle.Regular);XGraphics? graphics=null;double y=0;
-        try {
-            foreach(var row in rows) {
-                // Wrap rather than truncate Unicode text. The deployment must provide the
-                // configured Unicode font; failure leaves the job FAILED, never a fake PDF.
-                var text=string.Join(" | ",row);
-                while(text.Length>0) {
-                    if(graphics is null || y>760){graphics?.Dispose();var page=document.AddPage();page.Size=PdfSharpCore.PageSize.A4;graphics=XGraphics.FromPdfPage(page);y=35;}
-                    var length=Math.Min(text.Length,110);
-                    while(length>1 && graphics.MeasureString(text[..length],font).Width>520)length--;
-                    if(length<text.Length && char.IsHighSurrogate(text[length-1]))length--;
-                    graphics.DrawString(text[..length],font,XBrushes.Black,new XPoint(35,y));y+=14;text=text[length..];
-                }
-                y+=4;
-            }
-            using var stream=new MemoryStream();document.Save(stream,false);return stream.ToArray();
-        } finally{graphics?.Dispose();}
-    }
 }

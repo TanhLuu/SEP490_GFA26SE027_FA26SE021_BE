@@ -5,8 +5,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.External;
 
 public sealed class ExportRendering : IExportRenderer
 {
-    public byte[] Render(string format, IReadOnlyList<string[]> rows, string fontFamily, string sheetName) =>
-        ExportRenderer.Render(format, rows, fontFamily, sheetName);
+    public byte[] Render(IReadOnlyList<string[]> rows, string sheetName) => ExportRenderer.Render(rows, sheetName);
 }
 public sealed class ExportDiagnostics(ILogger<ExportDiagnostics> logger) : IExportDiagnostics
 {

@@ -27,9 +27,10 @@ public interface IExportFiles
     Task<byte[]> ReadAsync(string key, CancellationToken ct);
     void Delete(string key);
 }
+/// <summary>Renders the rows as an Excel workbook (.xlsx), the only export format.</summary>
 public interface IExportRenderer
 {
-    byte[] Render(string format, IReadOnlyList<string[]> rows, string fontFamily, string sheetName);
+    byte[] Render(IReadOnlyList<string[]> rows, string sheetName);
 }
 public interface IExportDiagnostics
 {

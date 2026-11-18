@@ -8,7 +8,8 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 public sealed record FlagReason(string Code, string Effect, string Text);
 public sealed record FlagActivity(string Code, int? Current, int? Previous);
 /// <summary>What a classification was made from, kept with the flag so the page shows the same numbers.</summary>
-public sealed record FlagFeatures(IReadOnlyList<FlagActivity> Activities, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed);
+public sealed record FlagFeatures(IReadOnlyList<FlagActivity> Activities, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed,
+    bool DemoHistory = false, string? DemoDataset = null);
 
 public sealed record ClassifierReason(string Feature, string Effect, double Weight);
 public sealed record ClassifiedMember(Guid CompanyId, EngagementClassification Classification, double? Probability, IReadOnlyList<ClassifierReason> Reasons);

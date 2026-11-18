@@ -19,7 +19,7 @@ public sealed class QueueExportCommandHandler(ICurrentActor actor, IExportStore 
             ReportingRules.Require(request.TenantId is not null, "TENANT_SCOPE_REQUIRED");
             InsightsAuthorization.Require(actor, request.TenantId, InsightsAuthorization.ReportPermission(request.Report.ReportCode));
             ReportingCatalog.Validate(request.Report.ReportCode, request.Report.Period);
-            ReportingRules.Require(request.Report.Format is "CSV" or "XLSX" or "PDF", "FORMAT_NOT_SUPPORTED");
+            ReportingRules.Require(request.Report.Format == "XLSX", "FORMAT_NOT_SUPPORTED");
             var report = await reports.ReportAsync(request.TenantId!.Value, request.Report.ReportCode, request.Report.Period, ct);
             ReportingRules.Require(report.Current.Count > 0 && report.Availability == "OBSERVED_DATA", "REPORT_DATA_UNAVAILABLE", InsightsFailureKind.Conflict);
         }

@@ -13,7 +13,7 @@ public sealed class QueueExportTests
     private readonly FakeReportStore _reports = new();
 
     private Task<ExportStatus> Queue(QueueExportCommand command) => new QueueExportCommandHandler(new TestActor(), _exports, _reports).Handle(command, default);
-    private static QueueExportCommand Report(string format = "CSV") => new(TestData.Tenant, new ExportInput("MEMBERSHIP", format, TestData.Month), null, null);
+    private static QueueExportCommand Report(string format = "XLSX") => new(TestData.Tenant, new ExportInput("MEMBERSHIP", format, TestData.Month), null, null);
 
     // FN-059-02 Request and download report export
     [Fact, UnitCase("FN-059-02", "UTCID01", "N", Pre = "Report has data for the period", Input = "MEMBERSHIP report as CSV", Return = "Export job QUEUED")]

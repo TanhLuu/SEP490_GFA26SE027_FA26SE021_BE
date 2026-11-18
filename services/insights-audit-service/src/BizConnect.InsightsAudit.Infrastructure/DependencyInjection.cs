@@ -41,12 +41,12 @@ public static class DependencyInjection
         services.AddSingleton(_ => new ExportOptions(
             ExportLimit(config, "Exports:MaxOutstandingPerAccount", 10, 1, 1000),
             ExportLimit(config, "Exports:MaxAuditRows", 200000, 1, 1000000),
-            ExportLimit(config, "Exports:LifetimeMinutes", 10080, 1, 10080),
-            config["Exports:PdfFontFamily"] ?? "DejaVu Sans"));
+            ExportLimit(config, "Exports:LifetimeMinutes", 10080, 1, 10080)));
         services.AddScoped<IEngagementRiskStore, EngagementRiskStore>();
         services.AddSingleton<IAuditRefresh,AuditRefresh>();
         services.AddHttpClient<IInsightsPackagePolicy,PlatformPackagePolicy>(c=>c.Timeout=TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false}).RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<IEngagementTenantMembers,CompanyEngagementMembers>();
+        services.AddScoped<IEngagementRenewalOutcomes,CompanyEngagementRenewalOutcomes>();
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
         services.AddSingleton<EngagementNarrativeWakeup>();
         services.AddScoped<IEngagementAssessmentFacts, EngagementAssessmentFacts>();

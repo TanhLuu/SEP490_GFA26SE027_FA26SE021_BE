@@ -24,7 +24,7 @@ public sealed class ReportExportJobConfiguration : IEntityTypeConfiguration<Repo
         builder.HasIndex(x => new { x.TenantId, x.RequestedByAccountId, x.RequestedAt });
         builder.HasIndex(x => x.Status);
         builder.ToTable("ReportExportJob", t => {
-            t.HasCheckConstraint("ck_report_format", "format IN ('CSV','XLSX','PDF')");
+            t.HasCheckConstraint("ck_report_format", "format = 'XLSX'");
             t.HasCheckConstraint("ck_report_status", "status IN ('QUEUED','PROCESSING','READY','FAILED','EXPIRED')");
             t.HasCheckConstraint("ck_report_ready", "status <> 'READY' OR (object_key IS NOT NULL AND checksum_sha256 IS NOT NULL AND checksum_sha256 ~ '^[0-9a-f]{64}$' AND completed_at IS NOT NULL AND expires_at IS NOT NULL AND expires_at > completed_at)");
         });

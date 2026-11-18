@@ -39,11 +39,20 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         var threshold = (settings is null ? null : await settings.FindAsync(tenant, ct))?.Threshold is { } own ? (double)own : (double?)null;
         var classified = new Dictionary<Guid, ClassifiedMember>();
         EngagementModelView? model = null;
-        foreach (var chunk in observed.Where(o => o.Decision is null).Select(o => o.Signals).Chunk(EngagementFlagRules.MaxMembersPerClassification))
+        var collectingOnly = false;
+        try
         {
-            var batch = await classifier.ClassifyAsync(tenant, chunk, threshold, ct);
-            model = batch.Model;
-            foreach (var member in batch.Members) classified[member.CompanyId] = member;
+            foreach (var chunk in observed.Where(o => o.Decision is null).Select(o => o.Signals).Chunk(EngagementFlagRules.MaxMembersPerClassification))
+            {
+                var batch = await classifier.ClassifyAsync(tenant, chunk, threshold, ct);
+                model = batch.Model;
+                foreach (var member in batch.Members) classified[member.CompanyId] = member;
+            }
+        }
+        catch (InsightsFailure failure) when (failure.Code == "AI_MODEL_NOT_READY")
+        {
+            // Keep collecting real observations before a qualified model exists; never manufacture a prediction.
+            collectingOnly = true; model = null; classified.Clear();
         }
 
         var period = EngagementFlagRules.PeriodDate(now);
@@ -57,6 +66,9 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
             else if (classified.TryGetValue(item.Member.CompanyId, out var result))
                 (classification, probability, reasons) = (result.Classification, result.Probability,
                     result.Reasons.Select(r => EngagementFlagText.Reason(r, item.Features)).OfType<FlagReason>().ToArray());
+            else if (collectingOnly)
+                (classification, probability, reasons) = (EngagementClassification.INSUFFICIENT_DATA, null,
+                    [new FlagReason("MODEL_NOT_READY", "NONE", "Đã ghi nhận số liệu; chưa có mô hình đủ điều kiện để phân loại.")]);
             else { skipped++; continue; }
             rows.Add((new MemberEngagementFlag
             {

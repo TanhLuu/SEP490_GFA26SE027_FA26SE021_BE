@@ -10,6 +10,7 @@ only (z is hidden), so their scores measure learning from noisy behaviour, not a
 import math
 import random
 from dataclasses import dataclass
+from datetime import date
 
 from app.features.engagement.renewal_features import ACTIVITY_FEATURES, MemberObservation
 
@@ -22,6 +23,7 @@ class LabeledObservation:
     company_key: str
     observation: MemberObservation
     non_renewal: int
+    observed_on: date | None = None
 
 
 def _poisson(rng: random.Random, rate: float) -> int:

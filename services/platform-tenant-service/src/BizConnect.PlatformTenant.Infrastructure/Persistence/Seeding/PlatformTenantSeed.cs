@@ -50,7 +50,7 @@ public sealed class PlatformTenantSeed(PlatformTenantDbContext db)
                ('a3000000-0000-4000-8000-000000000001', 'SURVEYS', 'Khảo sát hội viên', 'Khảo sát và kết quả theo quyền và đối tượng tham gia.'),
                ('a3000000-0000-4000-8000-000000000002', 'B2B_NETWORKING', 'Xúc tiến và kết nối B2B', 'Nhu cầu, cơ hội, giới thiệu, kết nối, chat, lịch hẹn và kết quả hợp tác.'),
                ('a3000000-0000-4000-8000-000000000003', 'ADVANCED_ANALYTICS', 'Phân tích nâng cao', 'Báo cáo tổng hợp và phân tích mức độ tham gia hội viên.'),
-               ('a3000000-0000-4000-8000-000000000004', 'REPORT_EXPORT', 'Xuất báo cáo', 'Xuất báo cáo CSV, Excel và PDF theo quyền đọc dữ liệu.')) AS legacy(id,code,name,description)
+               ('a3000000-0000-4000-8000-000000000004', 'REPORT_EXPORT', 'Xuất báo cáo', 'Xuất báo cáo Excel theo quyền đọc dữ liệu.')) AS legacy(id,code,name,description)
         WHERE EXISTS (SELECT 1 FROM plan_versions)
         ON CONFLICT (code) DO NOTHING;
         INSERT INTO plan_version_features (plan_version_id, feature_id)

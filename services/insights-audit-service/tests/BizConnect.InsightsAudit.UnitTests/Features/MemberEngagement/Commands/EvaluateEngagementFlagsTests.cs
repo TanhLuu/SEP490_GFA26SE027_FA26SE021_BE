@@ -3,6 +3,7 @@ using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.Ev
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
 using BizConnect.InsightsAudit.Domain.Enums;
+using BizConnect.InsightsAudit.Domain.Rules;
 using BizConnect.InsightsAudit.UnitTests.Common;
 using BizConnect.Testing;
 using MediatR;
@@ -46,6 +47,28 @@ public sealed class EvaluateEngagementFlagsTests
 
         await Expect.Failure(Run, 503, "AI_CLASSIFIER_UNAVAILABLE");
         Assert.Empty(store.Evaluations);
+    }
+
+    [Fact]
+    public async Task MissingQualifiedModelStillCollectsFactsWithoutClaimingAPrediction()
+    {
+        var company = Quiet();
+        var handler = new EvaluateEngagementFlagsCommandHandler(policy,
+            new FakeRoster([new EngagementMember(TestData.Tenant, company, Guid.NewGuid())]),
+            facts, new MissingModel(), store, alerts, clock);
+        var result = await handler.Handle(new(TestData.Tenant), default);
+        Assert.Equal((1, 0, 1, 0), (result.Members, result.NeedsAttention, result.InsufficientData, result.Skipped));
+        var flag = Assert.Single(store.Flags);
+        Assert.Null(flag.Probability);
+        Assert.Equal(6, EngagementFlagJson.Features(flag.FeaturesJson)!.PreviousTotal);
+        Assert.Contains(EngagementFlagJson.Reasons(flag.ReasonsJson), r => r.Code == "MODEL_NOT_READY");
+        Assert.Empty(alerts.Sent);
+    }
+
+    private sealed class MissingModel : IEngagementClassifier
+    {
+        public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct) =>
+            throw new BizConnect.InsightsAudit.Domain.Rules.InsightsFailure(BizConnect.InsightsAudit.Domain.Rules.InsightsFailureKind.Unavailable, "AI_MODEL_NOT_READY");
     }
 
     [Fact, UnitCase("FN-058-03", "UTCID05", "A", Pre = "Association package without ADVANCED_ANALYTICS", Input = "evaluate",

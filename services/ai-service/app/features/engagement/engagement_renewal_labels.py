@@ -75,7 +75,8 @@ def load_renewal_rows(path):
             labels.append(label)
             groups.append(row['company_key'])
             synthetic.append(row['synthetic'] == 'true')
-    if len(vectors) < 100 or len(set(groups)) < 30 or min(labels.count(0), labels.count(1)) < 10:
+    from app.features.engagement.renewal_training import MIN_COMPANIES, MIN_PER_CLASS, MIN_ROWS
+    if len(vectors) < MIN_ROWS or len(set(groups)) < MIN_COMPANIES or min(labels.count(0), labels.count(1)) < MIN_PER_CLASS:
         raise ValueError('Insufficient observed renewal cohorts.')
     if any(synthetic) and not all(synthetic):
         raise ValueError('Synthetic and observed cohorts must be evaluated separately.')

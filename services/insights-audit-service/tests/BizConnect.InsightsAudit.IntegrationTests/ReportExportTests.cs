@@ -26,7 +26,7 @@ public sealed class ReportExportTests(InsightsDatabase fixture) : IClassFixture<
         var files = new Files();
         var store = new ExportStore(db, files, new Clock());
         var actor = Guid.NewGuid(); var tenant = Guid.NewGuid();
-        var job = await store.QueueAsync(tenant, actor, new("MEMBERSHIP", "CSV", new(Now.AddDays(-30), Now)), null, default);
+        var job = await store.QueueAsync(tenant, actor, new("MEMBERSHIP", "XLSX", new(Now.AddDays(-30), Now)), null, default);
         await new ProcessExportsCommandHandler(new ExportJobStore(db), files, new ExportRendering(),
             new Reports(), null!, new Clock(), new(), new Diagnostics()).Handle(new(), default);
         var saved = await db.ReportExports.AsNoTracking().SingleAsync(x => x.ReportExportJobId == job.Id);
@@ -44,7 +44,7 @@ public sealed class ReportExportTests(InsightsDatabase fixture) : IClassFixture<
         var actor = Guid.NewGuid(); var tenant = Guid.NewGuid();
         async Task<bool> Queue(ExportStore store)
         {
-            try { await store.QueueAsync(tenant, actor, new("MEMBERSHIP", "CSV", new(Now.AddDays(-1), Now)), null, default, capacity: 1); return true; }
+            try { await store.QueueAsync(tenant, actor, new("MEMBERSHIP", "XLSX", new(Now.AddDays(-1), Now)), null, default, capacity: 1); return true; }
             catch (InsightsFailure error) when (error.Code == "EXPORT_QUEUE_FULL" && error.Kind == InsightsFailureKind.RateLimited) { return false; }
         }
         var result = await Task.WhenAll(Queue(new(first, new Files(), new Clock())), Queue(new(second, new Files(), new Clock())));

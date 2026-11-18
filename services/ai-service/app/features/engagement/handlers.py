@@ -3,7 +3,7 @@ from app.db.session import Database
 from app.features.engagement.service import create_engagement_analysis_service
 from app.features.engagement.classification import EngagementClassificationService
 from app.features.engagement.model_administration import EngagementModelAdministration
-from .commands import ActivateEngagementModelCommand, AnalyzeCommand, ClassifyCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
+from .commands import ActivateEngagementModelCommand, AnalyzeCommand, ClassifyCommand, DeleteEngagementModelCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
 from .queries import ListEngagementModelsQuery
 
 
@@ -53,3 +53,11 @@ class SetEngagementThresholdCommandHandler:
 
     async def handle(self, command: SetEngagementThresholdCommand):
         return await self.models.set_threshold(command.model_id, command.body)
+
+
+class DeleteEngagementModelCommandHandler:
+    def __init__(self, database: Database):
+        self.models = EngagementModelAdministration(database)
+
+    async def handle(self, command: DeleteEngagementModelCommand):
+        return await self.models.delete(command.model_id)

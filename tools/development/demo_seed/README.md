@@ -55,7 +55,8 @@ $env:SEED_SA_EMAIL = "sa@example.com"
 ..\..\..\services\ai-service\.venv\Scripts\python.exe seed_demo.py all
 ```
 
-Có thể chạy từng bước: `catalog businesses associations memberships content b2b extras finalize`.
+Có thể chạy từng bước: `catalog businesses associations memberships content b2b extras finalize renewal_history`.
+Bước `renewal_history` chỉ ghi DB, không cần SA; có thể chạy riêng trên DB đã có dữ liệu demo (seed đợt nào cũng được): `python renewal_history.py check` để kiểm tra điều kiện (bảng Insights, gói theo tháng, số hội viên) mà không ghi gì, rồi `python renewal_history.py`. Đặt `$env:PYTHONIOENCODING="utf-8"` nếu console báo lỗi tiếng Việt.
 
 - **Chạy lại an toàn:** mục nào xong rồi sẽ được bỏ qua. Tiến độ lưu trong `.seed_state/state.json`.
 - **Thời gian:** khoảng 2–3 giờ. IAM giới hạn mỗi IP 10 lần đăng nhập, 30 lần refresh và 5 lần MFA mỗi phút; bộ seed tự giãn nhịp dưới các giới hạn này. Trong lúc seed chạy, đăng nhập trên trình duyệt có thể tạm bị chặn vì dùng chung IP.
@@ -70,6 +71,7 @@ Các bước dưới đây trong thực tế cần một hệ thống bên ngoà
 - **Kết quả "PayOS đã thu tiền":** hóa đơn PAID, giao dịch, biên lai và sự kiện `billing.invoice.status_changed.v1`. Mã đơn có chữ cái nên worker đối soát không hỏi PayOS. Phần kích hoạt gói phía sau vẫn do code thật xử lý.
 - **Chép tài khoản nhận tiền** của hiệp hội 1 sang 29 hiệp hội còn lại, mã hóa lại bằng công cụ `rewrap`.
 - **Lùi kỳ hội viên** của 4 doanh nghiệp để tạo trường hợp "sắp hết hạn".
+- **Lịch sử gia hạn** (`renewal_history`): các kỳ gói tháng đã qua (từ 01/12/2025) của mọi hội viên đang hoạt động, mỗi kỳ có một lần phân loại 18–29 ngày trước khi hết hạn; kỳ "không gia hạn" là kỳ mà hội viên chỉ quay lại sau 40–100 ngày. Hoạt động càng ít và càng giảm thì càng dễ không gia hạn (có nhiễu). Nhờ đó nguồn "Dữ liệu thật" ở trang Phân loại hội viên có đủ kết quả để huấn luyện. Bước này xóa bộ quan sát demo cũ `DEMO_ASSOCIATION_TRAINING_20261118` (không có kết quả gia hạn) và bật "chia sẻ dữ liệu để huấn luyện" cho các hiệp hội demo chưa chọn. Chạy lại an toàn: hội viên đã có lịch sử được bỏ qua.
 
 ## Lưu ý
 

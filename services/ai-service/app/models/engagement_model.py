@@ -16,7 +16,7 @@ class AiEngagementModel(Base):
         CheckConstraint("selected_algorithm IN ('logistic_regression','random_forest')", name="ck_ai_engagement_models_algorithm"),
         CheckConstraint("threshold > 0 AND threshold < 1", name="ck_ai_engagement_models_threshold"),
         CheckConstraint("training_rows > 0 AND positive_rows > 0 AND positive_rows < training_rows", name="ck_ai_engagement_models_rows"),
-        CheckConstraint("source IN ('SYNTHETIC','CSV','OBSERVED')", name="ck_ai_engagement_models_source"),
+        CheckConstraint("source IN ('SYNTHETIC','OBSERVED')", name="ck_ai_engagement_models_source"),
         CheckConstraint("threshold_source IN ('TRAINED','MANUAL')", name="ck_ai_engagement_models_threshold_source"),
         CheckConstraint("trained_threshold > 0 AND trained_threshold < 1", name="ck_ai_engagement_models_trained_threshold"),
         CheckConstraint("jsonb_typeof(parameters) = 'object' AND jsonb_typeof(threshold_curve) = 'array'", name="ck_ai_engagement_models_settings_json"),

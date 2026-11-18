@@ -1,4 +1,4 @@
-"""Super Admin management of the member classifiers: history, training (synthetic or uploaded outcomes), activation and
+"""Super Admin management of the member classifiers: history, training (simulated or observed outcomes), activation and
 the alert threshold. Training runs in a worker thread (about two seconds); serving reads the stored JSON artifacts."""
 import asyncio
 from datetime import datetime
@@ -24,12 +24,15 @@ class ParametersBody(BaseModel):
     rf_trees: int = Field(default=150, ge=10, le=500)
     rf_max_depth: int = Field(default=6, ge=2, le=12)
     rf_min_samples_leaf: int = Field(default=5, ge=1, le=50)
+    target_precision: float = Field(default=0.6, ge=0.05, le=0.95)
+    minimum_recall: float = Field(default=0.5, ge=0.05, le=0.95)
+    maximum_flagged_share: float = Field(default=0.4, ge=0.05, le=0.95)
 
 
 class TrainBody(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
-    # OBSERVED: outcomes pooled by Insights from consenting associations; CSV: a file uploaded by Super Admin.
-    source: Literal["SYNTHETIC", "CSV", "OBSERVED"]
+    # OBSERVED: outcomes pooled by Insights from consenting associations, passed on by Platform as CSV text.
+    source: Literal["SYNTHETIC", "OBSERVED"]
     actor_account_id: UUID
     activate: bool = False
     parameters: ParametersBody = ParametersBody()
@@ -38,7 +41,7 @@ class TrainBody(BaseModel):
     @model_validator(mode="after")
     def source_matches_data(self):
         if (self.source != "SYNTHETIC") != (self.csv is not None):
-            raise ValueError("CSV data is required exactly for an uploaded source.")
+            raise ValueError("Outcome data is required exactly for the observed source.")
         return self
 
 
@@ -77,9 +80,10 @@ def view(row) -> ModelView:
 def _train(body: TrainBody):
     p = body.parameters
     parameters = TrainingParameters(seed=p.seed, lr_c=p.lr_c, rf_trees=p.rf_trees, rf_max_depth=p.rf_max_depth,
-                                    rf_min_samples_leaf=p.rf_min_samples_leaf)
+                                    rf_min_samples_leaf=p.rf_min_samples_leaf, target_precision=p.target_precision,
+                                    minimum_recall=p.minimum_recall, maximum_flagged_share=p.maximum_flagged_share)
     rows = generate(p.companies, p.observations_per_company, seed=p.seed) if body.source == "SYNTHETIC" else read_csv_text(body.csv)
-    result = train(rows, synthetic=body.source == "SYNTHETIC", parameters=parameters)
+    result = train(rows, synthetic=body.source == "SYNTHETIC", parameters=parameters, temporal=body.source == "OBSERVED")
     if body.source == "SYNTHETIC":
         result.parameters.update(companies=p.companies, observations_per_company=p.observations_per_company)
     return result
@@ -106,6 +110,11 @@ class EngagementModelAdministration:
 
     async def set_threshold(self, model_id: UUID, body: ThresholdBody) -> ModelView:
         return self._found(await renewal_registry.set_threshold(self.database, model_id, body.threshold))
+
+    async def delete(self, model_id: UUID) -> dict[str, bool]:
+        if not await renewal_registry.delete(self.database, model_id):
+            raise ExecutionError(ErrorCode.ENGAGEMENT_MODEL_NOT_FOUND)
+        return {"deleted": True}
 
     @staticmethod
     def _found(row) -> ModelView:

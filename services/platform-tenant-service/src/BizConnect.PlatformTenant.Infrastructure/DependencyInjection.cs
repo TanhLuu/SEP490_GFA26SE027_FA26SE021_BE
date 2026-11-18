@@ -132,6 +132,8 @@ public static class DependencyInjection
         services.AddScoped<IAiEntitlementStore, AiEntitlementStore>();
         services.AddScoped<IAiEntitlementSettings, AiEntitlementSettings>();
         services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.AiAdministration.IAiAdministrationClient, AiAdministrationClient>(client => client.Timeout = TimeSpan.FromSeconds(95)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpContextAccessor();
+        services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.AiAdministration.IObservedEngagementTrainingReader, ObservedEngagementTrainingReader>(client => client.Timeout = TimeSpan.FromSeconds(95)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpClient<IAiEntitlementClient, AiEntitlementClient>(client => client.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
         // Both act with the caller's own bearer token (ICallerAuthorization is provided by the host).
         services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.SupportRequests.ICompanySupportRelations, CompanySupportRelations>(client =>

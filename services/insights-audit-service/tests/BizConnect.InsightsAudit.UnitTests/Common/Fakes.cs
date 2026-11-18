@@ -87,7 +87,7 @@ public sealed class FakeExportStore : IExportStore
 
     public ExportStatus Add(string kind, ExportJobStatus status = ExportJobStatus.READY)
     {
-        var job = new ExportStatus(Guid.NewGuid(), kind, status, "CSV", TestData.T0, TestData.T0, TestData.T0.AddDays(7), "sha256");
+        var job = new ExportStatus(Guid.NewGuid(), kind, status, "XLSX", TestData.T0, TestData.T0, TestData.T0.AddDays(7), "sha256");
         Jobs[job.Id] = job;
         return job;
     }
@@ -101,7 +101,7 @@ public sealed class FakeExportStore : IExportStore
     public Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct) => Task.FromResult(Jobs.GetValueOrDefault(id));
 
     public Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct) =>
-        Task.FromResult(new ExportDownload([1, 2, 3], "text/csv", "report.csv", "sha256"));
+        Task.FromResult(new ExportDownload([1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "report.xlsx", "sha256"));
 
 
     public (Guid? Tenant, Guid Actor, int Limit)? Listed { get; private set; }

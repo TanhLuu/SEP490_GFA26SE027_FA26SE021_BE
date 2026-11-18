@@ -44,9 +44,8 @@ public sealed class ProcessExportsCommandHandler(IExportJobStore jobs, IExportFi
             try
             {
                 var rows = await RowsAsync(item, ct);
-                var format = item.Audit is not null ? "XLSX" : item.Report!.Format;
-                objectKey = key.Id.ToString("N") + "." + format.ToLowerInvariant();
-                var bytes = renderer.Render(format, rows, options.PdfFontFamily, item.Audit is not null ? "Nhật ký" : "Báo cáo");
+                objectKey = key.Id.ToString("N") + ".xlsx";
+                var bytes = renderer.Render(rows, item.Audit is not null ? "Nhật ký" : "Báo cáo");
                 await files.WriteAsync(objectKey, bytes, ct);
                 var complete = Now;
                 var expiry = complete.AddMinutes(options.LifetimeMinutes);

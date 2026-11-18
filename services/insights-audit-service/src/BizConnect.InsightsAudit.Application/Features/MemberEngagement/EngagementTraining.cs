@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using BizConnect.InsightsAudit.Domain.Entities;
+using BizConnect.InsightsAudit.Domain.Rules;
 
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 
@@ -20,7 +21,13 @@ public interface IEngagementTenantSettingsStore
 public interface IEngagementTrainingSource
 {
     Task<IReadOnlyList<MemberEngagementFlag>> FlagsAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct);
-    Task<IReadOnlyList<(Guid TenantId, DateOnly Day)>> EvaluationDaysAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct);
+}
+
+public sealed record EngagementRenewalOutcome(Guid TenantId, Guid CompanyId, Guid MembershipId, Guid SubscriptionId,
+    DateTimeOffset StartsAt, DateTimeOffset EndsAt, int NonRenewal);
+public interface IEngagementRenewalOutcomes
+{
+    Task<IReadOnlyList<EngagementRenewalOutcome>> ReadAsync(Guid tenant, DateTimeOffset since, DateTimeOffset asOf, CancellationToken ct);
 }
 
 public static class EngagementSettings
@@ -29,74 +36,52 @@ public static class EngagementSettings
         new(s.ShareForTraining, s.Threshold is { } t ? (double)t : null, s.Version == 0 ? null : s.UpdatedAt, s.Version);
 }
 
-public sealed record EngagementTrainingDataView(int Rows, int Companies, int NonRenewals, int Associations, string Csv);
+public sealed record EngagementTrainingDataView(int Rows, int Companies, int NonRenewals, int Associations, string Csv,
+    int ExcludedDemoObservations = 0, int PendingObservations = 0, string OutcomeSource = "PAID_MEMBERSHIP_TERMS_V1", int ObservationDates = 0);
 
 /// <summary>
-/// Labelled observations from the system's own history. For each member term that ended at least 30 days ago, the
-/// observation is the classification taken 15–45 days before the term end (closest to 30, not yet renewed); the outcome
-/// is "renewed" when a later classification shows the renewal or a term ending later, and "not renewed" when the
-/// association was evaluated 8–30 days after the term end without the member (its membership lapsed). Undecidable
-/// terms are left out. Companies are replaced by a one-way hash; nothing identifies an association or a company.
+/// Activities before expiry, labelled exclusively by Company-Membership's mature paid terms.
+/// Company keys are global across associations so a company cannot cross train/test boundaries.
 /// </summary>
 public static class EngagementTrainingData
 {
-    public const string Header = "company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal";
+    public const string Header = "company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal,observed_on,outcome_source";
     public const int MaxRows = 30_000;
     public const int ObservedAfterDays = 30;
     public sealed record Row(string CompanyKey, int? EventsAttended, int? CommunityParticipations, int? B2BPostsPublished,
-        int? B2BConnectionsMade, int PreviousTotal, int DaysToTermEnd, int NonRenewal);
+        int? B2BConnectionsMade, int PreviousTotal, int DaysToTermEnd, int NonRenewal, DateOnly ObservedOn);
 
     private sealed record Observation(MemberEngagementFlag Flag, FlagFeatures Features, DateOnly TermEnd);
 
-    public static IReadOnlyList<Row> Build(IEnumerable<MemberEngagementFlag> flags, IEnumerable<(Guid TenantId, DateOnly Day)> evaluations, DateOnly today)
+    public static bool IsDemo(MemberEngagementFlag flag) => EngagementFlagJson.Features(flag.FeaturesJson) is { } features
+        && (features.DemoHistory || features.DemoDataset is not null);
+
+    public static IReadOnlyList<Row> Build(IEnumerable<MemberEngagementFlag> flags, IEnumerable<EngagementRenewalOutcome> outcomes, DateOnly today)
     {
-        var days = evaluations.GroupBy(e => e.TenantId).ToDictionary(g => g.Key, g => g.Select(e => e.Day).ToHashSet());
-        var observations = flags.Select(f => EngagementFlagJson.Features(f.FeaturesJson) is { DaysToTermEnd: { } left } features
+        var observations = flags.Where(f => !IsDemo(f)).Select(f => EngagementFlagJson.Features(f.FeaturesJson) is { DaysToTermEnd: { } left } features
                 ? new Observation(f, features, f.PeriodDate.AddDays(left)) : null)
-            .OfType<Observation>().GroupBy(o => (o.Flag.TenantId, o.Flag.CompanyId)).SelectMany(SameTerm).ToArray();
+            .OfType<Observation>().ToLookup(o => (o.Flag.TenantId, o.Flag.CompanyId, o.Flag.MembershipId));
         var rows = new List<Row>();
-        foreach (var company in observations.GroupBy(o => (o.Flag.TenantId, o.Flag.CompanyId)))
+        foreach (var outcome in outcomes.DistinctBy(o => (o.TenantId, o.SubscriptionId)).OrderBy(o => o.EndsAt))
         {
-            var history = company.OrderBy(o => o.Flag.PeriodDate).ToArray();
-            foreach (var term in history.Where(o => !o.Features.AlreadyRenewed).GroupBy(o => o.TermEnd))
-            {
-                var end = term.Key;
-                if (today < end.AddDays(ObservedAfterDays)) continue;
-                var label = Outcome(history, end, days.GetValueOrDefault(company.Key.TenantId) ?? []);
-                var seen = term.Where(o => o.Features.DaysToTermEnd is >= 15 and <= 45)
-                    .OrderBy(o => Math.Abs(o.Features.DaysToTermEnd!.Value - 30)).FirstOrDefault();
-                if (label is null || seen is null) continue;
-                int? Count(string code) => seen.Features.Activities.SingleOrDefault(a => a.Code == code)?.Current;
-                rows.Add(new(Key(company.Key.TenantId, company.Key.CompanyId), Count("EVENTS_ATTENDED"), Count("COMMUNITY_PARTICIPATIONS"),
-                    Count("B2B_POSTS_PUBLISHED"), Count("B2B_CONNECTIONS_MADE"), seen.Features.PreviousTotal, seen.Features.DaysToTermEnd!.Value, label.Value));
-            }
+            var end = EngagementFlagRules.PeriodDate(outcome.EndsAt);
+            if (today < end.AddDays(ObservedAfterDays) || outcome.NonRenewal is not (0 or 1)) continue;
+            var seen = observations[(outcome.TenantId, outcome.CompanyId, outcome.MembershipId)]
+                .Where(o => !o.Features.AlreadyRenewed && o.Features.DaysToTermEnd is >= 15 and <= 45
+                    && Math.Abs(o.TermEnd.DayNumber - end.DayNumber) <= 2
+                    && o.Flag.PeriodDate >= EngagementFlagRules.PeriodDate(outcome.StartsAt))
+                .OrderBy(o => Math.Abs(o.Features.DaysToTermEnd!.Value - 30)).FirstOrDefault();
+            if (seen is null) continue;
+            int? Count(string code) => seen.Features.Activities.SingleOrDefault(a => a.Code == code)?.Current;
+            rows.Add(new(Key(outcome.CompanyId), Count("EVENTS_ATTENDED"), Count("COMMUNITY_PARTICIPATIONS"),
+                Count("B2B_POSTS_PUBLISHED"), Count("B2B_CONNECTIONS_MADE"), seen.Features.PreviousTotal, seen.Features.DaysToTermEnd!.Value,
+                outcome.NonRenewal, seen.Flag.PeriodDate));
         }
         return rows.Count <= MaxRows ? rows : rows.TakeLast(MaxRows).ToArray();
     }
 
-    /// <summary>Days to the term end are rounded per run, so one term can show ends a day apart; such ends are one term.</summary>
-    private static IEnumerable<Observation> SameTerm(IEnumerable<Observation> company)
-    {
-        DateOnly? anchor = null;
-        foreach (var o in company.OrderBy(o => o.TermEnd))
-        {
-            if (anchor is null || o.TermEnd.DayNumber - anchor.Value.DayNumber > 2) anchor = o.TermEnd;
-            yield return o with { TermEnd = anchor.Value };
-        }
-    }
-
-    private static int? Outcome(Observation[] history, DateOnly end, HashSet<DateOnly> evaluated)
-    {
-        var renewed = history.Any(o => o.Flag.PeriodDate >= end.AddDays(-60) && o.Flag.PeriodDate <= end.AddDays(ObservedAfterDays) && o.Features.AlreadyRenewed)
-            || history.Any(o => o.Flag.PeriodDate > end && o.Flag.PeriodDate <= end.AddDays(ObservedAfterDays) && o.TermEnd > end.AddDays(7));
-        if (renewed) return 0;
-        bool After(DateOnly day) => day > end.AddDays(7) && day <= end.AddDays(ObservedAfterDays);
-        var lapsed = evaluated.Any(After) && !history.Any(o => After(o.Flag.PeriodDate));
-        return lapsed ? 1 : null;
-    }
-
-    private static string Key(Guid tenant, Guid company) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"engagement-training:{tenant:D}:{company:D}")))[..16].ToLowerInvariant();
+    private static string Key(Guid company) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"engagement-training-company-v2:{company:D}")))[..16].ToLowerInvariant();
 
     public static string Csv(IReadOnlyList<Row> rows)
     {
@@ -105,7 +90,8 @@ public static class EngagementTrainingData
         foreach (var r in rows)
             text.Append(r.CompanyKey).Append(',').Append(N(r.EventsAttended)).Append(',').Append(N(r.CommunityParticipations)).Append(',')
                 .Append(N(r.B2BPostsPublished)).Append(',').Append(N(r.B2BConnectionsMade)).Append(',').Append(N(r.PreviousTotal)).Append(',')
-                .Append(N(r.DaysToTermEnd)).Append(',').Append(N(r.NonRenewal)).Append('\n');
+                .Append(N(r.DaysToTermEnd)).Append(',').Append(N(r.NonRenewal)).Append(',')
+                .Append(r.ObservedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(",PAID_MEMBERSHIP_TERMS_V1\n");
         return text.ToString();
     }
 }

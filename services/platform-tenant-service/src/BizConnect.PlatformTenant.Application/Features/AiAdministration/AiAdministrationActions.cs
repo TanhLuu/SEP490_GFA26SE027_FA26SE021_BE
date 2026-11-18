@@ -4,7 +4,8 @@ using BizConnect.PlatformTenant.Application.Features.TenantUsage;
 using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.AiAdministration;
-public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStore tenants, IAiAdministrationClient client, IAiAdministrationDeletionGuard deletionGuard, ITenantLiveUsageReader? liveUsage = null)
+public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStore tenants, IAiAdministrationClient client, IAiAdministrationDeletionGuard deletionGuard,
+    ITenantLiveUsageReader? liveUsage = null, IObservedEngagementTrainingReader? observedTraining = null)
 {
     public async Task<object> ExecuteAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct)
     {
@@ -18,14 +19,21 @@ public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStor
 
         if (operation == AiAdminOperation.TrainEngagementModel)
         {
-            if (body is not AiEngagementTrainRequest train || train.Source is not ("SYNTHETIC" or "CSV" or "OBSERVED")
-                || (train.Source != "SYNTHETIC") != !string.IsNullOrWhiteSpace(train.Csv))
+            if (body is not AiEngagementTrainRequest train || train.Source is not ("SYNTHETIC" or "OBSERVED"))
                 throw new ApplicationValidationException("Invalid classifier training request.");
             if (account.AccountId is not { } trainer || trainer == Guid.Empty)
                 throw new ForbiddenException("An authenticated administrator is required.");
-            body = new AiEngagementTrainCommand(train.Source, trainer, train.Activate, train.Parameters ?? new(), train.Source != "SYNTHETIC" ? train.Csv : null);
+            string? csv = null;
+            if (train.Source == "OBSERVED")
+            {
+                if (observedTraining is null) throw new AiAdministrationFailure(503, "AI_TRAINING_DATA_UNAVAILABLE");
+                var data = await observedTraining.ReadAsync(correlation, ct);
+                if (data.OutcomeSource != "PAID_MEMBERSHIP_TERMS_V1") throw new AiAdministrationFailure(409, "AI_TRAINING_DATA_UNVERIFIED");
+                csv = data.Csv;
+            }
+            body = new AiEngagementTrainCommand(train.Source, trainer, train.Activate, train.Parameters ?? new(), csv);
         }
-        if (operation is AiAdminOperation.ActivateEngagementModel or AiAdminOperation.SetEngagementModelThreshold && !Guid.TryParse(code, out _))
+        if (operation is AiAdminOperation.ActivateEngagementModel or AiAdminOperation.SetEngagementModelThreshold or AiAdminOperation.DeleteEngagementModel && !Guid.TryParse(code, out _))
             throw new ApplicationValidationException("Invalid classifier id.");
 
         if (code is not null && !Regex.IsMatch(code, "^[A-Za-z0-9._:-]{1,64}$"))

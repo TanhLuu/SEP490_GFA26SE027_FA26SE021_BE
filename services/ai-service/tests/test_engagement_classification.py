@@ -144,22 +144,24 @@ def _admin(monkeypatch, store):
 
 
 
-@unit_case("FN-058-05", "UTCID01", "N", pre="Super Admin; CSV of 150 observed outcomes", input="train from the uploaded CSV",
-           ret="Stored as CSV source, not synthetic")
-def test_fn058_05_utcid01_train_from_uploaded_outcomes(monkeypatch):
+@unit_case("FN-058-05", "UTCID01", "N", pre="Super Admin; 300 observed outcomes pooled from associations", input="train from observed data",
+           ret="Stored as OBSERVED source, not synthetic")
+def test_fn058_05_utcid01_train_from_observed_outcomes(monkeypatch):
     from dataclasses import asdict as as_dict
+    from datetime import date, timedelta
     from app.features.engagement.model_administration import TrainBody
-    lines = ["company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal"]
-    for row in generate(150, observations_per_company=1, seed=5):
+    lines = ["company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,"
+             "non_renewal,observed_on,outcome_source"]
+    for i, row in enumerate(generate(300, observations_per_company=1, seed=5)):
         o = as_dict(row.observation)
         lines.append(",".join(["c" + row.company_key[-5:]] + ["" if o[k] is None else str(o[k]) for k in
                      ("events_attended", "community_participations", "b2b_posts_published", "b2b_connections_made", "previous_total", "days_to_term_end")]
-                     + [str(row.non_renewal)]))
-    view = asyncio.run(_admin(monkeypatch, []).train(TrainBody(source="CSV", actor_account_id=uuid4(), csv="\n".join(lines))))
-    assert (view.source, view.synthetic) == ("CSV", False)
+                     + [str(row.non_renewal), (date(2026, 1, 1) + timedelta(days=i % 120)).isoformat(), "PAID_MEMBERSHIP_TERMS_V1"]))
+    view = asyncio.run(_admin(monkeypatch, []).train(TrainBody(source="OBSERVED", actor_account_id=uuid4(), csv="\n".join(lines))))
+    assert (view.source, view.synthetic) == ("OBSERVED", False)
 
 
-@unit_case("FN-058-05", "UTCID02", "A", pre="Super Admin", input="CSV with 20 rows / missing column",
+@unit_case("FN-058-05", "UTCID02", "A", pre="Super Admin", input="observed data with 20 rows / missing column",
            ret="Nothing stored", exception="ExecutionError AI_ENGAGEMENT_INVALID_INPUT")
 def test_fn058_05_utcid02_too_little_or_malformed_data_is_refused(monkeypatch):
     from app.features.engagement.model_administration import TrainBody
@@ -168,17 +170,18 @@ def test_fn058_05_utcid02_too_little_or_malformed_data_is_refused(monkeypatch):
     for csv_text in ("company_key,non_renewal\na,1", "company_key,events_attended,community_participations,b2b_posts_published,"
                      "b2b_connections_made,previous_total,days_to_term_end,non_renewal\n" + "\n".join(f"c{i},1,1,1,1,2,30,{i % 2}" for i in range(20))):
         with pytest.raises(ExecutionError) as error:
-            asyncio.run(admin.train(TrainBody(source="CSV", actor_account_id=uuid4(), csv=csv_text)))
+            asyncio.run(admin.train(TrainBody(source="OBSERVED", actor_account_id=uuid4(), csv=csv_text)))
         assert error.value.code == ErrorCode.ENGAGEMENT_INVALID_INPUT
     assert store == []
 
 
-@unit_case("FN-058-05", "UTCID06", "B", pre="Super Admin", input="train body: SYNTHETIC with CSV data / rf_trees 1000 / threshold 0.99",
+@unit_case("FN-058-05", "UTCID06", "B", pre="Super Admin", input="train body: SYNTHETIC with outcome data / unknown source / rf_trees 1000 / threshold 0.99",
            ret="Rejected by the contract", exception="ValidationError")
 def test_fn058_05_utcid06_contract_bounds():
     from pydantic import ValidationError
     from app.features.engagement.model_administration import ThresholdBody, TrainBody
     for build in (lambda: TrainBody(source="SYNTHETIC", actor_account_id=uuid4(), csv="x"),
+                  lambda: TrainBody(source="FILE", actor_account_id=uuid4(), csv="x"),
                   lambda: TrainBody(source="SYNTHETIC", actor_account_id=uuid4(), parameters={"rf_trees": 1000}),
                   lambda: ThresholdBody(threshold=0.99)):
         with pytest.raises(ValidationError):
@@ -249,12 +252,12 @@ def test_fn058_05_utcid04_rows_without_activity_are_dropped():
 
 
 
-@unit_case("FN-058-05", "UTCID08", "B", pre="CSV exported from Excel", input="BOM, spaces around headers, empty activity and term end cells",
+@unit_case("FN-058-05", "UTCID08", "B", pre="Observed outcomes from Insights", input="BOM, spaces around headers, empty activity and term end cells",
            ret="Parsed; empty cells are 'not applicable' / 'unknown term end'")
-def test_fn058_05_utcid08_csv_is_read_leniently():
+def test_fn058_05_utcid08_observed_outcomes_are_read_leniently():
     from app.features.engagement.renewal_dataset import read_csv_text
-    text = ("﻿company_key, events_attended ,community_participations,b2b_posts_published,b2b_connections_made,"
-            "previous_total,days_to_term_end,non_renewal\n a ,,2,0,1,4,,1\n")
+    text = ("\ufeffcompany_key, events_attended ,community_participations,b2b_posts_published,b2b_connections_made,"
+            "previous_total,days_to_term_end,non_renewal,observed_on,outcome_source\n a ,,2,0,1,4,,1,2026-01-01,PAID_MEMBERSHIP_TERMS_V1\n")
     [row] = read_csv_text(text)
     assert (row.company_key, row.observation.events_attended, row.observation.community_participations,
             row.observation.days_to_term_end, row.non_renewal) == ("a", None, 2, None, 1)

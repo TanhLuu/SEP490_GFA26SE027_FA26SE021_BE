@@ -27,6 +27,11 @@ class ActivateEngagementModelCommand:
 
 
 @dataclass(frozen=True, slots=True)
+class DeleteEngagementModelCommand:
+    model_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
 class SetEngagementThresholdCommand:
     model_id: UUID
     body: ThresholdBody

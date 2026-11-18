@@ -116,7 +116,7 @@ public sealed class ProcessExportsTests
         _audit.Events.AddRange(Enumerable.Range(0, 5003).Select(i => Event("MeasurementUnit_UPDATED", TestData.T0.AddMinutes(i))));
         Assert.Equal(1, await Handler().Handle(new(), default));
         Assert.Equal([1, 2], _audit.Pages);
-        Assert.Equal(("XLSX", "Nhật ký"), (_renderer.Format, _renderer.SheetName));
+        Assert.Equal("Nhật ký", _renderer.SheetName);
         Assert.Equal(6 + 5003, _renderer.Rows!.Count);
         Assert.Equal(ExportJobStatus.READY, _jobs.Audit!.Status);
         Assert.Equal(TestData.T0.AddDays(7), _jobs.Audit.ExpiresAt);
@@ -198,7 +198,7 @@ public sealed class ProcessExportsTests
     private sealed class Session : IExportJobStore, IExportJobSession
     {
         public ReportExportJob? Report = new() { ReportExportJobId = Guid.NewGuid(), TenantId = TestData.Tenant,
-            ReportCode = "MEMBERSHIP", Format = "CSV", Status = ExportJobStatus.QUEUED,
+            ReportCode = "MEMBERSHIP", Format = "XLSX", Status = ExportJobStatus.QUEUED,
             FilterJson = JsonSerializer.Serialize(TestData.Month) };
         public AuditExportJob? Audit;
         public List<ExportWorkItem> Expired = [];
@@ -250,10 +250,10 @@ public sealed class ProcessExportsTests
     private sealed class Renderer : IExportRenderer
     {
         public int Calls;
-        public string? Format, SheetName;
+        public string? SheetName;
         public IReadOnlyList<string[]>? Rows;
-        public byte[] Render(string format, IReadOnlyList<string[]> rows, string fontFamily, string sheetName)
-        { Calls++; (Format, Rows, SheetName) = (format, rows, sheetName); return [1, 2, 3]; }
+        public byte[] Render(IReadOnlyList<string[]> rows, string sheetName)
+        { Calls++; (Rows, SheetName) = (rows, sheetName); return [1, 2, 3]; }
     }
     private sealed class Diagnostics : IExportDiagnostics
     { public List<string> Failures = []; public void Failed(Guid job, string code) => Failures.Add(code); }

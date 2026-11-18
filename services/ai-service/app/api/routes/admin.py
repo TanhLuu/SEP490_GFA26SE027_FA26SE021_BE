@@ -17,9 +17,9 @@ from app.api.dependencies.service_auth import ServiceCall, require_admin_subject
 from app.features.admin_configuration.schemas import ModelBody, ProviderBody, ModelConnectionBody
 from app.features.entitlement.usage_policy_schemas import UsagePolicyChange
 from app.features.entitlement.usage_policy import UsagePolicyService
-from app.features.engagement.commands import ActivateEngagementModelCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
+from app.features.engagement.commands import ActivateEngagementModelCommand, DeleteEngagementModelCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
 from app.features.engagement.handlers import (ActivateEngagementModelCommandHandler, ListEngagementModelsQueryHandler, SetEngagementThresholdCommandHandler,
-    TrainEngagementModelCommandHandler)
+    TrainEngagementModelCommandHandler, DeleteEngagementModelCommandHandler)
 from app.features.engagement.model_administration import ThresholdBody, TrainBody
 from app.features.engagement.queries import ListEngagementModelsQuery
 
@@ -125,3 +125,8 @@ async def activate_engagement_model(model_id: UUID, request: Request, call: Call
 @router.put("/engagement-models/{model_id}/threshold")
 async def engagement_model_threshold(model_id: UUID, body: ThresholdBody, request: Request, call: Call):
     return response(call, await SetEngagementThresholdCommandHandler(request.app.state.database).handle(SetEngagementThresholdCommand(model_id, body)))
+
+
+@router.delete("/engagement-models/{model_id}")
+async def delete_engagement_model(model_id: UUID, request: Request, call: Call):
+    return response(call, await DeleteEngagementModelCommandHandler(request.app.state.database).handle(DeleteEngagementModelCommand(model_id)))

@@ -25,7 +25,8 @@ def domain_status(code: ErrorCode):
         return 429
     if code in (ErrorCode.CONVERSATION_NOT_FOUND, ErrorCode.ENGAGEMENT_MODEL_NOT_FOUND):
         return 404
-    if code in (ErrorCode.CONVERSATION_INACTIVE, ErrorCode.CONVERSATION_EXPIRED, ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED):
+    if code in (ErrorCode.CONVERSATION_INACTIVE, ErrorCode.CONVERSATION_EXPIRED, ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED,
+                ErrorCode.ENGAGEMENT_MODEL_IN_USE):
         return 409
     if code.value.endswith("CONFLICT") or code == ErrorCode.ADVISORY_IN_PROGRESS:
         return 409

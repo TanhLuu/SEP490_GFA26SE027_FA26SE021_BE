@@ -114,12 +114,12 @@ public sealed class ExportStore(InsightsAuditDbContext db,
     private ExportStatus View(AuditExportJob j) => new(j.AuditExportJobId,
         "AUDIT",
         j.Status == ExportJobStatus.READY && j.ExpiresAt <= Now ? ExportJobStatus.EXPIRED : j.Status,
-        AuditFormat(j.ObjectKey),
+        "XLSX",
         j.RequestedAt,
         j.CompletedAt,
         j.ExpiresAt,
         null,
-        FileName("nhat-ky-hoat-dong", j.RequestedAt, AuditFormat(j.ObjectKey)));
+        FileName("nhat-ky-hoat-dong", j.RequestedAt, "XLSX"));
     /// <summary>ASCII name with the request time in Vietnam, so downloads sort and read well.</summary>
     private static string FileName(string stem, DateTimeOffset requestedAt, string format) =>
         $"{stem}_{BizConnect.Time.VietnamTime.Local(requestedAt).ToString("dd-MM-yyyy_HHmm", CultureInfo.InvariantCulture)}.{format.ToLowerInvariant()}";
@@ -136,8 +136,6 @@ public sealed class ExportStore(InsightsAuditDbContext db,
             .OrderByDescending(x => x.RequestedAt).Take(limit).ToListAsync(ct);
         return audits.Select(View).Concat(reports.Select(View)).OrderByDescending(x => x.RequestedAt).Take(limit).ToArray();
     }
-    /// <summary>Audit logs are exported as a formatted workbook; files written before that stay CSV.</summary>
-    private static string AuditFormat(string? objectKey) => objectKey?.EndsWith(".csv", StringComparison.Ordinal) == true ? "CSV" : "XLSX";
     public async Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct)
     {
         var status = await StatusAsync(id, audit, tenant, actor, ct) ?? throw new InsightsFailure(InsightsFailureKind.NotFound, "EXPORT_NOT_FOUND");
@@ -152,11 +150,6 @@ public sealed class ExportStore(InsightsAuditDbContext db,
         var bytes = await files.ReadAsync(key!, ct);
         var checksum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         ReportingRules.Require(status.Checksum is null || status.Checksum == checksum, "EXPORT_INTEGRITY_FAILED", InsightsFailureKind.Unavailable);
-        return new(bytes, status.Format switch
-        {
-            "PDF" => "application/pdf",
-            "XLSX" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            _ => "text/csv; charset=utf-8"
-        }, status.FileName, checksum);
+        return new(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", status.FileName, checksum);
     }
 }

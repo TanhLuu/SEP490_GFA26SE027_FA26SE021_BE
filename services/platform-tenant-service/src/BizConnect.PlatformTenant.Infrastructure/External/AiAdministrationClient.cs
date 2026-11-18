@@ -38,6 +38,7 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             AiAdminOperation.TrainEngagementModel => ("engagement-models/train", typeof(AiEngagementModelResponse)),
             AiAdminOperation.ActivateEngagementModel => ($"engagement-models/{Uri.EscapeDataString(code!)}/activate", typeof(AiEngagementModelResponse)),
             AiAdminOperation.SetEngagementModelThreshold => ($"engagement-models/{Uri.EscapeDataString(code!)}/threshold", typeof(AiEngagementModelResponse)),
+            AiAdminOperation.DeleteEngagementModel => ($"engagement-models/{Uri.EscapeDataString(code!)}", typeof(AiDeletionResponse)),
             _ => throw new AiAdministrationFailure(400, "AI_ADMIN_INVALID_OPERATION")};
         try
         {
@@ -56,7 +57,7 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             {
                 SetDefaultTimesOnTokenCreation = false
             }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = AiEntitlementClient.Subject, ["service"] = AiEntitlementClient.Subject, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
-            var deleting = operation is AiAdminOperation.DeleteProvider or AiAdminOperation.DeleteModel;
+            var deleting = operation is AiAdminOperation.DeleteProvider or AiAdminOperation.DeleteModel or AiAdminOperation.DeleteEngagementModel;
             var posting = operation is AiAdminOperation.TestProvider or AiAdminOperation.TestModel or AiAdminOperation.TrainEngagementModel or AiAdminOperation.ActivateEngagementModel;
             using var request = new HttpRequestMessage(deleting ? HttpMethod.Delete : posting ? HttpMethod.Post : body is null ? HttpMethod.Get : HttpMethod.Put, new Uri(root, $"internal/ai/admin/{path}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

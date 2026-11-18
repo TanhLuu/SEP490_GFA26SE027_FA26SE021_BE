@@ -59,20 +59,60 @@ public sealed class EngagementTenantSettingsTests
             4, termEnd.DayNumber - day.DayNumber, renewed))
     };
 
-    [Fact, UnitCase("FN-058-07", "UTCID05", "B", Pre = "Term ended 20 days ago / no evaluation after the end / observed only 5 days before",
+    [Fact, UnitCase("FN-058-07", "UTCID05", "B", Pre = "Term ended 20 days ago / no owner-paid outcome / observed only 5 days before",
         Input = "build training rows", Return = "Nothing: outcome not yet observable, undecidable or no usable observation")]
     public void FN058_07_UTCID05_UndecidableTermsAreLeftOut()
     {
         var tenant = Guid.NewGuid(); var c = Guid.NewGuid();
-        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-30), End)], [(tenant, End.AddDays(10))], End.AddDays(20)));
-        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-30), End)], [(tenant, End.AddDays(-30))], End.AddDays(60)));
-        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-5), End)], [(tenant, End.AddDays(10))], End.AddDays(60)));
+        var outcome = Outcome(tenant, c, 1);
+        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-30), End)], [outcome], End.AddDays(20)));
+        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-30), End)], [], End.AddDays(60)));
+        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, c, End.AddDays(-5), End)], [outcome], End.AddDays(60)));
     }
 
     [Fact, UnitCase("FN-058-07", "UTCID03", "A", Pre = "Association admin", Input = "read the pooled training data",
         Return = "Refused: Super Admin only", Exception = "InsightsFailure 403 FORBIDDEN")]
     public Task FN058_07_UTCID03_TrainingDataIsSuperAdminOnly() =>
-        Expect.Failure(() => new GetEngagementTrainingDataQueryHandler(new TestActor(), store, new NoHistory(), clock).Handle(new(), default), 403, "FORBIDDEN");
+        Expect.Failure(() => new GetEngagementTrainingDataQueryHandler(new TestActor(), store, new NoHistory(), clock, new NoOutcomes()).Handle(new(), default), 403, "FORBIDDEN");
+
+    private static EngagementRenewalOutcome Outcome(Guid tenant, Guid company, int nonRenewal) => new(tenant, company, company,
+        Guid.NewGuid(), new DateTimeOffset(End.AddYears(-1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+        new DateTimeOffset(End.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), nonRenewal);
+
+    [Fact]
+    public void TrainingExcludesDemoEvenWhenPaidOutcomeExists()
+    {
+        var tenant = Guid.NewGuid(); var company = Guid.NewGuid();
+        var flag = Flag(tenant, company, End.AddDays(-30), End);
+        var features = EngagementFlagJson.Features(flag.FeaturesJson)!;
+        flag.FeaturesJson = EngagementFlagJson.Write(features with { DemoHistory = true });
+        Assert.Empty(EngagementTrainingData.Build([flag], [Outcome(tenant, company, 1)], End.AddDays(60)));
+    }
+
+    [Fact]
+    public void MissingAnalysisDoesNotBecomeANonRenewalOutcome()
+    {
+        var tenant = Guid.NewGuid(); var company = Guid.NewGuid();
+        Assert.Empty(EngagementTrainingData.Build([Flag(tenant, company, End.AddDays(-30), End)], [], End.AddDays(60)));
+    }
+
+    [Fact]
+    public void CompanyHasOneAnonymisedGroupAcrossAssociationsAndUsesOwnerLabels()
+    {
+        var one = Guid.NewGuid(); var two = Guid.NewGuid(); var company = Guid.NewGuid();
+        var rows = EngagementTrainingData.Build([Flag(one, company, End.AddDays(-30), End), Flag(two, company, End.AddDays(-30), End)],
+            [Outcome(one, company, 0), Outcome(two, company, 1)], End.AddDays(60));
+        Assert.Equal(2, rows.Count);
+        Assert.Single(rows.Select(r => r.CompanyKey).Distinct());
+        Assert.Equal(new[] { 0, 1 }, rows.Select(r => r.NonRenewal).Order().ToArray());
+        Assert.Contains("observed_on,outcome_source", EngagementTrainingData.Csv(rows));
+    }
+
+    private sealed class NoOutcomes : IEngagementRenewalOutcomes
+    {
+        public Task<IReadOnlyList<EngagementRenewalOutcome>> ReadAsync(Guid tenant, DateTimeOffset since, DateTimeOffset asOf, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EngagementRenewalOutcome>>([]);
+    }
 
     private sealed class FakeSettingsStore : IEngagementTenantSettingsStore
     {
@@ -87,7 +127,5 @@ public sealed class EngagementTenantSettingsTests
     {
         public bool Read { get; private set; }
         public Task<IReadOnlyList<MemberEngagementFlag>> FlagsAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct) { Read = true; return Task.FromResult<IReadOnlyList<MemberEngagementFlag>>([]); }
-        public Task<IReadOnlyList<(Guid TenantId, DateOnly Day)>> EvaluationDaysAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<(Guid, DateOnly)>>([]);
     }
 }

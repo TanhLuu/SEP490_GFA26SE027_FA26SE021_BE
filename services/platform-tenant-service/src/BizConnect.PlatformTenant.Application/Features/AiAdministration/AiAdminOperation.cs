@@ -17,5 +17,6 @@ public enum AiAdminOperation
     EngagementModels,
     TrainEngagementModel,
     ActivateEngagementModel,
-    SetEngagementModelThreshold
+    SetEngagementModelThreshold,
+    DeleteEngagementModel
 }

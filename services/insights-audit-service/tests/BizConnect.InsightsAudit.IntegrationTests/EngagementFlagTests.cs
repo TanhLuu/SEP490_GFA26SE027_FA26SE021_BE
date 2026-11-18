@@ -84,6 +84,7 @@ public sealed class EngagementFlagTests(InsightsDatabase fixture) : IClassFixtur
     {
         var sharing = Guid.NewGuid(); var private_ = Guid.NewGuid();
         var end = DateOnly.FromDateTime(Today.UtcDateTime).AddDays(-60);
+        var paidOutcomes = new List<EngagementRenewalOutcome>();
         await using (var db = fixture.Open())
         {
             var settings = new EngagementTenantSettingsStore(db);
@@ -94,6 +95,9 @@ public sealed class EngagementFlagTests(InsightsDatabase fixture) : IClassFixtur
             foreach (var tenant in new[] { sharing, private_ })
             {
                 var companies = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
+                paidOutcomes.AddRange(companies.Select((company, index) => new EngagementRenewalOutcome(tenant, company, company, Guid.NewGuid(),
+                    new DateTimeOffset(end.AddYears(-1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                    new DateTimeOffset(end.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), index < 3 ? 0 : 1)));
                 var before = Run(tenant, new DateTimeOffset(end.AddDays(-30).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), companies, i => i < 2, 30);
                 await flags.SaveAsync(before.Item1, before.Item2, default);
                 // Ten days after the end only half of the members are still there (renewed, term a year later); the others lapsed.
@@ -105,10 +109,16 @@ public sealed class EngagementFlagTests(InsightsDatabase fixture) : IClassFixtur
         {
             var store = new EngagementFlagStore(db);
             var data = await new BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementTrainingData.GetEngagementTrainingDataQueryHandler(
-                new SuperAdmin(), new EngagementTenantSettingsStore(db), store, new Clock(Today)).Handle(new(), default);
+                new SuperAdmin(), new EngagementTenantSettingsStore(db), store, new Clock(Today), new PaidOutcomes(paidOutcomes)).Handle(new(), default);
             Assert.Equal((6, 3, 1), (data.Rows, data.NonRenewals, data.Associations));
             Assert.DoesNotContain(sharing.ToString(), data.Csv);
             Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_policies WHERE policyname = 'bizconnect_tenant_isolation' AND tablename = 'engagement_tenant_settings'").SingleAsync());
         }
+    }
+
+    private sealed class PaidOutcomes(IReadOnlyList<EngagementRenewalOutcome> rows) : IEngagementRenewalOutcomes
+    {
+        public Task<IReadOnlyList<EngagementRenewalOutcome>> ReadAsync(Guid tenant, DateTimeOffset since, DateTimeOffset asOf, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EngagementRenewalOutcome>>(rows.Where(r => r.TenantId == tenant).ToArray());
     }
 }

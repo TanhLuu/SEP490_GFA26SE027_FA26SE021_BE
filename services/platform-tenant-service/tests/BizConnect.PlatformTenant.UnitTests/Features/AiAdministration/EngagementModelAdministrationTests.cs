@@ -14,6 +14,60 @@ public sealed class EngagementModelAdministrationTests
     private readonly FakeAiAdministration _ai = new();
     private AiAdministrationActions Actions() => new(_actor, _tenants, _ai, _ai, _ai);
 
+    [Fact]
+    public async Task DeleteClassifierForwardsTheModelIdAndCorrelation()
+    {
+        var id = Guid.NewGuid();
+        var result = await new Application.Features.AiAdministration.Commands.DeleteEngagementModel.DeleteEngagementModelCommandHandler(Actions())
+            .Handle(new(id, "delete-model"), default);
+        Assert.Same(_ai.Result, result);
+        var call = Assert.Single(_ai.Calls);
+        Assert.Equal((AiAdminOperation.DeleteEngagementModel, id.ToString("D"), "delete-model"), (call.Operation, call.Code, call.Correlation));
+    }
+
+    [Fact]
+    public async Task DeleteClassifierRequiresSuperAdminAndValidId()
+    {
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Actions().ExecuteAsync(AiAdminOperation.DeleteEngagementModel, "not-a-guid", null, null, "corr", default));
+        _actor.IsSuperAdmin = false;
+        await Assert.ThrowsAsync<ForbiddenException>(() => Actions().ExecuteAsync(AiAdminOperation.DeleteEngagementModel, Guid.NewGuid().ToString("D"), null, null, "corr", default));
+        Assert.Empty(_ai.Calls);
+    }
+
+    [Fact]
+    public async Task ObservedTrainingReloadsTheOwnerDatasetOnTheServer()
+    {
+        var reader = new OwnerData();
+        var actions = new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai, reader);
+        await actions.ExecuteAsync(AiAdminOperation.TrainEngagementModel, null, null,
+            new AiEngagementTrainRequest("OBSERVED", false), "corr", default);
+        var command = Assert.IsType<AiEngagementTrainCommand>(Assert.Single(_ai.Calls).Body);
+        Assert.Equal("verified-owner-csv", command.Csv);
+        Assert.Equal("OBSERVED", command.Source);
+        Assert.Equal(1, reader.Reads);
+    }
+
+    [Fact]
+    public async Task BrowserCannotUploadItsOwnLabels()
+    {
+        var reader = new OwnerData();
+        var actions = new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai, reader);
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => actions.ExecuteAsync(AiAdminOperation.TrainEngagementModel,
+            null, null, new AiEngagementTrainRequest("FILE", true), "corr", default));
+        Assert.Equal(0, reader.Reads);
+        Assert.Empty(_ai.Calls);
+    }
+
+    private sealed class OwnerData : IObservedEngagementTrainingReader
+    {
+        public int Reads { get; private set; }
+        public Task<AiObservedTrainingData> ReadAsync(string correlation, CancellationToken ct)
+        {
+            Reads++;
+            return Task.FromResult(new AiObservedTrainingData("verified-owner-csv", "PAID_MEMBERSHIP_TERMS_V1"));
+        }
+    }
+
     [Fact, UnitCase("FN-058-05", "UTCID07", "B", Pre = "Super Admin signed in", Input = "activate / set threshold with a model id that is not a GUID",
         Return = "No outbound call", Exception = "ApplicationValidationException")]
     public async Task FN058_05_UTCID07_ModelIdMustBeAGuid()

@@ -18,6 +18,7 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
     private sealed record Model(string ModelVersion, string Algorithm, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
         int TrainingRows, Dictionary<string, double> TestMetrics, double? AppliedThreshold = null);
     private sealed record Result(Model Model, Member[] Members);
+    private sealed record Failure(string Code);
 
     public async Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct)
     {
@@ -39,6 +40,13 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
         try
         {
             using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable
+                && response.Content.Headers.ContentType?.MediaType == "application/json")
+            {
+                var failure = await response.Content.ReadFromJsonAsync<Failure>(Json, ct);
+                if (failure?.Code == "AI_ENGAGEMENT_MODEL_UNAVAILABLE")
+                    throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_MODEL_NOT_READY");
+            }
             ReportingRules.Require(response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "application/json",
                 "AI_CLASSIFIER_UNAVAILABLE", InsightsFailureKind.Unavailable);
             var result = await response.Content.ReadFromJsonAsync<Result>(Json, ct);

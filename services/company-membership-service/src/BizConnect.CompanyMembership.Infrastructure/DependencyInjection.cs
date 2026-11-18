@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<Persistence.Stores.EngagementSignalStore>();
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IEngagementSignalReader>(sp => sp.GetRequiredService<Persistence.Stores.EngagementSignalStore>());
         services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IEngagementMemberReader>(sp => sp.GetRequiredService<Persistence.Stores.EngagementSignalStore>());
+        services.AddScoped<BizConnect.CompanyMembership.Application.Features.Insights.IEngagementRenewalReader, Persistence.Stores.EngagementRenewalStore>();
         services.AddScoped<CompanyMembershipSeed>();
         return services;
     }
