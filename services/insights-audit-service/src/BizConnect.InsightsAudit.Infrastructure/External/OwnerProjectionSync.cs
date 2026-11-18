@@ -252,9 +252,10 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 foreach (var item in batch.Items)
                 {
                     ReportingRules.Require(item.Producer == producer && (item.TenantId == tenant || tenant is null && producer == "platform-tenant-service" && channel == "tenant-history") && (producer == "iam-service" || item.EventType == producer + "." + channel + ".v1"), "SOURCE_SCOPE_MISMATCH", InsightsFailureKind.Unavailable);
-                    if (await audit.IngestAsync(item, ct)) evidence++;
-                    if (item.TenantId is { } ownerTenant) observeTenant?.Invoke(ownerTenant);
                 }
+                evidence += await audit.IngestBatchAsync(batch.Items, ct);
+                foreach (var item in batch.Items)
+                    if (item.TenantId is { } ownerTenant) observeTenant?.Invoke(ownerTenant);
                 if (batch.Next is null) { complete = true; break; }
                 ReportingRules.Require(batch.Next != Guid.Empty && visited.Add(batch.Next.Value), "SOURCE_CURSOR_INVALID", InsightsFailureKind.Unavailable);
                 after = batch.Next;

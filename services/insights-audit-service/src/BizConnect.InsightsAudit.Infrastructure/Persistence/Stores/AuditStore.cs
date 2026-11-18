@@ -13,7 +13,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, ICurrentActor? currentActor = null) : IAuditStore
 {
     private DateTimeOffset Now => Micro(clock.GetUtcNow());
-    public async Task<bool> IngestAsync(OwnerEvidence e, CancellationToken ct)
+    private OwnerEvidence NormalizeEvidence(OwnerEvidence e)
     {
         ReportingRules.Require(e.EventId != Guid.Empty && e.PayloadVersion == 1 && e.OccurredAt.Offset == TimeSpan.Zero && e.OccurredAt <= Now.AddSeconds(30),
             "INVALID_EVIDENCE");
@@ -35,11 +35,43 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
             "INVALID_EVIDENCE");
         ReportingRules.Require(e.TenantId != Guid.Empty && e.ResourceId != Guid.Empty && e.ActorId != Guid.Empty && e.CorrelationId != Guid.Empty,
             "INVALID_EVIDENCE");
-        e = e with
+        return e with
         {
             OccurredAt = Micro(e.OccurredAt),
             IpAddress = ReportingRules.NormalizeIpAddress(e.IpAddress)
         };
+    }
+
+    private static void RequireMatchingReplay(InboxMessage old, OwnerEvidence evidence)
+    {
+        ReportingRules.Require(JsonSerializer.Deserialize<OwnerEvidence>(old.Payload, Json) == evidence &&
+            old.ProducerService == evidence.Producer && old.EventType == evidence.EventType,
+            "EVENT_REPLAY_CONFLICT", InsightsFailureKind.Conflict);
+        ReportingRules.Require(old.Status == InboxStatus.PROCESSED, "EVENT_NOT_PROCESSED", InsightsFailureKind.Conflict);
+    }
+
+    public async Task<int> IngestBatchAsync(IReadOnlyList<OwnerEvidence> evidence, CancellationToken ct)
+    {
+        if (evidence.Count == 0) return 0;
+        var ids = evidence.Select(x => x.EventId).Distinct().ToArray();
+        var existing = await db.Inbox.AsNoTracking().Where(x => ids.Contains(x.EventId))
+            .ToDictionaryAsync(x => x.EventId, ct);
+        var inserted = 0;
+        foreach (var item in evidence)
+        {
+            ct.ThrowIfCancellationRequested();
+            var normalized = NormalizeEvidence(item);
+            if (existing.TryGetValue(item.EventId, out var old))
+                RequireMatchingReplay(old, normalized);
+            else if (await IngestAsync(normalized, ct))
+                inserted++;
+        }
+        return inserted;
+    }
+
+    public async Task<bool> IngestAsync(OwnerEvidence e, CancellationToken ct)
+    {
+        e = NormalizeEvidence(e);
         // Store only the closed, typed envelope. No extensible metadata bag or raw JSON.
         var payload = JsonSerializer.Serialize(e, Json);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -47,11 +79,7 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
         var old = await db.Inbox.SingleOrDefaultAsync(x => x.EventId == e.EventId, ct);
         if (old is not null)
         {
-            ReportingRules.Require(JsonSerializer.Deserialize<OwnerEvidence>(old.Payload,
-                Json) == e && old.ProducerService == e.Producer && old.EventType == e.EventType,
-                "EVENT_REPLAY_CONFLICT",
-                InsightsFailureKind.Conflict);
-            ReportingRules.Require(old.Status == InboxStatus.PROCESSED, "EVENT_NOT_PROCESSED", InsightsFailureKind.Conflict);
+            RequireMatchingReplay(old, e);
             await tx.CommitAsync(ct);
             return false;
         }
@@ -73,7 +101,7 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
         {
             AuditEventId = e.EventId,
             TenantId = e.TenantId,
-            Category = category,
+            Category = Enum.Parse<AuditCategory>(e.Category),
             Action = e.Action,
             ActorType = e.ActorId is null ? AuditActorType.SYSTEM : AuditActorType.ACCOUNT,
             ActorId = e.ActorId,

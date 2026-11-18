@@ -58,6 +58,7 @@ public sealed class FakeAuditStore : IAuditStore
     { Privileged.Add(action); return Task.CompletedTask; }
 
     public Task<bool> IngestAsync(OwnerEvidence evidence, CancellationToken ct) => Task.FromResult(true);
+    public Task<int> IngestBatchAsync(IReadOnlyList<OwnerEvidence> evidence, CancellationToken ct) => Task.FromResult(evidence.Count);
 }
 
 public sealed class FakeAuditRefresh : IAuditRefresh
