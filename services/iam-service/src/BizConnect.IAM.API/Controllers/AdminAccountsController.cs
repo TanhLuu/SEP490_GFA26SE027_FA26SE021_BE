@@ -28,8 +28,6 @@ public sealed class AdminAccountsController(IMediator mediator) : ControllerBase
     public Task<AdminAccountView> Suspend(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "suspend", request), ct);
     [HttpPost("{id:guid}/reactivate")]
     public Task<AdminAccountView> Reactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "reactivate", request), ct);
-    [HttpPost("{id:guid}/deactivate")]
-    public Task<AdminAccountView> Deactivate(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ChangeAccountStateCommand(id, "deactivate", request), ct);
     /// <summary>Gives the account to a new person (new email, temporary password); what it administers stays bound to it.</summary>
     [HttpPost("{id:guid}/handover")]
     public Task<AccountHandoverResult> HandOver(Guid id, AccountHandoverRequest request, CancellationToken ct) =>

@@ -32,13 +32,13 @@ public sealed class DispatchArticleAnnouncementCommandHandler(IAnnouncementDeliv
             var page = payload.RootElement.TryGetProperty("page", out var cursor) ? cursor.GetInt32() : 1;
             if (page is < 1 or > 10000)
                 throw new InvalidOperationException();
-            // Withdrawn articles do not notify; old outbox documents lack the opt-in marker.
+            // An article withdrawn before delivery must not notify its readers.
             if (article is not null && article.Status == ArticleStatus.PUBLISHED && await client.DeliverPageAsync(tenant, articleId, ArticleNoticeText.Title(article.Title), ArticleNoticeText.Body(article.Summary), original, page, ct))
             {
                 if (page == 10000)
                     throw new InvalidOperationException();
                 var next = BatchId(original, page + 1);
-                outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunityArticlePublished", 1, JsonSerializer.Serialize(new { eventId = next, originalEventId = original, tenantId = tenant, articleId, notifyReaders = true, page = page + 1 }), clock.GetUtcNow(), "Article", articleId)));
+                outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunityArticlePublished", 2, JsonSerializer.Serialize(new { eventId = next, originalEventId = original, tenantId = tenant, articleId, page = page + 1 }), clock.GetUtcNow(), "Article", articleId)));
             }
 
             OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());

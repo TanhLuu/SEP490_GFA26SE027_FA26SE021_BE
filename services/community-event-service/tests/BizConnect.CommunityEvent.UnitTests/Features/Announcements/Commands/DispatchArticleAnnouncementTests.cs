@@ -23,7 +23,7 @@ public sealed class DispatchArticleAnnouncementTests
     public async Task FN043_02_UTCID05_DeliversAndQueuesStableContinuation()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
-        var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId);
+        var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId }, a.ArticleId);
         store.Messages.Add(m);
         client.MoreArticles = true;
         var h = new DispatchArticleAnnouncementCommandHandler(store, store, client, unit, clock);
@@ -35,6 +35,8 @@ public sealed class DispatchArticleAnnouncementTests
         var next = Assert.Single(unit.Messages);
 
         Assert.Equal(DispatchArticleAnnouncementCommandHandler.BatchId(m.EventId, 2), next.EventId);
+        Assert.Equal(2, next.PayloadVersion);
+        Assert.False(System.Text.Json.JsonDocument.Parse(next.Payload).RootElement.TryGetProperty("notifyReaders", out _));
     }
 
     [Fact, UnitCase("FN-043-02", "UTCID08", "A", Pre = "Announcement queued for an article that is now ARCHIVED", Input = "Dispatch",
@@ -42,7 +44,7 @@ public sealed class DispatchArticleAnnouncementTests
     public async Task FN043_02_UTCID08_SuppressesWithdrawnArticle()
     {
         var a = store.SeedArticle(ArticleStatus.ARCHIVED);
-        var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId);
+        var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId }, a.ArticleId);
         store.Messages.Add(m);
 
         await Dispatch(new());
@@ -57,7 +59,7 @@ public sealed class DispatchArticleAnnouncementTests
     public async Task FN043_02_UTCID09_SchedulesRetryWithoutLeakingError()
     {
         var a = store.SeedArticle(ArticleStatus.PUBLISHED);
-        var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, notifyReaders = true }, a.ArticleId);
+        var m = AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId }, a.ArticleId);
         store.Messages.Add(m);
         client.Failure = new Exception("private diagnostic");
 

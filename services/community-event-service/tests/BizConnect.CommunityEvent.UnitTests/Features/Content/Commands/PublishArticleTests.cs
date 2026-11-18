@@ -46,16 +46,20 @@ public sealed class PublishArticleTests
         Assert.Equal(0, unit.Saves);
     }
 
-    [Fact, UnitCase("FN-043-02", "UTCID04", "N", Pre = "Draft article", Input = "PublishArticle with NotifyMembers = false",
-        Return = "Published quietly: the queued event carries notifyReaders = false", Exception = "None")]
-    public async Task FN043_02_UTCID04_PublishesQuietlyWhenAsked()
+    [Fact, UnitCase("FN-043-02", "UTCID04", "N", Pre = "Draft article", Input = "Legacy publish request with an obsolete notification flag",
+        Return = "Article published; v2 announcement always queued without a notification switch", Exception = "None")]
+    public async Task FN043_02_UTCID04_LegacyRequestCannotSuppressAnnouncement()
     {
         var a = store.SeedArticle(ArticleStatus.DRAFT);
         unit.OnSave = store.Save;
 
-        await Publish(new(TestData.Tenant, a.ArticleId, 1, NotifyMembers: false));
+        var request = System.Text.Json.JsonSerializer.Deserialize<ArticleTransitionRequest>(
+            """{"version":1,"notifyMembers":false}""", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        await Publish(new(TestData.Tenant, a.ArticleId, request.Version));
 
         var message = Assert.Single(unit.Messages);
-        Assert.False(System.Text.Json.JsonDocument.Parse(message.Payload).RootElement.GetProperty("notifyReaders").GetBoolean());
+        Assert.Equal(ArticleStatus.PUBLISHED, a.Status);
+        Assert.Equal(2, message.PayloadVersion);
+        Assert.False(System.Text.Json.JsonDocument.Parse(message.Payload).RootElement.TryGetProperty("notifyReaders", out _));
     }
 }

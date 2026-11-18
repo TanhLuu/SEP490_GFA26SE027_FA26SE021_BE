@@ -51,9 +51,9 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
         return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles,
             administered.Except(shared).Order().ToArray());
     }
-    /// <summary>Events written by administrator actions on an account; each payload carries actor, reason and change.</summary>
+    /// <summary>Current and historical administrator actions; legacy events keep their original reason and state.</summary>
     private static readonly string[] AdministrativeEvents =
-        ["AccountSuspended", "AccountReactivated", "AccountDeactivated", "AccountHandedOver", "AccountSessionsForceRevoked"];
+        ["AccountLocked", "AccountUnlocked", "AccountSuspended", "AccountReactivated", "AccountDeactivated", "AccountHandedOver", "AccountSessionsForceRevoked"];
     public async Task<IReadOnlyList<AccountStatusHistoryEntry>?> StatusHistoryAsync(Guid id, int limit, CancellationToken ct)
     {
         if (!await db.Accounts.AsNoTracking().AnyAsync(a => a.AccountId == id, ct)) return null;

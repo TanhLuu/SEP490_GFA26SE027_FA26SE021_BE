@@ -41,15 +41,15 @@ def articles(i, rich):
         if t not in have:
             a = un(c.post(f"{CE}/tenants/{T}/articles/", {"title": t, "summary": fmt(summary, i), "body": fmt(body, i),
                                                          "visibility": "PUBLIC" if "Kế hoạch" in t else "MEMBERS_ONLY"}))
-            c.post(f"{CE}/tenants/{T}/articles/{a['articleId']}/publish", {"version": a["version"], "notifyMembers": False})
+            c.post(f"{CE}/tenants/{T}/articles/{a['articleId']}/publish", {"version": a["version"]})
     if rich:
         for (title, summary, body), archived in ((X.DRAFT_ARTICLE, False), (X.ARCHIVED_ARTICLE, True)):
             if title in have:
                 continue
             a = un(c.post(f"{CE}/tenants/{T}/articles/", {"title": title, "summary": summary, "body": body, "visibility": "MEMBERS_ONLY"}))
             if archived:
-                a = un(c.post(f"{CE}/tenants/{T}/articles/{a['articleId']}/publish", {"version": a["version"], "notifyMembers": False}))
-                c.post(f"{CE}/tenants/{T}/articles/{a['articleId']}/archive", {"version": a["version"], "notifyMembers": False})
+                a = un(c.post(f"{CE}/tenants/{T}/articles/{a['articleId']}/publish", {"version": a["version"]}))
+                c.post(f"{CE}/tenants/{T}/articles/{a['articleId']}/archive", {"version": a["version"]})
 
 
 def notices(i, rich):

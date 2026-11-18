@@ -15,7 +15,7 @@ public sealed class UpdateMyProfileCommandHandler(IAccountLifecycleStore store, 
         {
             var account = await store.LockAccountAsync(command.AccountId, cancel)
                 ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
-            if (account.Status is AccountStatus.SUSPENDED or AccountStatus.DEACTIVATED)
+            if (account.Status == AccountStatus.SUSPENDED)
                 throw new IamException("ACCOUNT_NOT_ELIGIBLE");
             account.DisplayName = fields.DisplayName;
             account.Phone = fields.Phone;

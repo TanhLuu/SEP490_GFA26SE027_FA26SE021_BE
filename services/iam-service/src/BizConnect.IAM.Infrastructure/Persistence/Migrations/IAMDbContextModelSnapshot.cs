@@ -111,7 +111,7 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_account_creation_source", "creation_source IN ('SELF_REGISTRATION', 'INVITATION', 'BOOTSTRAP')");
 
-                            t.HasCheckConstraint("ck_account_status", "status IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
+                            t.HasCheckConstraint("ck_account_status", "status IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED')");
                         });
                 });
 

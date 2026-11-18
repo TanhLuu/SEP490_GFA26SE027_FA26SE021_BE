@@ -1,12 +1,14 @@
 # Cập nhật Tin tức – 15/10/2026
 
+> Ghi chú 18/11/2026: quy tắc xóa bên dưới đã được cập nhật theo code hiện hành. Các kết quả triển khai/kiểm thử còn lại ghi nhận tại thời điểm 15/10; hợp đồng hiện hành xem [community-news.md](../contracts/api/community-news.md).
+
 ## Chức năng đã làm
 
 **AA/nhân sự có quyền**, tại **Cộng đồng → Tin tức**:
 
 - Soạn bài với tiêu đề, tóm tắt, danh mục và phạm vi xem. Thanh công cụ hỗ trợ tiêu đề, đậm/nghiêng, danh sách, bảng, liên kết; nội dung định dạng dùng Markdown giới hạn, có xem trước.
 - Upload ảnh/tài liệu, chọn ảnh bìa và chèn ảnh vào nội dung. Mỗi bài tối đa 50 mục đính kèm; mỗi tệp tối đa 10 MiB.
-- Lưu nháp, xuất bản, sửa cả bài đã đăng, lưu trữ, khôi phục và xóa bản nháp. Sửa bài lưu phiên bản trước cùng tài khoản thực hiện; không tự gửi lại thông báo xuất bản.
+- Lưu nháp, xuất bản, sửa cả bài đã đăng, lưu trữ, khôi phục và xóa vĩnh viễn bài ở mọi trạng thái. Sửa bài lưu phiên bản trước cùng tài khoản thực hiện; không tự gửi lại thông báo xuất bản.
 - Xem thống kê số tài khoản đã đọc và thời điểm đọc gần nhất. Một tài khoản chỉ tính một lần trên cả Web/Mobile, không đếm khách chưa đăng nhập.
 - Xem danh sách phiên bản và mở nội dung một phiên bản. Danh sách không tải toàn bộ nội dung lịch sử cùng lúc.
 - Tìm theo tiêu đề, danh mục, khoảng ngày đăng; giữ lọc trạng thái/phạm vi. Có cảnh báo khi rời trang chưa lưu.
@@ -24,7 +26,9 @@
 
 AA soạn → tải ảnh/tài liệu → chọn phạm vi → xem trước → lưu nháp → xuất bản → hội viên phù hợp nhận thông báo → đọc/tải tài liệu.
 
-Nháp và bài đã xuất bản được chỉnh sửa; bài lưu trữ cần khôi phục trước. Khôi phục giữ ngày xuất bản đầu tiên. Xóa chỉ áp dụng bản nháp và cần xác nhận; không xóa bài đã đăng.
+Nháp và bài đã xuất bản được chỉnh sửa; bài lưu trữ cần khôi phục trước. Khôi phục giữ ngày xuất bản đầu tiên. Xóa vĩnh viễn áp dụng cho DRAFT, PUBLISHED và ARCHIVED, yêu cầu quyền quản lý đúng hiệp hội, version hiện tại và xác nhận thao tác trên Web.
+
+Xóa bài sẽ xóa kèm metadata media, lượt đọc và các phiên bản lịch sử; nút/API Khôi phục không lấy lại được bài đã xóa. Tệp upload được giữ vì có thể được bản sao khác sử dụng. Thông báo đã gửi không bị thu hồi, nhưng liên kết cũ không mở lại được nội dung. Dùng Lưu trữ khi chỉ muốn ngừng hiển thị mà vẫn giữ dữ liệu để khôi phục.
 
 Phạm vi vẫn gồm PUBLIC, MEMBERS_ONLY và TARGETED theo doanh nghiệp/gói hội viên. BE kiểm tra lại quyền đọc khi tải tệp, không dựa vào việc ẩn nút ở FE.
 
@@ -35,7 +39,7 @@ Community & Event sở hữu bài, tệp, phiên bản, lượt đọc và worke
 Các API mới:
 
 - Upload/tải tệp nháp và tệp trong bài.
-- Khôi phục bài; xóa bản nháp theo version.
+- Khôi phục bài lưu trữ; xóa vĩnh viễn bài ở mọi trạng thái theo version.
 - Danh sách phiên bản, chi tiết phiên bản và thống kê đọc.
 - Ghi nhận đã đọc; danh mục bài người gọi được phép xem.
 - Chi tiết bài công khai và tệp công khai.
