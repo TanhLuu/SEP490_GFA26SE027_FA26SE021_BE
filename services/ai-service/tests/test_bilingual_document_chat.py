@@ -8,9 +8,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.errors import ErrorCode, ExecutionError
-from app.features.assistant.assistant_language import answer_language, bounded_search_plan, generation_question
+from app.features.assistant.assistant_language import answer_language, generation_question
 from app.features.assistant.assistant_planner import PlanValidator
-from app.features.assistant.assistant_turn import JsonTextValidator
 from app.features.execution.output_validation import AssistantOutputValidator, EvidenceBoundOutputValidator, evidence_numbers
 
 
@@ -70,9 +69,6 @@ def test_bilingual_query_keeps_original_subject_and_does_not_invent_numbers():
 def test_reminder_recovers_user_question_without_trusting_old_assistant_prose():
     state=json.dumps({'state':{'recent_user_requests':['What is the project title?'],
         'pending_question':'A bad old assistant clarification'}})
-    plan=bounded_search_plan(state,'I was asking you')
-    assert plan.mode=='SEARCH_ASSOCIATION_DOCUMENTS'
-    assert 'What is the project title?' in plan.queries
     message=generation_question('I was asking you','I was asking you',state)
     assert 'What is the project title?' in message and 'bad old assistant' not in message
 
@@ -89,7 +85,7 @@ def test_source_followup_retains_original_user_query_without_expanding_a_new_top
 
 
 @pytest.mark.parametrize('failure',[ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED])
-def test_failed_planner_searches_only_existing_document_scope_instead_of_asking_user_to_answer(failure):
+def test_failed_planner_requests_clarification_without_guessing_a_document_topic(failure):
     from app.features.assistant.conversations import ConversationService
     from app.features.execution.schemas import ExecutionRequest,Message
     from app.features.advisory.schemas import AssistantRequest
@@ -109,7 +105,7 @@ def test_failed_planner_searches_only_existing_document_scope_instead_of_asking_
         plan,usage=await service._understand(request,ExecutionRequest(tenant_id=request.tenant_id,
             capability='assistant.understanding',correlation_id='test',messages=(Message(role='user',content=request.user_message),)),state,
             SimpleNamespace(execution=SimpleNamespace(execute=execute)),'fingerprint')
-        assert plan.mode=='SEARCH_ASSOCIATION_DOCUMENTS'
-        assert plan.queries==('What is the project title?',)
+        assert plan.mode=='ASK_CLARIFICATION'
+        assert plan.queries==()
         assert request.association_document_ids==('allowed',) and usage.status=='FAILED'
     asyncio.run(run())

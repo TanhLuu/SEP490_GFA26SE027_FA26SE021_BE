@@ -72,6 +72,24 @@ BO/AA không gọi S2S hoặc truyền các giá trị này từ giao diện.
 
 ### Chatbot chỉ đọc tài liệu — hợp đồng 18/11/2026
 
+Luồng hiểu yêu cầu cập nhật 19/11/2026: AI xác định phạm vi từ tin nhắn hiện tại và
+yêu cầu trước của người dùng trước khi dùng catalog/đoạn trích để chọn nguồn. Khi
+chưa rõ chủ đề hoặc tác vụ, chatbot hỏi làm rõ và có thể liệt kê tiêu đề tài liệu
+được phép; không tra cứu nội dung để tự tạo chủ đề. Các lời gọi nội bộ xác định
+phạm vi, tác vụ và truy vấn vẫn thuộc cùng một yêu cầu public, không trừ thêm lượt
+hỏi. Phân tích lỗi hoặc replay chỉ có metadata dẫn đến hỏi làm rõ, không tự tìm
+bằng tin nhắn mơ hồ. Tác vụ và nguồn được kiểm tra riêng; tham chiếu tên tài liệu
+trong truy vấn được gắn lại đúng catalog hiện hành. Nguồn hết quyền/phiên bản vẫn
+phải qua kiểm tra thông thường. DTO public và endpoint giữ nguyên.
+
+`answerStyle` của chính sách SA được áp dụng vào prompt tổng hợp cuối, JSON schema và
+validator: `CONCISE` ưu tiên trả lời trực tiếp (tối đa 2 đoạn), `STANDARD` đủ ý (tối đa
+4 đoạn), `DETAILED` giải thích các ý/điều kiện có căn cứ (tối đa 6 đoạn). Đây là giới
+hạn tối đa, không phải số đoạn bắt buộc; câu hỏi một dữ kiện vẫn có thể trả lời một câu.
+Giới hạn token của máy chủ/model và quyền đọc vẫn giữ nguyên. Thay đổi áp dụng cho
+câu hỏi mới; không viết lại lịch sử. Khóa cache phân biệt chính sách/cách trả lời và
+phiên bản xử lý, nên câu hỏi mới không dùng câu trả lời lưu từ trước bản sửa cách trả lời.
+
 - API public Create/Answer/Stream/Deactivate và DTO response giữ nguyên; Mobile chỉ BUSINESS_OWNER. AA quản lý tài liệu/policy trên Web. Client không gửi ticket hoặc dữ liệu công cụ.
 - Company→AI chỉ gửi source type tài liệu hiệp hội cùng association_document_ids ACTIVE của đúng tenant. Cả API hội thoại và stateless từ chối nguồn khác hoặc thiếu allowlist. Danh sách rỗng không cấp quyền tìm toàn bộ kho.
 - Chỉ nội dung tài liệu được dùng để trả lời: tra cứu, giải thích, tóm tắt, so sánh, câu hỏi tiếp nối bằng Việt/Anh. Không đọc hồ sơ hiệp hội, tài khoản, gói thực tế, thời hạn, hóa đơn hoặc dữ liệu dịch vụ. Nội dung chính sách gói trong văn bản vẫn thuộc phạm vi. Câu hỏi cần dữ liệu tài khoản được hướng dẫn kiểm tra màn nghiệp vụ, không trả trạng thái giả.
@@ -101,6 +119,11 @@ tra lại trước khi lưu câu trả lời. Không có migration hoặc tự �
 - SSE thêm `progress {stage,completed,total}` trước `done/error`:
   stage là `SEARCHING|READING|SYNTHESIZING`; số đếm là lô đọc, không phải phần trăm chính xác.
   Không hiển thị nháp/model reasoning. Client cũ có thể bỏ qua progress. `done` vẫn là kết quả chính thức.
+  Mobile hiển thị trạng thái tìm nội dung/đối chiếu nguồn/tổng hợp thay vì bộ đếm lô dễ nhầm với số tài liệu.
+  Tra cứu `ANSWER` có thể bỏ bước chọn trích đoạn nếu toàn bộ ứng viên vừa prompt tổng hợp;
+  khi đó `readCalls=0`, vẫn kiểm tra quyền/phiên bản và xác thực nguồn như luồng nhiều lô.
+  Không bắt buộc mỗi câu hỏi có sự kiện `READING`. Mặc định mỗi lô đọc có hạn 30 giây
+  (`AI_DOCUMENT_READ_TIMEOUT_SECONDS`); quá hạn hủy lượt đang chạy và trả `AI_PROVIDER_TIMEOUT`.
 - Tối đa 32 citations theo hợp đồng transport; mặc định workflow dùng 16, độc lập `top_k` ban đầu.
   Mặc định đọc tối đa 40 đoạn/8 lô, thời gian toàn luồng 180 giây. Context mỗi lô tối đa
   12000 ký tự và còn bị chặn bởi cửa sổ model sau khi dành chỗ cho chỉ dẫn/câu hỏi/đầu ra.

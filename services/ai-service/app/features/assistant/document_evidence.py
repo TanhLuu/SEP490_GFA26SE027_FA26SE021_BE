@@ -9,6 +9,15 @@ from app.features.execution.output_validation import (
 from app.features.execution.schemas import ContextCitation
 
 
+def quote_selection_schema(source_count):
+    return {'type': 'object', 'properties': {'passages': {'type': 'array', 'maxItems': 2,
+        'items': {'type': 'object', 'properties': {
+            'source': {'type': 'integer', 'minimum': 1, 'maximum': source_count},
+            'quote': {'type': 'string', 'minLength': 24, 'maxLength': 1200}},
+            'required': ['source', 'quote'], 'additionalProperties': False}}},
+        'required': ['passages'], 'additionalProperties': False}
+
+
 def json_object(value):
     value = value.strip()
     if value.startswith('```json\n') and value.endswith('\n```'):
@@ -51,7 +60,7 @@ class QuoteSelectionValidator:
     def validate(self, value):
         data = json_object(value)
         rows = data.get('passages')
-        if set(data) != {'passages'} or not isinstance(rows, list) or len(rows) > 3:
+        if set(data) != {'passages'} or not isinstance(rows, list) or len(rows) > 2:
             reject_output(self.failure_code,'DOCUMENT_JSON_SHAPE')
         result = []
         for row in rows:
@@ -69,18 +78,20 @@ class DocumentAnswerValidator:
     maximum: int
     question: str
     language: str
+    max_sections: int = 8
     failure_code = ErrorCode.ASSISTANT_INVALID_RESPONSE
 
     @property
     def repair_instruction(self):
         return ('Return JSON {"sections":[{"text":"answer paragraph","sources":[1]}]}. '
+                f'Use at most {self.max_sections} paragraphs. '
                 'Each paragraph must use only its cited source numbers. Preserve names, roles, emails and amounts. '
                 'No outside facts. Empty sections means the supplied sources do not answer the question.')
 
     def validate(self, value):
         data = json_object(value)
         sections = data.get('sections')
-        if set(data) != {'sections'} or not isinstance(sections, list) or len(sections) > 8:
+        if set(data) != {'sections'} or not isinstance(sections, list) or len(sections) > self.max_sections:
             raise ExecutionError(self.failure_code)
         result = []
         for section in sections:

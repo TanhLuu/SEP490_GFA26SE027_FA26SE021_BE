@@ -2,78 +2,14 @@
 import hashlib
 import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 
 from app.features.execution.schemas import ExecutionRequest, Message
 from app.core.errors import ErrorCode, ExecutionError
-from app.features.execution.output_validation import strict_object, reject_output
 
 
 PLANNING_CAPABILITY = 'assistant.understanding'
-
-
-def text_schema(*, questions=True, dialogue=False):
-    # Keep the provider grammar simple. Some local runtimes mishandle Unicode
-    # regexes (invalid escapes / continued generation). Validate decoded prose
-    # and turn-specific constraints in JsonTextValidator, for every provider.
-    prose = {'type':'string'}
-    if dialogue:
-        # A short social reply needs only Latin/Vietnamese characters. Keep the
-        # grammar to one range expression; no Unicode escapes or huge bounds.
-        prose['pattern'] = '^[ -~À-ɏ̀-ͯḀ-ỿ]*$' if questions else '^[ ->@-~À-ɏ̀-ͯḀ-ỿ]*$'
-    elif not questions:
-        prose['pattern'] = '^[^?]*$'
-    # Large string bounds produce huge/invalid grammars on some local runtimes.
-    # The token cap plus decoded max_chars validator enforce the actual limit.
-    return {'type': 'object', 'properties': {'text': prose},
-        'required': ['text'], 'additionalProperties': False}
-
-
-@dataclass(frozen=True)
-class JsonTextValidator:
-    inner: object
-    questions: bool = True
-    require_question: bool = False
-    # Plain-prose generation: under a JSON grammar small models sometimes switch to unicode escapes and
-    # misspell Vietnamese. A {"text"} object is still accepted when the model writes one by itself.
-    allow_plain: bool = False
-    output_language: str | None = None
-    language_evidence: str = ''
-
-    @property
-    def failure_code(self):
-        return self.inner.failure_code
-
-    @property
-    def repair_instruction(self):
-        guidance='' if self.questions else ('Đây là lời ghi nhận hoặc kết thúc. Chỉ đáp ngắn gọn rồi dừng. '
-            'Không viết câu hỏi, kể cả câu hỏi dùng dấu chấm; không hỏi người dùng có cần hỗ trợ nữa không.')
-        if self.output_language:
-            guidance+=' Ngôn ngữ giải thích: '+('English' if self.output_language=='en' else 'tiếng Việt')+'. Giữ nguyên tên riêng/đoạn trích có nguồn.'
-        return guidance+' '+getattr(self.inner,'repair_instruction','')
-
-    def validate(self, value):
-        text = None
-        try:
-            data = json.loads(value, object_pairs_hook=strict_object)
-            if isinstance(data, dict) and set(data) == {'text'} and isinstance(data['text'], str):
-                text = data['text']
-        except (TypeError, ValueError):
-            pass
-        if text is None and self.allow_plain and isinstance(value, str) and not value.lstrip().startswith(('{', '[')):
-            text = value.strip()
-        if text is None:
-            reject_output(self.failure_code, 'TEXT_JSON_CONTRACT')
-        # Validate the outgoing speech act, never match user messages.
-        interrogative=re.search(r'\b(?:có|cần|muốn)\b[^.!?\n]{0,120}\b(?:không|chưa|gì|nào)\s*(?:ạ|nhỉ|nhé|vậy)?[.!]?\s*$',text,re.I)
-        if (not self.questions and ('?' in text or interrogative)) or (self.require_question and '?' not in text):
-            reject_output(self.failure_code, 'DIALOGUE_STATE')
-        validated=self.inner.validate(text)
-        if self.output_language:
-            from app.features.assistant.assistant_answer_language import validate_preferred_language
-            validate_preferred_language(validated,self.output_language,self.language_evidence,self.failure_code)
-        return validated
 
 
 def _clip(value, limit):
@@ -230,7 +166,8 @@ def active_history_users(history,selected,source):
 
 
 def planning_command(request, message, settings, history):
-    from app.features.assistant.assistant_planner import planner_prefix, planner_payload
+    from app.features.assistant.assistant_planner import planner_payload
+    from app.features.assistant.planner_contract import planner_prefix
     from app.features.assistant.assistant_policy import document_history
     history = document_history(history)
     # Reserve for the larger prefix first; add its examples only when an

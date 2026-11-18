@@ -19,21 +19,25 @@ from app.features.assistant.assistant_policy import DOCUMENT_PROMPT
 from app.features.knowledge.schemas import GroundedExecutionRequest
 from app.features.execution.schemas import ExecutionResult, Message
 from app.core.errors import ErrorCode, ExecutionError
-from app.features.execution.output_validation import AssistantOutputValidator, EvidenceBoundOutputValidator
+from app.features.execution.output_validation import AssistantOutputValidator
 from app.features.execution.output_validation import evidence_numbers
 from app.features.assistant.assistant_cache import AssistantAnswerCache, CachedAnswer, absence_answer, source_backed_answer
 from app.features.assistant.assistant_evidence import output_token_limit, independent_question, needs_previous_context
 from app.features.assistant.assistant_dialogue import has_accents
 from app.features.entitlement.service import require_entitlement
 from app.db.tenant_lock import lock_tenant
-from app.features.assistant.assistant_turn import (PLANNING_CAPABILITY, JsonTextValidator, _clip,
-    text_schema, turn_metadata, planning_command)
-from app.features.assistant.assistant_planner import planning_prompt, PlanValidator, parse_plan, TurnPlan
-from app.features.assistant.assistant_reply import reply_prompt, reply_messages
+from app.features.assistant.assistant_turn import (PLANNING_CAPABILITY, _clip,
+    turn_metadata, planning_command)
+from app.features.assistant.assistant_planner import parse_plan, TurnPlan, planner_payload
+from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA, QueryPlanValidator
+from app.features.assistant.intent_router import ROUTING_PROMPT, ROUTING_VALIDATOR, routing_messages, decide
+from app.features.assistant.document_operations import (OPERATION_PROMPT, OPERATION_VALIDATOR,
+    SOCIAL_PROMPT, SOCIAL_VALIDATOR, operation_messages)
+from app.features.assistant.assistant_reply import reply_prompt
 from app.features.assistant.assistant_social import social_act
 from app.features.assistant.assistant_documents import (planning_documents,
     selected_documents, explicit_document_choice, reference_documents)
-from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, bounded_search_plan, retrieval_queries
+from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, retrieval_queries
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.document_reading import verify_hits
@@ -320,26 +324,15 @@ class ConversationService:
             key = None
         if not plan.queries:
             from app.features.assistant.assistant_scope import scope_response
-            fixed=scope_response(message,plan.mode,plan.social_act)
-            if fixed is not None:
-                # Presentation of a verified scope or a speech act; no generated
-                # business facts, provider call, or shared answer-cache entry.
-                result=await self.reuse(request,subject,message,reply_prompt(plan.mode,plan.social_act),fingerprint,
-                    CachedAnswer(fixed,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
-                if result is None:
-                    raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-                return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=())
-            limit=min(1000,self.settings.assistant_max_output_chars,self.settings.conversation_message_max_chars)
-            direct=command.model_copy(update={'capability':prompt.key,'idempotency_key':request.idempotency_key,
-                'requested_max_output_tokens':self.settings.clarification_output_tokens,
-                'messages':(*reply_messages(message,plan.mode,plan.social_act),Message(role='system',content=language_instruction(message)))})
-            async def persist_dialogue(session,identity,content):
-                await self._persist_pair(session,request,subject,message,count,identity,content)
-            result=await grounded.execution.execute(direct,prompt=reply_prompt(plan.mode,plan.social_act),
-                response_schema=text_schema(dialogue=True),
-                validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(limit,allow_english=True),0,message),
-                    require_question=True,output_language=answer_language(message)),repair_invalid_output=not planning.output_repaired,
-                success_writer=persist_dialogue,request_identity=fingerprint if request.idempotency_key is not None else None)
+            clarification_docs=([d for d in documents if d['document_id'] in explicit_choice]
+                                if explicit_choice else documents)
+            fixed=scope_response(message,plan.mode,plan.social_act,documents=clarification_docs)
+            if fixed is None:
+                raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+            result=await self.reuse(request,subject,message,reply_prompt(plan.mode,plan.social_act),fingerprint,
+                CachedAnswer(fixed,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
+            if result is None:
+                raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=())
 
         task = '\n'.join(plan.queries)
@@ -407,20 +400,29 @@ class ConversationService:
 
     async def _understand(self, request, command, state, grounded, fingerprint):
         try:
+            route,routing=await decide(grounded.execution,command,ROUTING_PROMPT,ROUTING_VALIDATOR,routing_messages(state))
+            if route in {'CLARIFY','ACCOUNT'}:
+                return TurnPlan('ASK_CLARIFICATION' if route=='CLARIFY' else 'OUT_OF_SCOPE'),routing
+            social=route=='SOCIAL'
+            operation,operation_usage=await decide(grounded.execution,command,
+                SOCIAL_PROMPT if social else OPERATION_PROMPT,SOCIAL_VALIDATOR if social else OPERATION_VALIDATOR,
+                operation_messages(state,social=social))
+            if social:
+                return TurnPlan('ANSWER_DIRECTLY',social_act=operation),operation_usage
+            # Intent is already resolved without catalog/old assistant factual prose.
+            # This last child call only rewrites the question and selects sources.
+            command=command.model_copy(update={'messages':(*command.messages[:-1],
+                Message(role='user',content=planner_payload(state,operation)))})
             planning = await grounded.execution.execute(command, prompt=planning_prompt(state),
-                # Qwen's oneOf grammar favours the shortest branch (HELP) even
-                # for document questions. Server validators retain the strict
-                # per-tool contract; the transport only constrains valid JSON.
-                response_schema={'type':'object'},
-                validator=PlanValidator(frozenset(evidence_numbers(state)),state),
+                response_schema=PLAN_SCHEMA,
+                validator=QueryPlanValidator(operation,frozenset(evidence_numbers(state)),state),
                 repair_invalid_output=True,
                 request_identity=fingerprint if request.idempotency_key is not None else None)
             if planning.duplicate:
                 if planning.status in {'SUCCEEDED','FAILED'}:
-                    # Child plans store metadata, not raw JSON. A retry whose
-                    # final answer was never published can still safely search
-                    # the current allowlist using the original user request.
-                    return bounded_search_plan(state,request.user_message),replace(planning,output_repaired=True)
+                    # Metadata-only child replay cannot recover a validated intent.
+                    # Do not turn that absence into an arbitrary document search.
+                    return TurnPlan('ASK_CLARIFICATION'),replace(planning,output_repaired=True)
                 raise ExecutionError(ErrorCode.UNAVAILABLE, planning.execution_id)
             plan=parse_plan(planning.content)
         except ExecutionError as invalid:
@@ -432,10 +434,8 @@ class ConversationService:
                     raise invalid
                 planning=ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,
                     output_repaired=True)
-            # A failed plan cannot expand source access. A literal,
-            # bounded search of the existing allowlist is still safe and useful.
-            plan=(bounded_search_plan(state,request.user_message)
-                if request.association_document_ids is not None else TurnPlan('ASK_CLARIFICATION'))
+            # Failed understanding cannot justify guessing a topic from retrieved text.
+            plan=TurnPlan('ASK_CLARIFICATION')
         return plan, planning
 
     async def _persist_pair(self, session, request, subject, message, count, execution_id, content, citations=(), *, topic=None):

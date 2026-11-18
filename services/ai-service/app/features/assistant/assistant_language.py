@@ -43,15 +43,6 @@ def generation_question(message, task, state):
         'previous_user_requests':previous[-3:]},ensure_ascii=False,separators=(',',':'))
 
 
-def bounded_search_plan(state, message):
-    from app.features.assistant.assistant_planner import TurnPlan
-    # Failed understanding is not proof that the user's question lacks a subject.
-    # Search only already-approved documents; never execute an invented tool.
-    previous=json.loads(state).get('state',{}).get('recent_user_requests',[])
-    queries=tuple(dict.fromkeys(q[:700] for q in [message,*reversed(previous[-1:])]))[:2]
-    return TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',queries,subject=message[:200])
-
-
 def retrieval_queries(queries, message):
     # A rewrite may lose the field being requested. Preserve the current user's
     # words alongside the resolved query; never replace them with an older topic.
