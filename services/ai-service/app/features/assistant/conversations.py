@@ -15,29 +15,28 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.db.base import utc_now
 from app.models import AiConversation, AiConversationMessage, AiExecution, AiContextSource
-from app.prompts.registry import PROMPTS
+from app.features.assistant.assistant_policy import DOCUMENT_PROMPT
 from app.features.knowledge.schemas import GroundedExecutionRequest
 from app.features.execution.schemas import ExecutionResult, Message
-from app.features.execution.advisory_support import data_block
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.execution.output_validation import AssistantOutputValidator, EvidenceBoundOutputValidator
 from app.features.execution.output_validation import evidence_numbers
 from app.features.assistant.assistant_cache import AssistantAnswerCache, CachedAnswer, absence_answer, source_backed_answer
-from app.features.assistant.assistant_evidence import output_token_limit, followup_query, contextual_message, needs_previous_context, independent_question, verbatim_answer, insufficient_answer, extractive_summary
-from app.features.assistant.assistant_grounding import factual_answer, scope_answer, composite_answer
-from app.features.assistant.assistant_dialogue import bounded_history, dialogue_route, dialogue_command, has_accents, rewrite_request, short_reply
-from app.features.assistant.assistant_memory import fresh_previous_evidence
+from app.features.assistant.assistant_evidence import output_token_limit, independent_question, needs_previous_context
+from app.features.assistant.assistant_dialogue import has_accents
 from app.features.entitlement.service import require_entitlement
 from app.db.tenant_lock import lock_tenant
 from app.features.assistant.assistant_turn import (PLANNING_CAPABILITY, JsonTextValidator, _clip,
-    text_schema, turn_metadata, planning_command, planning_key, retrieve_for_plan)
-from app.features.assistant.assistant_planner import planning_prompt, planning_schema, account_tool_allowed, personal_request, PlanValidator, parse_plan, TurnPlan
+    text_schema, turn_metadata, planning_command)
+from app.features.assistant.assistant_planner import planning_prompt, PlanValidator, parse_plan, TurnPlan
 from app.features.assistant.assistant_reply import reply_prompt, reply_messages
 from app.features.assistant.assistant_social import social_act
-from app.features.assistant.assistant_documents import (planning_documents, document_first_plan,
-    selected_documents, explicit_document_choice, reference_documents, read_document, SummaryValidator, PARTIAL_SUMMARY_NOTICE, PARTIAL_SUMMARY_NOTICE_EN)
-from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, bounded_search_plan, reference_queries
-from app.features.assistant.assistant_topic import citation_records, public_citation
+from app.features.assistant.assistant_documents import (planning_documents,
+    selected_documents, explicit_document_choice, reference_documents)
+from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, bounded_search_plan, retrieval_queries
+from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
+from app.features.assistant.document_workflow import read_documents
+from app.features.assistant.document_reading import verify_hits
 
 
 def lock_key(identity):
@@ -93,7 +92,7 @@ class ConversationService:
                 raise ExecutionError(ErrorCode.CONVERSATION_EXPIRED)
         return conversation
 
-    async def reuse(self, request, subject, message, prompt, fingerprint, cached, expected_count=0, resolution_kind='EVIDENCE', verify_source=None):
+    async def reuse(self, request, subject, message, prompt, fingerprint, cached, expected_count=0, resolution_kind='EVIDENCE', verify_source=None, coverage=None):
         """Records a cached or evidence-only answer and both messages in one commit, without calling the model.
 
         Returns None when another turn landed first or the idempotency key was claimed meanwhile; the caller then takes
@@ -128,14 +127,14 @@ class ConversationService:
                     for offset, role, value in ((1, "USER", message), (2, "ASSISTANT", cached.content)):
                         session.add(AiConversationMessage(conversation_id=conversation.id, sequence_number=expected_count + offset,
                             role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=identity,
-                            citations=citation_records(cached.citations,cached.content) if role == "ASSISTANT" else []))
+                            citations=citation_records(cached.citations,cached.content,coverage=coverage) if role == "ASSISTANT" else []))
                     conversation.updated_at = now
         except IntegrityError:
             return None
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
         return ExecutionResult(identity, "SUCCEEDED", None, None, content=cached.content, retrieved_chunk_count=cached.retrieved_chunk_count,
-            history_message_count_used=0, citations=cached.citations)
+            history_message_count_used=0, citations=cached.citations, read_coverage=coverage)
 
     async def create(self, tenant, subject, actor, expires_at=None):
         if self.database.sessions is None:
@@ -172,15 +171,12 @@ class ConversationService:
             raise ExecutionError(ErrorCode.CONVERSATION_INVALID_INPUT)
         if len(message) > self.settings.conversation_message_max_chars:
             raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
-        association_chat = bool(self.settings.association_document_source_type) and set(request.source_types or ()) == {
-            self.settings.association_document_source_type} and request.association_document_ids is not None
-        prompt = PROMPTS['assistant.grounded.v9'] if association_chat else PROMPTS["assistant.grounded." + self.settings.assistant_prompt_version]
+        prompt = DOCUMENT_PROMPT
         # Stable logical request identity, intentionally excludes mutable history,
         # current DB templates/model/context and correlation ID. Existing stateless
         # replay keeps its original full-context fingerprint behavior.
-        logical = request.model_dump(mode="json", exclude={"correlation_id", "idempotency_key", "user_message", "no_evidence_message", "association_document_ids", "owner_tool"})
-        if request.owner_tool is not None:
-            logical['owner_company'] = str(request.owner_tool.company_id)
+        logical = request.model_dump(mode="json", exclude={"correlation_id", "idempotency_key", "user_message", "no_evidence_message", "association_document_ids"})
+        if request.document_selection_ids is None: logical.pop('document_selection_ids',None)
         logical.update(subject=subject, user_message=message, prompt_key=prompt.key, prompt_version=prompt.version)
         fingerprint = hashlib.sha256(json.dumps(logical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         async with self.serialized(request.conversation_id):
@@ -191,14 +187,7 @@ class ConversationService:
                         AiExecution.capability == prompt.key, AiExecution.idempotency_key == request.idempotency_key))
                     if old is not None:
                         if old.request_fingerprint != fingerprint:
-                            # Existing document-only turns predate owner tool scopes.
-                            # Their original key may still be retried after deployment.
-                            legacy = dict(logical)
-                            legacy.pop('owner_company', None)
-                            legacy_fingerprint = hashlib.sha256(json.dumps(legacy, sort_keys=True,
-                                separators=(',', ':')).encode()).hexdigest()
-                            if request.owner_tool is None or old.request_fingerprint != legacy_fingerprint:
-                                raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT)
+                            raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT)
                         saved = await session.scalar(select(AiConversationMessage).where(
                             AiConversationMessage.conversation_id == request.conversation_id,
                             AiConversationMessage.execution_id == old.id,
@@ -207,50 +196,31 @@ class ConversationService:
                             content=saved.content if saved is not None else None,
                             error_code=old.error_code, retrieved_chunk_count=old.retrieved_chunk_count,
                             no_evidence=old.resolution_kind == 'NO_EVIDENCE',
+                            read_coverage=stored_coverage(saved.citations or []) if saved else None,
                             history_message_count_used=0, citations=tuple(public_citation(item) for item in (saved.citations or [])) if saved else ())
                 count = await session.scalar(select(func.count()).select_from(AiConversationMessage).where(
                     AiConversationMessage.conversation_id == request.conversation_id))
                 if count + 2 > self.settings.conversation_max_messages:
                     raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED)
                 from app.features.assistant.conversation_history_cache import load_history
-                history = await load_history(self.database, self.settings, session, request, subject, count, association_chat)
-            if association_chat:
-                return await self._semantic_turn(request, subject, message, grounded, on_delta,
-                                                 prompt, fingerprint, count, history)
-            history = bounded_history(history, min(self.settings.conversation_history_max_chars,
-                self.settings.assistant_history_max_chars))
-            route = dialogue_route(message, history)
-            if route != 'QUESTION':
-                return await self._dialogue_turn(request, subject, message, grounded, on_delta, fingerprint, count, route, history)
-            cache, cache_key = AssistantAnswerCache(self.settings, self.database), None
-            shareable = independent_question(message)
-            public_scope = bool(self.settings.association_document_source_type) and set(request.source_types or ()) == {self.settings.association_document_source_type} and request.association_document_ids is not None
-            if shareable and public_scope and cache.enabled and not awaiting_reply(history):
-                async with self.database.sessions() as session:
-                    cache_key = await cache.fingerprint(session, request, message, prompt)
-            if cache_key:
-                # Cross-process single flight. Each follower retains its own ownership,
-                # execution ID, idempotency and messages; only validated public content is shared.
-                shared_lock = UUID(bytes=hashlib.sha256(('answer:' + cache_key).encode()).digest()[:16])
-                async with self.serialized(shared_lock, timeout=self.settings.provider_timeout_seconds + 5):
-                    return await self._turn(request, subject, message, grounded, on_delta, prompt,
-                        fingerprint, count, history, cache, cache_key)
-            return await self._turn(request, subject, message, grounded, on_delta, prompt,
-                fingerprint, count, history, cache, cache_key)
+                history = await load_history(self.database, self.settings, session, request, subject, count, True)
+            return await self._semantic_turn(request, subject, message, grounded, on_delta,
+                                             prompt, fingerprint, count, history)
 
     async def semantic_stateless(self, request, subject, message, grounded, on_delta=None):
         """Same turn semantics for legacy callers without a conversation; metadata-only replay."""
         if request.idempotency_key is not None:
             identity = UUID(bytes=hashlib.sha256(('stateless:' + str(request.tenant_id) + ':' +
                 str(subject) + ':' + request.idempotency_key).encode()).digest()[:16])
-            async with self.serialized(identity, timeout=3 * self.settings.provider_timeout_seconds + 5):
+            async with self.serialized(identity, timeout=self.settings.document_workflow_timeout_seconds + 5):
                 return await self._semantic_stateless(request, subject, message, grounded, on_delta)
         return await self._semantic_stateless(request, subject, message, grounded, on_delta)
 
     async def _semantic_stateless(self, request, subject, message, grounded, on_delta=None):
-        prompt = PROMPTS['assistant.grounded.v9']
+        prompt = DOCUMENT_PROMPT
         logical = request.model_dump(mode='json', exclude={'correlation_id', 'idempotency_key',
-            'no_evidence_message', 'association_document_ids', 'owner_tool'})
+            'no_evidence_message', 'association_document_ids'})
+        if request.document_selection_ids is None: logical.pop('document_selection_ids',None)
         logical.update(subject=subject, prompt_version=prompt.version)
         fingerprint = hashlib.sha256(json.dumps(logical, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         if request.idempotency_key is not None:
@@ -276,7 +246,7 @@ class ConversationService:
                 key = await cache.fingerprint(session, request, message, prompt)
         if key:
             shared_lock = UUID(bytes=hashlib.sha256(('answer:' + key).encode()).digest()[:16])
-            async with self.serialized(shared_lock, timeout=3 * self.settings.provider_timeout_seconds + 5):
+            async with self.serialized(shared_lock, timeout=self.settings.document_workflow_timeout_seconds + 5):
                 return await self._semantic_run(request, subject, message, grounded, on_delta, prompt,
                                                 fingerprint, count, history, cache, key)
         return await self._semantic_run(request, subject, message, grounded, on_delta, prompt,
@@ -284,22 +254,9 @@ class ConversationService:
 
     async def _semantic_run(self, request, subject, message, grounded, on_delta, prompt,
                             fingerprint, count, history, cache, key):
-        # Select the requested entity before a document or its shared cache can
-        # turn a quoted association into the identity of this tenant.
         command, history_count, _, state = planning_command(request, message, self.settings, history)
-        target,source_usage=await self._source_target(request,command,state,grounded,fingerprint)
-        if target not in {'OTHER','DOCUMENT'}:
-            from app.features.assistant.assistant_source_target import source_reply
-            target_prompt,text,missing=await source_reply(self.database,request,target)
-            result=await self.reuse(request,subject,message,target_prompt,fingerprint,
-                CachedAnswer(text,(),None,0),expected_count=count,resolution_kind='NO_EVIDENCE' if missing else 'EVIDENCE')
-            if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-            return replace(turn_metadata(result,source_usage,history_count),citations=(),retrieved_chunk_count=0,no_evidence=missing)
-        if (target=='DOCUMENT' and not json.loads(state)['state'].get('pending_question')
-                and json.loads(state)['state'].get('last_answer_source') not in {None,'DOCUMENTS'}):
-            command,history_count,_,state=planning_command(request,message,self.settings,())
         # Only independent questions receive a key. This cache contains
-        # document-only answers; API/private/advice branches never publish here.
+        # document-only answers; social replies never publish here.
         if key and not history:
             async with self.database.sessions() as session:
                 if await cache.fingerprint(session, request, message, prompt) != key:
@@ -310,52 +267,37 @@ class ConversationService:
                     expected_count=count, resolution_kind='CACHE',
                     verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
                 if result is not None:
-                    return turn_metadata(result,source_usage,history_count)
+                    return replace(result, history_message_count_used=history_count)
         # A short request can omit its subject (e.g. a language switch). Do not
         # load OR publish shared answers when this conversation has history.
         if history: key=None
         # Keep bounded, source-backed discourse state for polite requests and
-        # follow-ups. Private account fields still pass the ownership guards.
+        # follow-ups. Fresh retrieval remains the only factual evidence.
         command,state=await planning_documents(grounded,request,command,state)
-        resolve=(json.loads(state)['state'].get('last_answer_source')=='DOCUMENTS'
-            and bool(json.loads(state)['state'].get('grounded_reference')))
         # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
         # ("lô", "rồi") as out-of-scope. While the assistant awaits an answer, "rồi"/"ok" may answer it.
         courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
         if courtesy:
-            resolve=False
             # No planner execution exists; the reply below records the turn's own execution.
             plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED',None,None)
-        elif resolve:
-            # Interpret the current speech act before adding a prior subject.
-            # Otherwise a greeting can be rewritten into another factual query.
-            current,_,_,current_state=planning_command(request,message,self.settings,())
-            current,current_state=await planning_documents(grounded,request,current,current_state)
-            plan,planning=await self._understand(request,current,current_state,grounded,fingerprint,repaired=source_usage.output_repaired)
         else:
-            plan,planning=await self._understand(request,command,state,grounded,fingerprint,repaired=source_usage.output_repaired)
-        planning=turn_metadata(planning,source_usage,history_count)
-        used_reference=False
-        if resolve and plan.mode not in {'ANSWER_DIRECTLY','READ_MY_ACCOUNT'}:
-            from app.features.assistant.assistant_reference import reference_messages
-            reference_command=command.model_copy(update={'messages':reference_messages(state),'idempotency_key':
-                planning_key(request)+':context' if request.idempotency_key else None})
-            reference,reference_usage=await self._understand(request,reference_command,state,grounded,fingerprint,
-                repaired=planning.output_repaired,reference=True)
-            planning=turn_metadata(reference_usage,planning,history_count)
-            if reference is not None:
-                used_reference=True
-                plan=replace(reference,document_index=plan.document_index)
-        plan=document_first_plan(plan,request,message)
+            plan,planning=await self._understand(request,command,state,grounded,fingerprint)
+        # A second planner must not overwrite the latest speech act with an old
+        # topic. Reference state is already bounded and supplied to this planner.
+        used_reference=bool(json.loads(state)['state'].get('grounded_reference')) and needs_previous_context(message)
         documents=json.loads(state)['state'].get('documents',[])
         document_ids=selected_documents(plan,documents)
         summary=plan.operation=='SUMMARIZE_DOCUMENT'
         explicit_choice=explicit_document_choice(state,documents)
-        if explicit_choice:
+        if plan.document_scope == 'ALL':
+            # The catalog is presentation-bounded; ALL still means the full
+            # Company's current allowlist, never only the visible first titles.
+            document_ids=tuple(request.association_document_ids or ())
+        elif explicit_choice:
             document_ids=explicit_choice
-        elif used_reference:
+        elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
             document_ids=reference_documents(state,documents) or None
-        elif summary and len(documents)>1:
+        elif summary and len(documents)>1 and not plan.document_indices and plan.document_scope != 'ALL':
             # A valid model ordinal alone does not prove the user selected a
             # document. Ask instead of silently choosing among several sources.
             document_ids=None
@@ -376,11 +318,9 @@ class ConversationService:
             plan.mode,plan.operation,len(document_ids or ()),history_count)
         if plan.mode != 'SEARCH_ASSOCIATION_DOCUMENTS':
             key = None
-        if plan.mode == 'READ_MY_ACCOUNT':
-            return await self._account_turn(request,subject,message,plan.account_field,fingerprint,count,planning,history_count)
         if not plan.queries:
             from app.features.assistant.assistant_scope import scope_response
-            fixed=await scope_response(self.database,request,plan.mode,plan.social_act)
+            fixed=scope_response(message,plan.mode,plan.social_act)
             if fixed is not None:
                 # Presentation of a verified scope or a speech act; no generated
                 # business facts, provider call, or shared answer-cache entry.
@@ -404,7 +344,7 @@ class ConversationService:
 
         task = '\n'.join(plan.queries)
         command = GroundedExecutionRequest(**request.model_dump(exclude={
-            'user_message', 'conversation_id', 'external_actor_id', 'no_evidence_message', 'retrieval_query', 'owner_tool'}),
+            'user_message', 'conversation_id', 'external_actor_id', 'no_evidence_message', 'retrieval_query', 'document_selection_ids'}),
             capability=prompt.key, retrieval_query=task,
             requested_max_output_tokens=output_token_limit(message, self.settings, operation=plan.operation),
             # User requests resolve reminders/follow-ups; old assistant prose
@@ -413,7 +353,6 @@ class ConversationService:
                       Message(role='user',content=generation_question(message,task,state))))
         if document_ids is not None:
             command=command.model_copy(update={'association_document_ids':document_ids})
-        summary_total=None
         try:
             # Preserve explicit literal constraints even if the rewrite omits a
             # date/amount; context resolves pronouns, not the original inputs.
@@ -425,32 +364,14 @@ class ConversationService:
                 extra=[raw for raw in re.findall(r'\d+(?:[.,:/-]\d+)*',message)
                        if not evidence_numbers(raw) <= evidence_numbers(query)]
                 queries.append(_clip(query+(' '+ ' '.join(extra) if extra else ''),2048))
-            queries=reference_queries(queries,state,used_reference,message)
+            queries=retrieval_queries(queries,message)
             if not summary and any(request.association_document_ids or ()):
-                queries,translation_usage=await self._translate_queries(request,queries,grounded,fingerprint)
+                queries,translation_usage=await self._translate_queries(request,queries,grounded)
                 planning=turn_metadata(planning,translation_usage,history_count)
-            if summary:
-                hits,summary_total=await read_document(grounded,command)
-            else:
-                hits = await retrieve_for_plan(grounded, command, queries, subject=plan.subject)
-            augmented, grounding = await grounded.prepare(command, prompt=prompt, evidence_hits=hits)
+            answer,source_hits=await read_documents(grounded,command,queries,message,summary,operation=plan.operation)
         except ExecutionError as error:
             if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
                 raise
-            if request.owner_tool is not None and account_tool_allowed(state):
-                from app.features.assistant.assistant_account_recovery import RECOVERY_PROMPT, RECOVERY_SCHEMA, RecoveryValidator, recovery_messages
-                fallback=command.model_copy(update={'capability':PLANNING_CAPABILITY,
-                    'idempotency_key':planning_key(request)+':account' if request.idempotency_key else None,'requested_max_output_tokens':self.settings.planning_output_tokens,
-                    'messages':recovery_messages(json.loads(state)['state'],message)})
-                recovered=await grounded.execution.execute(fallback,prompt=RECOVERY_PROMPT,response_schema=RECOVERY_SCHEMA,
-                    validator=RecoveryValidator(),repair_invalid_output=not planning.output_repaired,
-                    request_identity=fingerprint if request.idempotency_key is not None else None)
-                if recovered.duplicate:
-                    raise ExecutionError(ErrorCode.UNAVAILABLE,recovered.execution_id)
-                planning=turn_metadata(recovered,planning,history_count)
-                field=json.loads(recovered.content)['field']
-                if field is not None:
-                    return await self._account_turn(request,subject,message,field,fingerprint,count,planning,history_count)
             # Persist the approved no-evidence reply so retries do not charge for
             # understanding again or leave the conversation unaware of this turn.
             text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(request.no_evidence_message)
@@ -459,97 +380,51 @@ class ConversationService:
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(turn_metadata(result, planning, history_count), no_evidence=True)
-        partial_summary=summary_total is not None and grounding.retrieved_chunk_count<summary_total
-        if summary:
-            guidance=('Tóm tắt các phần tài liệu tham khảo theo thứ tự. Nêu mục đích và các ý chính, không chỉ liệt kê tiêu đề. '
-                + ('Chỉ tóm tắt phần được cung cấp; không tuyên bố đã đọc toàn bộ tài liệu.' if partial_summary else 'Đã cung cấp đủ các đoạn của tài liệu được chọn.'))
-            augmented=augmented.model_copy(update={'messages':(*augmented.messages,
-                Message(role='system',content=guidance))})
-        if sum(len(m.content) for m in augmented.messages) > self.settings.conversation_input_max_chars:
-            raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
+        result=await self.reuse(request,subject,message,prompt,fingerprint,
+            CachedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count),
+            expected_count=count,coverage=answer.coverage,
+            verify_source=lambda session: verify_hits(session,grounded,command,source_hits))
+        if result is None:
+            raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
+        if cache is not None and not answer.coverage.partial:
+            await self._cache_answer(cache,key,request,message,prompt,
+                CachedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count,
+                    source_backed=source_backed_answer(answer.content,source_hits),question=message))
+        return replace(turn_metadata(result,answer.usage,history_count),read_coverage=answer.coverage)
 
-        async def persist(session, identity, content):
-            await self._persist_pair(session, request, subject, message, count, identity, content, grounding.citations,
-                topic=plan.subject)
-
-        answer_limit=min(self.settings.assistant_max_output_chars,self.settings.conversation_message_max_chars)
-        summary_notice=PARTIAL_SUMMARY_NOTICE_EN if answer_language(message)=='en' else PARTIAL_SUMMARY_NOTICE
-        if partial_summary:
-            answer_limit-=len(summary_notice)
-            if answer_limit<=0:
-                raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
-        answer_validator=JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(answer_limit,allow_english=True), grounding.retrieved_chunk_count,
-            grounding.evidence_text,complete_dates=True,user_text=message),allow_plain=True,output_language=answer_language(message),language_evidence=grounding.evidence_text)
-        if summary:answer_validator=SummaryValidator(answer_validator,partial_summary,summary_notice)
-        result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
-            repair_invalid_output=not planning.output_repaired,
-            request_identity=fingerprint if request.idempotency_key is not None else None,
-            # Plain prose, as prompt v5 asks: under a JSON grammar small models emitted garbled escaped Vietnamese.
-            # Provider deltas are held by GroundedAssistantService until this validation and persistence succeed.
-            response_schema=None, trim_truncated_prose=True,
-            validator=answer_validator,
-            success_writer=persist, **({'on_delta': on_delta} if on_delta is not None else {}))
-        if result.status == 'SUCCEEDED' and result.content is not None and not result.duplicate:
-            await self._cache_answer(cache, key, request, message, prompt,
-                CachedAnswer(result.content, grounding.citations, grounding.context_fingerprint,
-                    grounding.retrieved_chunk_count, source_backed=source_backed_answer(result.content, grounding.evidence_passages),
-                    question=message))
-        return replace(turn_metadata(result, planning, history_count), citations=grounding.citations)
-
-    async def _translate_queries(self,request,queries,grounded,fingerprint):
+    async def _translate_queries(self,request,queries,grounded):
         if any(answer_language(query)=='en' for query in queries):return queries,ExecutionResult(None,'SUCCEEDED',None,None)
         from app.features.assistant.assistant_query_translation import TRANSLATION_PROMPT,TRANSLATION_SCHEMA,TranslationValidator,translation_messages
         from app.features.execution.schemas import ExecutionRequest
         original=queries[-1]
         command=ExecutionRequest(tenant_id=request.tenant_id,capability=PLANNING_CAPABILITY,
-            correlation_id=request.correlation_id,idempotency_key=planning_key(request)+':translate' if request.idempotency_key else None,
+            correlation_id=request.correlation_id,
             requested_max_output_tokens=min(256,self.settings.planning_output_tokens),messages=translation_messages(original))
         usage=await grounded.execution.execute(command,prompt=TRANSLATION_PROMPT,response_schema=TRANSLATION_SCHEMA,
-            validator=TranslationValidator(original),repair_invalid_output=False,
-            request_identity=fingerprint if request.idempotency_key is not None else None)
-        if usage.duplicate:raise ExecutionError(ErrorCode.UNAVAILABLE,usage.execution_id)
+            validator=TranslationValidator(original),repair_invalid_output=False)
         translated=json.loads(usage.content)['query']
         return list(dict.fromkeys((queries[0],translated)))[:2],usage
 
-    async def _source_target(self,request,command,state,grounded,fingerprint):
-        from app.features.assistant.assistant_source_target import SOURCE_PROMPT,SOURCE_SCHEMA,source_messages,SourceTargetValidator,explicit_document_scope,names_a_person
-        if explicit_document_scope(request.user_message):return 'DOCUMENT',ExecutionResult(None,'SUCCEEDED',None,None)
-        if social_act(request.user_message):return 'OTHER',ExecutionResult(None,'SUCCEEDED',None,None)
-        source=command.model_copy(update={'messages':source_messages(state),
-            'requested_max_output_tokens':min(self.settings.planning_output_tokens,128),
-            'idempotency_key':planning_key(request)+':source' if request.idempotency_key else None})
+    async def _understand(self, request, command, state, grounded, fingerprint):
         try:
-            usage=await grounded.execution.execute(source,prompt=SOURCE_PROMPT,response_schema=SOURCE_SCHEMA,
-                validator=SourceTargetValidator(),repair_invalid_output=True,
-                request_identity=fingerprint if request.idempotency_key is not None else None)
-            if usage.duplicate:raise ExecutionError(ErrorCode.UNAVAILABLE,usage.execution_id)
-            target=json.loads(usage.content)['target']
-            # A role answer (ask which person, or the association's head) needs a person or role in the request.
-            if target in {'CLARIFY_PERSON','ASSOCIATION_LEADERSHIP'} and not names_a_person(request.user_message):target='OTHER'
-            return target,usage
-        except ExecutionError as error:
-            if error.code!=ErrorCode.ASSISTANT_INVALID_RESPONSE or error.execution_id is None:raise
-            async with self.database.sessions() as session:
-                failed=await session.get(AiExecution,error.execution_id)
-                if failed is None or failed.status!='FAILED':raise
-            return 'UNRESOLVED',ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,output_repaired=True)
-
-    async def _understand(self, request, command, state, grounded, fingerprint, *, repaired=False,reference=False):
-        from app.features.assistant.assistant_reference import REFERENCE_PROMPT,REFERENCE_SCHEMA,ReferenceValidator
-        try:
-            planning = await grounded.execution.execute(command, prompt=REFERENCE_PROMPT if reference else planning_prompt(state),
+            planning = await grounded.execution.execute(command, prompt=planning_prompt(state),
                 # Qwen's oneOf grammar favours the shortest branch (HELP) even
                 # for document questions. Server validators retain the strict
                 # per-tool contract; the transport only constrains valid JSON.
                 response_schema={'type':'object'},
-                validator=(ReferenceValidator if reference else PlanValidator)(frozenset(evidence_numbers(state)),state),
-                repair_invalid_output=not repaired,
+                validator=PlanValidator(frozenset(evidence_numbers(state)),state),
+                repair_invalid_output=True,
                 request_identity=fingerprint if request.idempotency_key is not None else None)
             if planning.duplicate:
+                if planning.status in {'SUCCEEDED','FAILED'}:
+                    # Child plans store metadata, not raw JSON. A retry whose
+                    # final answer was never published can still safely search
+                    # the current allowlist using the original user request.
+                    return bounded_search_plan(state,request.user_message),replace(planning,output_repaired=True)
                 raise ExecutionError(ErrorCode.UNAVAILABLE, planning.execution_id)
-            plan=None if reference and json.loads(planning.content)=={'action':'OTHER'} else parse_plan(planning.content)
+            plan=parse_plan(planning.content)
         except ExecutionError as invalid:
-            if invalid.code != ErrorCode.ASSISTANT_INVALID_RESPONSE or invalid.execution_id is None:
+            if invalid.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED} or invalid.execution_id is None:
                 raise
             async with self.database.sessions() as session:
                 failed = await session.get(AiExecution,invalid.execution_id)
@@ -557,105 +432,11 @@ class ConversationService:
                     raise invalid
                 planning=ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,
                     output_repaired=True)
-            # A failed tool plan cannot authorize an account read. A literal,
+            # A failed plan cannot expand source access. A literal,
             # bounded search of the existing allowlist is still safe and useful.
-            plan=None if reference else (bounded_search_plan(state,request.user_message)
+            plan=(bounded_search_plan(state,request.user_message)
                 if request.association_document_ids is not None else TurnPlan('ASK_CLARIFICATION'))
         return plan, planning
-
-    async def _account_turn(self,request,subject,message,field,fingerprint,count,planning,history_count):
-        from app.features.assistant.assistant_account import ACCOUNT_PROMPT, account_response
-        from app.features.assistant.assistant_account_client import read_account
-        context=await read_account(request,self.settings)
-        content,missing=account_response(context,field)
-        result=await self.reuse(request,subject,message,ACCOUNT_PROMPT,fingerprint,
-            CachedAnswer(content,(),None,0),expected_count=count,
-            resolution_kind='NO_EVIDENCE' if missing else 'EVIDENCE')
-        if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-        return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=(),no_evidence=missing)
-
-    async def _turn(self, request, subject, message, grounded, on_delta, prompt,
-                    fingerprint, count, history, cache, cache_key):
-        # Recheck after waiting for another generator; documents/package may have changed.
-        if cache_key:
-            async with self.database.sessions() as session:
-                current_key = await cache.fingerprint(session, request, message, prompt)
-            if current_key != cache_key:
-                cache_key = None
-            cached = await cache.load(self.database, cache_key, request.tenant_id, question=message)
-            if cached is not None:
-                reused = await self.reuse(request, subject, message, prompt, fingerprint, cached,
-                    expected_count=count, resolution_kind='CACHE',
-                    verify_source=lambda session: self._cache_still_current(cache, session, cache_key, request, message, prompt))
-                if reused is not None:
-                    return reused
-        command = GroundedExecutionRequest(**request.model_dump(exclude={"user_message", "conversation_id", "external_actor_id", "no_evidence_message", "owner_tool"}),
-            capability=prompt.key, requested_max_output_tokens=output_token_limit(message, self.settings),
-            messages=(Message(role="user", content=data_block("USER", contextual_message(message, history))),))
-        command = command.model_copy(update={"retrieval_query": followup_query(message, history)})
-        previous_evidence = await fresh_previous_evidence(self.database, self.settings, command, history) if rewrite_request(message) else None
-        augmented, grounding = await grounded.prepare(command, prompt=prompt,
-            **({'evidence_hits': previous_evidence} if previous_evidence is not None else {}))
-        public_evidence = (request.association_document_ids is not None and bool(self.settings.association_document_source_type)
-            and set(request.source_types or ()) == {self.settings.association_document_source_type}) and not (rewrite_request(message) or short_reply(message))
-        direct = (scope_answer(command.retrieval_query, grounding.evidence_passages)
-            or factual_answer(command.retrieval_query, grounding.evidence_passages)
-            or composite_answer(command.retrieval_query, grounding.evidence_passages)) if public_evidence else None
-        if direct is None and not (rewrite_request(message) or short_reply(message)):
-            direct = insufficient_answer(message, grounding.citations, request.association_document_ids)
-        if direct is None and not (rewrite_request(message) or short_reply(message)):
-            direct = verbatim_answer(message, grounding.citations, request.association_document_ids)
-        if direct is None and not (rewrite_request(message) or short_reply(message)):
-            direct = extractive_summary(message, grounding.citations, request.association_document_ids, grounding.evidence_text)
-        if direct is not None:
-            try:
-                direct = AssistantOutputValidator(min(self.settings.assistant_max_output_chars,
-                    self.settings.conversation_message_max_chars)).validate(direct)
-            except ExecutionError:
-                direct = None
-        if direct is not None:
-            reused = await self.reuse(request, subject, message, prompt, fingerprint,
-                CachedAnswer(direct, grounding.citations, grounding.context_fingerprint, grounding.retrieved_chunk_count), expected_count=count)
-            if reused is not None:
-                await self._cache_answer(cache, cache_key, request, message, prompt,
-                    CachedAnswer(direct, grounding.citations, grounding.context_fingerprint, grounding.retrieved_chunk_count,
-                        source_backed=source_backed_answer(direct, grounding.evidence_passages), question=message))
-                return reused
-        base_chars = sum(len(m.content) for m in augmented.messages)
-        if base_chars > self.settings.conversation_input_max_chars:
-            raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
-        budget = min(self.settings.conversation_history_max_chars, self.settings.assistant_history_max_chars, self.settings.conversation_input_max_chars - base_chars)
-        selected, used = [], 0
-        # Newest-first complete pairs; never skip a large recent pair to
-        # cherry-pick older context, never send an orphan ASSISTANT message.
-        relevant_history = history if needs_previous_context(message) else ()
-        for index in range(0, len(relevant_history) - 1, 2):
-            assistant, user = relevant_history[index:index+2]
-            if assistant.role != "ASSISTANT" or user.role != "USER" or assistant.execution_id != user.execution_id:
-                break
-            pair = [Message(role="user", content=user.content), Message(role="assistant", content=assistant.content)]
-            size = sum(len(m.content) for m in pair)
-            if used + size > budget:
-                break
-            selected[0:0] = pair
-            used += size
-        augmented = augmented.model_copy(update={"messages": (*augmented.messages[:2], *selected, augmented.messages[-1])})
-
-        async def persist_pair(session, execution_id, content):
-            # The execution SUCCEEDED update and both messages commit together.
-            # Provider/DB are NOT atomic; failed commit is safe failure, no retry.
-            await self._persist_pair(session, request, subject, message, count, execution_id, content, grounding.citations)
-
-        result = await grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
-            request_identity=fingerprint if request.idempotency_key is not None else None,
-            validator=EvidenceBoundOutputValidator(AssistantOutputValidator(min(self.settings.assistant_max_output_chars,
-                self.settings.conversation_message_max_chars)), grounding.retrieved_chunk_count, grounding.evidence_text), success_writer=persist_pair,
-            **({"on_delta": on_delta} if on_delta is not None else {}))
-        if result.status == "SUCCEEDED" and result.content is not None and not result.duplicate:
-            await self._cache_answer(cache, cache_key, request, message, prompt, CachedAnswer(result.content, grounding.citations,
-                grounding.context_fingerprint, grounding.retrieved_chunk_count, question=message))
-        return replace(result, history_message_count_used=len(selected),
-            citations=grounding.citations if result.status == "SUCCEEDED" and result.content is not None else ())
 
     async def _persist_pair(self, session, request, subject, message, count, execution_id, content, citations=(), *, topic=None):
         if request.conversation_id is None:
@@ -667,19 +448,6 @@ class ConversationService:
                 role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=execution_id,
                 citations=citation_records(citations,content,topic) if role == 'ASSISTANT' else []))
         conversation.updated_at = utc_now()
-
-    async def _dialogue_turn(self, request, subject, message, grounded, on_delta, fingerprint, count, route, history):
-        command, prompt = dialogue_command(request, message, self.settings, route=route, history=history)
-
-        async def persist(session, execution_id, content):
-            await self._persist_pair(session, request, subject, message, count, execution_id, content)
-
-        result = await grounded.execution.execute(command, prompt=prompt,
-            request_identity=fingerprint if request.idempotency_key is not None else None,
-            validator=AssistantOutputValidator(min(768, self.settings.assistant_max_output_chars,
-                self.settings.conversation_message_max_chars)), success_writer=persist,
-            **({'on_delta': on_delta} if on_delta is not None else {}))
-        return replace(result, history_message_count_used=len(command.messages) - 2, retrieved_chunk_count=0, citations=())
 
     async def _cache_answer(self, cache, key, request, message, prompt, answer):
         if key is None or absence_answer(answer.content):
@@ -704,10 +472,3 @@ class ConversationService:
     @staticmethod
     async def _cache_still_current(cache, session, key, request, message, prompt):
         return await cache.fingerprint(session, request, message, prompt) == key
-
-
-def awaiting_reply(history):
-    """The newest assistant message asked the user something, so the next message may be its answer."""
-    latest = history[0] if history else None
-    return bool(latest is not None and getattr(latest, 'role', None) == 'ASSISTANT'
-                and getattr(latest, 'content', '').rstrip().endswith('?'))

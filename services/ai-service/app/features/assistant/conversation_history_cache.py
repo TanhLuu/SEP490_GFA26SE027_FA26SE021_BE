@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from app.models import AiConversationMessage, AiExecution
 from app.core.cache.redis_cache import cache_for
+from app.features.assistant.assistant_policy import DOCUMENT_MODE, document_history
 
 
 async def load_history(database, settings, session, request, subject, count, association_chat):
@@ -13,14 +14,15 @@ async def load_history(database, settings, session, request, subject, count, ass
     if cache is not None and settings.redis_history_seconds > 0:
         ticket = await cache.ticket(request.tenant_id, 'history', dict(
             conversation=request.conversation_id, actor=request.external_actor_id, subject=subject,
-            count=count, limit=settings.conversation_history_max_messages, association=association_chat))
+            count=count, limit=settings.conversation_history_max_messages, association=association_chat,
+            mode=DOCUMENT_MODE))
         value = await cache.get(ticket)
         if isinstance(value, list) and len(value) == min(count, settings.conversation_history_max_messages):
             try:
                 rows = [SimpleNamespace(**{**row, 'execution_id': UUID(row['execution_id'])}) for row in value]
                 if all(row.role in {'USER', 'ASSISTANT'} and isinstance(row.content, str)
                        and isinstance(row.citations, list) and isinstance(row.turn_kind, str) for row in rows):
-                    return rows
+                    return document_history(rows) if association_chat else rows
             except (ValueError, TypeError, KeyError, AttributeError):
                 pass
     history = (await session.scalars(select(AiConversationMessage).where(
@@ -35,4 +37,4 @@ async def load_history(database, settings, session, request, subject, count, ass
         await cache.put(ticket, [dict(role=row.role, content=row.content, citations=row.citations or [],
             execution_id=str(row.execution_id), turn_kind=getattr(row, 'turn_kind', '')) for row in history],
             settings.redis_history_seconds)
-    return history
+    return document_history(history) if association_chat else history

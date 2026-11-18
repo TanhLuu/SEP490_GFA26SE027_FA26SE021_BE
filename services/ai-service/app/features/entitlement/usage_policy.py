@@ -39,9 +39,14 @@ def server_limits(settings):
         summary_output_tokens=settings.assistant_summary_max_output_tokens,
         matching_output_tokens=settings.matching_max_output_tokens,
         engagement_output_tokens=settings.engagement_max_output_tokens,
-        dialogue_output_tokens=settings.dialogue_output_tokens, planning_output_tokens=settings.planning_output_tokens,
+        planning_output_tokens=settings.planning_output_tokens,
         clarification_output_tokens=settings.clarification_output_tokens,
-        context_max_chars=settings.assistant_context_max_chars, history_max_chars=settings.assistant_history_max_chars)
+        context_max_chars=settings.assistant_context_max_chars, history_max_chars=settings.assistant_history_max_chars,
+        document_read_max_calls=settings.document_read_max_calls,
+        document_read_max_chunks=settings.document_read_max_chunks,
+        document_read_output_tokens=settings.document_read_output_tokens,
+        document_read_max_citations=settings.document_read_max_citations,
+        document_workflow_timeout_seconds=settings.document_workflow_timeout_seconds)
 
 
 async def validate_models(session, config, settings):
@@ -51,7 +56,7 @@ async def validate_models(session, config, settings):
     if not models:
         raise BoundaryError('AI_MODEL_NOT_CONFIGURED', 422)
     output = max(settings.assistant_max_output_tokens, settings.assistant_summary_max_output_tokens,
-        settings.matching_max_output_tokens, settings.engagement_max_output_tokens)
+        settings.matching_max_output_tokens, settings.engagement_max_output_tokens, settings.document_read_output_tokens)
     for model in models:
         if model.max_output_tokens is None or output > model.max_output_tokens:
             raise BoundaryError('AI_USAGE_POLICY_OUTPUT_EXCEEDS_MODEL', 422)

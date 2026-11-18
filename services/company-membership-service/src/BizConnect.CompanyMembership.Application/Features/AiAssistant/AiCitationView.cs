@@ -2,4 +2,4 @@ using System.ComponentModel.DataAnnotations;
 using MediatR;
 
 namespace BizConnect.CompanyMembership.Application.Features.AiAssistant;
-public sealed record AiCitationView(string SourceType, string ExternalSourceId, string ExternalDocumentId, string? Title, string Excerpt, double Score, string SourceVersion);
+public sealed record AiCitationView(string SourceType, string ExternalSourceId, string ExternalDocumentId, string? Title, string Excerpt, double Score, string SourceVersion, IReadOnlyList<string>? Supports = null);

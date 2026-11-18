@@ -67,21 +67,6 @@ def rewrite_request(message):
         r"(?:lai )?(?:ngan gon(?: hon)?|de hieu(?: hon)?|don gian(?: hon)?|thanh [1-5] y)(?: nhe)?", value))
 
 
-def bounded_history(history, budget):
-    """Newest complete pairs only. Setting history to zero disables all memory paths."""
-    selected, used = [], 0
-    for index in range(0, len(history) - 1, 2):
-        assistant, user = history[index:index + 2]
-        if assistant.role != 'ASSISTANT' or user.role != 'USER' or assistant.execution_id != user.execution_id:
-            break
-        size = len(assistant.content) + len(user.content)
-        if used + size > budget:
-            break
-        selected.extend((assistant, user))
-        used += size
-    return selected
-
-
 # Opening address/politeness ("ad ơi, cho em hỏi …") and closing particles ("… ạ", "… vậy nhé") carry no meaning.
 # Accented and unaccented spellings; unaccented words that are also real words ("the", "vay") are not listed.
 _ADDRESS = r"(?:ad|admin|bạn|trợ lý|chị|anh|em|ban|tro ly|chi)\s+(?:ơi|oi)"
@@ -124,50 +109,3 @@ def substantive_question(message):
     # Remove only a social introduction, not the question that follows it.
     return re.sub(r"^(?:cảm ơn(?: bạn)?|xin chào|chào bạn)[,!.\s]+(?:(?:nhưng|vậy|thế|còn|cho tôi hỏi)\s+)?",
         '', message, flags=re.I).strip() or message
-
-
-def dialogue_instruction(message, route=None):
-    value = folded(message)
-    if route == 'CLOSE' or value in {'tam biet', 'hen gap lai'}:
-        task = ('Cuộc trò chuyện kết thúc. Chào tạm biệt và chúc người trò chuyện một ngày tốt lành. '
-            'Chỉ một lời chào kết thúc bằng dấu chấm hoặc dấu chấm than. Ví dụ cách nói: Hẹn gặp lại bạn!')
-    elif 'cam on' in value or value in {'thanks', 'thank you'}:
-        task = 'Đáp lại lời cảm ơn, thể hiện bạn vui vì đã giúp được họ. Ví dụ cách nói: Rất vui được giúp bạn! Không hỏi thêm.'
-    elif (route or dialogue_route(message)) == 'CLARIFY':
-        task = ('Hỏi tên nội dung cần tra cứu. Ví dụ: Bạn muốn hỏi về khoản phí, hồ sơ hay chương trình nào? '
-            'Không hỏi người đó đáp án, số tiền hay ngày nộp; đó là thông tin họ đang cần bạn tra cứu.')
-    elif value in {'ban la ai', 'ban lam duoc gi', 'ban giup duoc gi', 'ban co the giup gi'}:
-        task = ('Giới thiệu bạn giúp tra cứu tài liệu của hiệp hội. Ví dụ cách nói: '
-            'Tôi giúp bạn tìm thông tin, tóm tắt và giải thích quy chế, hội phí và thủ tục của hiệp hội.')
-    elif 'chao' in value or value in {'hi', 'hello'}:
-        task = 'Chào lại và mời họ đặt câu hỏi về hiệp hội. Ví dụ cách nói: Chào bạn! Bạn cần tra cứu nội dung gì về hiệp hội?'
-    else:
-        task = 'Đáp lại lời xác nhận một cách thân thiện, không tự mở chủ đề khác.'
-    return (
-        'Bạn là trợ lý hỏi đáp của hiệp hội, nói tiếng Việt có dấu, không xen chữ Trung hay tiếng Anh. '
-        + task + ' Chỉ viết lời đáp trực tiếp cho người trò chuyện, một hoặc hai câu ngắn. Không phân tích ý định, '
-        'không thêm số tiền, thời hạn, dữ kiện hiệp hội hay hướng dẫn nội bộ.'
-    )
-
-
-def dialogue_command(request, message, settings, *, route=None, history=()):
-    from app.prompts.registry import PromptContract
-    from app.features.execution.schemas import ExecutionRequest, Message
-    prompt = PromptContract('assistant.grounded', 'dialogue-v3', dialogue_instruction(message, route))
-    messages = [Message(role='system', content=prompt.instruction)]
-    if short_reply(message):
-        # One private owned exchange explains what 'không/có/OK' answers.
-        # Never send an orphan assistant turn or old sourced facts on this path.
-        budget = min(600, settings.assistant_history_max_chars, settings.conversation_history_max_chars,
-            max(0, settings.conversation_input_max_chars - len(prompt.instruction) - len(message)))
-        recent = bounded_history(history[:2], budget)
-        if recent and not getattr(recent[0], 'citations', ()):
-            messages.extend((Message(role='user', content=recent[1].content), Message(role='assistant', content=recent[0].content)))
-    messages.append(Message(role='user', content=message))
-    command = ExecutionRequest(tenant_id=request.tenant_id, capability=prompt.key,
-        correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
-        requested_max_output_tokens=settings.dialogue_output_tokens,
-        # Roles already separate trusted instructions from this social-only input;
-        # no RAG block/delimiter is needed or echoed by a small local model.
-        messages=tuple(messages))
-    return command, prompt

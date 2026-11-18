@@ -107,11 +107,13 @@ async def explain(body: ExplanationBody, request: Request, call: Call):
 
 def answer_payload(body: AssistantBody, result) -> dict:
     # Response DTO deliberately excludes provider/model routing metadata.
-    prompt = PROMPTS["assistant.grounded.v3"]
+    from app.features.assistant.assistant_policy import DOCUMENT_PROMPT
+    prompt = DOCUMENT_PROMPT
     return {"execution_id":result.execution_id, "duplicate":result.duplicate,
         "status":result.status, "content":result.content, "prompt_key":prompt.key, "prompt_version":prompt.version,
         "retrieved_chunk_count":result.retrieved_chunk_count,
         "citations": jsonable_encoder(result.citations), "no_evidence": result.no_evidence,
+        "read_coverage": jsonable_encoder(result.read_coverage),
         **({"conversation_id": body.conversation_id, "history_message_count_used": result.history_message_count_used} if body.conversation_id else {})}
 
 
@@ -137,9 +139,13 @@ async def answer_stream(body: AssistantBody, request: Request, call: Call):
 
     async def run() -> None:
         try:
-            result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(
-                command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id,
-                        idempotency_key=call.idempotency_key), call.subject), on_delta=on_delta)
+            from app.features.assistant.assistant_progress import progress_sink
+            async def progress(value):
+                await events.put(("progress", value))
+            with progress_sink(progress):
+                result = await AnswerCommandHandler(request.app.state.database, request.app.state.settings).handle(AnswerCommand(
+                    command(AssistantRequest, **body.model_dump(), correlation_id=call.correlation_id,
+                            idempotency_key=call.idempotency_key), call.subject), on_delta=on_delta)
             await events.put(("done", answer_payload(body, result)))
         except Exception as failure:  # Delivered to the caller as an HTTP error or an `error` event.
             await events.put(("error", failure))

@@ -6,18 +6,17 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.AiAssistant;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Application.Features.AiAssistant.Commands.AiAssistant;
-public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyDataStore store, IAiAssistantClient client, TimeProvider? time = null, MembershipAllowanceActions? benefits = null) : IRequestHandler<AiAssistantCommand, object>
+public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyDataStore store, IAiAssistantClient client, TimeProvider? time = null, MembershipAllowanceActions? benefits = null, IKnowledgeDocumentStore? knowledgeStore = null) : IRequestHandler<AiAssistantCommand, object>
 {
     public async Task<object> Handle(AiAssistantCommand command, CancellationToken ct)
     {
         Rules.Require(command.TenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
         Rules.Require(command.CompanyId != Guid.Empty, 400, "INVALID_COMPANY_ID");
         var company = command.CompanyId;
-        await actor.OwnerAsync(company, ct);
-        Rules.Require(await store.FindAsync<Company>(x => x.CompanyId == company && x.Status == CompanyStatus.ACTIVE, ct)is not null, 403, "ACTIVE_COMPANY_REQUIRED");
-        var now = (time ?? TimeProvider.System).GetUtcNow();
-        Rules.Require(await store.FindAsync<Membership>(x => x.CompanyId == company && x.TenantId == command.TenantId && x.Status == MembershipStatus.ACTIVE && (x.StartsAt == null || x.StartsAt <= now) && (x.EndsAt == null || x.EndsAt > now), ct)is not null, 403, "ACTIVE_MEMBERSHIP_REQUIRED");
+        await AssistantMemberAccess.RequireAsync(actor, store, company, command.TenantId,
+            (time ?? TimeProvider.System).GetUtcNow(), ct);
         if (command.Operation != AiAssistantOperation.Create)
             Rules.Require(command.ConversationId is { } id && id != Guid.Empty, 400, "AI_CONVERSATION_REQUIRED");
         if (command.Operation == AiAssistantOperation.Answer)
@@ -26,6 +25,12 @@ public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyData
         AllowanceDecision? decision = null;
         if (command.Operation == AiAssistantOperation.Answer)
         {
+            if (command.Input!.DocumentIds is { } selected)
+            {
+                Rules.Require(knowledgeStore is not null, 503, "AI_SYNC_NOT_CONFIGURED");
+                AssistantDocumentSelection.Resolve(command.TenantId, selected,
+                    await knowledgeStore!.KnowledgeDocumentsAsync(command.TenantId, ct));
+            }
             var maximum = await client.MaxQuestionCharsAsync(command.TenantId, ct);
             if (command.Input!.Message.Length > maximum)
                 throw new BusinessException(422, "AI_QUESTION_TOO_LONG", maximum);
@@ -42,7 +47,12 @@ public sealed class AiAssistantCommandHandler(IBusinessActor actor, ICompanyData
 
         try
         {
-            var answer = await client.SendAsync(command.Operation, command.TenantId, actor.AccountId, command.ConversationId, command.Input, ct, command.Operation == AiAssistantOperation.Answer ? command.OnDelta : null, command.Operation == AiAssistantOperation.Answer ? new AiAssistantOwnerScope(company) : null);
+            var answer = await client.SendAsync(command.Operation, command.TenantId, actor.AccountId, command.ConversationId, command.Input, ct, command.Operation == AiAssistantOperation.Answer ? command.OnDelta : null, command.OnProgress);
+            if (command.Operation == AiAssistantOperation.Answer)
+            {
+                await AssistantMemberAccess.RequireAsync(actor, store, company, command.TenantId,
+                    (time ?? TimeProvider.System).GetUtcNow(), ct);
+            }
             if (reservation is not null && answer is AiAnswerView result && (result.Status is "FAILED" or "CANCELLED" || result.NoEvidence))
                 await benefits!.AllowanceReleaseAsync(reservation!with { IdempotencyKey = "release:" + decision!.ConsumptionId!.Value.ToString("N") }, CancellationToken.None);
             return answer;

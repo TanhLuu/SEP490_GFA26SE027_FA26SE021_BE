@@ -2,7 +2,6 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from app.features.assistant.schemas import AssistantAccountGrant
 
 
 class AdvisoryRequest(BaseModel):
@@ -28,7 +27,16 @@ class GroundedAdvisoryRequest(AdvisoryRequest):
 
 
 class AssistantRequest(GroundedAdvisoryRequest):
-    owner_tool: AssistantAccountGrant | None = Field(default=None, repr=False)
+    document_selection_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=5)
+
+    @field_validator('document_selection_ids')
+    @classmethod
+    def selected_documents(cls, value):
+        if value is None: return None
+        canonical=tuple(sorted(str(UUID(identity)) for identity in value))
+        if len(set(canonical)) != len(canonical): raise ValueError('Duplicate document selection')
+        return canonical
+
     association_document_ids: tuple[str, ...] | None = None
     no_evidence_message: str | None = Field(default=None, min_length=1, max_length=4000, repr=False)
     user_message: str = Field(min_length=1, repr=False)

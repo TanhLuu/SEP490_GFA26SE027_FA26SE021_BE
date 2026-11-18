@@ -1,3 +1,5 @@
+> Nhật ký phiên bản cũ, đã thay thế ngày 18/11/2026 bởi [chatbot chỉ đọc tài liệu](AI-CONVERSATION-PIPELINE.md). Các chốt profile/account bên dưới không còn trong runtime.
+
 # Phân biệt hiệp hội đang chọn và đối tượng trong tài liệu — 17/11/2026
 
 Đã triển khai vào AI service local. Không đổi hợp đồng API Mobile/Web; không cần cài lại APK. Không gửi tin hoặc sửa hội thoại đang mở trên A71.

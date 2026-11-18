@@ -13,7 +13,7 @@ from app.core.errors import ErrorCode, ExecutionError
 from app.features.execution.execution_grounding import ExecutionGrounding
 from app.features.execution.service import ExecutionService, create_execution_service
 from app.prompts.registry import PromptContract
-from app.features.execution.output_validation import OutputValidator, GroundedOutputValidator, EvidenceBoundOutputValidator
+from app.features.execution.output_validation import OutputValidator, EvidenceBoundOutputValidator
 from app.features.execution.service import SuccessWriter
 from app.providers.base import DeltaSink
 
@@ -74,7 +74,7 @@ class GroundedExecutionService:
                                          association_document_ids=request.association_document_ids)
         except ValidationError:
             raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT) from None
-        compact = prompt is not None and prompt.key == "assistant.grounded" and prompt.version in {"v5", "v6", "v7", "v8", "v9"}
+        compact = prompt is not None and prompt.key == "assistant.grounded"
         if compact and request.top_k is None and any(value in request.retrieval_query.casefold()
                 for value in (" và ", " hay ", "so sánh", "tóm tắt", "các bước", "hội phí")):
             retrieval = retrieval.model_copy(update={"top_k": min(10, self.settings.rag_max_top_k)})
@@ -86,13 +86,13 @@ class GroundedExecutionService:
         hits = hits[:limit]
         budget = min(self.settings.rag_max_context_chars, self.settings.assistant_context_max_chars) if compact else self.settings.rag_max_context_chars
         bundle, selected, fingerprint = select_bundle(hits, budget, compact)
-        if prompt is not None and prompt.key == 'assistant.grounded' and prompt.version in {'v7', 'v8', 'v9'}:
+        if compact:
             # User-friendly source labels reduce accidental protocol terminology
             # in generated prose. The same escaping, scope and hashes are kept.
             bundle = 'Tài liệu tham khảo:\n' + '\n'.join(context_item(h, i+1, True, labelled=False)
                                                        for i,h in enumerate(selected))
         instruction = prompt.instruction if prompt else GROUNDING_INSTRUCTION
-        if prompt is not None and prompt.key == 'assistant.grounded' and prompt.version in {'v7', 'v8', 'v9'}:
+        if compact:
             from app.features.assistant.assistant_clock import association_today
             instruction += ('\nNgày hiện tại tại Việt Nam (UTC+7): ' + association_today() +
                 '. Dùng mốc này để hiểu sắp tới/đã qua; không gọi chương trình đã qua là sắp tới. '
@@ -107,7 +107,7 @@ class GroundedExecutionService:
             # Trusted instructions and untrusted data are separate role messages.
             # This structural boundary is not a claim of complete injection defense.
             examples = ()
-            if prompt is not None and prompt.key == 'assistant.grounded' and prompt.version in {'v7', 'v8', 'v9'}:
+            if compact:
                 # Demonstrate the boundary between a policy and an individual's
                 # state. This is a training example, never retrieved evidence.
                 examples = (Message(role='user',content='Ví dụ: Tài liệu chỉ mô tả thủ tục cấp thẻ, không chứa trạng thái hồ sơ cá nhân. Câu hỏi: Hồ sơ của tôi đã được cấp thẻ chưa?'),
@@ -120,16 +120,18 @@ class GroundedExecutionService:
         grounding = ExecutionGrounding(fingerprint, len(selected), retrieval.query,
             retrieval.top_k if retrieval.top_k is not None else self.settings.rag_default_top_k,
             retrieval.source_types, tuple(ContextCitation(hit.source_type, hit.external_source_id, hit.external_document_id,
-                hit.title, hit.content[:self.settings.rag_citation_excerpt_chars], hit.score, hit.source_version) for hit in selected), "\n".join((hit.title or "") + "\n" + hit.content for hit in selected), selected)
+                # A document answer can use the end of a chunk. A short prefix
+                # preview would hide that evidence from the reader.
+                hit.title, hit.content if compact else hit.content[:self.settings.rag_citation_excerpt_chars],
+                hit.score, hit.source_version) for hit in selected),
+            "\n".join((hit.title or "") + "\n" + hit.content for hit in selected), selected)
         return augmented, grounding
 
     async def execute(self, request: GroundedExecutionRequest, *, prompt: PromptContract | None = None,
                       validator: OutputValidator | None = None, success_writer: SuccessWriter | None = None,
                       on_delta: DeltaSink | None = None) -> ExecutionResult:
         augmented, grounding = await self.prepare(request, prompt=prompt)
-        if validator is not None and prompt is not None and prompt.key == "assistant.grounded" and prompt.version in {"v3", "v4"}:
-            validator = GroundedOutputValidator(validator, grounding.retrieved_chunk_count)
-        if validator is not None and prompt is not None and prompt.key == "assistant.grounded" and prompt.version in {"v5", "v6", "v7", "v8", "v9"}:
+        if validator is not None and prompt is not None and prompt.key == "assistant.grounded":
             validator = EvidenceBoundOutputValidator(validator, grounding.retrieved_chunk_count, grounding.evidence_text)
         result = await self.execution.execute(augmented, grounding=grounding, prompt=prompt,
                                             validator=validator, success_writer=success_writer,

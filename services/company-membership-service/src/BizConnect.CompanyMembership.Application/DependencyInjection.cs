@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using BizConnect.CompanyMembership.Application.Behaviors;
-using BizConnect.CompanyMembership.Application.Features.AiAssistantAccount;
 using BizConnect.CompanyMembership.Application.Features.Applications;
 using BizConnect.CompanyMembership.Application.Features.Companies;
 using BizConnect.CompanyMembership.Application.Features.Documents;
@@ -27,7 +26,6 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
-        services.AddScoped<Features.AiAssistantAccount.AiAssistantAccountReaderActions>();
         services.AddScoped<Features.Knowledge.AssociationKnowledgeActions>();
         services.AddScoped<Features.MembershipBilling.BillingInvoiceIssuedHandlerActions>();
         services.AddScoped<Features.MembershipBilling.BillingInvoiceStatusHandlerActions>();
