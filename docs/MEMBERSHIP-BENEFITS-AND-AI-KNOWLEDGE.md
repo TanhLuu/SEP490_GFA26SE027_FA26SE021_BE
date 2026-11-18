@@ -1,5 +1,7 @@
 # Hạn mức gói hội viên và tài liệu trợ lý AI
 
+Phạm vi chatbot hiện hành (18/11/2026): chỉ đọc tài liệu; xem [pipeline](AI-CONVERSATION-PIPELINE.md). Các kết quả kiểm thử cũ bên dưới là nhật ký lịch sử, không mô tả phiên bản hiện tại.
+
 > Tài liệu lịch sử triển khai 14/10. Phần danh mục quyền lợi bên dưới đã được thay bằng bốn hạn mức trên phiên bản gói; hợp đồng hiện tại: [membership-benefits-knowledge.md](../contracts/openapi/membership-benefits-knowledge.md). Không dùng mô tả danh mục/route/DB cũ để triển khai mới.
 
 Báo cáo triển khai ban đầu. Xem kết quả tiếp nối và kiểm chứng ngày 14/10/2026 tại [SA-COMPANIES-AND-MOBILE-BUSINESS.md](SA-COMPANIES-AND-MOBILE-BUSINESS.md). Lượt tiếp nối không ghi DB, không apply migration, không commit/push.
@@ -34,7 +36,7 @@ Tên, đơn vị, cấu hình đếm, mặc định và hạn mức không đư�
 Company sở hữu metadata vì Company đang xác thực owner/membership và là caller của assistant. AI giữ nội dung trích xuất, chunks và vector; không giữ file gốc.
 
 - Chỉ AA quản lý tài liệu và thông báo AI của hiệp hội mình. Tài liệu chỉ gồm tên và file (không phân loại). Thông báo mặc định là dữ liệu tham chiếu hệ thống; không có trang/API quản lý ở SA.
-- AA tải TXT/DOC/DOCX theo giới hạn API: 1 tài liệu lưu cho mỗi hiệp hội, tối đa 25 trang; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
+- AA tải TXT/DOC/DOCX theo giới hạn API: 5 tài liệu lưu cho mỗi hiệp hội, tối đa 50 trang quy đổi/tệp; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
 - AA có thể đặt thông báo riêng cho hiệp hội hoặc quay về mặc định hệ thống.
 - Company stream multipart sang AI bằng khóa máy riêng. Tenant trong JWT phải khớp body; source của tài liệu phải thuộc tenant đó.
 - Retrieval chỉ lấy tài liệu ACTIVE được Company cho phép, trong đúng tenant. Các caller cũ không mặc nhiên lấy tài liệu upload nếu thiếu allowlist.

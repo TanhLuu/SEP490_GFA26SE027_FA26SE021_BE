@@ -9,7 +9,6 @@ import pytest
 
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.assistant.assistant_language import answer_language, bounded_search_plan, generation_question
-from app.features.assistant.assistant_documents import SummaryValidator, PARTIAL_SUMMARY_NOTICE_EN
 from app.features.assistant.assistant_planner import PlanValidator
 from app.features.assistant.assistant_turn import JsonTextValidator
 from app.features.execution.output_validation import AssistantOutputValidator, EvidenceBoundOutputValidator, evidence_numbers
@@ -61,7 +60,7 @@ def test_bilingual_query_keeps_original_subject_and_does_not_invent_numbers():
         'state':{'documents':[{'index':1,'document_id':'allowed','title':'Membership policy'}]}})
     raw=json.dumps({'mode':'SEARCH_ASSOCIATION_DOCUMENTS','query':
         'Thời hạn hội viên trong tài liệu là gì?\nWhat is the membership validity period?',
-        'subject':'Thời hạn hội viên','document_index':1})
+        'subject':'Thời hạn hội viên','document_indices':[1]})
     plan=json.loads(PlanValidator(frozenset(evidence_numbers(state)),state).validate(raw))
     assert len(plan['query'].splitlines())==2
     with pytest.raises(ExecutionError):
@@ -72,39 +71,25 @@ def test_reminder_recovers_user_question_without_trusting_old_assistant_prose():
     state=json.dumps({'state':{'recent_user_requests':['What is the project title?'],
         'pending_question':'A bad old assistant clarification'}})
     plan=bounded_search_plan(state,'I was asking you')
-    assert plan.mode=='SEARCH_ASSOCIATION_DOCUMENTS' and plan.account_field is None
+    assert plan.mode=='SEARCH_ASSOCIATION_DOCUMENTS'
     assert 'What is the project title?' in plan.queries
     message=generation_question('I was asking you','I was asking you',state)
     assert 'What is the project title?' in message and 'bad old assistant' not in message
 
 
 def test_source_followup_retains_original_user_query_without_expanding_a_new_topic():
-    from app.features.assistant.assistant_language import reference_queries
-    state=json.dumps({'state':{'recent_user_requests':['Tên tiếng Anh của dự án là gì?']}})
-    assert reference_queries(['Question about report.docx'],state,True)==[
-        'Question about report.docx','Tên tiếng Anh của dự án là gì?']
-    assert reference_queries(['A new subject'],state,False)==['A new subject']
-    assert reference_queries(['Lời nhắc','English reminder'],state,False,'Tôi hỏi bạn đấy')==[
-        'Lời nhắc','Tên tiếng Anh của dự án là gì?']
+    from app.features.assistant.assistant_language import retrieval_queries
+    assert retrieval_queries(['Question about report.docx'], 'Tên trong tài liệu là gì?')==[
+        'Question about report.docx','Tên trong tài liệu là gì?']
+    assert retrieval_queries(['A new subject'], 'A new subject')==['A new subject']
+    assert retrieval_queries(['Lời nhắc','English reminder'], 'Tôi hỏi bạn đấy')==[
+        'Lời nhắc','Tôi hỏi bạn đấy']
 
 
-def test_english_language_name_is_not_a_personal_account_scope_signal():
-    from app.features.assistant.assistant_planner import personal_request
-    assert not personal_request('Tên đề tài tiếng Anh là gì?')
-    assert not personal_request('ten de tai tieng anh la gi')
-    assert personal_request('Tôi đang dùng gói nào?')
-    assert personal_request('Which membership package am I using?')
 
 
-def test_english_partial_summary_and_repair_preserve_requested_language():
-    inner=JsonTextValidator(AssistantOutputValidator(2000,allow_english=True),allow_plain=True,output_language='en')
-    validator=SummaryValidator(inner,True,PARTIAL_SUMMARY_NOTICE_EN)
-    answer=validator.validate('The retrieved section describes a research platform.')
-    assert answer.startswith('This summarizes only the retrieved portion')
-    assert 'English' in validator.repair_instruction
-
-
-def test_failed_planner_searches_only_existing_document_scope_instead_of_asking_user_to_answer():
+@pytest.mark.parametrize('failure',[ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED])
+def test_failed_planner_searches_only_existing_document_scope_instead_of_asking_user_to_answer(failure):
     from app.features.assistant.conversations import ConversationService
     from app.features.execution.schemas import ExecutionRequest,Message
     from app.features.advisory.schemas import AssistantRequest
@@ -115,7 +100,7 @@ def test_failed_planner_searches_only_existing_document_scope_instead_of_asking_
     @asynccontextmanager
     async def sessions():yield Session()
     service=ConversationService(SimpleNamespace(sessions=sessions),SimpleNamespace())
-    execute=AsyncMock(side_effect=ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE,identity))
+    execute=AsyncMock(side_effect=ExecutionError(failure,identity))
     state=json.dumps({'current_message':'What is the project title?',
         'state':{'recent_user_requests':[],'grounded_reference':{}}})
     request=AssistantRequest(tenant_id=uuid4(),correlation_id='test',user_message='What is the project title?',
@@ -125,6 +110,6 @@ def test_failed_planner_searches_only_existing_document_scope_instead_of_asking_
             capability='assistant.understanding',correlation_id='test',messages=(Message(role='user',content=request.user_message),)),state,
             SimpleNamespace(execution=SimpleNamespace(execute=execute)),'fingerprint')
         assert plan.mode=='SEARCH_ASSOCIATION_DOCUMENTS'
-        assert plan.queries==('What is the project title?',) and plan.account_field is None
+        assert plan.queries==('What is the project title?',)
         assert request.association_document_ids==('allowed',) and usage.status=='FAILED'
     asyncio.run(run())

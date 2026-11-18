@@ -14,7 +14,7 @@ def answer_language(message):
         return 'vi'
     if re.search(r'\b(?:in|into) english\b|\b(?:bang|sang) tieng anh\b|\b(?:tra loi|giai thich|tom tat) tieng anh\b',folded):
         return 'en'
-    if re.match(r'^(?:who|whom|whose|what|which|how|why|where|when|explain|summarize|translate|please|can you|could you|tell me)\b',folded):
+    if re.match(r'^(?:who|whom|whose|what|which|how|why|where|when|explain|summarize|summarise|compare|contrast|describe|list|analyze|translate|please|can you|could you|tell me)\b',folded):
         return 'en'
     if any(c in VIETNAMESE_MARKS for c in message.casefold()):
         return 'vi'
@@ -52,13 +52,9 @@ def bounded_search_plan(state, message):
     return TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',queries,subject=message[:200])
 
 
-def reference_queries(queries,state,used_reference,message=''):
-    # The rewrite can preserve a filename yet lose the original requested field.
-    # Keep the owned user's question alongside it, under the same total topK.
-    from app.features.assistant.assistant_evidence import needs_previous_context
-    if not used_reference and not needs_previous_context(message):
-        return queries
-    from app.features.assistant.assistant_social import social_act
-    previous=json.loads(state).get('state',{}).get('recent_user_requests',[])
-    candidate=next((q[:700] for q in reversed(previous) if not social_act(q)),None)
-    return list(dict.fromkeys([*queries[:1],*([candidate] if candidate else queries[1:])]))[:2]
+def retrieval_queries(queries, message):
+    # A rewrite may lose the field being requested. Preserve the current user's
+    # words alongside the resolved query; never replace them with an older topic.
+    if message and all(normalized_phrase(message) != normalized_phrase(q) for q in queries):
+        return list(dict.fromkeys([*queries[:1], message[:700]]))[:2]
+    return list(dict.fromkeys(queries))[:2]

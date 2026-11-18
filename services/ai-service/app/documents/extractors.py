@@ -124,9 +124,22 @@ def extract_docx(data: bytes, settings: Settings) -> tuple[str, int | None]:
     def text_blocks(container):
         for block in container.iter_inner_content():
             if isinstance(block, Table):
+                headers = None
                 for row in block.rows:
+                    # Merged cells may repeat the same XML cell; retain it once.
+                    cells, seen = [], set()
                     for cell in row.cells:
-                        yield from text_blocks(cell)
+                        if cell._tc in seen:
+                            continue
+                        seen.add(cell._tc)
+                        cells.append(" / ".join(part.strip() for part in text_blocks(cell) if part.strip()))
+                    if headers is None:
+                        headers = cells
+                        yield " | ".join(cells)
+                    elif len(cells) == len(headers) and all(headers):
+                        yield " | ".join(f"{header}: {value}" for header, value in zip(headers, cells))
+                    else:
+                        yield " | ".join(cells)
             else:
                 yield block.text
     return bounded_parts(text_blocks(document), settings.context_max_document_chars), None

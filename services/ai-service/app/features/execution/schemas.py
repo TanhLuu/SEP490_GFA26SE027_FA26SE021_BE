@@ -46,6 +46,17 @@ class ContextCitation:
     excerpt: str = field(repr=False)
     score: float
     source_version: str
+    supports: tuple[str, ...] = field(default=(), repr=False)
+
+
+@dataclass(frozen=True)
+class DocumentReadCoverage:
+    documents_selected: int
+    documents_read: int
+    chunks_read: int
+    chunks_available: int | None
+    read_calls: int
+    partial: bool
 
 
 @dataclass(frozen=True)
@@ -63,3 +74,4 @@ class ExecutionResult:
     no_evidence: bool = False
     embedding_identity: str | None = field(default=None, repr=False)
     output_repaired: bool = False
+    read_coverage: DocumentReadCoverage | None = None

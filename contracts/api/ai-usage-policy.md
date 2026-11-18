@@ -43,11 +43,11 @@ Ngân sách sinh văn bản do máy chủ ai-service quản lý (biến môi tr�
 
 | Biến môi trường | Mặc định | Khoảng | Ý nghĩa |
 |---|---|---|---|
-| AI_CHAT_OUTPUT_TOKENS | 384 | 128–4096 | Trần trả lời chat; câu ngắn (≤ 15 từ, một ý) dùng một nửa, tối thiểu 160 |
+| AI_CHAT_OUTPUT_TOKENS | 384 | 128–4096 | Trần trả lời dữ kiện từ tài liệu, áp dụng cách trả lời được cấu hình |
 | AI_SUMMARY_OUTPUT_TOKENS | 768 | 128–8192 | Trả lời tóm tắt/so sánh/liệt kê; ≥ chat |
 | AI_MATCHING_OUTPUT_TOKENS, AI_ENGAGEMENT_OUTPUT_TOKENS | 512 | 128–4096 | Giải thích ghép đối tác, AI phân tích |
-| AI_DIALOGUE_OUTPUT_TOKENS, AI_PLANNING_OUTPUT_TOKENS, AI_CLARIFICATION_OUTPUT_TOKENS | 96 / 256 / 128 | 48 / 128 / 64 – 1024 | Bước nội bộ; không vượt chat |
-| AI_ASSISTANT_CONTEXT_MAX_CHARS | 6000 | 2000–24000 | Tài liệu đưa vào một câu trả lời |
+| AI_PLANNING_OUTPUT_TOKENS, AI_CLARIFICATION_OUTPUT_TOKENS | 384 / 128 | 128 / 64 – 1024 | Xác định yêu cầu và hỏi làm rõ; không vượt chat |
+| AI_ASSISTANT_CONTEXT_MAX_CHARS | 12000 | 2000–24000 | Trần trích đoạn mỗi lô đọc; còn bị giới hạn bởi context model |
 | AI_ASSISTANT_HISTORY_MAX_CHARS | 3000 | 0–16000 | Lịch sử hội thoại; 0 tắt trí nhớ |
 
 AI kiểm tra theo khả năng model đang bật, gồm `max_output_tokens` và `context_window`; Platform chuyển tiếp, không lặp khoảng số cố định. Mỗi yêu cầu ghim nội dung cấu hình lúc bắt đầu; lần lưu mới áp dụng từ yêu cầu tiếp theo. Chưa có bản ghi thì dùng cấu hình mặc định; dữ liệu đã lưu không hợp lệ trả `AI_USAGE_POLICY_NOT_CONFIGURED`.
@@ -75,18 +75,44 @@ Web/Mobile đọc độ dài và lượt từ API, hiển thị bộ đếm và 
 
 ## Cache, matching và gói hội viên
 
-Chat chỉ chia sẻ câu hỏi độc lập có cùng hiệp hội, quyền xem tài liệu, phiên bản nguồn/model/prompt và fingerprint nội dung chính sách. Dữ liệu tài khoản và câu hỏi nối tiếp không dùng chung. TTL do SA cấu hình, không tự gia hạn khi đọc.
+Chat chỉ chia sẻ câu hỏi độc lập có cùng hiệp hội, quyền xem tài liệu, phiên bản nguồn/model/prompt và fingerprint nội dung chính sách. Ngữ cảnh hội thoại không dùng chung. TTL do SA cấu hình, không tự gia hạn khi đọc.
 
 AI giải thích dùng lại kết quả có cùng dữ liệu tổng hợp và fingerprint nguồn/model/chính sách, kể cả đã qua TTL cache nóng. Khóa theo hiệp hội/doanh nghiệp gộp yêu cầu đồng thời; cache không trừ thêm lượt. Dữ liệu/model/chính sách thay đổi thì phải phân tích mới. Mã chống lặp giữ kết quả ban đầu của cùng yêu cầu.
 
 Matching và embedding tài liệu không dùng lượt hỏi/phân tích. Tính gợi ý ghi admission theo tenant + doanh nghiệp để kiểm tra tần suất. Mọi lời gọi model dùng cổng đồng thời chung; vượt tải trả AI_BUSY. Giới hạn HTTP sẵn có của Gateway vẫn giữ như lớp bảo vệ mạng.
 
-Công cụ tài khoản chỉ đọc hiện thời qua vé `X-Assistant-Account-Grant`: tư cách hội viên, gói đang dùng/hạn gói, phí và danh sách gói ACTIVE của chính hiệp hội (tên, giá VND, kỳ hạn, quyền lợi, lượt AI sau trần SaaS). Câu hỏi PACKAGES/COMPARE_PACKAGES dựng từ dữ liệu có cấu trúc, không cho model đoán giá và không đưa vào RAG/cache chung.
+Chatbot chỉ trả lời từ tài liệu ACTIVE được Company cấp quyền đọc. Không có công cụ đọc tài khoản, gói đang dùng, hạn thực tế, hóa đơn hoặc dữ liệu dịch vụ. Xác thực, entitlement và hạn mức tiếp tục được kiểm tra để quyết định quyền sử dụng.
 
-AA chỉ có 1 tài liệu, tối đa 25 trang quy đổi, định dạng TXT/DOC/DOCX. Giới hạn client đọc từ API; đủ 1 tệp thì xóa vĩnh viễn hoặc thay thế trước khi tải khác. Giới hạn dung lượng tệp giữ theo cấu hình hiện có.
+Mặc định AA lưu tối đa 5 tài liệu/hiệp hội, 50 trang quy đổi và 10 MB/tệp, định dạng TXT/DOC/DOCX; AI trích xuất tối đa 200.000 ký tự. Client đọc giới hạn từ API. Ngữ cảnh 12.000 ký tự là trần trích đoạn của một lô đọc; một câu hỏi có thể đọc nhiều lô rồi tổng hợp. Đây không phải giới hạn số tài liệu/trang được lưu, và không đảm bảo đọc hết cả kho.
 
 ## Quyền độc lập và thời gian nghiệp vụ
 
 Chat dùng AI_ACCESS; matching và giải thích matching dùng B2B_NETWORKING, không tiêu lượt tháng; AI giải thích mức độ tham gia dùng ADVANCED_ANALYTICS và AI_ANALYSES_PER_MONTH. Mỗi chức năng có projection/cơ chế kiểm tra và cache đúng phạm vi, gồm cả embedding lồng nhau. Model gói vẫn do SA chọn; B2B cần CHAT và EMBEDDING.
 
 Nhập/hiển thị thời gian và chu kỳ ngày/tháng theo Việt Nam UTC+7, kể cả sự kiện, lịch hẹn, hết hạn bài và bộ lọc báo cáo. DB/API/chữ ký/TTL dùng thời điểm UTC; không cộng 7 giờ vào thời điểm lưu. Báo cáo ngày Việt Nam không trộn snapshot ngày UTC cũ. Các kỳ gói đã mua không bị sửa ngày kết thúc; kỳ mới cộng tháng/năm theo lịch Việt Nam.
+
+## Dọn chính sách SA cho chatbot tài liệu — 18/11/2026
+
+- Bỏ `dialogueOutputTokens` khỏi `serverLimits` và bỏ biến `AI_DIALOGUE_OUTPUT_TOKENS`; xã giao dùng mẫu cố định, không gọi model để sinh lời chào.
+- Web chia giới hạn chỉ đọc thành Chatbot tài liệu và AI gợi ý đối tác/phân tích hiệp hội. Tần suất B2B có nhóm nhập riêng; không phải nguồn trả lời chatbot.
+- Giữ nguyên lựa chọn hiện có của SA: cách trả lời, độ dài câu hỏi, concurrency, failover, cache và tần suất matching. 604.800 giây tương đương 7 ngày.
+- Trường ngân sách cũ trong configuration lưu trước đây vẫn được bộ đọc bỏ qua để giữ tương thích; không sửa migration lịch sử và không reset chính sách/DB.
+- Thứ tự triển khai: Web mới trước (đã bỏ hiển thị field cũ), sau đó AI bỏ field response. Không cần nâng Mobile cho thay đổi màn SA này.
+
+
+### Ngân sách đọc nhiều tài liệu (18/11/2026)
+
+Các field chỉ xem trong `serverLimits` (AI nội bộ dùng snake_case) gồm
+`documentReadMaxCalls=8`, `documentReadMaxChunks=40`, `documentReadOutputTokens=768`,
+`documentReadMaxCitations=16`, `documentWorkflowTimeoutSeconds=180`.
+Đây là cấu hình triển khai `AI_DOCUMENT_READ_MAX_CALLS`, `AI_DOCUMENT_READ_MAX_CHUNKS`,
+`AI_DOCUMENT_READ_OUTPUT_TOKENS`, `AI_DOCUMENT_READ_MAX_CITATIONS`,
+`AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS`, không nhận trong PUT cấu hình SA.
+Mỗi câu hỏi thành công vẫn trừ một lượt Company; các execution chọn đoạn/tổng hợp chỉ ghi chi phí model.
+Một request có tối đa 8 lô đọc (mỗi lô tối đa hai phần nguồn), một lượt tổng hợp và tối đa một
+lần sửa đầu ra cuối khi được phép; planner có cơ chế sửa riêng. Mỗi model có failover hữu hạn.
+Timeout, hủy, không có bằng chứng giữ quy tắc bù lượt hiện hành.
+Context model tính từ model được cấp cho tenant và các model dự phòng; dành chỗ cho câu hỏi,
+chỉ dẫn và đầu ra. Ước lượng byte UTF-8 bảo thủ dùng để chặn đầu vào, không được gọi là số token chính xác.
+Quyền tài liệu/phiên bản được kiểm tra lại từng lô và ngay trước khi lưu câu trả lời.
+UI nhận progress, readCoverage và nguồn theo đoạn theo hợp đồng membership-benefits-knowledge.md.

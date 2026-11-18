@@ -38,9 +38,6 @@ builder.Services.AddAuthentication("IAM").AddScheme<AuthenticationSchemeOptions,
 {
 });
 builder.Services.AddAuthorization();
-builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AssistantAccountToolAuthentication>(AssistantAccountToolAuthentication.SchemeName, _ =>
-{
-});
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CompanyMembership.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();

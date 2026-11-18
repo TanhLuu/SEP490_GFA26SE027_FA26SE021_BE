@@ -3,6 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Fields moved to server configuration (app.core.config). Stored policies and older clients may still send them;
 # they are ignored rather than rejected so an existing policy keeps working.
+# dialogue_output_tokens is retired: social replies use templates without model generation.
 LEGACY_TECHNICAL_KEYS = frozenset({
     'chat_output_tokens', 'summary_output_tokens', 'matching_output_tokens', 'engagement_output_tokens',
     'dialogue_output_tokens', 'planning_output_tokens', 'clarification_output_tokens', 'context_max_chars', 'history_max_chars'})

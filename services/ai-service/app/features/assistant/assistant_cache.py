@@ -110,6 +110,8 @@ class AssistantAnswerCache:
                 bundle_revision=3, max_top_k=self.settings.rag_max_top_k,
                 semantic_min_score=self.settings.rag_semantic_min_score),
             output=dict(max_chars=min(self.settings.assistant_max_output_chars, self.settings.conversation_message_max_chars),
+                read_calls=self.settings.document_read_max_calls, read_chunks=self.settings.document_read_max_chunks,
+                read_output=self.settings.document_read_output_tokens, citations=self.settings.document_read_max_citations,
                 tokens=self.settings.assistant_max_output_tokens, summary_tokens=self.settings.assistant_summary_max_output_tokens,
                 context_chars=self.settings.assistant_context_max_chars, history_chars=self.settings.assistant_history_max_chars),
             context=context, models=models['models'], policy=models['policy']))

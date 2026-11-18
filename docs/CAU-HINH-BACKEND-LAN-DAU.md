@@ -303,8 +303,8 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
 
 | Biến | Giá trị | Tác dụng |
 |---|---|---|
-| `AI_CONTEXT_SPLITTER` | `langchain` | Chia tài liệu bằng LangChain `RecursiveCharacterTextSplitter` (mặc định `native`) |
-| `AI_CHAT_ENGINE` | `langchain` | Gọi model chat qua LangChain `ChatOpenAI` (mặc định `native`) |
+| `AI_CONTEXT_SPLITTER` | `langchain` | Chia tài liệu bằng LangChain `RecursiveCharacterTextSplitter` (mặc định `langchain`) |
+| `AI_CHAT_ENGINE` | `langchain` | Gọi model chat qua LangChain `ChatOpenAI` (mặc định `langchain`) |
 | `ENGAGEMENT_MODEL_FILE` | đường dẫn file model JSON | Bật dự đoán ML "không gia hạn" (Random Forest / Logistic Regression) |
 | `ENGAGEMENT_ALLOW_SYNTHETIC_MODEL` | `true` | Cho dùng model huấn luyện bằng dữ liệu mô phỏng (chỉ Development) |
 

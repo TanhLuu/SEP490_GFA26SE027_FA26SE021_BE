@@ -3,7 +3,8 @@
 - ``AI_CONTEXT_SPLITTER=langchain``: association documents keep the same Phần/Chương/Mục/Điều sections and path prefix
   (``structured_sections``); LangChain's ``RecursiveCharacterTextSplitter`` splits each section's text.
 - ``AI_CHAT_ENGINE=langchain``: chat completions of OpenAI-compatible providers go through LangChain's ``ChatOpenAI``.
-  Embeddings and structured (JSON schema) output stay on the native transport, which owns their exact contracts.
+  Chat JSON schemas use the same application-owned response_format through ChatOpenAI.bind.
+  Embeddings stay on the native transport.
 
 Both keep the native guarantees: bounded sizes, no provider text in errors, the same capacity gate and timeout, and
 usage accounted only when the provider reports it."""
@@ -51,7 +52,7 @@ class LangChainOpenAiTransport:
 
     async def complete(self, selection: SelectedModel, messages: tuple[Message, ...],
                        *, response_schema: dict | None = None, on_delta: DeltaSink | None = None) -> ProviderCompletion:
-        if selection.model_kind == "EMBEDDING" or response_schema is not None:
+        if selection.model_kind == "EMBEDDING":
             return await self.native.complete(selection, messages, response_schema=response_schema, on_delta=on_delta)
         import openai
         from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -65,11 +66,15 @@ class LangChainOpenAiTransport:
                          # OpenAI-compatible servers (Ollama included) read max_tokens; newer LangChain sends
                          # max_completion_tokens instead, so the native field is sent explicitly.
                          extra_body={"max_tokens": selection.max_output_tokens} if selection.max_output_tokens is not None else None)
+        if response_schema is not None:
+            llm = llm.bind(response_format={"type": "json_schema", "json_schema": {
+                "name": "application_response", "strict": True, "schema": response_schema,
+            }})
         kinds = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessage}
         chat = [kinds.get(message.role, HumanMessage)(content=message.content) for message in messages]
         try:
             async with self.capacity.hold(provider_key(selection)), asyncio.timeout(self.timeout):
-                if on_delta is not None:
+                if on_delta is not None and response_schema is None:
                     result, size = None, 0
                     async for piece in llm.astream(chat):
                         text = piece.content if isinstance(piece.content, str) else ""

@@ -27,7 +27,7 @@ public sealed class AiAssistantTests
 
     [Fact, UnitCase("FN-063-01", "UTCID02", "N", Pre = "Owner of an active member company with question allowance", Input = "Ask the association assistant",
         Return = "AI answer returned; request scoped to tenant, account and company; one question charged", Exception = "None")]
-    public async Task FN063_01_UTCID02_AnswersWithTrustedOwnerScopeAndOneQuestionCharge()
+    public async Task FN063_01_UTCID02_AnswersForAuthorizedActorWithOneQuestionCharge()
     {
         Seed();
 
@@ -36,7 +36,7 @@ public sealed class AiAssistantTests
         Assert.Same(_client.Result, result);
         var call = Assert.Single(_client.Calls);
 
-        Assert.Equal((TestData.TenantId, TestData.AccountId, TestData.CompanyId), (call.Tenant, call.Actor, call.Scope!.CompanyId));
+        Assert.Equal((TestData.TenantId, TestData.AccountId), (call.Tenant, call.Actor));
         Assert.Equal(1, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
     }
 

@@ -15,7 +15,11 @@ public sealed record AiStatistics(IReadOnlyList<AiModelUsage> Models);
 // Super Admin choices with a business meaning. Generation budgets are owned by ai-service configuration.
 public sealed record AiUsageConfiguration(string AnswerStyle, int QuestionMaxChars, bool CacheEnabled, int CacheSeconds, int MaxFailovers, int MatchingRequestsPerCompanyMinute, int ModelMaxConcurrency);
 // Read-only generation budgets reported by ai-service.
-public sealed record AiServerLimits(int ChatOutputTokens, int SummaryOutputTokens, int MatchingOutputTokens, int EngagementOutputTokens, int DialogueOutputTokens, int PlanningOutputTokens, int ClarificationOutputTokens, int ContextMaxChars, int HistoryMaxChars);
+public sealed record AiServerLimits(int ChatOutputTokens, int SummaryOutputTokens, int MatchingOutputTokens,
+    int EngagementOutputTokens, int PlanningOutputTokens, int ClarificationOutputTokens, int ContextMaxChars,
+    int HistoryMaxChars, int? DocumentReadMaxCalls = null, int? DocumentReadMaxChunks = null,
+    int? DocumentReadOutputTokens = null, int? DocumentReadMaxCitations = null,
+    int? DocumentWorkflowTimeoutSeconds = null);
 public sealed record AiUsagePolicyRequest([Required] AiUsageConfiguration Configuration);
 public sealed record AiUsagePolicyResponse(AiUsageConfiguration Configuration, string? LimitRule = null, string? Source = null, AiServerLimits? ServerLimits = null);
 public sealed record AiDeletionResponse(bool Deleted);

@@ -41,8 +41,8 @@ class Settings(BaseSettings):
     platform_storage_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_PLATFORM_STORAGE_KEY_ID")
     platform_storage_public_key_path: str | None = Field(default=None, max_length=4096, repr=False, validation_alias="AI_PLATFORM_STORAGE_PUBLIC_KEY_PATH")
     # LangChain adapters (I2), kept only where the 60-question evaluation shows no loss; "native" is the default pipeline.
-    context_splitter: Literal["native", "langchain"] = Field(default="native", validation_alias="AI_CONTEXT_SPLITTER")
-    chat_engine: Literal["native", "langchain"] = Field(default="native", validation_alias="AI_CHAT_ENGINE")
+    context_splitter: Literal["native", "langchain"] = Field(default="langchain", validation_alias="AI_CONTEXT_SPLITTER")
+    chat_engine: Literal["native", "langchain"] = Field(default="langchain", validation_alias="AI_CHAT_ENGINE")
     grpc_enabled: bool = Field(default=False, validation_alias="AI_GRPC_ENABLED")
     redis_cache_enabled: bool = Field(default=False, validation_alias="AI_REDIS_CACHE_ENABLED")
     redis_cache_url: SecretStr | None = Field(default=None, repr=False, validation_alias="AI_REDIS_CACHE_URL")
@@ -91,8 +91,7 @@ class Settings(BaseSettings):
     # Requests one association runs at once on a server when its package sets no AI_CONCURRENT_REQUESTS quota.
     model_association_default_concurrency: int = Field(default=2, ge=1, le=16,
                                                        validation_alias="AI_MODEL_ASSOCIATION_DEFAULT_CONCURRENCY")
-    assistant_account_base_url: str | None = Field(default=None, validation_alias='AI_ASSISTANT_ACCOUNT_BASE_URL')
-    context_max_document_chars: int = Field(default=100000, ge=1, le=1000000, validation_alias="AI_CONTEXT_MAX_DOCUMENT_CHARS")
+    context_max_document_chars: int = Field(default=200000, ge=1, le=1000000, validation_alias="AI_CONTEXT_MAX_DOCUMENT_CHARS")
     context_chunk_size_chars: int = Field(default=1200, ge=1, le=16000, validation_alias="AI_CONTEXT_CHUNK_SIZE_CHARS")
     context_chunk_overlap_chars: int = Field(default=150, ge=0, le=15999, validation_alias="AI_CONTEXT_CHUNK_OVERLAP_CHARS")
     rag_default_top_k: int = Field(default=5, ge=1, le=100, validation_alias="AI_RAG_DEFAULT_TOP_K")
@@ -104,8 +103,8 @@ class Settings(BaseSettings):
     rag_semantic_min_score: float = Field(default=0.1, ge=-1, le=1, validation_alias="AI_RAG_SEMANTIC_MIN_SCORE")
     # Below this semantic score a partner is not suggested: content without meaning ("123") resembles every post faintly.
     match_semantic_min_score: float = Field(default=0.55, ge=0, le=1, validation_alias="AI_MATCH_SEMANTIC_MIN_SCORE")
-    rag_max_top_k: int = Field(default=10, ge=1, le=100, validation_alias="AI_RAG_MAX_TOP_K")
-    rag_max_context_chars: int = Field(default=8000, ge=1, le=24000, validation_alias="AI_RAG_MAX_CONTEXT_CHARS")
+    rag_max_top_k: int = Field(default=40, ge=1, le=100, validation_alias="AI_RAG_MAX_TOP_K")
+    rag_max_context_chars: int = Field(default=16000, ge=1, le=24000, validation_alias="AI_RAG_MAX_CONTEXT_CHARS")
     match_max_profile_chars: int = Field(default=20000, ge=1, le=100000, validation_alias="AI_MATCH_MAX_PROFILE_CHARS")
     match_max_query_chars: int = Field(default=8000, ge=1, le=16000, validation_alias="AI_MATCH_MAX_QUERY_CHARS")
     match_default_top_k: int = Field(default=5, ge=1, le=100, validation_alias="AI_MATCH_DEFAULT_TOP_K")
@@ -119,7 +118,6 @@ class Settings(BaseSettings):
     provider_reasoning_effort: Literal["none", "low", "medium", "high", "off"] = Field(
         default="none", validation_alias="AI_PROVIDER_REASONING_EFFORT")
     # v5 measured better than v6 on qwen2.5:3b (CPU); v6's longer rules are kept for evaluating stronger models.
-    assistant_prompt_version: Literal["v5", "v6"] = Field(default="v5", validation_alias="AI_ASSISTANT_PROMPT_VERSION")
     assistant_cache_max_entries: int = Field(default=512, ge=1, le=100000, validation_alias="AI_ASSISTANT_CACHE_MAX_ENTRIES")
     # Query vectors reused for repeated retrieval queries (fixed engagement query, common questions); 0 disables.
     query_embedding_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_QUERY_EMBEDDING_CACHE_SECONDS")
@@ -141,7 +139,7 @@ class Settings(BaseSettings):
     document_upload_max_bytes: int = Field(default=10485760, ge=1024, le=20971520, validation_alias="AI_DOCUMENT_UPLOAD_MAX_BYTES")
     document_pdf_max_pages: int = Field(default=200, ge=1, le=500, validation_alias="AI_DOCUMENT_PDF_MAX_PAGES")
     # Association knowledge documents (AA uploads): own type allowlist and page budget.
-    association_document_max_pages: int = Field(default=25, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
+    association_document_max_pages: int = Field(default=50, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
     # Page estimate for formats without fixed pages (TXT, DOCX): characters per page.
     document_chars_per_page: int = Field(default=3000, ge=500, le=20000, validation_alias="AI_DOCUMENT_CHARS_PER_PAGE")
     document_docx_max_entries: int = Field(default=1000, ge=2, le=2000, validation_alias="AI_DOCUMENT_DOCX_MAX_ENTRIES")
@@ -159,10 +157,14 @@ class Settings(BaseSettings):
     assistant_summary_max_output_tokens: int = Field(default=768, ge=128, le=8192, validation_alias="AI_SUMMARY_OUTPUT_TOKENS")
     matching_max_output_tokens: int = Field(default=512, ge=128, le=4096, validation_alias="AI_MATCHING_OUTPUT_TOKENS")
     engagement_max_output_tokens: int = Field(default=512, ge=128, le=4096, validation_alias="AI_ENGAGEMENT_OUTPUT_TOKENS")
-    dialogue_output_tokens: int = Field(default=96, ge=48, le=1024, validation_alias="AI_DIALOGUE_OUTPUT_TOKENS")
-    planning_output_tokens: int = Field(default=256, ge=128, le=1024, validation_alias="AI_PLANNING_OUTPUT_TOKENS")
+    planning_output_tokens: int = Field(default=384, ge=128, le=1024, validation_alias="AI_PLANNING_OUTPUT_TOKENS")
     clarification_output_tokens: int = Field(default=128, ge=64, le=1024, validation_alias="AI_CLARIFICATION_OUTPUT_TOKENS")
-    assistant_context_max_chars: int = Field(default=6000, ge=2000, le=24000, validation_alias="AI_ASSISTANT_CONTEXT_MAX_CHARS")
+    assistant_context_max_chars: int = Field(default=12000, ge=2000, le=24000, validation_alias="AI_ASSISTANT_CONTEXT_MAX_CHARS")
+    document_read_max_calls: int = Field(default=8, ge=1, le=24, validation_alias="AI_DOCUMENT_READ_MAX_CALLS")
+    document_read_max_chunks: int = Field(default=40, ge=1, le=100, validation_alias="AI_DOCUMENT_READ_MAX_CHUNKS")
+    document_read_output_tokens: int = Field(default=768, ge=256, le=2048, validation_alias="AI_DOCUMENT_READ_OUTPUT_TOKENS")
+    document_read_max_citations: int = Field(default=16, ge=2, le=32, validation_alias="AI_DOCUMENT_READ_MAX_CITATIONS")
+    document_workflow_timeout_seconds: int = Field(default=180, ge=30, le=600, validation_alias="AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS")
     assistant_history_max_chars: int = Field(default=3000, ge=0, le=16000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
     conversation_default_ttl_days: int = Field(default=30, ge=1, le=90, validation_alias="AI_CONVERSATION_DEFAULT_TTL_DAYS")
     conversation_purge_after_days: int = Field(default=0, ge=0, le=90, validation_alias="AI_CONVERSATION_PURGE_AFTER_DAYS")
@@ -207,7 +209,7 @@ class Settings(BaseSettings):
             raise ValueError("Default matching top_k must not exceed maximum top_k")
         if self.assistant_summary_max_output_tokens < self.assistant_max_output_tokens:
             raise ValueError("Giới hạn tóm tắt phải từ giới hạn trả lời chat trở lên.")
-        if max(self.dialogue_output_tokens, self.planning_output_tokens, self.clarification_output_tokens) > self.assistant_max_output_tokens:
+        if max(self.planning_output_tokens, self.clarification_output_tokens) > self.assistant_max_output_tokens:
             raise ValueError("Các bước xử lý hội thoại không được vượt giới hạn trả lời chat.")
         return self
 

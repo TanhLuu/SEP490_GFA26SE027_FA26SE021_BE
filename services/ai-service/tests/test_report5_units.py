@@ -20,7 +20,7 @@ from app.features.admin_configuration.schemas import ModelBody, ProviderBody
 from app.features.advisory.schemas import AssistantRequest
 from app.features.entitlement.usage_policy_schemas import DEFAULT_USAGE_CONFIGURATION, UsageConfiguration, UsagePolicyChange
 from app.features.admin_configuration.service import AdminConfiguration, metadata
-from app.features.assistant.conversations import ConversationService, awaiting_reply
+from app.features.assistant.conversations import ConversationService
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.assistant.service import GroundedAssistantService
 from app.providers.model_selector import validate_base_url
@@ -129,14 +129,12 @@ async def test_fn061_01_utcid01_create_provider():
     assert set(result) == {"id", "code", "display_name", "base_url", "is_enabled", "created_at", "updated_at"}
 
 
-
 @unit_case("FN-061-01", "UTCID04", "B", pre="Super admin", input="base_url port 65536",
            ret="Rejected", exception="ExecutionError AI_CONFIGURATION_INVALID")
 def test_fn061_01_utcid04_port_out_of_range():
     with pytest.raises(ExecutionError) as error:
         validate_base_url("http://ollama:65536")
     assert error.value.code == ErrorCode.CONFIGURATION_INVALID
-
 
 
 @unit_case("FN-061-01", "UTCID03", "A", pre="Provider 'ollama' still has models", input="DELETE provider ollama",
@@ -157,8 +155,6 @@ def test_fn061_02_utcid01_valid_model():
     assert model_body().model_kind == "CHAT"
 
 
-
-
 @unit_case("FN-061-02", "UTCID03", "A", pre="Provider code 'missing' does not exist", input="PUT model on provider 'missing'",
            ret="Nothing saved", exception="BoundaryError 404 AI_ADMIN_PROVIDER_NOT_FOUND")
 @pytest.mark.asyncio
@@ -166,7 +162,6 @@ async def test_fn061_02_utcid03_provider_missing():
     with pytest.raises(BoundaryError) as error:
         await AdminConfiguration(database(FakeSession(None)), Settings()).put_model("qwen", model_body(provider_code="missing"))
     assert (error.value.code, error.value.status) == ("AI_ADMIN_PROVIDER_NOT_FOUND", 404)
-
 
 
 @unit_case("FN-061-02", "UTCID04", "A", pre="Model is referenced by an association package", input="DELETE model qwen",
@@ -250,10 +245,6 @@ def test_fn062_01_utcid03_bad_policy():
     assert error.value.code == ErrorCode.POLICY_NOT_CONFIGURED
 
 
-
-
-
-
 @unit_case("FN-062-01", "UTCID01", "N", pre="A current policy exists", input="save changed configuration",
            ret="Existing row updated; no history appended")
 @pytest.mark.asyncio
@@ -286,8 +277,6 @@ async def test_fn062_02_utcid03_limit_reached():
     assert error.value.code == ErrorCode.ANALYSIS_LIMIT_REACHED
 
 
-
-
 @unit_case("FN-062-02", "UTCID02", "N", pre="Model M1 used by 2 associations (3 + 2 requests, 1 failure)", input="read platform statistics",
            ret="One row for M1: requests 5, succeeded 4, failed 1")
 @pytest.mark.asyncio
@@ -302,7 +291,7 @@ async def test_fn062_02_utcid02_statistics():
 
 # FN-063-01 Create conversation and ask the assistant
 def ask(message="Hội phí năm nay của hiệp hội là bao nhiêu?", **overrides):
-    values = dict(tenant_id=uuid4(), correlation_id="corr-1", retrieval_query=message, user_message=message)
+    values = dict(tenant_id=uuid4(), correlation_id="corr-1", retrieval_query=message, user_message=message, source_types=('ASSOCIATION_DOCUMENT',), association_document_ids=('allowed',))
     values.update(overrides)
     return AssistantRequest(**values)
 
@@ -310,7 +299,9 @@ def ask(message="Hội phí năm nay của hiệp hội là bao nhiêu?", **over
 def assistant(settings=None, grounded=None):
     grounded = grounded or MagicMock()
     grounded.execution.database = database()
-    return GroundedAssistantService(grounded, settings or apply_configuration(Settings(), DEFAULT_USAGE_CONFIGURATION))
+    return GroundedAssistantService(grounded, settings or apply_configuration(
+        Settings().model_copy(update={'association_document_source_type': 'ASSOCIATION_DOCUMENT'}),
+        DEFAULT_USAGE_CONFIGURATION))
 
 
 @unit_case("FN-063-01", "UTCID03", "N", pre="Business owner of tenant T1", input="question 'Hội phí năm nay của hiệp hội là bao nhiêu?'",
@@ -329,25 +320,16 @@ async def test_fn063_01_utcid13_too_long():
     assert error.value.code == ErrorCode.QUESTION_TOO_LONG
 
 
-@unit_case("FN-063-01", "UTCID04", "A", pre="Owner account tool granted but no open conversation", input="ask with owner_tool, conversation_id = null",
-           ret="Not answered", exception="ExecutionError AI_ASSISTANT_INVALID_INPUT")
-@pytest.mark.asyncio
-async def test_fn063_01_utcid04_tool_without_conversation():
-    request = ask(owner_tool={"company_id": str(uuid4()), "ticket": "ticket-123"})
-    with pytest.raises(ExecutionError) as error:
-        await assistant()._answer(request, service_subject="company-membership-service")
-    assert error.value.code == ErrorCode.ASSISTANT_INVALID_INPUT
-
-
-
 @unit_case("FN-063-01", "UTCID10", "A", pre="No association document matches; no fallback message", input="ask the question",
            ret="Error returned to caller", exception="ExecutionError AI_CONTEXT_NOT_FOUND")
 @pytest.mark.asyncio
 async def test_fn063_01_utcid10_no_context():
     grounded = MagicMock()
-    grounded.execute = AsyncMock(side_effect=ExecutionError(ErrorCode.CONTEXT_NOT_FOUND))
-    with pytest.raises(ExecutionError) as error:
-        await assistant(grounded=grounded)._answer(ask())
+
+    with patch('app.features.assistant.conversations.ConversationService.semantic_stateless',
+               AsyncMock(side_effect=ExecutionError(ErrorCode.CONTEXT_NOT_FOUND))):
+        with pytest.raises(ExecutionError) as error:
+            await assistant(grounded=grounded)._answer(ask())
     assert error.value.code == ErrorCode.CONTEXT_NOT_FOUND
 
 
@@ -357,7 +339,6 @@ def test_fn063_01_utcid11_html_rejected():
     with pytest.raises(ExecutionError) as error:
         AssistantOutputValidator(max_chars=200, failure_code=ErrorCode.ASSISTANT_INVALID_RESPONSE).validate("<b>Xin chào</b> tôi là trợ lý ảo")
     assert error.value.code == ErrorCode.ASSISTANT_INVALID_RESPONSE
-
 
 
 # FN-063-02 View the open conversation and start a new one
@@ -372,7 +353,6 @@ async def test_fn063_02_utcid03_bad_actor():
     assert error.value.code == ErrorCode.CONVERSATION_INVALID_INPUT
 
 
-
 def conversation(active=True, expires=None):
     return SimpleNamespace(id=uuid4(), is_active=active, expires_at=expires or NOW + timedelta(days=1), updated_at=NOW)
 
@@ -384,7 +364,6 @@ async def test_fn063_02_utcid04_not_owned():
     with pytest.raises(ExecutionError) as error:
         await ConversationService(database(), Settings()).owned(FakeSession(None), uuid4(), uuid4(), "company-membership-service", "account-123")
     assert error.value.code == ErrorCode.CONVERSATION_NOT_FOUND
-
 
 
 @unit_case("FN-063-02", "UTCID05", "B", pre="Conversation expires exactly now", input="send a message to it",
@@ -406,15 +385,7 @@ async def test_fn063_02_utcid01_deactivate():
     assert current.is_active is False
 
 
-@unit_case("FN-063-02", "UTCID02", "N", pre="Latest assistant message ends with a question", input="check whether the next message is a reply",
-           ret="true")
-def test_fn063_02_utcid02_awaiting_reply():
-    history = [SimpleNamespace(role="ASSISTANT", content="Bạn muốn hỏi về hội phí năm nào?")]
-    assert awaiting_reply(history) is True
-
-
 # FN-061-02 (more)
-
 
 
 # FN-061-03 (more)
@@ -428,11 +399,6 @@ def show(status=200, payload=None, content_type="application/json"):
 @pytest.mark.asyncio
 async def test_fn061_03_utcid06_show_not_found():
     assert await ProviderConnectionTester(Settings(), transport=show(404)).model_kinds(provider_data(), "qwen2.5:3b") is None
-
-
-
-
-
 
 
 @unit_case("FN-061-03", "UTCID08", "B", pre="Provider reachable", input="test provider without discovery",

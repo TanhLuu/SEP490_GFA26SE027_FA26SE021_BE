@@ -5,7 +5,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
 from app.features.matching.schemas import CandidatePostProjection, CandidateProjectionRequest
-from app.features.assistant.schemas import AssistantAccountGrant
 
 
 class TenantBody(BaseModel):
@@ -84,7 +83,7 @@ class RetrievalBody(TenantBody):
 
 
 class AssistantBody(RetrievalBody):
-    owner_tool: AssistantAccountGrant | None = Field(default=None, repr=False)
+    document_selection_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=5)
     association_document_ids: tuple[str, ...] | None = None
     no_evidence_message: str | None = Field(default=None, min_length=1, max_length=4000, repr=False)
     user_message: str = Field(min_length=1, repr=False)

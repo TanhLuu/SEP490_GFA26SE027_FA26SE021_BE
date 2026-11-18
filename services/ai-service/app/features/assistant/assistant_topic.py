@@ -3,11 +3,12 @@ import re
 from dataclasses import asdict
 from difflib import SequenceMatcher
 
-from app.features.execution.schemas import ContextCitation
+from app.features.execution.schemas import ContextCitation, DocumentReadCoverage
 from app.features.assistant.assistant_planner import normalized_phrase
 
 
 TOPIC_KEY = '_assistant_topic'
+READING_KEY = '_assistant_reading'
 
 
 def quoted_topic(text, title):
@@ -23,7 +24,7 @@ def quoted_topic(text, title):
     return value if len(value) <= 200 else None
 
 
-def citation_records(citations, content, subject=None):
+def citation_records(citations, content, subject=None, coverage=None):
     records = []
     for citation in citations:
         value = asdict(citation)
@@ -34,13 +35,15 @@ def citation_records(citations, content, subject=None):
         if label:
             value[TOPIC_KEY] = label
         records.append(value)
+    if records and coverage is not None:
+        records[0][READING_KEY] = asdict(coverage)
     return records
 
 
 def public_citation(value):
     # Strip only our reserved storage field. Unexpected fields still fail the
     # public dataclass contract instead of silently changing replay semantics.
-    return ContextCitation(**{k: v for k, v in value.items() if k != TOPIC_KEY})
+    return ContextCitation(**{k: v for k, v in value.items() if k not in {TOPIC_KEY, READING_KEY}})
 
 
 def stored_topic(value):
@@ -50,3 +53,8 @@ def stored_topic(value):
             and normalized_phrase(label) in normalized_phrase(title)):
         return label
     return None
+
+
+def stored_coverage(records):
+    value = records[0].get(READING_KEY) if records else None
+    return DocumentReadCoverage(**value) if isinstance(value, dict) else None

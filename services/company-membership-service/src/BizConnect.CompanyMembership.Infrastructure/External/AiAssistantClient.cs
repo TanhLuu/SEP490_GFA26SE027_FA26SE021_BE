@@ -19,7 +19,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
     };
     private const int MaxStreamBytes = 1048576;
     private const int MaxAnswerChars = 16000;
-    public async Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiAssistantOwnerScope? ownerScope = null)
+    public async Task<object> SendAsync(AiAssistantOperation operation, Guid tenant, Guid actor, Guid? conversation, AiAssistantInput? input, CancellationToken ct, AiAnswerDeltaSink? onDelta = null, AiReadingProgressSink? onProgress = null)
     {
         var streaming = operation == AiAssistantOperation.Answer && onDelta is not null;
         // Response headers arrive with the first event, so HttpClient.Timeout alone would not bound the whole stream.
@@ -30,6 +30,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
         {
             var policy = await AssociationKnowledgeActions.ResolvePolicyAsync(store, tenant, ct);
             var documents = await knowledgeStore.KnowledgeDocumentsAsync(tenant, ct);
+            var documentIds = AssistantDocumentSelection.Resolve(tenant, input?.DocumentIds, documents);
             var configuredSources = config.GetSection("AiAssistant:SourceTypes").Get<string[]>() ?? [];
             var documentType = config["AiAssistant:AssociationDocumentSourceType"];
             var topK = config.GetValue<int>("AiAssistant:TopK");
@@ -41,7 +42,6 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
             {
                 documentType
             };
-            var account = operation == AiAssistantOperation.Answer && ownerScope is not null ? new AiAssistantAccountTickets(config, clock).Create(tenant, actor, ownerScope.CompanyId) : null;
             var path = operation switch
             {
                 AiAssistantOperation.Create => "conversations",
@@ -58,8 +58,8 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 source_types = sourceTypes,
                 top_k = topK,
                 no_evidence_message = policy.NoEvidenceMessage,
-                association_document_ids = documents.Where(x => x.Status == KnowledgeDocumentStatus.ACTIVE).Select(x => x.DocumentId.ToString("D")).ToArray(),
-                owner_tool = account
+                association_document_ids = documentIds.Select(x => x.ToString("D")).ToArray(),
+                document_selection_ids = input.DocumentIds is null ? null : documentIds.Select(x => x.ToString("D")).ToArray()
             }
 
             : new
@@ -75,7 +75,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
             var media = response.Content.Headers.ContentType?.MediaType;
             byte[] bytes;
             if (streaming && media == "text/event-stream")
-                bytes = await RelayAsync(response, onDelta!, deadline.Token);
+                bytes = await RelayAsync(response, onDelta!, onProgress, deadline.Token);
             else if (media == "application/json")
                 bytes = await response.Content.ReadAsByteArrayAsync(deadline.Token);
             else
@@ -88,14 +88,28 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 || (answer.NoEvidence && (answer.Status != "SUCCEEDED" || answer.RetrievedChunkCount != 0)))
                     throw InvalidAnswer("ANSWER_CONTRACT");
                 var citations = answer.Citations ?? [];
-                if (citations.Count > topK || (answer.Status != "SUCCEEDED" && citations.Count > 0) || (answer.NoEvidence && citations.Count > 0) || citations.Any(x => string.IsNullOrWhiteSpace(x.Excerpt) || x.Excerpt.Length > 16000 || !double.IsFinite(x.Score) || !sourceTypes.Contains(x.SourceType)))
-                    throw InvalidAnswer(citations.Count > topK ? "EVIDENCE_LIMIT" : "EVIDENCE_CONTRACT");
+                if (citations.Count > 32 || (answer.Status != "SUCCEEDED" && citations.Count > 0) || (answer.NoEvidence && citations.Count > 0) || citations.Any(x => string.IsNullOrWhiteSpace(x.Excerpt) || x.Excerpt.Length > 16000 || !double.IsFinite(x.Score) || !sourceTypes.Contains(x.SourceType)))
+                    throw InvalidAnswer(citations.Count > 32 ? "EVIDENCE_LIMIT" : "EVIDENCE_CONTRACT");
+                if (citations.Any(x => x.Supports is { } supports &&
+                        (supports.Count > 8 || supports.Any(text => string.IsNullOrWhiteSpace(text)
+                            || answer.Content is null || !answer.Content.Split("\n\n").Contains(text)))))
+                    throw InvalidAnswer("EVIDENCE_PARAGRAPH");
+                if (answer.ReadCoverage is { } coverage && (coverage.DocumentsSelected < 0 || coverage.DocumentsRead < 0
+                    || coverage.DocumentsRead > coverage.DocumentsSelected || coverage.ChunksRead < 0
+                    || coverage.ChunksRead > 100 || coverage.ChunksAvailable < coverage.ChunksRead
+                    || coverage.ReadCalls is < 1 or > 24))
+                    throw InvalidAnswer("READ_COVERAGE");
+                // Re-read after the long model call: revocation must also stop publication.
+                documents = await knowledgeStore.KnowledgeDocumentsAsync(tenant, ct);
                 var mapped = new List<AiCitationView>();
                 foreach (var citation in citations)
                 {
                     if (citation.ExternalSourceId != tenant.ToString("D") || !Guid.TryParse(citation.ExternalDocumentId, out var documentId))
                         throw InvalidAnswer("EVIDENCE_SCOPE");
                     var owned = documents.SingleOrDefault(x => x.DocumentId == documentId && x.Status == KnowledgeDocumentStatus.ACTIVE) ?? throw InvalidAnswer("DOCUMENT_NOT_ACTIVE_OR_OWNED");
+                    if (!documentIds.Contains(documentId)) throw InvalidAnswer("DOCUMENT_NOT_SELECTED");
+                    if (citation.SourceVersion != owned.SourceVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        throw InvalidAnswer("DOCUMENT_VERSION_CHANGED");
                     // Replay retains the title actually retrieved, even after a later replacement.
                     mapped.Add(citation with { Title = citation.Title ?? owned.Title });
                 }
@@ -148,7 +162,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
     }
 
     /// <summary>Forwards each <c>delta</c> event and returns the JSON of the final <c>done</c> event.</summary>
-    private static async Task<byte[]> RelayAsync(HttpResponseMessage response, AiAnswerDeltaSink onDelta, CancellationToken ct)
+    private static async Task<byte[]> RelayAsync(HttpResponseMessage response, AiAnswerDeltaSink onDelta, AiReadingProgressSink? onProgress, CancellationToken ct)
     {
         await using var body = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(body, Encoding.UTF8);
@@ -188,9 +202,17 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                         // Never relay more text than a valid answer may hold.
                         if (string.IsNullOrEmpty(text) || (relayed += text.Length) > MaxAnswerChars)
                             continue;
-                        await onDelta(text, ct);
+                        // Final text is published only through done, after the
+                        // fresh Company document and owner checks also succeed.
                     }
 
+                    break;
+                case "progress":
+                    var progress = JsonSerializer.Deserialize<AiReadingProgress>(payload, Json);
+                    if (progress is null || progress.Stage is not ("SEARCHING" or "READING" or "SYNTHESIZING")
+                        || progress.Completed < 0 || progress.Total < progress.Completed || progress.Total > 24)
+                        throw new BusinessException(503, "AI_ASSISTANT_INVALID_RESPONSE");
+                    if (onProgress is not null) await onProgress(progress, ct);
                     break;
                 case "done":
                     return Encoding.UTF8.GetBytes(payload);

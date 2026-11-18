@@ -6,7 +6,7 @@ import pytest
 
 from app.core.errors import ExecutionError
 from app.features.assistant.assistant_planner import PlanValidator, TurnPlan, parse_plan
-from app.features.assistant.assistant_documents import document_first_plan, selected_documents, SummaryValidator
+from app.features.assistant.assistant_documents import selected_documents
 from app.features.execution.output_validation import evidence_numbers
 
 
@@ -14,32 +14,15 @@ def state(message, documents=()):
     return json.dumps({'current_message': message, 'state': {'documents': list(documents)}}, ensure_ascii=False)
 
 
-@pytest.mark.parametrize('question', [
-    'tên đề tài trong tài liệu là gì', 'phương pháp nghiên cứu được mô tả thế nào',
-    'tai lieu nay trinh bay cong nghe gi', 'giải thích kiến trúc trong báo cáo',
-])
-def test_document_request_can_search_even_when_classifier_rejects_topic(question):
-    request = SimpleNamespace(association_document_ids=('allowed',))
-    plan = document_first_plan(TurnPlan('OUT_OF_SCOPE'), request, question)
-    assert plan.mode == 'SEARCH_ASSOCIATION_DOCUMENTS' and plan.queries == (question,)
-
-
-def test_probe_does_not_authorize_private_tools_or_change_legacy_callers():
-    account = TurnPlan('READ_MY_ACCOUNT', account_field='PACKAGE')
-    assert document_first_plan(account, SimpleNamespace(association_document_ids=()), 'gói của tôi') is account
-    outside = TurnPlan('OUT_OF_SCOPE')
-    assert document_first_plan(outside, SimpleNamespace(association_document_ids=None), 'weather') is outside
-
-
 def test_typed_summary_and_document_selection_are_validated_against_server_catalog():
     text = state('Tóm tắt tài liệu', [{'index': 1, 'title': 'Báo cáo kiến trúc', 'document_id': 'allowed'}])
     raw = json.dumps({'mode': 'SEARCH_ASSOCIATION_DOCUMENTS', 'query': 'Tóm tắt tài liệu',
-        'subject': 'tài liệu', 'operation': 'SUMMARIZE_DOCUMENT', 'document_index': 1})
+        'subject': 'tài liệu', 'operation': 'SUMMARIZE_DOCUMENT', 'document_indices': [1]})
     plan = parse_plan(PlanValidator(frozenset(evidence_numbers(text)), text).validate(raw))
     assert plan.operation == 'SUMMARIZE_DOCUMENT'
     assert selected_documents(plan, json.loads(text)['state']['documents']) == ('allowed',)
     with pytest.raises(ExecutionError):
-        PlanValidator(frozenset(), text).validate(raw.replace('"document_index": 1', '"document_index": 2'))
+        PlanValidator(frozenset(), text).validate(raw.replace('"document_indices": [1]', '"document_indices": [2]'))
 
 
 def test_summary_does_not_silently_choose_latest_of_multiple_documents():
@@ -60,15 +43,6 @@ def test_document_picker_requires_an_explicit_title_or_a_response_to_our_picker(
     assert explicit_document_choice(json.dumps(pending),docs)==('b',)
 
 
-def test_partial_summary_is_labelled_after_evidence_validation():
-    class Guard:
-        failure_code = 'guard'
-        def validate(self, value):
-            assert value == 'Nội dung đã kiểm chứng.'
-            return value
-    result = SummaryValidator(Guard(), partial=True).validate('Nội dung đã kiểm chứng.')
-    assert 'chưa phải toàn bộ' in result and result.endswith('Nội dung đã kiểm chứng.')
-    assert SummaryValidator(Guard(), partial=False).validate('Nội dung đã kiểm chứng.') == 'Nội dung đã kiểm chứng.'
 
 
 def test_document_operation_uses_configured_budget_without_short_question_discount():
@@ -144,7 +118,8 @@ def test_document_tools_keep_sql_access_filters_and_reading_order():
     from uuid import uuid4
     from sqlalchemy.dialects import postgresql
     from app.core.config import Settings
-    from app.features.assistant.assistant_documents import document_catalog,read_document
+    from app.features.assistant.assistant_documents import document_catalog
+    from app.features.assistant.document_reading import collect_hits
     from app.features.advisory.schemas import AssistantRequest
     from app.features.knowledge.schemas import ContextHit
     tenant=uuid4(); statements=[]
@@ -163,7 +138,7 @@ def test_document_tools_keep_sql_access_filters_and_reading_order():
         source_types=('ASSOCIATION_DOCUMENT',),association_document_ids=('allowed',),top_k=2)
     async def run():
         assert (await document_catalog(grounded,request))[0]['document_id']=='allowed'
-        hits,total=await read_document(grounded,request)
+        hits,total=await collect_hits(grounded,request,(),True)
         assert hits==(hit,) and total==8
     asyncio.run(run())
     for statement in statements:
@@ -187,7 +162,7 @@ def test_conversation_executes_document_tool_and_preserves_citations(operation,a
     from app.features.execution.grounded_execution import GroundedExecutionService
     from app.features.execution.schemas import ExecutionResult
     from app.features.knowledge.schemas import ContextHit
-    from app.prompts.registry import PROMPTS
+    from app.features.assistant.assistant_policy import DOCUMENT_PROMPT
     settings=SimpleNamespace(**Settings().model_dump())
     settings.association_document_source_type='ASSOCIATION_DOCUMENT'
     settings.conversation_history_max_chars=4000
@@ -206,10 +181,8 @@ def test_conversation_executes_document_tool_and_preserves_citations(operation,a
     execution=SimpleNamespace(database=database,execute=AsyncMock(return_value=ExecutionResult(uuid4(),'SUCCEEDED',None,None,content='Nội dung được kiểm chứng.')))
     grounded=GroundedExecutionService(SimpleNamespace(retrieve=AsyncMock(return_value=(hit,))),execution,settings)
     service=ConversationService(database,settings)
-    service._source_target=AsyncMock(return_value=('OTHER',ExecutionResult(None,'SUCCEEDED',None,None)))
     service._translate_queries=AsyncMock(side_effect=lambda request,queries,*args:(queries,ExecutionResult(None,'SUCCEEDED',None,None)))
-    plan=(TurnPlan('OUT_OF_SCOPE') if operation=='ANSWER' else
-        TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',('giải thích tài liệu',),subject='tài liệu',operation=operation,document_index=1))
+    plan=TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',('giải thích tài liệu',),subject='tài liệu',operation=operation,document_indices=() if ambiguous else (1,))
     service._understand=AsyncMock(return_value=(plan,ExecutionResult(uuid4(),'SUCCEEDED',None,None)))
     service._cache_answer=AsyncMock()
     service.reuse=AsyncMock(return_value=ExecutionResult(uuid4(),'SUCCEEDED',None,None,content='Chọn tài liệu'))
@@ -224,22 +197,28 @@ def test_conversation_executes_document_tool_and_preserves_citations(operation,a
         user_message='giải thích tài liệu',association_document_ids=('allowed','other') if ambiguous else ('allowed',),
         source_types=('ASSOCIATION_DOCUMENT',),top_k=2)
     async def run():
-        with patch('app.features.assistant.conversations.retrieve_for_plan',AsyncMock(return_value=(hit,))) as retrieve:
+        from app.features.assistant.document_workflow import WorkflowAnswer
+        from app.features.execution.schemas import ContextCitation, DocumentReadCoverage
+        citation=ContextCitation(hit.source_type,hit.external_source_id,hit.external_document_id,hit.title,hit.content,1.,'1',('Nội dung được kiểm chứng.',))
+        coverage=DocumentReadCoverage(1,1,1,3,1,True)
+        workflow=WorkflowAnswer('Nội dung được kiểm chứng.',(citation,),'context',1,coverage,ExecutionResult(None,'SUCCEEDED',None,None))
+        async def publish(*args,**kwargs):
+            answer=args[5]
+            return ExecutionResult(uuid4(),'SUCCEEDED',None,None,content=answer.content,citations=answer.citations)
+        service.reuse.side_effect=publish
+        with patch('app.features.assistant.conversations.read_documents',AsyncMock(return_value=(workflow,(hit,)))) as reader:
             result=await service._semantic_run(request,'company',request.user_message,grounded,None,
-                PROMPTS['assistant.grounded.v9'],'fingerprint',0,history,cache,'key' if contextual else None)
+                DOCUMENT_PROMPT,'fingerprint',0,history,cache,'key' if contextual else None)
             if ambiguous:
                 assert result.citations==() and not execution.execute.await_count
                 assert 'Bạn muốn tóm tắt tài liệu nào?' in service.reuse.await_args.args[5].content
+                reader.assert_not_awaited()
                 return
             assert result.status=='SUCCEEDED' and result.citations[0].external_document_id=='allowed'
+            assert result.read_coverage==coverage
+            assert service.reuse.await_args.kwargs['verify_source'] is not None
             if contextual:
-                assert service._cache_answer.await_args.args[1] is None
                 cache.load.assert_not_awaited()
-            call=execution.execute.call_args
-            validator=call.kwargs['validator']
-            value=validator.validate('Nội dung được kiểm chứng.')
-            assert ('chưa phải toàn bộ' in value)==(operation=='SUMMARIZE_DOCUMENT')
-            assert call.args[0].capability=='assistant.grounded'
-            if operation!='SUMMARIZE_DOCUMENT':
-                assert retrieve.await_args.args[1].association_document_ids==('allowed',)
+            assert reader.await_args.args[1].association_document_ids==('allowed',)
+            assert reader.await_args.args[4]==(operation=='SUMMARIZE_DOCUMENT')
     asyncio.run(run())
