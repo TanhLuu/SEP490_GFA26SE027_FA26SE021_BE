@@ -11,7 +11,8 @@ from app.core.config import Settings
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.advisory.schemas import AssistantRequest
 from app.features.integration.schemas import AssistantBody
-from app.features.assistant.assistant_planner import PLAN_SCHEMA, parse_plan, planner_prefix
+from app.features.assistant.assistant_planner import parse_plan
+from app.features.assistant.planner_contract import PLAN_SCHEMA, planner_prefix
 from app.features.assistant.assistant_policy import DOCUMENT_PROMPT, document_history
 from app.features.assistant.assistant_scope import scope_response
 from app.features.assistant.service import GroundedAssistantService
@@ -73,12 +74,12 @@ def test_retired_tool_cannot_be_supplied_through_either_contract(schema):
 
 
 def test_planner_has_no_business_tool_schema_or_examples():
-    assert {b['properties']['mode']['const'] for b in PLAN_SCHEMA['oneOf']} == {
-        'SEARCH_ASSOCIATION_DOCUMENTS', 'ANSWER_DIRECTLY', 'ASK_CLARIFICATION', 'OUT_OF_SCOPE'}
+    assert set(PLAN_SCHEMA['properties'])=={'query','subject','document_indices'}
+    assert PLAN_SCHEMA['additionalProperties'] is False
     for reference in (False, True):
         for message in planner_prefix(reference):
             if message.role == 'assistant':
-                assert parse_plan(message.content).mode != 'READ_MY_ACCOUNT'
+                assert set(json.loads(message.content))=={'query','subject','document_indices'}
     with pytest.raises(ExecutionError):
         parse_plan(json.dumps({'mode': 'READ_MY_ACCOUNT', 'field': 'PACKAGE'}))
 

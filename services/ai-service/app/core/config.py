@@ -163,6 +163,8 @@ class Settings(BaseSettings):
     document_read_max_calls: int = Field(default=8, ge=1, le=24, validation_alias="AI_DOCUMENT_READ_MAX_CALLS")
     document_read_max_chunks: int = Field(default=40, ge=1, le=100, validation_alias="AI_DOCUMENT_READ_MAX_CHUNKS")
     document_read_output_tokens: int = Field(default=768, ge=256, le=2048, validation_alias="AI_DOCUMENT_READ_OUTPUT_TOKENS")
+    document_read_timeout_seconds: float = Field(default=30, ge=1, le=120, allow_inf_nan=False,
+        validation_alias="AI_DOCUMENT_READ_TIMEOUT_SECONDS")
     document_read_max_citations: int = Field(default=16, ge=2, le=32, validation_alias="AI_DOCUMENT_READ_MAX_CITATIONS")
     document_workflow_timeout_seconds: int = Field(default=180, ge=30, le=600, validation_alias="AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS")
     assistant_history_max_chars: int = Field(default=3000, ge=0, le=16000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")

@@ -1,15 +1,18 @@
 import json
+from types import SimpleNamespace
 import pytest
 from app.core.errors import ExecutionError
-from app.features.assistant.assistant_turn import JsonTextValidator
-from app.features.execution.output_validation import AssistantOutputValidator,EvidenceBoundOutputValidator
+from app.features.assistant.document_evidence import DocumentAnswerValidator,EvidenceQuote
 from app.features.assistant.assistant_language import generation_question
 
 TITLE='AI-Powered Multi-Tenant Platform for Smart Management, Communication, and B2B Trade Promotion in Enterprise Associations in Ho Chi Minh City'
 EVIDENCE='English: '+TITLE+'\nVietnamese: Nền tảng quản lý thông minh.\nFull name\nLưu Tiến Anh\nRole\nLeader\nAI uses RAG and LangChain. Membership lasts 12 months.'
 def guard(language='vi',evidence=EVIDENCE):
-    return JsonTextValidator(EvidenceBoundOutputValidator(AssistantOutputValidator(4000,allow_english=True),1,evidence),
-        allow_plain=True,output_language=language,language_evidence=evidence)
+    validator=DocumentAnswerValidator((EvidenceQuote(None,evidence),),4000,'',language)
+    def validate(answer):
+        result=validator.validate(json.dumps({'sections':[{'text':answer,'sources':[1]}]},ensure_ascii=False))
+        return json.loads(result)['sections'][0]['text']
+    return SimpleNamespace(validate=validate)
 
 @pytest.mark.parametrize('answer',[
     'The leader of the group/project in the document is Lưu Tiến Anh.',

@@ -2,8 +2,22 @@
 from app.features.assistant.assistant_language import answer_language
 
 
-def scope_response(message, mode, act):
+CLARIFICATION_HEADS = ('Bạn muốn tìm hiểu nội dung nào trong tài liệu?',
+                       'What would you like to find in the documents?')
+
+
+def scope_response(message, mode, act, *, documents=()):
     english = answer_language(message) == 'en'
+    if mode == 'ASK_CLARIFICATION':
+        head = CLARIFICATION_HEADS[1 if english else 0]
+        def title(document):return ' '.join(document['title'].split())[:240]
+        if len(documents) == 1:
+            label = 'Selected document: ' if english else 'Tài liệu đang chọn: '
+            return head + '\n' + label + title(documents[0])
+        if documents:
+            label = 'You can name a topic or choose a document:' if english else 'Bạn có thể nêu chủ đề hoặc chọn tài liệu:'
+            return head + '\n' + label + '\n' + '\n'.join(f"{d['index']}. {title(d)}" for d in documents[:5])
+        return head
     if mode == 'OUT_OF_SCOPE':
         return (
             'I can answer from the association documents you are allowed to read. '

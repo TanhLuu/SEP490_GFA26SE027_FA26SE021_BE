@@ -10,6 +10,7 @@ from app.features.execution.schemas import Message
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.knowledge.schemas import RetrievalRequest
 from app.models import AiContextDocument
+from app.features.assistant.assistant_scope import CLARIFICATION_HEADS
 
 
 def selected_documents(plan, documents):
@@ -32,7 +33,7 @@ def explicit_document_choice(state, documents):
     if named:
         return tuple(d['document_id'] for d in named)
     pending=data.get('state',{}).get('pending_question') or ''
-    if pending.startswith(('Bạn muốn tóm tắt tài liệu nào?',
+    if pending.startswith(CLARIFICATION_HEADS + ('Bạn muốn tóm tắt tài liệu nào?',
             'Tài liệu của lượt trước không còn trong các nguồn được phép đọc. Bạn muốn chọn tài liệu nào?',
             'Which document would you like summarized?',
             'The previous document is no longer available to read. Which document would you like to choose?')):
