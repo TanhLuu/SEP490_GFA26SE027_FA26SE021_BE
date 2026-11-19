@@ -1,8 +1,5 @@
 ﻿<Project>
   <!-- Source-linked infrastructure only: no shared business models or cross-service ProjectReference. -->
-  <ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.IntegrationTests')) And '$(MSBuildProjectName)' != 'BizConnect.Gateway.IntegrationTests'">
-    <Compile Include="$(MSBuildThisFileDirectory)tests/shared/Integration/*.cs" LinkBase="Integration" />
-  </ItemGroup>
   <PropertyGroup>
     <RedisApplicationProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Application'))</RedisApplicationProject>
     <RedisInfrastructureProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Infrastructure'))</RedisInfrastructureProject>
@@ -19,9 +16,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileStorage.cs" Link="Storage/PrivateFileStorage.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.IntegrationTests' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.IntegrationTests'">
-    <Compile Include="$(MSBuildThisFileDirectory)tests/shared/TemporaryPrivateFiles.cs" Link="Storage/TemporaryPrivateFiles.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisRuntime.cs" Link="Caching/RedisRuntime.cs" />

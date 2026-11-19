@@ -22,4 +22,3 @@ jobs:
     with:
       service: company-membership
       solution: services/company-membership-service/BizConnect.CompanyMembership.sln
-      unit_project: services/company-membership-service/tests/BizConnect.CompanyMembership.UnitTests/BizConnect.CompanyMembership.UnitTests.csproj

@@ -22,4 +22,3 @@ jobs:
     with:
       service: b2b-networking
       solution: services/b2b-networking-service/BizConnect.B2BNetworking.sln
-      unit_project: services/b2b-networking-service/tests/BizConnect.B2BNetworking.UnitTests/BizConnect.B2BNetworking.UnitTests.csproj

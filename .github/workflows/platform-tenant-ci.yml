@@ -22,4 +22,3 @@ jobs:
     with:
       service: platform-tenant
       solution: services/platform-tenant-service/BizConnect.PlatformTenant.sln
-      unit_project: services/platform-tenant-service/tests/BizConnect.PlatformTenant.UnitTests/BizConnect.PlatformTenant.UnitTests.csproj

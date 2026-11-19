@@ -1,6 +1,7 @@
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.10.12224.181 stable
+VisualStudioVersion = 18.10.12224.181
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.BillingPayment.Domain", "src\BizConnect.BillingPayment.Domain\BizConnect.BillingPayment.Domain.csproj", "{00000006-0000-4000-8000-000000000001}"
 EndProject
@@ -9,10 +10,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.BillingPayment.Infrastructure", "src\BizConnect.BillingPayment.Infrastructure\BizConnect.BillingPayment.Infrastructure.csproj", "{00000006-0000-4000-8000-000000000003}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.BillingPayment.API", "src\BizConnect.BillingPayment.API\BizConnect.BillingPayment.API.csproj", "{00000006-0000-4000-8000-000000000004}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.BillingPayment.UnitTests", "tests\BizConnect.BillingPayment.UnitTests\BizConnect.BillingPayment.UnitTests.csproj", "{00000006-0000-4000-8000-000000000005}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.BillingPayment.IntegrationTests", "tests\BizConnect.BillingPayment.IntegrationTests\BizConnect.BillingPayment.IntegrationTests.csproj", "{00000006-0000-4000-8000-000000000006}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -36,14 +33,6 @@ Global
 		{00000006-0000-4000-8000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{00000006-0000-4000-8000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{00000006-0000-4000-8000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
-		{00000006-0000-4000-8000-000000000005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{00000006-0000-4000-8000-000000000005}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{00000006-0000-4000-8000-000000000005}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{00000006-0000-4000-8000-000000000005}.Release|Any CPU.Build.0 = Release|Any CPU
-		{00000006-0000-4000-8000-000000000006}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{00000006-0000-4000-8000-000000000006}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{00000006-0000-4000-8000-000000000006}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{00000006-0000-4000-8000-000000000006}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

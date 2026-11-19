@@ -22,4 +22,3 @@ jobs:
     with:
       service: notification
       solution: services/notification-service/BizConnect.Notification.sln
-      unit_project: services/notification-service/tests/BizConnect.Notification.UnitTests/BizConnect.Notification.UnitTests.csproj

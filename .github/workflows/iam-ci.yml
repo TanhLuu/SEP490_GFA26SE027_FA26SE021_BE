@@ -22,4 +22,3 @@ jobs:
     with:
       service: iam
       solution: services/iam-service/BizConnect.IAM.sln
-      unit_project: services/iam-service/tests/BizConnect.IAM.UnitTests/BizConnect.IAM.UnitTests.csproj

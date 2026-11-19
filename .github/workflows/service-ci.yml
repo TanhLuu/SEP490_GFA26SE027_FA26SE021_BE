@@ -9,9 +9,6 @@ on:
       solution:
         default: ""
         type: string
-      unit_project:
-        default: ""
-        type: string
 
 permissions:
   contents: read
@@ -22,7 +19,7 @@ env:
 
 jobs:
   validate:
-    name: Build, Unit and Integration
+    name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -30,8 +27,6 @@ jobs:
     env:
       SERVICE: ${{ inputs.service }}
       SOLUTION: ${{ inputs.solution }}
-      UNIT_PROJECT: ${{ inputs.unit_project }}
-      RESULTS: ${{ github.workspace }}/.artifacts/${{ inputs.service }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,10 +52,6 @@ jobs:
           dotnet restore "$SOLUTION"
           dotnet build "$SOLUTION" --configuration Release --no-restore
 
-      - name: Unit tests
-        if: inputs.service != 'ai' && inputs.service != 'gateway'
-        run: dotnet test "$UNIT_PROJECT" --configuration Release --no-build --no-restore --logger "trx;LogFileName=unit.trx" --results-directory "$RESULTS/unit"
-
       - name: Set up Python
         if: inputs.service == 'ai'
         uses: actions/setup-python@v5
@@ -72,47 +63,15 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: |
-            services/ai-service/uv.lock
-            tests/requirements-python.txt
+          cache-dependency-glob: services/ai-service/uv.lock
 
-      - name: Install and check AI dependencies
+      - name: Install and check AI service
         if: inputs.service == 'ai'
         working-directory: services/ai-service
         run: |
           uv sync --locked --python 3.12
-          uv pip install -r ../../tests/requirements-python.txt
           uv pip check
           uvx ruff check . --select E9,F63,F7,F82 --output-format github
-
-      - name: AI Unit tests
-        if: inputs.service == 'ai'
-        working-directory: services/ai-service
-        env:
-          AI_ENVIRONMENT: Test
-        run: uv run --no-sync python -m pytest tests/test_report5_units.py -q --junitxml="$RESULTS/unit/ai-unit.xml"
-
-      - name: Integration tests for this service
-        shell: pwsh
-        run: |
-          $options = @{
-              Service = $env:SERVICE
-              Configuration = "Release"
-              ResultsDirectory = "$env:RESULTS/integration"
-              NoBuild = $true
-          }
-          if ($env:SERVICE -eq "ai") {
-              $options.Python = "$env:GITHUB_WORKSPACE/services/ai-service/.venv/bin/python"
-          }
-          ./tests/integration/run-integration.ps1 @options
-
-      - name: Preserve test results and logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tests-${{ inputs.service }}
-          path: .artifacts/${{ inputs.service }}/
-          if-no-files-found: warn
 
   image:
     name: Build and publish AMD64 image

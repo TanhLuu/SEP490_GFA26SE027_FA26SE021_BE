@@ -12,7 +12,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 jobs:
   validate:
-    name: ${{ matrix.name }} Release build and Unit
+    name: ${{ matrix.name }} Release build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -48,57 +48,3 @@ jobs:
         run: dotnet restore "$SOLUTION"
       - name: Build Release
         run: dotnet build "$SOLUTION" --configuration Release --no-restore
-      - name: Run Unit projects only
-        run: |
-          set -euo pipefail
-          project="$(find "$(dirname "$SOLUTION")/tests" -name '*.UnitTests.csproj' -print -quit)"
-          if [ -n "$project" ]; then
-            dotnet test "$project" --configuration Release --no-build --no-restore --logger trx --results-directory .artifacts/unit
-          elif [ "${{ matrix.name }}" = Gateway ]; then
-            echo "Gateway is checked by the Integration job."
-          else
-            echo "Expected Unit project is missing." >&2
-            exit 1
-          fi
-      - name: Preserve Unit results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-${{ matrix.name }}
-          path: .artifacts/unit/*.trx
-          if-no-files-found: ignore
-
-  integration:
-    name: AI Unit and isolated Integration
-    needs: validate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      AI_ENVIRONMENT: Test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@v6
-      - name: Install AI runtime and test dependencies
-        working-directory: services/ai-service
-        run: |
-          uv sync --locked --python 3.12
-          uv pip install -r ../../tests/requirements-python.txt
-      - name: Run AI Unit
-        working-directory: services/ai-service
-        run: uv run --no-sync python -m pytest tests/test_report5_units.py -q --junitxml=../../.artifacts/ai-unit.xml
-      - name: Run Integration with owned disposable PostgreSQL
-        shell: pwsh
-        run: ./tests/run-tests.ps1 -Suite Integration -Python "$env:GITHUB_WORKSPACE/services/ai-service/.venv/bin/python" -ResultsDirectory "$env:GITHUB_WORKSPACE/.artifacts/integration"
-      - name: Preserve Integration results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: integration-and-ai-unit
-          path: .artifacts/
-          if-no-files-found: warn

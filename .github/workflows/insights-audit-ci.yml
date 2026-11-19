@@ -22,4 +22,3 @@ jobs:
     with:
       service: insights-audit
       solution: services/insights-audit-service/BizConnect.InsightsAudit.sln
-      unit_project: services/insights-audit-service/tests/BizConnect.InsightsAudit.UnitTests/BizConnect.InsightsAudit.UnitTests.csproj

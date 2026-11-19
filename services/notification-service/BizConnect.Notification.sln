@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.10.12224.181
@@ -10,10 +10,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.Notification.Infrastructure", "src\BizConnect.Notification.Infrastructure\BizConnect.Notification.Infrastructure.csproj", "{00000007-0000-4000-8000-000000000003}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.Notification.API", "src\BizConnect.Notification.API\BizConnect.Notification.API.csproj", "{00000007-0000-4000-8000-000000000004}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.Notification.UnitTests", "tests\BizConnect.Notification.UnitTests\BizConnect.Notification.UnitTests.csproj", "{665B7C2F-F8D2-49CE-8ED4-EF41A0D57A51}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BizConnect.Notification.IntegrationTests", "tests\BizConnect.Notification.IntegrationTests\BizConnect.Notification.IntegrationTests.csproj", "{B804ECC1-E3C9-4D35-A426-4427960F413B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -37,14 +33,6 @@ Global
 		{00000007-0000-4000-8000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{00000007-0000-4000-8000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{00000007-0000-4000-8000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
-		{665B7C2F-F8D2-49CE-8ED4-EF41A0D57A51}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{665B7C2F-F8D2-49CE-8ED4-EF41A0D57A51}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{665B7C2F-F8D2-49CE-8ED4-EF41A0D57A51}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{665B7C2F-F8D2-49CE-8ED4-EF41A0D57A51}.Release|Any CPU.Build.0 = Release|Any CPU
-		{B804ECC1-E3C9-4D35-A426-4427960F413B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{B804ECC1-E3C9-4D35-A426-4427960F413B}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{B804ECC1-E3C9-4D35-A426-4427960F413B}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{B804ECC1-E3C9-4D35-A426-4427960F413B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

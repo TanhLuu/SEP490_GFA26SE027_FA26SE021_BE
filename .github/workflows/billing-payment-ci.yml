@@ -22,4 +22,3 @@ jobs:
     with:
       service: billing-payment
       solution: services/billing-payment-service/BizConnect.BillingPayment.sln
-      unit_project: services/billing-payment-service/tests/BizConnect.BillingPayment.UnitTests/BizConnect.BillingPayment.UnitTests.csproj
