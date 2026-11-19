@@ -145,9 +145,12 @@ class Settings(BaseSettings):
     document_docx_max_entries: int = Field(default=1000, ge=2, le=2000, validation_alias="AI_DOCUMENT_DOCX_MAX_ENTRIES")
     document_docx_max_uncompressed_bytes: int = Field(default=52428800, ge=1024, le=104857600, validation_alias="AI_DOCUMENT_DOCX_MAX_UNCOMPRESSED_BYTES")
     document_docx_max_compression_ratio: float = Field(default=100, ge=1, le=200, allow_inf_nan=False, validation_alias="AI_DOCUMENT_DOCX_MAX_COMPRESSION_RATIO")
-    maintenance_enabled: bool = Field(default=False, validation_alias="AI_MAINTENANCE_ENABLED")
+    # On by default: stale-execution recovery and the purges below (each purge keeps its own 0 = off switch).
+    maintenance_enabled: bool = Field(default=True, validation_alias="AI_MAINTENANCE_ENABLED")
     maintenance_interval_seconds: int = Field(default=3600, ge=1, le=86400, validation_alias="AI_MAINTENANCE_INTERVAL_SECONDS")
     projection_purge_after_days: int = Field(default=0, ge=0, le=3650, validation_alias="AI_PROJECTION_PURGE_AFTER_DAYS")
+    # Superseded B2B ranking runs (and their results) older than this are purged by maintenance; 0 keeps them.
+    recommendation_purge_after_days: int = Field(default=7, ge=0, le=3650, validation_alias="AI_RECOMMENDATION_PURGE_AFTER_DAYS")
     conversation_max_messages: int = Field(default=200, ge=2, le=1000, validation_alias="AI_CONVERSATION_MAX_MESSAGES")
     conversation_history_max_messages: int = Field(default=20, ge=0, le=60, validation_alias="AI_CONVERSATION_HISTORY_MAX_MESSAGES")
     conversation_input_max_chars: int = Field(default=32000, ge=1024, le=64000, validation_alias="AI_CONVERSATION_INPUT_MAX_CHARS")
