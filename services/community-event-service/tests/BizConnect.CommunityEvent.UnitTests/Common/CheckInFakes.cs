@@ -15,7 +15,6 @@ internal sealed class CheckInStore(EventStore events) : ICheckInStore
         var existing = Attendance.SingleOrDefault(a => a.EventId == attendance.EventId && a.RegistrationId == attendance.RegistrationId);
         if (existing is not null) return Task.FromResult((existing, true)); Attendance.Add(attendance); return Task.FromResult((attendance, false));
     }
-    public Task<bool> RegistrationInTenantAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult(events.Registrations.Any(r => r.RegistrationId == registration && events.Events.Any(e => e.EventId == r.EventId && e.TenantId == tenant)));
     public Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct)
     {
         var rows = Attendance.Where(a => a.EventId == eventId && (method is null || a.Method.ToString() == method)).ToArray();

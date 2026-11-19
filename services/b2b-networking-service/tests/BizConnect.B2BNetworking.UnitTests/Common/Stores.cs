@@ -86,9 +86,6 @@ public sealed class Outbox : IOutboxStore
     public readonly List<OutboxMessage> Messages = new();
     public IEnumerable<string> Types => Messages.Select(m => m.EventType);
     public Task AddAsync(OutboxMessage message, CancellationToken ct) { Messages.Add(message); return Task.CompletedTask; }
-    public Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int limit, CancellationToken ct) => Task.FromResult<IReadOnlyList<OutboxMessage>>(Messages);
-    public Task MarkPublishedAsync(Guid eventId, CancellationToken ct) => Task.CompletedTask;
-    public Task MarkFailedAsync(Guid eventId, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>Membership benefit quota of the company's package; can be exhausted.</summary>

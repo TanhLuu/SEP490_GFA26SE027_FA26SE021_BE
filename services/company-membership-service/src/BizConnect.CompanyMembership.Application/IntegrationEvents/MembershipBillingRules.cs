@@ -12,7 +12,6 @@ public static class MembershipBillingRules
     // envelope comes from the persisted Outbox instant, while JSON preserves original ticks.
     // Compare UTC microsecond buckets, never a broad clock-skew tolerance.
     public static bool SamePersistedInstant(DateTimeOffset left, DateTimeOffset right) => left.Offset == TimeSpan.Zero && right.Offset == TimeSpan.Zero && left.UtcTicks / TimeSpan.TicksPerMicrosecond == right.UtcTicks / TimeSpan.TicksPerMicrosecond;
-    public static bool ActiveCapability(MembershipStatus status) => status == MembershipStatus.ACTIVE;
     public static bool InvoiceStatus(string status) => status is "DRAFT" or "ISSUED" or "PAID" or "VOID";
     public static void Correlate(BillingInvoiceReference invoice, MembershipFeeInvoiceRequestV1 request)
     {

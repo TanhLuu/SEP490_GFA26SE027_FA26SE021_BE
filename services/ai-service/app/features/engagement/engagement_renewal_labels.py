@@ -1,10 +1,5 @@
 """Observed renewal labels, separate from activity drop-off. Never infer payment from an order's creation time."""
-import csv
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from types import SimpleNamespace
-
-from app.features.engagement.engagement_features import SIGNALS, features
 
 RENEWAL_TARGET = 'NON_RENEWAL_BY_TERM_END'
 RENEWAL_MODEL_PREFIX = 'engagement-ml-renewal-'
@@ -50,34 +45,3 @@ def renewal_label(row, *, now=None):
         return None
     return int(not renewed)
 
-
-def load_renewal_rows(path):
-    vectors, labels, groups, synthetic = [], [], [], []
-    seen = set()
-    with Path(path).open(encoding='utf-8-sig', newline='') as source:
-        for row in csv.DictReader(source):
-            label = renewal_label(row)
-            if label is None:
-                continue
-            if not row['company_key'] or row['synthetic'] not in {'true', 'false'}:
-                raise ValueError('Missing cohort provenance.')
-            identity = (row['company_key'], utc_time(row['window_end']))
-            if identity in seen:
-                raise ValueError('Duplicate company observation window.')
-            seen.add(identity)
-            if any(row[code + '_available'] not in {'true', 'false'} for code in SIGNALS):
-                raise ValueError('Invalid opportunity availability.')
-            signals = [SimpleNamespace(code=code, value=int(row[code]), available=row[code + '_available'] == 'true') for code in SIGNALS]
-            vector = features(signals)
-            if vector is None:
-                continue
-            vectors.append(vector)
-            labels.append(label)
-            groups.append(row['company_key'])
-            synthetic.append(row['synthetic'] == 'true')
-    from app.features.engagement.renewal_training import MIN_COMPANIES, MIN_PER_CLASS, MIN_ROWS
-    if len(vectors) < MIN_ROWS or len(set(groups)) < MIN_COMPANIES or min(labels.count(0), labels.count(1)) < MIN_PER_CLASS:
-        raise ValueError('Insufficient observed renewal cohorts.')
-    if any(synthetic) and not all(synthetic):
-        raise ValueError('Synthetic and observed cohorts must be evaluated separately.')
-    return vectors, labels, groups, all(synthetic)

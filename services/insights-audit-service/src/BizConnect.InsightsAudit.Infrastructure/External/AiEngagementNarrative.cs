@@ -10,9 +10,6 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
     IEngagementFlagStore? flags = null) : IEngagementNarrative
 {
     private static readonly JsonSerializerOptions Json = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
-    public async Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
-        => await AnalyzePreparedAsync(tenant, company, requestId, await PrepareAsync(tenant, company, requestId, ct), ct);
-
     public async Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
     {
         var snapshot = await facts.ReadAsync(tenant, company, false, requestId, ct);

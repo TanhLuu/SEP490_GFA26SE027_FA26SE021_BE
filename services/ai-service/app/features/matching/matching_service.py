@@ -4,19 +4,17 @@ from dataclasses import asdict
 from uuid import UUID
 
 from sqlalchemy import Float, and_, case, cast, func, literal, literal_column, or_, select
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.session import Database
 from app.models import AiMatchCandidate, AiMatchUnit, AiMatchUnitEmbedding
 from app.models.context import ContextVectorType
-from app.features.matching.schemas import MatchRequest, PreparedMatch, RankedCandidate
+from app.features.matching.schemas import PreparedMatch, RankedCandidate
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.matching.match_unit_embeddings import MatchUnitEmbeddings
 from app.features.matching.match_units import complement
 from app.features.matching.match_units import fragments
-from app.features.matching.matching_validation import prepare_match
 from app.features.knowledge.postgres_context_retriever import lexical_expression
 from app.providers.capacity import admitted
 from app.features.matching.product_relevance import PRODUCT_FIT_PROMPT, compatible_rows, product_label
@@ -176,16 +174,6 @@ class MatchingService:
         # Provider work must never run inside the database snapshot transaction.
         rows=await compatible_rows(self.database,self.settings,prepared,rows)
         return pool,self.best(rows,prepared)
-
-    async def match(self, request: MatchRequest) -> tuple[RankedCandidate, ...]:
-        prepared = prepare_match(request, self.settings)  # Validate before any DB work.
-        if self.database.sessions is None:
-            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
-        try:
-            _,candidates=await self.lexical_snapshot(prepared)
-            return candidates
-        except SQLAlchemyError:
-            raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
 
     @scoped_feature(MATCHING)
     async def semantic_snapshot(self, prepared):

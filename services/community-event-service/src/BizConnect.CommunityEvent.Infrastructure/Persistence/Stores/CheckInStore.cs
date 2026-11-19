@@ -39,7 +39,6 @@ public sealed class CheckInStore(CommunityEventDbContext db) : ICheckInStore
         return (attendance, false);
     }
 
-    public Task<bool> RegistrationInTenantAsync(Guid tenant, Guid registration, CancellationToken ct) => db.EventRegistrations.AnyAsync(r => r.RegistrationId == registration && db.Events.Any(e => e.EventId == r.EventId && e.TenantId == tenant), ct);
     public async Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct)
     {
         var query = db.Attendances.AsNoTracking().Where(a => a.EventId == eventId);

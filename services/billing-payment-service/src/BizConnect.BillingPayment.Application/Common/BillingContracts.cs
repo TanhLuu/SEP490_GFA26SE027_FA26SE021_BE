@@ -49,8 +49,3 @@ public sealed class BillingActor : IBillingActor
 }
 
 public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int Total);
-// <summary>Intentionally empty, not dead code: binding the optional body of activate/deactivate/default to it with strict
-/// JSON rejects any caller-supplied field (mass assignment) instead of silently ignoring it.</summary>
-public sealed class ConfigurationCommand
-{
-}

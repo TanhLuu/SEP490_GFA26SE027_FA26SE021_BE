@@ -115,27 +115,6 @@ public static class PlanVersionRules
         }
         return version;
     }
-    public static void AssignNewVersionNumber(this PlanVersion planVersion, int number)
-    {
-        if (number <= 0) throw new DomainValidationException("VersionNo must be greater than zero.");
-        planVersion.VersionNo = number;
-    }
-    public static void CloseAt(this PlanVersion planVersion, DateTimeOffset effectiveTo)
-    {
-        if (planVersion.EffectiveTo.HasValue)
-        {
-            throw new DomainValidationException("A closed PlanVersion cannot be closed again.");
-        }
-
-        var normalizedEffectiveTo = effectiveTo.ToUniversalTime();
-        if (normalizedEffectiveTo <= planVersion.EffectiveFrom)
-        {
-            throw new DomainValidationException(
-                "EffectiveTo must be later than the PlanVersion EffectiveFrom.");
-        }
-
-        planVersion.EffectiveTo = normalizedEffectiveTo;
-    }
     // Only the sale window changes. Subscription StartsAt/EndsAt and purchased benefits stay intact.
     public static void SupersedeAt(this PlanVersion planVersion, DateTimeOffset at)
     {

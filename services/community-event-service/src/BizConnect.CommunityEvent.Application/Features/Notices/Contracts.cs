@@ -25,7 +25,6 @@ public sealed record MemberNoticeView(Guid NoticeId, Guid TenantId, string Title
 /// <summary>A member company and the owner account that receives its notices.</summary>
 public sealed record NoticeOwner(Guid CompanyId, Guid AccountId);
 public sealed record NoticeAudiencePage(IReadOnlyList<NoticeOwner> Owners, bool HasMore);
-public sealed record NoticeCounts(int RecipientCount, int ReadCount);
 
 /// <summary>Association notices and their statistics (administration side).</summary>
 public interface INoticeStore

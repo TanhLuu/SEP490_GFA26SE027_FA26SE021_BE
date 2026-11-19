@@ -438,17 +438,6 @@ class ConversationService:
             plan=TurnPlan('ASK_CLARIFICATION')
         return plan, planning
 
-    async def _persist_pair(self, session, request, subject, message, count, execution_id, content, citations=(), *, topic=None):
-        if request.conversation_id is None:
-            return  # Stateless API retains execution metadata, not raw conversation content.
-        conversation = await self.owned(session, request.conversation_id, request.tenant_id,
-            subject, request.external_actor_id, row_lock=True)
-        for offset, role, value in ((1, 'USER', message), (2, 'ASSISTANT', content)):
-            session.add(AiConversationMessage(conversation_id=conversation.id, sequence_number=count + offset,
-                role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=execution_id,
-                citations=citation_records(citations,content,topic) if role == 'ASSISTANT' else []))
-        conversation.updated_at = utc_now()
-
     async def _cache_answer(self, cache, key, request, message, prompt, answer):
         if key is None or absence_answer(answer.content):
             return

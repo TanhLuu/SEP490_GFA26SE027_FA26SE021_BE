@@ -69,8 +69,6 @@ public sealed class InMemoryAccounts : IAccountLifecycleStore
     public Task<Account?> LockAccountAsync(Guid accountId, CancellationToken ct) => FindAccountAsync(accountId, ct);
     public Task<PasswordCredential?> CredentialAsync(Guid accountId, CancellationToken ct) => Task.FromResult(Credentials.GetValueOrDefault(accountId));
     public Task<AccountSecurityState?> SecurityAsync(Guid accountId, CancellationToken ct) => Task.FromResult(States.GetValueOrDefault(accountId));
-    public Task<AccountActionToken?> FindTokenAsync(byte[] hash, AccountActionTokenPurpose purpose, CancellationToken ct)
-        => Task.FromResult(Tokens.FirstOrDefault(t => t.Purpose == purpose && t.TokenHash.SequenceEqual(hash)));
     public Task<bool> ConsumeAsync(byte[] hash, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct)
     {
         var token = Tokens.FirstOrDefault(t => t.Purpose == purpose && t.TokenHash.SequenceEqual(hash)

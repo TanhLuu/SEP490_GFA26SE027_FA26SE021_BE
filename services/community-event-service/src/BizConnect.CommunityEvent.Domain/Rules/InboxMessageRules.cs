@@ -33,15 +33,4 @@ public static class InboxMessageRules
         entity.ProcessedAt = at.ToUniversalTime();
         entity.LastError = null;
     }
-
-    // Pass a sanitized diagnostic code, never a payload, credential or raw exception.
-    public static void MarkFailed(InboxMessage entity, string error)
-    {
-        if (entity.Status == InboxStatus.PROCESSED)
-            throw new InvalidOperationException("Completed messages are terminal.");
-        MessageData.Text(error, 2000);
-        entity.Status = InboxStatus.FAILED;
-        entity.RetryCount++;
-        entity.LastError = error;
-    }
 }

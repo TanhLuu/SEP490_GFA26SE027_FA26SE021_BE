@@ -63,8 +63,6 @@ public sealed class AccountLifecycleStore(IAMDbContext db) : IAccountLifecycleSt
         => db.PasswordCredentials.SingleOrDefaultAsync(x => x.AccountId == id, ct);
     public Task<AccountSecurityState?> SecurityAsync(Guid id, CancellationToken ct)
         => db.AccountSecurityStates.SingleOrDefaultAsync(x => x.AccountId == id, ct);
-    public Task<AccountActionToken?> FindTokenAsync(byte[] hash, AccountActionTokenPurpose purpose, CancellationToken ct)
-        => db.AccountActionTokens.AsNoTracking().SingleOrDefaultAsync(x => x.TokenHash == hash && x.Purpose == purpose, ct);
 
     public async Task<bool> ConsumeAsync(byte[] hash, AccountActionTokenPurpose purpose, DateTimeOffset now, CancellationToken ct)
         // The predicate arbitrates single use at the database; a pre-read alone cannot prevent concurrent token replay.

@@ -25,10 +25,6 @@ class EmbeddingService:
     def __init__(self, execution):
         self.execution = execution
 
-    async def embed(self, tenant, texts):
-        _, vectors = await self.embed_with_model(tenant, texts)
-        return vectors
-
     async def embed_with_model(self, tenant, texts, *, with_identity=False):
         if not 1 <= len(texts) <= 32 or any(not value.strip() or len(value) > 8000 for value in texts):
             raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)

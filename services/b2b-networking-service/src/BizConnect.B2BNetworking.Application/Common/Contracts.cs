@@ -47,8 +47,5 @@ public interface IProjectionStore
 public interface IOutboxStore
 {
     Task AddAsync(OutboxMessage message, CancellationToken cancellationToken);
-    Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int limit, CancellationToken cancellationToken);
-    Task MarkPublishedAsync(Guid eventId, CancellationToken cancellationToken);
-    Task MarkFailedAsync(Guid eventId, CancellationToken cancellationToken);
 }
 

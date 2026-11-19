@@ -23,7 +23,6 @@ public sealed record EngagementNarrativePreparation(string InteractionSummaryJso
 /// <summary>The AI service call that turns prepared member facts into observations and suggestions.</summary>
 public interface IEngagementNarrative
 {
-    Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct);
     Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct);
     Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct);
 }

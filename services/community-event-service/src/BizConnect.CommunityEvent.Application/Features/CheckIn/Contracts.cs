@@ -17,7 +17,6 @@ public interface ICheckInStore
 {
     Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct);
     Task<(Attendance Attendance, bool Duplicate)> InsertAttendanceAsync(Attendance attendance, CancellationToken ct);
-    Task<bool> RegistrationInTenantAsync(Guid tenant, Guid registration, CancellationToken ct);
     Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct);
     Task<PageResult<RegistrationCheckInDto>> RegistrationsAsync(Guid eventId, PageRequest page, string? status, bool? checkedIn, Guid? account, Guid? company, CancellationToken ct);
 }

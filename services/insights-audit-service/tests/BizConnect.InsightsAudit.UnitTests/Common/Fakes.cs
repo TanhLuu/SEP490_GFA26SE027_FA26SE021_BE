@@ -164,7 +164,6 @@ public sealed class FakeNarrative : IEngagementNarrative
 {
     public Exception? Failure { get; set; }
 
-    public Task<EngagementNarrativeView> AnalyzeAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct) => throw new NotSupportedException();
     public Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct) =>
         Task.FromResult(new EngagementNarrativePreparation("{}", "v1", "LOW"));
     public Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct) =>

@@ -7,16 +7,6 @@ namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 public static class PlatformCatalogRules
 {
     internal static bool MatchesConfiguration(PlanVersion? version, PlanConfigurationRequest configuration) => version is not null && version.PriceAmount == configuration.PriceAmount && version.BillingPeriod == configuration.BillingPeriod && (configuration.EffectiveFrom is null || configuration.EffectiveFrom == version.EffectiveFrom) && configuration.EffectiveTo == version.EffectiveTo && version.Features.Select(f => f.Feature.Code).ToHashSet().SetEquals(configuration.Features.Select(f => f.Code)) && version.Quotas.Select(q => (q.Quota.Code, q.LimitValue)).ToHashSet().SetEquals(configuration.Features.SelectMany(f => f.Quotas).Select(q => (q.Code, q.LimitValue))) && (version.AiModels() ?? []).SequenceEqual(configuration.AiModels ?? version.AiModels() ?? []);
-    internal static void EnsureAllReferencesExist(IReadOnlyCollection<Guid> requestedIds, IEnumerable<Guid> existingIds, string resourceName)
-    {
-        var existing = existingIds.ToHashSet();
-        var missing = requestedIds.Where(id => !existing.Contains(id)).Distinct().ToArray();
-        if (missing.Length > 0)
-        {
-            throw new NotFoundException($"{resourceName} IDs were not found: {string.Join(", ", missing)}.");
-        }
-    }
-
     internal static void EnsureDefinedStatus(CatalogStatus? status)
     {
         if (status.HasValue && !Enum.IsDefined(status.Value))
