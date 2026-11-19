@@ -1,6 +1,6 @@
 # Ghép đối tác B2B cho bài muốn mua / muốn bán
 
-Cập nhật ngày 07/11/2026 (quy cách, đơn tối thiểu, quy đổi đơn vị, góc nhìn chủ bài, phương án gom nguồn cung / phân phối lô hàng).
+Cập nhật ngày 19/11/2026 (xác minh mặt hàng trước khi xếp hạng, tính lại danh sách cũ).
 
 ## Tập bài được xét
 
@@ -8,13 +8,15 @@ Cập nhật ngày 07/11/2026 (quy cách, đơn tối thiểu, quy đổi đơn 
 - Loại chính doanh nghiệp đăng bài, bên bị chặn và bên đã bị ẩn khỏi gợi ý.
 - Bài cần mua chỉ so với bài bán, bài bán chỉ so với bài cần mua; bài đối ứng phải còn hiệu lực trong đúng hiệp hội.
 - Không lấy hồ sơ giới thiệu chung làm bằng chứng đáp ứng nhu cầu giao dịch khi không có bài đối ứng.
+- Hai danh mục con đã biết phải trùng nhau; nếu thiếu danh mục con thì đối chiếu danh mục cha đã biết.
+  Bài thiếu danh mục vẫn phải qua kiểm tra sản phẩm bằng model, không tự động được chấp nhận.
 
 ## Dữ liệu và xếp hạng
 
-`MatchingText.Profile` phiên bản `profile8` chỉ chứa tiêu đề hồ sơ doanh nghiệp: tên, ngành nghề và giới thiệu.
+`MatchingText.Profile` phiên bản `profile10` chỉ chứa tiêu đề hồ sơ doanh nghiệp: tên, ngành nghề và giới thiệu.
 Bài đăng được gửi riêng qua `posts`: mã bài, BUY/SELL, phiên bản bài và toàn bộ nội dung. Mỗi bài đặt tiêu đề,
-thông tin doanh nghiệp, giá/số lượng/thời gian, quy cách, quy cách đóng gói, đơn tối thiểu và mô tả trong văn bản tìm kiếm. Địa điểm giao nhận vẫn lưu để xem
-bài, nhưng không được đưa vào văn bản chấm điểm hay đối chiếu.
+BUY/SELL, danh mục, quy cách sản phẩm và mô tả trong văn bản tìm kiếm. Giới thiệu doanh nghiệp và các trường giá,
+số lượng, thời gian không đưa vào văn bản chấm điểm. Các trường giao dịch vẫn được đối chiếu riêng bên dưới.
 
 AI chia văn bản thành các đoạn tối đa 1.500 ký tự (tối đa 6.000 byte UTF-8), giữ tất cả các đoạn và phần cuối bài.
 Không còn cắt mô tả bài ở 900 ký tự, gộp tất cả bài vào 20.000 ký tự hoặc chỉ giữ 64 đơn vị đầu. Projection được
@@ -24,12 +26,20 @@ Mỗi đoạn mang mã bài/phiên bản gốc; nội dung có chuỗi giống m
 `ai_match_units` lưu đoạn, `ai_match_unit_embeddings` lưu vector theo đoạn và danh tính model. Đoạn không đổi nội
 dung được sao chép vector sang phiên bản projection mới. Thay đổi version bài vẫn làm mới bằng chứng và cache.
 
-1. Tìm cụm hai âm tiết bằng PostgreSQL FTS; lấy tối đa 60 doanh nghiệp tốt nhất theo từ khóa.
-2. Nếu có model embedding và quyền sử dụng: pgvector xét mọi đoạn đối ứng hợp lệ, lấy đoạn tốt nhất của tối đa
-   60 doanh nghiệp theo nghĩa, bổ sung đoạn khớp từ khóa. Một doanh nghiệp nhiều bài không chiếm hết pool.
+1. Tìm cụm hai âm tiết của tiêu đề bằng PostgreSQL FTS, lấy tối đa 60 đoạn theo từ khóa.
+2. Nếu có model embedding và quyền sử dụng: pgvector xét mọi đoạn đối ứng hợp lệ, lấy tối đa 60 đoạn theo nghĩa,
+   bổ sung đoạn khớp từ khóa. Giữ tối đa ba đoạn mỗi doanh nghiệp trước bước kiểm tra sản phẩm.
 3. Điểm đoạn = `(cosine + 0,2 × điểm từ khóa / điểm từ khóa cao nhất) / 1,2`, giới hạn 0–1. Không có model
    embedding thì dùng FTS. Điểm phản ánh độ liên quan nội dung, không phải tỷ lệ đáp ứng hay xác suất thành công.
-4. Kết quả giữ nguyên mã đoạn thắng, mã bài và phiên bản bài. Các trường này theo kết quả qua AI, DB B2B, điều
+4. Với cặp BUY/SELL, model CHAT xác minh từng cặp: hàng hóa/dịch vụ bán có trực tiếp đáp ứng nhu cầu mua không.
+   Cùng ngành, cùng bao bì, VAT hay yêu cầu tiếp xúc thực phẩm không đủ để ghép. Chấp nhận tên tương đương Việt/Anh;
+   không ghép máy móc, phụ kiện hoặc nguyên liệu cần biến đổi thành mặt hàng khác. Bằng chứng mỗi phía tối đa
+   3.000 byte UTF-8; kết luận không rõ ràng là không phù hợp. Schema bắt buộc một boolean, không sửa đầu ra lỗi
+   thành kết quả hợp lệ. Mất model, lỗi hoặc hủy yêu cầu không được lưu thành danh sách READY rỗng.
+5. Chỉ chọn đoạn tốt nhất của mỗi doanh nghiệp sau khi xác minh; không có cặp phù hợp thì trả danh sách rỗng.
+   Cả nhánh embedding và nhánh FTS đều áp dụng bước này. Đây là capability `recommendation.product-fit`
+   thuộc quyền `B2B_NETWORKING`, độc lập chatbot tài liệu. Provider chạy ngoài transaction DB, nhường slot cho chat.
+6. Kết quả giữ nguyên mã đoạn thắng, mã bài và phiên bản bài. Các trường này theo kết quả qua AI, DB B2B, điều
    kiện giao dịch, lời giải thích và liên kết trên giao diện; không chọn lại bài bằng một thuật toán từ khóa khác.
 
 Câu hỏi dài được tạo vector từ tất cả các đoạn của nó. Mỗi lượt chỉ bổ sung tối đa 93 vector bài còn thiếu.
@@ -61,7 +71,9 @@ cách đóng gói mà bài không khai, không quy đổi đơn vị tùy vùng 
 | Thời gian | Các khoảng giao hàng giao nhau / không giao nhau | Một bên chưa có mốc nào |
 
 Mốc thời gian chỉ có một đầu được hiểu là không giới hạn ở đầu còn lại. "Giao nhau" không có nghĩa là giao đủ hàng
-trong khoảng đó. Quy cách (`specification`) chỉ hiển thị cạnh nhau, không so tự động. Không so địa điểm. Giá, số lượng và thời gian vẫn là thông tin tùy chọn; để trống hiển thị UNKNOWN, không coi là không đáp ứng.
+trong khoảng đó. Quy cách (`specification`) hiển thị cạnh nhau, không gán MET/NOT_MET trong bảng điều kiện.
+Model có đọc quy cách để lọc sản phẩm liên quan ở bước ghép; kết luận này không xác nhận chất lượng hay chứng nhận sản phẩm.
+Không so địa điểm. Giá, số lượng và thời gian vẫn là thông tin tùy chọn; để trống hiển thị UNKNOWN, không coi là không đáp ứng.
 Mọi thông tin này do bên đăng khai báo, cần trao đổi để xác nhận thực tế. Các kết quả MET/NOT_MET/UNKNOWN hiển
 thị riêng với điểm liên quan, không gộp thành phần trăm.
 
@@ -99,7 +111,10 @@ Phương án tính trên danh sách đã lưu và dữ liệu bài mới nhất,
   ràng buộc hai trường cùng null hoặc cùng có giá trị với version không âm.
 - Đây là migration bổ sung, không xóa bảng/cột hay dữ liệu nghiệp vụ cũ. Đã áp dụng trên DB dev sau khi kiểm tra
   không có migration ngoài phạm vi đang chờ, tạo và kiểm tra bản sao lưu.
-- AI và B2B phải chạy code mới cùng hợp đồng. Lần ghép tiếp theo B2B tự gửi lại projection `profile8`.
+- AI và B2B phải chạy code mới cùng hợp đồng. Lần ghép tiếp theo B2B tự gửi lại projection `profile10`.
+- Danh sách có revision `product1.` trong `CandidateSetVersion` (vẫn dài 64 ký tự). Worker tính lại danh sách cũ;
+  GET ẩn kết quả chưa qua revision này và trả PENDING đến khi có kết quả mới. Không cần migration DB cho thay đổi này.
+- `Matching:TimeoutSeconds` mặc định 180; HttpClient và timeout toàn lượt dùng chung cấu hình để tránh ngắt ở 15 giây.
 - B2B `20261107093607_AddTradeSpecificationsAndUnitConversion`: `BusinessNeed.Specification`, `MinOrderQuantity`,
   `PackContentQuantity`, `PackContentUnitId` (FK); `MeasurementUnit.BaseUnitId` (FK tự tham chiếu), `FactorToBase`;
   ràng buộc CK_BusinessNeed_MinOrder, CK_BusinessNeed_Pack, CK_MeasurementUnit_Conversion; nạp danh mục đơn vị chuẩn
@@ -120,3 +135,6 @@ tập độc lập đủ lớn để suy rộng độ chính xác. Có truy vấ
 Các phép đo này dùng adapter vector chẩn đoán trực tiếp, không đo quota, đăng nhập, mạng Gateway, giao diện hay
 lời giải thích model. Lượt đầu gồm tạo vector bài mất khoảng 2,65 giây; các lượt đã có vector trong bộ mẫu khoảng
 0,10–0,23 giây. Không áp các thời gian này thành cam kết cho hiệp hội lớn hoặc toàn luồng người dùng.
+
+Các số đo năm 2026-10 ở trên có trước bước xác minh sản phẩm. Kiểm chứng revision mới được ghi trong
+`AI-PRODUCT-MATCHING-VALIDATION-20261119.md`.

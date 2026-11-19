@@ -3,7 +3,7 @@ from app.features.execution.feature_scope import MATCHING, scoped_feature
 from dataclasses import asdict
 from uuid import UUID
 
-from sqlalchemy import Float, case, cast, func, literal, literal_column, or_, select
+from sqlalchemy import Float, and_, case, cast, func, literal, literal_column, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +19,7 @@ from app.features.matching.match_units import fragments
 from app.features.matching.matching_validation import prepare_match
 from app.features.knowledge.postgres_context_retriever import lexical_expression
 from app.providers.capacity import admitted
+from app.features.matching.product_relevance import PRODUCT_FIT_PROMPT, compatible_rows, product_label
 
 # Units considered per ranking: the best keyword matches plus the nearest vectors over every eligible unit.
 LEXICAL_POOL = 60
@@ -30,7 +31,7 @@ MAX_FILL = 93
 # multilingual-weak embeddings rank generic profiles too close, word-pair matches correct that.
 KEYWORD_WEIGHT = 0.2
 # A leaf is a strong caller-validated product hint; its parent is a weaker hint.
-# Bonuses improve generic descriptions without excluding uncategorized or cross-category candidates.
+# Bonuses rank eligible categories; directed requests additionally filter known conflicting categories.
 CATEGORY_LEAF_WEIGHT = 0.15
 CATEGORY_PARENT_WEIGHT = 0.05
 
@@ -75,7 +76,7 @@ def query_vector(vectors):
 class MatchingService:
     """Ranks candidates through their match units (company profile and business posts): PostgreSQL keyword
     relevance over word pairs, and, with an embedding model, cosine similarity over stored unit vectors plus a
-    keyword bonus. A candidate takes the score of its best unit. Deterministic; no LLM."""
+    keyword bonus. Directed trade pairs pass product verification before choosing a company's best unit."""
     def __init__(self, database: Database, settings: Settings):
         self.database, self.settings = database, settings
 
@@ -93,7 +94,17 @@ class MatchingService:
     def unit_filters(self, prepared: PreparedMatch):
         # Directed requests compare only opposite posts. A profile is not evidence of a trade offer.
         opposite = complement(prepared.request.subject_direction)
-        return [AiMatchUnit.candidate_id == AiMatchCandidate.id, *self.candidate_filters(prepared),
+        categories=[]
+        if opposite:
+            request=prepared.request
+            parent=(or_(AiMatchUnit.parent_category_code==request.parent_category_code,
+                        AiMatchUnit.parent_category_code.is_(None)) if request.parent_category_code else literal(True))
+            if request.category_code:
+                categories=[or_(AiMatchUnit.category_code==request.category_code,
+                    and_(AiMatchUnit.category_code.is_(None),parent))]
+            elif request.parent_category_code:
+                categories=[parent]
+        return [AiMatchUnit.candidate_id == AiMatchCandidate.id, *self.candidate_filters(prepared), *categories,
                 *([AiMatchUnit.kind == "POST", AiMatchUnit.direction == opposite,
                    AiMatchUnit.external_post_id.is_not(None)] if opposite else [])]
 
@@ -107,12 +118,13 @@ class MatchingService:
                 if request.category_code else case((AiMatchUnit.parent_category_code == request.parent_category_code, CATEGORY_PARENT_WEIGHT), else_=0.0)
                 if request.parent_category_code else literal(0.0))
         return select(AiMatchUnit.id.label("unit_id"), AiMatchUnit.external_post_id.label("matched_post_id"),
+            AiMatchUnit.content.label('product_content'),
             AiMatchUnit.post_version.label("matched_post_version"), AiMatchUnit.category_code, AiMatchUnit.parent_category_code,
             bonus.label("category_bonus"), *_candidate_columns(), *columns).select_from(AiMatchUnit).join(
             AiMatchCandidate, AiMatchUnit.candidate_id == AiMatchCandidate.id).where(*self.unit_filters(prepared))
 
     def lexical(self, prepared: PreparedMatch, limit: int):
-        expression = lexical_expression(prepared.query_text)
+        expression = lexical_expression(product_label(prepared.query_text) if prepared.request.subject_direction else prepared.query_text)
         if not expression:
             return None
         query = func.to_tsquery(literal_column("'simple'::regconfig"), expression)
@@ -122,13 +134,13 @@ class MatchingService:
 
     @staticmethod
     def diverse(statement, limit):
-        """Do not let one company with many near-identical posts occupy the entire retrieval pool."""
+        """Keep alternatives until product verification, bounded to three units per company."""
         units = statement.order_by(None).subquery()
         ordering = units.c.score + units.c.category_bonus if 'category_bonus' in units.c else units.c.score
         ranked = select(*units.c, func.row_number().over(partition_by=units.c.candidate_id,
             order_by=(ordering.desc(), units.c.unit_id)).label("_position")).subquery()
         ordering = ranked.c.score + ranked.c.category_bonus if 'category_bonus' in ranked.c else ranked.c.score
-        return select(*(column for column in ranked.c if column.key != "_position")).where(ranked.c._position == 1) \
+        return select(*(column for column in ranked.c if column.key != "_position")).where(ranked.c._position <= 3) \
             .order_by(ordering.desc(), ranked.c.external_candidate_id).limit(limit)
 
     async def pool(self, session: AsyncSession, prepared: PreparedMatch) -> tuple:
@@ -156,19 +168,22 @@ class MatchingService:
             matched_post_version=row.get("matched_post_version"))
             for index, row in enumerate(ordered[:prepared.top_k], 1))
 
-    async def rank(self, session: AsyncSession, prepared: PreparedMatch) -> tuple[RankedCandidate, ...]:
-        statement = self.lexical(prepared, limit=max(LEXICAL_POOL, prepared.top_k * 10))
-        if statement is None:
-            return ()
-        return self.best((await session.execute(statement)).mappings().all(), prepared)
+    async def lexical_snapshot(self, prepared):
+        statement=self.lexical(prepared,limit=LEXICAL_POOL)
+        async with self.database.sessions() as session:
+            pool=await self.pool(session,prepared)
+            rows=list((await session.execute(statement)).mappings().all()) if statement is not None else []
+        # Provider work must never run inside the database snapshot transaction.
+        rows=await compatible_rows(self.database,self.settings,prepared,rows)
+        return pool,self.best(rows,prepared)
 
     async def match(self, request: MatchRequest) -> tuple[RankedCandidate, ...]:
         prepared = prepare_match(request, self.settings)  # Validate before any DB work.
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
         try:
-            async with self.database.sessions() as session:
-                return await self.rank(session, prepared)
+            _,candidates=await self.lexical_snapshot(prepared)
+            return candidates
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE) from None
 
@@ -183,7 +198,9 @@ class MatchingService:
             async with self.database.sessions() as session:
                 try:
                     entitlement = await require_entitlement(session, prepared.request.tenant_id)
-                    manifest = await model_manifest(session, entitlement, required_kind='EMBEDDING')
+                    embeddings = await model_manifest(session, entitlement, required_kind='EMBEDDING')
+                    chat = await model_manifest(session, entitlement) if prepared.request.subject_direction else None
+                    manifest = dict(embeddings=embeddings,product_verifier=chat) if embeddings is not None else None
                 except ExecutionError as error:
                     if error.code not in {ErrorCode.ENTITLEMENT_DENIED, ErrorCode.MODEL_NOT_CONFIGURED}:
                         raise
@@ -197,7 +214,7 @@ class MatchingService:
                 ticket = await cache.ticket(prepared.request.tenant_id, 'matching', dict(
                     request=prepared.request.model_dump(mode='json', exclude={'idempotency_key'}),
                     query=prepared.query_text, top_k=prepared.top_k, pool=pool, units=[tuple(row) for row in units],
-                    models=manifest, algorithm='units-category-v2', weight=KEYWORD_WEIGHT,
+                    models=manifest, algorithm='direct-product-v3', product_prompt=PRODUCT_FIT_PROMPT.version, weight=KEYWORD_WEIGHT,
                     category_weights=[CATEGORY_LEAF_WEIGHT, CATEGORY_PARENT_WEIGHT],
                     lexical_pool=LEXICAL_POOL, semantic_pool=SEMANTIC_POOL))
                 value = await cache.get(ticket)
@@ -279,4 +296,7 @@ class MatchingService:
         top = max(keyword.values(), default=0.0) or 1.0
         rows = [{**row, "score": min(1.0, max(0.0, (float(row["score"]) + KEYWORD_WEIGHT * keyword.get(row["unit_id"], 0.0) / top)
                                               / (1 + KEYWORD_WEIGHT)))} for row in rows]
+        rows=[row for row in rows if category_score(float(row['score']),prepared.request,
+            row.get('category_code'),row.get('parent_category_code'))>=self.settings.match_semantic_min_score]
+        rows=await compatible_rows(self.database,self.settings,prepared,rows)
         return pool, self.best(rows, prepared, self.settings.match_semantic_min_score)

@@ -14,7 +14,7 @@ public sealed class MatchingLimits
     public int MaxTopK { get; set; } = 20;
     public int MaxTextCharacters { get; set; } = 2000;
     public int MaxIndustriesPerCompany { get; set; } = 10;
-    public int TimeoutSeconds { get; set; } = 60;
+    public int TimeoutSeconds { get; set; } = 180;
     /// <summary>How many of the most relevant recommendations a sourcing or distribution plan may combine.</summary>
     public int SupplyPlanCandidates { get; set; } = 10;
     public void Validate()
@@ -106,6 +106,8 @@ public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid
 /// <summary>Text projected to the AI Service; shared by the AI client and change detection.</summary>
 public static class MatchingText
 {
+    public const string RecommendationVersionPrefix = "product1.";
+
     /// <summary>Company header only. Posts are projected separately, so no aggregate text limit drops later posts.</summary>
     public static string Profile(MatchingCompany company)
     {
@@ -115,20 +117,20 @@ public static class MatchingText
         return text.ToString();
     }
 
-    public static string Post(MatchingCompany company, MatchingPost post) =>
-        $"{post.Direction}: {post.Title}\n{Category(post.CategoryName, post.ParentCategoryName)}{Profile(company)}\n{post.Trade?.EvidenceText(post.UnitName, includeLocation: false, post.PackContentUnitName)}{post.Description}";
+    public static string Post(MatchingPost post) =>
+        $"{post.Direction}: {post.Title}\n{Category(post.CategoryName, post.ParentCategoryName)}Quy cách sản phẩm: {post.Trade?.Specification}\n{post.Description}";
 
     public static string Query(MatchingSubject subject)
     {
         var text = new StringBuilder(subject.Title).Append('\n').Append(subject.Classification).Append('\n');
         text.Append(Category(subject.CategoryName, subject.ParentCategoryName));
-        text.Append(subject.Trade?.EvidenceText(subject.UnitName, includeLocation: false, subject.PackContentUnitName)).Append(subject.Description);
+        text.Append("Quy cách sản phẩm: ").Append(subject.Trade?.Specification).Append('\n').Append(subject.Description);
         return Limit(text.ToString(), 8000);
     }
 
     /// <summary>Changes when the company's projected profile text changes.</summary>
-    public static string ProfileVersion(MatchingCompany company) => $"profile9.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
-            .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{x.ParentCategoryCode}:{x.CategoryCode}:{Post(company, x)}")))[..16]}";
+    public static string ProfileVersion(MatchingCompany company) => $"profile10.{company.SourceVersion}.{Hash(Profile(company) + string.Concat((company.Posts ?? []).OrderBy(x => x.BusinessNeedId)
+            .Select(x => $"\n{x.BusinessNeedId:D}:{x.SourceVersion}:{x.ParentCategoryCode}:{x.CategoryCode}:{Post(x)}")))[..16]}";
 
     /// <summary>Fewer meaningful words than this in a post's own title and description: it is not sent for ranking.</summary>
     public const int MinMeaningfulWords = 3;
@@ -156,7 +158,8 @@ public static class MatchingText
             text.Append(company.CompanyId.ToString("N")).Append(':').Append(ProfileVersion(company)).Append('\n');
         text.Append('|');
         foreach (var id in excluded.Distinct().Order()) text.Append(id.ToString("N")).Append('\n');
-        return Hash(text.ToString());
+        // Fits the existing 64-character column and identifies verified-product rankings.
+        return RecommendationVersionPrefix + Hash(text.ToString())[..55];
     }
 
     public static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

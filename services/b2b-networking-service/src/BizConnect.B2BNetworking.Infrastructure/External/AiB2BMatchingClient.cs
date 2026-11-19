@@ -139,7 +139,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
                             profile_text = MatchingText.Profile(x.Company),
                             posts = (x.Company.Posts ?? []).Select(post => new {
                                 external_post_id = post.BusinessNeedId, direction = post.Direction,
-                                post_version = post.SourceVersion, content = MatchingText.Post(x.Company, post),
+                                post_version = post.SourceVersion, content = MatchingText.Post(post),
                                 category_code = post.CategoryCode, parent_category_code = post.ParentCategoryCode
                             }).ToArray(),
                         }, ct);

@@ -14,10 +14,11 @@ Luồng chính: Business đăng bài **Muốn Mua / Muốn Bán** → nhận g�
 ## Gợi ý
 
 - Gợi ý và nội dung đưa vào AI chỉ lấy trong hiệp hội tương ứng, không gồm tin nhắn, lịch hẹn hay tài liệu riêng.
-- Ưu tiên doanh nghiệp có bài ngược chiều BUY ↔ SELL đang hoạt động trong cùng hiệp hội. Khi không có đối tác ngược chiều đủ điều kiện, dùng nhóm doanh nghiệp đủ điều kiện còn lại.
+- Chỉ ghép bài ngược chiều BUY ↔ SELL đang hoạt động trong cùng hiệp hội. Lọc danh mục đã biết và dùng model xác minh mặt hàng/dịch vụ trước khi xếp hạng; không có cặp phù hợp thì trả danh sách rỗng.
 - Loại tác giả, doanh nghiệp bị chặn và gợi ý đã ẩn. BE kiểm tra lại kết quả AI trước khi trả về và khi đọc danh sách đã lưu.
 - Giao diện hiển thị **thứ hạng**, không đổi điểm lexical/cosine thành phần trăm phù hợp hoặc cam kết thành công.
 - Danh sách lưu sẵn được worker cập nhật; thay đổi điều kiện ghép BUY/SELL dùng chung cách tính phiên bản với worker để tránh làm mới lặp lại khi dữ liệu không đổi.
+- Kết quả từ thuật toán cũ chưa xác minh sản phẩm được ẩn và trả `PENDING` trong lúc worker tính lại; danh sách đã xác minh nhưng không có đối tác là `READY` với `items: []`.
 
 ## Kết nối và lịch hẹn
 
