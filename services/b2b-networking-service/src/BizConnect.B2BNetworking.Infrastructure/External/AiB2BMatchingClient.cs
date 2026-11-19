@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.B2BNetworking.Application.Features.Matching;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -23,7 +24,7 @@ namespace BizConnect.B2BNetworking.Infrastructure.External;
 /// Ranking uses PostgreSQL full-text relevance and reusable embeddings; generated explanations do not set ranks.
 /// </summary>
 public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, IAiCandidateSyncStore sync,
-    Microsoft.AspNetCore.Http.IHttpContextAccessor? context = null) : IB2BMatchingAiClient
+    Microsoft.AspNetCore.Http.IHttpContextAccessor? context = null, ILogger<AiB2BMatchingClient>? logger = null) : IB2BMatchingAiClient
 {
     public const string Subject = "b2b-networking-service";
     private const string CandidatePrefix = "b2b:";
@@ -225,8 +226,15 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
             {
                 using var problem = JsonDocument.Parse(buffer.ToArray());
                 var code = problem.RootElement.TryGetProperty("code", out var value) ? value.GetString() : null;
+                logger?.LogWarning("AI Service refused {Path} with {Status} {Code}", path, (int)response.StatusCode, code);
                 if (code == "AI_MATCH_INDEXING_IN_PROGRESS") throw new RequestFailure(503, "AI_MATCHING_INDEXING_IN_PROGRESS");
                 if (code is "AI_RATE_LIMITED" or "AI_BUSY") throw new RequestFailure(code == "AI_RATE_LIMITED" ? 429 : 503, code);
+                // Switched off on purpose (provider, model or the association's AI policy), not an outage.
+                // Models come from the platform-wide AI configuration: a disabled provider leaves every association without one.
+                if (code is "AI_PROVIDER_DISABLED" or "AI_PROVIDER_CONFIGURATION_INVALID" or "AI_MODEL_DISABLED" or "AI_MODEL_NOT_CONFIGURED")
+                    throw new RequestFailure(503, MatchingAvailabilityCodes.Disabled);
+                if (code is "AI_ENTITLEMENT_DENIED" or "AI_TENANT_DISABLED" or "AI_TENANT_NOT_CONFIGURED")
+                    throw new RequestFailure(503, MatchingAvailabilityCodes.TenantDisabled);
                 throw Unavailable();
             }
             return JsonSerializer.Deserialize<T>(buffer.ToArray(), Json) ?? throw Unavailable();
@@ -241,7 +249,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
         external is not null && external.StartsWith(CandidatePrefix, StringComparison.Ordinal)
         && Guid.TryParseExact(external[CandidatePrefix.Length..], "D", out var id) ? id : null;
 
-    private static RequestFailure NotConfigured() => new(503, "AI_MATCHING_NOT_CONFIGURED");
+    private static RequestFailure NotConfigured() => new(503, MatchingAvailabilityCodes.NotConfigured);
     private static RequestFailure Unavailable() => new(503, "AI_MATCHING_UNAVAILABLE");
 
     private sealed record RecommendationResponse(Guid? RecommendationRunId, Guid TenantId, string SubjectType, string ExternalSubjectId,

@@ -1,12 +1,14 @@
 using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.Matching;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.RefreshRecommendation;
 
 /// <summary>Recomputes one due list. Runs without an actor; one command per DI scope.</summary>
 public sealed class RefreshRecommendationCommandHandler(IRecommendationStore store, MatchingActions matching, IB2BPackageAccess package,
-    IClock clock, RecommendationRefreshOptions options) : IRequestHandler<RefreshRecommendationCommand, bool>
+    IClock clock, RecommendationRefreshOptions options, ILogger<RefreshRecommendationCommandHandler>? logger = null)
+    : IRequestHandler<RefreshRecommendationCommand, bool>
 {
     public async Task<bool> Handle(RefreshRecommendationCommand request, CancellationToken ct)
     {
@@ -28,6 +30,11 @@ public sealed class RefreshRecommendationCommandHandler(IRecommendationStore sto
         catch (RequestFailure e) when (e.Status is >= 400 and < 500) { await store.DeleteAsync(key, ct); return true; }
         catch (RequestFailure e) { await store.FailAsync(key, e.Code, clock.UtcNow, ct); return true; }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception) { await store.FailAsync(key, "RECOMMENDATION_REFRESH_FAILED", clock.UtcNow, ct); return true; }
+        catch (Exception error)
+        {
+            logger?.LogError(error, "Recommendation refresh for {SubjectType} {SubjectId} failed", key.SubjectType, key.SubjectId);
+            await store.FailAsync(key, "RECOMMENDATION_REFRESH_FAILED", clock.UtcNow, ct);
+            return true;
+        }
     }
 }

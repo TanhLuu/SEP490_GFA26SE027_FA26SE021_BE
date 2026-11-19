@@ -6,12 +6,17 @@ namespace BizConnect.B2BNetworking.Application.Features.Matching;
 public static class MatchingResponseValidation
 {
     /// <param name="supplyPlanCandidates">How many top items a sourcing/distribution plan may combine; no plan when null.</param>
-    public static RecommendationsView Validate(MatchingContext original, MatchingContext fresh, AiMatchingResult result, int? supplyPlanCandidates = null)
+    /// <param name="basic">The result comes from <see cref="BasicMatching"/>; an AI answer can never claim its score kind.</param>
+    public static RecommendationsView Validate(MatchingContext original, MatchingContext fresh, AiMatchingResult result, int? supplyPlanCandidates = null,
+        bool basic = false)
     {
+        bool KnownKind(AiCompanyRecommendation x) => basic
+            ? x.ScoreKind == BasicMatching.ScoreKind && x.LexicalScore <= 1
+            : x.ScoreKind is "LEXICAL_FTS" or "EMBEDDING_COSINE" && !(x.ScoreKind == "EMBEDDING_COSINE" && x.LexicalScore > 1);
         if (result is null || result.Items is null || result.TenantId != original.TenantId ||
             result.SubjectId != original.Subject.SubjectId || result.SubjectType != original.Subject.SubjectType ||
             result.Items.Count > original.TopK || result.Items.Any(x => x is null || x.CompanyId == Guid.Empty ||
-                x.Rank < 1 || !double.IsFinite(x.LexicalScore) || x.LexicalScore < 0 || x.ScoreKind is not ("LEXICAL_FTS" or "EMBEDDING_COSINE") || (x.ScoreKind == "EMBEDDING_COSINE" && x.LexicalScore > 1)) ||
+                x.Rank < 1 || !double.IsFinite(x.LexicalScore) || x.LexicalScore < 0 || !KnownKind(x)) ||
             result.Items.Select(x => x.CompanyId).Distinct().Count() != result.Items.Count ||
             result.Items.Select(x => x.Rank).Distinct().Count() != result.Items.Count)
             throw new RequestFailure(502, "AI_MATCHING_INVALID_RESPONSE");
@@ -39,7 +44,7 @@ public static class MatchingResponseValidation
             original.UnitCatalog, max) : null;
         // Uncontracted explanation text is deliberately not surfaced or used as a ranking input.
         return new(original.TenantId, original.Subject.SubjectType, original.Subject.SubjectId,
-            items.Any(x => x.View.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : "DETERMINISTIC_LEXICAL", "AVAILABLE",
+            basic ? BasicMatching.RankingMethod : items.Any(x => x.View.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : "DETERMINISTIC_LEXICAL", "AVAILABLE",
             items.Select(x => x.View).ToArray(), plan);
     }
 }

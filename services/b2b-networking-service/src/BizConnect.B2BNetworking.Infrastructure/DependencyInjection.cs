@@ -60,6 +60,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
         services.AddScoped<Application.Features.Matching.IMatchingContextStore, MatchingContextStore>();
         services.AddSingleton<IAiCandidateSyncStore, DbAiCandidateSyncStore>();
+        // Replaces the per-process pause registered by the Application layer: all instances share it through Redis.
+        services.AddSingleton<Application.Features.Matching.IMatchingAvailability, SharedMatchingAvailability>();
         var matchingLimits = configuration.GetSection("Matching").Get<Application.Features.Matching.MatchingLimits>() ?? new();
         matchingLimits.Validate();
         services.AddSingleton(matchingLimits);

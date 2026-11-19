@@ -277,6 +277,45 @@ public sealed class RedisRuntime : IReadCache, IAsyncDisposable
         catch (Exception e) when (DependencyFailure(e, ct)) { Failed("state-bump"); return false; }
     }
 
+    /// <summary>A short-lived marker shared by every instance of this service (for example "AI Service paused") on the
+    /// control connection; null when Redis control is off or unreachable, so callers keep their local view.</summary>
+    public async Task<TimeSpan?> FlagRemainingAsync(string key, CancellationToken ct)
+    {
+        if (!ControlEnabled || CoolingDown) return null;
+        try
+        {
+            var database = await Database(control, ct);
+            var left = await database!.KeyTimeToLiveAsync(Prefix + ":flag:" + key).WaitAsync(ct);
+            Succeeded();
+            return left ?? TimeSpan.Zero;
+        }
+        catch (Exception e) when (DependencyFailure(e, ct)) { Failed("flag-get"); return null; }
+    }
+
+    public async Task FlagSetAsync(string key, TimeSpan ttl, CancellationToken ct)
+    {
+        if (!ControlEnabled || CoolingDown || ttl <= TimeSpan.Zero) return;
+        try
+        {
+            var database = await Database(control, ct);
+            await database!.StringSetAsync(Prefix + ":flag:" + key, "1", ttl).WaitAsync(ct);
+            Succeeded();
+        }
+        catch (Exception e) when (DependencyFailure(e, ct)) { Failed("flag-set"); }
+    }
+
+    public async Task FlagClearAsync(string key, CancellationToken ct)
+    {
+        if (!ControlEnabled || CoolingDown) return;
+        try
+        {
+            var database = await Database(control, ct);
+            await database!.KeyDeleteAsync(Prefix + ":flag:" + key).WaitAsync(ct);
+            Succeeded();
+        }
+        catch (Exception e) when (DependencyFailure(e, ct)) { Failed("flag-clear"); }
+    }
+
     private static bool DependencyFailure(Exception e, CancellationToken ct) =>
         e is RedisException or TimeoutException or IOException || e is OperationCanceledException && !ct.IsCancellationRequested;
 

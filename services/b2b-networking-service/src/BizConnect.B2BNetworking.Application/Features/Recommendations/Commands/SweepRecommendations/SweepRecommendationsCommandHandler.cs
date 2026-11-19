@@ -12,7 +12,7 @@ namespace BizConnect.B2BNetworking.Application.Features.Recommendations.Commands
 /// owner's exclusions (blocked/dismissed partners) or its eligibility changed, or when it is older than the max age.
 /// </summary>
 public sealed class SweepRecommendationsCommandHandler(IRecommendationStore store, IMatchingContextStore matching,
-    MatchingLimits limits, IClock clock, RecommendationRefreshOptions options)
+    MatchingLimits limits, IClock clock, RecommendationRefreshOptions options, IMatchingAvailability? availability = null)
     : IRequestHandler<SweepRecommendationsCommand, SweepRecommendationsResult>
 {
     public async Task<SweepRecommendationsResult> Handle(SweepRecommendationsCommand request, CancellationToken ct)
@@ -42,11 +42,21 @@ public sealed class SweepRecommendationsCommandHandler(IRecommendationStore stor
             {
                 dirty.Add(set.Key); continue;
             }
+            // AI switched off: AI-verified lists are replaced by basic ones, and basic lists wait for AI to come back.
+            var off = availability is not null && await availability.OffAsync(set.Key.TenantId, now, ct);
+            if (off && MatchingText.IsVerified(set.CandidateSetVersion))
+            {
+                dirty.Add(set.Key); continue;
+            }
             if (!candidates.TryGetValue(set.Key.TenantId, out var tenantMembers))
                 candidates[set.Key.TenantId] = tenantMembers = await matching.TenantCandidatesAsync(set.Key.TenantId, limits, null, ct);
             IReadOnlySet<Guid> excluded = await matching.ExcludedForNeedAsync(set.Subject.OwnerCompanyId!.Value, set.Key.SubjectId, ct);
             excluded = MatchingPolicy.PreferredExclusions(set.Subject.NeedType, tenantMembers, excluded);
-            if (MatchingText.CandidateSetVersion(tenantMembers, excluded) != set.CandidateSetVersion)
+            var expected = MatchingText.CandidateSetVersion(tenantMembers, excluded);
+            // A basic list of the same candidates stays until it is old enough to retry the AI Service.
+            var basicCurrent = set.CandidateSetVersion == MatchingText.BasicVersion(expected) &&
+                (off || set.GeneratedAt >= now.AddMinutes(-options.BasicUpgradeMinutes));
+            if (expected != set.CandidateSetVersion && !basicCurrent)
             {
                 dirty.Add(set.Key); continue;
             }

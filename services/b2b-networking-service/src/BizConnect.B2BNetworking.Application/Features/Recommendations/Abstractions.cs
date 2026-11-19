@@ -18,10 +18,13 @@ public sealed class RecommendationRefreshOptions
     public int MaxAgeHours { get; set; } = 24;
     /// <summary>How often the Company directory projection is pulled for background change detection.</summary>
     public int DirectoryRefreshMinutes { get; set; } = 10;
+    /// <summary>A list ranked without the AI Service is recomputed after this long to upgrade it once AI is back.</summary>
+    public int BasicUpgradeMinutes { get; set; } = 15;
     public void Validate()
     {
         if (PollSeconds is < 1 or > 3600 || SweepSeconds is < 5 or > 86400 || BatchSize is < 1 or > 500 ||
-            LeaseSeconds is < 30 or > 3600 || MaxAgeHours is < 1 or > 720 || DirectoryRefreshMinutes is < 1 or > 1440)
+            LeaseSeconds is < 30 or > 3600 || MaxAgeHours is < 1 or > 720 || DirectoryRefreshMinutes is < 1 or > 1440 ||
+            BasicUpgradeMinutes is < 1 or > 1440)
             throw new InvalidOperationException("Invalid PartnerRecommendations options.");
     }
 }

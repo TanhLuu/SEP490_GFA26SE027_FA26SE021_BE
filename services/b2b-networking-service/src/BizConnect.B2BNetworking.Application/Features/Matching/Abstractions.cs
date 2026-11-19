@@ -15,6 +15,12 @@ public sealed class MatchingLimits
     public int MaxTextCharacters { get; set; } = 2000;
     public int MaxIndustriesPerCompany { get; set; } = 10;
     public int TimeoutSeconds { get; set; } = 180;
+    /// <summary>How long an owner waiting on the page waits for the AI Service before the basic ranking answers.</summary>
+    public int InteractiveTimeoutSeconds { get; set; } = 30;
+    /// <summary>After an AI Service failure, matching uses the basic ranking without calling it again for this long.</summary>
+    public int AiRetryAfterSeconds { get; set; } = 120;
+    /// <summary>While AI is switched off, background runs ask it again only after this long (an owner's refresh always asks).</summary>
+    public int AiOffRecheckSeconds { get; set; } = 600;
     /// <summary>How many of the most relevant recommendations a sourcing or distribution plan may combine.</summary>
     public int SupplyPlanCandidates { get; set; } = 10;
     public void Validate()
@@ -23,7 +29,8 @@ public sealed class MatchingLimits
             DefaultTopK < 1 || DefaultTopK > MaxTopK || MaxTextCharacters is < 1 or > 20000 ||
             SupplyPlanCandidates < 1 || SupplyPlanCandidates > MaxTopK ||
             MaxIndustriesPerCompany is < 1 or > 100 ||
-            TimeoutSeconds is < 1 or > 300)
+            TimeoutSeconds is < 1 or > 300 || InteractiveTimeoutSeconds < 1 || InteractiveTimeoutSeconds > TimeoutSeconds ||
+            AiRetryAfterSeconds is < 0 or > 3600 || AiOffRecheckSeconds is < 30 or > 86400)
             throw new InvalidOperationException("Invalid Matching implementation limits.");
     }
     public int TopK(int? requested)
@@ -107,6 +114,16 @@ public sealed record RecommendationsView(Guid TenantId, string SubjectType, Guid
 public static class MatchingText
 {
     public const string RecommendationVersionPrefix = "product1.";
+    /// <summary>A list ranked by <see cref="BasicMatching"/> while the AI Service was unavailable, for the same candidate set.</summary>
+    public const string BasicVersionPrefix = "basic1.";
+
+    public static bool IsVerified(string? candidateSetVersion) =>
+        candidateSetVersion?.StartsWith(RecommendationVersionPrefix, StringComparison.Ordinal) == true;
+    public static bool IsBasic(string? candidateSetVersion) =>
+        candidateSetVersion?.StartsWith(BasicVersionPrefix, StringComparison.Ordinal) == true;
+    /// <summary>The basic list's version of a verified candidate-set version: same hash, so sweeps still detect changes.</summary>
+    public static string? BasicVersion(string? verified) => IsVerified(verified)
+        ? BasicVersionPrefix + verified![RecommendationVersionPrefix.Length..] : verified;
 
     /// <summary>Company header only. Posts are projected separately, so no aggregate text limit drops later posts.</summary>
     public static string Profile(MatchingCompany company)

@@ -36,8 +36,8 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
         IReadOnlySet<Guid> excluded, IReadOnlyDictionary<Guid, RecommendationFeedbackState>? feedback, int k, CancellationToken ct, BusinessNeed need)
     {
         if (set is null) return new(tenant, type, subject, Method, Explanation, "PENDING", null, true, null, []);
-        if (set.GeneratedAt is not null && (set.CandidateSetVersion is null ||
-            !set.CandidateSetVersion.StartsWith(MatchingText.RecommendationVersionPrefix, StringComparison.Ordinal)))
+        var basic = MatchingText.IsBasic(set.CandidateSetVersion);
+        if (set.GeneratedAt is not null && !basic && !MatchingText.IsVerified(set.CandidateSetVersion))
         {
             // Do not show old high-similarity items while the durable worker recomputes them.
             return new(tenant, type, subject, Method, Explanation, "PENDING", set.GeneratedAt, true, set.LastErrorCode, []);
@@ -71,7 +71,9 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
         var plan = status == "PENDING" ? null : SupplyPlans.Build(subjectView,
             valid.Where(x => x.Post is not null).Select(x => new SupplyCandidate(x.View.CompanyId, x.View.DisplayName, x.View.Rank, x.Post!, x.View.Conditions ?? [])),
             units, limits.SupplyPlanCandidates);
-        return new(tenant, type, subject, items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method, "AVAILABLE", status, set.GeneratedAt,
+        // A basic list is labelled as such even when empty, so it is never shown as AI-verified.
+        return new(tenant, type, subject, basic ? BasicMatching.RankingMethod : items.Any(x => x.ScoreKind == "EMBEDDING_COSINE") ? "SEMANTIC_EMBEDDING" : Method,
+            "AVAILABLE", status, set.GeneratedAt,
             set.DirtySince is not null || stale, set.LastErrorCode, items, plan);
     }
 }

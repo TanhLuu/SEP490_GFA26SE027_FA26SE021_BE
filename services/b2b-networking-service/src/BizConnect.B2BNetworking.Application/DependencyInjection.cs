@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Meetings.MeetingActions>();
         services.AddScoped<Features.BusinessCards.BusinessCardResolver>();
         services.AddScoped<Features.Matching.MatchingContextBuilder>();
+        services.AddSingleton<Features.Matching.IMatchingAvailability, Features.Matching.MatchingAvailability>();
         services.AddScoped<Features.Matching.MatchingActions>();
         services.AddScoped<Features.Recommendations.RecommendationActions>();
         services.AddScoped<Features.Meetings.IMeetingParticipantVerifier, Features.Meetings.DeferredMeetingParticipantVerifier>();
