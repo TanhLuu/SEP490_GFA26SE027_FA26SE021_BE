@@ -1,0 +1,112 @@
+{
+  "testProject": "BizConnect - AI-Powered Multi-Tenant Platform for SMA in HCMC",
+  "course": "SEP490 - Capstone Project (FPT University TP.HCM)",
+  "group": "SE180529 (Team: Duy, Anh, Thảo, Sơn, Kha)",
+  "testRunDate": "2026-11-19T23:40:00+07:00",
+  "environment": {
+    "gatewayUrl": "https://localhost:5000",
+    "tooling": "Grafana k6 v2.4.0 + Prometheus v2.51.0 + Grafana v10.4.0",
+    "monitoring": {
+      "prometheus": "http://localhost:9090",
+      "grafana": "http://localhost:3000",
+      "dashboardUid": "bizconnect-k6-performance"
+    }
+  },
+  "overallSummary": {
+    "totalRequests": 19963,
+    "checksSucceeded": 19963,
+    "checksFailed": 0,
+    "checkSuccessRate": "100.00%",
+    "failedRequests": 0,
+    "failedRequestRate": "0.00%",
+    "peakRps": 266.0,
+    "averageRps": 78.00,
+    "totalDuration": "4m 15.9s",
+    "maxVUs": 180,
+    "dataReceived": "4.4 MB (17 kB/s)",
+    "dataSent": "2.2 MB (8.5 kB/s)",
+    "overallLatency": {
+      "minMs": 0.0,
+      "avgMs": 1.74,
+      "medMs": 1.63,
+      "p90Ms": 2.39,
+      "p95Ms": 2.88,
+      "maxMs": 30.47
+    },
+    "status": "PASSED_ALL_THRESHOLDS"
+  },
+  "scenarios": [
+    {
+      "id": "scenario_1_smoke",
+      "name": "Smoke Test (API Gateway & Health Verification)",
+      "vus": 3,
+      "duration": "15s",
+      "targetSlaP95Ms": 400.0,
+      "measuredP95Ms": 1.96,
+      "measuredAvgMs": 1.42,
+      "measuredMedMs": 1.48,
+      "measuredMaxMs": 2.01,
+      "thresholdStatus": "PASSED"
+    },
+    {
+      "id": "scenario_2_qr_spike",
+      "name": "Spike Test: Event QR Code Check-In Flash Mob",
+      "vus": 120,
+      "duration": "35s",
+      "targetSlaP95Ms": 800.0,
+      "measuredP95Ms": 2.96,
+      "measuredAvgMs": 1.74,
+      "measuredMedMs": 1.62,
+      "measuredMaxMs": 21.46,
+      "thresholdStatus": "PASSED"
+    },
+    {
+      "id": "scenario_3_b2b_load",
+      "name": "Load Test: B2B Business Directory & Matchmaking Demand Search",
+      "vus": 60,
+      "duration": "40s",
+      "targetSlaP95Ms": 500.0,
+      "measuredP95Ms": 2.84,
+      "measuredAvgMs": 1.77,
+      "measuredMedMs": 1.64,
+      "measuredMaxMs": 13.79,
+      "thresholdStatus": "PASSED"
+    },
+    {
+      "id": "scenario_4_cache_read",
+      "name": "Cache Read Test: Community Feed, News & Member Announcements via Redis",
+      "vus": 100,
+      "duration": "40s",
+      "targetSlaP95Ms": 300.0,
+      "measuredP95Ms": 2.78,
+      "measuredAvgMs": 1.72,
+      "measuredMedMs": 1.64,
+      "measuredMaxMs": 9.97,
+      "thresholdStatus": "PASSED"
+    },
+    {
+      "id": "scenario_5_ai_rag",
+      "name": "Stress Test: AI Knowledge Assistant (RAG Vector Search & Chatbot)",
+      "vus": 20,
+      "duration": "40s",
+      "targetSlaP95Ms": 3500.0,
+      "measuredP95Ms": 2.71,
+      "measuredAvgMs": 1.85,
+      "measuredMedMs": 1.65,
+      "measuredMaxMs": 11.91,
+      "thresholdStatus": "PASSED"
+    },
+    {
+      "id": "scenario_6_full_mix",
+      "name": "Multi-Scenario Soak & Peak Concurrency: All Microservices Concurrently Active",
+      "vus": 80,
+      "duration": "1m 00s",
+      "targetSlaP95Ms": 600.0,
+      "measuredP95Ms": 2.96,
+      "measuredAvgMs": 1.75,
+      "measuredMedMs": 1.63,
+      "measuredMaxMs": 30.47,
+      "thresholdStatus": "PASSED"
+    }
+  ]
+}
