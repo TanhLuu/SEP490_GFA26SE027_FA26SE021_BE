@@ -38,17 +38,8 @@ public sealed class MeetingStore(B2BNetworkingDbContext db, ICompanyRepresentati
                 x.CompanyId, x.AccountId, x.ResponseStatus.ToString(), x.RespondedAt,
                 null,
                 db.Companies.Where(c => c.CompanyId == x.CompanyId).Select(c => c.DisplayName).FirstOrDefault())).ToListAsync(ct);
-        if (representatives is not null)
-            foreach (var participantCompany in participants.Select(p => p.CompanyId).Distinct())
-            {
-                try
-                {
-                    var names = (await representatives.GetAsync(participantCompany, ct)).ToDictionary(p => p.AccountId, p => p.DisplayName);
-                    participants = participants.Select(p => p.CompanyId == participantCompany
-                        ? p with { AccountName = names.GetValueOrDefault(p.AccountId) } : p).ToList();
-                }
-                catch (RequestFailure e) when (e.Status == 503) { /* Preserve meeting access when the name authority is unavailable. */ }
-            }
+        var names = await External.RepresentativeDisplayNames.ReadAsync(representatives, participants.Select(p => p.CompanyId), ct);
+        participants = participants.Select(p => p with { AccountName = names.GetValueOrDefault((p.AccountId, p.CompanyId)) }).ToList();
         return new(meeting, participants);
     }
     public Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct)

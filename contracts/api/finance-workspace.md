@@ -8,7 +8,7 @@ SA chỉ đọc hóa đơn có bên nhận là nền tảng (`payeeType=PLATFORM
 
 `GET /api/admin/billing/finance/invoices`
 
-Query: `searchTenantIds?` (danh sách tối đa 100 UUID phân tách bằng dấu phẩy, do Web đối chiếu tên/mã hiệp hội từ Platform; phải kèm `search`; ghép OR với mã hóa đơn/PayOS/giao dịch trước khi tính tổng và phân trang), `tenantId?`, `sourceType?` (`PLATFORM_SUBSCRIPTION`, `MEMBERSHIP_FEE`, `EVENT_FEE`), `status?` (trạng thái Invoice), `search?` (tối đa 100 ký tự, tìm chuỗi nguyên văn trong số hóa đơn, mã đơn PayOS hoặc mã giao dịch provider), `fromDate?`, `toDate?` (`YYYY-MM-DD`, phải gửi cùng nhau), `dateField=CREATED|PAID|DUE`, `page=1`, `pageSize=20`, `unlinkedPage=1`. Page 1–100000, size 1–100. Khoảng ngày tối đa 366 ngày, bao gồm trọn ngày cuối theo UTC+07:00; CREATED theo Invoice.created_at, PAID theo Invoice.paid_at, DUE theo Invoice.due_at (trang Tổng quan SA dùng để đếm hóa đơn quá hạn và liệt kê hóa đơn sắp đến hạn). Không gửi ngày thì lấy toàn bộ lịch sử, bao gồm hóa đơn chưa có lần thanh toán nào.
+Query: `searchTenantIds?` (danh sách tối đa 100 UUID phân tách bằng dấu phẩy, tương thích client cũ; Billing tự đối chiếu tên/mã qua Platform; phải kèm `search`; ghép OR với mã hóa đơn/PayOS/giao dịch trước khi tính tổng và phân trang), `tenantId?`, `sourceType?` (`PLATFORM_SUBSCRIPTION`, `MEMBERSHIP_FEE`, `EVENT_FEE`), `status?` (trạng thái Invoice), `search?` (tối đa 100 ký tự, tìm chuỗi nguyên văn trong số hóa đơn, mã đơn PayOS hoặc mã giao dịch provider), `fromDate?`, `toDate?` (`YYYY-MM-DD`, phải gửi cùng nhau), `dateField=CREATED|PAID|DUE`, `page=1`, `pageSize=20`, `unlinkedPage=1`. Page 1–100000, size 1–100. Khoảng ngày tối đa 366 ngày, bao gồm trọn ngày cuối theo UTC+07:00; CREATED theo Invoice.created_at, PAID theo Invoice.paid_at, DUE theo Invoice.due_at (trang Tổng quan SA dùng để đếm hóa đơn quá hạn và liệt kê hóa đơn sắp đến hạn). Không gửi ngày thì lấy toàn bộ lịch sử, bao gồm hóa đơn chưa có lần thanh toán nào.
 
 Response `{items,pageNumber,pageSize,total,summary,unlinkedTransactions}`:
 
@@ -28,7 +28,7 @@ Danh sách đọc trong PostgreSQL REPEATABLE READ để tránh ghép các trạ
 
 ## Frontend và tương thích
 
-Một mục SA “Hóa đơn & thanh toán”, danh sách “Hóa đơn & giao dịch” dùng API mới; mở hóa đơn để xem toàn bộ hồ sơ. Trang và mục menu nhật ký riêng đã gỡ, URL `/admin/finance/transactions` chuyển sang `/admin/finance/invoices`. “Tổng thu hiệp hội” là báo cáo tổng hợp; đã bỏ đường dẫn xem từng hóa đơn doanh nghiệp trả cho hiệp hội. Ô tìm kiếm dùng chung hỗ trợ tên/mã hiệp hội không phân biệt hoa/thường hoặc dấu tiếng Việt; Web gửi ID khớp tên qua searchTenantIds, Billing lọc trước khi tính tổng và phân trang.
+Một mục SA “Hóa đơn & thanh toán”, danh sách “Hóa đơn & giao dịch” dùng API mới; mở hóa đơn để xem toàn bộ hồ sơ. Trang và mục menu nhật ký riêng đã gỡ, URL `/admin/finance/transactions` chuyển sang `/admin/finance/invoices`. “Tổng thu hiệp hội” là báo cáo tổng hợp; đã bỏ đường dẫn xem từng hóa đơn doanh nghiệp trả cho hiệp hội. Ô tìm kiếm dùng chung hỗ trợ tên/mã hiệp hội không phân biệt hoa/thường hoặc dấu tiếng Việt; Web gửi search; Billing tự tra tên/mã hiệp hội qua Platform rồi lọc trước khi tính tổng và phân trang.
 
 API cũ `/api/admin/billing/transactions` đã gỡ. Trang tài chính dùng `/api/admin/billing/finance/invoices`. Không xóa Invoice, PaymentIntent, PaymentTransaction, Receipt hoặc dữ liệu lịch sử; không cần migration.
 

@@ -16,7 +16,7 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.IntegrationTests;
 // Feature 9 "Invoices, PayOS payments and receiving accounts" of the Test Report.
-public sealed class PaymentSettlementTests(BillingDatabase fixture) : IClassFixture<BillingDatabase>
+public sealed partial class PaymentSettlementTests(BillingDatabase fixture) : IClassFixture<BillingDatabase>
 {
     private const string Merchant = "it-merchant", Checksum = "it-fixture-checksum", Secret = "it-fixture-reference";
     private sealed class Runtime : IPayOsRuntime
@@ -80,12 +80,12 @@ public sealed class PaymentSettlementTests(BillingDatabase fixture) : IClassFixt
         }
     }
 
-    private ServiceHost Api(Provider provider) => new(fixture.ConnectionString, ServiceHost.DirectoryFor("billing-payment-service", "BizConnect.BillingPayment.API"), services =>
+    private ServiceHost Api(Provider provider, IPayOsClient? replacement = null) => new(fixture.ConnectionString, ServiceHost.DirectoryFor("billing-payment-service", "BizConnect.BillingPayment.API"), services =>
     {
         services.RemoveAll<IPayOsRuntime>();
         services.AddSingleton<IPayOsRuntime>(new Runtime());
         services.RemoveAll<IPayOsClient>();
-        services.AddSingleton<IPayOsClient>(new PayOsClient(provider.Client, new Secrets()));
+        services.AddSingleton<IPayOsClient>(replacement ?? new PayOsClient(provider.Client, new Secrets()));
     });
     private async Task<PaymentIntent> Seed(Provider provider, string? bankReference = null)
     {

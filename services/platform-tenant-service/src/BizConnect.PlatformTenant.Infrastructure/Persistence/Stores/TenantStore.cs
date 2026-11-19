@@ -6,7 +6,7 @@ using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-public sealed class TenantStore(PlatformTenantDbContext dbContext) : ITenantStore
+public sealed partial class TenantStore(PlatformTenantDbContext dbContext) : ITenantStore
 {
     public async Task<IReadOnlyList<TenantNameResponse>> GetNamesAsync(IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken) =>
         await dbContext.Tenants.AsNoTracking().Where(tenant => tenantIds.Contains(tenant.TenantId))

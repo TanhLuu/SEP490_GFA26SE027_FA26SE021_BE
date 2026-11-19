@@ -12,6 +12,21 @@ namespace BizConnect.B2BNetworking.Infrastructure.Messaging;
 public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock clock,
     ILogger<IntegrationEventProcessor> logger) : IIntegrationEventProcessor
 {
+    public async Task<IReadOnlySet<Guid>> ProcessedAsync(IReadOnlyList<IntegrationEnvelope> envelopes, CancellationToken ct)
+    {
+        if (envelopes.Count == 0) return new HashSet<Guid>();
+        var ids = envelopes.Select(x => x.EventId).ToArray();
+        var stored = await db.Inbox.AsNoTracking().Where(x => ids.Contains(x.EventId)).ToDictionaryAsync(x => x.EventId, ct);
+        var processed = new HashSet<Guid>();
+        foreach (var incoming in envelopes)
+            if (stored.TryGetValue(incoming.EventId, out var row))
+            {
+                ValidateDuplicate(row, incoming);
+                if (row.Status == InboxStatus.PROCESSED) processed.Add(incoming.EventId);
+            }
+        return processed;
+    }
+
     public async Task<ProjectionResult> ProcessAsync(IntegrationEnvelope envelope,
         Func<CancellationToken, Task> mutation, CancellationToken cancellationToken)
     {
@@ -68,12 +83,17 @@ public sealed class IntegrationEventProcessor(B2BNetworkingDbContext db, IClock 
     {
         var stored = await db.Inbox.AsNoTracking().SingleOrDefaultAsync(x => x.EventId == incoming.EventId, ct);
         if (stored is null) return false;
+        ValidateDuplicate(stored, incoming);
+        return true;
+    }
+    private static void ValidateDuplicate(InboxMessage stored, IntegrationEnvelope incoming)
+    {
+        var occurred = new DateTimeOffset(incoming.OccurredAt.UtcTicks - incoming.OccurredAt.UtcTicks % 10, TimeSpan.Zero);
         if (stored.EventType != incoming.EventType || stored.ProducerService != incoming.ProducerService ||
             stored.AggregateType != incoming.AggregateType || stored.AggregateId != incoming.AggregateId ||
-            stored.PayloadVersion != incoming.PayloadVersion || stored.OccurredAt != incoming.OccurredAt ||
+            stored.PayloadVersion != incoming.PayloadVersion || stored.OccurredAt != occurred ||
             !System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(stored.Payload), System.Text.Json.Nodes.JsonNode.Parse(incoming.Payload)))
             throw new RequestFailure(409, "PROJECTION_EVENT_ID_COLLISION");
-        return true;
     }
     private static bool Retryable(Exception exception)
     {

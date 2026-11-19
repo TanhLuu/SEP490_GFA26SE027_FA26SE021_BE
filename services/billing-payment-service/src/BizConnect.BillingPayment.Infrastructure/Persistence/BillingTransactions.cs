@@ -30,15 +30,24 @@ internal static class BillingTransactions
         }
         catch (DbUpdateConcurrencyException)
         {
+            db.ChangeTracker.Clear();
             throw new BillingException(409, "CONCURRENCY_CONFLICT");
         }
         catch (DbUpdateException e)when (e.InnerException is PostgresException p)
         {
+            db.ChangeTracker.Clear();
             throw Map(p);
         }
         catch (PostgresException p)
         {
+            db.ChangeTracker.Clear();
             throw Map(p);
+        }
+        catch
+        {
+            // A later audit save/retry in this scope must not commit mutations from the aborted operation.
+            db.ChangeTracker.Clear();
+            throw;
         }
     // No automatic business transaction replay.
     }

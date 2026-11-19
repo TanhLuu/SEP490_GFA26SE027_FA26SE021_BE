@@ -7,7 +7,7 @@ using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests;
 
 // Feature 11 "B2B networking and measurement units" of the Test Report.
-public sealed class NetworkingTests(B2BDatabase fixture) : IClassFixture<B2BDatabase>
+public sealed partial class NetworkingTests(B2BDatabase fixture, Xunit.Abstractions.ITestOutputHelper output) : IClassFixture<B2BDatabase>
 {
     [Fact(DisplayName = "IT-B2B-001: Two companies inviting each other at the same time end up with exactly one connection")]
     public async Task IT_B2B_001_OneConnectionPerCompanyPair()

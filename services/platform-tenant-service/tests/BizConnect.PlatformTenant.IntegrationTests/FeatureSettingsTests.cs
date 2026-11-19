@@ -5,6 +5,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
+using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.Testing.Integration;
@@ -24,6 +26,49 @@ namespace BizConnect.PlatformTenant.IntegrationTests;
 public sealed class FeatureSettingsTests(PlatformDatabase fixture) : IClassFixture<PlatformDatabase>
 {
     private const string Permission = "TENANT_FEATURE_CONFIGURE";
+
+    [Fact]
+    public async Task TenantNames_ReturnsOnlyRequestedNames_WithDisplayNameFallback_AndBoundedInput()
+    {
+        var (tenant, other) = await Seed();
+        await using (var db = fixture.Open())
+        {
+            var entity = await db.Tenants.Include(x => x.Profile).SingleAsync(x => x.TenantId == tenant);
+            entity.Profile ??= new TenantProfile { TenantId = tenant, UpdatedAt = DateTimeOffset.UtcNow };
+            entity.Profile.DisplayName = "Public association name";
+            await db.SaveChangesAsync();
+        }
+        await WithClient("SUPER_ADMIN", tenant, async client =>
+        {
+            var path = $"/api/admin/tenants/names?tenantIds={tenant}&tenantIds={other}&tenantIds={tenant}&tenantIds={Guid.NewGuid()}";
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var names = await response.Content.ReadFromJsonAsync<TenantNameResponse[]>();
+            Assert.Equal(2, names!.Length);
+            Assert.Equal("Public association name", names.Single(x => x.TenantId == tenant).DisplayName);
+            Assert.Equal("Feature test association", names.Single(x => x.TenantId == other).DisplayName);
+            foreach (var query in new[] { "", $"?tenantIds={Guid.Empty}",
+                "?" + string.Join("&", Enumerable.Range(0, 101).Select(_ => $"tenantIds={Guid.NewGuid()}")) })
+            {
+                using var invalid = await client.GetAsync("/api/admin/tenants/names" + query);
+                Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData("ASSOCIATION_ADMIN")]
+    [InlineData("CUSTOM")]
+    [InlineData("BUSINESS_OWNER")]
+    public async Task TenantNames_RejectsNonPlatformAdministrators(string role)
+    {
+        var (tenant, _) = await Seed();
+        await WithClient(role, tenant, async client =>
+        {
+            using var response = await client.GetAsync($"/api/admin/tenants/names?tenantIds={tenant}");
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        });
+    }
 
     [Fact(DisplayName = "IT-PLATFORM-004: SA turns a feature off and on for one association; the other association is untouched")]
     public async Task IT_PLATFORM_004_SuperAdminControlsOnlySelectedAssociation()

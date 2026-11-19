@@ -1,5 +1,6 @@
 """Persistence of trained classifiers: store a training result and switch the active revision atomically."""
 from sqlalchemy import select, update
+from sqlalchemy.orm import defer
 
 from app.db.session import Database
 from app.features.engagement.renewal_model import validate_artifact
@@ -35,7 +36,12 @@ async def active(database: Database) -> AiEngagementModel | None:
 
 async def listed(database: Database) -> list[AiEngagementModel]:
     async with database.sessions() as session:
-        return list((await session.execute(select(AiEngagementModel).order_by(AiEngagementModel.trained_at.desc()).limit(50))).scalars())
+        # History needs metadata, not the full trained trees/coefficients used for inference.
+        query = select(AiEngagementModel).options(
+            defer(AiEngagementModel.logistic_regression, raiseload=True),
+            defer(AiEngagementModel.random_forest, raiseload=True),
+        ).order_by(AiEngagementModel.trained_at.desc()).limit(50)
+        return list((await session.execute(query)).scalars())
 
 
 async def activate(database: Database, model_id) -> AiEngagementModel | None:

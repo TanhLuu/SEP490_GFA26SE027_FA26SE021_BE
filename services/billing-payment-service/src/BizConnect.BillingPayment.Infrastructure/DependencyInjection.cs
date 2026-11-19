@@ -78,6 +78,11 @@ public static class DependencyInjection
             client.MaxResponseContentBufferSize = 16384;
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpContextAccessor();
+        services.AddHttpClient<IFinanceTenantLookup, PaymentActivityClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 1048576;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpClient<IBillingIdentityVerifier, IamBillingIdentityVerifier>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(5);

@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import date, timedelta
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 
 from app.db.session import Database
 from app.features.engagement.classification import EngagementClassificationService
@@ -15,6 +15,28 @@ from app.features.engagement.renewal_training import train, TrainingParameters
 from app.features.engagement.synthetic_cohort import generate, LabeledObservation
 from app.features.engagement.renewal_features import MemberObservation
 from app.models import AiEngagementModel
+
+
+def test_model_history_reads_metadata_without_loading_classifier_artifacts(database_url):
+    from app.features.engagement.model_administration import EngagementModelAdministration, view
+    from app.features.engagement.renewal_registry import listed
+
+    async def run():
+        db = Database(database_url)
+        try:
+            stored = await save(db, observed_fixture(10), activate=True, source="OBSERVED")
+            history = await listed(db)
+            item = next(row for row in history if row.id == stored.id)
+            assert {"logistic_regression", "random_forest"} <= inspect(item).unloaded
+            assert view(item).model_dump() == view(stored).model_dump()
+            assert stored.id in {model.id for model in await EngagementModelAdministration(db).list()}
+            # Classification still receives and validates the complete active model.
+            serving = await active(db)
+            assert serving.id == stored.id
+            assert not {"logistic_regression", "random_forest"} & inspect(serving).unloaded
+        finally:
+            await db.close()
+    asyncio.run(run())
 
 
 def test_delete_unused_model_preserves_serving_model_and_guards_active(database_url):

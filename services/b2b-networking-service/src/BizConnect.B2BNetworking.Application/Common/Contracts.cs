@@ -31,6 +31,7 @@ public enum ProjectionResult { Processed, Duplicate }
 
 public interface IIntegrationEventProcessor
 {
+    Task<IReadOnlySet<Guid>> ProcessedAsync(IReadOnlyList<IntegrationEnvelope> envelopes, CancellationToken ct);
     Task<ProjectionResult> ProcessAsync(IntegrationEnvelope envelope,
         Func<CancellationToken, Task> mutation, CancellationToken cancellationToken);
 }

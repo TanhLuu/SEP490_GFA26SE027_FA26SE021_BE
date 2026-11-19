@@ -9,14 +9,15 @@ using BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 using BizConnect.Contracts.Company.V1;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 
 namespace BizConnect.B2BNetworking.Infrastructure.External;
 
 public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingDbContext db,
-    IIntegrationEventProcessor inbox, IProjectionStore projections, IConfiguration config) : ICompanyAuthority
+    IIntegrationEventProcessor inbox, IProjectionStore projections, CompanyDirectoryReader directory, ILogger<CompanyAuthority>? logger = null) : ICompanyAuthority
 {
-    private static CompanySnapshot MapSnapshot(B2BCompanySnapshotResponse res) => new(
+    internal static CompanySnapshot MapSnapshot(B2BCompanySnapshotResponse res) => new(
         Guid.Parse(res.CompanyId),
         res.DisplayName,
         string.IsNullOrEmpty(res.Description) ? null : res.Description,
@@ -50,39 +51,28 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
 
     public async Task RefreshDirectoryAsync(CancellationToken ct)
     {
-        var pages = config.GetValue("B2BAuthorities:DirectoryMaxPages", 10);
-        if (pages is < 1 or > 100) throw new RequestFailure(503, "COMPANY_SYNC_LIMIT_INVALID");
-        Guid? after = null;
-        for (var page = 0; page <= pages; page++)
-        {
-            CompanySnapshot[] snapshots;
-            try
-            {
-                var (endpoint, token) = http.GetGrpcContext("company-membership-service");
-                using var channel = http.Channel(endpoint);
-                var grpcClient = new CompanyB2BDirectoryService.CompanyB2BDirectoryServiceClient(channel);
-                var headers = new Metadata { { "Authorization", $"Bearer {token}" } };
-                var res = await grpcClient.GetCompanyPageAsync(new GetCompanyPageRequest
-                {
-                    After = after?.ToString("D") ?? string.Empty,
-                    Size = 100
-                }, headers, deadline: http.Deadline, cancellationToken: ct);
-                snapshots = res.Snapshots.Select(MapSnapshot).ToArray();
-            }
-            catch (RpcException) { throw new RequestFailure(503, "GRPC_AUTHORITY_REJECTED"); }
-
-            var ids = snapshots.Select(x => x.CompanyId).ToArray();
-            if (ids.Length > 100 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length || ids.Any(x => after is not null && x.CompareTo(after.Value) <= 0))
-                throw new RequestFailure(503, "COMPANY_INVALID_PAGE");
-            if (ids.Length == 0) return;
-            if (page == pages) throw new RequestFailure(503, "COMPANY_SYNC_LIMIT_EXCEEDED");
-            foreach (var snapshot in snapshots) await ApplyAsync(snapshot, ct);
-            after = ids.Max();
-            if (ids.Length < 100) return;
-        }
+        var snapshots = await directory.ReadAsync(ct);
+        foreach (var page in snapshots.Chunk(100)) await ApplyPageAsync(page, ct);
     }
 
-    public async Task<ProjectionResult> ApplyAsync(CompanySnapshot s, CancellationToken ct)
+    public async Task ApplyPageAsync(IReadOnlyList<CompanySnapshot> snapshots, CancellationToken ct)
+    {
+        var timer = Stopwatch.StartNew();
+        var envelopes = snapshots.Select(Envelope).ToArray();
+        var encoded = timer.Elapsed.TotalMilliseconds;
+        var processed = await inbox.ProcessedAsync(envelopes, ct);
+        var checkedAt = timer.Elapsed.TotalMilliseconds;
+        for (var i = 0; i < snapshots.Count; i++)
+            if (!processed.Contains(envelopes[i].EventId))
+                await inbox.ProcessAsync(envelopes[i], token => ApplyProjectionAsync(snapshots[i], token), ct);
+        logger?.LogDebug("B2B projection page: {Snapshots} snapshots, {Duplicates} duplicates, encode/hash {EncodeMs} ms, inbox {InboxMs} ms, apply {ApplyMs} ms",
+            snapshots.Count, processed.Count, encoded, checkedAt - encoded, timer.Elapsed.TotalMilliseconds - checkedAt);
+    }
+
+    public Task<ProjectionResult> ApplyAsync(CompanySnapshot s, CancellationToken ct) =>
+        inbox.ProcessAsync(Envelope(s), token => ApplyProjectionAsync(s, token), ct);
+
+    private static IntegrationEnvelope Envelope(CompanySnapshot s)
     {
         if (s.CompanyId == Guid.Empty || s.SourceVersion < 0 || s.UpdatedAt == default ||
             string.IsNullOrWhiteSpace(s.DisplayName) || s.DisplayName.Length > 255 || s.Description?.Length > 100000 ||
@@ -96,9 +86,11 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             throw new RequestFailure(503, "COMPANY_INVALID_SNAPSHOT");
         var payload = JsonSerializer.Serialize(s);
         var id = new Guid(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(payload)).AsSpan(0, 16));
-        var envelope = new IntegrationEnvelope(id, "company.b2b.snapshot.v1", "company-membership-service", "Company", s.CompanyId, 1, payload, s.UpdatedAt.ToUniversalTime());
-        return await inbox.ProcessAsync(envelope, async token =>
-        {
+        return new IntegrationEnvelope(id, "company.b2b.snapshot.v1", "company-membership-service", "Company", s.CompanyId, 1, payload, s.UpdatedAt.ToUniversalTime());
+    }
+
+    private async Task ApplyProjectionAsync(CompanySnapshot s, CancellationToken token)
+    {
             var current = await db.Companies.FindAsync([s.CompanyId], token);
             if (current is null || s.SourceVersion > current.SourceVersion)
             {
@@ -112,6 +104,5 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             foreach (var m in s.Memberships)
                 await projections.UpsertAsync(new CompanyMembershipProjection { MembershipId = m.MembershipId, CompanyId = s.CompanyId,
                     TenantId = m.TenantId, PackageId = m.PackageId, Status = m.Status, SourceVersion = m.SourceVersion, UpdatedAt = m.UpdatedAt }, token);
-        }, ct);
     }
 }

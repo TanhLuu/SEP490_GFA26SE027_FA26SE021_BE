@@ -6,9 +6,9 @@ using MediatR;
 using static BizConnect.BillingPayment.Application.Features.FinanceWorkspace.FinanceWorkspaceRules;
 
 namespace BizConnect.BillingPayment.Application.Features.FinanceWorkspace.Queries.FinanceWorkspaceList;
-public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinanceWorkspaceStore store) : IRequestHandler<FinanceWorkspaceListQuery, FinanceInvoicePage>
+public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinanceWorkspaceStore store, IFinanceTenantLookup tenants) : IRequestHandler<FinanceWorkspaceListQuery, FinanceInvoicePage>
 {
-    public Task<FinanceInvoicePage> Handle(FinanceWorkspaceListQuery command, CancellationToken ct)
+    public async Task<FinanceInvoicePage> Handle(FinanceWorkspaceListQuery command, CancellationToken ct)
     {
         var query = command.query;
         Authorize();
@@ -33,7 +33,9 @@ public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinan
             to = new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
         }
 
-        return store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage, searchTenants), ct);
+        if (!string.IsNullOrEmpty(search))
+            searchTenants = searchTenants.Union(await tenants.SearchAsync(search, ct)).ToArray();
+        return await store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage, searchTenants), ct);
     }
 
     private void Authorize()

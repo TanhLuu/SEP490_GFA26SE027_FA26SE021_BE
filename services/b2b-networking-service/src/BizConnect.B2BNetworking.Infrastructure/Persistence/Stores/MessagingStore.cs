@@ -63,19 +63,8 @@ public sealed class MessagingStore(B2BNetworkingDbContext db, Application.Featur
         var partner = await db.MessageReceipts.AsNoTracking().Where(x => sentIds.Contains(x.MessageId))
             .GroupBy(x => x.MessageId).Select(g => new { MessageId = g.Key,
                 DeliveredAt = g.Min(x => x.DeliveredAt), ReadAt = g.Min(x => x.ReadAt) }).ToDictionaryAsync(x => x.MessageId, ct);
-        var senderIds = messages.Select(x => x.SenderAccountId).Distinct().ToArray();
         var senderCompanies = messages.Select(x => x.SenderCompanyId).Distinct().ToArray();
-        var names = new Dictionary<(Guid, Guid), string>();
-        if (representatives is not null)
-            foreach (var company in senderCompanies)
-            {
-                try
-                {
-                    foreach (var person in await representatives.GetAsync(company, ct))
-                        if (senderIds.Contains(person.AccountId)) names[(person.AccountId, company)] = person.DisplayName;
-                }
-                catch (RequestFailure e) when (e.Status == 503) { /* A name lookup must not make persisted chat unreadable. */ }
-            }
+        var names = await External.RepresentativeDisplayNames.ReadAsync(representatives, senderCompanies, ct);
         var fileLookup = files.ToLookup(x => x.MessageId); var receiptLookup = receipts.ToDictionary(x => x.MessageId);
         return new(messages.Select(x => MessageView.From(x, fileLookup[x.MessageId].Select(AttachmentView.From).ToArray(),
             receiptLookup.TryGetValue(x.MessageId, out var receipt) ? new(receipt.DeliveredAt, receipt.ReadAt) : null,

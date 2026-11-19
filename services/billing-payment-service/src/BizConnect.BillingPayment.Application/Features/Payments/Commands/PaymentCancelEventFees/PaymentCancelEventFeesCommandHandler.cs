@@ -1,18 +1,13 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
-using BizConnect.BillingPayment.Application.Features.Payments;
 using BizConnect.BillingPayment.Application.IntegrationEvents;
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Domain.Entities;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.Domain.Policies;
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text.Json;
 using MediatR;
-using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelEventFees;
-public sealed class PaymentCancelEventFeesCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IPaymentSettlementStore storePaymentSettlementStore, IEventFeeCancellationStore storeEventFeeCancellationStore, IPayOsClient payOs, TimeProvider clock) : IRequestHandler<PaymentCancelEventFeesCommand, MediatR.Unit>
+public sealed class PaymentCancelEventFeesCommandHandler(PaymentCancellationActions cancellation, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IPaymentSettlementStore storePaymentSettlementStore, IEventFeeCancellationStore storeEventFeeCancellationStore, TimeProvider clock) : IRequestHandler<PaymentCancelEventFeesCommand, MediatR.Unit>
 {
     private DateTimeOffset Now => InvoiceRules.Utc(clock.GetUtcNow());
 
@@ -24,38 +19,27 @@ public sealed class PaymentCancelEventFeesCommandHandler(PaymentDestinationActio
         var caller = command.caller;
         caller.EventFeeCaller(tenant, "billing.event-fee.create");
         BillingActor.Require(operation != Guid.Empty && registrations.Count is> 0 and <= 10000 && !registrations.Contains(Guid.Empty), 400, "INVALID_EVENT_CANCELLATION");
+        var known = await storeEventFeeCancellationStore.EventFeeInvoicesAsync(tenant, registrations, ct);
+        void Source(Invoice invoice) => BillingActor.Require(invoice.PayerType == PayerType.COMPANY && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == tenant,
+            409, "EVENT_INVOICE_SOURCE_MISMATCH");
+        var closures = new Dictionary<Guid, VerifiedCheckoutClosure>();
+        foreach (var invoice in known.OrderBy(i => i.InvoiceId))
+        {
+            Source(invoice);
+            closures[invoice.InvoiceId] = await cancellation.PrepareUnpaidAsync(invoice, ct, "EVENT", verifyClosed: true);
+        }
         await storePaymentStore.InRequestAsync(operation, async () =>
         {
-            var known = await storeEventFeeCancellationStore.EventFeeInvoicesAsync(tenant, registrations, ct);
+            var latest = await storeEventFeeCancellationStore.EventFeeInvoicesAsync(tenant, registrations, ct);
+            BillingActor.Require(latest.Select(i => i.InvoiceId).ToHashSet().SetEquals(closures.Keys), 409, "EVENT_PAYMENT_CANCELLATION_PENDING");
             foreach (var id in known.Select(i => i.InvoiceId).Order())
                 await storePaymentStore.LockInvoiceAsync(id, ct);
             // Source creation is serialized by Community's event lock; reload invoice state after financial locks.
             foreach (var row in known.OrderBy(i => i.InvoiceId))
             {
                 var invoice = await settlement.InvoiceAsync(row.InvoiceId, ct);
-                BillingActor.Require(invoice.PayerType == PayerType.COMPANY && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == tenant, 409, "EVENT_INVOICE_SOURCE_MISMATCH");
-                BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status != InvoiceStatus.PAID, 409, "EVENT_PAYMENT_ALREADY_COLLECTED");
-                foreach (var intent in await storePaymentStore.InvoiceIntentsAsync(invoice.InvoiceId, ct))
-                {
-                    // Failed intents are queried too: a local failure is not evidence that no bank transfer occurred.
-                    var destination = await destinations.ResolveAsync(intent, ct);
-                    var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
-                    ValidateCancellation(intent, state);
-                    if (state.Status is not ("CANCELLED" or "EXPIRED"))
-                    {
-                        state = await payOs.CancelAsync(destination, OrderCode(intent), ct);
-                        ValidateCancellation(intent, state);
-                    }
-
-                    BillingActor.Require(state.Status is "CANCELLED" or "EXPIRED", 409, "EVENT_PAYMENT_CANCELLATION_PENDING");
-                    intent.Status = state.Status == "EXPIRED" ? PaymentIntentStatus.EXPIRED : PaymentIntentStatus.CANCELLED;
-                    intent.ProviderStatus = state.Status;
-                    intent.ProviderAmountPaid = state.AmountPaid;
-                    intent.UpdatedAt = Now;
-                    intent.ProviderSyncedAt = Now;
-                    if (state.Details is not null)
-                        CaptureDetails(intent, state.Details);
-                }
+                Source(invoice);
+                await cancellation.ApplyClosureAsync(invoice, closures[invoice.InvoiceId], ct, "EVENT");
 
                 if (invoice.Status == InvoiceStatus.VOID)
                     continue;

@@ -119,12 +119,14 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
         return await LaunchCreatedAsync(invoiceId, prepared.Intent, prepared.Destination!, request, platformSource is not null, ct);
     }
 
-    /// <summary>Creates the PayOS order for a reserved (CREATED) intent under the invoice lock.</summary>
+    /// <summary>Creates the reserved order outside the DB transaction, then reloads financial state under lock.</summary>
     private async Task<PaymentLaunch> LaunchCreatedAsync(Guid invoiceId, PaymentIntent intent, PayOsDestination destination, CreatePaymentIntent request, bool initial, CancellationToken ct)
     {
         string? payUrl = null;
         var redirected = false;
-        var view = await store.InRequestAsync(intent.ClientRequestId, async () =>
+        PaymentIntentView? existing = null;
+        CheckoutClosure? reservation = null;
+        var order = await store.InRequestAsync(intent.ClientRequestId, async () =>
         {
             await store.LockInvoiceAsync(invoiceId, ct);
             var invoice = await settlement.InvoiceAsync(invoiceId, ct);
@@ -134,18 +136,35 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             if (current.Status != PaymentIntentStatus.CREATED)
             {
                 payUrl = current.CheckoutUrl;
-                return PaymentRules.View(current);
+                existing = PaymentRules.View(current);
+                return (PayOsOrder?)null;
             }
             BillingActor.Require(invoice.DueAt is null || invoice.DueAt > Now, 409, "PAYMENT_DEADLINE_EXPIRED");
             await activity.EnsureAsync(invoice, ct);
-            // The invoice lock serializes checkout creation against cancellation; an ambiguous I/O failure leaves CREATED persisted.
-            var created = await payOs.CreateAsync(BrowserDestination(destination, current.PaymentIntentId, request, initial), PayOsOrderOf(current, invoice), ct);
-            // The merchant was repointed at another bank account in PayOS after approval: never hand out that link.
-            if (created.Accepted && !await destinations.PaysApprovedAccountAsync(current, created.Bank, ct))
+            reservation = CheckoutClosure.Capture(current, null);
+            return PayOsOrderOf(current, invoice);
+        }, ct);
+        if (order is null) return new(existing!, existing!.Status == PaymentIntentStatus.PENDING ? payUrl : null);
+        // CREATED is durable. A timeout/crash retries this same order, never a second chargeable reservation.
+        var created = await payOs.CreateAsync(BrowserDestination(destination, intent.PaymentIntentId, request, initial), order, ct);
+        if (created.Accepted && !await destinations.PaysApprovedAccountAsync(intent, created.Bank, ct))
+        {
+            redirected = true;
+            created = created with { Accepted = false, CheckoutUrl = null };
+        }
+        var view = await store.InRequestAsync(intent.ClientRequestId, async () =>
+        {
+            await store.LockInvoiceAsync(invoiceId, ct);
+            var invoice = await settlement.InvoiceAsync(invoiceId, ct);
+            var current = await store.ByRequestAsync(intent.ClientRequestId, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
+            BillingActor.Require(reservation!.Matches(current), 409, "PAYMENT_REQUEST_CONFLICT");
+            if (current.Status != PaymentIntentStatus.CREATED)
             {
-                redirected = true;
-                created = created with { Accepted = false, CheckoutUrl = null };
+                payUrl = current.CheckoutUrl;
+                return PaymentRules.View(current);
             }
+            BillingActor.Require(PaymentRules.Collectible(invoice.Status) && invoice.PaidAmount == 0 && !(current.ProviderAmountPaid > 0), 409, "INVOICE_NOT_PAYABLE");
+            BillingActor.Require(invoice.DueAt is null || invoice.DueAt > Now, 409, "PAYMENT_DEADLINE_EXPIRED");
             payUrl = created.CheckoutUrl;
             current.CheckoutUrl = created.Accepted ? created.CheckoutUrl : null;
             if (created.Details is not null)

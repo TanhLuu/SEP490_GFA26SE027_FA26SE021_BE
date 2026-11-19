@@ -18,6 +18,55 @@ public sealed class AuditIngestionTests(InsightsDatabase fixture, ITestOutputHel
         DateTimeOffset.UtcNow.AddMinutes(-1), "192.0.2.1");
 
     [Fact]
+    public async Task NewPageSavesOnceAndAConflictingPageWritesNothing()
+    {
+        var saves = new SaveCounter();
+        await using var db = new InsightsAuditDbContext(new DbContextOptionsBuilder<InsightsAuditDbContext>()
+            .UseNpgsql(fixture.ConnectionString).AddInterceptors(saves).Options);
+        var store = new AuditStore(db, TimeProvider.System);
+        var page = Enumerable.Range(0, 100).Select(_ => Evidence()).ToArray();
+        var watch = Stopwatch.StartNew();
+        Assert.Equal(100, await store.IngestBatchAsync(page, default));
+        Assert.Equal(1, saves.Count);
+        output.WriteLine($"100 new events: one SaveChanges/{watch.Elapsed.TotalMilliseconds:F1}ms");
+        var fresh = Evidence();
+        var error = await Assert.ThrowsAsync<InsightsFailure>(() =>
+            store.IngestBatchAsync([fresh, page[0] with { Action = "PasswordChanged" }], default));
+        Assert.Equal("EVENT_REPLAY_CONFLICT", error.Code);
+        Assert.False(await db.AuditEvents.AnyAsync(x => x.AuditEventId == fresh.EventId));
+        Assert.Equal(1, saves.Count);
+    }
+
+    [Fact]
+    public async Task ConcurrentOverlappingPagesAndSingleWriterRemainIdempotent()
+    {
+        var shared = Evidence();
+        var first = Evidence();
+        var second = Evidence();
+        await using var db1 = fixture.Open();
+        await using var db2 = fixture.Open();
+        await using var db3 = fixture.Open();
+        var results = await Task.WhenAll(
+            new AuditStore(db1, TimeProvider.System).IngestBatchAsync([first, shared], default),
+            new AuditStore(db2, TimeProvider.System).IngestBatchAsync([shared, second], default),
+            Single());
+        Assert.Equal(3, results.Sum());
+        await using var read = fixture.Open();
+        var ids = new[] { shared.EventId, first.EventId, second.EventId };
+        Assert.Equal(3, await read.AuditEvents.CountAsync(x => ids.Contains(x.AuditEventId)));
+        Assert.Equal(3, await read.Inbox.CountAsync(x => ids.Contains(x.EventId)));
+        async Task<int> Single() => await new AuditStore(db3, TimeProvider.System).IngestAsync(shared, default) ? 1 : 0;
+    }
+
+    private sealed class SaveCounter : SaveChangesInterceptor
+    {
+        public int Count { get; private set; }
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken ct = default)
+        { Count++; return ValueTask.FromResult(result); }
+    }
+
+    [Fact]
     public async Task ReplayedPageUsesOneReadAndKeepsExactlyOneAuditEventPerId()
     {
         var commands = new CommandCounter();

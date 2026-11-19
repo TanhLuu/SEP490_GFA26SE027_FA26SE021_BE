@@ -23,7 +23,7 @@ public sealed class AuditRefresh(IServiceScopeFactory scopes, IConfiguration con
         {
             var key = tenant ?? Guid.Empty;
             cache.TryGetValue(key, out var previous);
-            if (previous is not null && clock.GetUtcNow() - previous.AttemptedAt < TimeSpan.FromSeconds(5))
+            if (previous is not null && clock.GetUtcNow() - previous.AttemptedAt < TimeSpan.FromSeconds(60))
                 return previous.Result;
 
             // Other owners require a tenant-bound service token. Never request global evidence from them.

@@ -34,6 +34,7 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
 
     public async Task<PaymentIntentView> SettleAsync(Guid requestId, VerifiedPayment result, bool notification, CancellationToken ct)
     {
+        var closures = await ObserveOtherClosuresAsync(requestId, result, ct);
         return await store.InRequestAsync(requestId, async () =>
         {
             var intent = await store.ByRequestAsync(requestId, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
@@ -72,7 +73,7 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
                 intent.UpdatedAt = Now;
             }
             if (result.ProviderStatus is "CANCELLED" or "EXPIRED" && intent.ProviderAmountPaid == 0 && intent.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED)
-                await SynchronizeUnpaidCancellationAsync(invoice, intent, ct);
+                await SynchronizeUnpaidCancellationAsync(invoice, intent, closures, ct);
             if (notification)
             {
                 // Deliberately whitelist metadata, never retain signature, credentials, extraData or raw provider response.
@@ -83,22 +84,43 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
         }, ct);
     }
 
+    // Provider I/O is completed before opening the settlement transaction. This evidence is
+    // usable only if the same checkouts still exist after acquiring the invoice lock.
+    private async Task<IReadOnlyDictionary<Guid, CheckoutClosure>> ObserveOtherClosuresAsync(Guid requestId, VerifiedPayment result, CancellationToken ct)
+    {
+        var observed = new Dictionary<Guid, CheckoutClosure>();
+        if (result.ProviderStatus is not ("CANCELLED" or "EXPIRED") || result.ProviderAmountPaid != 0) return observed;
+        var cancelled = await store.ByRequestAsync(requestId, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
+        BillingActor.Require(result.Merchant == cancelled.DestinationReferenceSnapshot && result.OrderId == cancelled.ProviderReference && result.RequestVerified && result.Amount == cancelled.RequestedAmount, 409, result.Provider + "_RESULT_MISMATCH");
+        var invoice = await InvoiceAsync(cancelled.InvoiceId, ct);
+        if (invoice.Status != InvoiceStatus.ISSUED || invoice.PaidAmount != 0) return observed;
+        var others = (await store.InvoiceIntentsAsync(invoice.InvoiceId, ct)).Where(i => i.PaymentIntentId != cancelled.PaymentIntentId).ToArray();
+        if (others.Any(i => i.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING or PaymentIntentStatus.SUCCEEDED || i.ProviderAmountPaid > 0)) return observed;
+        foreach (var other in others)
+        {
+            var identity = CheckoutClosure.Capture(other, null);
+            var destination = await destinations.ResolveAsync(other, ct);
+            var state = await payOs.QueryAsync(destination, OrderCode(other), ct);
+            BillingActor.Require(state.OrderCode == OrderCode(other) && state.Amount == other.RequestedAmount, 409, "PAYOS_RESULT_MISMATCH");
+            if (state.AmountPaid != 0 || state.Status is not ("CANCELLED" or "EXPIRED")) return new Dictionary<Guid, CheckoutClosure>();
+            observed.Add(identity.IntentId, identity with { State = state });
+        }
+        return observed;
+    }
+
     // Runs under the settlement invoice lock. A provider cancellation ends its unpaid purchase,
     // but must never close a newer checkout or discard money received on another attempt.
-    private async Task SynchronizeUnpaidCancellationAsync(Invoice invoice, PaymentIntent cancelled, CancellationToken ct)
+    private async Task SynchronizeUnpaidCancellationAsync(Invoice invoice, PaymentIntent cancelled, IReadOnlyDictionary<Guid, CheckoutClosure> observations, CancellationToken ct)
     {
         if (invoice.SourceType is not (InvoiceSourceType.MEMBERSHIP_FEE or InvoiceSourceType.PLATFORM_SUBSCRIPTION or InvoiceSourceType.EVENT_FEE) || invoice.Status != InvoiceStatus.ISSUED || invoice.PaidAmount != 0)
             return;
         var others = (await store.InvoiceIntentsAsync(invoice.InvoiceId, ct)).Where(i => i.PaymentIntentId != cancelled.PaymentIntentId).ToArray();
         if (others.Any(i => i.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING or PaymentIntentStatus.SUCCEEDED || i.ProviderAmountPaid > 0))
             return;
+        if (others.Length != observations.Count || others.Any(other => !observations.TryGetValue(other.PaymentIntentId, out var row) || !row.Matches(other))) return;
         foreach (var other in others)
         {
-            var destination = await destinations.ResolveAsync(other, ct);
-            var state = await payOs.QueryAsync(destination, OrderCode(other), ct);
-            BillingActor.Require(state.OrderCode == OrderCode(other) && state.Amount == other.RequestedAmount, 409, "PAYOS_RESULT_MISMATCH");
-            if (state.AmountPaid != 0 || state.Status is not ("CANCELLED" or "EXPIRED"))
-                return;
+            var state = observations[other.PaymentIntentId].State!;
             other.Status = state.Status == "EXPIRED" ? PaymentIntentStatus.EXPIRED : PaymentIntentStatus.CANCELLED;
             other.ProviderStatus = state.Status;
             other.ProviderAmountPaid = state.AmountPaid;

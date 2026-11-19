@@ -8,6 +8,8 @@ namespace BizConnect.PlatformTenant.UnitTests.Common;
 
 public sealed class FakeTenantReadStore : ITenantStore
 {
+    public Task<IReadOnlyList<Guid>> SearchIdsAsync(string search, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>(Tenants.Where(t => t.LegalName.Contains(search)).Select(t => t.TenantId).ToArray());
     public List<Tenant> Tenants { get; } = [TestData.Tenant()];
     public int Reads { get; private set; }
     public Task<IReadOnlyList<TenantNameResponse>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)

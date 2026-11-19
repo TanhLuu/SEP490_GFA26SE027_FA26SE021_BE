@@ -28,7 +28,13 @@ public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPayment
     public PaymentIntent Add(PaymentIntent intent) { Intents[intent.PaymentIntentId] = intent; return intent; }
 
     // Payments
-    public Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct) => action();
+    public int TransactionDepth { get; private set; }
+    public async Task<T> InRequestAsync<T>(Guid key, Func<Task<T>> action, CancellationToken ct)
+    {
+        TransactionDepth++;
+        try { return await action(); }
+        finally { TransactionDepth--; }
+    }
     public Task LockInvoiceAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
     public Task LockProviderTransactionAsync(string id, CancellationToken ct) => Task.CompletedTask;
     public Task<Invoice?> InvoiceAsync(Guid id, CancellationToken ct) => Task.FromResult(Invoices.GetValueOrDefault(id));
@@ -85,6 +91,7 @@ public sealed class PayOsRuntime : IPayOsRuntime
 /// <summary>Scripted PayOS: answers query/cancel with the configured state and records created orders.</summary>
 public sealed class PayOs : IPayOsClient
 {
+    public Action? Creating;
     public bool Accept { get; set; } = true;
     public bool Signed { get; set; } = true;
     public Func<long, PayOsPaymentState>? Query { get; set; }
@@ -95,6 +102,7 @@ public sealed class PayOs : IPayOsClient
 
     public Task<PayOsCreateResult> CreateAsync(PayOsDestination destination, PayOsOrder order, CancellationToken ct)
     {
+        Creating?.Invoke();
         Created.Add(order);
         return Task.FromResult(new PayOsCreateResult(Accept, Accept ? "https://pay.payos.vn/web/" + order.OrderCode : null, Bank: Bank));
     }

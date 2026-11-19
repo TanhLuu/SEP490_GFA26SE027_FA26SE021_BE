@@ -14,33 +14,63 @@ public sealed class PaymentCancellationActions(IPaymentStore store, IPaymentSett
     private DateTimeOffset Now => InvoiceRules.Utc(clock.GetUtcNow());
 
     /// <summary>The receiver voids its invoice: only the receiver may, and every checkout must be confirmed closed at PayOS.</summary>
-    public Task CloseReceivableInvoiceAsync(Invoice invoice, CancellationToken ct)
+    public Task<VerifiedCheckoutClosure> PrepareReceivableAsync(Invoice invoice, CancellationToken ct)
     {
         PaymentRules.Receiver(actor.Identity, invoice);
-        return CloseUnpaidCheckoutsAsync(invoice, ct);
+        return PrepareUnpaidAsync(invoice, ct);
     }
 
     /// <summary>A checkout PayOS already confirmed closed without money; it can no longer be paid.</summary>
     private static bool ConfirmedClosed(PaymentIntent intent) =>
         intent.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED && intent.ProviderAmountPaid == 0 && intent.ProviderSyncedAt is not null;
 
-    public async Task CloseUnpaidCheckoutsAsync(Invoice invoice, CancellationToken ct)
+    public async Task<VerifiedCheckoutClosure> PrepareUnpaidAsync(Invoice invoice, CancellationToken ct, string prefix = "SUBSCRIPTION", bool verifyClosed = false)
     {
-        BillingActor.Require(invoice.PaidAmount == 0, 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
+        BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status != InvoiceStatus.PAID, 409, prefix + "_PAYMENT_ALREADY_COLLECTED");
+        var version = invoice.Version;
+        var observations = new List<CheckoutClosure>();
         foreach (var intent in await store.InvoiceIntentsAsync(invoice.InvoiceId, ct))
         {
-            BillingActor.Require(intent.Status != PaymentIntentStatus.SUCCEEDED && !(intent.ProviderAmountPaid > 0), 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
-            if (ConfirmedClosed(intent))
+            var identity = CheckoutClosure.Capture(intent, null);
+            BillingActor.Require(intent.Status != PaymentIntentStatus.SUCCEEDED && !(intent.ProviderAmountPaid > 0), 409, prefix + "_PAYMENT_ALREADY_COLLECTED");
+            if (ConfirmedClosed(intent) && !verifyClosed)
+            {
+                observations.Add(identity);
                 continue;
+            }
             var destination = await destinations.ResolveAsync(intent, ct);
             var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
-            ValidateCancellation(intent, state, "SUBSCRIPTION");
+            ValidateCancellation(intent, state, prefix);
             if (state.Status is not ("CANCELLED" or "EXPIRED"))
             {
                 state = await payOs.CancelAsync(destination, OrderCode(intent), ct);
-                ValidateCancellation(intent, state, "SUBSCRIPTION");
+                ValidateCancellation(intent, state, prefix);
             }
-            BillingActor.Require(state.Status is "CANCELLED" or "EXPIRED", 409, "SUBSCRIPTION_PAYMENT_CANCELLATION_PENDING");
+            BillingActor.Require(state.Status is "CANCELLED" or "EXPIRED", 409, prefix + "_PAYMENT_CANCELLATION_PENDING");
+            observations.Add(identity with { State = state });
+        }
+        return new(invoice.InvoiceId, version, observations);
+    }
+
+    /// <summary>Only local work here. The caller holds the invoice lock and saves evidence/history atomically.</summary>
+    public async Task ApplyClosureAsync(Invoice invoice, VerifiedCheckoutClosure closure, CancellationToken ct, string prefix = "SUBSCRIPTION")
+    {
+        BillingActor.Require(invoice.InvoiceId == closure.InvoiceId && (invoice.Version == closure.Version || invoice.Status == InvoiceStatus.VOID), 409, "CONCURRENCY_CONFLICT");
+        BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status != InvoiceStatus.PAID, 409, prefix + "_PAYMENT_ALREADY_COLLECTED");
+        var current = await store.InvoiceIntentsAsync(invoice.InvoiceId, ct);
+        BillingActor.Require(current.Count == closure.Attempts.Count, 409, prefix + "_PAYMENT_CANCELLATION_PENDING");
+        var evidence = closure.Attempts.ToDictionary(x => x.IntentId);
+        foreach (var intent in current)
+        {
+            BillingActor.Require(evidence.TryGetValue(intent.PaymentIntentId, out var observed) && observed.Matches(intent), 409, "CONCURRENCY_CONFLICT");
+            BillingActor.Require(intent.Status != PaymentIntentStatus.SUCCEEDED && !(intent.ProviderAmountPaid > 0), 409, prefix + "_PAYMENT_ALREADY_COLLECTED");
+            if (observed!.State is not { } state)
+            {
+                BillingActor.Require(ConfirmedClosed(intent), 409, prefix + "_PAYMENT_CANCELLATION_PENDING");
+                continue;
+            }
+            ValidateCancellation(intent, state, prefix);
+            BillingActor.Require(state.Status is "CANCELLED" or "EXPIRED", 409, prefix + "_PAYMENT_CANCELLATION_PENDING");
             intent.Status = state.Status == "EXPIRED" ? PaymentIntentStatus.EXPIRED : PaymentIntentStatus.CANCELLED;
             intent.ProviderStatus = state.Status;
             intent.ProviderAmountPaid = state.AmountPaid;
@@ -55,17 +85,22 @@ public sealed class PaymentCancellationActions(IPaymentStore store, IPaymentSett
     public async Task<PaymentCancellationView> CancelSourceAsync(Guid tenant, Guid subscription, Guid invoiceId, CancelPlatformPayment request, Guid? company, CancellationToken ct)
     {
         BillingActor.Require(request.ClientRequestId != Guid.Empty && !string.IsNullOrWhiteSpace(request.Reason) && request.Reason.Length <= 2000, 400, "INVALID_SUBSCRIPTION_CANCELLATION");
+        void Source(Invoice invoice)
+        {
+            var same = invoice.SourceId == subscription && invoice.TenantId == tenant && (company is null
+                ? invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION && invoice.PayerType == PayerType.TENANT && invoice.PayerId == tenant && invoice.PayeeType == PayeeType.PLATFORM && invoice.PayeeId is null
+                : invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == company && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == tenant);
+            BillingActor.Require(same, 403, company is null ? "PLATFORM_PAYMENT_SOURCE_MISMATCH" : "MEMBERSHIP_PAYMENT_SOURCE_MISMATCH");
+        }
+        var before = await payments.InvoiceAsync(invoiceId, ct);
+        Source(before);
+        var closure = await PrepareUnpaidAsync(before, ct);
         return await store.InRequestAsync(request.ClientRequestId, async () =>
         {
             await store.LockInvoiceAsync(invoiceId, ct);
             var invoice = await payments.InvoiceAsync(invoiceId, ct);
-            var sameSource = invoice.SourceId == subscription && invoice.TenantId == tenant && (company is null ? invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION && invoice.PayerType == PayerType.TENANT && invoice.PayerId == tenant && invoice.PayeeType == PayeeType.PLATFORM && invoice.PayeeId is null : invoice.SourceType == InvoiceSourceType.MEMBERSHIP_FEE && invoice.PayerType == PayerType.COMPANY && invoice.PayerId == company && invoice.PayeeType == PayeeType.TENANT && invoice.PayeeId == tenant);
-            BillingActor.Require(sameSource, 403, company is null ? "PLATFORM_PAYMENT_SOURCE_MISMATCH" : "MEMBERSHIP_PAYMENT_SOURCE_MISMATCH");
-            BillingActor.Require(invoice.PaidAmount == 0 && invoice.Status != InvoiceStatus.PAID, 409, "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
-            var knownIntents = await store.InvoiceIntentsAsync(invoice.InvoiceId, ct);
-            var alreadyClosed = invoice.Status == InvoiceStatus.VOID && knownIntents.All(ConfirmedClosed);
-            if (!alreadyClosed)
-                await CloseUnpaidCheckoutsAsync(invoice, ct);
+            Source(invoice);
+            await ApplyClosureAsync(invoice, closure, ct);
             if (invoice.Status != InvoiceStatus.VOID)
             {
                 var history = InvoiceRules.Transition(invoice, InvoiceStatus.VOID, invoice.Version, Now, ActorType.SYSTEM, null, request.Reason.Trim());

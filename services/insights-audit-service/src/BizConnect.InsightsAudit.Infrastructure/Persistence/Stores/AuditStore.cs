@@ -53,27 +53,44 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
     public async Task<int> IngestBatchAsync(IReadOnlyList<OwnerEvidence> evidence, CancellationToken ct)
     {
         if (evidence.Count == 0) return 0;
-        var ids = evidence.Select(x => x.EventId).Distinct().ToArray();
-        var existing = await db.Inbox.AsNoTracking().Where(x => ids.Contains(x.EventId))
-            .ToDictionaryAsync(x => x.EventId, ct);
-        var inserted = 0;
+        var unique = new Dictionary<Guid, OwnerEvidence>();
         foreach (var item in evidence)
         {
             ct.ThrowIfCancellationRequested();
             var normalized = NormalizeEvidence(item);
-            if (existing.TryGetValue(item.EventId, out var old))
-                RequireMatchingReplay(old, normalized);
-            else if (await IngestAsync(normalized, ct))
-                inserted++;
+            if (unique.TryGetValue(item.EventId, out var duplicate))
+                ReportingRules.Require(duplicate == normalized, "EVENT_REPLAY_CONFLICT", InsightsFailureKind.Conflict);
+            else unique.Add(item.EventId, normalized);
         }
-        return inserted;
+        var ids = unique.Keys.ToArray();
+        var existing = await db.Inbox.AsNoTracking().Where(x => ids.Contains(x.EventId))
+            .ToDictionaryAsync(x => x.EventId, ct);
+        foreach (var item in unique.Values)
+            if (existing.TryGetValue(item.EventId, out var old)) RequireMatchingReplay(old, item);
+        var missing = unique.Values.Where(x => !existing.ContainsKey(x.EventId)).ToArray();
+        if (missing.Length == 0) return 0;
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // All batch/single writers share event locks. Order locks consistently across overlapping batches.
+        var locks = missing.Select(x => LockId("event:" + x.EventId)).Distinct().Order().ToArray();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(lock_id) FROM unnest({locks}) AS locks(lock_id) ORDER BY lock_id", ct);
+        var missingIds = missing.Select(x => x.EventId).ToArray();
+        var raced = await db.Inbox.AsNoTracking().Where(x => missingIds.Contains(x.EventId)).ToDictionaryAsync(x => x.EventId, ct);
+        foreach (var item in missing)
+        {
+            if (raced.TryGetValue(item.EventId, out var old)) RequireMatchingReplay(old, item);
+        }
+        var added = missing.Where(x => !raced.ContainsKey(x.EventId)).ToArray();
+        foreach (var item in added) StageEvidence(item);
+        if (added.Length > 0) await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return added.Length;
     }
 
     public async Task<bool> IngestAsync(OwnerEvidence e, CancellationToken ct)
     {
         e = NormalizeEvidence(e);
-        // Store only the closed, typed envelope. No extensible metadata bag or raw JSON.
-        var payload = JsonSerializer.Serialize(e, Json);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(db, "event:" + e.EventId, ct);
         var old = await db.Inbox.SingleOrDefaultAsync(x => x.EventId == e.EventId, ct);
@@ -83,6 +100,16 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
             await tx.CommitAsync(ct);
             return false;
         }
+        StageEvidence(e);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
+    private void StageEvidence(OwnerEvidence e)
+    {
+        // Store only the closed, typed envelope. No extensible metadata bag or raw JSON.
+        var payload = JsonSerializer.Serialize(e, Json);
         db.Inbox.Add(new()
         {
             EventId = e.EventId,
@@ -113,9 +140,6 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
             IngestedAt = Now,
             IpAddress = e.IpAddress
         });
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return true;
     }
     private IQueryable<AuditEvent> AuditQuery(Guid? tenant, AuditFilter f)
     {

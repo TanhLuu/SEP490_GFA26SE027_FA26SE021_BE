@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddHttpClient<PrivateAuthorityClient>(client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ICompanyAuthority, CompanyAuthority>();
+        services.AddSingleton<CompanyDirectoryReader>();
         services.AddScoped<IB2BPackageAccess, B2BPackageAccess>();
         services.AddScoped<Application.Features.Meetings.IMeetingParticipantVerifier, MeetingParticipantVerifier>();
         services.AddScoped<Application.Features.Meetings.ICompanyRepresentativeDirectory, CompanyRepresentativeDirectory>();

@@ -29,4 +29,8 @@ public interface IFinanceWorkspaceStore
     Task<FinanceInvoicePage> ListAsync(FinanceInvoiceFilter filter, CancellationToken ct);
     Task<FinanceInvoiceDetail?> DetailAsync(Guid invoiceId, CancellationToken ct);
 }
+public interface IFinanceTenantLookup
+{
+    Task<IReadOnlyList<Guid>> SearchAsync(string search, CancellationToken ct);
+}
 

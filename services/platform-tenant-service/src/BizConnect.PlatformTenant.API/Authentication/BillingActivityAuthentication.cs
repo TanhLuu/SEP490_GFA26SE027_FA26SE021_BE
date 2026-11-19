@@ -38,14 +38,23 @@ public sealed class BillingActivityAuthentication(IOptionsMonitor<Authentication
             return AuthenticateResult.Fail("Invalid service trust.");
         }
 
+        var finance = Request.Path == "/api/internal/billing/tenant-search";
+        var expectedScope = finance ? "payments.finance.read" : "payments.activity.read";
         var result = await new JsonWebTokenHandler
         {
             MaximumTokenSizeInBytes = 8192
         }.ValidateTokenAsync(headers[0]![7..], new() { RequireSignedTokens = true, RequireExpirationTime = true, ValidateIssuerSigningKey = true, IssuerSigningKey = new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, ValidAlgorithms = [SecurityAlgorithms.RsaSha256], ValidTypes = ["JWT"], TryAllIssuerSigningKeys = false, ValidateIssuer = true, ValidIssuer = issuer, ValidateAudience = true, ValidAudience = "platform-tenant-service", ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(15), IncludeTokenOnFailedValidation = false });
-        if (!result.IsValid || result.SecurityToken is not JsonWebToken token || token.Kid != kid || token.Subject != "billing-payment-service" || !token.TryGetPayloadValue<string>("service", out var service) || service != token.Subject || !token.TryGetPayloadValue<string>("scope", out var scope) || scope != "payments.activity.read" || token.TryGetPayloadValue<string>("sid", out _) || token.TryGetPayloadValue<string>("sst", out _) || !token.TryGetPayloadValue<string>("jti", out var jti) || !Guid.TryParse(jti, out var id) || id == Guid.Empty || !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins) || !token.TryGetPayloadValue<long>("exp", out var expires) || issued != begins || expires <= issued || expires - issued > 300 || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 15)
+        if (!result.IsValid || result.SecurityToken is not JsonWebToken token || token.Kid != kid || token.Subject != "billing-payment-service" || !token.TryGetPayloadValue<string>("service", out var service) || service != token.Subject || !token.TryGetPayloadValue<string>("scope", out var scope) || scope != expectedScope || token.TryGetPayloadValue<string>("sid", out _) || token.TryGetPayloadValue<string>("sst", out _) || !token.TryGetPayloadValue<string>("jti", out var jti) || !Guid.TryParse(jti, out var id) || id == Guid.Empty || !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins) || !token.TryGetPayloadValue<long>("exp", out var expires) || issued != begins || expires <= issued || expires - issued > 300 || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 15)
             return AuthenticateResult.Fail("Invalid service authentication.");
-        if (!token.TryGetPayloadValue<string>("resource_id", out var resource) || !Guid.TryParse(resource, out var resourceId) || resourceId == Guid.Empty || !Guid.TryParse(Request.RouteValues["id"]?.ToString(), out var requested) || requested != resourceId)
+        if (finance)
+        {
+            var query = Request.Query["search"];
+            var hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(query.ToString())));
+            if (Request.Method != "GET" || query.Count != 1 || !token.TryGetPayloadValue<string>("query_hash", out var signedHash) || signedHash != hash)
+                return AuthenticateResult.Fail("Invalid query binding.");
+        }
+        else if (!token.TryGetPayloadValue<string>("resource_id", out var resource) || !Guid.TryParse(resource, out var resourceId) || resourceId == Guid.Empty || !Guid.TryParse(Request.RouteValues["id"]?.ToString(), out var requested) || requested != resourceId)
             return AuthenticateResult.Fail("Invalid resource binding.");
-        return AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity([new("sub", service), new("scope", "payments.activity.read")], SchemeName)), SchemeName));
+        return AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity([new("sub", service), new("scope", scope)], SchemeName)), SchemeName));
     }
 }

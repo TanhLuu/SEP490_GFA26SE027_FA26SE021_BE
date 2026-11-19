@@ -15,7 +15,11 @@ public sealed class InvoiceStore(BillingPaymentDbContext db, TimeProvider? clock
         await BillingTransactions.LockAsync(db, BillingTransactions.TenantKey(tenant), ct);
         return await operation();
     }, ct);
-    public Task<T> InInvoiceTransactionAsync<T>(Guid id, Func<Task<T>> operation, CancellationToken ct) => BillingTransactions.RunAsync(db, $"billing-invoice:{id:D}", operation, ct);
+    public Task<T> InInvoiceTransactionAsync<T>(Guid id, Func<Task<T>> operation, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        return BillingTransactions.RunAsync(db, $"billing-invoice:{id:D}", operation, ct);
+    }
     public async Task<IReadOnlyList<Invoice>> BySourceAsync(InvoiceSourceType type, Guid source, Guid? tenant, CancellationToken ct)
     {
         var query = db.Invoices.Where(x => x.SourceType == type && x.SourceId == source);
