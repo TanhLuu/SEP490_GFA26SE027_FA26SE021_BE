@@ -36,6 +36,12 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
         IReadOnlySet<Guid> excluded, IReadOnlyDictionary<Guid, RecommendationFeedbackState>? feedback, int k, CancellationToken ct, BusinessNeed need)
     {
         if (set is null) return new(tenant, type, subject, Method, Explanation, "PENDING", null, true, null, []);
+        if (set.GeneratedAt is not null && (set.CandidateSetVersion is null ||
+            !set.CandidateSetVersion.StartsWith(MatchingText.RecommendationVersionPrefix, StringComparison.Ordinal)))
+        {
+            // Do not show old high-similarity items while the durable worker recomputes them.
+            return new(tenant, type, subject, Method, Explanation, "PENDING", set.GeneratedAt, true, set.LastErrorCode, []);
+        }
         var ids = set.Items.Select(x => x.CompanyId).Where(x => !excluded.Contains(x)).ToArray();
         // Current eligibility wins over the stored list: members who left, were suspended or hid their profile drop out.
         var current = ids.Length == 0 ? new Dictionary<Guid, MatchingCompany>()

@@ -64,18 +64,16 @@ class RecommendationService:
             raise ExecutionError(ErrorCode.MATCH_PERSISTENCE_UNAVAILABLE)
         try:
             semantic = await self.matching.semantic_snapshot(prepared)
+            snapshot=semantic if semantic is not None else await self.matching.lexical_snapshot(prepared)
             kind = "EMBEDDING_COSINE" if semantic is not None else "LEXICAL_FTS"
             reason = "SEMANTIC_MATCH" if semantic is not None else "LEXICAL_MATCH"
             async with self.database.sessions.begin() as session:
                 # A bounded local transaction: PostgreSQL ranks one eligible
                 # snapshot; claim/results/completion commit or roll back together.
-                if semantic is None:
-                    candidates = await self.matching.rank(session, prepared)
-                else:
-                    before, candidates = semantic
-                    current = await self.matching.pool(session, prepared)
-                    if before != current:
-                        raise ExecutionError(ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT)
+                before,candidates=snapshot
+                current = await self.matching.pool(session, prepared)
+                if before != current:
+                    raise ExecutionError(ErrorCode.RECOMMENDATION_IDEMPOTENCY_CONFLICT)
                 request_hash = request_fingerprint(prepared)
                 set_hash = candidate_set_fingerprint(candidates)
                 if semantic is not None:

@@ -20,7 +20,7 @@ public sealed class RecommendationRefreshTests
     public async Task Reading_stale_recommendations_hides_old_evidence_without_marking_or_saving()
     {
         _store.Set = new(null, null, TestData.T0, [new(_world.Partner.CompanyId, 0.8, 1,
-            MatchedPostId: _world.PostId, MatchedPostVersion: 1)], _world.Need.Version);
+            MatchedPostId: _world.PostId, MatchedPostVersion: 1)], _world.Need.Version, MatchingText.RecommendationVersionPrefix + "current");
         var actor = TestActor.Owner(_world.Need.CompanyId);
         var limits = new MatchingLimits();
         var reader = new RecommendationActions(_world, _store, limits, actor, new FixedClock());
@@ -31,6 +31,35 @@ public sealed class RecommendationRefreshTests
         Assert.Empty(view.Items);
         Assert.Equal("PENDING", view.Status);
         Assert.Empty(_store.Marked);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("legacy-cosine-version")]
+    public async Task Reading_unverified_algorithm_hides_even_current_post_evidence(string? version)
+    {
+        _store.Set = new(null, null, TestData.T0, [new(_world.Partner.CompanyId, 0.99, 1,
+            MatchedPostId: _world.PostId, MatchedPostVersion: 2)], _world.Need.Version, version);
+        var reader = new RecommendationActions(_world, _store, new(), TestActor.Owner(_world.Need.CompanyId), new FixedClock());
+
+        var view = await reader.NeedViewAsync(_world.Need, _world.Tenant, 10, default);
+
+        Assert.Equal("PENDING", view.Status);
+        Assert.True(view.Refreshing);
+        Assert.Empty(view.Items);
+        Assert.Empty(_store.Marked);
+    }
+
+    [Fact]
+    public async Task Verified_run_with_no_fitting_products_is_ready_and_empty()
+    {
+        _store.Set = new(null, null, TestData.T0, [], _world.Need.Version, MatchingText.RecommendationVersionPrefix + "current");
+        var reader = new RecommendationActions(_world, _store, new(), TestActor.Owner(_world.Need.CompanyId), new FixedClock());
+
+        var view = await reader.NeedViewAsync(_world.Need, _world.Tenant, 10, default);
+
+        Assert.Equal("READY", view.Status);
+        Assert.Empty(view.Items);
     }
 
     [Fact]

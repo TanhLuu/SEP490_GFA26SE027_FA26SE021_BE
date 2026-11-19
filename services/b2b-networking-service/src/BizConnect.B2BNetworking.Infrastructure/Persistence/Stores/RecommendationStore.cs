@@ -23,7 +23,7 @@ public sealed class RecommendationStore(B2BNetworkingDbContext db, IClock clock)
             x => x.Items.Select(i => new RecommendedCompany(i.CompanyId, i.LexicalScore, i.CandidateSourceVersion, i.ScoreKind, i.MatchedPostId, i.MatchedPostVersion)));
 
     private static StoredRecommendationSet? Map<T>(T? set, Func<T, IEnumerable<RecommendedCompany>> items) where T : RecommendationSetState =>
-        set is null ? null : new(set.DirtySince, set.LastErrorCode, set.GeneratedAt, items(set).ToArray(), set.SubjectVersion);
+        set is null ? null : new(set.DirtySince, set.LastErrorCode, set.GeneratedAt, items(set).ToArray(), set.SubjectVersion, set.CandidateSetVersion);
 
     public async Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId,
         IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct)

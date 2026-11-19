@@ -33,7 +33,7 @@ public sealed record RecommendationKey(string SubjectType, Guid SubjectId, Guid 
 }
 
 public sealed record StoredRecommendationSet(DateTimeOffset? DirtySince, string? LastErrorCode, DateTimeOffset? GeneratedAt,
-    IReadOnlyList<RecommendedCompany> Items, long? SubjectVersion = null);
+    IReadOnlyList<RecommendedCompany> Items, long? SubjectVersion = null, string? CandidateSetVersion = null);
 
 /// <summary>Stored versions of one list plus the current state of its subject, for change detection.</summary>
 public sealed record RecommendationSetVersions(RecommendationKey Key, bool Dirty, long? SubjectVersion, string? CandidateSetVersion,

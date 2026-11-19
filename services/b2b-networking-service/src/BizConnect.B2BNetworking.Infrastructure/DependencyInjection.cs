@@ -60,11 +60,12 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Meetings.IMeetingUnitOfWork, MeetingUnitOfWork>();
         services.AddScoped<Application.Features.Matching.IMatchingContextStore, MatchingContextStore>();
         services.AddSingleton<IAiCandidateSyncStore, DbAiCandidateSyncStore>();
-        services.AddHttpClient<Application.Features.Matching.IB2BMatchingAiClient, AiB2BMatchingClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         var matchingLimits = configuration.GetSection("Matching").Get<Application.Features.Matching.MatchingLimits>() ?? new();
         matchingLimits.Validate();
         services.AddSingleton(matchingLimits);
+        services.AddHttpClient<Application.Features.Matching.IB2BMatchingAiClient, AiB2BMatchingClient>(client =>
+                client.Timeout = TimeSpan.FromSeconds(matchingLimits.TimeoutSeconds))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<Application.Features.Recommendations.IRecommendationStore, RecommendationStore>();
         services.AddScoped<Application.Features.Recommendations.IRecommendationNotifier, SignalRRecommendationNotifier>();
         var recommendationOptions = configuration.GetSection("PartnerRecommendations").Get<Application.Features.Recommendations.RecommendationRefreshOptions>() ?? new();
