@@ -1,4 +1,6 @@
 namespace BizConnect.PlatformTenant.Application.Features.Tenants;
+public sealed record TenantNameResponse(Guid TenantId, string DisplayName);
+
 public sealed class CreateManagedTenantRequest
 {
     public Guid ClientRequestId { get; init; }

@@ -25,6 +25,8 @@ public interface IAuditStore
     /// <summary>Records a Super Admin action on association data in the audit trail.</summary>
     Task PrivilegedAsync(Guid actor, Guid? tenant, string action, Guid? resource, Guid? correlation, CancellationToken ct);
     Task<bool> IngestAsync(OwnerEvidence evidence, CancellationToken ct);
+    /// <summary>Checks replayed evidence in one read, then ingests only new events with the usual locks.</summary>
+    Task<int> IngestBatchAsync(IReadOnlyList<OwnerEvidence> evidence, CancellationToken ct);
 }
 
 /// <summary>Who performed audited actions of one association: PLATFORM (a platform administrator, never named) or ACCOUNT

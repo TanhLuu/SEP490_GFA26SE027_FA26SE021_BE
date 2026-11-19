@@ -10,6 +10,12 @@ public sealed class FakeTenantReadStore : ITenantStore
 {
     public List<Tenant> Tenants { get; } = [TestData.Tenant()];
     public int Reads { get; private set; }
+    public Task<IReadOnlyList<TenantNameResponse>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        Reads++;
+        return Task.FromResult<IReadOnlyList<TenantNameResponse>>(Tenants.Where(t => ids.Contains(t.TenantId))
+            .Select(t => new TenantNameResponse(t.TenantId, t.Profile?.DisplayName ?? t.LegalName)).ToArray());
+    }
     public Task<TenantReadResult?> GetDetailsAsync(Guid id, CancellationToken ct)
     {
         Reads++;

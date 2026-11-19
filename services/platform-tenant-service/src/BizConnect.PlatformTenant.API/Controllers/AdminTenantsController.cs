@@ -20,6 +20,10 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 [Authorize(Policy = AuthorizationPolicies.SuperAdminOnly)]
 public sealed class AdminTenantsController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("names")]
+    public Task<IReadOnlyList<TenantNameResponse>> Names([FromQuery] Guid[] tenantIds, CancellationToken ct) =>
+        mediator.Send(new CQRS.Tenants.Queries.GetTenantNames.GetTenantNamesQuery(tenantIds), ct);
+
     [HttpPost]
     public async Task<ActionResult<ManagedTenantCreated>> Create(CreateManagedTenantRequest request, CancellationToken ct)
     {
