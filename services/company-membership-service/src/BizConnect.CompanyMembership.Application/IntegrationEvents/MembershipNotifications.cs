@@ -90,5 +90,5 @@ public static class MembershipNotifications
     }
 
     /// <summary>Display time for Vietnamese Business Owners.</summary>
-    public static string Display(DateTimeOffset value) => value.ToOffset(VietnamOffset).ToString("HH:mm 'ngÃ y' dd/MM/yyyy", CultureInfo.InvariantCulture);
+    public static string Display(DateTimeOffset value) => value.ToOffset(VietnamOffset).ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
 }
