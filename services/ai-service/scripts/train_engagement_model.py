@@ -28,7 +28,7 @@ async def store(result, activate: bool):
     settings = Settings()
     if settings.connection_string is None:
         raise SystemExit("Set ConnectionStrings__DefaultConnection to store the model.")
-    database = Database(settings.connection_string.get_secret_value(), settings.tenant_schemas_mode)
+    database = Database(settings.connection_string.get_secret_value())
     try:
         return await save(database, result, activate=activate, source="SYNTHETIC")
     finally:

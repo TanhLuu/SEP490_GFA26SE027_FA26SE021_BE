@@ -2,14 +2,9 @@ using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Configuration;
 using Npgsql;
 
 namespace BizConnect.Tenancy;
-
-/// <summary>Shared: every association in the public schema (the original layout). Isolated: each association's own data
-/// in its schema <c>t_&lt;tenant id&gt;</c> of the service database, created when the association is provisioned.</summary>
-public enum TenantStorageMode { Shared, Isolated }
 
 /// <summary>The association's schema is not ready (being provisioned, failed or missing). Never served from another schema.</summary>
 public sealed class TenantStorageUnavailableException(Guid tenantId) : Exception("Association storage is not ready.")
@@ -25,16 +20,10 @@ public sealed class TenantStorageUnavailableException(Guid tenantId) : Exception
     }
 }
 
+/// <summary>Public holds only what every association shares (catalogs, registries, integration messages). Each
+/// association's own data lives in its schema <c>t_&lt;tenant id&gt;</c>, created when the association is provisioned.</summary>
 public static partial class TenantSchemaNames
 {
-    public static TenantStorageMode Mode(IConfiguration configuration) =>
-        configuration["TenantSchemas:Mode"] switch
-        {
-            null or "" or "Shared" => TenantStorageMode.Shared,
-            "Isolated" => TenantStorageMode.Isolated,
-            _ => throw new InvalidOperationException("TenantSchemas:Mode must be Shared or Isolated.")
-        };
-
     /// <summary>Derived only from the tenant id, never from names or input: 34 characters of [t_0-9a-f].</summary>
     public static string For(Guid tenantId) =>
         tenantId == Guid.Empty ? throw new ArgumentException("A tenant is required.", nameof(tenantId)) : "t_" + tenantId.ToString("N");
@@ -51,8 +40,6 @@ public static partial class TenantSchemaNames
     [GeneratedRegex("^public\\.[a-z][a-z0-9_]{0,62}$")]
     private static partial Regex RegistryPattern();
 }
-
-public sealed record TenantSchemaSettings(TenantStorageMode Mode);
 
 /// <summary>Which associations have a READY schema. Implemented by <see cref="TenantSchemaRegistry"/>.</summary>
 public interface ITenantSchemaLookup
@@ -178,29 +165,27 @@ public sealed class TenantSchemaRegistry(NpgsqlDataSource data, TimeProvider clo
     }
 }
 
-/// <summary>Maps the data scope to the session search_path. Isolated: an association reads and writes only its own
-/// schema; public is not on its path, so a missing table fails instead of reaching shared or legacy rows. Service-wide
-/// work uses <paramref name="systemPath"/>: <c>public</c> when every table is association-owned (Community), or
-/// <c>pg_catalog</c> when shared tables are schema-qualified, so association tables are unreachable without a scope.
-/// Shared: the server default.</summary>
-public sealed class SchemaTenantSearchPath(TenantStorageMode mode, ITenantSchemaLookup registry, string systemPath) : ITenantSearchPath
+/// <summary>Maps the data scope to the session search_path. An association reads and writes only its own schema; public
+/// is not on its path, so a missing table fails instead of reaching shared rows. Service-wide work uses
+/// <paramref name="systemPath"/>: <c>public</c> when it holds the service's shared tables, or <c>pg_catalog</c> when
+/// shared tables are schema-qualified, so association tables are unreachable without a scope.</summary>
+public sealed class SchemaTenantSearchPath(ITenantSchemaLookup registry, string systemPath) : ITenantSearchPath
 {
-    public string? Resolve(TenantDataScope scope) => mode == TenantStorageMode.Shared ? null
-        : scope.TenantId is { } tenant ? TenantSchemaNames.Quote(registry.ReadySchema(tenant) ?? throw new TenantStorageUnavailableException(tenant))
+    public string? Resolve(TenantDataScope scope) =>
+        scope.TenantId is { } tenant ? TenantSchemaNames.Quote(registry.ReadySchema(tenant) ?? throw new TenantStorageUnavailableException(tenant))
         : systemPath;
 
-    public async ValueTask<string?> ResolveAsync(TenantDataScope scope, CancellationToken ct) => mode == TenantStorageMode.Shared ? null
-        : scope.TenantId is { } tenant ? TenantSchemaNames.Quote(await registry.ReadySchemaAsync(tenant, ct) ?? throw new TenantStorageUnavailableException(tenant))
+    public async ValueTask<string?> ResolveAsync(TenantDataScope scope, CancellationToken ct) =>
+        scope.TenantId is { } tenant ? TenantSchemaNames.Quote(await registry.ReadySchemaAsync(tenant, ct) ?? throw new TenantStorageUnavailableException(tenant))
         : systemPath;
 }
 
-/// <summary>Background work over association data. Shared: one service-wide pass, as before. Isolated: one pass per
-/// READY association inside its scope; a failing association does not stop the others.</summary>
-public sealed class TenantWorkScopes(TenantSchemaSettings settings, ITenantSchemaLookup registry)
+/// <summary>Background work over association data: one pass per READY association inside its scope; a failing
+/// association does not stop the others.</summary>
+public sealed class TenantWorkScopes(ITenantSchemaLookup registry)
 {
     public async Task<IReadOnlyList<TenantDataScope>> ScopesAsync(CancellationToken ct) =>
-        settings.Mode == TenantStorageMode.Shared ? [TenantDataScope.SystemWide]
-            : (await registry.ReadyTenantsAsync(ct)).Select(TenantDataScope.ForTenant).ToArray();
+        (await registry.ReadyTenantsAsync(ct)).Select(TenantDataScope.ForTenant).ToArray();
 
     public async Task ForEachAsync(Func<CancellationToken, Task> work, Action onFailure, CancellationToken ct)
     {
@@ -217,26 +202,22 @@ public sealed class TenantWorkScopes(TenantSchemaSettings settings, ITenantSchem
 }
 
 /// <summary>Reads that legitimately span associations (one company's memberships everywhere) and resources reached
-/// without an association in the route. Shared: runs once as before. Isolated: once per READY association schema.</summary>
-public sealed class TenantFanOut(TenantSchemaSettings settings, ITenantSchemaLookup registry)
+/// without an association in the route: once per READY association schema.</summary>
+public sealed class TenantFanOut(ITenantSchemaLookup registry)
 {
-    public bool Isolated => settings.Mode == TenantStorageMode.Isolated;
-
     public Task<IReadOnlyList<Guid>> ReadyTenantsAsync(CancellationToken ct) => registry.ReadyTenantsAsync(ct);
 
     public async Task<List<T>> CollectAsync<T>(Func<CancellationToken, Task<IEnumerable<T>>> query, CancellationToken ct)
     {
-        if (!Isolated) return [.. await query(ct)];
         var results = new List<T>();
         foreach (var tenant in await registry.ReadyTenantsAsync(ct))
             using (TenantData.ForTenant(tenant)) results.AddRange(await query(ct));
         return results;
     }
 
-    /// <summary>The association whose schema holds the resource. Shared storage (or not found) returns null.</summary>
+    /// <summary>The association whose schema holds the resource, or null when none does.</summary>
     public async Task<Guid?> LocateAsync(Func<CancellationToken, Task<bool>> exists, CancellationToken ct)
     {
-        if (!Isolated) return null;
         foreach (var tenant in await registry.ReadyTenantsAsync(ct))
             using (TenantData.ForTenant(tenant))
                 if (await exists(ct)) return tenant;
@@ -244,20 +225,18 @@ public sealed class TenantFanOut(TenantSchemaSettings settings, ITenantSchemaLoo
     }
 
     /// <summary>The association an integration message belongs to: the one named in its payload, otherwise (older
-    /// messages, Isolated storage) the one whose schema holds the resource. Callers enter it with
+    /// messages) the one whose schema holds the resource. Callers enter it with
     /// <see cref="TenantData.ForTenantOrCurrent"/>: an async method cannot set the caller's ambient scope.</summary>
     public async Task<Guid?> MessageTenantAsync(string? payload, Func<CancellationToken, Task<bool>> exists, CancellationToken ct) =>
-        TenantData.MessageTenant(payload) ?? (Isolated && TenantData.Current.TenantId is null ? await LocateAsync(exists, ct) : null);
+        TenantData.MessageTenant(payload) ?? (TenantData.Current.TenantId is null ? await LocateAsync(exists, ct) : null);
 }
 
 public static class TenantSchemaHealth
 {
     /// <summary>A readiness failure reason when a READY association schema misses a migration of this build (its
-    /// requests would fail); null when healthy or when storage is shared.</summary>
-    public static async Task<string?> BehindAsync(TenantSchemaSettings storage, TenantSchemaRegistry registry,
-        TenantSchemaProvisioner provisioner, CancellationToken ct)
+    /// requests would fail); null when healthy.</summary>
+    public static async Task<string?> BehindAsync(TenantSchemaRegistry registry, TenantSchemaProvisioner provisioner, CancellationToken ct)
     {
-        if (storage.Mode != TenantStorageMode.Isolated) return null;
         var known = provisioner.KnownMigrations();
         return (await registry.ListAsync(ct)).Any(s => s.Status == "READY" && s.AppliedMigrations < known)
             ? "An association schema needs 'tenant-schemas upgrade'." : null;

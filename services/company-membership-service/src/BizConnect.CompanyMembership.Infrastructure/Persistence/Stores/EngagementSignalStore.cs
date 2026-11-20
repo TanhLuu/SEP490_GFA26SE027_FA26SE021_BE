@@ -34,7 +34,7 @@ public sealed class EngagementSignalStore(CompanyMembershipDbContext db, TenantF
                 return await PageAsync(tenant, after, size, ct);
         }
 
-        if (associations is not { Isolated: true })
+        if (associations is null)
             return await PageAsync(null, after, size, ct);
         // Every association: each schema's next page by membership id, merged in the same (uuid = canonical text) order.
         // A row a schema did not return follows `size` rows of that schema, so it can never be in this merged page.

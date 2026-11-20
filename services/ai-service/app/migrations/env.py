@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings
 from app.db.base import Base
+from app.db.tenancy import ASSOCIATION_TABLES
 from app import models  # noqa: F401 - registers every AI-owned table before comparison.
 
 target_metadata = Base.metadata
@@ -19,8 +20,9 @@ def connection_url() -> str:
 
 
 def include_object(item, name, kind, reflected, compare_to):
-    # The association-schema registry is written as SQL by its migration, not mapped by the ORM.
-    return not (kind == "table" and name == "ai_tenant_schemas")
+    # The association-schema registry is written as SQL by its migration, not mapped by the ORM. Association tables
+    # belong to the association chain (app/migrations_association), never to public.
+    return not (kind == "table" and (name == "ai_tenant_schemas" or name in ASSOCIATION_TABLES))
 
 
 def run_migrations(connection):

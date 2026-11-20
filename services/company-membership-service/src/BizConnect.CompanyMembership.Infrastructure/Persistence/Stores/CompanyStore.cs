@@ -21,8 +21,8 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
     internal Guid? Owner => _owner;
     internal static bool Association(Type type) => !CompanyMembershipDbContext.SharedEntities.Contains(type);
     internal static bool Association<T>() => Association(typeof(T));
-    /// <summary>Isolated storage and no association scope yet: association tables are unreachable until one is chosen.</summary>
-    internal bool Unscoped => fanOut is { Isolated: true } && TenantData.Current.TenantId is null;
+    /// <summary>No association scope yet: association tables are unreachable until one is chosen.</summary>
+    internal bool Unscoped => fanOut is not null && TenantData.Current.TenantId is null;
 
     internal void Own(Guid tenant)
     {

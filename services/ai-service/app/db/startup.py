@@ -73,12 +73,12 @@ async def initialize_database(settings):
                 await connection.execute(text("SET LOCAL search_path TO public"))
                 await connection.execute(text("SELECT set_config('app.tenant_scope','system',true), set_config('app.tenant_id','',true)"))
                 await connection.run_sync(_upgrade)
-            if settings.tenant_schemas_mode == "Isolated":
-                tenants = (await connection.execute(text(f"SELECT tenant_id FROM {REGISTRY} WHERE status IN ('READY','FAILED','PROVISIONING') ORDER BY tenant_id"))).scalars().all()
-                await connection.commit()
-                provisioner = TenantSchemaProvisioner(settings.connection_string.get_secret_value(), TenantSchemas("Isolated"))
-                for tenant in tenants:
-                    await provisioner.ensure(tenant)
+            # Association schemas are brought to this build's association chain as well.
+            tenants = (await connection.execute(text(f"SELECT tenant_id FROM {REGISTRY} WHERE status IN ('READY','FAILED','PROVISIONING') ORDER BY tenant_id"))).scalars().all()
+            await connection.commit()
+            provisioner = TenantSchemaProvisioner(settings.connection_string.get_secret_value(), TenantSchemas())
+            for tenant in tenants:
+                await provisioner.ensure(tenant)
         finally:
             await connection.close()
     finally:

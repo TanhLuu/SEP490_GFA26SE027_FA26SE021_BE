@@ -21,7 +21,8 @@ public sealed record IntegrationRetentionOptions(bool Enabled, int OutboxDays = 
 }
 
 // Some completed inbox rows remain permanent business evidence (e.g. Insights audit provenance).
-public sealed record IntegrationRetentionPolicy(bool KeepInbox = false);
+// SystemTables: the service keeps integration messages in public too; false when they live only in association schemas.
+public sealed record IntegrationRetentionPolicy(bool KeepInbox = false, bool SystemTables = true);
 public sealed record IntegrationRetentionResult(int Outbox, int Inbox);
 
 /// <summary>Only terminal, timestamped integration messages expire. Pending/failed messages never do.</summary>
@@ -69,7 +70,7 @@ public sealed class IntegrationRetentionService<TDb>(TDb db, IntegrationRetentio
 }
 
 public sealed class IntegrationRetentionWorker<TDb>(IServiceScopeFactory scopes, IntegrationRetentionOptions options,
-    ILogger<IntegrationRetentionWorker<TDb>> logger) : BackgroundService where TDb : DbContext
+    IntegrationRetentionPolicy policy, ILogger<IntegrationRetentionWorker<TDb>> logger) : BackgroundService where TDb : DbContext
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -79,10 +80,9 @@ public sealed class IntegrationRetentionWorker<TDb>(IServiceScopeFactory scopes,
             try
             {
                 using var system = TenantData.ForSystem();
-                await PurgeScopeAsync(stoppingToken);
+                if (policy.SystemTables) await PurgeScopeAsync(stoppingToken);
                 await using var registryScope = scopes.CreateAsyncScope();
-                if (registryScope.ServiceProvider.GetService<TenantSchemaSettings>()?.Mode == TenantStorageMode.Isolated &&
-                    registryScope.ServiceProvider.GetService<ITenantSchemaLookup>() is { } registry)
+                if (registryScope.ServiceProvider.GetService<ITenantSchemaLookup>() is { } registry)
                     foreach (var tenant in await registry.ReadyTenantsAsync(stoppingToken))
                     {
                         try { using var tenantScope = TenantData.ForTenant(tenant); await PurgeScopeAsync(stoppingToken); }
@@ -109,13 +109,13 @@ public sealed class IntegrationRetentionWorker<TDb>(IServiceScopeFactory scopes,
 public static class IntegrationRetentionRegistration
 {
     public static IServiceCollection AddIntegrationRetention<TDb>(this IServiceCollection services, IConfiguration configuration,
-        bool keepInbox = false) where TDb : DbContext
+        bool keepInbox = false, bool systemTables = true) where TDb : DbContext
     {
         var section = configuration.GetSection("IntegrationRetention");
         var options = new IntegrationRetentionOptions(section.GetValue("Enabled", false), section.GetValue("OutboxDays", 7),
             section.GetValue("InboxDays", 30), section.GetValue("BatchSize", 500), section.GetValue("MaxBatchesPerRun", 10), section.GetValue("IntervalMinutes", 60));
         options.Validate();
-        services.AddSingleton(options); services.AddSingleton(new IntegrationRetentionPolicy(keepInbox));
+        services.AddSingleton(options); services.AddSingleton(new IntegrationRetentionPolicy(keepInbox, systemTables));
         services.AddScoped(sp => new IntegrationRetentionService<TDb>(sp.GetRequiredService<TDb>(), options,
             sp.GetRequiredService<IntegrationRetentionPolicy>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
         services.AddHostedService<IntegrationRetentionWorker<TDb>>();

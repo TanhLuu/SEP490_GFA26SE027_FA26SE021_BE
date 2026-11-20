@@ -39,8 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         await initialize_database(settings)
-        database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None,
-                            settings.tenant_schemas_mode)
+        database = Database(settings.connection_string.get_secret_value() if settings.connection_string else None)
         application.state.database = database
         database.redis_cache = RedisCache(settings)
         database.provider_capacity = ProviderCapacity(database, settings)

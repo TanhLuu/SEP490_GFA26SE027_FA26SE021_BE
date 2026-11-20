@@ -39,13 +39,11 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (tax id, contact e-mail, phone); Production refuses to start without them.
         services.AddSingleton(BizConnect.Protection.PersonalData.Configure(configuration));
-        var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));
-        services.AddSingleton(storage);
         // Registry reads use their own small pool: they run while EF opens a connection and must not recurse into it.
         services.AddSingleton(sp => TenantSchemaRegistry.Create(connectionString, sp.GetService<TimeProvider>() ?? TimeProvider.System, "public.membership_tenant_schemas", "membership-tenant-registry"));
         services.AddSingleton<ITenantSchemaLookup>(sp => sp.GetRequiredService<TenantSchemaRegistry>());
         // Platform-wide tables are schema-qualified; service-wide work cannot reach association tables without a scope.
-        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "pg_catalog"));
+        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(sp.GetRequiredService<TenantSchemaRegistry>(), "pg_catalog"));
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(), (connection, schema) => new CompanyMembershipAssociationDbContext(TenantSchemaProvisioner.Options<CompanyMembershipAssociationDbContext>(connection, schema)), "membership-tenant-schema", MembershipAssociationBaseline.InitializeAsync));
         services.AddSingleton<TenantWorkScopes>();
         services.AddSingleton<TenantFanOut>();

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
-public sealed class CompanyReadiness(IServiceScopeFactory scopes, RabbitMqOptions options, RabbitMqConnection connection, BillingInboxConsumer consumer, BizConnect.Tenancy.TenantSchemaSettings storage, BizConnect.Tenancy.TenantSchemaRegistry registry, BizConnect.Tenancy.TenantSchemaProvisioner provisioner) : IHealthCheck
+public sealed class CompanyReadiness(IServiceScopeFactory scopes, RabbitMqOptions options, RabbitMqConnection connection, BillingInboxConsumer consumer, BizConnect.Tenancy.TenantSchemaRegistry registry, BizConnect.Tenancy.TenantSchemaProvisioner provisioner) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
@@ -14,7 +14,7 @@ public sealed class CompanyReadiness(IServiceScopeFactory scopes, RabbitMqOption
             await using var scope = scopes.CreateAsyncScope();
             if (!await scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>().Database.CanConnectAsync(timeout.Token))
                 return HealthCheckResult.Unhealthy("DATABASE_UNAVAILABLE");
-            if (await BizConnect.Tenancy.TenantSchemaHealth.BehindAsync(storage, registry, provisioner, timeout.Token)is { } behind)
+            if (await BizConnect.Tenancy.TenantSchemaHealth.BehindAsync(registry, provisioner, timeout.Token)is { } behind)
                 return HealthCheckResult.Unhealthy(behind);
             if (options.Enabled)
             {

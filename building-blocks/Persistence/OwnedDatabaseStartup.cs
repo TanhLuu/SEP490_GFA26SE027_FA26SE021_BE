@@ -75,10 +75,10 @@ public sealed class OwnedDatabaseStartup<T>(IConfiguration configuration, Func<D
             ?? throw new InvalidOperationException("DefaultConnection is required."),
             configuration.GetConnectionString("DatabaseAdmin"), create, ct);
         using var scope = scopes.CreateScope();
-        if (scope.ServiceProvider.GetService<TenantSchemaSettings>()?.Mode == TenantStorageMode.Isolated)
+        // Association schemas are upgraded to this build's migrations as well.
+        if (scope.ServiceProvider.GetService<TenantSchemaRegistry>() is { } registry &&
+            scope.ServiceProvider.GetService<TenantSchemaProvisioner>() is { } provisioner)
         {
-            var registry = scope.ServiceProvider.GetRequiredService<TenantSchemaRegistry>();
-            var provisioner = scope.ServiceProvider.GetRequiredService<TenantSchemaProvisioner>();
             foreach (var tenant in await registry.ReadyTenantsAsync(ct)) await provisioner.EnsureAsync(tenant, ct);
         }
     }

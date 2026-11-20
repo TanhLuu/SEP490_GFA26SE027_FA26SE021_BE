@@ -85,8 +85,6 @@ async def ensure_storage(tenant_id: UUID, request: Request):
     except StorageAuthError as failure:
         return safe_error(request, failure.code, failure.status)
     database, settings = request.app.state.database, request.app.state.settings
-    if not database.schemas.isolated:
-        return {"tenant_id": tenant_id, "status": "SHARED"}
     if settings.connection_string is None:
         return safe_error(request, "AI_TENANT_STORAGE_UNAVAILABLE", 503)
     try:
@@ -100,7 +98,7 @@ async def ensure_storage(tenant_id: UUID, request: Request):
 
 @router.get("/api/internal/tenant-storage/{tenant_id}")
 async def storage_status(tenant_id: UUID, request: Request):
-    """Read-only state for the Super Admin view: SHARED, MISSING, PROVISIONING, READY or FAILED; never creates anything."""
+    """Read-only state for the Super Admin view: MISSING, PROVISIONING, READY or FAILED; never creates anything."""
     try:
         if tenant_id.int == 0:
             raise StorageAuthError("AI_AUTH_CALLER_FORBIDDEN", 403)
@@ -108,8 +106,6 @@ async def storage_status(tenant_id: UUID, request: Request):
     except StorageAuthError as failure:
         return safe_error(request, failure.code, failure.status)
     database = request.app.state.database
-    if not database.schemas.isolated:
-        return {"tenant_id": tenant_id, "status": "SHARED"}
     try:
         with system_scope():
             async with database.sessions() as session:

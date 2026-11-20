@@ -1,12 +1,12 @@
 """Association data scope for ai-service.
 
 Every transaction gets the scope in its PostgreSQL session settings (transaction-local): ``app.tenant_id`` and
-``app.tenant_scope`` (read by row-level security) and, with per-association schemas (``AI_TENANT_SCHEMAS_MODE=
-Isolated``), ``search_path = t_<tenant>, public``. Association tables then resolve to the association's schema;
-platform tables are schema-qualified to public; public stays on the path for the pgvector type and operators.
+``app.tenant_scope`` (read by row-level security) and ``search_path = t_<tenant>, public``. Association tables exist
+only in the association's schema; public holds the platform tables (schema-qualified) and the pgvector type and
+operators, so it stays on the path.
 
 The scope is a context variable: set by the request dependency from the verified call, or explicitly by background
-work with :func:`tenant_scope`. Without one the transaction is service-wide (the behaviour before tenancy)."""
+work with :func:`tenant_scope`. Without one the transaction is service-wide and reaches platform tables only."""
 import asyncio
 import contextvars
 import re
@@ -22,7 +22,7 @@ from app.core.errors import ErrorCode, ExecutionError
 _scope: contextvars.ContextVar[UUID | None] = contextvars.ContextVar("ai_tenant_scope", default=None)
 _SCHEMA = re.compile(r"^t_[0-9a-f]{32}$")
 REGISTRY = "public.ai_tenant_schemas"
-# Association tables (in each association schema when isolated); every other AI table is platform-wide.
+# Association tables (only in each association schema); every other AI table is platform-wide, in public.
 ASSOCIATION_TABLES = (
     "ai_context_sources", "ai_context_documents", "ai_context_chunks", "ai_context_embeddings", "ai_conversations",
     "ai_conversation_messages", "ai_engagement_analyses", "ai_executions", "ai_match_candidates", "ai_match_units",
@@ -71,12 +71,9 @@ def system_scope():
 
 
 class TenantSchemas:
-    """Storage mode and the READY association schemas (registry read on the transaction's own connection, cached)."""
+    """The READY association schemas (registry read on the transaction's own connection, cached)."""
 
-    def __init__(self, mode: str):
-        if mode not in ("Shared", "Isolated"):
-            raise ValueError("AI_TENANT_SCHEMAS_MODE must be Shared or Isolated")
-        self.isolated = mode == "Isolated"
+    def __init__(self):
         self._cache: dict[UUID, tuple[str | None, float]] = {}
 
     def ready_schema(self, connection, tenant: UUID) -> str | None:
@@ -92,15 +89,13 @@ class TenantSchemas:
         self._cache.pop(UUID(str(tenant)), None)
 
     async def ready_tenants(self, database) -> list[UUID]:
-        if not self.isolated:
-            return []
         with system_scope():
             async with database.sessions() as session:
                 return list((await session.execute(text(f"SELECT tenant_id FROM {REGISTRY} WHERE status = 'READY' ORDER BY tenant_id"))).scalars())
 
-    async def scopes(self, database) -> list[UUID | None]:
-        """Background work: one service-wide pass when shared, one pass per READY association when isolated."""
-        return await self.ready_tenants(database) if self.isolated else [None]
+    async def scopes(self, database) -> list[UUID]:
+        """Background work: one pass per READY association."""
+        return await self.ready_tenants(database)
 
 
 class TenantSession(Session):
@@ -112,7 +107,7 @@ def _scope_transaction(session, transaction, connection):
     schemas = (getattr(session, "info", None) or {}).get("tenant_schemas")
     tenant = _scope.get()
     path = None
-    if schemas is not None and schemas.isolated:
+    if schemas is not None:
         if tenant is None:
             path = "public"
         else:
@@ -126,11 +121,11 @@ def _scope_transaction(session, transaction, connection):
 
 
 async def each_scope(database, work, on_failure=None) -> list:
-    """Background work: ``await work()`` once service-wide when shared, once per READY association (in its scope) when
-    isolated. With ``on_failure(tenant)`` a failing association is reported and the others still run."""
+    """Background work: ``await work()`` once per READY association, in its scope. With ``on_failure(tenant)`` a failing
+    association is reported and the others still run."""
     results = []
     for tenant in await database.schemas.scopes(database):
-        with tenant_scope(tenant) if tenant is not None else system_scope():
+        with tenant_scope(tenant):
             try:
                 results.append(await work())
             except asyncio.CancelledError:
@@ -142,17 +137,15 @@ async def each_scope(database, work, on_failure=None) -> list:
     return results
 
 
-async def across_associations(session, work, *, include_public: bool) -> list:
+async def across_associations(session, work) -> list:
     """Platform administration inside one service-wide transaction: ``await work()`` against every association's tables.
 
-    Shared storage (or an association-scoped session) is a single pass. Isolated storage runs it with the path of each
-    READY association schema in turn, and first against public when ``include_public`` (rows kept in public from
-    before the cutover: right for "is it used anywhere", wrong for totals). Pending ORM changes are flushed before each
-    switch so they are written to the schema they were loaded from."""
+    An association-scoped session is a single pass; otherwise it runs with the path of each READY association schema in
+    turn. Pending ORM changes are flushed before each switch so they are written to the schema they were loaded from."""
     schemas = (getattr(session, "info", None) or {}).get("tenant_schemas")
-    if schemas is None or not schemas.isolated or _scope.get() is not None:
+    if schemas is None or _scope.get() is not None:
         return [await work()]
-    results = [await work()] if include_public else []
+    results = []
     ready = (await session.execute(text(f"SELECT schema_name FROM {REGISTRY} WHERE status = 'READY' ORDER BY tenant_id"))).scalars().all()
     for schema in ready:
         await session.flush()

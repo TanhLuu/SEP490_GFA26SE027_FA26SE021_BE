@@ -250,7 +250,7 @@ Script `Bootstrap` sẽ:
 - thiết lập các liên kết tin cậy (trust) giữa service và kiểm tra chữ ký RSA trước khi lưu;
 - tạo khóa mã hóa MFA và mật khẩu SMTP, credential nội bộ cho email/thông báo;
 - cấu hình kết nối tới AI (REST 5901, gRPC 5900) cho Platform, Company, Insights và **B2B** (khóa ký B2B → AI và địa chỉ AI cho matching);
-- bật **schema riêng theo hiệp hội**: `TenantSchemas:Mode = Isolated` cho Community, Company, Notification; `AI_TENANT_SCHEMAS_MODE = Isolated`; Platform được bật quyền tạo schema.
+- cho Platform quyền gọi Community, Company, Notification và AI để tạo **schema riêng của hiệp hội** (luôn bật, không có công tắc chế độ lưu trữ).
 
 Khóa nằm ở `%LOCALAPPDATA%\BizConnect\DevelopmentInfrastructure\keys` và `%LOCALAPPDATA%\BizConnect\IAM\DevelopmentKeys`. Script **giữ nguyên khóa đã có** và chỉ tạo khóa còn thiếu. **Không xóa khóa** sau khi đã có dữ liệu mã hóa (MFA, SMTP). Pull code mới có thay đổi Bootstrap thì chạy lại lệnh này rồi restart service.
 
@@ -386,8 +386,9 @@ Không tạo tài khoản SA hay dữ liệu demo. Chi tiết: [SYSTEM-SEEDS.md]
 ## 8. Schema riêng theo hiệp hội
 
 - Không tạo DB mới cho mỗi hiệp hội. Mỗi hiệp hội có **schema `t_<mã hiệp hội bỏ gạch>`** trong 4 DB: `community_event_db`, `company_membership_db`, `ai_db`, `notification_db`.
+- **`public` chỉ chứa bảng dùng chung**: sổ đăng ký schema; Company: hồ sơ doanh nghiệp, đơn đăng ký/xác minh, danh mục ngành và loại giấy tờ, chính sách AI mặc định, inbox/outbox, nhật ký SA; AI: nhà cung cấp/mô hình, chính sách và hạn mức, mô hình phân loại; Notification: thông báo không thuộc hiệp hội, thiết bị nhận push, cấu hình email và mẫu email. Bảng của hiệp hội (hội viên, gói hội viên, bài viết, sự kiện, khảo sát, biểu quyết, tài liệu và hội thoại AI, ...) **chỉ có trong schema của hiệp hội**; Community không có bảng nào khác trong `public`.
 - **Schema được tạo khi hiệp hội được kích hoạt**, không phải lúc gửi đơn. Luồng: đăng ký → SA duyệt → thanh toán gói nền tảng → Platform gọi `POST api/internal/tenant-storage/{tenantId}` tới 4 service → mỗi service tạo schema, chạy migration của schema và ghi **READY** → hiệp hội chuyển **ACTIVE** khi cả 4 nơi READY. Bước kích hoạt sau thanh toán cần RabbitMQ ([mục 9.2](#92-rabbitmq)).
-- Chế độ `Isolated` được bật ở [mục 5.1](#51-khóa-rsa-trust-giữa-service-schema-theo-hiệp-hội). Nếu máy đã đặt sẵn `TenantSchemas:Mode` khác thì giữ nguyên giá trị đó.
+- Quyền tạo schema của Platform được cấu hình ở [mục 5.1](#51-khóa-rsa-trust-giữa-service-schema-theo-hiệp-hội).
 
 **Sau khi pull code có migration mới của schema hiệp hội**, khởi động service sẽ tự nâng cấp.
 Nếu cần chạy riêng khi service đang dừng (`AssociationMigrations` ở Company/Community/Notification,
@@ -405,7 +406,7 @@ try { ./.venv/Scripts/python.exe -m app.db.tenant_storage upgrade; if ($LASTEXIT
 finally { Pop-Location; $cfg.PSObject.Properties | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }; $cfg = $null }
 ```
 
-**Đặt `TenantSchemas:Mode = Isolated` trước khi tạo hiệp hội đầu tiên.** Các service .NET không còn lệnh chép dữ liệu từ chế độ `Shared` sang schema riêng (`tenant-schemas cutover` đã bỏ); hiệp hội tạo ở chế độ `Shared` sẽ ở lại `public`. Kiểm tra trạng thái bằng `tenant-schemas status`.
+DB tạo từ bản cũ còn các bản sao bảng hiệp hội (trống) trong `public`: migration của `public` sẽ xóa chúng khi khởi động, và **dừng lại nếu bảng nào còn dữ liệu** để không mất dữ liệu. Kiểm tra trạng thái bằng `tenant-schemas status` (AI: `python -m app.db.tenant_storage status`).
 
 **Kiểm tra:**
 - SA mở chi tiết hiệp hội → panel **"Lưu trữ dữ liệu"**: hiện "Dữ liệu của hiệp hội đã sẵn sàng." hoặc danh sách phần chưa sẵn sàng kèm nút **"Thử khởi tạo lại"**.

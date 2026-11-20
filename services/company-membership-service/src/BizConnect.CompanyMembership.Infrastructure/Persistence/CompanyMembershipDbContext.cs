@@ -7,7 +7,8 @@ public class CompanyMembershipDbContext : DbContext
 {
     /// <summary>Platform-wide tables: one company profile for every association, the reference catalogues, the
     /// platform-default AI policy and the integration messages. They always live in <c>public</c> and are
-    /// schema-qualified, so an association session (search_path = its own schema) still reaches them.</summary>
+    /// schema-qualified, so an association session (search_path = its own schema) still reaches them. Every other table
+    /// belongs to an association and exists only in association schemas.</summary>
     public static readonly Type[] SharedEntities = [typeof(Company), typeof(CompanyIndustry), typeof(Industry), typeof(BusinessRegistration), typeof(BusinessRegistrationDocument), typeof(BusinessRegistrationHistory), typeof(RegistrationDocumentType), typeof(CompanyVerificationCase), typeof(CompanyVerificationDocument), typeof(CompanyVerificationHistory), typeof(CompanyProfileChange), typeof(AssociationAiPolicy), typeof(InboxMessage), typeof(OutboxMessage), typeof(AdminActivity)];
     public CompanyMembershipDbContext(DbContextOptions<CompanyMembershipDbContext> options) : base(options)
     {
@@ -56,7 +57,12 @@ public class CompanyMembershipDbContext : DbContext
         }
 
         BizConnect.Persistence.EnumCheckConstraints.Apply(modelBuilder);
+        foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => !e.IsOwned()))
+            entity.SetIsTableExcludedFromMigrations(!MigratesHere(entity.ClrType));
     }
+
+    /// <summary>Tables this context's migrations create: the public chain owns the platform-wide tables.</summary>
+    protected virtual bool MigratesHere(Type entity) => SharedEntities.Contains(entity);
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -87,10 +93,5 @@ public class CompanyMembershipDbContext : DbContext
 /// migrations (they stay in public and association tables reference them there). Never used to serve requests.</summary>
 public sealed class CompanyMembershipAssociationDbContext(DbContextOptions<CompanyMembershipAssociationDbContext> options) : CompanyMembershipDbContext(options)
 {
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        base.OnModelCreating(modelBuilder);
-        foreach (var type in SharedEntities)
-            modelBuilder.Entity(type).Metadata.SetIsTableExcludedFromMigrations(true);
-    }
+    protected override bool MigratesHere(Type entity) => !SharedEntities.Contains(entity);
 }

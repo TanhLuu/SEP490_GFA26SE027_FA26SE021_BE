@@ -60,10 +60,10 @@ public sealed class BillingInboxConsumer(IServiceScopeFactory scopes, RabbitMqOp
         {
             await using var scope = scopes.CreateAsyncScope();
             using var data = BizConnect.Tenancy.TenantData.ForMessage(message.Payload);
-            if (scope.ServiceProvider.GetService<BizConnect.Tenancy.TenantSchemaSettings>()?.Mode == BizConnect.Tenancy.TenantStorageMode.Isolated)
+            if (scope.ServiceProvider.GetService<BizConnect.Tenancy.ITenantSchemaLookup>() is { } schemas)
             {
                 var tenant = BizConnect.Tenancy.TenantData.Current.TenantId;
-                if (tenant is null || await scope.ServiceProvider.GetRequiredService<BizConnect.Tenancy.ITenantSchemaLookup>().ReadySchemaAsync(tenant.Value, ct)is null)
+                if (tenant is null || await schemas.ReadySchemaAsync(tenant.Value, ct)is null)
                     throw new BizConnect.Tenancy.TenantStorageUnavailableException(tenant ?? Guid.Empty);
             }
 

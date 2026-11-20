@@ -4,7 +4,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace BizConnect.Notification.Infrastructure.Persistence;
 
-public sealed class NotificationReadinessCheck(NotificationDbContext db, TenantSchemaSettings storage, TenantSchemaRegistry registry,
+public sealed class NotificationReadinessCheck(NotificationDbContext db, TenantSchemaRegistry registry,
     TenantSchemaProvisioner provisioner) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
@@ -15,7 +15,7 @@ public sealed class NotificationReadinessCheck(NotificationDbContext db, TenantS
                 return HealthCheckResult.Unhealthy("Notification database or baseline migration unavailable.");
             await db.NotificationTemplates.CountAsync(ct);
             await db.EmailConfigurations.CountAsync(ct);
-            if (await TenantSchemaHealth.BehindAsync(storage, registry, provisioner, ct) is { } behind)
+            if (await TenantSchemaHealth.BehindAsync(registry, provisioner, ct) is { } behind)
                 return HealthCheckResult.Unhealthy(behind);
             return HealthCheckResult.Healthy("Persistence ready; external SMTP verification is independent of readiness.");
         }

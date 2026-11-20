@@ -108,16 +108,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
                         });
-
-                    b.HasData(
-                        new
-                        {
-                            ScopeKey = "PLATFORM",
-                            Disclaimer = "Thông tin do trợ lý AI cung cấp chỉ để tham khảo, không phải tư vấn pháp lý. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.",
-                            NoEvidenceMessage = "Không tìm thấy thông tin phù hợp trong tài liệu của hiệp hội. Vui lòng liên hệ hiệp hội để được hướng dẫn.",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 10, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Version = 0L
-                        });
                 });
 
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.AssociationKnowledgeDocument", b =>
@@ -1860,33 +1850,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                             t.HasCheckConstraint("CK_RegistrationDocumentType_required", "(NOT \"is_required\" OR (\"status\" = 'ACTIVE' AND \"for_business\")) AND (NOT \"required_for_association\" OR (\"status\" = 'ACTIVE' AND \"for_association\"))");
 
                             t.HasCheckConstraint("CK_RegistrationDocumentType_status", "\"status\" IN ('ACTIVE','INACTIVE')");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0001"),
-                            Code = "BUSINESS_REGISTRATION_CERTIFICATE",
-                            Description = "Giấy tờ bắt buộc để xét duyệt hồ sơ doanh nghiệp.",
-                            ForAssociation = false,
-                            ForBusiness = true,
-                            IsRequired = true,
-                            Name = "Giấy chứng nhận đăng ký doanh nghiệp",
-                            RequiredForAssociation = false,
-                            Status = "ACTIVE",
-                            Version = 0L
-                        },
-                        new
-                        {
-                            DocumentTypeId = new Guid("b836c745-9d49-4a54-8578-02f5d1ad0002"),
-                            Code = "EVIDENCE",
-                            ForAssociation = false,
-                            ForBusiness = true,
-                            IsRequired = false,
-                            Name = "Tài liệu bổ sung",
-                            RequiredForAssociation = false,
-                            Status = "ACTIVE",
-                            Version = 0L
                         });
                 });
 

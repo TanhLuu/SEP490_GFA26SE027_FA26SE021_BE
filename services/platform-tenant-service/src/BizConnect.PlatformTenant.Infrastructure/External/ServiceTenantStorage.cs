@@ -1,26 +1,22 @@
 using System.Net;
 using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
-using Microsoft.Extensions.Configuration;
 
 namespace BizConnect.PlatformTenant.Infrastructure.External;
 /// <summary>Asks every service that keeps association data in its own schema to make the association's storage ready
-/// before activation. Each is enabled by <c>PlatformIntegration:{Name}Storage:Enabled</c> and then needs this
-/// platform's public key (<c>PlatformServiceAuthentication</c>). The first service that is not ready stops activation;
+/// before activation (each trusts this platform's public key, <c>PlatformServiceAuthentication</c>). Association data
+/// always lives in the association's own schema, so every service is asked. The first service not ready stops activation;
 /// the integration worker and the admin action retry, and services already ready answer immediately.</summary>
-public sealed class ServiceTenantStorage(PlatformMachineClient client, IConfiguration configuration) : ITenantStorageProvisioner
+public sealed class ServiceTenantStorage(PlatformMachineClient client) : ITenantStorageProvisioner
 {
     public static readonly (string Name, string Scope)[] Services = [("Community", "community.tenant-storage.manage"), ("Company", "company.tenant-storage.manage"), ("Ai", "ai.tenant-storage.manage"), ("Notification", "notification.tenant-storage.manage")];
-    private bool Enabled(string name) => configuration.GetValue($"PlatformIntegration:{name}Storage:Enabled", false);
     private static string Path(Guid tenantId) => $"api/internal/tenant-storage/{tenantId:D}";
     public async Task EnsureReadyAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         foreach (var(name, scope)in Services)
         {
-            if (!Enabled(name))
-                continue;
             var result = await client.SendAsync(name, HttpMethod.Post, Path(tenantId), tenantId, scope, null, cancellationToken);
-            if (!result.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String || status.GetString()is not ("READY" or "SHARED"))
+            if (!result.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String || status.GetString() != "READY")
                 throw new HttpRequestException($"{name} storage is not ready.", null, HttpStatusCode.ServiceUnavailable);
         }
     }
@@ -30,12 +26,6 @@ public sealed class ServiceTenantStorage(PlatformMachineClient client, IConfigur
         var states = new List<TenantStorageServiceStatus>();
         foreach (var(name, scope)in Services)
         {
-            if (!Enabled(name))
-            {
-                states.Add(new(name, "DISABLED", null));
-                continue;
-            }
-
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

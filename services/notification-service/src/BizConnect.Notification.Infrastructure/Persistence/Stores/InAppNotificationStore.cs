@@ -14,9 +14,8 @@ using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 
 namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 
-/// <summary>In-app notifications. An association's notifications are kept in its schema (isolated storage); notifications
-/// without an association stay in public. An account's inbox spans both: public (its rows without an association; rows
-/// of associations there are only the copies kept from before the cutover) and every READY association schema.</summary>
+/// <summary>In-app notifications. An association's notifications are kept in its schema; notifications without an
+/// association stay in public. An account's inbox spans both: public and every READY association schema.</summary>
 public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push, TenantFanOut? fanOut = null)
     : IInAppNotificationStore
 {
@@ -84,10 +83,10 @@ public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntime
         return row is null ? null : new(row.NotificationId, true, row.Count);
     }
 
-    private bool Isolated => fanOut?.Isolated == true;
+    private bool Isolated => fanOut is not null;
 
-    /// <summary>Runs <paramref name="query"/> where the account's notifications are: once when shared; when isolated, in
-    /// public for notifications without an association (<c>platformOnly</c>) and then in each READY association schema.</summary>
+    /// <summary>Runs <paramref name="query"/> where the account's notifications are: in public for notifications without
+    /// an association (<c>platformOnly</c>) and then in each READY association schema; once without schemas (tests).</summary>
     private async Task<List<T>> AcrossAsync<T>(Func<bool, CancellationToken, Task<T>> query, CancellationToken ct)
     {
         if (!Isolated) return [await query(false, ct)];

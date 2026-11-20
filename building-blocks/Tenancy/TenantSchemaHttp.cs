@@ -80,7 +80,7 @@ public static class TenantSchemaHttp
             PlatformStorageAuthentication.SchemeName, options => { options.Audience = audience; options.Scope = scope; });
 
     /// <summary><c>POST api/internal/tenant-storage/{tenantId}</c>: makes the association's storage ready. Idempotent:
-    /// Shared storage is always ready; Isolated creates or upgrades the schema and answers READY only when complete.
+    /// creates or upgrades the association's schema and answers READY only when complete.
     /// <c>GET</c> on the same path only reads its state (for the Super Admin view); it never creates anything.
     /// Private and machine-only; the Gateway blocks /api/internal.</summary>
     public static IEndpointConventionBuilder MapTenantStorage(this IEndpointRouteBuilder app)
@@ -88,32 +88,30 @@ public static class TenantSchemaHttp
         var storageRoutes = app.MapGroup("api/internal/tenant-storage")
             .RequireAuthorization(policy => policy.AddAuthenticationSchemes(PlatformStorageAuthentication.SchemeName).RequireAuthenticatedUser());
         storageRoutes.MapPost("{tenantId:guid}", (Guid tenantId, HttpContext context,
-                TenantSchemaSettings storage, TenantSchemaProvisioner provisioner, CancellationToken ct) =>
-                EnsureStorageAsync(tenantId, context.User, storage, provisioner, ct));
-        storageRoutes.MapGet("{tenantId:guid}", (Guid tenantId, HttpContext context, TenantSchemaSettings storage,
+                TenantSchemaProvisioner provisioner, CancellationToken ct) =>
+                EnsureStorageAsync(tenantId, context.User, provisioner, ct));
+        storageRoutes.MapGet("{tenantId:guid}", (Guid tenantId, HttpContext context,
                 TenantSchemaRegistry registry, CancellationToken ct) =>
-                StorageStatusAsync(tenantId, context.User, storage, registry, ct));
+                StorageStatusAsync(tenantId, context.User, registry, ct));
         return storageRoutes;
     }
 
-    /// <summary>The association's storage state: SHARED, MISSING (no schema yet), PROVISIONING, READY or FAILED.</summary>
-    public static async Task<IResult> StorageStatusAsync(Guid tenantId, ClaimsPrincipal caller, TenantSchemaSettings storage,
+    /// <summary>The association's storage state: MISSING (no schema yet), PROVISIONING, READY or FAILED.</summary>
+    public static async Task<IResult> StorageStatusAsync(Guid tenantId, ClaimsPrincipal caller,
         TenantSchemaRegistry registry, CancellationToken ct)
     {
         if (tenantId == Guid.Empty || caller.FindFirst("platform.tenant")?.Value != tenantId.ToString("D"))
             return Results.Forbid(authenticationSchemes: [PlatformStorageAuthentication.SchemeName]);
-        if (storage.Mode == TenantStorageMode.Shared) return Results.Ok(new { tenantId, status = "SHARED" });
         var state = await registry.FindAsync(tenantId, ct);
         return Results.Ok(new { tenantId, status = state?.Status ?? "MISSING", failureCode = state?.FailureCode });
     }
 
-    public static async Task<IResult> EnsureStorageAsync(Guid tenantId, ClaimsPrincipal caller, TenantSchemaSettings storage,
+    public static async Task<IResult> EnsureStorageAsync(Guid tenantId, ClaimsPrincipal caller,
         TenantSchemaProvisioner provisioner, CancellationToken ct)
     {
         // The signed tenant of the platform token must be the association being provisioned.
         if (tenantId == Guid.Empty || caller.FindFirst("platform.tenant")?.Value != tenantId.ToString("D"))
             return Results.Forbid(authenticationSchemes: [PlatformStorageAuthentication.SchemeName]);
-        if (storage.Mode == TenantStorageMode.Shared) return Results.Ok(new { tenantId, status = "SHARED" });
         var state = await provisioner.EnsureAsync(tenantId, ct);
         return Results.Ok(new { tenantId, status = state.Status });
     }
@@ -124,7 +122,6 @@ public static class TenantSchemaHttp
     {
         using var scope = services.CreateScope();
         var provider = scope.ServiceProvider;
-        var storage = provider.GetRequiredService<TenantSchemaSettings>();
         var registry = provider.GetRequiredService<TenantSchemaRegistry>();
         var provisioner = provider.GetRequiredService<TenantSchemaProvisioner>();
         switch (args)
@@ -132,7 +129,7 @@ public static class TenantSchemaHttp
             case ["status"]:
             {
                 var known = provisioner.KnownMigrations();
-                await output.WriteLineAsync($"Chế độ lưu trữ: {storage.Mode}. Số migration của schema hiệp hội: {known}.");
+                await output.WriteLineAsync($"Số migration của schema hiệp hội: {known}.");
                 foreach (var state in await registry.ListAsync(ct))
                     await output.WriteLineAsync($"{state.TenantId:D} {state.Status} {state.AppliedMigrations}/{known} {state.FailureCode}");
                 return 0;

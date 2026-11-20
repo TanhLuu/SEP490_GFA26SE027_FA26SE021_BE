@@ -83,7 +83,7 @@ class UsageMeter:
                 .where(AiExecution.tenant_id.in_(ids), AiExecution.started_at >= start, AiExecution.started_at < end)
                 .group_by(AiExecution.tenant_id))).all()
         async with self.database.sessions() as session:
-            scopes = await across_associations(session, lambda: read(session), include_public=False)
+            scopes = await across_associations(session, lambda: read(session))
             entitlements = {row.tenant_id: row for row in (await session.scalars(select(AiEntitlementProjection).where(
                 AiEntitlementProjection.tenant_id.in_(ids), AiEntitlementProjection.capability_code == "ADVANCED_ANALYTICS"))).all()}
         totals = {tenant: [0, 0, 0] for tenant in ids}
@@ -106,7 +106,7 @@ class UsageMeter:
                 .group_by(AiModel.id, AiProvider.code))).mappings().all()
             return [dict(row) for row in rows]
         async with self.database.sessions() as session:
-            scopes = await across_associations(session, lambda: read(session), include_public=False)
+            scopes = await across_associations(session, lambda: read(session))
         models = {}
         for rows in scopes:
             for row in rows:

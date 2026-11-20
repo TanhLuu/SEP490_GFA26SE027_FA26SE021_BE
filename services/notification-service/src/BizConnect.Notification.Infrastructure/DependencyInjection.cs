@@ -35,14 +35,12 @@ public static class DependencyInjection
         var connection = new NpgsqlConnectionStringBuilder(connectionString);
         //if (connection.Database != "notification_db" || connection.Username != "notification_user")
         //    throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
-        var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));
-        services.AddSingleton(storage);
         // Registry reads use their own small pool: they run while EF opens a connection and must not recurse into it.
         services.AddSingleton(sp => TenantSchemaRegistry.Create(connectionString, sp.GetService<TimeProvider>() ?? TimeProvider.System,
             "public.notification_tenant_schemas", "notification-tenant-registry"));
         services.AddSingleton<ITenantSchemaLookup>(sp => sp.GetRequiredService<TenantSchemaRegistry>());
         // Service-wide work stays on public: notifications without an association (platform e-mail) live there.
-        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
+        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(),
             (connection, schema) => new NotificationAssociationDbContext(TenantSchemaProvisioner.Options<NotificationAssociationDbContext>(connection, schema)),
             "notification-tenant-schema"));

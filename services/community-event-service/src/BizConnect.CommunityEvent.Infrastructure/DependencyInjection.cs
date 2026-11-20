@@ -40,15 +40,14 @@ public static class DependencyInjection
         services.AddScoped<IAnnouncementDeliveryStore, AnnouncementDeliveryStore>();
         services.AddScoped<IAnnouncementObjectStore, AnnouncementObjectStore>();
         services.AddPrivateFileStorage();
-        services.AddIntegrationRetention<CommunityEventDbContext>(configuration);
+        // Community's integration messages live only in association schemas; public holds just the schema registry.
+        services.AddIntegrationRetention<CommunityEventDbContext>(configuration, systemTables: false);
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        var storage = new TenantSchemaSettings(TenantSchemaNames.Mode(configuration));
-        services.AddSingleton(storage);
         // Registry reads use their own small pool: they run while EF opens a connection and must not recurse into it.
         services.AddSingleton(sp => TenantSchemaRegistry.Create(connectionString, sp.GetService<TimeProvider>() ?? TimeProvider.System, "public.community_tenant_schemas", "community-tenant-registry"));
         services.AddSingleton<ITenantSchemaLookup>(sp => sp.GetRequiredService<TenantSchemaRegistry>());
-        // Every Community table belongs to an association, so service-wide work keeps public (registry, health checks).
-        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(storage.Mode, sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
+        // Every Community table belongs to an association: without one, only public (the registry) is reachable.
+        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
         // Association schemas replay every Community migration.
         services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(), (connection, schema) => new CommunityEventDbContext(TenantSchemaProvisioner.Options<CommunityEventDbContext>(connection, schema)), "community-tenant-schema"));
         services.AddSingleton<TenantWorkScopes>();
@@ -110,7 +109,7 @@ internal static class IntegrationRegistration
         // "Event published" → in-app notifications for member Business Owners (Company lookup + Notification).
         services.AddHttpClient(nameof(EventAnnouncementClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
         services.AddScoped<IEventAnnouncementClient, EventAnnouncementClient>();
-        services.AddOwnedDatabase<CommunityEventDbContext>(options => new CommunityEventDbContext(options));
+        services.AddOwnedDatabase<CommunityPublicDbContext>(options => new CommunityPublicDbContext(options));
         services.AddHostedService<EventAnnouncementWorker>();
         services.AddHttpClient(nameof(ArticleAnnouncementClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization", "X-Community-Delivery-Credential"]);
         services.AddScoped<IArticleAnnouncementClient, ArticleAnnouncementClient>();

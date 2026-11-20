@@ -8,8 +8,8 @@ from app.db.tenancy import TenantSchemas, TenantSession
 
 
 class Database:
-    def __init__(self, connection_string: str | None, tenant_schemas_mode: str = "Shared"):
-        self.schemas = TenantSchemas(tenant_schemas_mode)
+    def __init__(self, connection_string: str | None):
+        self.schemas = TenantSchemas()
         self.redis_cache = None
         self.provider_capacity = None  # Shared by factories; never one gate per HTTP request.
         # Engine construction is lazy: it does not open a connection.

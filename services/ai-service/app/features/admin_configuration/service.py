@@ -19,8 +19,8 @@ def metadata(row):
 
 
 async def used_anywhere(session, condition) -> bool:
-    """Execution history in any association (and in public, kept from before a cutover)."""
-    return any(await across_associations(session, lambda: session.scalar(select(exists().where(condition))), include_public=True))
+    """Execution history in any association."""
+    return any(await across_associations(session, lambda: session.scalar(select(exists().where(condition)))))
 
 
 class AdminConfiguration:

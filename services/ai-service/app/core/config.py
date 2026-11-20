@@ -34,8 +34,6 @@ class Settings(BaseSettings):
     def empty_database_admin(cls, value):
         return value or None
 
-    # Shared: association rows in public under row-level security. Isolated: each READY association in schema t_<id>.
-    tenant_schemas_mode: Literal["Shared", "Isolated"] = Field(default="Shared", validation_alias="AI_TENANT_SCHEMAS_MODE")
     # Platform machine trust, only for POST /api/internal/tenant-storage/{tenant_id} (audience ai-service).
     platform_storage_issuer: str | None = Field(default=None, max_length=2048, validation_alias="AI_PLATFORM_STORAGE_ISSUER")
     platform_storage_key_id: str | None = Field(default=None, max_length=128, validation_alias="AI_PLATFORM_STORAGE_KEY_ID")
