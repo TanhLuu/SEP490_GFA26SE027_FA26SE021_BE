@@ -33,6 +33,8 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             AiAdminOperation.DeleteProvider => ($"providers/{Uri.EscapeDataString(code!)}", typeof(AiDeletionResponse)),
             AiAdminOperation.DeleteModel => ($"models/{Uri.EscapeDataString(code!)}?provider_code={Uri.EscapeDataString(((AiModelConnectionRequest)body!).ProviderCode)}", typeof(AiDeletionResponse)),
             AiAdminOperation.TenantUsage => ($"tenants/{tenant:D}/usage", typeof(AiTenantUsage)),
+            AiAdminOperation.TenantsUsage when body is AiTenantIds { TenantIds.Count: > 0 and <= 100 } ids =>
+                ("tenants/usage?" + string.Join('&', ids.TenantIds.Select(id => $"tenant_ids={id:D}")), typeof(AiTenantsUsage)),
             AiAdminOperation.AvailableModels => ($"providers/{Uri.EscapeDataString(code!)}/available-models", typeof(AiAvailableModelsResponse)),
             AiAdminOperation.EngagementModels => ("engagement-models", typeof(AiEngagementModelResponse[])),
             AiAdminOperation.TrainEngagementModel => ("engagement-models/train", typeof(AiEngagementModelResponse)),
@@ -58,13 +60,14 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
                 SetDefaultTimesOnTokenCreation = false
             }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = AiEntitlementClient.Subject, ["service"] = AiEntitlementClient.Subject, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
             var deleting = operation is AiAdminOperation.DeleteProvider or AiAdminOperation.DeleteModel or AiAdminOperation.DeleteEngagementModel;
+            var reading = operation == AiAdminOperation.TenantsUsage; // the association ids travel in the query
             var posting = operation is AiAdminOperation.TestProvider or AiAdminOperation.TestModel or AiAdminOperation.TrainEngagementModel or AiAdminOperation.ActivateEngagementModel;
-            using var request = new HttpRequestMessage(deleting ? HttpMethod.Delete : posting ? HttpMethod.Post : body is null ? HttpMethod.Get : HttpMethod.Put, new Uri(root, $"internal/ai/admin/{path}"));
+            using var request = new HttpRequestMessage(deleting ? HttpMethod.Delete : posting ? HttpMethod.Post : body is null || reading ? HttpMethod.Get : HttpMethod.Put, new Uri(root, $"internal/ai/admin/{path}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Add("X-Correlation-Id", Regex.IsMatch(correlation, "^[A-Za-z0-9._:-]{1,128}$") ? correlation : Guid.NewGuid().ToString("D"));
             if (deleting || operation == AiAdminOperation.ActivateEngagementModel)
                 request.Content = JsonContent.Create(new { });
-            else if (body is not null)
+            else if (body is not null && !reading)
                 request.Content = JsonContent.Create(body, body.GetType(), options: Json);
             // Training a classifier takes seconds (up to about a minute at the largest settings); every other call stays short.
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -96,6 +99,8 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             // Typed allowlists remove unexpected secret-bearing downstream properties.
             var result = json.RootElement.Deserialize(type, Json) ?? throw new JsonException();
             if (result is AiTenantUsage usage && usage.TenantId != tenant)
+                throw new AiAdministrationFailure(503, "AI_ADMIN_INVALID_RESPONSE");
+            if (result is AiTenantsUsage many && many.Tenants.Any(row => !((AiTenantIds)body!).TenantIds.Contains(row.TenantId)))
                 throw new AiAdministrationFailure(503, "AI_ADMIN_INVALID_RESPONSE");
             return result;
         }

@@ -7,7 +7,16 @@ public sealed record AiModelRequest([Required, RegularExpression("^[A-Za-z0-9._:
 public sealed record AiProviderResponse(Guid Id, string Code, string DisplayName, string BaseUrl, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AiModelResponse(Guid Id, Guid ProviderId, string Code, string DisplayName, string ProviderModelName, string ModelKind, int? ContextWindow, int? MaxOutputTokens, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AiModelUsage(string ProviderCode, string ModelCode, string DisplayName, long Requests, long Succeeded, long Failed);
-public sealed record AiTenantUsage(Guid TenantId, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, long AnalysesUsed, long AnalysesLimit, long AnalysesRemaining, long Succeeded, long Failed, long? ChatQuestionsUsed = null);
+public sealed record AiTenantUsage(Guid TenantId, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, long AnalysesUsed, long AnalysesLimit, long AnalysesRemaining, long Succeeded, long Failed);
+// Super Admin statistics table: one page of associations with this month's AI use (Vietnam calendar month).
+public sealed record AiTenantIds(IReadOnlyList<Guid> TenantIds);
+public sealed record AiTenantMonthUsage(Guid TenantId, long AnalysesUsed, long? AnalysesLimit, long Succeeded, long Failed);
+public sealed record AiTenantsUsage(DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, IReadOnlyList<AiTenantMonthUsage> Tenants);
+/// <summary>ChatQuestionsUsed is null when the association's member questions could not be read (Company unavailable).</summary>
+public sealed record AiTenantUsageRow(Guid TenantId, string TenantCode, string LegalName, BizConnect.PlatformTenant.Domain.Enums.TenantStatus Status,
+    long? ChatQuestionsUsed, long AnalysesUsed, long? AnalysesLimit, long Succeeded, long Failed);
+public sealed record AiTenantUsagePage(IReadOnlyList<AiTenantUsageRow> Items, int Page, int PageSize, int TotalCount, int TotalPages,
+    DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd);
 public sealed record AiModelConnectionRequest([Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode);
 public sealed record AiConnectionResponse(bool Success, string Code, string ProviderCode, string? ModelCode, bool? ModelAvailable, DateTimeOffset CheckedAt, bool? ModelKindSupported = null);
 public sealed record AiAvailableModelsResponse(bool Success, string Code, string ProviderCode, IReadOnlyList<string>? Models);

@@ -56,7 +56,7 @@ Không lưu/thống kê usage đầu vào hoặc đầu ra của provider. Giớ
 
 - GET `/company-membership/api/companies/{companyId}/tenants/{tenantId}/membership-benefits`: bổ sung `maxQuestionChars`; benefit AI có `limit`, `used`, `remaining`, `periodEnd`.
 - GET `/company-membership/api/association/tenants/{tenantId}/ai-question-limit`: chỉ AA đúng hiệp hội; trả trần SaaS để nhập gói hội viên.
-- GET `/platform-tenant/api/admin/platform/ai/tenants/{tenantId}/usage`: SA xem lượt hỏi hội viên, lượt phân tích đã dùng/tối đa/còn lại và thành công/lỗi trong tháng. Dữ liệu lấy trực tiếp Company và AI.
+- GET `/platform-tenant/api/admin/platform/ai/tenant-usage?page=&pageSize=&search=`: bảng thống kê của SA, mỗi dòng một hiệp hội với lượt hỏi hội viên (Company), lượt phân tích đã dùng/tối đa và số yêu cầu thành công/lỗi trong tháng (AI, một lần gọi nội bộ `GET /internal/ai/admin/tenants/usage?tenant_ids=…` cho cả trang).
 - GET trang hạn mức AA qua API usage hiện có: số hội viên từ Company, lượt phân tích từ AI; không đọc snapshot.
 - Nội bộ Company → AI POST `/internal/ai/assistant/limits` với tenant ký xác thực → `{max_question_chars}`.
 

@@ -17,6 +17,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<Features.AiAdministration.Queries.GetAiTenantUsage.AiTenantUsagePageCache>();
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         services.AddTransient(typeof(MediatR.IPipelineBehavior<,>), typeof(Behaviors.AdminActivityBehavior<,>));
         services.AddScoped<ISubscriptionInvoiceSynchronization, SubscriptionInvoiceSynchronization>();

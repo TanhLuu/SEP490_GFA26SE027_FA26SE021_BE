@@ -13,7 +13,7 @@ public sealed class TestAiModelConnectionCommandHandlerTests
     private readonly FakeAiAdministration _ai = new();
 
     private Task<object> Test() =>
-        new TestAiModelConnectionCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai)).Handle(new("chat", new("local"), "corr"), default);
+        new TestAiModelConnectionCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai)).Handle(new("chat", new("local"), "corr"), default);
 
     [Fact]
     public async Task ForwardsTestModelRequest()

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
@@ -30,6 +31,20 @@ public sealed partial class TenantStore
         }
         if (ids.Length > 10000) throw new ApplicationValidationException("Too many matching associations; use a more specific search.");
         return ids;
+    }
+
+    public async Task<(IReadOnlyList<TenantListItem> Items, int TotalCount)> GetListAsync(string? search, IReadOnlyCollection<Domain.Enums.TenantStatus> statuses, int page, int pageSize, CancellationToken ct)
+    {
+        var query = dbContext.Tenants.AsNoTracking().Where(t => statuses.Contains(t.Status));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var ids = await SearchIdsAsync(search, ct);
+            query = query.Where(t => ids.Contains(t.TenantId));
+        }
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(t => t.CreatedAt).ThenBy(t => t.TenantCode).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(t => new TenantListItem(t.TenantId, t.TenantCode, t.LegalName, t.Status)).ToArrayAsync(ct);
+        return (items, total);
     }
 
     private static string Fold(string text) => new string(text.Normalize(NormalizationForm.FormD)

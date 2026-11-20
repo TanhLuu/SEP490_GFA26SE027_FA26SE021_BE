@@ -13,7 +13,7 @@ public sealed class DeleteAiProviderCommandHandlerTests
     private readonly FakeAiAdministration _ai = new();
 
     private Task<object> Delete() =>
-        new DeleteAiProviderCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai)).Handle(new("local", "corr"), default);
+        new DeleteAiProviderCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai)).Handle(new("local", "corr"), default);
 
     [Fact]
     public async Task DeletesUnusedProvider()

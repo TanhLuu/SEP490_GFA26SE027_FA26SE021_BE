@@ -26,3 +26,8 @@ class AvailableModelsQuery:
 @dataclass(frozen=True, slots=True)
 class GetTenantUsageQuery:
     tenant_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class GetTenantsUsageQuery:
+    tenant_ids: tuple[UUID, ...]

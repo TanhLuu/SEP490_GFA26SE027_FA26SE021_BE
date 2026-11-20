@@ -9,6 +9,7 @@ public enum AiAdminOperation
     Models,
     PutModel,
     TenantUsage,
+    TenantsUsage,
     DeleteProvider,
     DeleteModel,
     AvailableModels,

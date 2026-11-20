@@ -1,11 +1,10 @@
 using System.Text.RegularExpressions;
 using BizConnect.PlatformTenant.Application.Features.Tenants;
-using BizConnect.PlatformTenant.Application.Features.TenantUsage;
 using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.AiAdministration;
 public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStore tenants, IAiAdministrationClient client, IAiAdministrationDeletionGuard deletionGuard,
-    ITenantLiveUsageReader? liveUsage = null, IObservedEngagementTrainingReader? observedTraining = null)
+    IObservedEngagementTrainingReader? observedTraining = null)
 {
     public async Task<object> ExecuteAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct)
     {
@@ -49,17 +48,6 @@ public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStor
                 throw new AiAdministrationFailure(409, "AI_ADMIN_PACKAGE_REFERENCE");
         }
 
-        var result = await client.SendAsync(operation, code, tenant, body, correlation, ct);
-        if (result is AiTenantUsage usage && tenant is { } tenantId)
-        {
-            if (liveUsage is null)
-                throw new AiAdministrationFailure(503, "AI_USAGE_UNAVAILABLE");
-            result = usage with
-            {
-                ChatQuestionsUsed = (await liveUsage.ReadAsync(tenantId, ct)).ChatQuestionsUsed
-            };
-        }
-
-        return result;
+        return await client.SendAsync(operation, code, tenant, body, correlation, ct);
     }
 }

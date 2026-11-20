@@ -1,5 +1,6 @@
 namespace BizConnect.PlatformTenant.Application.Features.Tenants;
 public sealed record TenantNameResponse(Guid TenantId, string DisplayName);
+public sealed record TenantListItem(Guid TenantId, string TenantCode, string LegalName, BizConnect.PlatformTenant.Domain.Enums.TenantStatus Status);
 
 public sealed class CreateManagedTenantRequest
 {

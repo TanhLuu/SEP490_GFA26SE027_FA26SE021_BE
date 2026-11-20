@@ -5,7 +5,7 @@ using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.U
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteAiModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteAiProvider;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiUsagePolicy;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetTenantAiUsage;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiTenantUsage;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiModels;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiProviders;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiStatistics;
@@ -55,8 +55,10 @@ public sealed class AdminAiController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<AiModelResponse>>> Models(CancellationToken ct) => Ok(await mediator.Send(new GetAiModelsQuery(Correlation), ct));
     [HttpPut("models/{code}")]
     public async Task<ActionResult<AiModelResponse>> Model(string code, AiModelRequest body, CancellationToken ct) => Ok(await mediator.Send(new UpdateAiModelCommand(code, body, Correlation), ct));
-    [HttpGet("tenants/{tenantId:guid}/usage")]
-    public async Task<ActionResult<AiTenantUsage>> Usage(Guid tenantId, CancellationToken ct) => Ok(await mediator.Send(new GetTenantAiUsageQuery(tenantId, Correlation), ct));
+    // Statistics table: associations with this month's member questions, analyses and AI request outcomes.
+    [HttpGet("tenant-usage")]
+    public async Task<ActionResult<AiTenantUsagePage>> TenantUsage([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, CancellationToken ct = default) =>
+        Ok(await mediator.Send(new GetAiTenantUsageQuery(page, pageSize, search, Correlation), ct));
     // Member non-renewal classifiers: history, training (simulated or observed outcomes), activation, alert threshold.
     [HttpGet("engagement-models")]
     public async Task<ActionResult<IReadOnlyList<AiEngagementModelResponse>>> EngagementModels(CancellationToken ct) => Ok(await mediator.Send(new GetEngagementModelsQuery(Correlation), ct));

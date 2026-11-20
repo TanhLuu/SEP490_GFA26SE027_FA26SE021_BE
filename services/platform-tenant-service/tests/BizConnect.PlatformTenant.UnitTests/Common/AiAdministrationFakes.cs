@@ -24,6 +24,13 @@ public sealed class FakeTenantReadStore : ITenantStore
         var row = Tenants.SingleOrDefault(t => t.TenantId == id);
         return Task.FromResult(row is null ? null : new TenantReadResult(row, null));
     }
+    public Task<(IReadOnlyList<TenantListItem> Items, int TotalCount)> GetListAsync(string? search, IReadOnlyCollection<TenantStatus> statuses, int page, int size, CancellationToken ct)
+    {
+        Reads++;
+        var rows = Tenants.Where(t => statuses.Contains(t.Status)).Where(t => string.IsNullOrEmpty(search) || t.LegalName.Contains(search) || t.TenantCode.Contains(search)).OrderBy(t => t.TenantId).ToArray();
+        return Task.FromResult<(IReadOnlyList<TenantListItem>, int)>((rows.Skip((page - 1) * size).Take(size)
+            .Select(t => new TenantListItem(t.TenantId, t.TenantCode, t.LegalName, t.Status)).ToArray(), rows.Length));
+    }
     public Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int size, CancellationToken ct)
     {
         Reads++;
@@ -47,6 +54,10 @@ public sealed class FakeAiAdministration : IAiAdministrationClient, IAiAdministr
         return Task.FromResult(Results.GetValueOrDefault(operation, Result));
     }
     public Task<bool> IsReferencedAsync(string provider, string? model, CancellationToken ct) => Task.FromResult(Referenced);
-    public Task<TenantLiveUsage> ReadAsync(Guid tenant, CancellationToken ct) => Task.FromResult(new TenantLiveUsage(tenant, 3, 0, ChatQuestions, TestData.Now, TestData.Now.AddMonths(1), TestData.Now));
+    /// <summary>Associations whose Company usage cannot be read.</summary>
+    public HashSet<Guid> UnreadableUsage { get; } = [];
+    public Task<TenantLiveUsage> ReadAsync(Guid tenant, CancellationToken ct) => UnreadableUsage.Contains(tenant)
+        ? Task.FromException<TenantLiveUsage>(new AiAdministrationFailure(503, "AI_USAGE_UNAVAILABLE"))
+        : Task.FromResult(new TenantLiveUsage(tenant, 3, 0, ChatQuestions, TestData.Now, TestData.Now.AddMonths(1), TestData.Now));
     public Task<AiTenantUsage> AnalysesAsync(Guid tenant, CancellationToken ct) => Task.FromResult(new AiTenantUsage(tenant, TestData.Now, TestData.Now.AddMonths(1), 2, 10, 8, 2, 0));
 }

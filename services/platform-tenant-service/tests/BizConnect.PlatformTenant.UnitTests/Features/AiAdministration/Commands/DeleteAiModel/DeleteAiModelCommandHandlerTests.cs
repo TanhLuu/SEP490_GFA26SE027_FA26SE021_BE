@@ -13,7 +13,7 @@ public sealed class DeleteAiModelCommandHandlerTests
     private readonly FakeAiAdministration _ai = new();
 
     private Task<object> Delete() =>
-        new DeleteAiModelCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai)).Handle(new("chat", new("local"), "corr"), default);
+        new DeleteAiModelCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai)).Handle(new("chat", new("local"), "corr"), default);
 
     [Fact]
     public async Task ForwardsAuthorizedRequest()
@@ -29,7 +29,7 @@ public sealed class DeleteAiModelCommandHandlerTests
     [Fact]
     public async Task DeletesUnusedProvider()
     {
-        var result = await new DeleteAiProviderCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai, _ai)).Handle(new("local", "corr"), default);
+        var result = await new DeleteAiProviderCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai)).Handle(new("local", "corr"), default);
 
         Assert.Same(_ai.Result, result);
         var call = Assert.Single(_ai.Calls);

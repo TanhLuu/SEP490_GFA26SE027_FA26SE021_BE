@@ -1,7 +1,7 @@
 from app.features.admin_configuration.commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from app.features.admin_configuration.queries import GetTenantUsageQuery, AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
+from app.features.admin_configuration.queries import GetTenantUsageQuery, GetTenantsUsageQuery, AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
 from app.features.admin_configuration.handlers import (
-    GetTenantUsageQueryHandler, AvailableModelsQueryHandler,
+    GetTenantUsageQueryHandler, GetTenantsUsageQueryHandler, AvailableModelsQueryHandler,
     ListModelsQueryHandler, ListProvidersQueryHandler, PutModelCommandHandler, PutProviderCommandHandler,
     GetStatisticsQueryHandler, TestConnectionCommandHandler,
     DeleteModelCommandHandler, DeleteProviderCommandHandler,
@@ -33,6 +33,8 @@ router = APIRouter(prefix="/internal/ai/admin", tags=["Internal AI administratio
 Call = Annotated[ServiceCall, Depends(require_admin_call)]
 CodePath = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")]
 ProviderQuery = Annotated[str, Query(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")]
+# Not "tenant_id": that query name scopes the request to one association.
+TenantIds = Annotated[list[UUID], Query(min_length=1, max_length=100)]
 
 
 @router.get('/usage-policy')
@@ -99,6 +101,11 @@ async def model(model_code: CodePath, body: ModelBody, request: Request, call: C
 @router.get("/statistics")
 async def statistics(request: Request, call: Call):
     return response(call, await GetStatisticsQueryHandler(request.app.state.database, request.app.state.settings).handle(GetStatisticsQuery()))
+
+
+@router.get('/tenants/usage')
+async def tenants_usage(tenant_ids: TenantIds, request: Request, call: Call):
+    return response(call, await GetTenantsUsageQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTenantsUsageQuery(tuple(tenant_ids))))
 
 
 @router.get('/tenants/{tenant_id}/usage')

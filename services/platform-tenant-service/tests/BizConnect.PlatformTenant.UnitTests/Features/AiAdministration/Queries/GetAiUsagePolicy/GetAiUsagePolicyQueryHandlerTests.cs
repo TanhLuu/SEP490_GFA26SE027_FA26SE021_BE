@@ -11,7 +11,7 @@ public sealed class GetAiUsagePolicyQueryHandlerTests
     private readonly TestAccount _actor = new();
     private readonly FakeTenantReadStore _tenants = new();
     private readonly FakeAiAdministration _ai = new();
-    private AiAdministrationActions Actions() => new(_actor, _tenants, _ai, _ai, _ai);
+    private AiAdministrationActions Actions() => new(_actor, _tenants, _ai, _ai);
 
     [Fact]
     public async Task ForwardsAuthorizedRequest()

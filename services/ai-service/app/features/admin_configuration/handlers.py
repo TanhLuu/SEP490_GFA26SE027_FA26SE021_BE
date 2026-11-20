@@ -1,5 +1,5 @@
 from app.features.entitlement.usage_meter import UsageMeter
-from app.features.admin_configuration.queries import GetTenantUsageQuery
+from app.features.admin_configuration.queries import GetTenantUsageQuery, GetTenantsUsageQuery
 from app.core.config import Settings
 from app.db.session import Database
 from app.models import AiModel, AiProvider
@@ -97,3 +97,11 @@ class GetTenantUsageQueryHandler:
 
     async def handle(self, query: GetTenantUsageQuery):
         return await self.service.usage(query.tenant_id)
+
+
+class GetTenantsUsageQueryHandler:
+    def __init__(self, database: Database, settings: Settings):
+        self.service = UsageMeter(database, settings)
+
+    async def handle(self, query: GetTenantsUsageQuery):
+        return await self.service.tenants_usage(query.tenant_ids)
