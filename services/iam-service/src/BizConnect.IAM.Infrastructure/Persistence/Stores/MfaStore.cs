@@ -54,7 +54,10 @@ public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvalua
         var mandatory = await (from assignment in db.AccountRoleAssignments join role in db.Roles on assignment.RoleId equals role.RoleId
             where assignment.AccountId == accountId && assignment.Status == RoleAssignmentStatus.ACTIVE && assignment.RevokedAt == null &&
                 assignment.EffectiveFrom <= now && (assignment.ExpiresAt == null || assignment.ExpiresAt > now) &&
-                role.RoleType == RoleType.SYSTEM && role.Status == RoleStatus.ACTIVE && (role.Code == "SUPER_ADMIN" || role.Code == "ASSOCIATION_ADMIN") select assignment.AssignmentId).AnyAsync(ct);
+                role.Status == RoleStatus.ACTIVE &&
+                // Administrators and association staff (CUSTOM roles) must use MFA; business owners may opt in.
+                (role.RoleType == RoleType.CUSTOM || role.RoleType == RoleType.SYSTEM && (role.Code == "SUPER_ADMIN" || role.Code == "ASSOCIATION_ADMIN"))
+                select assignment.AssignmentId).AnyAsync(ct);
         var active = await db.MfaFactors.AnyAsync(x => x.AccountId == accountId && x.FactorType == MfaFactorType.TOTP && x.Status == MfaFactorStatus.ACTIVE, ct);
         return new(active ? MfaRequirement.ChallengeRequired : mandatory ? MfaRequirement.EnrollmentRequired : MfaRequirement.None, mandatory);
     }
