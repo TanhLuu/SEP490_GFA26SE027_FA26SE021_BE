@@ -36,7 +36,6 @@
     <Folder Include="Features\AiAdministration\Queries\GetAiUsagePolicy\" />
     <Folder Include="Features\AiAdministration\Queries\GetAvailableAiModels\" />
     <Folder Include="Features\AiAdministration\Queries\GetEngagementModels\" />
-    <Folder Include="Features\AiAdministration\Queries\GetTenantAiUsage\" />
     <Folder Include="Features\AiEntitlements\" />
     <Folder Include="Features\AiEntitlements\Commands\SynchronizeAiEntitlements\" />
     <Folder Include="Features\AssociationRegistrations\" />
