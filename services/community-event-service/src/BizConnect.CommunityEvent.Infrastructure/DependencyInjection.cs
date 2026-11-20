@@ -26,6 +26,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<ConcurrentTenantStatusReads>();
         services.TryAddScoped<Application.Common.ICommunityPackagePolicy, Application.Common.UnavailablePackagePolicy>();
         services.AddScoped<Application.Common.ICommunityAccessAuthorizer, Application.Common.CommunityAccessAuthorizer>();
         services.TryAddSingleton<Application.Features.CheckIn.IVenueCodeKey, Application.Features.CheckIn.UnavailableVenueCodeKey>();

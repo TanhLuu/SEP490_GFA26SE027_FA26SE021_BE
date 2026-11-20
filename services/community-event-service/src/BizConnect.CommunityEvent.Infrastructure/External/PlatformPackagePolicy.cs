@@ -2,11 +2,36 @@ using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Common;
 
 namespace BizConnect.CommunityEvent.Infrastructure.External;
-public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimeProvider clock) : ICommunityPackagePolicy
+public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimeProvider clock, ConcurrentTenantStatusReads? concurrent = null) : ICommunityPackagePolicy
 {
     private readonly Dictionary<Guid, Task<(string Status, bool Operational)>> states = [];
 
-    public async Task<string> TenantStatusAsync(Guid tenant, CancellationToken ct) => (await StateAsync(tenant, ct)).Status;
+    public Task<string> TenantStatusAsync(Guid tenant, CancellationToken ct) => concurrent is null
+        ? ReadTenantStatusAsync(tenant, ct)
+        : concurrent.ReadAsync(tenant, () => ReadTenantStatusAsync(tenant, ct), ct);
+
+    private async Task<string> ReadTenantStatusAsync(Guid tenant, CancellationToken ct)
+    {
+        using var body = await client.ReadCommunityTenantStatusAsync(tenant, ct);
+        try
+        {
+            var root = body.RootElement;
+            var at = root.GetProperty("evaluatedAt").GetDateTimeOffset();
+            var until = root.GetProperty("validUntil").GetDateTimeOffset();
+            var now = clock.GetUtcNow();
+            if (root.GetProperty("tenantId").GetGuid() != tenant || at > now.AddSeconds(15)
+                || until <= at || until > at.AddSeconds(10) || now >= until)
+                throw new ExternalDependencyUnavailableException();
+            var status = root.GetProperty("tenantStatus").GetString();
+            if (status is not ("ACTIVE" or "SUSPENDED" or "PENDING" or "PROVISIONING" or "CLOSING" or "CLOSED" or "NOT_FOUND"))
+                throw new ExternalDependencyUnavailableException();
+            return status;
+        }
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new ExternalDependencyUnavailableException();
+        }
+    }
 
     public async Task RequireOperationalAsync(Guid tenant, CancellationToken ct)
     {

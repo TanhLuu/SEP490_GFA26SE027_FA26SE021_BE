@@ -69,6 +69,12 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         return ReadCoreAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/operational", null, ct, 16384);
     }
 
+    public Task<JsonDocument> ReadCommunityTenantStatusAsync(Guid tenant, CancellationToken ct)
+    {
+        if (tenant == Guid.Empty) throw new ForbiddenException();
+        return ReadCoreAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/status", null, ct, 16384);
+    }
+
     private async Task<JsonDocument> ReadCoreAsync(Guid tenant, string audience, string path, object? body, CancellationToken ct, int maxBytes)
     {
         var endpoint = audience switch
