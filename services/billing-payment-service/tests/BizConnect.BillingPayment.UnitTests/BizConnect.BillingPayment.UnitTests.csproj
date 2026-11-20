@@ -1,0 +1,77 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BizConnect.BillingPayment.Domain/BizConnect.BillingPayment.Domain.csproj" />
+    <ProjectReference Include="../../src/BizConnect.BillingPayment.Application/BizConnect.BillingPayment.Application.csproj" />
+    <ProjectReference Include="../../src/BizConnect.BillingPayment.Infrastructure/BizConnect.BillingPayment.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Common\" />
+    <Folder Include="Domain\" />
+    <Folder Include="Features\AssociationBillingOverview\" />
+    <Folder Include="Features\AssociationBillingOverview\Queries\GetOverview\" />
+    <Folder Include="Features\AssociationRevenue\" />
+    <Folder Include="Features\AssociationRevenue\Queries\GetRevenue\" />
+    <Folder Include="Features\EventFeeInvoices\" />
+    <Folder Include="Features\EventFeeInvoices\Commands\CreateEventFeeInvoice\" />
+    <Folder Include="Features\EventFeeInvoices\Queries\EventFeeInvoiceBySource\" />
+    <Folder Include="Features\FinanceWorkspace\" />
+    <Folder Include="Features\FinanceWorkspace\Queries\FinanceWorkspaceDetail\" />
+    <Folder Include="Features\FinanceWorkspace\Queries\FinanceWorkspaceList\" />
+    <Folder Include="Features\FinancialLifecycle\" />
+    <Folder Include="Features\FinancialLifecycle\Queries\InvoiceReceipt\" />
+    <Folder Include="Features\FinancialLifecycle\Queries\PaymentAttempts\" />
+    <Folder Include="Features\Insights\" />
+    <Folder Include="Features\Insights\Queries\ReadEngagementPayments\" />
+    <Folder Include="Features\Insights\Queries\ReadInsightEvidence\" />
+    <Folder Include="Features\Insights\Queries\ReadInsights\" />
+    <Folder Include="Features\Insights\Queries\ReadInsightSnapshot\" />
+    <Folder Include="Features\Invoices\" />
+    <Folder Include="Features\Invoices\Commands\Issue\" />
+    <Folder Include="Features\Invoices\Commands\Void\" />
+    <Folder Include="Features\Invoices\Queries\Get\" />
+    <Folder Include="Features\Invoices\Queries\List\" />
+    <Folder Include="Features\MembershipFeeInvoices\Commands\Cancel\" />
+    <Folder Include="Features\MembershipFeeInvoices\Commands\Create\" />
+    <Folder Include="Features\MembershipFeeInvoices\Queries\BySource\" />
+    <Folder Include="Features\OutboxDelivery\Commands\PublishOutboxBatch\" />
+    <Folder Include="Features\Payments\" />
+    <Folder Include="Features\Payments\Commands\Create\" />
+    <Folder Include="Features\Payments\Commands\PaymentCancelEventFees\" />
+    <Folder Include="Features\Payments\Commands\PaymentReconcileEventFee\" />
+    <Folder Include="Features\Payments\Commands\PaymentSynchronizeKnown\" />
+    <Folder Include="Features\Payments\Commands\Refresh\" />
+    <Folder Include="Features\Payments\Queries\CheckoutSummary\" />
+    <Folder Include="Features\Payments\Queries\Get\" />
+    <Folder Include="Features\Payments\Queries\ListDuePaymentSynchronizations\" />
+    <Folder Include="Features\PayOsWebhook\Commands\Webhook\" />
+    <Folder Include="Features\PayoutAccounts\" />
+    <Folder Include="Features\PayoutAccounts\Commands\DeactivatePayoutAccount\" />
+    <Folder Include="Features\PayoutAccounts\Commands\LockPayoutAccount\" />
+    <Folder Include="Features\PayoutAccounts\Commands\ReviewPayoutAccount\" />
+    <Folder Include="Features\PayoutAccounts\Commands\SavePayoutAccount\" />
+    <Folder Include="Features\PayoutAccounts\Commands\WithdrawPayoutRequest\" />
+    <Folder Include="Features\PayoutAccounts\Queries\GetAvailability\" />
+    <Folder Include="Features\PayoutAccounts\Queries\GetPayoutAccount\" />
+    <Folder Include="Features\PayoutAccounts\Queries\GetPayoutReviews\" />
+    <Folder Include="Features\PlatformSubscriptionInvoices\Commands\Cancel\" />
+    <Folder Include="Features\PlatformSubscriptionInvoices\Commands\Create\" />
+    <Folder Include="Features\PlatformSubscriptionInvoices\Commands\CreatePlatform\" />
+    <Folder Include="Features\PlatformSubscriptionInvoices\Commands\Refresh\" />
+    <Folder Include="Features\PlatformSubscriptionInvoices\Queries\Get\" />
+    <Folder Include="Features\PlatformSubscriptionInvoices\Queries\PlatformSource\" />
+    <Folder Include="Features\Receipts\" />
+    <Folder Include="Features\Receipts\Commands\ReceiptIssueAutomatically\" />
+    <Folder Include="Features\Receipts\Queries\ListMissingReceipts\" />
+  </ItemGroup>
+</Project>

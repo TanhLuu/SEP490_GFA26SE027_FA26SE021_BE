@@ -1,0 +1,58 @@
+using BizConnect.PlatformTenant.UnitTests.Common;
+using Xunit;
+using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
+
+namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
+
+public sealed class UploadAssociationLegalDocumentCommandHandlerTests
+{
+    private readonly AssociationVerificationWorld _w = new();
+
+    private Task<AssociationLegalView> Upload(long? version = null) =>
+        new UploadAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, version, "ESTABLISHMENT", "decision.jpg", "image/jpeg", TestData.SupportImage), default);
+
+    [Fact]
+    public async Task StartsInitialDossierAndStoresEvidence()
+    {
+        var result = await Upload();
+
+        Assert.Equal(AssociationVerificationKind.INITIAL, result.Current!.Verification.Kind);
+        Assert.Equal("ESTABLISHMENT", Assert.Single(result.Current.Documents).DocumentTypeCode);
+        Assert.Equal((1, 1), (_w.Files.Puts, _w.Store.Saves));
+    }
+
+    [Fact]
+    public async Task RejectsStaleDossierBeforeStorage()
+    {
+        _w.Store.Seed();
+
+        await Assert.ThrowsAsync<ConflictException>(() => Upload(0));
+        Assert.Empty(_w.Store.Documents);
+        Assert.Equal((0, 0), (_w.Files.Puts, _w.Store.Saves));
+    }
+
+    [Fact]
+    public async Task RejectsTwentyFirstDocument()
+    {
+        var row = _w.Store.Seed();
+
+        for (var i = 0; i < 20; i++)
+            await _w.Store.SeedDocument(row, _w.Files);
+
+        await Assert.ThrowsAsync<ConflictException>(() => Upload(row.Version));
+        Assert.Equal((20, 20, 0), (_w.Store.Documents.Count, _w.Files.Puts, _w.Store.Saves));
+    }
+
+
+    [Fact]
+    public async Task UnsupportedDocumentTypeThrows()
+    {
+        var handler = new UploadAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog);
+        await Assert.ThrowsAsync<ConflictException>(
+            () => handler.Handle(new(TestData.TenantId, null, "INVALID_TYPE", "decision.jpg", "image/jpeg", TestData.SupportImage), default));
+    }
+
+}

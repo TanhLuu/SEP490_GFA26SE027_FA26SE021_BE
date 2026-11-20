@@ -1,0 +1,43 @@
+using BizConnect.IAM.Application.Features.Staff.Commands.ReissueTemporaryPassword;
+using BizConnect.IAM.Application.Features.Staff;
+using BizConnect.IAM.UnitTests.Common;
+using Xunit;
+
+namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ReissueTemporaryPassword;
+
+public sealed class ReissueTemporaryPasswordCommandHandlerTests
+{
+    private readonly AssociationWorld _w = new();
+    private IamHarness H => _w.H;
+
+    private Task<StaffAccountResult> Reissue(Guid account, Guid? tenant = null) =>
+        new ReissueTemporaryPasswordCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Hasher, H.Policy, H.Clock).Handle(new(account, _w.InTenant(tenant)), default);
+
+    [Fact]
+    public async Task ReissuesTemporaryPassword()
+    {
+        var created = await _w.CreateStaff();
+        var first = H.StaffSender.LastPassword;
+
+        Assert.True((await Reissue(created.AccountId)).EmailSent);
+        Assert.NotEqual(first, H.StaffSender.LastPassword);
+        Assert.Equal(2, H.Accounts.Credentials[created.AccountId].CredentialVersion);
+    }
+
+    [Fact]
+    public async Task OnlyBeforeFirstSignIn()
+    {
+        var created = await _w.CreateStaff();
+        H.Accounts.Credentials[created.AccountId].MustChangePassword = false;
+
+        await Expect.Failure(() => Reissue(created.AccountId), "STAFF_ALREADY_ACTIVATED");
+    }
+
+    [Fact]
+    public async Task WrongAssociation()
+    {
+        var created = await _w.CreateStaff();
+
+        await Expect.Failure(() => Reissue(created.AccountId, Guid.NewGuid()), "STAFF_ACCOUNT_NOT_FOUND");
+    }
+}
