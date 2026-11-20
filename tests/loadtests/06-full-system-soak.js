@@ -1,3 +1,4 @@
+throw new Error('Legacy AI/mixed workload is disabled: routes, authentication and business checks require migration. Use verified scenarios 01, 02, 03, 04 or 07.');
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { BASE_URL, DEFAULT_HEADERS } from './config.js';
@@ -9,6 +10,9 @@ import { BASE_URL, DEFAULT_HEADERS } from './config.js';
 // - Luồng 3: Điểm danh / Quét QR Sự kiện (Transaction)
 // - Luồng 4: Hỏi đáp AI Knowledge Assistant (Heavy compute)
 export const options = {
+  tags: {
+    testid: __ENV.TESTID || '06-full-system-soak',
+  },
   scenarios: {
     community_readers: {
       executor: 'ramping-vus',

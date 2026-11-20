@@ -1,0 +1,15 @@
+{
+  "gateway": "https://localhost:5000",
+  "web": "http://localhost:5173",
+  "verifyTls": false,
+  "business": {"email": "DEMO_BUSINESS_EMAIL", "password": "PRIVATE_PASSWORD"},
+  "receiver": {"email": "SECOND_DEMO_BUSINESS_EMAIL", "password": "PRIVATE_PASSWORD"},
+  "associationAdmin": {"email": "DEMO_AA_EMAIL", "password": "PRIVATE_PASSWORD"},
+  "staff": {"email": "DEMO_CUSTOM_STAFF_EMAIL", "password": "PRIVATE_PASSWORD"},
+  "superAdmin": {"email": "DEMO_SA_EMAIL", "password": "PRIVATE_PASSWORD"},
+  "tenantA": "ACTIVE_MEMBERSHIP_TENANT_GUID",
+  "tenantB": "KNOWN_FOREIGN_TENANT_GUID",
+  "foreignCompanyId": "KNOWN_FOREIGN_COMPANY_GUID",
+  "realtime": {"conversationId": "DEDICATED_TEST_CONVERSATION_GUID", "samples": 5},
+  "mobile": {"serial": "ANDROID_USB_SERIAL", "package": "vn.bizconnect.bizconnect_mobile"}
+}

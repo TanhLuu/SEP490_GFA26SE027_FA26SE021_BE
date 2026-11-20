@@ -1,9 +1,13 @@
+throw new Error('Legacy AI/mixed workload is disabled: routes, authentication and business checks require migration. Use verified scenarios 01, 02, 03, 04 or 07.');
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { BASE_URL, DEFAULT_HEADERS, THRESHOLDS } from './config.js';
 
 // Kịch bản AI RAG STRESS TEST: Đo độ trễ tính toán của mô hình LLM + Vector Database khi có nhiều câu hỏi cùng lúc
 export const options = {
+  tags: {
+    testid: __ENV.TESTID || '05-ai-rag-stress',
+  },
   stages: [
     { duration: '15s', target: 5 },  // 5 người hỏi đồng thời
     { duration: '30s', target: 15 }, // 15 người hỏi đồng thời

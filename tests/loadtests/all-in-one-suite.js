@@ -1,3 +1,4 @@
+throw new Error('Legacy AI/mixed workload is disabled: routes, authentication and business checks require migration. Use verified scenarios 01, 02, 03, 04 or 07.');
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { BASE_URL, DEFAULT_HEADERS } from './config.js';
@@ -10,6 +11,9 @@ import { BASE_URL, DEFAULT_HEADERS } from './config.js';
 // ============================================================================
 
 export const options = {
+  tags: {
+    testid: __ENV.TESTID || 'all-in-one-suite',
+  },
   scenarios: {
     // -------------------------------------------------------------
     // KỊCH BẢN 1: Smoke Test (0s -> 15s)

@@ -15,6 +15,7 @@ services:
       - '9090:9090'
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - k6_prometheus_data:/prometheus
     restart: unless-stopped
 
   grafana:
@@ -26,6 +27,14 @@ services:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - k6_grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
     restart: unless-stopped
+
+volumes:
+  k6_prometheus_data:
+    name: k6_prometheus_data
+  k6_grafana_data:
+    name: k6_grafana_data

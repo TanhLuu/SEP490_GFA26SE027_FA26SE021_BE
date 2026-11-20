@@ -1,103 +1,118 @@
-# 🚀 BIZCONNECT - BỘ KIỂM THỬ HIỆU NĂNG & TẢI (k6 + Prometheus + Grafana)
-> **Đồ án Tốt nghiệp SEP490** - FPT University TP.HCM  
-> **Đề tài FA26SE021:** AI-Powered Multi-Tenant Platform for Small and Medium Enterprises & Associations in HCMC (BizConnect)  
-> **Nhóm thực hiện:** SE180529 (Duy, Anh, Thảo, Sơn, Kha)
+# Kiểm thử tải BizConnect
 
----
+Bộ test dùng API thật và chỉ coi HTTP 200 kèm nội dung đúng hợp đồng là thành công.
+Các số liệu cũ 401/404 không phải kết quả hiệu năng nghiệp vụ.
 
-## 📌 1. Giới thiệu tổng quan
-Thư mục này chứa toàn bộ kịch bản, hạ tầng giám sát và cấu hình kiểm thử tải (Load / Spike / Stress / Soak Test) cho hệ thống **BizConnect**.
-Bộ kiểm thử được xây dựng bằng công nghệ hiện đại tiêu chuẩn công nghiệp:
-- **Grafana k6 (v2.4.0):** Công cụ sinh tải lập trình bằng JavaScript, hiệu năng cao, tiêu tốn ít RAM/CPU.
-- **Prometheus (v2.51.0):** Cơ sở dữ liệu chuỗi thời gian (TSDB) nhận số liệu thời gian thực từ k6 qua giao thức *Prometheus Remote Write*.
-- **Grafana (v10.4.0):** Bảng điều khiển trực quan hóa Dashboard giám sát chỉ số RPS, Latency ($p95, p90, \text{avg}$), VUs và Tỉ lệ lỗi trong thời gian thực.
+## Chạy nhanh
 
----
+Mở PowerShell tại thư mục này. Prometheus và Grafana hiện đang được chạy từ
+`D:\SEP490\k6-loadtests`. Không chạy thêm Compose từ thư mục BE khi các container
+cùng tên/cổng vẫn đang hoạt động.
 
-## 📂 2. Cấu trúc thư mục
-```text
-loadtests/
-│── 01-smoke-test.js            # Kịch bản 1: Kiểm tra nhanh kết nối Gateway (3 VUs - 15s)
-│── 02-event-qr-spike.js        # Kịch bản 2: Spike Test Quét mã QR Check-in Sự kiện (120 VUs - 35s)
-│── 03-b2b-directory-load.js    # Kịch bản 3: Load Test Tra cứu Danh bạ & Nhu cầu B2B (60 VUs - 40s)
-│── 04-community-feed-cache.js  # Kịch bản 4: Cache Read Test Bản tin Hội viên qua Redis (100 VUs - 40s)
-│── 05-ai-rag-stress.js         # Kịch bản 5: Stress Test Trợ lý AI Knowledge Assistant (20 VUs - 40s)
-│── 06-full-system-soak.js      # Kịch bản 6: Chạy đồng thời tổng lực tất cả microservices (80 VUs - 1m)
-│── all-in-one-suite.js         # [KHUYÊN DÙNG] Chạy tuần tự cả 6 kịch bản chung 1 Task (~4 phút)
-│── config.js                   # File cấu hình URL API Gateway, Header, Timeout dùng chung
-│── docker-compose.yml          # File dựng Prometheus (:9090) và Grafana (:3000) qua Docker
-│── prometheus.yml              # File cấu hình bật Remote Write Receiver cho Prometheus
-│── run-suite.ps1               # Menu tương tác PowerShell để chạy kiểm thử 1-click
-│── k6-prometheus-dashboard.json# Dashboard Grafana chuẩn hóa đã fix lỗi No Data & biến p95
-│── test-summary-result.json    # File JSON lưu kết quả mẫu đợt test 19,963 requests đạt 100%
-│── README.md                   # Tài liệu hướng dẫn sử dụng cho Teammate (File này)
-│── BAO-CAO-KIEM-THU-HIEU-NANG.md# Báo cáo Kiểm thử Hiệu năng chính thức chuẩn đồ án SEP490
-└── HUONG-DAN-FIX-GRAFANA.md    # Hướng dẫn giải thích & xử lý các hiện tượng trên Grafana
-```
-
----
-
-## 🛠️ 3. Yêu cầu cài đặt trước (Prerequisites cho Teammate)
-Mỗi thành viên trong nhóm khi pull code về máy cần có:
-1. **Docker Desktop:** Đã cài đặt và đang chạy để dựng Prometheus & Grafana.
-2. **k6:** Cài đặt nhanh trên Windows bằng PowerShell (Admin):
-   ```powershell
-   winget install k6 --source winget
-   ```
-   *(Kiểm tra cài đặt thành công: gõ `k6 version` trong PowerShell).*
-3. **Backend BizConnect:** Đang chạy tại `https://localhost:5000` (hoặc cấu hình IP trong file `config.js`).
-
----
-
-## 🚦 4. Hướng dẫn từng bước sử dụng (Step-by-Step)
-
-### Bước 1: Khởi động hệ thống giám sát (Prometheus & Grafana)
-Mở terminal tại thư mục này và gõ:
 ```powershell
-docker compose up -d
+$env:TENANT_ID = "GUID_HIEP_HOI_THAT"
+.\run-suite.ps1 -TestNumber 8 -Verify
 ```
-- **Prometheus:** Truy cập tại [http://localhost:9090](http://localhost:9090)
-- **Grafana:** Truy cập tại [http://localhost:3000](http://localhost:3000) (Tài khoản mặc định: `admin` / `admin`)
 
----
+Nếu PowerShell chặn script, dùng chính sách chỉ áp dụng cho tiến trình chạy lệnh:
 
-### Bước 2: Import Dashboard chuẩn vào Grafana (Chỉ làm 1 lần)
-1. Mở trình duyệt vào [http://localhost:3000](http://localhost:3000).
-2. Vào menu bên trái chọn **Dashboards** ➔ Click nút **New** ➔ Chọn **Import**.
-3. Click **Upload dashboard JSON file** ➔ Chọn file `k6-prometheus-dashboard.json` nằm trong thư mục này.
-4. Tại ô chọn Data Source: Chọn `prometheus` ➔ Click **Import**.
-5. Dashboard **BizConnect - k6 Load & Performance Monitoring** sẽ hiển thị đầy đủ, không bị lỗi "No data" và tự động chọn mốc thời gian.
-
----
-
-### Bước 3: Chạy kiểm thử (1 câu lệnh)
-Mở PowerShell tại thư mục này và gõ:
 ```powershell
-.\run-suite.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run-suite.ps1 -TestNumber 8 -Verify
 ```
-Giao diện menu tương tác sẽ xuất hiện:
-```text
-==========================================================
-   BIZCONNECT LOAD TESTING SUITE (k6 + Prometheus + Grafana)
-==========================================================
-1. Smoke Test (Kiểm tra nhanh kết nối 3 VUs - 15s)
-2. Spike Test: Quét mã QR Check-in Sự kiện (120 VUs - 35s)
-3. Load Test: Tra cứu danh bạ & Nhu cầu B2B (60 VUs - 40s)
-4. Cache Test: Đọc bản tin & Thông báo Redis (100 VUs - 40s)
-5. Stress Test: Trợ lý AI Knowledge Assistant (20 VUs - 40s)
-6. Multi-Scenario Mix: Chạy kết hợp các luồng (1m20s)
-7. [KHUYÊN DÙNG] MASTER ALL-IN-ONE: Chạy cả 6 bài chung 1 Task duy nhất (~4 phút)
-==========================================================
-Chọn kịch bản muốn chạy (1-7):
+
+`-Verify` chạy 2 VUs trong 5 giây (health: 1 VU). Sau khi kiểm tra nhỏ thành công:
+
+```powershell
+.\run-suite.ps1 -TestNumber 8
 ```
-👉 **Khuyên dùng:** Nhập số **`7`** để chạy kịch bản tổng hợp toàn diện. 
 
----
+Bài số 8 mặc định tăng lên **1.000 VUs đọc API công khai** của landing và articles;
+giữ đỉnh 20 giây, tổng các giai đoạn 55 giây. Đây không phải 1.000 tài khoản,
+không đo ghi check-in, không đo AI hay chứng minh hiệu quả Redis.
+Đổi tải bằng `$env:LOADTEST_VUS = "100"`.
+URL backend mặc định `https://localhost:5000`, đổi bằng `BASE_URL`.
+Remote Write mặc định `http://localhost:9090/api/v1/write`, đổi bằng `PROMETHEUS_RW`.
 
-## 📊 5. Theo dõi kết quả
-- **Trực tiếp trên Terminal:** k6 sẽ in ra tiến độ chạy từng kịch bản và bảng tổng kết các ngưỡng SLA ($p95$, Tỉ lệ lỗi, RPS).
-- **Trực tiếp trên Grafana:** Mở [http://localhost:3000](http://localhost:3000) để thấy:
-  - Biểu đồ sóng VUs và lưu lượng RPS tăng giảm theo từng giai đoạn.
-  - Số lượng HTTP requests đã phục vụ.
-  - Tỉ lệ lỗi (hiển thị số 0 xanh lá khi không có lỗi).
-  - Độ trễ phản hồi $p95$ được cập nhật theo thời gian thực.
+## Các lựa chọn
+
+| Menu | Nội dung | Điều kiện |
+|---|---|---|
+| 1 | Gateway /health trả 200 Healthy | Backend đang chạy |
+| 2 | Ghi check-in mới, một lần cho mỗi VU | Fixture người tham dự riêng biệt |
+| 3 | Danh bạ B2B | Tenant và tài khoản doanh nghiệp có hội viên đủ điều kiện |
+| 4 | API bài viết công khai | Tenant thật |
+| 8 | Tải đọc landing/articles, tùy chọn B2B | Tenant thật |
+| 5, 6, 7 | Kịch bản AI/mixed cũ | Đã chặn để tránh phát sinh kết quả sai |
+
+Các file 05, 06 và all-in-one được giữ làm tham chiếu, có chặn thực thi.
+Chưa được dùng để kết luận SLA; cần thiết kế lại theo hợp đồng AI và dữ liệu nghiệp vụ riêng.
+Không có lựa chọn mặc định âm thầm chạy 1.000 VUs khi nhập sai.
+
+## Xác thực B2B
+
+Truyền `ACCESS_TOKEN` đang còn hạn, hoặc dùng `LOADTEST_EMAIL` và `LOADTEST_PASSWORD`
+qua môi trường; script đăng nhập **một lần trong setup**, không đăng nhập theo request.
+Tài khoản MFA cần token đã hoàn tất MFA. Không ghi token/mật khẩu vào Git.
+
+```powershell
+# Nhập ACCESS_TOKEN qua môi trường riêng của bạn.
+$env:INCLUDE_B2B = "1"
+.\run-suite.ps1 -TestNumber 8 -Verify
+```
+
+Bài 3 luôn kiểm tra B2B. Bài 8 chỉ bật B2B khi `INCLUDE_B2B=1`.
+B2B dùng chung một danh tính doanh nghiệp: không được gọi là mô phỏng nhiều tài khoản khác nhau.
+401/403/404 ở setup làm dừng bài test trước khi phát tải.
+Không tự bỏ qua B2B khi tài khoản thiếu quyền.
+
+## Check-in QR đúng nghiệp vụ
+
+Sao chép `fixture.example.json` vào `.local/fixture.json` (đã gitignore), thay toàn bộ dữ liệu mẫu:
+
+- Tenant và sự kiện test có thật, đang cho phép check-in.
+- `staffToken` có quyền lấy venue QR.
+- `participants`: mỗi phần tử là access token của **một tài khoản khác nhau**, đã đăng ký CONFIRMED và chưa check-in sự kiện.
+- Số tài khoản phải ít nhất bằng LOADTEST_VUS. Không nhân bản một token để đủ số lượng.
+- Token phải còn hạn trong toàn bộ preflight và test.
+
+```powershell
+$env:LOADTEST_FIXTURE = (Resolve-Path .local/fixture.json).Path
+$env:LOADTEST_VUS = "2"
+.\run-suite.ps1 -TestNumber 2 -Verify
+```
+
+Bài 2 là một đợt spike: mỗi VU thực hiện **một lần check-in mới** bằng
+`POST /community-event/api/tenants/{tenantId}/events/{eventId}/check-in/venue`,
+body `{ "code": "..." }`. Mã QR được lấy ngay trước POST để tránh dùng mã hết hạn.
+Preflight chỉ đọc registration, attendance và QR; không tiêu thụ lượt check-in đầu tiên.
+Test yêu cầu `accepted=true`, `duplicate=false`, thời điểm hợp lệ và đủ số check-in mới.
+Chạy lại cần người đăng ký/sự kiện test mới; không tự xóa attendance hoặc reset DB.
+
+## Kết quả và Grafana
+
+Mỗi lần chạy có testid riêng và file `results/<testid>.summary.json`.
+File chứa raw metrics, thresholds, business_success và đánh giá dựa trên dữ liệu đó;
+không sửa tay bảng tổng kết để tạo số liệu mới. Không cho ghi đè kết quả cùng testid.
+Lệnh trả mã lỗi của k6; setup thất bại, thiếu dữ liệu hoặc trượt ngưỡng không được báo pass.
+
+[Dashboard](http://localhost:3000/d/bizconnect-k6-performance):
+chọn testid và khoảng thời gian bao phủ lần chạy. Dashboard tự làm mới mỗi 5 giây.
+Bảng status luôn hiển thị cả setup/control để chẩn đoán.
+Các biểu đồ latency/thông lượng nghiệp vụ lọc `phase=workload`.
+Chỉ số business_success kiểm tra schema/kết quả; HTTP 200 nhưng body sai vẫn thất bại.
+Raw summary k6 là nguồn để lấy p95/p99 toàn đợt; trung bình các percentile theo time-series
+trên Grafana không tương đương percentile toàn bộ request.
+
+Dữ liệu Prometheus chỉ là các snapshot xuất theo chu kỳ. Dùng raw summary cho tổng cuối cùng.
+Không coi số 0 ở panel lỗi hoặc không có dữ liệu là bằng chứng nghiệp vụ thành công.
+
+## Kiểm tra hồi quy
+
+```powershell
+node .\verify-workloads.cjs
+```
+
+Các test chạy trên HTTP stub cục bộ, không đẩy số liệu giả lên Prometheus.
+Bao phủ HTTP 401/404, body sai, lỗi kết nối, lỗi phát sinh sau preflight,
+thiếu credentials, thiếu fixture, check-in mới, check-in trùng, registration lặp và QR hết hạn.
+Các file trong `.local/regression` chỉ là bằng chứng kiểm tra hợp đồng, không phải benchmark.
