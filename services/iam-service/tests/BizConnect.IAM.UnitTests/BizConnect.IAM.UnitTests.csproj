@@ -15,5 +15,8 @@
     <ProjectReference Include="../../src/BizConnect.IAM.Application/BizConnect.IAM.Application.csproj" />
     <ProjectReference Include="../../src/BizConnect.IAM.Infrastructure/BizConnect.IAM.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Domain\" />
+  </ItemGroup>
 </Project>
 
