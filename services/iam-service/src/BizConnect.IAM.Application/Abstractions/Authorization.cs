@@ -50,4 +50,7 @@ public interface IAuthorizationStore
 public interface IRoleHolderReader
 {
     Task<Guid[]> ActiveHoldersAsync(string roleCode, ScopeType scope, Guid? scopeId, DateTimeOffset now, int limit, CancellationToken ct);
+
+    /// <summary>Active staff of the association whose custom role grants <paramref name="permissionCode"/>.</summary>
+    Task<Guid[]> PermissionHoldersAsync(string permissionCode, Guid tenantId, DateTimeOffset now, int limit, CancellationToken ct);
 }

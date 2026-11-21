@@ -92,4 +92,7 @@ public sealed class FakeRoleHolders : IRoleHolderReader
         Asked = (roleCode, scope, scopeId);
         return Task.FromResult(Holders.GetValueOrDefault((roleCode, scopeId)) ?? []);
     }
+
+    public Task<Guid[]> PermissionHoldersAsync(string permissionCode, Guid tenantId, DateTimeOffset now, int limit, CancellationToken ct) =>
+        Task.FromResult(Holders.GetValueOrDefault((permissionCode, tenantId)) ?? []);
 }

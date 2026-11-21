@@ -36,6 +36,27 @@ public sealed class ApplyAssociationSupportActionCommandHandlerTests
     }
 
     [Fact]
+    public async Task StaffWithSupportPermissionReplies()
+    {
+        _w.Actor.Roles = ["CUSTOM"];
+
+        var result = await Apply();
+
+        Assert.Equal(SupportRequestStatus.IN_PROGRESS, result.Status);
+        Assert.Equal("Reply", Assert.Single(_w.Store.Messages).Body);
+    }
+
+    [Fact]
+    public async Task StaffWithoutSupportPermissionIsForbidden()
+    {
+        _w.Actor.Roles = ["CUSTOM"];
+        _w.Actor.Granted.Remove(TenantPermissions.SupportCreate);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Apply());
+        Assert.Empty(_w.Store.Messages);
+    }
+
+    [Fact]
     public async Task WrongPrincipalCannotChangeConversation()
     {
         _w.Actor.TenantId = Guid.NewGuid();

@@ -1,7 +1,8 @@
 # Local development. Optional overrides: copy .env.example to .env.
 services:
   postgres:
-    image: postgres:18
+    # pgvector included: ai-service stores embeddings (extension "vector" in ai_db).
+    image: pgvector/pgvector:pg18
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres

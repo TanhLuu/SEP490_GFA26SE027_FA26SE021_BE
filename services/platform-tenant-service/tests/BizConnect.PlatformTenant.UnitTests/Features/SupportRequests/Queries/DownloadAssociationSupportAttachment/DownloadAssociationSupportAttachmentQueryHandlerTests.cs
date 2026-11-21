@@ -11,7 +11,7 @@ public sealed class DownloadAssociationSupportAttachmentQueryHandlerTests
     private readonly SupportRequestsWorld _w = new();
 
     [Fact]
-    public async Task NonAssociationAdminThrowsForbidden()
+    public async Task SuperAdminUsesPlatformWorkspace()
     {
         _w.Actor.IsSuperAdmin = true;
         var handler = new DownloadAssociationSupportAttachmentQueryHandler(_w.Store, _w.Access(), _w.Actor, _w.Actions());

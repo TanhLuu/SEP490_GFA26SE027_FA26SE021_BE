@@ -25,7 +25,7 @@ public sealed class GetAssociationSupportRequestsQueryHandlerTests
     }
 
     [Fact]
-    public async Task NonAssociationAdminThrowsForbidden()
+    public async Task SuperAdminUsesPlatformWorkspace()
     {
         _w.Actor.IsSuperAdmin = true;
         var handler = new GetAssociationSupportRequestsQueryHandler(_w.Store, _w.Access(), _w.Actor);

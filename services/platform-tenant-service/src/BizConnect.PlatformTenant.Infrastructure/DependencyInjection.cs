@@ -174,7 +174,6 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceSource, SubscriptionInvoiceSource>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.SubscriptionInvoices.ISubscriptionInvoiceCancellationStore, SubscriptionInvoiceCancellationStore>();
         services.AddScoped<ITenantAccessAuthorizer, TenantAccessPolicy>();
-        services.TryAddScoped<ITenantStorageProvisioner, SharedTenantStorage>();
         services.AddScoped<BizConnect.PlatformTenant.Application.Features.TenantAvailability.ITenantAvailabilityStore, TenantAvailabilityStore>();
         services.AddScoped<PlatformTenantSeed>();
         return services;

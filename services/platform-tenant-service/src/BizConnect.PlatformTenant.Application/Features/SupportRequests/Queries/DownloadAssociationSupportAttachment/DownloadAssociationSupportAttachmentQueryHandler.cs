@@ -17,8 +17,9 @@ public sealed class DownloadAssociationSupportAttachmentQueryHandler(IAssociatio
 
     private Guid Actor(Guid tenant, bool write = false)
     {
-        if (account.IsSuperAdmin || !account.Roles.Contains("ASSOCIATION_ADMIN"))
-            throw new ForbiddenException("Association Admin is required.");
+        // The association answers through its admin or staff granted the support permission (checked next).
+        if (account.IsSuperAdmin)
+            throw new ForbiddenException("Use the platform support workspace.");
         access.EnsureTenantAccess(tenant, write ? TenantPermissions.SupportCreate : TenantPermissions.SupportRead);
         return account.AccountId ?? throw new ForbiddenException("An authenticated administrator is required.");
     }

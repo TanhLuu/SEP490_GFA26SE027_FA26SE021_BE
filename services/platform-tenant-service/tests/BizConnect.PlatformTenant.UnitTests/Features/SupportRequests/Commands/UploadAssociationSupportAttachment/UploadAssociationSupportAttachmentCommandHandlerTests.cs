@@ -32,7 +32,7 @@ public sealed class UploadAssociationSupportAttachmentCommandHandlerTests
     }
 
     [Fact]
-    public async Task NonAssociationAdminThrowsForbidden()
+    public async Task SuperAdminUsesPlatformWorkspace()
     {
         _w.Actor.IsSuperAdmin = true; // Super admin forbidden on association inbox
         var handler = new UploadAssociationSupportAttachmentCommandHandler(_w.Store, _w.Access(), _w.Actor, _w.Clock, _w.Actions());

@@ -22,7 +22,8 @@ x-ai: &ai
 
 services:
   postgres:
-    image: postgres:18
+    # pgvector included: ai-service stores embeddings (extension "vector" in ai_db).
+    image: pgvector/pgvector:pg18
     env_file: ${ENTITLEMENT_POSTGRES_ENV_FILE:?Select disposable or operator-selected database configuration}
     volumes:
       - entitlement-postgres-data:/var/lib/postgresql
