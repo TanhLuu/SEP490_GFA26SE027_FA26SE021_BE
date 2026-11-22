@@ -87,5 +87,6 @@ Chỉ gửi push cho thông báo mới sau khi thiết bị đã đăng ký. Khi
 
 - Không đưa khóa Backend lên Git hoặc gửi nội dung khóa qua chat. JSON Mobile và khóa Backend có vai trò khác nhau.
 - User-secrets chỉ dùng Development. Docker: đặt file JSON vào `deploy/firebase/` (hoặc thư mục `FIREBASE_CREDENTIALS_DIR`), đặt `FCM_ENABLED=true`, `FCM_PROJECT_ID`, và `FIREBASE_CREDENTIALS_FILE` nếu tên file khác `firebase-admin.json`. Thư mục này đã nằm trong `.gitignore`.
+- Với entry point demo/GHCR ở gốc repo, dùng `compose.fcm.yml` theo [hướng dẫn FCM cho GHCR](DEPLOY-FCM.md); cấu hình này bật FCM sau khi nạp environment snapshot đang tắt FCM.
 - Chưa có điện thoại/emulator kết nối nên chưa xác nhận nhận push thực tế trên thiết bị.
 - Nếu build gặp lỗi Kotlin incremental cache trên Windows, xem [hướng dẫn chi tiết](FCM-MOBILE-ANDROID.md).
