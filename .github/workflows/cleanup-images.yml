@@ -1,5 +1,5 @@
 name: Cleanup Images
-# Weekly GHCR cleanup for every bizconnect-* package. Tags in use (latest, branch-*, snapshot-*)
+# Weekly GHCR cleanup for every BizConnect package. Tags in use (latest, branch-*, snapshot-*)
 # are never removed; older sha-*/content-* versions beyond the newest five and untagged
 # versions older than a week are deleted. Manifests referenced by a kept image are preserved.
 # Scheduled runs use the default branch only.
@@ -27,8 +27,8 @@ jobs:
       - uses: dataaxiom/ghcr-cleanup-action@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          packages: bizconnect-*
-          expand-packages: true
+          # Listed explicitly: wildcard expansion would need a personal access token.
+          packages: bizconnect-gateway,bizconnect-iam,bizconnect-platform-tenant,bizconnect-company-membership,bizconnect-community-event,bizconnect-b2b-networking,bizconnect-billing-payment,bizconnect-notification,bizconnect-insights-audit,bizconnect-ai,bizconnect-demo-data
           exclude-tags: latest,branch-*,snapshot-*
           keep-n-tagged: 5
           delete-untagged: true
