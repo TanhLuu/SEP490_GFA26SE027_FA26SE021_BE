@@ -8,7 +8,6 @@
 * [ ] Code is reviewed and approved
 ---
 **Review Checklist**
-* [ ] PR is linked to a Jira/Trello task or issue
 * [ ] PR title follows naming convention ([Feature], [Fix], [Refactor], etc.)
 * [ ] Code is modular and follows SOLID principles
 * [ ] Proper error handling and edge case coverage
