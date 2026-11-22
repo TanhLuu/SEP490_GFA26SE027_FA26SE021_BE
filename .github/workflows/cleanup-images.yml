@@ -1,0 +1,37 @@
+name: Cleanup Images
+# Weekly GHCR cleanup for every bizconnect-* package. Tags in use (latest, branch-*, snapshot-*)
+# are never removed; older sha-*/content-* versions beyond the newest five and untagged
+# versions older than a week are deleted. Manifests referenced by a kept image are preserved.
+# Scheduled runs use the default branch only.
+on:
+  schedule:
+    - cron: "0 20 * * 6"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: List what would be deleted without deleting it
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: cleanup-images
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    name: Delete old image versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          packages: bizconnect-*
+          expand-packages: true
+          exclude-tags: latest,branch-*,snapshot-*
+          keep-n-tagged: 5
+          delete-untagged: true
+          older-than: 7 days
+          validate: true
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || false }}
