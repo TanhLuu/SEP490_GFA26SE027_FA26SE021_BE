@@ -1,40 +1,16 @@
-version: '3.8'
-
+# Standalone monitoring for a backend running outside the main Compose stack.
+# Use the repository-root Compose to run the k6 container against its Gateway.
 services:
   prometheus:
-    image: prom/prometheus:latest
-    container_name: k6-prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
-      - '--web.console.templates=/usr/share/prometheus/consoles'
-      - '--web.enable-remote-write-receiver'
-      - '--enable-feature=remote-write-receiver'
-    ports:
-      - '9090:9090'
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-      - k6_prometheus_data:/prometheus
-    restart: unless-stopped
-
+    extends:
+      file: ../../deploy/docker-compose.observability.yml
+      service: prometheus
   grafana:
-    image: grafana/grafana:latest
-    container_name: k6-grafana
-    ports:
-      - '3000:3000'
-    environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-      - GF_USERS_ALLOW_SIGN_UP=false
-    volumes:
-      - k6_grafana_data:/var/lib/grafana
-    depends_on:
-      - prometheus
-    restart: unless-stopped
-
+    extends:
+      file: ../../deploy/docker-compose.observability.yml
+      service: grafana
 volumes:
-  k6_prometheus_data:
+  prometheus-data:
     name: k6_prometheus_data
-  k6_grafana_data:
+  grafana-data:
     name: k6_grafana_data

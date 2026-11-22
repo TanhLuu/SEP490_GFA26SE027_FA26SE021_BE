@@ -1997,6 +1997,19 @@
   "templating": {
     "list": [
       {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "hide": 2,
+        "refresh": 1,
+        "current": {
+          "selected": true,
+          "text": "BizConnect Prometheus",
+          "value": "bizconnect-prometheus"
+        },
+        "options": []
+      },
+      {
         "current": {},
         "description": "Choose a Prometheus Data Source",
         "hide": 0,

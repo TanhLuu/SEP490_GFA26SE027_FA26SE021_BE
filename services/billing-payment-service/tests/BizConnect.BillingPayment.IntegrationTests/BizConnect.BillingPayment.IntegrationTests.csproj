@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.15.0" />
+    <PackageReference Include="Npgsql" Version="8.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BizConnect.BillingPayment.API\BizConnect.BillingPayment.API.csproj" />
+    <ProjectReference Include="..\..\src\BizConnect.BillingPayment.Application\BizConnect.BillingPayment.Application.csproj" />
+    <ProjectReference Include="..\..\src\BizConnect.BillingPayment.Domain\BizConnect.BillingPayment.Domain.csproj" />
+    <ProjectReference Include="..\..\src\BizConnect.BillingPayment.Infrastructure\BizConnect.BillingPayment.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

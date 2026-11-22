@@ -43,6 +43,18 @@ services:
     depends_on: !reset {}
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
+  ai-service:
+    depends_on: !override
+      ai-model-catalog-init:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres-pgvector:5432/ai_db"
+  ai-model-catalog-init:
+    depends_on: !override
+      ai-models-init:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres-pgvector:5432/ai_db"
 
 networks:
   default:

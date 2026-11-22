@@ -462,11 +462,9 @@ foreach ($key in $brokerUsers) {
 ### 9.3 Giám sát (Prometheus + Grafana + OpenTelemetry)
 
 ```powershell
-$grafanaPassword = Join-Path $infra 'grafana-admin.secret'
-if (!(Test-Path $grafanaPassword)) { Set-Content -LiteralPath $grafanaPassword -Value (New-Secret) -NoNewline -Encoding ASCII }
-$env:GRAFANA_PASSWORD_FILE = $grafanaPassword
 docker compose -p bizconnect-observability -f deploy/docker-compose.observability.yml up -d
-Remove-Item Env:GRAFANA_PASSWORD_FILE
+# Đọc mật khẩu tự sinh trong volume Grafana (không ghi vào Git hoặc log chia sẻ).
+docker compose -p bizconnect-observability -f deploy/docker-compose.observability.yml exec grafana cat /var/lib/grafana/.secrets/admin-password
 
 # Các service .NET gửi số liệu (Start-Service.ps1 tự nạp file này)
 @{ Observability__Enabled = 'true'; Observability__MetricsEndpoint = 'http://127.0.0.1:9090/api/v1/otlp/v1/metrics' } |
@@ -480,7 +478,8 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $infra 'ai.environmen
 
 ```
 
-- Prometheus: http://127.0.0.1:9090. Grafana: http://127.0.0.1:3000, user `admin`, mật khẩu trong `grafana-admin.secret`.
+- Prometheus: http://127.0.0.1:9090. Grafana: http://127.0.0.1:3000, user `admin`, mật khẩu tự sinh trong volume `grafana-data`.
+- Nếu chạy toàn bộ backend bằng Compose, bộ giám sát đã đi kèm cấu hình chính; xem [hướng dẫn Compose](../deploy/README.md).
 - Số liệu vận hành được xem trực tiếp qua Grafana. Các endpoint `/health/live`, `/health/ready` tiếp tục phục vụ kiểm tra tiến trình và phụ thuộc của từng service.
 
 ---

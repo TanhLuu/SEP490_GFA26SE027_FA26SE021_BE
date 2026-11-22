@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminVerificationController
+    participant P2 as ReviewVerificationCaseCommandHandler
+    participant P3 as CompanyVerificationActions
+    participant P4 as CompanySuspensionActions
+    participant P5 as BillingInvoiceStatusHandlerActions
+    participant P6 as MembershipPackageTransitions
+    P0->>P1: POST Review
+    P1->>P2: Handle
+    P2->>P3: VerificationApproveAsync
+    P3->>P4: CompanyRestoreLoadedAsync
+    P4->>P5: ActivateAsync
+    P5->>P6: ApplyNowAsync
+    P6-->>P5: Trả kết quả / lỗi
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

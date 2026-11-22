@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as TenantSubscriptionsController
+    participant P2 as GetTenantSubscriptionsQueryHandler
+    participant P3 as TenantSubscriptionsActions
+    participant P4 as SubscriptionStore
+    participant P5 as PostgreSQL
+    P0->>P1: GET GetAll
+    P1->>P2: ReadInstructionsAsync
+    P2->>P3: GetImmediateChangeInstructionsAsync
+    P3->>P4: InstructionsAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

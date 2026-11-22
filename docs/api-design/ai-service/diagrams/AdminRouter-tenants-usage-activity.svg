@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="743" viewBox="0 0 1100 743" role="img">
+<title>Thống kê sử dụng nhiều hiệp hội</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#466582"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Segoe UI, sans-serif">
+<text x="550.0" y="28" text-anchor="middle" fill="#172b4d" font-size="16"><tspan x="550.0" dy="0">Thống kê sử dụng nhiều hiệp hội</tspan></text>
+<circle cx="370" cy="59" r="7" fill="#1c547e"/>
+<line x1="370" y1="66" x2="370" y2="84" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="80" y="84" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
+<text x="370" y="108" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Nhận HTTP request</tspan></text>
+<rect x="80" y="178" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
+<text x="370" y="202" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Xác thực machine JWT, caller và header</tspan></text>
+<line x1="370" y1="150" x2="370" y2="178" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="80" y="272" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
+<text x="370" y="296" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Kiểm tra schema và phạm vi tenant nếu có</tspan></text>
+<line x1="370" y1="244" x2="370" y2="272" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="80" y="366" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
+<text x="370" y="390" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Tổng hợp sử dụng nhiều tenant</tspan></text>
+<line x1="370" y1="338" x2="370" y2="366" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="80" y="460" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
+<text x="370" y="484" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Đọc quyền và cộng số liệu qua các schema</tspan><tspan x="370" dy="17">hiệp hội</tspan></text>
+<line x1="370" y1="432" x2="370" y2="460" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="80" y="554" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
+<text x="370" y="578" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Trả HTTP 200</tspan></text>
+<line x1="370" y1="526" x2="370" y2="554" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<line x1="660" y1="211.0" x2="738" y2="211.0" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="745" y="184.0" width="300" height="68" rx="7" fill="#fff0ee" stroke="#b25252"/>
+<text x="895" y="206.0" text-anchor="middle" fill="#852e2e" font-size="12"><tspan x="895" dy="0">Lỗi: trả mã theo Validation</tspan></text>
+<line x1="660" y1="493.0" x2="738" y2="493.0" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<rect x="745" y="466.0" width="300" height="68" rx="7" fill="#fff0ee" stroke="#b25252"/>
+<text x="895" y="488.0" text-anchor="middle" fill="#852e2e" font-size="12"><tspan x="895" dy="0">Lỗi: trả mã theo Validation</tspan></text>
+<line x1="370" y1="620" x2="370" y2="648" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<circle cx="370" cy="658" r="10" fill="none" stroke="#1c547e"/><circle cx="370" cy="658" r="6" fill="#1c547e"/>
+<text x="550.0" y="719" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="550.0" dy="0">Các bước provider/cache chỉ chạy khi cần; xem Overview và Validation.</tspan></text>
+</g></svg>

@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as PublicAssociationLegalBadgeController
+    participant P2 as GetAssociationLegalBadgeQueryHandler
+    participant P3 as AssociationVerificationContext
+    participant P4 as AssociationVerificationStore
+    participant P5 as PostgreSQL
+    P0->>P1: GET Get
+    P1->>P2: Handle
+    P2->>P3: OpenAsync
+    P3->>P4: OpenAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

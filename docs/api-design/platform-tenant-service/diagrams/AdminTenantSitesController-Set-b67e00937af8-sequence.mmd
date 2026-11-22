@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminTenantSitesController
+    participant P2 as SetTenantSubdomainCommandHandler
+    participant P3 as TenantSiteStore
+    participant P4 as PostgreSQL
+    P0->>P1: PUT Set
+    P1->>P2: Handle
+    P2->>P3: TenantAsync
+    P3->>P4: Truy vấn / lưu theo method source
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

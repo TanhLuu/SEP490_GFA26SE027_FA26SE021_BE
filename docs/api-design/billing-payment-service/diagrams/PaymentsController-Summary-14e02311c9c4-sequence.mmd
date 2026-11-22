@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as PaymentsController
+    participant P2 as CheckoutSummaryQueryHandler
+    participant P3 as PaymentSettlementActions
+    participant P4 as PaymentStore
+    participant P5 as PostgreSQL
+    P0->>P1: GET Summary
+    P1->>P2: Handle
+    P2->>P3: InvoiceAsync
+    P3->>P4: InvoiceAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

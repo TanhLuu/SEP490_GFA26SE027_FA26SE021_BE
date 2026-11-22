@@ -1,0 +1,20 @@
+flowchart TD
+    Start(("Start"))
+    N0["Nhận HTTP request"]
+    Start --> N0
+    N1["Xác thực machine JWT, caller và header"]
+    N0 --> N1
+    N2["Kiểm tra schema và phạm vi tenant nếu có"]
+    N1 --> N2
+    N3["Đọc sử dụng tenant"]
+    N2 --> N3
+    N4["Đọc quyền gói và tổng hợp execution theo tháng"]
+    N3 --> N4
+    N5["Trả HTTP 200"]
+    N4 --> N5
+    N1 -->|Lỗi| Failure
+    N4 -->|Lỗi| Failure
+    Failure["Trả lỗi theo Validation"]
+    End(("End"))
+    N5 --> End
+    Failure --> End

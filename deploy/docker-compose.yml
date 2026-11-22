@@ -1,4 +1,9 @@
 # Local development. Optional overrides: copy .env.example to .env.
+x-service-metrics: &service-metrics
+  Observability__Enabled: "${OBSERVABILITY_ENABLED:-true}"
+  Observability__MetricsEndpoint: "${METRICS_ENDPOINT:-http://prometheus:9090/api/v1/otlp/v1/metrics}"
+  Observability__AllowDevelopmentHttp: "true"
+
 services:
   postgres:
     # pgvector included: ai-service stores embeddings (extension "vector" in ai_db).
@@ -89,6 +94,7 @@ services:
       dockerfile: gateway/src/BizConnect.Gateway/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       Routes__0__DownstreamScheme: http
       Routes__0__DownstreamHostAndPorts__0__Host: iam-service
@@ -146,6 +152,7 @@ services:
       dockerfile: services/iam-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=iam_db;Username=iam_user;Password=${IAM_DB_PASSWORD:-iam_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -170,6 +177,7 @@ services:
       dockerfile: services/platform-tenant-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -199,6 +207,7 @@ services:
       dockerfile: services/company-membership-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -233,6 +242,7 @@ services:
       dockerfile: services/community-event-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=community_event_db;Username=community_event_user;Password=${COMMUNITY_EVENT_DB_PASSWORD:-community_event_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -268,6 +278,7 @@ services:
       dockerfile: services/b2b-networking-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -291,6 +302,7 @@ services:
       dockerfile: services/billing-payment-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       RabbitMQ__Enabled: ${BILLING_RABBITMQ_ENABLED:-false}
       RabbitMQ__HostName: rabbitmq
@@ -323,6 +335,7 @@ services:
       dockerfile: services/notification-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -350,6 +363,7 @@ services:
       dockerfile: services/insights-audit-service/Dockerfile
     restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
@@ -366,7 +380,8 @@ services:
         condition: service_healthy
 
   ai-service:
-    build:
+    image: ${AI_SERVICE_IMAGE:-bizconnect-ai-service:local}
+    build: &ai-build
       context: ../services/ai-service
       dockerfile: Dockerfile
     restart: unless-stopped
@@ -379,6 +394,10 @@ services:
       AI_GRPC_ENABLED: "true"
       AI_GRPC_PORT: "5900"
       AI_GRPC_ALLOW_DEVELOPMENT_HTTP: "true"
+      BIZCONNECT_OBSERVABILITY_ENABLED: "${OBSERVABILITY_ENABLED:-true}"
+      BIZCONNECT_METRICS_ENDPOINT: "${METRICS_ENDPOINT:-http://prometheus:9090/api/v1/otlp/v1/metrics}"
+      BIZCONNECT_METRICS_ALLOW_DEVELOPMENT_HTTP: "true"
+      AI_LOCAL_OLLAMA_URL: http://ollama:11434
     ports:
       - "5901:8080"
       - "5900:5900"
@@ -391,9 +410,111 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      ai-model-catalog-init:
+        condition: service_completed_successfully
+
+  prometheus:
+    extends:
+      file: ./docker-compose.observability.yml
+      service: prometheus
+
+  grafana:
+    extends:
+      file: ./docker-compose.observability.yml
+      service: grafana
+
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.32.5}
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+      OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH:-8192}"
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-1}"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    security_opt: ["no-new-privileges:true"]
+
+  ai-models-init:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.32.5}
+    restart: "no"
+    entrypoint: ["/bin/sh", "/opt/models/pull-models.sh"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - ./ollama/pull-models.sh:/opt/models/pull-models.sh:ro
+    depends_on:
+      ollama:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Initializes only an empty AI catalog; existing providers/models are retained.
+  ai-model-catalog-init:
+    image: ${AI_SERVICE_IMAGE:-bizconnect-ai-service:local}
+    build: *ai-build
+    restart: "no"
+    command: [python, /opt/models/bootstrap-catalog.py]
+    environment:
+      AI_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres:5432/ai_db"
+      ConnectionStrings__DatabaseAdmin: "${AI_DATABASE_ADMIN_URL:-}"
+      AI_BOOTSTRAP_LOCAL_MODELS: "${AI_BOOTSTRAP_LOCAL_MODELS:-true}"
+    volumes:
+      - ./ollama/bootstrap-catalog.py:/opt/models/bootstrap-catalog.py:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-models-init:
+        condition: service_completed_successfully
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Test job: `docker compose run --rm k6`; ordinary up does not generate load.
+  k6:
+    image: ${K6_IMAGE:-grafana/k6:1.0.0}
+    profiles: [loadtest]
+    restart: "no"
+    # Docker creates a missing host results directory as root on Linux.
+    user: "${K6_UID:-0}:${K6_GID:-0}"
+    entrypoint: ["/bin/sh", "/opt/loadtests/run-container.sh"]
+    environment:
+      TEST_NUMBER: "${TEST_NUMBER:-1}"
+      TEST_PROFILE: "${TEST_PROFILE:-verify}"
+      TESTID: "${TESTID:-}"
+      BASE_URL: "${K6_BASE_URL:-http://gateway:8080}"
+      K6_PROMETHEUS_RW_SERVER_URL: "${PROMETHEUS_RW:-http://prometheus:9090/api/v1/write}"
+      K6_PROMETHEUS_RW_TREND_STATS: "p(90),p(95),p(99),avg,min,med,max"
+      K6_PROMETHEUS_RW_STALE_MARKERS: "true"
+      TENANT_ID: "${TENANT_ID:-}"
+      ACCESS_TOKEN: "${ACCESS_TOKEN:-}"
+      LOADTEST_EMAIL: "${LOADTEST_EMAIL:-}"
+      LOADTEST_PASSWORD: "${LOADTEST_PASSWORD:-}"
+      LOADTEST_FIXTURE: "${LOADTEST_FIXTURE:-}"
+      LOADTEST_VUS: "${LOADTEST_VUS:-}"
+      INCLUDE_B2B: "${INCLUDE_B2B:-0}"
+    volumes:
+      - ../tests/loadtests:/opt/loadtests:ro
+      - ../tests/loadtests/results:/results
+    depends_on:
+      gateway:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
 
 volumes:
   b2b-message-files:
   postgres18-data:
   rabbitmq-data:
   redis-control-data:
+  prometheus-data:
+  grafana-data:
+  ollama-models:

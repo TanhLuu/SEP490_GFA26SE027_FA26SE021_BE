@@ -1,0 +1,4 @@
+# Optional on a host with an NVIDIA GPU and NVIDIA Container Toolkit.
+services:
+  ollama:
+    gpus: all

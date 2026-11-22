@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as EffectivePermissionsController
+    participant P2 as GetEffectivePermissionsQueryHandler
+    participant P3 as ScopedAuthorizationService
+    participant P4 as AuthorizationStore
+    participant P5 as PostgreSQL
+    P0->>P1: GET Get
+    P1->>P2: Handle
+    P2->>P3: EvaluateAsync
+    P3->>P4: SubjectAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="751" viewBox="0 0 900 751" role="img">
+<title>Kiểm tra tiến trình AI</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#466582"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Segoe UI, sans-serif">
+<text x="450.0" y="28" text-anchor="middle" fill="#172b4d" font-size="16"><tspan x="450.0" dy="0">Kiểm tra tiến trình AI</tspan></text>
+<rect x="106.33333333333334" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="183.33333333333334" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="183.33333333333334" dy="0">Công cụ health</tspan></text>
+<line x1="183.33333333333334" y1="122" x2="183.33333333333334" y2="661" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="373.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="450.0" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="450.0" dy="0">AI HTTP</tspan></text>
+<line x1="450.0" y1="122" x2="450.0" y2="661" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="639.6666666666666" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="716.6666666666666" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="716.6666666666666" dy="0">Kiểm tra tiến trình</tspan></text>
+<line x1="716.6666666666666" y1="122" x2="716.6666666666666" y2="661" stroke="#97aabe" stroke-dasharray="5 5"/>
+<line x1="183.33333333333334" y1="205" x2="450.0" y2="205" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="316.6666666666667" y="179" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="316.6666666666667" dy="0">GET /health</tspan></text>
+<line x1="450.0" y1="309" x2="716.6666666666666" y2="309" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="583.3333333333333" y="283" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="583.3333333333333" dy="0">Chuyển dữ liệu đã kiểm tra</tspan></text>
+<line x1="716.6666666666666" y1="413" x2="450.0" y2="413" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="583.3333333333333" y="387" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="583.3333333333333" dy="0">Kết quả theo hợp đồng API</tspan></text>
+<line x1="450.0" y1="517" x2="183.33333333333334" y2="517" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="316.6666666666667" y="491" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="316.6666666666667" dy="0">HTTP 200</tspan></text>
+<text x="450.0" y="716" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="450.0" dy="0">Nhánh lỗi: dữ liệu đầu vào, xác thực hoặc quy tắc nghiệp vụ; xem Validation.</tspan></text>
+</g></svg>

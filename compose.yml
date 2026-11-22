@@ -1,0 +1,10 @@
+# Run `docker compose up -d` from the repository root: build, seed, start.
+# Copy the private bundle to deploy/demo-snapshot/bundle before running.
+# Match the original deploy/docker-compose.yml project name to reuse its volumes.
+name: deploy
+include:
+  - path:
+      - ./deploy/docker-compose.yml
+      - ./deploy/demo-snapshot/compose.yml
+      - ./deploy/demo-snapshot/bundle/runtime.compose.yml
+    env_file: ./deploy/demo-snapshot/bundle/compose.env

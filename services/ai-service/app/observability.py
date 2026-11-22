@@ -43,11 +43,13 @@ def configure(application):
     endpoint = os.environ.get("BIZCONNECT_METRICS_ENDPOINT", "")
     target = urlsplit(endpoint)
     local = target.hostname in {"localhost", "127.0.0.1", "::1"}
+    docker = (target.hostname == "prometheus"
+              and os.environ.get("BIZCONNECT_METRICS_ALLOW_DEVELOPMENT_HTTP", "false").lower() == "true")
     development = application.state.settings.environment == "Development"
     if target.username or target.password or not target.hostname or not (
-        target.scheme == "https" or target.scheme == "http" and local and development
+        target.scheme == "https" or target.scheme == "http" and (local or docker) and development
     ):
-        raise ValueError("Observability requires HTTPS (loopback HTTP is Development only).")
+        raise ValueError("Observability requires HTTPS or an explicitly allowed Development metrics endpoint.")
     provider = MeterProvider(
         resource=Resource({"service.name": "ai-service", "service.instance.id": uuid.uuid4().hex}),
         metric_readers=[PeriodicExportingMetricReader(OTLPMetricExporter(endpoint=endpoint, timeout=3),

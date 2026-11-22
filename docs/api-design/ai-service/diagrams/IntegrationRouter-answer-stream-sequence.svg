@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1479" viewBox="0 0 1000 1479" role="img">
+<title>Trả lời từ tài liệu qua streaming</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#466582"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Segoe UI, sans-serif">
+<text x="500.0" y="28" text-anchor="middle" fill="#172b4d" font-size="16"><tspan x="500.0" dy="0">Trả lời từ tài liệu qua streaming</tspan></text>
+<rect x="63.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="140.0" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="140.0" dy="0">Service gọi</tspan></text>
+<line x1="140.0" y1="122" x2="140.0" y2="1389" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="243.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="320.0" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="320.0" dy="0">AI HTTP</tspan></text>
+<line x1="320.0" y1="122" x2="320.0" y2="1389" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="423.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="500.0" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="500.0" dy="0">Trợ lý đọc tài liệu</tspan></text>
+<line x1="500.0" y1="122" x2="500.0" y2="1389" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="603.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="680.0" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="680.0" dy="0">Postgre SQL / cache</tspan></text>
+<line x1="680.0" y1="122" x2="680.0" y2="1389" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="783.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="860.0" y="81" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="860.0" dy="0">Provider / Ollama</tspan></text>
+<line x1="860.0" y1="122" x2="860.0" y2="1389" stroke="#97aabe" stroke-dasharray="5 5"/>
+<line x1="140.0" y1="205" x2="320.0" y2="205" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="230.0" y="163" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="230.0" dy="0">POST /internal/ai/assista</tspan><tspan x="230.0" dy="16">nt/answer/stream</tspan></text>
+<path d="M 320.0 309 h 38 v 32 h -38" fill="none" stroke="#466582" marker-end="url(#arrow)"/>
+<text x="364.0" y="301" text-anchor="start" fill="#172b4d" font-size="12"><tspan x="364.0" dy="0">Xác thực caller; chọn</tspan><tspan x="364.0" dy="16">phạm vi tenant nếu có</tspan></text>
+<line x1="320.0" y1="413" x2="500.0" y2="413" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="410.0" y="371" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="410.0" dy="0">Chuyển dữ liệu đã kiểm</tspan><tspan x="410.0" dy="16">tra</tspan></text>
+<line x1="500.0" y1="517" x2="680.0" y2="517" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="590.0" y="475" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="590.0" dy="0">Kiểm tra quyền, hội</tspan><tspan x="590.0" dy="16">thoại, cache</tspan></text>
+<line x1="680.0" y1="621" x2="500.0" y2="621" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="590.0" y="579" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="590.0" dy="0">Dữ liệu hoặc trạng thái</tspan><tspan x="590.0" dy="16">lưu</tspan></text>
+<line x1="500.0" y1="725" x2="860.0" y2="725" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="680.0" y="683" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="680.0" dy="0">Khi cần: Khi cần: embedding truy xuất và chat</tspan><tspan x="680.0" dy="16">đọc/soạn lời đáp</tspan></text>
+<line x1="860.0" y1="829" x2="500.0" y2="829" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="680.0" y="803" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="680.0" dy="0">Kết quả kiểm tra / inference</tspan></text>
+<line x1="500.0" y1="933" x2="680.0" y2="933" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="590.0" y="891" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="590.0" dy="0">Lưu kết quả sau xử lý nếu</tspan><tspan x="590.0" dy="16">có</tspan></text>
+<line x1="680.0" y1="1037" x2="500.0" y2="1037" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="590.0" y="1011" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="590.0" dy="0">Hoàn tất lưu</tspan></text>
+<line x1="500.0" y1="1141" x2="320.0" y2="1141" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="410.0" y="1115" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="410.0" dy="0">Kết quả theo hợp đồng API</tspan></text>
+<line x1="320.0" y1="1245" x2="140.0" y2="1245" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="230.0" y="1219" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="230.0" dy="0">HTTP 200 + SSE</tspan></text>
+<text x="500.0" y="1444" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="500.0" dy="0">Nhánh lỗi: dữ liệu đầu vào, xác thực hoặc quy tắc nghiệp vụ; xem Validation.</tspan></text>
+</g></svg>

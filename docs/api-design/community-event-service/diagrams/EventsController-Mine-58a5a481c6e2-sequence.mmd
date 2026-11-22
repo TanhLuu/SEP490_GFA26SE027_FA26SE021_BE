@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as EventsController
+    participant P2 as GetMyEventRegistrationQueryHandler
+    participant P3 as EventStore
+    participant P4 as PostgreSQL
+    P0->>P1: GET Mine
+    P1->>P2: Handle
+    P2->>P3: FindAsync
+    P3->>P4: Truy vấn / lưu theo method source
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

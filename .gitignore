@@ -54,3 +54,11 @@ coverage/
 
 # Private B2B message attachments (never served as static files)
 services/b2b-networking-service/**/App_Data/
+
+# Private transferable demo data, configuration, keys and verification output.
+deploy/demo-snapshot/bundle/
+deploy/demo-snapshot/exports/
+deploy/demo-snapshot/results/
+deploy/demo-snapshot/*.zip
+deploy/demo-snapshot/*.tar.gz
+deploy/demo-snapshot/*.sha256

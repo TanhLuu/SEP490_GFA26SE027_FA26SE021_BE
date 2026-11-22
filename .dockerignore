@@ -11,3 +11,14 @@
 **/App_Data
 
 **/node_modules
+
+# Runtime uploads and private demo bundles are mounted after restore.
+**/.local
+**/.push-keys
+**/.venv
+**/*.env
+deploy/demo-snapshot/bundle
+deploy/demo-snapshot/exports
+deploy/demo-snapshot/results
+deploy/demo-snapshot/*.zip
+deploy/demo-snapshot/*.tar.gz

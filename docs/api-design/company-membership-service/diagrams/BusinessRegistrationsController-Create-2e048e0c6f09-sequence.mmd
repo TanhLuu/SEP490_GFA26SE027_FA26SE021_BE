@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as BusinessRegistrationsController
+    participant P2 as CreateRegistrationCommandHandler
+    participant P3 as RegistrationActions
+    participant P4 as DocumentEvidence
+    participant P5 as CompanyStore
+    participant P6 as PostgreSQL
+    P0->>P1: POST Create
+    P1->>P2: Handle
+    P2->>P3: ViewAsync
+    P3->>P4: ChecklistAsync
+    P4->>P5: ListAsync
+    P5->>P6: Truy vấn / lưu theo method source
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 201

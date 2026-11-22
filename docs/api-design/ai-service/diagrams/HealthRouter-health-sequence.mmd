@@ -1,0 +1,9 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Công cụ health
+    participant P1 as AI HTTP
+    participant P2 as Kiểm tra tiến trình
+    P0->>P1: GET /health
+    P1->>P2: Chuyển dữ liệu đã kiểm tra
+    P2-->>P1: Kết quả theo hợp đồng API
+    P1-->>P0: HTTP 200

@@ -21,15 +21,12 @@ public sealed class MobilePushQueue(NotificationDbContext db, PushTokenProtectio
                 ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """).SingleOrDefaultAsync(ct);
             if (job is null) { await tx.DisposeAsync(); return null; }
-            // The recipient lives with its notification: in the association's schema when storage is isolated (jobs written
-            // before tenancy carry no association and read public). Outbox and device tokens are platform-wide (public).
-            var association = TenantData.ForMessage(job.Payload.RootElement.GetRawText());
-            return new Lease(db, protection, tx, association, job, attemptLimit);
+            return new Lease(db, protection, tx, job, attemptLimit);
         }
         catch { await tx.DisposeAsync(); throw; }
     }
 
-    private sealed class Lease(NotificationDbContext db, PushTokenProtection protection, IDbContextTransaction tx, IDisposable association,
+    private sealed class Lease(NotificationDbContext db, PushTokenProtection protection, IDbContextTransaction tx,
         OutboxMessage job, int attemptLimit) : IMobilePushLease
     {
         private DeviceToken? device;
@@ -37,6 +34,9 @@ public sealed class MobilePushQueue(NotificationDbContext db, PushTokenProtectio
 
         public async Task<MobilePushTarget> LoadTargetAsync(string? defaultProjectId, CancellationToken ct)
         {
+            // AsyncLocal scope must be entered in the operation that reads tenant data, not in the awaited claim.
+            // Legacy jobs keep the caller's scope; outbox and device tokens stay in public.
+            using var association = TenantData.ForMessage(job.Payload.RootElement.GetRawText());
             var payload = job.Payload.RootElement;
             var project = payload.TryGetProperty("projectId", out var value) ? value.GetString() : defaultProjectId;
             var recipientId = payload.GetProperty("recipientId").GetGuid();
@@ -68,10 +68,6 @@ public sealed class MobilePushQueue(NotificationDbContext db, PushTokenProtectio
             await tx.CommitAsync(ct);
         }
 
-        public async ValueTask DisposeAsync()
-        {
-            association.Dispose();
-            await tx.DisposeAsync();
-        }
+        public ValueTask DisposeAsync() => tx.DisposeAsync();
     }
 }

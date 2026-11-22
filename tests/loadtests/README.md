@@ -5,9 +5,24 @@ Các số liệu cũ 401/404 không phải kết quả hiệu năng nghiệp v�
 
 ## Chạy nhanh
 
-Mở PowerShell tại thư mục này. Prometheus và Grafana hiện đang được chạy từ
-`D:\SEP490\k6-loadtests`. Không chạy thêm Compose từ thư mục BE khi các container
-cùng tên/cổng vẫn đang hoạt động.
+Compose chính của BE đã có Prometheus, Grafana và dashboard k6. Tại thư mục gốc BE,
+chạy job k6 bằng Docker (dùng được trên Ubuntu, không cần cài k6 trên host):
+
+```bash
+docker compose up -d --build
+docker compose run --rm k6
+docker compose run --rm -e TEST_NUMBER=8 -e TEST_PROFILE=verify -e TENANT_ID=GUID_HIEP_HOI_THAT k6
+```
+
+Job mặc định kiểm tra Gateway với 1 VU trong 5 giây. `up` bình thường không chạy
+load test; summary được lưu trong `tests/loadtests/results`. Trong container,
+Gateway là `http://gateway:8080`, Prometheus là `http://prometheus:9090`.
+Xem [hướng dẫn Compose](../../deploy/README.md) để lấy mật khẩu Grafana và cấu hình VPS.
+
+Nếu backend chạy native, có thể dùng Compose trong thư mục này để chạy riêng bộ
+giám sát. Chỉ chạy một bộ giám sát trên các cổng 9090/3000. Runner PowerShell dưới
+đây vẫn yêu cầu cài k6 trên host; đặt `BASE_URL=http://localhost:5001` nếu gọi vào
+Gateway của Compose chính.
 
 ```powershell
 $env:TENANT_ID = "GUID_HIEP_HOI_THAT"

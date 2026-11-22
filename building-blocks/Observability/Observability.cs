@@ -19,8 +19,9 @@ public static class ObservabilityExtensions
         if (!builder.Configuration.GetValue("Observability:Enabled", false)) return builder;
         var endpoint = builder.Configuration["Observability:MetricsEndpoint"];
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.UserInfo.Length != 0 ||
-            uri.Scheme != "https" && !(builder.Environment.IsDevelopment() && uri.Scheme == "http" && uri.IsLoopback))
-            throw new InvalidOperationException("Observability metrics endpoint must be HTTPS (loopback HTTP is Development only).");
+            uri.Scheme != "https" && !(builder.Environment.IsDevelopment() && uri.Scheme == "http" &&
+                (uri.IsLoopback || uri.Host == "prometheus" && builder.Configuration.GetValue("Observability:AllowDevelopmentHttp", false))))
+            throw new InvalidOperationException("Observability requires HTTPS or an explicitly allowed Development metrics endpoint.");
         builder.Services.AddSingleton<ServiceMetrics>();
         builder.Services.AddTransient<IStartupFilter, MetricsStartup>();
         // BizConnect.Redis: cache hit/miss/coalesced/error counts and Redis latency, labelled by service prefix and feature.

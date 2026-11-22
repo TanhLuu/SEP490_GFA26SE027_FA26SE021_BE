@@ -1,0 +1,17 @@
+flowchart TD
+    Start(("Start"))
+    N0["Nhận HTTP request"]
+    Start --> N0
+    N1["Kiểm tra readiness"]
+    N0 --> N1
+    N2["Kiểm tra kết nối PostgreSQL và trạng thái schema"]
+    N1 --> N2
+    N3["Nếu bật warmup: kiểm tra model local"]
+    N2 --> N3
+    N4["Trả HTTP 200 / 503"]
+    N3 --> N4
+    N3 -->|Lỗi| Failure
+    Failure["Trả lỗi theo Validation"]
+    End(("End"))
+    N4 --> End
+    Failure --> End

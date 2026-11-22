@@ -16,7 +16,9 @@ Khởi động lại giữ dữ liệu đã có; không xóa/recreate DB. Migrat
 theo nội dung migration đã viết. Sửa model phải kèm migration được kiểm tra trong repo;
 startup không tự sinh migration hoặc suy đoán cách đổi dữ liệu. Không tự downgrade khi chạy bản code cũ.
 Seed không chạy lại khi cập nhật code hoặc khi quản trị viên sửa/xóa giá trị mặc định.
-Không tạo tài khoản SA, hiệp hội, doanh nghiệp, hóa đơn, provider AI mẫu hay dữ liệu demo.
+Startup service không tạo tài khoản SA, hiệp hội, doanh nghiệp, hóa đơn, provider AI mẫu hay dữ liệu demo.
+Riêng Compose chính có job `ai-model-catalog-init` đăng ký provider Ollama và hai model khi danh mục AI trống;
+job giữ nguyên danh mục đã có dữ liệu. Xem [hướng dẫn Compose](../deploy/README.md).
 
 ## Cấu hình trên VPS
 

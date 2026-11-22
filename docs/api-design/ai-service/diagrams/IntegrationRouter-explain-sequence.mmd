@@ -1,0 +1,18 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Service gọi
+    participant P1 as AI HTTP
+    participant P2 as Giải thích gợi ý
+    participant P3 as PostgreSQL
+    participant P4 as Provider / Ollama
+    P0->>P1: POST /internal/ai/recommendations/explain
+    P1->>P1: Xác thực caller, chọn phạm vi tenant nếu có
+    P1->>P2: Chuyển dữ liệu đã kiểm tra
+    P2->>P3: Đọc kết quả gợi ý, kiểm tra quyền và lưu lời giải thích
+    P3-->>P2: Dữ liệu hoặc trạng thái lưu
+    P2->>P4: Khi cần: Chat model tạo lời giải thích có kiểm tra đầu ra
+    P4-->>P2: Kết quả kiểm tra / inference
+    P2->>P3: Lưu kết quả sau xử lý nếu có
+    P3-->>P2: Hoàn tất lưu
+    P2-->>P1: Kết quả theo hợp đồng API
+    P1-->>P0: HTTP 200

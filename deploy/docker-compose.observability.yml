@@ -9,24 +9,31 @@ services:
       - prometheus-data:/prometheus
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
   grafana:
     image: grafana/grafana:13.0
     restart: unless-stopped
     ports: ["127.0.0.1:3000:3000"]
+    entrypoint: ["/bin/sh", "/opt/grafana/start-grafana.sh"]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /var/lib/grafana/.secrets/admin-password
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
-    secrets: [grafana_password]
     volumes:
       - ./observability/grafana:/etc/grafana/provisioning:ro
+      - ./observability/start-grafana.sh:/opt/grafana/start-grafana.sh:ro
+      - ../tests/loadtests/k6-prometheus-dashboard.json:/opt/grafana-dashboards/k6.json:ro
       - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_healthy
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-secrets:
-  grafana_password:
-    file: ${GRAFANA_PASSWORD_FILE:?Choose a local secret file outside the repository}
 volumes:
   prometheus-data:
   grafana-data:

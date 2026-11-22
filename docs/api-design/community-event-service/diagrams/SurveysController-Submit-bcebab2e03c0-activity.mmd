@@ -1,0 +1,24 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["SurveysController.Submit"]
+    N1 --> N2
+    N3["SubmitSurveyResponseCommandHandler.WithSurveyLockAsync"]
+    N2 --> N3
+    N4["Kiểm tra điều kiện nghiệp vụ"]
+    N3 --> N4
+    N5["SurveyStore.WithLockedAsync"]
+    N4 --> N5
+    N6["PostgreSQL"]
+    N5 --> N6
+    N7["Trả HTTP 200"]
+    N6 --> N7
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N4 -->|Không thỏa điều kiện| Failure
+    End(("End"))
+    N7 --> End
+    Failure --> End

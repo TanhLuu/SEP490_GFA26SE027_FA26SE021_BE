@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as BusinessMembershipInvitationsController
+    participant P2 as AcceptInvitationCommandHandler
+    participant P3 as MembershipInvitationActions
+    participant P4 as MembershipApplicationActions
+    participant P5 as ApprovedBusinessProfile
+    participant P6 as CompanyStore
+    participant P7 as PostgreSQL
+    P0->>P1: POST Accept
+    P1->>P2: Handle
+    P2->>P3: RespondAsync
+    P3->>P4: ViewAsync
+    P4->>P5: FindAsync
+    P5->>P6: ListAsync
+    P6->>P7: Truy vấn / lưu theo method source
+    P6-->>P5: Trả kết quả / lỗi
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminCompaniesController
+    participant P2 as ChangeCompanyStatusCommandHandler
+    participant P3 as CompanySuspensionActions
+    participant P4 as BillingInvoiceStatusHandlerActions
+    participant P5 as MembershipPackageTransitions
+    participant P6 as CompanyStore
+    participant P7 as PostgreSQL
+    P0->>P1: POST Suspend
+    P1->>P2: HandleCoreAsync
+    P2->>P3: CompanyRestoreLoadedAsync
+    P3->>P4: ActivateAsync
+    P4->>P5: ApplyNowAsync
+    P5->>P6: ListAsync
+    P6->>P7: Truy vấn / lưu theo method source
+    P6-->>P5: Trả kết quả / lỗi
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

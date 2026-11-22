@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as MessagingController
+    participant P2 as MarkMessageReadCommandHandler
+    participant P3 as MessagingActions
+    participant P4 as MessagingUnitOfWork
+    participant P5 as PostgreSQL
+    P0->>P1: POST Read
+    P1->>P2: Handle
+    P2->>P3: AcknowledgeAsync
+    P3->>P4: ExecuteAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

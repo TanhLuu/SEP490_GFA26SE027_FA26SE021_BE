@@ -7,6 +7,14 @@ liệu không gửi ra dịch vụ bên ngoài. Model chat và model embedding �
 
 ## 1. Hiện trạng đã đo trên máy dev
 
+Compose chính hiện có Ollama và hai job khởi tạo. Tại thư mục gốc BE, `docker compose up -d --build`
+sẽ tải `qwen2.5:3b` và `nomic-embed-text` nếu chưa có, lưu model trong volume `ollama-models`,
+và đăng ký provider `ollama-local` tại `http://ollama:11434/v1` khi danh mục AI trống.
+Danh mục đã có dữ liệu được giữ nguyên; chỉnh URL của provider qua quản trị AI nếu đang dùng địa chỉ host.
+Model vẫn cần được gán cho gói SaaS để hiệp hội có quyền sử dụng.
+Compose mặc định dùng CPU; xem [hướng dẫn Compose](../deploy/README.md) để bật GPU và xem trạng thái tải model.
+Các hướng dẫn chạy Ollama riêng bên dưới áp dụng cho runtime native.
+
 | Hạng mục | Kết quả |
 |---|---|
 | Ollama | 0.32.5, chạy trong container Docker `ollama` |

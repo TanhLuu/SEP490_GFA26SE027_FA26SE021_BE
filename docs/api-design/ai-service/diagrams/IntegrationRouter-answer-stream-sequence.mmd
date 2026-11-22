@@ -1,0 +1,18 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Service gọi
+    participant P1 as AI HTTP
+    participant P2 as Trợ lý đọc tài liệu
+    participant P3 as PostgreSQL / cache
+    participant P4 as Provider / Ollama
+    P0->>P1: POST /internal/ai/assistant/answer/stream
+    P1->>P1: Xác thực caller, chọn phạm vi tenant nếu có
+    P1->>P2: Chuyển dữ liệu đã kiểm tra
+    P2->>P3: Kiểm tra quyền, hội thoại, cache
+    P3-->>P2: Dữ liệu hoặc trạng thái lưu
+    P2->>P4: Khi cần: Khi cần: embedding truy xuất và chat đọc/soạn lời đáp
+    P4-->>P2: Kết quả kiểm tra / inference
+    P2->>P3: Lưu kết quả sau xử lý nếu có
+    P3-->>P2: Hoàn tất lưu
+    P2-->>P1: Kết quả theo hợp đồng API
+    P1-->>P0: HTTP 200 + SSE
