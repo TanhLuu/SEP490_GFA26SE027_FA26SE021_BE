@@ -1,20 +1,25 @@
 # Demo snapshot hiện tại
 
-Entry point `compose.yml` ở gốc BE tự import 9 file seed SQL trước khi khởi động API. Không cần Python/.NET SDK trên máy đích; cần Docker Engine với Compose plugin hỗ trợ `include` và `!override` (từ v2.24.4).
+Có hai entry point ở gốc BE, cả hai đều tự import 9 file seed SQL trước khi khởi động API:
+
+- `compose.yml`: tải image từ GHCR, lấy snapshot từ image riêng tư `bizconnect-demo-data` (xem *Chạy trên server*).
+- `compose.build.yml`: build từ source, lấy snapshot từ `deploy/demo-snapshot/bundle`.
+
+Không cần Python/.NET SDK trên máy đích; cần Docker Engine 26+ với Compose plugin hỗ trợ `include`, `!override` và `volume.subpath`.
 
 ## Chạy trên máy mới
 
-Gói **`bizconnect-demo-ready.zip`** đã có cả source hiện tại, 9 seed SQL và khóa tương thích. Giải nén gói này vào một thư mục trống, mở terminal tại thư mục chứa `compose.yml`, rồi chạy `docker compose up -d`. Compose tự build source (dùng cache khi source không đổi), tạo DB, tự import SQL, phục hồi file/khóa rồi khởi động API. Không phải chạy lệnh seed hoặc build riêng.
+Gói **`bizconnect-demo-ready.zip`** đã có cả source hiện tại, 9 seed SQL và khóa tương thích. Giải nén gói này vào một thư mục trống, mở terminal tại thư mục chứa `compose.yml`, rồi chạy `docker compose -f compose.build.yml up -d`. Compose tự build source (dùng cache khi source không đổi), tạo DB, tự import SQL, phục hồi file/khóa rồi khởi động API. Không phải chạy lệnh seed hoặc build riêng.
 
 Trên VPS Ubuntu đã cài Docker Engine + Compose plugin:
 
 ```bash
 unzip bizconnect-demo-ready.zip -d ~/bizconnect
 cd ~/bizconnect
-docker compose up -d
+docker compose -f compose.build.yml up -d
 ```
 
-Source và seed là các file của bộ triển khai, được đưa lên VPS một lần. Các lần chạy sau chỉ cần `docker compose up -d` tại cùng thư mục. Gói đầy đủ cũng chứa khóa và dữ liệu riêng, nên không công khai.
+Source và seed là các file của bộ triển khai, được đưa lên VPS một lần. Các lần chạy sau chỉ cần chạy lại lệnh trên tại cùng thư mục. Gói đầy đủ cũng chứa khóa và dữ liệu riêng, nên không công khai.
 
 Seed nằm tại `deploy/demo-snapshot/bundle/databases/<database>.sql`, gồm `iam_db`, `platform_tenant_db`, `company_membership_db`, `community_event_db`, `b2b_networking_db`, `billing_payment_db`, `notification_db`, `insights_audit_db`, `ai_db`. File `.dump` đi kèm là bản backup nguồn của cùng dữ liệu; job `demo-restore` trực tiếp import các file `.sql`.
 
@@ -25,7 +30,7 @@ Nếu đã có đúng bản source hiện tại, có thể dùng gói dữ liệ
 3. Từ gốc BE chạy:
 
 ```bash
-docker compose up -d --build
+docker compose -f compose.build.yml up -d --build
 ```
 
 Trên Linux có thể giải nén bằng `unzip /path/to/bundle.zip -d deploy/demo-snapshot`. Trên PowerShell dùng `Expand-Archive -LiteralPath <đường-dẫn-bundle.zip> -DestinationPath deploy/demo-snapshot`.
@@ -33,6 +38,24 @@ Trên Linux có thể giải nén bằng `unzip /path/to/bundle.zip -d deploy/de
 Clone Git riêng **chưa đủ**: bundle chứa dữ liệu hiện tại, thông tin cấu hình và khóa mật của máy nguồn nên được Git-ignore. Không commit hoặc công khai gói này. Không cần sao chép `.env` hay user-secrets của máy nguồn riêng: cấu hình đã được xuất vào bundle và địa chỉ nội bộ đã chuyển sang tên container.
 
 Gateway HTTP ở `http://localhost:5001`. Các port API hiện có trong Compose được giữ nguyên. Web/Mobile vẫn chạy từ repo tương ứng.
+
+## Chạy trên server
+
+Server chỉ cần Docker và repo BE, không cần bundle, source build hay .NET SDK:
+
+```bash
+git clone <repo-BE> && cd <repo-BE>
+docker compose up -d
+```
+
+Compose tải image các service từ GHCR (`deploy/compose.server.yml`) cùng image riêng tư `bizconnect-demo-data`. Container `demo-config` chép cấu hình của từng service vào volume, `demo-restore` import snapshot, sau đó mọi service khởi động với đúng cấu hình như máy nguồn. Tag image nằm trong `deploy/server.conf`: mặc định là `branch-feature-capstone-completion`, sau khi merge vào main thì đổi sang `latest`.
+
+Chuẩn bị một lần trên máy nguồn:
+
+1. Trên GitHub Actions chạy workflow **Publish Images** cho nhánh cần triển khai. Workflow phát hành cả 10 image (gateway, 8 service, ai) từ cùng một commit.
+2. Đăng nhập GHCR bằng token có quyền `write:packages` rồi chạy `python deploy/demo-snapshot/publish_data_image.py --push`. Lệnh đóng snapshot hiện tại vào `bizconnect-demo-data` (tag `latest` và `snapshot-<id>`). Mỗi khi xuất snapshot mới thì chạy lại lệnh này.
+
+Image `bizconnect-demo-data` chứa dữ liệu, khóa và mật khẩu, nên package của nó **phải để private**. Vì vậy server phải `docker login ghcr.io` một lần bằng token có quyền `read:packages`; Docker lưu đăng nhập, các lần sau chỉ cần `docker compose up -d`. Các package service có thể để public.
 
 ## Nội dung snapshot
 

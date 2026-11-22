@@ -34,7 +34,7 @@ def main():
         files.append((file,name))
     files += [(p,p.relative_to(ROOT).as_posix()) for p in sorted(bundle.rglob('*')) if p.is_file()]
     names={name for _,name in files}
-    for required in ['compose.yml','.dockerignore','deploy/demo-snapshot/restore.sh','deploy/demo-snapshot/compose.yml',
+    for required in ['compose.yml','compose.build.yml','.dockerignore','deploy/demo-snapshot/restore.sh','deploy/demo-snapshot/compose.yml',
                      'deploy/demo-snapshot/bundle/manifest.json',
                      *['deploy/demo-snapshot/bundle/databases/'+name+'_db.sql' for name in
                        ['iam','platform_tenant','company_membership','community_event','b2b_networking','billing_payment','notification','insights_audit','ai']]]:

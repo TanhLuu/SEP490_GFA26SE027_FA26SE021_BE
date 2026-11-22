@@ -1,0 +1,7 @@
+#!/bin/bash
+# Starts the given command with the demo snapshot environment stored next to this script
+# (NUL-separated KEY=VALUE pairs, written by publish_data_image.py).
+set -euo pipefail
+args=()
+while IFS= read -r -d '' pair; do args+=("$pair"); done < "$(dirname "$0")/env"
+exec env "${args[@]}" "$@"

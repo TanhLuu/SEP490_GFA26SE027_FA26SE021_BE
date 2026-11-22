@@ -1,0 +1,165 @@
+# Server mode, merged by the root compose.yml: services run the images published to GHCR
+# (service-ci.yml) and the demo snapshot comes from the private demo-data image
+# (demo-snapshot/publish_data_image.py), so the server needs only this repository.
+# demo-config copies each service's environment into a volume; deploy/demo-snapshot/run
+# loads it before the original command starts.
+x-ghcr: &ghcr
+  build: !reset null
+  pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+x-config-ready: &config-ready
+  demo-config:
+    condition: service_completed_successfully
+x-config: &config
+  type: volume
+  source: demo-config
+  target: /run/demo-config
+  read_only: true
+services:
+  demo-config:
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-demo-data:${BIZCONNECT_DEMO_DATA_TAG}
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    restart: "no"
+    entrypoint: [sh, -ec, "cp -a /config/. /run/demo-config/ && chmod -R a+rX,go-w /run/demo-config"]
+    volumes:
+      - demo-config:/run/demo-config
+
+  demo-restore:
+    environment: !override {}
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-demo-data:${BIZCONNECT_DEMO_DATA_TAG}
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    entrypoint: [bash, /config/demo-restore/run, bash, /opt/demo/restore.sh]
+    volumes: !override
+      - demo-restore-state:/restore-state
+      - demo-company-files:/assets/company-membership
+      - demo-platform-files:/assets/platform-tenant
+      - demo-community-files:/assets/community-event
+      - demo-b2b-files:/assets/b2b-networking
+      - demo-insights-files:/assets/insights-audit
+      - demo-push-keys:/assets/push-keys
+      - demo-runtime-keys:/assets/runtime-keys
+      - demo-rabbitmq-config:/assets/rabbitmq-config
+
+  postgres:
+    environment: !override {}
+    entrypoint: [bash, /run/demo-config/run, docker-entrypoint.sh]
+    command: [postgres]
+    volumes:
+      - {<<: *config, volume: {subpath: postgres}}
+    depends_on: *config-ready
+
+  rabbitmq:
+    environment: !override {}
+    entrypoint: [bash, /run/demo-config/run, docker-entrypoint.sh]
+    command: [rabbitmq-server]
+    volumes:
+      - {<<: *config, volume: {subpath: rabbitmq}}
+
+  redis-cache:
+    environment: !override {}
+    command: ["sh", "-ec", '. /run/demo-config/env.sh && exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-256mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no']
+    healthcheck:
+      test: ["CMD-SHELL", '. /run/demo-config/env.sh && REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+    volumes:
+      - {<<: *config, volume: {subpath: redis-cache}}
+    depends_on: *config-ready
+
+  redis-control:
+    environment: !override {}
+    command: ["sh", "-ec", '. /run/demo-config/env.sh && exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-128mb}" --maxmemory-policy noeviction --appendonly yes --appendfsync everysec']
+    healthcheck:
+      test: ["CMD-SHELL", '. /run/demo-config/env.sh && REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+    volumes:
+      - {<<: *config, volume: {subpath: redis-control}}
+    depends_on: *config-ready
+
+  gateway:
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}
+
+  iam-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-iam:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.IAM.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: iam-service}}
+
+  platform-tenant-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-platform-tenant:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.PlatformTenant.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: platform-tenant-service}}
+
+  company-membership-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-company-membership:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CompanyMembership.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: company-membership-service}}
+
+  community-event-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-community-event:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CommunityEvent.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: community-event-service}}
+
+  b2b-networking-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-b2b-networking:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.B2BNetworking.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: b2b-networking-service}}
+
+  billing-payment-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-billing-payment:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.BillingPayment.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: billing-payment-service}}
+
+  notification-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-notification:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.Notification.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: notification-service}}
+
+  insights-audit-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-insights-audit:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.InsightsAudit.API.dll]
+    volumes:
+      - {<<: *config, volume: {subpath: insights-audit-service}}
+
+  ai-service:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-ai:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run]
+    command: [uvicorn, "app.main:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-server-header]
+    volumes:
+      - {<<: *config, volume: {subpath: ai-service}}
+
+  ai-model-catalog-init:
+    environment: !override {}
+    <<: *ghcr
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-ai:${BIZCONNECT_IMAGE_TAG}
+    entrypoint: [bash, /run/demo-config/run]
+    volumes:
+      - {<<: *config, volume: {subpath: ai-model-catalog-init}}
+
+  ai-models-init:
+    volumes: !override
+      - ./ollama/pull-models.sh:/opt/models/pull-models.sh:ro
+
+volumes:
+  demo-config:
