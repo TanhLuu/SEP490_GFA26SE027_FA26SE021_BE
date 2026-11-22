@@ -3,10 +3,12 @@
 The image holds the snapshot bundle, the restore scripts and the environment every service
 receives from the build-from-source entry point (compose.build.yml), so a server started from
 the repository gets the same data and configuration as this machine. Keep the GHCR package private.
+CI runs it from .github/workflows/demo-data-image.yml with the bundle attached to the demo-snapshot release.
 """
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -42,6 +44,7 @@ def environments(compose_file):
 
 
 def server_setting(name):
+    if os.environ.get(name): return os.environ[name]
     for line in (ROOT/'deploy/server.conf').read_text().splitlines():
         if line.startswith(name+'='): return line.split('=',1)[1].strip()
     raise RuntimeError('Missing '+name+' in deploy/server.conf')

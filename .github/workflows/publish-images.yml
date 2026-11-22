@@ -1,7 +1,14 @@
 name: Publish Images
 # Publishes every service image from one commit, so a single tag (branch-<branch>,
-# sha-<commit>, latest on main) covers the whole server deployment.
+# sha-<commit>, latest on main) covers the whole server deployment. It also runs when the
+# Compose server configuration changes, since workflow_dispatch is offered only on the default branch.
 on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/publish-images.yml"
+      - "deploy/compose.server.yml"
+      - "deploy/server.conf"
   workflow_dispatch:
 permissions:
   contents: read

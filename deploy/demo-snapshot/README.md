@@ -48,12 +48,12 @@ git clone <repo-BE> && cd <repo-BE>
 docker compose up -d
 ```
 
-Compose tải image các service từ GHCR (`deploy/compose.server.yml`) cùng image riêng tư `bizconnect-demo-data`. Container `demo-config` chép cấu hình của từng service vào volume, `demo-restore` import snapshot, sau đó mọi service khởi động với đúng cấu hình như máy nguồn. Tag image nằm trong `deploy/server.conf`: mặc định là `branch-feature-capstone-completion`, sau khi merge vào main thì đổi sang `latest`.
+Compose tải image các service từ GHCR (`deploy/compose.server.yml`) cùng image riêng tư `bizconnect-demo-data`. Container `demo-config` chép cấu hình của từng service vào volume, `demo-restore` import snapshot, sau đó mọi service khởi động với đúng cấu hình như máy nguồn. Tag image nằm trong `deploy/server.conf`: mặc định là `latest`, bản build từ nhánh main. Muốn chạy nhánh khác thì đổi sang `branch-<nhánh>`.
 
-Chuẩn bị một lần trên máy nguồn:
+GitHub Actions tạo mọi image:
 
-1. Trên GitHub Actions chạy workflow **Publish Images** cho nhánh cần triển khai. Workflow phát hành cả 10 image (gateway, 8 service, ai) từ cùng một commit.
-2. Đăng nhập GHCR bằng token có quyền `write:packages` rồi chạy `python deploy/demo-snapshot/publish_data_image.py --push`. Lệnh đóng snapshot hiện tại vào `bizconnect-demo-data` (tag `latest` và `snapshot-<id>`). Mỗi khi xuất snapshot mới thì chạy lại lệnh này.
+1. **Publish Images** phát hành cả 10 image service từ cùng một commit. Workflow tự chạy khi `deploy/compose.server.yml`, `deploy/server.conf` hoặc chính workflow thay đổi; sau đó mỗi service tự cập nhật qua CI riêng khi code của nó đổi.
+2. **Demo Data Image** tạo `bizconnect-demo-data` từ `bundle.zip` đính kèm release riêng tư `demo-snapshot` của repo. Workflow tự chạy khi release được publish hoặc khi cấu hình Compose/demo-snapshot thay đổi. Khi xuất snapshot mới: thay asset `bundle.zip` của release, rồi chạy tay workflow này (hoặc push một thay đổi trong `deploy/demo-snapshot/`). Có thể build tại máy bằng `python deploy/demo-snapshot/publish_data_image.py [--push]`.
 
 Image `bizconnect-demo-data` chứa dữ liệu, khóa và mật khẩu, nên package của nó **phải để private**. Vì vậy server phải `docker login ghcr.io` một lần bằng token có quyền `read:packages`; Docker lưu đăng nhập, các lần sau chỉ cần `docker compose up -d`. Các package service có thể để public.
 
