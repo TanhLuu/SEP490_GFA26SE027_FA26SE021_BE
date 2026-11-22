@@ -1,0 +1,55 @@
+using BizConnect.PlatformTenant.UnitTests.Common;
+using Xunit;
+using BizConnect.PlatformTenant.Application.Features.TenantAccess;
+using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Policies;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests;
+using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.ApproveTenantChangeRequest;
+
+namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.ApproveTenantChangeRequest;
+
+public sealed class ApproveTenantChangeRequestCommandHandlerTests
+{
+    private readonly TenantChangeRequestsWorld _w = new();
+    private TenantOperationalPolicy Gate() => new(_w.Operational);
+    public ApproveTenantChangeRequestCommandHandlerTests() { _w.Actor.Granted.Add(TenantPermissions.ProfileUpdate); _w.Actor.Granted.Add(TenantPermissions.ProfileRead); }
+
+    private Task<TenantChangeRequestView> Approve(TenantChangeRequest row, long? version = null) =>
+        new ApproveTenantChangeRequestCommandHandler(_w.Store, _w.Actor, _w.Clock, Gate()).Handle(new(row.RequestId, new(version ?? row.Version, "Decision after document review")), default);
+
+    [Fact]
+    public async Task RecordsAdministrativeDecision()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
+
+        var result = await Approve(row);
+
+        Assert.Equal((TenantChangeRequestStatus.APPROVED, TestData.AccountId, 2L), (result.Request.Status, result.Request.DecidedByAccountId, result.Request.Version));
+        Assert.Equal(1, _w.Store.Saves);
+        Assert.Equal("New association", _w.Store.Profile.DisplayName);
+        Assert.Equal(("DISPLAY_NAME", row.RequestId), (Assert.Single(_w.Store.Changes).Field, _w.Store.Changes[0].RequestId));
+    }
+
+    [Fact]
+    public async Task TenantAdministratorCannotDecide()
+    {
+        var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Approve(row));
+        Assert.Equal(TenantChangeRequestStatus.SUBMITTED, row.Status);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+
+    [Fact]
+    public async Task StaleVersionThrowsConflict()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
+        await Assert.ThrowsAsync<ConflictException>(() => Approve(row, row.Version - 1));
+    }
+
+}

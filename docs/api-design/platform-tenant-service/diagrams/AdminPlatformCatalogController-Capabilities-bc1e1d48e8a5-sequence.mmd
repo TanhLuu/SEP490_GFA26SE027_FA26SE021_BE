@@ -1,0 +1,9 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminPlatformCatalogController
+    participant P2 as GetImplementedCatalogQueryHandler
+    P0->>P1: GET Capabilities
+    P1->>P2: Handle
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

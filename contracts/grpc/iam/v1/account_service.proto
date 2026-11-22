@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package bizconnect.iam.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Iam.V1";
+
+service IamAccountService {
+  rpc GetAccountProfile (GetAccountProfileRequest) returns (AccountProfileResponse);
+  rpc GetEffectivePermissions (GetEffectivePermissionsRequest) returns (EffectivePermissionsResponse);
+  rpc GetCompanyAccess (GetCompanyAccessRequest) returns (CompanyAccessResponse);
+  rpc VerifyRepresentation (VerifyRepresentationRequest) returns (VerifyRepresentationResponse);
+}
+
+message GetAccountProfileRequest {
+  string account_id = 1;
+}
+
+message AccountProfileResponse {
+  string account_id = 1;
+  string email = 2;
+  string display_name = 3;
+  string phone = 4;
+  string status = 5;
+  string email_verified_at = 6;
+}
+
+message GetEffectivePermissionsRequest {
+  string scope_type = 1;
+  string scope_id = 2;
+}
+
+message RoleItem {
+  string code = 1;
+  string name = 2;
+  string type = 3;
+}
+
+message EffectivePermissionsResponse {
+  string scope_type = 1;
+  string scope_id = 2;
+  repeated RoleItem roles = 3;
+  repeated string permissions = 4;
+  bool mfa_verified = 5;
+}
+
+message GetCompanyAccessRequest {
+}
+
+message CompanyAccessResponse {
+  bool has_access = 1;
+  string scope_type = 2;
+  string scope_id = 3;
+  repeated RoleItem roles = 4;
+  repeated string permissions = 5;
+  bool mfa_verified = 6;
+}
+
+message VerifyRepresentationRequest {
+  string company_id = 1;
+  string account_id = 2;
+}
+
+message VerifyRepresentationResponse {
+  string company_id = 1;
+  string account_id = 2;
+  bool represents = 3;
+}

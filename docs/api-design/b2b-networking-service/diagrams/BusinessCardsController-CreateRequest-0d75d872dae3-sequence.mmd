@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as BusinessCardsController
+    participant P2 as RequestConnectionFromBusinessCardCommandHandler
+    participant P3 as RequestConnectionCommandHandler
+    participant P4 as ConnectionRequestActions
+    participant P5 as ConnectionContextValidator
+    participant P6 as BusinessNeedStore
+    participant P7 as PostgreSQL
+    P0->>P1: POST CreateRequest
+    P1->>P2: Handle
+    P2->>P3: Handle
+    P3->>P4: RequestAsync
+    P4->>P5: EligibleAsync
+    P5->>P6: IsCompanyActiveAsync
+    P6->>P7: Truy vấn / lưu theo method source
+    P6-->>P5: Trả kết quả / lỗi
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

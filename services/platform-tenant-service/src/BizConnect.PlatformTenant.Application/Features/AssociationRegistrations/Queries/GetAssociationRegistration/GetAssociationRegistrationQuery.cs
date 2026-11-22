@@ -1,0 +1,4 @@
+using BizConnect.PlatformTenant.Application.Abstractions.Messaging;
+
+namespace BizConnect.PlatformTenant.Application.Features.AssociationRegistrations.Queries.GetAssociationRegistration;
+public sealed record GetAssociationRegistrationQuery(Guid RegistrationId) : IQuery<AssociationRegistrationResponse>;

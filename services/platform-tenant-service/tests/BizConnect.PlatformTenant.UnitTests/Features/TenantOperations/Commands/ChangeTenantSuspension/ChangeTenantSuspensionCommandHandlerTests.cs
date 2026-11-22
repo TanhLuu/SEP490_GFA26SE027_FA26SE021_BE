@@ -1,0 +1,39 @@
+using BizConnect.PlatformTenant.UnitTests.Common;
+using Xunit;
+using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Domain.Entities;
+using BizConnect.PlatformTenant.Domain.Enums;
+using BizConnect.PlatformTenant.Application.Features.TenantOperations;
+using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.ChangeTenantSuspension;
+
+namespace BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.ChangeTenantSuspension;
+
+public sealed class ChangeTenantSuspensionCommandHandlerTests
+{
+    private readonly FakeTenantStore _store = new();
+    private readonly TestAccount _actor = new();
+    private readonly TestClock _clock = new();
+
+    private Task<TenantLifecycleResponse> Change(bool suspend = true, long? version = null) =>
+        new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId, suspend, new() { Version = version ?? _store.Row!.Version, Reason = "Manual platform review" }), default);
+
+    [Fact]
+    public async Task RestoresSuspendedTenant()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
+
+        Assert.Equal(TenantStatus.ACTIVE, (await Change(false)).Status);
+        Assert.Equal(1, _store.Saves);
+    }
+
+    [Fact]
+    public async Task UnknownTenant()
+    {
+        _store.Row = null;
+
+        await Assert.ThrowsAsync<NotFoundException>(() => new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock)
+            .Handle(new(TestData.TenantId, true, new() { Version = 1, Reason = "Manual platform review" }), default));
+        Assert.Equal(0, _store.Saves);
+    }
+
+}

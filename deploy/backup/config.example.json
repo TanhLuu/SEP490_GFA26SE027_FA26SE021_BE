@@ -1,0 +1,10 @@
+{
+  "host": "postgres",
+  "port": 5432,
+  "user": "backup",
+  "password_file": "/run/secrets/backup_pgpass",
+  "output_dir": "/backups",
+  "databases": ["iam_db", "platform_tenant_db", "company_membership_db", "community_event_db", "b2b_networking_db", "billing_payment_db", "notification_db", "insights_audit_db", "ai_db"],
+  "keep_days": 14,
+  "keep_minimum": 3
+}

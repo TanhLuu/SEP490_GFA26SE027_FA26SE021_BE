@@ -1,0 +1,24 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["Xác thực và kiểm tra policy"]
+    N1 --> N2
+    N3["PaymentActivityController.Get"]
+    N2 --> N3
+    N4["GetTenantPaymentActivityQueryHandler.Handle"]
+    N3 --> N4
+    N5["TenantAvailabilityStore.TenantAsync"]
+    N4 --> N5
+    N6["PostgreSQL"]
+    N5 --> N6
+    N7["Trả HTTP 200"]
+    N6 --> N7
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N2 -->|Không đủ quyền| Failure
+    End(("End"))
+    N7 --> End
+    Failure --> End

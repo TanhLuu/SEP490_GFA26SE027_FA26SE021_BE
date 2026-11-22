@@ -1,0 +1,4 @@
+using BizConnect.PlatformTenant.Application.Abstractions.Messaging;
+
+namespace BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Queries.GetSubscriptionRenewalPreview;
+public sealed record GetSubscriptionRenewalPreviewQuery(Guid TenantId) : IQuery<SubscriptionRenewalPreviewResponse>;

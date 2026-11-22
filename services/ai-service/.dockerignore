@@ -1,0 +1,17 @@
+.git
+.local
+scripts
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.egg-info
+build
+dist
+.env
+.coverage*
+htmlcov
+coverage.xml
+*.log
+test-results

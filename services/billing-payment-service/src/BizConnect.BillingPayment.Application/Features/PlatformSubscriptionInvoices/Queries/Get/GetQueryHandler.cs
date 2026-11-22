@@ -1,0 +1,24 @@
+using BizConnect.BillingPayment.Application.Features.Invoices;
+using BizConnect.BillingPayment.Application.Features.Invoices;
+using MediatR;
+using BizConnect.BillingPayment.Application.Common;
+using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Domain.Enums;
+using BizConnect.BillingPayment.Domain.Policies;
+using static BizConnect.BillingPayment.Application.Common.BillingActor;
+using static BizConnect.BillingPayment.Application.Features.Invoices.InvoiceUseCaseRules;
+
+namespace BizConnect.BillingPayment.Application.Features.PlatformSubscriptionInvoices.Queries.Get;
+public sealed class GetQueryHandler(InvoiceDetailActions details, IInvoiceSourceStore storeInvoiceSourceStore, IBillingServiceActor serviceActor) : IRequestHandler<GetQuery, InvoiceDetail>
+{
+    public async Task<InvoiceDetail> Handle(GetQuery command, CancellationToken ct)
+    {
+        var source = command.Source;
+        var tenant = command.Tenant;
+        serviceActor.PlatformCaller(tenant, "billing.platform-subscription.read");
+        Require(source != Guid.Empty, 400, "INVALID_SOURCE_ID");
+        var rows = await storeInvoiceSourceStore.BySourceAsync(InvoiceSourceType.PLATFORM_SUBSCRIPTION, source, tenant, ct);
+        Require(rows.Count <= 1, 409, "INVOICE_SOURCE_INVARIANT_VIOLATION");
+        return await details.DetailAsync(rows.SingleOrDefault() ?? throw new BillingException(404, "INVOICE_NOT_FOUND"), ct);
+    }
+}

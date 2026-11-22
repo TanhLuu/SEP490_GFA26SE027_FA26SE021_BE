@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as InitialSubscriptionPaymentsController
+    participant P2 as GetInitialPaymentInvoiceQueryHandler
+    participant P3 as InitialPaymentContext
+    participant P4 as SubscriptionInvoiceSynchronization
+    participant P5 as SubscriptionInvoiceCancellationStore
+    participant P6 as PostgreSQL
+    P0->>P1: GET Invoice
+    P1->>P2: Handle
+    P2->>P3: SendAsync
+    P3->>P4: SynchronizeAsync
+    P4->>P5: InTenantLockAsync
+    P5->>P6: Truy vấn / lưu theo method source
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

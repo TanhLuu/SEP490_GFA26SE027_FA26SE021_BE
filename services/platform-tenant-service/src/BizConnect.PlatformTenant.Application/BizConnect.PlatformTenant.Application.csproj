@@ -3,10 +3,20 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="MediatR" Version="12.4.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BizConnect.PlatformTenant.Domain/BizConnect.PlatformTenant.Domain.csproj" />
+  </ItemGroup>
+  <!-- Service-owned data contracts only; no cross-service assembly references. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../../company-membership-service/contracts/package-capabilities.json" LogicalName="PackageCatalog.company-membership-service.json" />
+    <EmbeddedResource Include="../../../community-event-service/contracts/package-capabilities.json" LogicalName="PackageCatalog.community-event-service.json" />
+    <EmbeddedResource Include="../../../insights-audit-service/contracts/package-capabilities.json" LogicalName="PackageCatalog.insights-audit-service.json" />
+    <EmbeddedResource Include="../../../ai-service/contracts/package-capabilities.json" LogicalName="PackageCatalog.ai-service.json" />
+    <EmbeddedResource Include="../../../b2b-networking-service/contracts/package-capabilities.json" LogicalName="PackageCatalog.b2b-networking-service.json" />
   </ItemGroup>
 </Project>
 

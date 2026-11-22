@@ -1,0 +1,44 @@
+using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.Features.Announcements.Commands.DispatchLifecycleNotice;
+using BizConnect.CommunityEvent.Application.IntegrationEvents;
+using BizConnect.CommunityEvent.Domain.Enums;
+using BizConnect.CommunityEvent.UnitTests.Common;
+using Xunit;
+
+namespace BizConnect.CommunityEvent.UnitTests.Features.Announcements.Commands.DispatchLifecycleNotice;
+
+public sealed class DispatchLifecycleNoticeCommandHandlerTests
+{
+    private readonly AnnouncementStore store = new();
+    private readonly AnnouncementClient client = new();
+    private readonly TestUnit unit = new();
+    private readonly TestClock clock = new();
+
+    [Fact]
+    public async Task DeliversRegistrationNotice()
+    {
+        var notice = new CommunityLifecycleNotice(TestData.Tenant, Guid.NewGuid(), "EVENT_REGISTRATION", "Confirmed", "REGISTRATION_CONFIRMED", [TestData.Account], 1, Guid.NewGuid(), TestData.Now);
+        var m = CommunityLifecycleMessages.Create(Guid.NewGuid(), notice, TestData.Now);
+        store.Messages.Add(m);
+
+        await new DispatchLifecycleNoticeCommandHandler(store, store, new ParticipantDirectory(), client, unit, clock).Handle(new(), default);
+
+        Assert.Equal(TestData.Account, Assert.Single(Assert.Single(client.Notifications).Recipients));
+        Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
+    }
+
+    [Fact]
+    public async Task RetriesDeliveryFailure()
+    {
+        var notice = new CommunityLifecycleNotice(TestData.Tenant, Guid.NewGuid(), "EVENT_REGISTRATION", "Confirmed", "REGISTRATION_CONFIRMED", [TestData.Account], 1, Guid.NewGuid(), TestData.Now);
+        var m = CommunityLifecycleMessages.Create(Guid.NewGuid(), notice, TestData.Now);
+        store.Messages.Add(m);
+        client.Failure = new ExternalDependencyUnavailableException();
+
+        await new DispatchLifecycleNoticeCommandHandler(store, store, new ParticipantDirectory(), client, unit, clock).Handle(new(), default);
+
+        Assert.Equal(OutboxStatus.FAILED, m.Status);
+        Assert.Equal("COMMUNITY_LIFECYCLE_DELIVERY_UNAVAILABLE", m.LastError);
+        Assert.True(m.NextAttemptAt > TestData.Now);
+    }
+}

@@ -1,0 +1,2 @@
+namespace BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+public sealed record PlatformSubscriptionPaymentVerified(Guid EventId, Guid InvoiceId, Guid TenantId, Guid SubscriptionId, DateTimeOffset VerifiedAt, DateTimeOffset OccurredAt, string? PaymentReference, string SourceEventType = IntegrationEventTypes.PlatformSubscriptionPaymentVerified, string SourceProducer = "BillingPayment", Guid? SourceAggregateId = null);

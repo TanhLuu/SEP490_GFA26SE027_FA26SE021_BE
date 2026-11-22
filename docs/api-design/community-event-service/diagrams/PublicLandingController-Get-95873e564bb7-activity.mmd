@@ -1,0 +1,21 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["PublicLandingController.Get"]
+    N1 --> N2
+    N3["GetPublicLandingContentQueryHandler.Handle"]
+    N2 --> N3
+    N4["PublicLandingStore.ReadAsync"]
+    N3 --> N4
+    N5["PostgreSQL"]
+    N4 --> N5
+    N6["Trả HTTP 200"]
+    N5 --> N6
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    End(("End"))
+    N6 --> End
+    Failure --> End

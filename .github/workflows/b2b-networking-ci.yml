@@ -1,0 +1,24 @@
+name: B2B Networking CI/CD
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "services/b2b-networking-service/**"
+      - ".github/workflows/b2b-networking-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: b2b-networking
+      solution: services/b2b-networking-service/BizConnect.B2BNetworking.sln

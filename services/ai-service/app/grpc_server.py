@@ -1,0 +1,167 @@
+"""gRPC server for BizConnect internal service-to-service communication."""
+from datetime import datetime
+import logging
+import json
+from uuid import UUID
+
+import grpc
+from pydantic import ValidationError
+
+from app.auth.service_jwt import AuthError, ServiceJwtVerifier
+from app.core.config import Settings
+from app.db.session import Database
+from app.db.tenancy import tenant_scope
+from app.grpc_gen import ai_service_pb2, ai_service_pb2_grpc
+from app.features.entitlement.commands import SyncEntitlementCommand, SyncCompanyMembershipCommand
+from app.features.entitlement.handlers import SyncEntitlementCommandHandler, SyncCompanyMembershipCommandHandler
+from app.features.entitlement.schemas import EntitlementSnapshot
+from app.features.entitlement.company_membership_schemas import CompanyMembershipSnapshot
+
+from app.api.errors import domain_status
+from app.core.errors import ExecutionError
+
+logger = logging.getLogger(__name__)
+
+
+class AiInternalServicer(ai_service_pb2_grpc.AiInternalServiceServicer):
+    def __init__(self, database: Database, settings: Settings, verifier: ServiceJwtVerifier):
+        self.database = database
+        self.settings = settings
+        self.verifier = verifier
+
+    async def _authenticate(self, context, expected_subject=None, required_kid=None,
+                            required_scope=None, tenant_id=None, company_id=None):
+        import jwt
+        import re
+        metadata = list(context.invocation_metadata())
+        def single(name, required=False):
+            values = [v for k, v in metadata if k.lower() == name]
+            if not values and not required:
+                return None
+            if len(values) != 1 or not isinstance(values[0], str):
+                return False
+            return values[0]
+        header = single("authorization", True)
+        if header is None or header is False:
+            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "AI_AUTH_REQUIRED")
+        if not header.startswith("Bearer ") or not header[7:].strip():
+            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "AI_AUTH_INVALID_TOKEN")
+        token = header[7:].strip()
+        try:
+            subject = self.verifier.verify(token)
+        except AuthError as err:
+            status = grpc.StatusCode.PERMISSION_DENIED if err.status == 403 else grpc.StatusCode.UNAVAILABLE if err.status == 503 else grpc.StatusCode.UNAUTHENTICATED
+            await context.abort(status, err.code)
+        if expected_subject and subject != expected_subject:
+            await context.abort(grpc.StatusCode.PERMISSION_DENIED, "AI_AUTH_CALLER_FORBIDDEN")
+        if required_kid is not None:
+            if not required_kid or required_kid not in self.verifier.keys:
+                await context.abort(grpc.StatusCode.UNAVAILABLE, "AI_AUTH_CONFIGURATION_INVALID")
+            if jwt.get_unverified_header(token).get("kid") != required_kid:
+                await context.abort(grpc.StatusCode.PERMISSION_DENIED, "AI_AUTH_CALLER_FORBIDDEN")
+        if required_scope:
+            claims = jwt.decode(token, options={"verify_signature": False})  # Signature/issuer/audience already verified.
+            try:
+                if claims.get("scope") != required_scope or UUID(claims["tenant"]).int == 0 or UUID(claims["tenant"]) != UUID(tenant_id):
+                    raise ValueError()
+                if "company_id" in claims and (not company_id or UUID(claims["company_id"]) != UUID(company_id)):
+                    raise ValueError()
+            except (KeyError, ValueError, TypeError, AttributeError):
+                await context.abort(grpc.StatusCode.PERMISSION_DENIED, "AI_AUTH_CALLER_FORBIDDEN")
+        correlation = single("x-correlation-id", True)
+        idempotency = single("idempotency-key", bool(required_scope))
+        for value in (correlation, idempotency):
+            if value is False or value is not None and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", value) is None:
+                await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_HEADERS")
+        if not correlation or required_scope and not idempotency:
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_HEADERS")
+        return subject, token, correlation, idempotency
+
+    async def SyncEntitlements(self, request: ai_service_pb2.SyncEntitlementsRequest, context: grpc.ServicerContext):
+        kid = self.settings.platform_entitlement_key_id or ""
+        await self._authenticate(context, expected_subject="platform-tenant-service", required_kid=kid)
+
+        try:
+            snapshot = EntitlementSnapshot(
+                tenant_id=UUID(request.tenant_id),
+                capability_code=request.capability_code,
+                is_entitled=request.is_entitled,
+                effective_from=datetime.fromisoformat(request.effective_from) if request.effective_from else None,
+                effective_until=datetime.fromisoformat(request.effective_until) if request.effective_until else None,
+                source_subscription_id=UUID(request.source_subscription_id) if request.source_subscription_id else None,
+                source_plan_version_id=UUID(request.source_plan_version_id) if request.source_plan_version_id else None,
+                source_revision=request.source_revision,
+                source_evaluated_at=datetime.fromisoformat(request.source_evaluated_at),
+                ai_models=json.loads(request.ai_models_json) if request.HasField("ai_models_json") else None,
+                ai_usage_limits=json.loads(request.ai_usage_limits_json) if request.HasField("ai_usage_limits_json") else None,
+            )
+            with tenant_scope(snapshot.tenant_id):
+                await SyncEntitlementCommandHandler(self.database, self.settings).handle(SyncEntitlementCommand(snapshot))
+            return ai_service_pb2.SyncEntitlementsResponse(success=True, message="Entitlements synchronized successfully", model_policy_applied=request.HasField("ai_models_json"), usage_limits_applied=request.HasField("ai_usage_limits_json"))
+        except grpc.RpcError:
+            raise
+        except ExecutionError as error:
+            status = domain_status(error.code)
+            rpc_status = {400: grpc.StatusCode.INVALID_ARGUMENT, 403: grpc.StatusCode.PERMISSION_DENIED,
+                404: grpc.StatusCode.NOT_FOUND, 409: grpc.StatusCode.FAILED_PRECONDITION,
+                422: grpc.StatusCode.INVALID_ARGUMENT, 429: grpc.StatusCode.RESOURCE_EXHAUSTED}.get(status, grpc.StatusCode.INTERNAL)
+            await context.abort(rpc_status, error.code.value)
+        except (ValueError, ValidationError):
+            logger.warning("sync_entitlements_invalid")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
+        except Exception:
+            logger.error("sync_entitlements_error")
+            await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
+
+    async def SyncCompanyMembership(self, request: ai_service_pb2.SyncCompanyMembershipRequest, context: grpc.ServicerContext):
+        await self._authenticate(context, expected_subject="company-membership-service")
+
+        try:
+            snapshot = CompanyMembershipSnapshot(
+                tenant_id=UUID(request.tenant_id),
+                company_id=UUID(request.company_id),
+                membership_id=UUID(request.membership_id),
+                company_version=request.company_version,
+                membership_version=request.membership_version,
+                eligible=request.eligible,
+                display_name=request.display_name or None,
+                description=request.description or None,
+                industries=list(request.industries),
+
+            )
+            with tenant_scope(snapshot.tenant_id):
+                await SyncCompanyMembershipCommandHandler(self.database, self.settings).handle(SyncCompanyMembershipCommand(snapshot))
+            return ai_service_pb2.SyncCompanyMembershipResponse(success=True, message="Membership synchronized successfully")
+        except grpc.RpcError:
+            raise
+        except ExecutionError as error:
+            status = domain_status(error.code)
+            rpc_status = {400: grpc.StatusCode.INVALID_ARGUMENT, 403: grpc.StatusCode.PERMISSION_DENIED,
+                404: grpc.StatusCode.NOT_FOUND, 409: grpc.StatusCode.FAILED_PRECONDITION,
+                422: grpc.StatusCode.INVALID_ARGUMENT, 429: grpc.StatusCode.RESOURCE_EXHAUSTED}.get(status, grpc.StatusCode.INTERNAL)
+            await context.abort(rpc_status, error.code.value)
+        except (ValueError, ValidationError):
+            logger.warning("sync_company_membership_invalid")
+            await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "AI_INVALID_INPUT")
+        except Exception:
+            logger.error("sync_company_membership_error")
+            await context.abort(grpc.StatusCode.INTERNAL, "AI_INTERNAL_ERROR")
+
+async def create_grpc_server(database: Database, settings: Settings, verifier: ServiceJwtVerifier) -> grpc.aio.Server:
+    server = grpc.aio.server()
+    ai_service_pb2_grpc.add_AiInternalServiceServicer_to_server(
+        AiInternalServicer(database, settings, verifier), server
+    )
+    port = settings.grpc_port
+    if settings.grpc_tls_cert_path and settings.grpc_tls_key_path:
+        from pathlib import Path
+        certificate = Path(settings.grpc_tls_cert_path).read_bytes()
+        private_key = Path(settings.grpc_tls_key_path).read_bytes()
+        bound = server.add_secure_port(f"0.0.0.0:{port}", grpc.ssl_server_credentials(((private_key, certificate),)))
+    elif settings.environment == "Development" and settings.grpc_allow_development_http:
+        bound = server.add_insecure_port(f"0.0.0.0:{port}")
+    else:
+        raise RuntimeError("AI_GRPC_TLS_NOT_CONFIGURED")
+    if not bound:
+        raise RuntimeError("AI_GRPC_BIND_FAILED")
+    return server

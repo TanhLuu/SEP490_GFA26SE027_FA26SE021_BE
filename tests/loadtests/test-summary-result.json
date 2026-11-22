@@ -1,0 +1,116 @@
+{
+  "testProject": "BizConnect - AI-Powered Multi-Tenant Platform for SMA in HCMC",
+  "course": "SEP490 - Capstone Project (FPT University TP.HCM)",
+  "group": "SE180529 (Team: Duy, Anh, Thảo, Sơn, Kha)",
+  "testRuns": {
+    "extremeStress1000VUs": {
+      "testRunDate": "2026-11-20T01:18:00+07:00",
+      "testId": "extreme-1000-vus-run01",
+      "maxVUs": 1000,
+      "duration": "55.3s",
+      "totalRequests": 126474,
+      "averageRps": 2285.5,
+      "checksSucceeded": 126474,
+      "checksFailed": 0,
+      "checkSuccessRate": "100.00%",
+      "failedRequests": 0,
+      "failedRequestRate": "0.00%",
+      "latency": {
+        "minMs": 0,
+        "avgMs": 50.65,
+        "medMs": 7.21,
+        "p90Ms": 87.95,
+        "p95Ms": 125.04,
+        "p99Ms": 1570,
+        "maxMs": 1890
+      },
+      "network": {
+        "dataReceived": "19 MB (338 kB/s)",
+        "dataSent": "14 MB (258 kB/s)"
+      },
+      "thresholdStatus": "INVALID_BUSINESS_VALIDATION",
+      "validationNote": "Legacy script accepted 401/404 and checked only status < 500. Not evidence of business success.",
+      "observedStatusCounts": {
+        "401": 75800,
+        "404": 50674
+      },
+      "successful2xxRequests": 0
+    },
+    "masterAllInOneSuite": {
+      "testRunDate": "2026-11-19T23:40:00+07:00",
+      "maxVUs": 180,
+      "duration": "4m 15.9s",
+      "totalRequests": 19963,
+      "peakRps": 266,
+      "averageRps": 78,
+      "checksSucceeded": 19963,
+      "checksFailed": 0,
+      "checkSuccessRate": "100.00%",
+      "failedRequests": 0,
+      "failedRequestRate": "0.00%",
+      "latency": {
+        "minMs": 0,
+        "avgMs": 1.74,
+        "medMs": 1.63,
+        "p90Ms": 2.39,
+        "p95Ms": 2.88,
+        "maxMs": 30.47
+      },
+      "thresholdStatus": "UNVERIFIED_BUSINESS_VALIDATION",
+      "validationNote": "Legacy assertions accepted error responses; historical SLA conclusions are withdrawn pending valid rerun."
+    },
+    "verifiedPublicRead1000VUs20261120": {
+      "testId": "verified-public-1000vus-20261120-014031",
+      "scope": "Public landing and articles reads only",
+      "maxVUs": 1000,
+      "thresholdStatus": "FAILED",
+      "totalWorkloadRequests": 11242,
+      "averageWorkloadRps": 191.90797343164016,
+      "httpFailedRequests": 759,
+      "httpFailedRate": 0.0675146771037182,
+      "businessChecks": {
+        "rate": 0.9522209101644109,
+        "passes": 10483,
+        "fails": 526
+      },
+      "latencyMs": {
+        "max": 15208.0687,
+        "p(90)": 9820.64828,
+        "p(95)": 13983.792329999995,
+        "p(99)": 15019.148485,
+        "avg": 2839.8441624621914,
+        "min": 6.3429,
+        "med": 217.74445
+      },
+      "rawSummary": "results/verified-public-1000vus-20261120-014031.summary.json",
+      "report": "reports/BAO-CAO-verified-public-1000vus-20261120-014031.md"
+    }
+  },
+  "usageNote": "Historical claimed values are retained for audit only. New runs write independent raw k6 summaries under results/.",
+  "correctedVerifications": [
+    {
+      "testId": "corrected-public-read-verify-20261120",
+      "scope": "07-extreme-stress-1000-vus.js",
+      "profile": "verify",
+      "status": "PASSED_CONFIGURED_CHECKS",
+      "businessSamples": 44,
+      "rawSummary": "results/corrected-public-read-verify-20261120.summary.json"
+    },
+    {
+      "testId": "corrected-public-read-final-20261120",
+      "scope": "07-extreme-stress-1000-vus.js",
+      "profile": "verify",
+      "status": "PASSED_CONFIGURED_CHECKS",
+      "businessSamples": 44,
+      "rawSummary": "results/corrected-public-read-final-20261120.summary.json"
+    },
+    {
+      "testId": "corrected-health-verify-20261120",
+      "scope": "01-smoke-test.js",
+      "profile": "verify",
+      "status": "PASSED_CONFIGURED_CHECKS",
+      "businessSamples": 5,
+      "rawSummary": "results/corrected-health-verify-20261120.summary.json"
+    }
+  ]
+}

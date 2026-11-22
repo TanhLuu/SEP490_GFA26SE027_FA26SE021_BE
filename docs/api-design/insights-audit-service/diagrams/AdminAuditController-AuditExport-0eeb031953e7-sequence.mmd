@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminAuditController
+    participant P2 as QueueExportCommandHandler
+    participant P3 as ReportStore
+    participant P4 as PostgreSQL
+    P0->>P1: POST AuditExport
+    P1->>P2: Handle
+    P2->>P3: ReportAsync
+    P3->>P4: Truy vấn / lưu theo method source
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 202

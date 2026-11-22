@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as VotingSessionsController
+    participant P2 as CloseVotingSessionCommandHandler
+    participant P3 as VotingAccess
+    participant P4 as VotingStore
+    participant P5 as PostgreSQL
+    P0->>P1: POST Close
+    P1->>P2: Handle
+    P2->>P3: WithLockAsync
+    P3->>P4: WithLockedAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

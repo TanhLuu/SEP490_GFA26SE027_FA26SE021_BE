@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 15s
+otlp:
+  translation_strategy: UnderscoreEscapingWithSuffixes
+storage:
+  tsdb:
+    out_of_order_time_window: 5m
+scrape_configs: []

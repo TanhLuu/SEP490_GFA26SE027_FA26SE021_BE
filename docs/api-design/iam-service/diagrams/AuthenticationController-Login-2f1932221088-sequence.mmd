@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AuthenticationController
+    participant P2 as LoginCommandHandler
+    participant P3 as SessionTokenIssuer
+    participant P4 as AuthenticationStore
+    participant P5 as PostgreSQL
+    P0->>P1: POST Login
+    P1->>P2: IssueSession
+    P2->>P3: Issue
+    P3->>P4: Add
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

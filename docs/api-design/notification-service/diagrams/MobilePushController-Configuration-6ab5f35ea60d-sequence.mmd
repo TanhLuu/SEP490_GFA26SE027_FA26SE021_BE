@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as MobilePushController
+    participant P2 as GetPushConfigurationQueryHandler
+    participant P3 as ServerFcmConfiguration
+    P0->>P1: GET Configuration
+    P1->>P2: Handle
+    P2->>P3: GetStateAsync
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

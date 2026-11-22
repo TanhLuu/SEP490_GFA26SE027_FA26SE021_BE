@@ -1,0 +1,23 @@
+using BizConnect.IAM.UnitTests.Common;
+using Xunit;
+
+namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.SetupTotp;
+
+public sealed class SetupTotpCommandHandlerTests
+{
+    private readonly MfaFlow _f = new();
+
+    [Fact]
+    public Task OnlyOneAuthenticator()
+    {
+        _f.ActiveFactor();
+        return Expect.Failure(() => _f.Setup(), "MFA_ALREADY_ENABLED");
+    }
+
+    [Fact]
+    public async Task SetupNeedsPassword()
+    {
+        await Expect.Failure(() => _f.Setup("Wrong1!x"), "CURRENT_PASSWORD_INVALID");
+        Assert.Empty(_f.H.Mfa.Factors);
+    }
+}

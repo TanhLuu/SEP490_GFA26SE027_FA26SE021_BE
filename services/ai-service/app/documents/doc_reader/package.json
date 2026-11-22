@@ -1,0 +1,6 @@
+{
+  "name": "bizconnect-legacy-word-reader",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": { "word-extractor": "1.0.4" }
+}

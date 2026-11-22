@@ -1,0 +1,20 @@
+flowchart TD
+    Start(("Start"))
+    N0["Nhận request gRPC"]
+    Start --> N0
+    N1["Xác thực machine JWT, caller và header"]
+    N0 --> N1
+    N2["Kiểm tra schema và phạm vi tenant nếu có"]
+    N1 --> N2
+    N3["Đồng bộ quyền AI"]
+    N2 --> N3
+    N4["Kiểm tra revision và lưu projection quyền/model/hạn mức"]
+    N3 --> N4
+    N5["Trả gRPC OK"]
+    N4 --> N5
+    N1 -->|Lỗi| Failure
+    N4 -->|Lỗi| Failure
+    Failure["Trả lỗi theo Validation"]
+    End(("End"))
+    N5 --> End
+    Failure --> End

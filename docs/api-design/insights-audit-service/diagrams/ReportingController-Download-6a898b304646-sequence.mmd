@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as ReportingController
+    participant P2 as ExportFiles
+    participant P3 as DownloadExportQueryHandler
+    participant P4 as ExportStore
+    participant P5 as PostgreSQL
+    P0->>P1: GET Download
+    P1->>P2: ExportFileAsync
+    P2->>P3: Handle
+    P3->>P4: StatusAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

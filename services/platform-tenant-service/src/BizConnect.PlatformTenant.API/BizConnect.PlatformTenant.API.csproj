@@ -1,13 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <UserSecretsId>bizconnect-platform-tenant-local-development</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.84.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.17" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BizConnect.PlatformTenant.Application/BizConnect.PlatformTenant.Application.csproj" />
     <ProjectReference Include="../BizConnect.PlatformTenant.Infrastructure/BizConnect.PlatformTenant.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\platform\v1\platform_capability.proto" GrpcServices="Server" Link="Protos\platform_capability.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
+  </ItemGroup>
 </Project>
-

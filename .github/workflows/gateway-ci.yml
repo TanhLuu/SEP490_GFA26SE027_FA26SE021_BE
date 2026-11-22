@@ -1,0 +1,24 @@
+name: Gateway CI/CD
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "gateway/**"
+      - ".github/workflows/gateway-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: gateway
+      solution: gateway/BizConnect.Gateway.sln

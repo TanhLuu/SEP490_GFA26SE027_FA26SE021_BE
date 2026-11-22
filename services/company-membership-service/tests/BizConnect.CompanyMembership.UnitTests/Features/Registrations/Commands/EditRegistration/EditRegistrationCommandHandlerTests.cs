@@ -1,0 +1,54 @@
+using BizConnect.CompanyMembership.UnitTests.Common;
+using Xunit;
+using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Domain.Entities;
+using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
+using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.EditRegistration;
+
+namespace BizConnect.CompanyMembership.UnitTests.Features.Registrations.Commands.EditRegistration;
+
+public sealed class EditRegistrationCommandHandlerTests
+{
+    private readonly RegistrationWorld _w = new();
+
+    private Task<RegistrationView> Edit(BusinessRegistration reg, RegistrationInput input) =>
+        new EditRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Clock, new FakeRegistrations(_w.Store)).Handle(new(reg.RegistrationId, input), default);
+
+    [Fact]
+    public async Task UpdatesRegistrationAndCompanyFields()
+    {
+        var reg = _w.Seed(BusinessRegistrationStatus.DRAFT);
+        var input = new RegistrationInput
+        {
+            Version = reg.Version,
+            CompanyVersion = _w.Store.Rows<Company>().Single().Version,
+            TaxId = "0101234567",
+            LegalName = "Acme Global Co",
+            DisplayName = "Acme Global",
+            Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
+        };
+
+        var result = await Edit(reg, input);
+
+        Assert.Equal("Acme Global Co", result.Company.LegalName);
+        Assert.Equal("Acme Global", result.Company.DisplayName);
+    }
+
+    [Fact]
+    public async Task LockedRegistrationCannotBeEdited()
+    {
+        var reg = _w.Seed(BusinessRegistrationStatus.APPROVED);
+        var input = new RegistrationInput
+        {
+            Version = reg.Version,
+            CompanyVersion = _w.Store.Rows<Company>().Single().Version,
+            TaxId = "0101234567",
+            LegalName = "Acme New",
+            DisplayName = "Acme",
+            Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
+        };
+
+        await Expect.Failure(() => Edit(reg, input), "REGISTRATION_NOT_EDITABLE");
+    }
+}

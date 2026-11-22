@@ -1,0 +1,25 @@
+using BizConnect.CompanyMembership.UnitTests.Common;
+using Xunit;
+using BizConnect.CompanyMembership.Application.Features.Knowledge;
+using BizConnect.CompanyMembership.Application.Features.Knowledge.Queries.GetUploadBudget;
+
+namespace BizConnect.CompanyMembership.UnitTests.Features.Knowledge.Queries.GetUploadBudget;
+
+public sealed class GetKnowledgeUploadBudgetQueryHandlerTests
+{
+    private readonly FakeCompanyStore _store=new();
+    private readonly TestActor _actor=new();
+    private static readonly AssociationKnowledgeOptions Options=new(1024,3,[".txt"],256,TimeSpan.FromMinutes(3),10);
+
+    private Task<KnowledgeUploadBudgetView> Read(GetKnowledgeUploadBudgetQuery request, CancellationToken ct = default) =>
+        new GetKnowledgeUploadBudgetQueryHandler(Options, _actor).Handle(request, ct);
+
+    [Fact]
+    public async Task AllowsExactFilePlusMultipartBudget()
+    {
+        var result = await Read(new(TestData.TenantId, 1280));
+
+        Assert.Equal((1024L, 1280L), (result.MaximumFileBytes, result.MaximumRequestBytes));
+    }
+
+}

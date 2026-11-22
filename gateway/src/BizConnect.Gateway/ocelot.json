@@ -7,8 +7,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5100
+          "Host": "iam-service",
+          "Port": 8080
         }
       ]
     },
@@ -19,8 +19,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5101
+          "Host": "platform-tenant-service",
+          "Port": 8080
         }
       ]
     },
@@ -31,8 +31,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5102
+          "Host": "company-membership-service",
+          "Port": 8080
         }
       ]
     },
@@ -43,8 +43,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5103
+          "Host": "community-event-service",
+          "Port": 8080
         }
       ]
     },
@@ -55,8 +55,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5104
+          "Host": "b2b-networking-service",
+          "Port": 8080
         }
       ]
     },
@@ -67,8 +67,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5105
+          "Host": "billing-payment-service",
+          "Port": 8080
         }
       ]
     },
@@ -79,8 +79,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5106
+          "Host": "notification-service",
+          "Port": 8080
         }
       ]
     },
@@ -91,13 +91,37 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "localhost",
-          "Port": 5107
+          "Host": "insights-audit-service",
+          "Port": 8080
         }
       ]
+    },
+    {
+      "UpstreamPathTemplate": "/b2b-networking/hubs/{everything}",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/hubs/{everything}",
+      "DownstreamScheme": "ws",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "b2b-networking-service",
+          "Port": 8080
+        }
+      ],
+      "Priority": 2
+    },
+    {
+      "UpstreamPathTemplate": "/notification/hubs/{everything}",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/hubs/{everything}",
+      "DownstreamScheme": "ws",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "notification-service",
+          "Port": 8080
+        }
+      ],
+      "Priority": 2
     }
   ],
-  "GlobalConfiguration": {
-    "BaseUrl": "http://localhost:5000"
-  }
+  "GlobalConfiguration": {}
 }

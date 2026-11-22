@@ -1,0 +1,28 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["MfaController.Verify"]
+    N1 --> N2
+    N3["VerifyMfaLoginCommandHandler.Handle"]
+    N2 --> N3
+    N4["Kiểm tra điều kiện nghiệp vụ"]
+    N3 --> N4
+    N5["MfaActions.Promote"]
+    N4 --> N5
+    N6["SessionTokenIssuer.Issue"]
+    N5 --> N6
+    N7["AuthenticationStore.Add"]
+    N6 --> N7
+    N8["PostgreSQL"]
+    N7 --> N8
+    N9["Trả HTTP 200"]
+    N8 --> N9
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N4 -->|Không thỏa điều kiện| Failure
+    End(("End"))
+    N9 --> End
+    Failure --> End

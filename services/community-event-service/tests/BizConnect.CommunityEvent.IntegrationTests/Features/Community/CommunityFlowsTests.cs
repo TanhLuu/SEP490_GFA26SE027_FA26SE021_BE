@@ -1,0 +1,143 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using BizConnect.CommunityEvent.Application.Features.CheckIn;
+using BizConnect.CommunityEvent.Application.Features.Notices;
+using BizConnect.CommunityEvent.Application.Features.Notices.Commands.DispatchNoticeDelivery;
+using BizConnect.CommunityEvent.Application.Features.Voting;
+using BizConnect.CommunityEvent.Domain.Voting;
+using BizConnect.CommunityEvent.Domain.Events;
+using BizConnect.CommunityEvent.Domain.Enums;
+using BizConnect.CommunityEvent.Infrastructure.Persistence;
+using BizConnect.CommunityEvent.IntegrationTests.Common;
+using BizConnect.CommunityEvent.IntegrationTests.Fixtures;
+using BizConnect.Tenancy;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace BizConnect.CommunityEvent.IntegrationTests.Features.Community;
+public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
+{
+    [Fact]
+    public async Task SecretBallot_HasNoVoterIdentity_AndDuplicateVoteIsRejected()
+    {
+        var tenant = await TenantAsync(); Authenticate(tenant, true);
+        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>(); var now = Factory.Clock.GetUtcNow();
+        var session = new VotingSession { VotingSessionId = Guid.NewGuid(), TenantId = tenant, Title = "Secret ballot",
+            Status = VotingSessionStatus.OPEN, OpensAt = now.AddHours(-1), ClosesAt = now.AddHours(1),
+            DecisionRule = "NONE", MinimumTurnoutPercent = 50, CreatedByAccountId = Guid.NewGuid(), CreatedAt = now };
+        var option = new VotingOption { VotingOptionId = Guid.NewGuid(), VotingSessionId = session.VotingSessionId, OptionText = "Yes" };
+        var eligibility = new VoteEligibility { VoteEligibilityId = Guid.NewGuid(), VotingSessionId = session.VotingSessionId, MembershipId = Factory.Iam.Membership, CreatedAt = now };
+        db.VotingSessions.Add(session); db.VotingOptions.Add(option); db.VoteEligibilities.Add(eligibility);
+        db.VoteParticipations.Add(new VoteParticipation { VoteParticipationId = Guid.NewGuid(), VoteEligibilityId = eligibility.VoteEligibilityId });
+        await db.SaveChangesAsync();
+        var route = $"/api/tenants/{tenant}/voting-sessions/{session.VotingSessionId}/votes";
+        using var first = await Client.PostAsJsonAsync(route, new CastVoteRequest(option.VotingOptionId));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        using var second = await Client.PostAsJsonAsync(route, new CastVoteRequest(option.VotingOptionId));
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Single(await db.Ballots.ToListAsync());
+        var columns = await db.Database.SqlQueryRaw<string>("SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_schema={0} AND table_name={1}",
+            TenantSchemaNames.For(tenant), db.Model.FindEntityType(typeof(Ballot))!.GetTableName()!).ToListAsync();
+        Assert.DoesNotContain("account_id", columns); Assert.DoesNotContain("membership_id", columns);
+        Assert.DoesNotContain("vote_eligibility_id", columns); Assert.DoesNotContain("company_id", columns);
+    }
+    [Fact]
+    public async Task FullEvent_PutsNewRegistrationOnWaitlist()
+    {
+        var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant); Authenticate(tenant, true);
+        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        db.EventRegistrations.Add(new EventRegistration { RegistrationId = Guid.NewGuid(), EventId = e.EventId, AccountId = Guid.NewGuid(),
+            CompanyId = Guid.NewGuid(), MembershipId = Guid.NewGuid(), Status = EventRegistrationStatus.CONFIRMED, RegisteredAt = Factory.Clock.GetUtcNow() });
+        await db.SaveChangesAsync();
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/registrations", new {});
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(EventRegistrationStatus.WAITLISTED, (await db.EventRegistrations.AsNoTracking().SingleAsync(x => x.AccountId == Factory.Iam.Account)).Status);
+    }
+    [Fact]
+    public async Task PaidEvent_HoldsSeatForFifteenMinutes()
+    {
+        var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant, true); Authenticate(tenant, true);
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/registrations", new {});
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
+        var row = await scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>().EventRegistrations.SingleAsync();
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, row.Status);
+        Assert.Equal(Factory.Clock.GetUtcNow().ToUnixTimeSeconds() + 900, row.HoldExpiresAt!.Value.ToUnixTimeSeconds());
+    }
+    [Fact]
+    public async Task VenueCheckInDuringEvent_CreatesAttendance()
+    {
+        var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant, duringEvent: true); Authenticate(tenant, true);
+        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        db.EventRegistrations.Add(new EventRegistration { RegistrationId = Guid.NewGuid(), EventId = e.EventId, AccountId = Factory.Iam.Account,
+            CompanyId = Factory.Iam.Company, MembershipId = Factory.Iam.Membership, Status = EventRegistrationStatus.CONFIRMED, RegisteredAt = Factory.Clock.GetUtcNow() });
+        await db.SaveChangesAsync();
+        var code = VenueCodes.Issue(Factory.External.Key, tenant, e.EventId, Factory.Clock.GetUtcNow()).Code;
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/check-in/venue", new VenueCheckInRequest(code));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Single(await db.Attendances.ToListAsync());
+    }
+    [Fact]
+    public async Task VenueCheckInBeforeEvent_IsRejected()
+    {
+        var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant); Authenticate(tenant, true);
+        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        db.EventRegistrations.Add(new EventRegistration { RegistrationId = Guid.NewGuid(), EventId = e.EventId, AccountId = Factory.Iam.Account,
+            CompanyId = Factory.Iam.Company, MembershipId = Factory.Iam.Membership, Status = EventRegistrationStatus.CONFIRMED, RegisteredAt = Factory.Clock.GetUtcNow() });
+        await db.SaveChangesAsync();
+        var code = VenueCodes.Issue(Factory.External.Key, tenant, e.EventId, Factory.Clock.GetUtcNow()).Code;
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/check-in/venue", new VenueCheckInRequest(code));
+        await AssertErrorAsync(response, HttpStatusCode.Conflict); Assert.Empty(await db.Attendances.ToListAsync());
+    }
+    [Fact]
+    public async Task SentNotice_FreezesRecipientsDespiteLaterAudienceChange()
+    {
+        var tenant = await TenantAsync(); Authenticate(tenant);
+        var original = new NoticeOwner(Guid.NewGuid(), Guid.NewGuid()); Factory.External.Owners.Add(original);
+        using var sent = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/notices", new NoticeWriteRequest("Notice", "Body", NoticePriority.NORMAL, NoticeAudienceType.ALL_MEMBERS));
+        Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
+        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        Assert.True(await mediator.Send(new DispatchNoticeDeliveryCommand()));
+        Factory.External.Owners.Clear(); Factory.External.Owners.Add(new(Guid.NewGuid(), Guid.NewGuid()));
+        Assert.False(await mediator.Send(new DispatchNoticeDeliveryCommand()));
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        var recipient = Assert.Single(await db.NoticeRecipients.ToListAsync()); Assert.Equal(original.AccountId, recipient.AccountId);
+        Assert.Equal(1, Factory.External.NoticeCalls); Assert.Equal(NoticeStatus.SENT, (await db.AssociationNotices.SingleAsync()).Status);
+    }
+    [Fact]
+    public async Task NoticeReminderBeforeTwentyFourHours_IsRejected()
+    {
+        var tenant = await TenantAsync(); var notice = await SeedNoticeAsync(tenant, 1, Factory.Clock.GetUtcNow()); Authenticate(tenant);
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/notices/{notice.NoticeId}/reminders", new NoticeReminderRequest(notice.Version));
+        await AssertErrorAsync(response, HttpStatusCode.BadRequest, "NOTICE_REMINDER_TOO_SOON");
+    }
+    [Fact]
+    public async Task FourthNoticeReminder_IsRejected()
+    {
+        var tenant = await TenantAsync(); var notice = await SeedNoticeAsync(tenant, 3, Factory.Clock.GetUtcNow().AddDays(-2)); Authenticate(tenant);
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/notices/{notice.NoticeId}/reminders", new NoticeReminderRequest(notice.Version));
+        await AssertErrorAsync(response, HttpStatusCode.BadRequest, "NOTICE_REMINDER_LIMIT");
+    }
+    [Fact]
+    public async Task NoticeData_IsolatedBetweenAssociationSchemas()
+    {
+        var tenantA = await TenantAsync(); var tenantB = await TenantAsync();
+        var noticeA = await SeedNoticeAsync(tenantA); var noticeB = await SeedNoticeAsync(tenantB); Authenticate(tenantA);
+        using var first = await Client.GetAsync($"/api/tenants/{tenantA}/notices");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        using var pageA = JsonDocument.Parse(await first.Content.ReadAsStringAsync());
+        Assert.Contains(noticeA.NoticeId.ToString(), pageA.RootElement.ToString());
+        Assert.DoesNotContain(noticeB.NoticeId.ToString(), pageA.RootElement.ToString());
+        Authenticate(tenantB);
+        using var second = await Client.GetAsync($"/api/tenants/{tenantB}/notices");
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.DoesNotContain(noticeA.NoticeId.ToString(), await second.Content.ReadAsStringAsync());
+    }
+}

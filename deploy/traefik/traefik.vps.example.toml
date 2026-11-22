@@ -1,0 +1,35 @@
+# NOT enabled by default. Replace the email, provider and resolver names before use.
+# Use DNS-01 for wildcard certificates, with provider credentials injected as *_FILE.
+[entryPoints.web]
+  address = ":8080"
+  [entryPoints.web.http.redirections.entryPoint]
+    to = "websecure"
+    scheme = "https"
+    permanent = true
+
+[entryPoints.websecure]
+  address = ":8443"
+  [entryPoints.websecure.transport.respondingTimeouts]
+    readTimeout = "30s"
+    writeTimeout = "180s"
+    idleTimeout = "180s"
+
+[entryPoints.ping]
+  address = ":9000"
+[ping]
+  entryPoint = "ping"
+[providers.file]
+  directory = "/etc/traefik/dynamic"
+  watch = true
+[api]
+  dashboard = false
+  insecure = false
+[log]
+  level = "WARN"
+  format = "json"
+[certificatesResolvers.dns.acme]
+  email = "operator@example.invalid"
+  storage = "/var/lib/traefik/acme.json"
+  caServer = "https://acme-staging-v02.api.letsencrypt.org/directory"
+  [certificatesResolvers.dns.acme.dnsChallenge]
+    provider = "REPLACE_WITH_DNS_PROVIDER"

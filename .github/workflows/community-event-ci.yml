@@ -1,0 +1,24 @@
+name: Community & Event CI
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "services/community-event-service/**"
+      - ".github/workflows/community-event-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: community-event
+      solution: services/community-event-service/BizConnect.CommunityEvent.sln

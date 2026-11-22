@@ -1,0 +1,5 @@
+.local/
+results/
+reports/*.html
+reports/acceptance-rerun-*
+reports/performance-fixed-*

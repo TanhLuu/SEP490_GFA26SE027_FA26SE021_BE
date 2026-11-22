@@ -1,0 +1,15 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["SigningKeysController.Get"]
+    N1 --> N2
+    N3["Trả HTTP 200"]
+    N2 --> N3
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    End(("End"))
+    N3 --> End
+    Failure --> End

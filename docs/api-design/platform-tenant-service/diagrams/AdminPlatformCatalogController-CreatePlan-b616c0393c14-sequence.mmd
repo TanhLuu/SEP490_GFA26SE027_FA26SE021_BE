@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminPlatformCatalogController
+    participant P2 as CreatePlanCommandHandler
+    participant P3 as AiAdministrationClient
+    P0->>P1: POST CreatePlan
+    P1->>P2: ValidateAiModelsAsync
+    P2->>P3: SendAsync
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 201

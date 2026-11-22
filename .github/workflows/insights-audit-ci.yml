@@ -1,0 +1,24 @@
+name: Insights & Audit CI/CD
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "services/insights-audit-service/**"
+      - ".github/workflows/insights-audit-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: insights-audit
+      solution: services/insights-audit-service/BizConnect.InsightsAudit.sln

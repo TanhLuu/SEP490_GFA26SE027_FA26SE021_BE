@@ -1,7 +1,14 @@
 # Local development. Optional overrides: copy .env.example to .env.
+x-service-metrics: &service-metrics
+  Observability__Enabled: "${OBSERVABILITY_ENABLED:-true}"
+  Observability__MetricsEndpoint: "${METRICS_ENDPOINT:-http://prometheus:9090/api/v1/otlp/v1/metrics}"
+  Observability__AllowDevelopmentHttp: "true"
+
 services:
   postgres:
-    image: postgres:18
+    # pgvector included: ai-service stores embeddings (extension "vector" in ai_db).
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -26,49 +33,140 @@ services:
       timeout: 5s
       retries: 20
 
+  # Development infrastructure only. Production uses externally provisioned AMQPS + per-service ACLs.
+  rabbitmq:
+    image: rabbitmq:4.3.4-management@sha256:cfba143b43318e968df9ddb1fc60c5cc5bab43eb056816ca5ac72b1b0d95172a
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-bizconnect}
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  redis-cache:
+    image: redis:8.2-alpine@sha256:b51665e66f00759be7c3152ad5ac3c66fb2f619c13ef62dea7cc1f9914524635
+    command: ["sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-256mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no']
+    environment:
+      REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:-redis_cache_dev_password}
+      REDIS_MEMORY: ${REDIS_CACHE_MEMORY:-256mb}
+    ports:
+      - "127.0.0.1:${REDIS_CACHE_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  redis-control:
+    image: redis:8.2-alpine@sha256:b51665e66f00759be7c3152ad5ac3c66fb2f619c13ef62dea7cc1f9914524635
+    command: ["sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-128mb}" --maxmemory-policy noeviction --appendonly yes --appendfsync everysec']
+    environment:
+      REDIS_PASSWORD: ${REDIS_CONTROL_PASSWORD:-redis_control_dev_password}
+      REDIS_MEMORY: ${REDIS_CONTROL_MEMORY:-128mb}
+    ports:
+      - "127.0.0.1:${REDIS_CONTROL_PORT:-6380}:6379"
+    volumes:
+      - redis-control-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
   gateway:
     build:
       context: ..
       dockerfile: gateway/src/BizConnect.Gateway/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
+      Routes__0__DownstreamScheme: http
       Routes__0__DownstreamHostAndPorts__0__Host: iam-service
       Routes__0__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__1__DownstreamScheme: http
       Routes__1__DownstreamHostAndPorts__0__Host: platform-tenant-service
       Routes__1__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__2__DownstreamScheme: http
       Routes__2__DownstreamHostAndPorts__0__Host: company-membership-service
       Routes__2__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__3__DownstreamScheme: http
       Routes__3__DownstreamHostAndPorts__0__Host: community-event-service
       Routes__3__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__4__DownstreamScheme: http
       Routes__4__DownstreamHostAndPorts__0__Host: b2b-networking-service
       Routes__4__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__5__DownstreamScheme: http
       Routes__5__DownstreamHostAndPorts__0__Host: billing-payment-service
       Routes__5__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__6__DownstreamScheme: http
       Routes__6__DownstreamHostAndPorts__0__Host: notification-service
       Routes__6__DownstreamHostAndPorts__0__Port: "8080"
+      Routes__7__DownstreamScheme: http
       Routes__7__DownstreamHostAndPorts__0__Host: insights-audit-service
       Routes__7__DownstreamHostAndPorts__0__Port: "8080"
     ports:
-      - "5000:8080"
+      - "5001:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
-      - iam-service
-      - platform-tenant-service
-      - company-membership-service
-      - community-event-service
-      - b2b-networking-service
-      - billing-payment-service
-      - notification-service
-      - insights-audit-service
+      iam-service:
+        condition: service_healthy
+      platform-tenant-service:
+        condition: service_healthy
+      company-membership-service:
+        condition: service_healthy
+      community-event-service:
+        condition: service_healthy
+      b2b-networking-service:
+        condition: service_healthy
+      billing-payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      insights-audit-service:
+        condition: service_healthy
 
   iam-service:
     build:
       context: ..
       dockerfile: services/iam-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=iam_db;Username=iam_user;Password=${IAM_DB_PASSWORD:-iam_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
+      CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
     ports:
-      - "5100:8080"
+      - "5101:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,11 +175,28 @@ services:
     build:
       context: ..
       dockerfile: services/platform-tenant-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
+      CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
+      Jwt__Issuer: "${IAM_JWT_ISSUER:-}"
+      Jwt__Audience: "${IAM_JWT_AUDIENCE:-}"
+      Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
+      Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
+      Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
     ports:
-      - "5101:8080"
+      - "5201:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,12 +205,34 @@ services:
     build:
       context: ..
       dockerfile: services/company-membership-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
+      CommunityLookupAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupAuthentication__PublicKeyPem: "${COMMUNITY_LOOKUP_PUBLIC_KEY_PEM:-}"
+      RabbitMQ__Enabled: ${COMPANY_RABBITMQ_ENABLED:-false}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-bizconnect}
+      RabbitMQ__UserName: ${RABBITMQ_COMPANY_USER:-}
+      RabbitMQ__Password: ${RABBITMQ_COMPANY_PASSWORD:-}
+      RabbitMQ__BillingPublisherUser: ${RABBITMQ_BILLING_USER:-}
+      RabbitMQ__TlsEnabled: "false"
     ports:
-      - "5102:8080"
+      - "5301:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 
@@ -103,11 +240,34 @@ services:
     build:
       context: ..
       dockerfile: services/community-event-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=community_event_db;Username=community_event_user;Password=${COMMUNITY_EVENT_DB_PASSWORD:-community_event_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
+      Jwt__Issuer: "${IAM_JWT_ISSUER:-}"
+      Jwt__Audience: "${IAM_JWT_AUDIENCE:-}"
+      Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
+      Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
+      Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
+      PlatformCapabilities__BaseUrl: "${COMMUNITY_PLATFORM_BASE_URL:-http://platform-tenant-service:8080/}"
+      PlatformCapabilities__AllowedAuthority: "${COMMUNITY_PLATFORM_AUTHORITY:-platform-tenant-service:8080}"
+      PlatformCapabilities__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"
+      CommunityLookupServiceAuthentication__Issuer: "${COMMUNITY_LOOKUP_ISSUER:-}"
+      CommunityLookupServiceAuthentication__KeyId: "${COMMUNITY_LOOKUP_KEY_ID:-}"
+      CommunityLookupServiceAuthentication__PrivateKeyPem: "${COMMUNITY_LOOKUP_PRIVATE_KEY_PEM:-}"
+      CompanyMembership__BaseUrl: "${COMMUNITY_COMPANY_BASE_URL:-http://company-membership-service:8080/}"
+      CompanyMembership__AllowedAuthority: "${COMMUNITY_COMPANY_AUTHORITY:-company-membership-service:8080}"
+      CompanyMembership__AllowLocalHttp: "${COMMUNITY_ALLOW_LOCAL_HTTP:-false}"
     ports:
-      - "5103:8080"
+      - "5401:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -116,11 +276,22 @@ services:
     build:
       context: ..
       dockerfile: services/b2b-networking-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
+    volumes:
+      - b2b-message-files:/app/App_Data/PrivateMessageFiles
     ports:
-      - "5104:8080"
+      - "5501:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -129,12 +300,32 @@ services:
     build:
       context: ..
       dockerfile: services/billing-payment-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
+      RabbitMQ__Enabled: ${BILLING_RABBITMQ_ENABLED:-false}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-bizconnect}
+      RabbitMQ__UserName: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
+      RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
+      RabbitMQ__TlsEnabled: "false"
+      RabbitMQ__InboxEnabled: "false"
+      Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
     ports:
-      - "5105:8080"
+      - "5601:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 
@@ -142,11 +333,26 @@ services:
     build:
       context: ..
       dockerfile: services/notification-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=notification_db;Username=notification_user;Password=${NOTIFICATION_DB_PASSWORD:-notification_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
+      # Firebase is configured here only: put the service account JSON in FIREBASE_CREDENTIALS_DIR (never in Git).
+      Push__Fcm__Enabled: "${FCM_ENABLED:-false}"
+      Push__Fcm__ProjectId: "${FCM_PROJECT_ID:-}"
+      Push__Fcm__CredentialsPath: "/run/secrets/firebase/${FIREBASE_CREDENTIALS_FILE:-firebase-admin.json}"
+    volumes:
+      - "${FIREBASE_CREDENTIALS_DIR:-./firebase}:/run/secrets/firebase:ro"
     ports:
-      - "5106:8080"
+      - "5701:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -155,14 +361,160 @@ services:
     build:
       context: ..
       dockerfile: services/insights-audit-service/Dockerfile
+    restart: unless-stopped
     environment:
+      <<: *service-metrics
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
+      ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"
     ports:
-      - "5107:8080"
+      - "5801:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
 
+  ai-service:
+    image: ${AI_SERVICE_IMAGE:-bizconnect-ai-service:local}
+    build: &ai-build
+      context: ../services/ai-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      AI_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres:5432/ai_db"
+      ConnectionStrings__DatabaseAdmin: "${AI_DATABASE_ADMIN_URL:-}"
+      AI_IAM_ISSUER: "${AI_IAM_ISSUER:-https://bizconnect.local/development-services}"
+      AI_IAM_AUDIENCE: "${AI_IAM_AUDIENCE:-ai-service}"
+      AI_GRPC_ENABLED: "true"
+      AI_GRPC_PORT: "5900"
+      AI_GRPC_ALLOW_DEVELOPMENT_HTTP: "true"
+      BIZCONNECT_OBSERVABILITY_ENABLED: "${OBSERVABILITY_ENABLED:-true}"
+      BIZCONNECT_METRICS_ENDPOINT: "${METRICS_ENDPOINT:-http://prometheus:9090/api/v1/otlp/v1/metrics}"
+      BIZCONNECT_METRICS_ALLOW_DEVELOPMENT_HTTP: "true"
+      AI_LOCAL_OLLAMA_URL: http://ollama:11434
+    ports:
+      - "5901:8080"
+      - "5900:5900"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health/ready\")' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-model-catalog-init:
+        condition: service_completed_successfully
+
+  prometheus:
+    extends:
+      file: ./docker-compose.observability.yml
+      service: prometheus
+
+  grafana:
+    extends:
+      file: ./docker-compose.observability.yml
+      service: grafana
+
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.32.5}
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+      OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH:-8192}"
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-1}"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    security_opt: ["no-new-privileges:true"]
+
+  ai-models-init:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.32.5}
+    restart: "no"
+    entrypoint: ["/bin/sh", "/opt/models/pull-models.sh"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - ./ollama/pull-models.sh:/opt/models/pull-models.sh:ro
+    depends_on:
+      ollama:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Initializes only an empty AI catalog; existing providers/models are retained.
+  ai-model-catalog-init:
+    image: ${AI_SERVICE_IMAGE:-bizconnect-ai-service:local}
+    build: *ai-build
+    restart: "no"
+    command: [python, /opt/models/bootstrap-catalog.py]
+    environment:
+      AI_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres:5432/ai_db"
+      ConnectionStrings__DatabaseAdmin: "${AI_DATABASE_ADMIN_URL:-}"
+      AI_BOOTSTRAP_LOCAL_MODELS: "${AI_BOOTSTRAP_LOCAL_MODELS:-true}"
+    volumes:
+      - ./ollama/bootstrap-catalog.py:/opt/models/bootstrap-catalog.py:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-models-init:
+        condition: service_completed_successfully
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # Test job: `docker compose run --rm k6`; ordinary up does not generate load.
+  k6:
+    image: ${K6_IMAGE:-grafana/k6:1.0.0}
+    profiles: [loadtest]
+    restart: "no"
+    # Docker creates a missing host results directory as root on Linux.
+    user: "${K6_UID:-0}:${K6_GID:-0}"
+    entrypoint: ["/bin/sh", "/opt/loadtests/run-container.sh"]
+    environment:
+      TEST_NUMBER: "${TEST_NUMBER:-1}"
+      TEST_PROFILE: "${TEST_PROFILE:-verify}"
+      TESTID: "${TESTID:-}"
+      BASE_URL: "${K6_BASE_URL:-http://gateway:8080}"
+      K6_PROMETHEUS_RW_SERVER_URL: "${PROMETHEUS_RW:-http://prometheus:9090/api/v1/write}"
+      K6_PROMETHEUS_RW_TREND_STATS: "p(90),p(95),p(99),avg,min,med,max"
+      K6_PROMETHEUS_RW_STALE_MARKERS: "true"
+      TENANT_ID: "${TENANT_ID:-}"
+      ACCESS_TOKEN: "${ACCESS_TOKEN:-}"
+      LOADTEST_EMAIL: "${LOADTEST_EMAIL:-}"
+      LOADTEST_PASSWORD: "${LOADTEST_PASSWORD:-}"
+      LOADTEST_FIXTURE: "${LOADTEST_FIXTURE:-}"
+      LOADTEST_VUS: "${LOADTEST_VUS:-}"
+      INCLUDE_B2B: "${INCLUDE_B2B:-0}"
+    volumes:
+      - ../tests/loadtests:/opt/loadtests:ro
+      - ../tests/loadtests/results:/results
+    depends_on:
+      gateway:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
 volumes:
+  b2b-message-files:
   postgres18-data:
+  rabbitmq-data:
+  redis-control-data:
+  prometheus-data:
+  grafana-data:
+  ollama-models:

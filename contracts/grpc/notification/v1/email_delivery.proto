@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package bizconnect.notification.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Notification.V1";
+
+service NotificationEmailService {
+  rpc DeliverMembershipInvitationEmail (DeliverEmailRequest) returns (DeliverEmailResponse);
+  rpc DeliverEmail (DeliverEmailRequest) returns (DeliverEmailResponse);
+}
+
+message EmailVariableItem {
+  string name = 1;
+  string value = 2;
+}
+
+message DeliverEmailRequest {
+  string request_id = 1;
+  string template_code = 2;
+  reserved 3;
+  reserved "locale";
+  string recipient_account_id = 4;
+  string recipient_email = 5;
+  string recipient_display_name = 6;
+  repeated EmailVariableItem template_variables = 7;
+  string correlation_id = 8;
+}
+
+message DeliverEmailResponse {
+  string request_id = 1;
+  bool accepted = 2;
+  string delivery_attempt_id = 3;
+  string status = 4;
+  string code = 5;
+}

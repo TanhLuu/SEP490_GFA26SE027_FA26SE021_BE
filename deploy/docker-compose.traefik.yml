@@ -1,0 +1,43 @@
+# Overlay only; existing Compose files remain owned by antigravity.
+# Generate TRAEFIK_DYNAMIC_DIR/routes.yml before starting this deployment.
+services:
+  traefik:
+    image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
+    restart: unless-stopped
+    command: ["--configFile=/etc/traefik/traefik.toml"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${TRAEFIK_BIND_HOST:-127.0.0.1}:${TRAEFIK_HTTP_PORT:-8088}:8080"
+      - "${TRAEFIK_BIND_HOST:-127.0.0.1}:${TRAEFIK_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - "${TRAEFIK_STATIC_CONFIG:-./traefik/traefik.toml}:/etc/traefik/traefik.toml:ro"
+      - "${TRAEFIK_DYNAMIC_DIR:?Generate routing configuration in an external directory}:/etc/traefik/dynamic:ro"
+      - "${TRAEFIK_ACME_DIR:?Choose an external certificate state directory}:/var/lib/traefik"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # The operator starts these only after runtime settings/dependencies are ready.
+  gateway-blue:
+    extends:
+      file: docker-compose.yml
+      service: gateway
+    profiles: [bluegreen]
+    ports: !override []
+    env_file: ${GATEWAY_RUNTIME_ENV_FILE:?Choose the Gateway runtime environment file}
+    restart: unless-stopped
+
+  gateway-green:
+    extends:
+      file: docker-compose.yml
+      service: gateway
+    profiles: [bluegreen]
+    ports: !override []
+    env_file: ${GATEWAY_RUNTIME_ENV_FILE:?Choose the Gateway runtime environment file}
+    restart: unless-stopped

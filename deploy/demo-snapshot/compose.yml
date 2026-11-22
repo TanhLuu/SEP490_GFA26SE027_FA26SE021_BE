@@ -1,0 +1,116 @@
+# Merged with deploy/docker-compose.yml only by the root demo entry point.
+# External DB deployments continue using deploy/docker-compose.external.yml.
+x-demo-ready: &demo-ready
+  demo-restore:
+    condition: service_completed_successfully
+x-demo-keys: &demo-keys
+  type: volume
+  source: demo-runtime-keys
+  target: /run/demo-keys
+  read_only: true
+services:
+  demo-restore:
+    image: pgvector/pgvector:pg18
+    restart: "no"
+    entrypoint: [bash, /opt/demo/restore.sh]
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Private demo bundle is required}
+    volumes:
+      - type: bind
+        source: ./demo-snapshot/bundle
+        target: /snapshot
+        read_only: true
+        bind: {create_host_path: false}
+      - ./demo-snapshot:/opt/demo:ro
+      - demo-restore-state:/restore-state
+      - demo-company-files:/assets/company-membership
+      - demo-platform-files:/assets/platform-tenant
+      - demo-community-files:/assets/community-event
+      - demo-b2b-files:/assets/b2b-networking
+      - demo-insights-files:/assets/insights-audit
+      - demo-push-keys:/assets/push-keys
+      - demo-runtime-keys:/assets/runtime-keys
+      - demo-rabbitmq-config:/assets/rabbitmq-config
+    depends_on:
+      postgres: {condition: service_healthy}
+  iam-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes: [*demo-keys]
+  rabbitmq:
+    environment:
+      RABBITMQ_CONFIG_FILE: /run/demo-broker/files/rabbitmq
+    volumes:
+      - demo-rabbitmq-config:/run/demo-broker:ro
+    depends_on: *demo-ready
+  platform-tenant-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes:
+      - *demo-keys
+      - demo-platform-files:/app/demo-data
+  company-membership-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes:
+      - *demo-keys
+      - demo-company-files:/app/demo-data
+  community-event-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes:
+      - *demo-keys
+      - demo-community-files:/app/demo-data
+  b2b-networking-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes: !override
+      - *demo-keys
+      - demo-b2b-files:/app/demo-data
+  billing-payment-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes: [*demo-keys]
+  notification-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes: !override
+      - *demo-keys
+      - demo-push-keys:/app/demo-push-keys
+  insights-audit-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes:
+      - *demo-keys
+      - demo-insights-files:/app/demo-data
+  ai-service:
+    pull_policy: build
+    depends_on: *demo-ready
+    volumes: [*demo-keys]
+  ai-model-catalog-init:
+    pull_policy: build
+    depends_on: *demo-ready
+  ai-models-init:
+    volumes: !override
+      - ./demo-snapshot/bundle/pull-models.sh:/opt/models/pull-models.sh:ro
+  gateway:
+    pull_policy: build
+  ai-demo-tls:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    volumes:
+      - *demo-keys
+      - ./demo-snapshot/ai-tls.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      ai-service: {condition: service_healthy}
+volumes:
+  demo-restore-state:
+  demo-company-files:
+  demo-platform-files:
+  demo-community-files:
+  demo-b2b-files:
+  demo-insights-files:
+  demo-push-keys:
+  demo-runtime-keys:
+  demo-rabbitmq-config:

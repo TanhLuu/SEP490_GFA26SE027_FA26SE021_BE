@@ -1,0 +1,5 @@
+using MediatR;
+
+using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
+namespace BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
+public sealed record InvitationAcceptanceView(MembershipInvitationView Invitation, MembershipApplicationView Application);

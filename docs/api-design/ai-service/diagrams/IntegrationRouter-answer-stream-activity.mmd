@@ -1,0 +1,24 @@
+flowchart TD
+    Start(("Start"))
+    N0["Nhận HTTP request"]
+    Start --> N0
+    N1["Xác thực machine JWT, caller và header"]
+    N0 --> N1
+    N2["Kiểm tra schema và phạm vi tenant nếu có"]
+    N1 --> N2
+    N3["Trợ lý đọc tài liệu"]
+    N2 --> N3
+    N4["Đọc PostgreSQL, kiểm tra dữ liệu/quyền cần thiết"]
+    N3 --> N4
+    N5["Khi cần: embedding truy xuất và chat đọc/soạn lời đáp"]
+    N4 --> N5
+    N6["Lưu kết quả sau xử lý nếu có"]
+    N5 --> N6
+    N7["Trả HTTP 200 + SSE"]
+    N6 --> N7
+    N1 -->|Lỗi| Failure
+    N6 -->|Lỗi| Failure
+    Failure["Trả lỗi theo Validation"]
+    End(("End"))
+    N7 --> End
+    Failure --> End

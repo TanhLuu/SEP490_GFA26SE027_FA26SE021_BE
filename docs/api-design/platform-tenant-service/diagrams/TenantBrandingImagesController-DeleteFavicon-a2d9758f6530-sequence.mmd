@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as TenantBrandingImagesController
+    participant P2 as DeleteTenantBrandingImageCommandHandler
+    participant P3 as TenantOperationalPolicy
+    participant P4 as TenantPolicyStore
+    participant P5 as PostgreSQL
+    P0->>P1: DELETE DeleteFavicon
+    P1->>P2: AuthorizeWriteAsync
+    P2->>P3: EnsureAsync
+    P3->>P4: TenantAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

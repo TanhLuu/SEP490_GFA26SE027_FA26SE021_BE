@@ -1,0 +1,18 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["Xác thực và kiểm tra policy"]
+    N1 --> N2
+    N3["SystemController.Info"]
+    N2 --> N3
+    N4["Trả HTTP 200"]
+    N3 --> N4
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N2 -->|Không đủ quyền| Failure
+    End(("End"))
+    N4 --> End
+    Failure --> End

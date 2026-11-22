@@ -1,0 +1,35 @@
+using MediatR;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.ManualCheckIn;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.VenueCheckIn;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetVenueCode;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetMyAttendance;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetEventAttendance;
+using BizConnect.CommunityEvent.Application.Features.CheckIn.Queries.GetCheckInRegistrations;
+using BizConnect.CommunityEvent.Application.Features.CheckIn;
+using BizConnect.CommunityEvent.Application.Common;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BizConnect.CommunityEvent.API.Controllers;
+[ApiController]
+[Route("api/tenants/{tenantId:guid}/events/{eventId:guid}")]
+public sealed class CheckInController(ISender sender) : ControllerBase
+{
+    /// <summary>Staff display: the rotating venue QR of the event (re-read every window).</summary>
+    [HttpGet("check-in/venue-code")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<VenueCodeDto> VenueCode(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetVenueCodeQuery(tenantId, eventId), ct);
+    /// <summary>The registered participant scans the venue QR: checks in the caller's own registration.</summary>
+    [HttpPost("check-in/venue")]
+    public Task<CheckInReceipt> Venue(Guid tenantId, Guid eventId, VenueCheckInRequest request, CancellationToken ct) => sender.Send(new VenueCheckInCommand(tenantId, eventId, request), ct);
+    [HttpPost("registrations/{registrationId:guid}/check-in/manual")]
+    public Task<CheckInReceipt> Manual(Guid tenantId, Guid eventId, Guid registrationId, CancellationToken ct) => sender.Send(new ManualCheckInCommand(tenantId, eventId, registrationId), ct);
+    [HttpGet("attendance")]
+    public Task<PageResult<AttendanceDto>> List(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? method = null) => sender.Send(new GetEventAttendanceQuery(tenantId, eventId, new(page, pageSize), method), ct);
+    [HttpGet("registrations/me/attendance")]
+    public Task<AttendanceDto?> Mine(Guid tenantId, Guid eventId, CancellationToken ct) => sender.Send(new GetMyAttendanceQuery(tenantId, eventId), ct);
+    [HttpGet("attendance/registrations")]
+    public async Task<PageResult<RegistrationCheckInDto>> Registrations(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20, string? status = null, bool? checkedIn = null, Guid? accountId = null, Guid? companyId = null)
+    {
+        return await sender.Send(new GetCheckInRegistrationsQuery(tenantId, eventId, new(page, pageSize), status, checkedIn, accountId, companyId), ct);
+    }
+}

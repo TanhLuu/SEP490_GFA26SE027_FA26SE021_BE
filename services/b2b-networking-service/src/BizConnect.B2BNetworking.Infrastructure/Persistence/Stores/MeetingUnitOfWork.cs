@@ -1,0 +1,37 @@
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Infrastructure.Persistence;
+using System.Data;
+using BizConnect.B2BNetworking.Application.Features.Meetings;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
+
+public sealed class MeetingUnitOfWork(B2BNetworkingDbContext db) : IMeetingUnitOfWork
+{
+    public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct)
+    {
+        if (db.ChangeTracker.HasChanges() || db.Database.CurrentTransaction is not null)
+            throw new RequestFailure(409, "MEETING_UNIT_OF_WORK_REQUIRED");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            var result = await operation(ct);
+            await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return result;
+        }
+        catch (Exception e) when (IsConflict(e))
+        {
+            await PostgresFailure.RollbackIfActiveAsync(tx, ct); db.ChangeTracker.Clear();
+            var pg = PostgresFailure.Find(e);
+            throw new RequestFailure(409, e is DbUpdateConcurrencyException ? "MEETING_VERSION_CONFLICT" :
+                pg?.ConstraintName == "IX_MeetingParticipant_MeetingId_AccountId" ? "MEETING_PARTICIPANT_CONFLICT" : "MEETING_STATE_CONFLICT");
+        }
+        catch { await PostgresFailure.RollbackIfActiveAsync(tx, ct); db.ChangeTracker.Clear(); throw; }
+    }
+    private static bool IsConflict(Exception e)
+    {
+        if (e is DbUpdateConcurrencyException) return true;
+        var pg = PostgresFailure.Find(e);
+        return pg?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation;
+    }
+}
