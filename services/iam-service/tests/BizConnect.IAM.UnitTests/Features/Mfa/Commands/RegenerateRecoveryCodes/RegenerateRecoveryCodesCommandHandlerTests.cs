@@ -1,0 +1,21 @@
+using BizConnect.IAM.UnitTests.Common;
+using Xunit;
+
+namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.RegenerateRecoveryCodes;
+
+public sealed class RegenerateRecoveryCodesCommandHandlerTests
+{
+
+
+    [Fact]
+    public async Task RegenerateReplacesCodes()
+    {
+        var f = new MfaFlow(recentMfa: true);
+        f.RecoveryCode(f.ActiveFactor(), "OLD-0001");
+
+        var result = await f.Regenerate();
+
+        Assert.Equal(8, result.RecoveryCodes.Count);
+        Assert.Equal(FixedClock.T0, f.H.Mfa.Codes[0].ExpiresAt);
+    }
+}

@@ -1,0 +1,38 @@
+# Khảo sát hội viên
+
+Service: Community & Event; Web/Mobile gọi qua Gateway `/community-event`.
+
+- AA/Staff có `COMMUNITY_SURVEY_MANAGE` tạo, sửa bản nháp, mở, đóng hoặc hủy khảo sát. Chỉ chọn `ALL_MEMBERS` (id null, đứng riêng) hoặc `MEMBERSHIP_PACKAGE` (id gói).
+- Mỗi doanh nghiệp hội viên ACTIVE được trả lời một lần. BE kiểm tra tư cách và gói hiện tại; POST lặp không tạo phản hồi mới.
+- Loại câu hỏi: SINGLE_CHOICE, MULTIPLE_CHOICE, TEXT, NUMBER, RATING. RATING chỉ nhận số nguyên 1–5.
+- Ẩn danh: câu trả lời không lưu account/company. Bảng ghi nhận tham gia chỉ có survey/company, không có khóa nối tới phản hồi hoặc thời điểm gửi. Không dùng khảo sát ẩn danh để chấm điểm hoạt động.
+- Trạng thái trả về: DRAFT, SCHEDULED (chưa đến giờ), OPEN, CLOSED, CANCELLED. Worker tự đóng khi hết hạn.
+
+## API
+
+Prefix `/api/tenants/{tenantId}/surveys`:
+
+| API | Sử dụng |
+|---|---|
+| GET /; GET /{id} | AA/Staff có quyền đọc, không yêu cầu gói SURVEYS để xem lịch sử |
+| POST /; PUT /{id}; POST /{id}/open hoặc close hoặc cancel | AA/Staff có quyền quản lý và quyền lợi SURVEYS |
+| GET /available | Business: danh sách đủ điều kiện, có `alreadySubmitted` |
+| GET /{id}/participation | Business: có `alreadySubmitted`; khi đã gửi không trả bảng hỏi để gửi lại |
+| POST /{id}/responses | `{answers}`; trả `{responseId,submittedAt,alreadySubmitted}`. Gửi trùng: hai trường đầu null, alreadySubmitted=true |
+| GET /{id}/results | AA/Staff có quyền đọc: tổng phản hồi, participatingCompanies, eligibleCompanies, eligibleParticipatingCompanies, participationRate, thống kê câu hỏi |
+| GET /{id}/questions/{questionId}/text-answers?page=1&pageSize=20 | AA/Staff có quyền đọc: phân trang `{items:[{text}],totalCount,page,pageSize}`; không lộ danh tính hoặc mã phản hồi |
+
+Tỷ lệ tham gia tính trên doanh nghiệp đủ điều kiện **hiện tại**, không phải danh sách đóng băng lúc mở. Nếu Company tạm không truy cập được hoặc vượt giới hạn 10.000 doanh nghiệp, các trường đủ điều kiện/tỷ lệ là null, phản hồi cũ vẫn đọc được. Phản hồi ẩn danh cũ không thể dựng lại doanh nghiệp đã tham gia.
+
+Khi mở thực tế, outbox `CommunitySurveyOpened` gửi topic `SURVEY_OPENED` cho chủ doanh nghiệp đúng đối tượng. Chạy lại không tạo thông báo trùng. Link chứa tenantId. Thông báo trong ứng dụng dùng SignalR và polling dự phòng, không dùng FCM. Khảo sát này chưa gửi email hoặc nhắc hạn tự động.
+
+Migration `HardenSurveyParticipation`: thêm survey_participations, thu hẹp constraint đối tượng, backfill từ phản hồi không ẩn danh và trigger bảo vệ RATING. Migration dừng nếu còn đối tượng COMPANY, khảo sát ẩn danh OPEN đã có phản hồi, hoặc điểm cũ không hợp lệ; không tự mở rộng đối tượng hoặc sửa nội dung phản hồi cũ.
+
+
+## Business: bộ lọc hoạt động (17/10/2026)
+
+GET `/api/tenants/{tenant}/surveys/available` nhận thêm `view=pending|submitted` (không bắt buộc). Bỏ view giữ hành vi cũ: khảo sát đang mở đủ điều kiện.
+- `pending`: đang mở trong thời gian nhận trả lời và doanh nghiệp chưa gửi.
+- `submitted`: khảo sát OPEN/CLOSED mà doanh nghiệp đã gửi, gồm khảo sát đã đóng. Vẫn xác minh doanh nghiệp/hội viên và đối tượng hiện tại; không mở dữ liệu doanh nghiệp khác. Không đòi mua lại tính năng SURVEYS chỉ để xem xác nhận lịch sử.
+- Bộ lọc áp dụng tại SQL trước COUNT và phân trang. `SurveySummary.questionCount` bổ sung số câu hỏi. Không có phản hồi, lựa chọn, tài khoản hay thời gian gửi được thêm vào bảng participation ẩn danh.
+- View lạ trả 400; không rơi về danh sách tất cả. Không thay schema/migration.

@@ -1,0 +1,13 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Service gọi
+    participant P1 as AI gRPC
+    participant P2 as Đồng bộ quyền AI
+    participant P3 as PostgreSQL
+    P0->>P1: Gửi request và metadata
+    P1->>P1: Xác thực caller, chọn phạm vi tenant nếu có
+    P1->>P2: Chuyển dữ liệu đã kiểm tra
+    P2->>P3: Kiểm tra revision và lưu projection quyền/model/hạn mức
+    P3-->>P2: Dữ liệu hoặc trạng thái lưu
+    P2-->>P1: Kết quả theo hợp đồng API
+    P1-->>P0: gRPC OK

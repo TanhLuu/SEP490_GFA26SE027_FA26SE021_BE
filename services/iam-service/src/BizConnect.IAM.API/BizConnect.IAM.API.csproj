@@ -1,13 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <UserSecretsId>bizconnect-iam-api-local-development</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.84.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BizConnect.IAM.Application/BizConnect.IAM.Application.csproj" />
     <ProjectReference Include="../BizConnect.IAM.Infrastructure/BizConnect.IAM.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Server" Link="Protos\account_service.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\association_admin_access.proto" GrpcServices="Server" Link="Protos\association_admin_access.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\company_owner_access.proto" GrpcServices="Server" Link="Protos\company_owner_access.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\insights\v1\audit_sync.proto" GrpcServices="Server" Link="Protos\audit_sync.proto" />
+  </ItemGroup>
 </Project>
-

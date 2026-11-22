@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as MeController
+    participant P2 as GetMyProfileQueryHandler
+    participant P3 as AccountActions
+    participant P4 as AccountLifecycleStore
+    participant P5 as PostgreSQL
+    P0->>P1: GET Profile
+    P1->>P2: Handle
+    P2->>P3: ProfileAsync
+    P3->>P4: WasProvisionedAsAssociationAdministratorAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

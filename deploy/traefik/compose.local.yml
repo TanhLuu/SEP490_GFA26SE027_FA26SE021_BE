@@ -1,0 +1,6 @@
+# Local edge only. No Gateway or application container is created by this file.
+services:
+  traefik:
+    extends:
+      file: ../docker-compose.traefik.yml
+      service: traefik

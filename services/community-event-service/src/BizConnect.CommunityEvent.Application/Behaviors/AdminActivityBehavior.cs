@@ -1,0 +1,40 @@
+using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.Features.Content;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.ArchiveArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.DeleteArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.DuplicateArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.PublishArticle;
+using BizConnect.CommunityEvent.Application.Features.Content.Commands.RestoreArticle;
+using MediatR;
+
+namespace BizConnect.CommunityEvent.Application.Behaviors;
+
+/// <summary>One administrative change for the audit log of an association.</summary>
+public sealed record AdminActivityEntry(string Action, string ResourceType, Guid? ResourceId, Guid TenantId);
+
+/// <summary>The association news commands recorded in the audit log once they succeed.</summary>
+public static class AdminActivityRules
+{
+    public static AdminActivityEntry? Describe(object request, object? response) => request switch
+    {
+        PublishArticleCommand c => new("Article_PUBLISHED", "Article", c.Id, c.TenantId),
+        ArchiveArticleCommand c => new("Article_ARCHIVED", "Article", c.Id, c.TenantId),
+        RestoreArticleCommand c => new("Article_RESTORED", "Article", c.ArticleId, c.Tenant),
+        DeleteArticleCommand c => new("Article_DELETED", "Article", c.ArticleId, c.Tenant),
+        DuplicateArticleCommand c => new("Article_DUPLICATED", "Article", (response as ArticleResponse)?.ArticleId ?? c.ArticleId, c.TenantId),
+        _ => null
+    };
+}
+
+/// <summary>Records a successful administrative command; a failed one throws before it is recorded.</summary>
+public sealed class AdminActivityBehavior<TRequest, TResponse>(IAdminActivityLog log) : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : notnull
+{
+    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+    {
+        var response = await next();
+        if (AdminActivityRules.Describe(request, response) is { } entry)
+            await log.RecordAsync(entry.Action, entry.ResourceType, entry.ResourceId, entry.TenantId, cancellationToken);
+        return response;
+    }
+}

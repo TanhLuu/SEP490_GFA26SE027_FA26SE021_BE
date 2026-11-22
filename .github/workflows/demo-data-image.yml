@@ -1,0 +1,57 @@
+name: Demo Data Image
+# Publishes the private bizconnect-demo-data image from bundle.zip attached to the private
+# "demo-snapshot" release. After replacing that asset, run this workflow manually.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "compose.yml"
+      - "compose.build.yml"
+      - "deploy/docker-compose.yml"
+      - "deploy/docker-compose.observability.yml"
+      - "deploy/compose.server.yml"
+      - "deploy/server.conf"
+      - "deploy/demo-snapshot/**"
+      - ".github/workflows/demo-data-image.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: demo-data-image
+  cancel-in-progress: false
+jobs:
+  publish:
+    name: Build and publish demo-data image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download private snapshot bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download demo-snapshot --repo "$GITHUB_REPOSITORY" --pattern bundle.zip --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/bundle.zip" -d deploy/demo-snapshot
+          rm "$RUNNER_TEMP/bundle.zip"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish
+        run: |
+          export BIZCONNECT_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          python3 deploy/demo-snapshot/publish_data_image.py --push
+
+      - name: Remove private bundle
+        if: always()
+        run: rm -rf deploy/demo-snapshot/bundle

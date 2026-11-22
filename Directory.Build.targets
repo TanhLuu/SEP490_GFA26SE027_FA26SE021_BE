@@ -1,0 +1,66 @@
+﻿<Project>
+  <!-- Source-linked infrastructure only: no shared business models or cross-service ProjectReference. -->
+  <PropertyGroup>
+    <RedisApplicationProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Application'))</RedisApplicationProject>
+    <RedisInfrastructureProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Infrastructure'))</RedisInfrastructureProject>
+    <RedisApiProject>$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.API'))</RedisApiProject>
+  </PropertyGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Domain'))">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Time/VietnamTime.cs" Link="Time/VietnamTime.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisApplicationProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisContracts.cs" Link="Caching/RedisContracts.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Application' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Application'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileContracts.cs" Link="Storage/PrivateFileContracts.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Storage/PrivateFileStorage.cs" Link="Storage/PrivateFileStorage.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisRuntime.cs" Link="Caching/RedisRuntime.cs" />
+    <PackageReference Include="StackExchange.Redis" Version="2.9.25" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.InsightsAudit.Infrastructure'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisDbInvalidation.cs" Link="Caching/RedisDbInvalidation.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisApiProject)' == 'True' Or '$(MSBuildProjectName)' == 'BizConnect.Gateway'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisHttp.cs" Link="Caching/RedisHttp.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Observability/Observability.cs" Link="Observability/Observability.cs" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
+  </ItemGroup>
+  <!-- View-only documents: one stamped page image instead of the original file (company and association dossiers). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Documents/ProtectedDocumentPages.cs" Link="Documents/ProtectedDocumentPages.cs" />
+    <PackageReference Include="PDFtoImage" Version="5.4.0" />
+  </ItemGroup>
+  <!-- Association data scope: PostgreSQL session settings (row-level security, per-association schema). -->
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantData.cs" Link="Tenancy/TenantData.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemas.cs" Link="Tenancy/TenantSchemas.cs" />
+  </ItemGroup>
+  <!-- Database CHECK constraints derived from enum columns stored by name. -->
+  <ItemGroup Condition="'$(RedisInfrastructureProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/EnumCheckConstraints.cs" Link="Persistence/EnumCheckConstraints.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/IntegrationRetention.cs" Link="Persistence/IntegrationRetention.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/SystemSeedState.cs" Link="Persistence/SystemSeedState.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/OwnedDatabaseStartup.cs" Link="Persistence/OwnedDatabaseStartup.cs" />
+  </ItemGroup>
+  <!-- Field encryption of personal data (phone, contact e-mail, tax id) with blind indexes. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Protection/PersonalData.cs" Link="Protection/PersonalData.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RedisApiProject)' == 'True'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantDataHttp.cs" Link="Tenancy/TenantDataHttp.cs" />
+  </ItemGroup>
+  <!-- Per-association schema endpoints/commands: only APIs that store association data in their own schemas. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Tenancy/TenantSchemaHttp.cs" Link="Tenancy/TenantSchemaHttp.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisSignalR.cs" Link="Caching/RedisSignalR.cs" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="8.0.21" />
+  </ItemGroup>
+</Project>

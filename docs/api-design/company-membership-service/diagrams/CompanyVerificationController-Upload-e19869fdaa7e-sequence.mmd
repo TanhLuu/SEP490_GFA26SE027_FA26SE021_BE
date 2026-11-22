@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as CompanyVerificationController
+    participant P2 as UploadVerificationDocumentCommandHandler
+    participant P3 as CompanyVerificationActions
+    participant P4 as CompanyStore
+    participant P5 as PostgreSQL
+    P0->>P1: POST Upload
+    P1->>P2: HandleCoreAsync
+    P2->>P3: CompanyAsync
+    P3->>P4: FindAsync
+    P4->>P5: Truy vấn / lưu theo method source
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

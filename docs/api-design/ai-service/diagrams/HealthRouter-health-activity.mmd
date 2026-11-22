@@ -1,0 +1,13 @@
+flowchart TD
+    Start(("Start"))
+    N0["Nhận HTTP request"]
+    Start --> N0
+    N1["Kiểm tra tiến trình"]
+    N0 --> N1
+    N2["Trả HTTP 200"]
+    N1 --> N2
+    N1 -->|Lỗi| Failure
+    Failure["Trả lỗi theo Validation"]
+    End(("End"))
+    N2 --> End
+    Failure --> End

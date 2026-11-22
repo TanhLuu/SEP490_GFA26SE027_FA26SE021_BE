@@ -1,0 +1,82 @@
+import asyncio
+
+from app.core.config import Settings
+from app.db.session import Database
+from app.features.advisory.schemas import AssistantRequest
+from app.features.execution.advisory_support import normalized_text, validate_request
+from app.features.execution.schemas import ExecutionResult
+from app.core.errors import ErrorCode, ExecutionError
+from app.features.execution.grounded_execution import GroundedExecutionService, create_grounded_execution_service
+from app.features.entitlement.service import require_entitlement
+from app.providers.base import DeltaSink
+
+
+class GroundedAssistantService:
+    def __init__(self, grounded: GroundedExecutionService, settings: Settings):
+        self.grounded, self.settings = grounded, settings
+
+    async def answer(self, request: AssistantRequest, *, service_subject: str | None = None,
+                     on_delta: DeltaSink | None = None) -> ExecutionResult:
+        from copy import copy
+        from app.features.entitlement.usage_policy import effective_settings
+        runtime = await effective_settings(self.grounded.execution.database, self.settings)
+        grounded = copy(self.grounded)
+        grounded.settings = runtime
+        grounded.execution = copy(self.grounded.execution)
+        grounded.execution.settings = runtime
+        service = GroundedAssistantService(grounded, runtime)
+        # Keep provider streaming internally, but publish text only after validation and persistence.
+        # This prevents even transient prompt markers or wrong-language deltas reaching any client.
+        async def hold_delta(_text):
+            pass
+
+        try:
+            async with asyncio.timeout(runtime.document_workflow_timeout_seconds):
+                result = await service._answer(request, service_subject=service_subject,
+                    on_delta=hold_delta if on_delta is not None else None)
+        except TimeoutError:
+            raise ExecutionError(ErrorCode.TIMEOUT) from None
+        if on_delta is not None and result.status == "SUCCEEDED" and result.content and not result.duplicate:
+            await on_delta(result.content)
+        return result
+
+    async def _answer(self, request: AssistantRequest, *, service_subject: str | None = None,
+                      on_delta: DeltaSink | None = None) -> ExecutionResult:
+        request = validate_request(request, AssistantRequest, ErrorCode.ASSISTANT_INVALID_INPUT)
+        if len(request.user_message) > self.settings.assistant_max_input_chars:
+            raise ExecutionError(ErrorCode.QUESTION_TOO_LONG, max_question_chars=self.settings.assistant_max_input_chars)
+        message = normalized_text(request.user_message, self.settings.assistant_max_input_chars, self.settings, ErrorCode.ASSISTANT_INVALID_INPUT)
+        document_type = self.settings.association_document_source_type
+        if (not document_type or set(request.source_types or ()) != {document_type}
+                or request.association_document_ids is None):
+            raise ExecutionError(ErrorCode.ASSISTANT_INVALID_INPUT)
+        if request.document_selection_ids is not None:
+            if not set(request.document_selection_ids) <= set(request.association_document_ids):
+                raise ExecutionError(ErrorCode.ASSISTANT_INVALID_INPUT)
+            request=request.model_copy(update={'association_document_ids':request.document_selection_ids})
+        if request.conversation_id is not None:
+            from app.features.assistant.conversations import ConversationService
+            try:
+                return await ConversationService(self.grounded.execution.database, self.settings).answer(
+                    request, service_subject, message, self.grounded, on_delta)
+            except ExecutionError as error:
+                if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
+                    raise
+                return await self.no_evidence(request)
+        from app.features.assistant.conversations import ConversationService
+        return await ConversationService(self.grounded.execution.database, self.settings).semantic_stateless(
+            request, service_subject, message, self.grounded, on_delta)
+
+    async def no_evidence(self, request):
+        database = self.grounded.execution.database
+        if database.sessions is None:
+            raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
+        async with database.sessions() as session:
+            await require_entitlement(session, request.tenant_id)
+        # Owning Company supplies this approved DB policy; no fabricated execution or token charge.
+        return ExecutionResult(None, "SUCCEEDED", None, None, content=request.no_evidence_message,
+            retrieved_chunk_count=0, no_evidence=True)
+
+
+def create_grounded_assistant_service(database: Database, settings: Settings):
+    return GroundedAssistantService(create_grounded_execution_service(database, settings), settings)

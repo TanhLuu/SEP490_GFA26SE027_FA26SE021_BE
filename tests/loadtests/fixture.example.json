@@ -1,0 +1,14 @@
+{
+  "tenantId": "REPLACE_WITH_REAL_TENANT_GUID",
+  "accessToken": "OPTIONAL_B2B_ACCESS_TOKEN",
+  "eventId": "REPLACE_WITH_REAL_TEST_EVENT_GUID",
+  "staffToken": "STAFF_TOKEN_WITH_EVENT_CHECKIN_PERMISSION",
+  "participants": [
+    {
+      "accessToken": "TOKEN_OF_FIRST_CONFIRMED_REGISTERED_PARTICIPANT"
+    },
+    {
+      "accessToken": "TOKEN_OF_SECOND_CONFIRMED_REGISTERED_PARTICIPANT"
+    }
+  ]
+}

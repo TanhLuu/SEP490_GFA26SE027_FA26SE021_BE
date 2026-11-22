@@ -1,0 +1,7 @@
+.local/
+results/
+test-run-summary.json
+fixture.json
+reports/*.docx
+reports/*.html
+reports/*.evidence-hashes.json

@@ -1,0 +1,110 @@
+{
+  "capturedAtUtc": "2026-11-19T20:00:19.620Z",
+  "scope": "Delivered acceptance scripts after harness corrections; not a retrospective hash of each earlier execution",
+  "files": [
+    {
+      "file": "ai.cjs",
+      "sha256": "c35fe1fba39c2f355fcbe846c8eedfa8e6f73a4e496818da4869898597009a0d"
+    },
+    {
+      "file": "authenticated-load.cjs",
+      "sha256": "625171134680559dfe967bd17c649ab055908353385aba6a4020c6a634389b5b"
+    },
+    {
+      "file": "authenticated-load.js",
+      "sha256": "9c729ef48ea9f70f637a0939c499b1602b77f88996277804a90dc3a765c24552"
+    },
+    {
+      "file": "citation_grounding.py",
+      "sha256": "e322c0f0039286a59b0efd3d2cacd93d2d291bab7a4f9215dbc707e034273672"
+    },
+    {
+      "file": "common.cjs",
+      "sha256": "7098bd7968c36d4d9c945ae213c2e4da9d6d61a7c0848073e1b70388160b0e67"
+    },
+    {
+      "file": "db_checks.py",
+      "sha256": "4cf776a3e6e7aea2ea9d1f0383122d471ede19b9727d9ee5b754680a43d741be"
+    },
+    {
+      "file": "mobile-evidence.cjs",
+      "sha256": "efd9b634aa91a574166a6c857b6b6d2c3ba9eb59a9d2937bdd7ec5387ce10f84"
+    },
+    {
+      "file": "mobile-manual.cjs",
+      "sha256": "64eb29882c2a08129327418886a582ce3acb0d28d6e7627c9b4135f1b2e721d2"
+    },
+    {
+      "file": "mobile.cjs",
+      "sha256": "27f8baf625d6113dad88c49833745ebf2fc21a51cac32a1212fe9d63e56c304a"
+    },
+    {
+      "file": "model_checks.py",
+      "sha256": "6694637789c6326ecb4f004392976b64deb86ec06efaac4f7877317ce0a2b8c2"
+    },
+    {
+      "file": "operations.py",
+      "sha256": "79b77924d78c94664b46a76b1fd94511f06941b4079bc0a872b937fb544f8f7c"
+    },
+    {
+      "file": "performance.cjs",
+      "sha256": "def55a56f5e992a6536e767d2cb827fca8b5d7cd41caf90e631dc188f9145fd3"
+    },
+    {
+      "file": "performance.js",
+      "sha256": "7ca27b4dd0c1fc4c653d5e4ffd2b7617b27cc5aa6bf4ef2864853afdc9659fb3"
+    },
+    {
+      "file": "qr-display.cjs",
+      "sha256": "00c66f6e8b1124996e2c4fee5c935445d684be496f940be2dd64bf02107dd749"
+    },
+    {
+      "file": "README.md",
+      "sha256": "21bf11892407c47e9fe7bec4a469d0fb177cd3e986ddba47ddafae692abbe221"
+    },
+    {
+      "file": "realtime.cjs",
+      "sha256": "c82de349958827d126b287094dd500d4cfd31a1a9c580ad6afc6cb8ff7581fc5"
+    },
+    {
+      "file": "report.cjs",
+      "sha256": "e171fb6eb4288e1f01dcdeac45b25a3775b08aa367dfd2bfceb87de0aa156cda"
+    },
+    {
+      "file": "restart_recovery.py",
+      "sha256": "38a2ca167459f971e897ee5e6112f01e2824fb1cc4b3a36a5237ba7f1f978794"
+    },
+    {
+      "file": "run.ps1",
+      "sha256": "ad8932bcce9151a2397c88f6f0383dc627b9899c40bbc4fa5329f7155dbc9cda"
+    },
+    {
+      "file": "scheduled-backup-worker.ps1",
+      "sha256": "0f96a13d0efd332a09a552f12f588cb51469b42140c846f677275b648821cfb1"
+    },
+    {
+      "file": "scheduled-backup.ps1",
+      "sha256": "d342177f09d2a96692a7aa698f8c5c8de9b4326d6aefcad2dd35517ba30b9917"
+    },
+    {
+      "file": "security.cjs",
+      "sha256": "c1ed4eccdb1e3ea852c6b22a45a9d466c6ab62d55352dab9326db5d782442b9d"
+    },
+    {
+      "file": "super_admin.cjs",
+      "sha256": "86422fd8cd95f6fed3cdd371fd3f39a331a3587f1e530b736c8d798766e06259"
+    },
+    {
+      "file": "TEST-PLAN.md",
+      "sha256": "deafe7ebd8074106a072d6adcd0f6de3bb5400e6853b306647f60d2e97302988"
+    },
+    {
+      "file": "web.cjs",
+      "sha256": "0d7caa36f16a0026228ab71ccefcbc41d5ef77c5e2c6199a63493cb09fe8a9e2"
+    },
+    {
+      "file": "web_superadmin.cjs",
+      "sha256": "bc3fe5640e8d588dec776a95bfb81b3918f9b1c9efa891d3db5467e88afff573"
+    }
+  ]
+}

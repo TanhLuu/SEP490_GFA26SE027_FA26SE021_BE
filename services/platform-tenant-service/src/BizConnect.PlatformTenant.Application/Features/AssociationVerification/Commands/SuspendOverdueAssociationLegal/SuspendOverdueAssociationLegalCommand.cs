@@ -1,0 +1,4 @@
+using MediatR;
+
+namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.SuspendOverdueAssociationLegal;
+public sealed record SuspendOverdueAssociationLegalCommand(Guid verificationId, AssociationVerificationVersion input) : IRequest<AssociationLegalView>;

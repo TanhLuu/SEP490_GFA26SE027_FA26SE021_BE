@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hashes Test@12345 with the real IAM AccountPasswordHasher (PBKDF2, 210 000 iterations). -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\..\..\..\..\services\iam-service\src\BizConnect.IAM.Infrastructure\BizConnect.IAM.Infrastructure.csproj" /></ItemGroup>
+</Project>

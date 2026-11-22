@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminTenantStorageController
+    participant P2 as GetTenantStorageStatusQueryHandler
+    participant P3 as ServiceTenantStorage
+    P0->>P1: GET Get
+    P1->>P2: Handle
+    P2->>P3: StatusAsync
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

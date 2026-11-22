@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
@@ -8,10 +8,38 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Domain/BizConnect.InsightsAudit.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Application/BizConnect.InsightsAudit.Application.csproj" />
+    <ProjectReference Include="../../src/BizConnect.InsightsAudit.Infrastructure/BizConnect.InsightsAudit.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Common\" />
+    <Folder Include="Domain\" />
+    <Folder Include="Features\Audit\" />
+    <Folder Include="Features\Audit\Queries\GetAuditActors\" />
+    <Folder Include="Features\Audit\Queries\SearchAudit\" />
+    <Folder Include="Features\Exports\" />
+    <Folder Include="Features\Exports\Commands\ProcessExports\" />
+    <Folder Include="Features\Exports\Commands\QueueExport\" />
+    <Folder Include="Features\Exports\Queries\DownloadExport\" />
+    <Folder Include="Features\Exports\Queries\GetExport\" />
+    <Folder Include="Features\Exports\Queries\GetExports\" />
+    <Folder Include="Features\MemberEngagement\" />
+    <Folder Include="Features\MemberEngagement\Commands\EvaluateEngagementFlags\" />
+    <Folder Include="Features\MemberEngagement\Commands\QueueEngagementNarrative\" />
+    <Folder Include="Features\MemberEngagement\Commands\RequestEngagementEvaluation\" />
+    <Folder Include="Features\MemberEngagement\Commands\RunEngagementNarrativeJob\" />
+    <Folder Include="Features\MemberEngagement\Commands\UpdateEngagementSchedule\" />
+    <Folder Include="Features\MemberEngagement\Commands\UpdateEngagementSettings\" />
+    <Folder Include="Features\MemberEngagement\Queries\GetEngagementNarrativeJob\" />
+    <Folder Include="Features\MemberEngagement\Queries\GetEngagementRisks\" />
+    <Folder Include="Features\MemberEngagement\Queries\GetEngagementSchedule\" />
+    <Folder Include="Features\MemberEngagement\Queries\GetEngagementSettings\" />
+    <Folder Include="Features\MemberEngagement\Queries\GetEngagementTrainingData\" />
+    <Folder Include="Features\Reports\" />
+    <Folder Include="Features\Reports\Queries\GetReport\" />
   </ItemGroup>
 </Project>
-

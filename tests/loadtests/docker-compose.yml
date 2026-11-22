@@ -1,0 +1,16 @@
+# Standalone monitoring for a backend running outside the main Compose stack.
+# Use the repository-root Compose to run the k6 container against its Gateway.
+services:
+  prometheus:
+    extends:
+      file: ../../deploy/docker-compose.observability.yml
+      service: prometheus
+  grafana:
+    extends:
+      file: ../../deploy/docker-compose.observability.yml
+      service: grafana
+volumes:
+  prometheus-data:
+    name: k6_prometheus_data
+  grafana-data:
+    name: k6_grafana_data

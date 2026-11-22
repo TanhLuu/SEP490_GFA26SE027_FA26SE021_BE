@@ -1,0 +1,18 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Service gọi
+    participant P1 as AI HTTP
+    participant P2 as Lưu cấu hình model
+    participant P3 as PostgreSQL
+    participant P4 as Provider / Ollama
+    P0->>P1: PUT /internal/ai/admin/models/{model_code}
+    P1->>P1: Xác thực caller, chọn phạm vi tenant nếu có
+    P1->>P2: Chuyển dữ liệu đã kiểm tra
+    P2->>P3: Đọc provider
+    P3-->>P2: Dữ liệu hoặc trạng thái lưu
+    P2->>P4: Khi cần: Nếu provider hỗ trợ: đọc metadata khả năng model, không sinh nội dung
+    P4-->>P2: Kết quả kiểm tra / inference
+    P2->>P3: Lưu kết quả sau xử lý nếu có
+    P3-->>P2: Hoàn tất lưu
+    P2-->>P1: Kết quả theo hợp đồng API
+    P1-->>P0: HTTP 200

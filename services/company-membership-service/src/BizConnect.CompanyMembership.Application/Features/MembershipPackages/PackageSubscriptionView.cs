@@ -1,0 +1,5 @@
+using BizConnect.CompanyMembership.Domain.Entities;
+using MediatR;
+
+namespace BizConnect.CompanyMembership.Application.Features.MembershipPackages;
+public sealed record PackageSubscriptionView(MembershipPackageSubscription Subscription, MembershipPackageVersion PackageVersion);

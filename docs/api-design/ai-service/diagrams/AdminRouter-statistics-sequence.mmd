@@ -1,0 +1,13 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Service gọi
+    participant P1 as AI HTTP
+    participant P2 as Tổng hợp thực thi
+    participant P3 as PostgreSQL
+    P0->>P1: GET /internal/ai/admin/statistics
+    P1->>P1: Xác thực caller, chọn phạm vi tenant nếu có
+    P1->>P2: Chuyển dữ liệu đã kiểm tra
+    P2->>P3: Tổng hợp execution theo model qua các schema hiệp hội
+    P3-->>P2: Dữ liệu hoặc trạng thái lưu
+    P2-->>P1: Kết quả theo hợp đồng API
+    P1-->>P0: HTTP 200

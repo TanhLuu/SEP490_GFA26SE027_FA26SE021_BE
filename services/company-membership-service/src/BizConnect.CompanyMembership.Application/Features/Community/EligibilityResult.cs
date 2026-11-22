@@ -1,0 +1,4 @@
+using MediatR;
+
+namespace BizConnect.CompanyMembership.Application.Features.Community;
+public sealed record EligibilityResult(Guid TenantId, bool CriteriaValid, IReadOnlyList<Guid> MembershipIds);

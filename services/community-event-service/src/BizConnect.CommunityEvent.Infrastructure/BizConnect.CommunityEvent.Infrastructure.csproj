@@ -3,12 +3,31 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.11" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.18" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.18" PrivateAssets="all" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.8" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.14.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.84.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.30.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.84.0" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BizConnect.CommunityEvent.Application/BizConnect.CommunityEvent.Application.csproj" />
     <ProjectReference Include="../BizConnect.CommunityEvent.Domain/BizConnect.CommunityEvent.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The clients and workers moved from the API use the framework namespaces the Web SDK imports implicitly. -->
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <Using Include="System.Net.Http.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\company\v1\membership_context.proto" GrpcServices="Client" Link="Protos\membership_context.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\platform\v1\platform_capability.proto" GrpcServices="Client" Link="Protos\platform_capability.proto" />
+  </ItemGroup>
 </Project>
-

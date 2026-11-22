@@ -1,0 +1,72 @@
+# Apply after docker-compose.yml. Inject private service env files and trust/key
+# mounts outside the checkout; never copy their contents into this file.
+services:
+  gateway:
+    env_file: ${GATEWAY_RUNTIME_ENV_FILE:?Select exact browser origins and Gateway deployment settings}
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${GATEWAY_ENVIRONMENT:-Development}
+  iam-service:
+    environment: !reset {}
+    env_file: ${IAM_RUNTIME_ENV_FILE:?Select the completed IAM runtime environment file}
+    volumes:
+      - ${IAM_RUNTIME_SECRETS_DIR:?Select the IAM key and TLS directory}:/run/secrets:ro
+  platform-tenant-service:
+    environment: !reset {}
+    env_file: ${PLATFORM_RUNTIME_ENV_FILE:?Select the completed Platform runtime environment file}
+    volumes:
+      - ${PLATFORM_RUNTIME_SECRETS_DIR:?Select the Platform key and TLS directory}:/run/secrets:ro
+  company-membership-service:
+    environment: !reset {}
+    env_file: ${COMPANY_RUNTIME_ENV_FILE:?Select the completed Company runtime environment file}
+    volumes:
+      - ${COMPANY_RUNTIME_SECRETS_DIR:?Select the Company key and trust directory}:/run/secrets:ro
+  # Existing Company identity adapter only permits https://localhost:5100.
+  # Forward TLS bytes in its private network namespace; IAM still terminates TLS
+  # and validates sessions. This relay never parses headers or handles tokens.
+  company-iam-relay:
+    image: node:22
+    network_mode: service:company-membership-service
+    depends_on: [company-membership-service]
+    command:
+      - node
+      - -e
+      - >-
+        require('net').createServer(c=>{
+        const u=require('net').connect(8081,'iam-service');
+        c.pipe(u);u.pipe(c);
+        c.on('error',()=>u.destroy());u.on('error',()=>c.destroy());
+        c.on('close',()=>u.destroy());u.on('close',()=>c.destroy());
+        }).listen(5100,'127.0.0.1');
+  notification-service:
+    environment: !reset {}
+    env_file: ${NOTIFICATION_RUNTIME_ENV_FILE:?Select the completed Notification runtime environment file}
+    volumes:
+      - ${NOTIFICATION_RUNTIME_SECRETS_DIR:?Select the Notification trust directory}:/run/secrets:ro
+  billing-payment-service:
+    environment: !reset {}
+    env_file: ${BILLING_RUNTIME_ENV_FILE:?Select the completed Billing runtime environment file}
+    volumes:
+      - ${BILLING_RUNTIME_SECRETS_DIR:?Select the Billing trust directory}:/run/secrets:ro
+  ai-service:
+    build:
+      context: ../services/ai-service
+      dockerfile: Dockerfile
+    env_file: ${AI_RUNTIME_ENV_FILE:?Select the completed AI runtime environment file}
+    volumes:
+      - ${AI_RUNTIME_SECRETS_DIR:?Select the AI public trust directory}:/run/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Private Docker DNS only. No host port and no public Gateway route.
+  community-event-service:
+    environment: !reset {}
+    env_file: ${COMMUNITY_RUNTIME_ENV_FILE:?Select the Community IAM and private lookup/AI signer environment file}
+    volumes:
+      - ${COMMUNITY_RUNTIME_SECRETS_DIR:?Select the Community TLS/trust directory}:/run/secrets:ro
+  b2b-networking-service:
+    environment: !reset {}
+    env_file: ${B2B_RUNTIME_ENV_FILE:?Select the B2B IAM trust and dedicated private lookup signer environment file}
+    volumes:
+      - ${B2B_RUNTIME_SECRETS_DIR:?Select the B2B TLS and public trust directory}:/run/secrets:ro
+  insights-audit-service:
+    profiles: [optional-insights]

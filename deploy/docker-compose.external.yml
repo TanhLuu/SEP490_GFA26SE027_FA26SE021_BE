@@ -10,8 +10,15 @@ services:
     depends_on: !reset {}
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=platform_tenant_db;Username=platform_tenant_user;Password=${PLATFORM_TENANT_DB_PASSWORD:-platform_tenant_dev_password}"
+      Jwt__Issuer: "${IAM_JWT_ISSUER:-}"
+      Jwt__Audience: "${IAM_JWT_AUDIENCE:-}"
+      Jwt__KeyId: "${IAM_JWT_KEY_ID:-}"
+      Jwt__PublicKeyPem: "${IAM_JWT_PUBLIC_KEY_PEM:-}"
+      Jwt__IamBaseUrl: "${IAM_HTTPS_BASE_URL:-}"
   company-membership-service:
-    depends_on: !reset {}
+    depends_on: !override
+      rabbitmq:
+        condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=company_membership_db;Username=company_membership_user;Password=${COMPANY_MEMBERSHIP_DB_PASSWORD:-company_membership_dev_password}"
   community-event-service:
@@ -23,7 +30,9 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=b2b_networking_db;Username=b2b_networking_user;Password=${B2B_NETWORKING_DB_PASSWORD:-b2b_networking_dev_password}"
   billing-payment-service:
-    depends_on: !reset {}
+    depends_on: !override
+      rabbitmq:
+        condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
   notification-service:
@@ -34,6 +43,18 @@ services:
     depends_on: !reset {}
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres-pgvector;Port=5432;Database=insights_audit_db;Username=insights_audit_user;Password=${INSIGHTS_AUDIT_DB_PASSWORD:-insights_audit_dev_password}"
+  ai-service:
+    depends_on: !override
+      ai-model-catalog-init:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres-pgvector:5432/ai_db"
+  ai-model-catalog-init:
+    depends_on: !override
+      ai-models-init:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres-pgvector:5432/ai_db"
 
 networks:
   default:

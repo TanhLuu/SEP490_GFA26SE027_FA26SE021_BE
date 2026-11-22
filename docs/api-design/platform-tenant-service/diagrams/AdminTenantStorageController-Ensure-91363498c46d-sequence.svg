@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="718" viewBox="0 0 860 718" role="img">
+<title>AdminTenantStorageController.Ensure — Sequence Diagram</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#466582"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Segoe UI, sans-serif">
+<text x="430.0" y="27" text-anchor="middle" fill="#172b4d" font-size="16"><tspan x="430.0" dy="0">Admin Tenant Storage Controller.Ensure — Sequence Diagram</tspan></text>
+<rect x="68.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="145.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="145.0" dy="0">Client</tspan></text>
+<line x1="145.0" y1="122" x2="145.0" y2="670" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="258.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="335.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="335.0" dy="0">Admin Tenant Storage</tspan><tspan x="335.0" dy="16">Controller</tspan></text>
+<line x1="335.0" y1="122" x2="335.0" y2="670" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="448.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="525.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="525.0" dy="0">Ensure Tenant Storage</tspan><tspan x="525.0" dy="16">Command Handler</tspan></text>
+<line x1="525.0" y1="122" x2="525.0" y2="670" stroke="#97aabe" stroke-dasharray="5 5"/>
+<rect x="638.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
+<text x="715.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="715.0" dy="0">Service Tenant Storage</tspan></text>
+<line x1="715.0" y1="122" x2="715.0" y2="670" stroke="#97aabe" stroke-dasharray="5 5"/>
+<line x1="145.0" y1="138" x2="335.0" y2="138" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="240.0" y="112" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="240.0" dy="0">POST Ensure</tspan></text>
+<line x1="335.0" y1="210" x2="525.0" y2="210" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="430.0" y="184" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="430.0" dy="0">Handle</tspan></text>
+<line x1="525.0" y1="282" x2="715.0" y2="282" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
+<text x="620.0" y="256" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="620.0" dy="0">Ensure Ready Async</tspan></text>
+<line x1="715.0" y1="354" x2="525.0" y2="354" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="620.0" y="328" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="620.0" dy="0">Trả kết quả / lỗi</tspan></text>
+<line x1="525.0" y1="426" x2="335.0" y2="426" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="430.0" y="400" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="430.0" dy="0">Trả kết quả / lỗi</tspan></text>
+<line x1="335.0" y1="498" x2="145.0" y2="498" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="240.0" y="472" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="240.0" dy="0">HTTP 200</tspan></text>
+<text x="430.0" y="662" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="430.0" dy="0">Nhánh lỗi: binding, xác thực hoặc quy tắc nghiệp vụ; xem Validation.</tspan></text>
+</g></svg>

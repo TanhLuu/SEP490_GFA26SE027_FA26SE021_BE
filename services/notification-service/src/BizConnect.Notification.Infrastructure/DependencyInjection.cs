@@ -1,7 +1,24 @@
+using BizConnect.Notification.Infrastructure.Persistence.Seeding;
+using Microsoft.Extensions.Options;
+using BizConnect.Caching;
+using BizConnect.Notification.Application.Features.EmailConfigurations;
+using BizConnect.Notification.Application.Features.EmailDeliveries;
+using BizConnect.Notification.Application.Features.EmailTemplates;
+using BizConnect.Notification.Application.Features.InAppNotifications;
+using BizConnect.Notification.Application.Features.MobilePush;
+using BizConnect.Notification.Infrastructure.External;
+using BizConnect.Notification.Infrastructure.Messaging;
 using BizConnect.Notification.Infrastructure.Persistence;
+using BizConnect.Notification.Infrastructure.Persistence.Stores;
+using BizConnect.Persistence;
+using BizConnect.Tenancy;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Npgsql;
 
 namespace BizConnect.Notification.Infrastructure;
 
@@ -10,10 +27,52 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOwnedDatabase<NotificationDbContext>(options => new NotificationDbContext(options));
+        services.AddHostedService<NotificationSeedStartup>();
+        services.AddIntegrationRetention<NotificationDbContext>(configuration);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
-        services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(connectionString));
+        var connection = new NpgsqlConnectionStringBuilder(connectionString);
+        //if (connection.Database != "notification_db" || connection.Username != "notification_user")
+        //    throw new InvalidOperationException("Notification requires its own notification_db/notification_user connection.");
+        // Registry reads use their own small pool: they run while EF opens a connection and must not recurse into it.
+        services.AddSingleton(sp => TenantSchemaRegistry.Create(connectionString, sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            "public.notification_tenant_schemas", "notification-tenant-registry"));
+        services.AddSingleton<ITenantSchemaLookup>(sp => sp.GetRequiredService<TenantSchemaRegistry>());
+        // Service-wide work stays on public: notifications without an association (platform e-mail) live there.
+        services.AddSingleton<ITenantSearchPath>(sp => new SchemaTenantSearchPath(sp.GetRequiredService<TenantSchemaRegistry>(), "public"));
+        services.AddSingleton(sp => new TenantSchemaProvisioner(connectionString, sp.GetRequiredService<TenantSchemaRegistry>(),
+            (connection, schema) => new NotificationAssociationDbContext(TenantSchemaProvisioner.Options<NotificationAssociationDbContext>(connection, schema)),
+            "notification-tenant-schema"));
+        services.AddSingleton<TenantWorkScopes>();
+        services.AddSingleton<TenantFanOut>();
+        services.AddTenantSession();
+        services.AddDbContext<NotificationDbContext>((sp, options) => options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
+        services.AddSingleton(TimeProvider.System);
+        services.Configure<FcmOptions>(configuration.GetSection(FcmOptions.Section));
+        var pushKeys = services.AddDataProtection().SetApplicationName("BizConnect.Notification.Push");
+        if (configuration["Push:Fcm:DataProtectionKeysPath"] is { Length: > 0 } pushKeyPath)
+            pushKeys.PersistKeysToFileSystem(new DirectoryInfo(pushKeyPath));
+        services.AddSingleton<PushTokenProtection>();
+        services.AddScoped<IMobilePushDeviceStore, MobilePushDeviceStore>();
+        services.AddSingleton<IFcmRuntimeConfigurationSource, ServerFcmConfiguration>();
+        services.AddSingleton<IMobilePushTransport, FirebaseMobilePushTransport>();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<FcmOptions>>().Value);
+        services.AddScoped<IMobilePushQueue, MobilePushQueue>();
+        services.AddHostedService<MobilePushWorker>();
+        services.AddHostedService<NotificationBrokerWorker>();
+        services.Replace(ServiceDescriptor.Singleton(sp => new SafeTemplateRenderer(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()
+            && configuration.GetValue<bool>("InternalEmail:AllowDevelopmentLoopbackActionUrls"))));
+        services.AddSingleton<ICredentialKeySource, ExternalCredentialKeys>();
+        services.AddSingleton<ICredentialCipher, CredentialCipher>();
+        services.AddScoped<IEmailConfigurationStore, EmailConfigurationStore>();
+        services.AddScoped<IEmailTemplateStore, EmailTemplateStore>();
+        services.AddSingleton<ISmtpSessionFactory, MailKitSessionFactory>();
+        services.AddScoped<IEmailTransport, MailKitEmailTransport>();
+        services.AddScoped<IEmailDeliveryStore, EmailDeliveryStore>();
+        services.AddScoped<IInAppNotificationStore, InAppNotificationStore>();
+        services.AddScoped<NotificationSeedService>();
+        services.AddHealthChecks().AddCheck<NotificationReadinessCheck>("notification_database", tags: ["ready"]);
         return services;
     }
 }
-

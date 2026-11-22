@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as CompanyRepresentativeController
+    participant P2 as CompanyRepresentativeQueryHandler
+    participant P3 as CompanyOwnerLookup
+    participant P4 as PostgreSQL
+    P0->>P1: GET Representative
+    P1->>P2: Handle
+    P2->>P3: LookupCompanyAsync
+    P3->>P4: Truy vấn / lưu theo method source
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

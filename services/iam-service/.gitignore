@@ -1,0 +1,21 @@
+.secrets/
+
+# Build/IDE/test output is covered by the repository-root .gitignore.
+**/coverage/
+**/coverage-results/
+**/coveragereport/
+*.coverage
+*.coveragexml
+coverage*.xml
+coverage.json
+lcov.info
+
+# Local secret overrides; keep shareable environment templates visible.
+.env.*
+!.env.example
+!.env.template
+!.env.sample
+*.pfx
+*.p12
+*.private.pem
+*.private.key

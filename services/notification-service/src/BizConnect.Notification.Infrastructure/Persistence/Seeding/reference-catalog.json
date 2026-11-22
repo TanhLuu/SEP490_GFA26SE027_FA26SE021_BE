@@ -1,0 +1,108 @@
+{
+  "templates": [
+    {
+      "topicCode": "EMAIL_VERIFICATION",
+      "id": "63000000-0000-4000-8000-000000000001",
+      "code": "EMAIL_VERIFICATION_EMAIL",
+      "name": "Verify email",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000001",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Xác minh email BizConnect",
+          "body": "Xin chào {{displayName}}. Hãy mở {{actionUrl}} để xác minh email. Liên kết hết hạn lúc {{expiresAt}}."
+        },
+        {
+          "id": "64000000-0000-4000-8000-000000000101",
+          "number": 2,
+          "channel": "EMAIL",
+          "subject": "Mã xác minh BizConnect: {{code}}",
+          "body": "<p>Xin chào {{displayName}},</p><p>Mã xác minh email BizConnect của bạn là:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:6px;margin:16px 0\">{{code}}</p><p>Nhập mã này trong ứng dụng hoặc trên trang web BizConnect để kích hoạt tài khoản. Mã chỉ dùng một lần, hết hạn lúc {{expiresAt}} và ngừng hiệu lực sau 5 lần nhập sai.</p><p>Nếu bạn không đăng ký BizConnect, hãy bỏ qua email này.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "PASSWORD_RESET",
+      "id": "63000000-0000-4000-8000-000000000002",
+      "code": "PASSWORD_RESET_EMAIL",
+      "name": "Reset password",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000002",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Đặt lại mật khẩu BizConnect",
+          "body": "Xin chào {{displayName}}. Hãy mở {{actionUrl}} để đặt lại mật khẩu trước {{expiresAt}}. Nếu không yêu cầu, hãy bỏ qua email này."
+        },
+        {
+          "id": "64000000-0000-4000-8000-000000000102",
+          "number": 2,
+          "channel": "EMAIL",
+          "subject": "Mã đặt lại mật khẩu BizConnect: {{code}}",
+          "body": "<p>Xin chào {{displayName}},</p><p>Mã đặt lại mật khẩu BizConnect của bạn là:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:6px;margin:16px 0\">{{code}}</p><p>Nhập mã này trong ứng dụng BizConnect, hoặc <a href=\"{{actionUrl}}\">mở trang đặt lại mật khẩu</a> trên web (mã đã được điền sẵn). Mã chỉ dùng một lần, hết hạn lúc {{expiresAt}} và ngừng hiệu lực sau 5 lần nhập sai.</p><p>Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này; mật khẩu hiện tại vẫn giữ nguyên.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "MEMBERSHIP_INVITATION",
+      "id": "63000000-0000-4000-8000-000000000004",
+      "code": "MEMBERSHIP_INVITATION_EMAIL",
+      "name": "Business membership invitation",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000005",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Lời mời hội viên BizConnect",
+          "body": "<p>Xin chào {{displayName}}. Doanh nghiệp {{companyName}} có lời mời tham gia hiệp hội.</p><p><a href=\"{{actionUrl}}\">Đăng nhập để xem lời mời</a>. Chấp nhận lời mời chỉ tạo hồ sơ đăng ký; không tự kích hoạt hội viên.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "ASSOCIATION_ADMIN_WELCOME",
+      "id": "63000000-0000-4000-8000-000000000005",
+      "code": "ASSOCIATION_ADMIN_WELCOME_EMAIL",
+      "name": "Association administrator welcome",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000006",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Tài khoản quản trị hiệp hội BizConnect",
+          "body": "<p>Xin chào {{displayName}}. Super Admin đã tạo hiệp hội cho bạn.</p><p>Mật khẩu tạm: {{temporaryPassword}}</p><p><a href=\"{{actionUrl}}\">Đăng nhập BizConnect</a>, đổi mật khẩu trong tài khoản và chọn gói dịch vụ. Hiệp hội chỉ được hoạt động sau khi thanh toán được hệ thống xác nhận.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "MEMBERSHIP_RENEWAL_DUE",
+      "id": "63000000-0000-4000-8000-000000000010",
+      "code": "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",
+      "name": "Membership package renewal reminder",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000010",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Gói hội viên sắp hết hạn",
+          "body": "<p>Xin chào {{displayName}}. Gói hội viên của doanh nghiệp {{companyName}} sẽ hết hạn lúc {{expiresAt}}.</p><p><a href=\"{{actionUrl}}\">Đăng nhập để gia hạn</a>. Quyền hội viên chỉ được duy trì khi kỳ mới đã được thanh toán.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "ASSOCIATION_STAFF_WELCOME",
+      "id": "63000000-0000-4000-8000-000000000011",
+      "code": "ASSOCIATION_STAFF_WELCOME_EMAIL",
+      "name": "Association Staff welcome",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000011",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Tài khoản nhân sự hiệp hội BizConnect",
+          "body": "<p>Xin chào {{displayName}}.</p><p>{{inviterDisplayName}} đã tạo tài khoản nhân sự hiệp hội cho bạn với vai trò <strong>{{roleName}}</strong>.</p><p>Mật khẩu tạm: <strong>{{temporaryPassword}}</strong></p><p><a href=\"{{actionUrl}}\">Đăng nhập BizConnect</a> bằng email này và mật khẩu tạm. Bạn sẽ được yêu cầu đặt mật khẩu mới ngay ở lần đăng nhập đầu tiên.</p><p>Nếu bạn không biết về yêu cầu này, hãy bỏ qua email.</p>"
+        }
+      ]
+    }
+  ]
+}

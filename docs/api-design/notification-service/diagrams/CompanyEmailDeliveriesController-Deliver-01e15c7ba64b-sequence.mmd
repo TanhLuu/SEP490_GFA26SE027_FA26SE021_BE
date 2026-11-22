@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as CompanyEmailDeliveriesController
+    participant P2 as DeliverEmailCommandHandler
+    participant P3 as MailKitEmailTransport
+    P0->>P1: POST Deliver
+    P1->>P2: Handle
+    P2->>P3: SendAsync
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

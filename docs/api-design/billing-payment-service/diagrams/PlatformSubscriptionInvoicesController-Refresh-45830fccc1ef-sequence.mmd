@@ -1,0 +1,15 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as PlatformSubscriptionInvoicesController
+    participant P2 as RefreshCommandHandler
+    participant P3 as PaymentSettlementActions
+    participant P4 as PayOsClient
+    P0->>P1: POST Refresh
+    P1->>P2: Handle
+    P2->>P3: ObserveOtherClosuresAsync
+    P3->>P4: QueryAsync
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

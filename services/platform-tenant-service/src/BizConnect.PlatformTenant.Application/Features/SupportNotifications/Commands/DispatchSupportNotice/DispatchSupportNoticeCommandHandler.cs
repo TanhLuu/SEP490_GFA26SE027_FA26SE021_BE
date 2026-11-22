@@ -1,0 +1,155 @@
+using MediatR;
+using System.Text.Json;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.SupportRequests;
+using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+using BizConnect.PlatformTenant.Domain.Enums;
+
+namespace BizConnect.PlatformTenant.Application.Features.SupportNotifications.Commands.DispatchSupportNotice;
+
+public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox outbox, ISupportNoticeReader reader,
+    ISupportNoticeRecipients recipients, IInAppNoticeSender sender, TimeProvider clock) : IRequestHandler<DispatchSupportNoticeCommand, bool>
+{
+    private const string TenantStatusChanged = "platform.tenant.status_changed.v1";
+    private static readonly string[] EventTypes = [SupportRules.NoticeEvent, TenantStatusChanged, SubscriptionRenewalNotice.EventType, AssociationVerificationRules.NoticeEvent, PayoutAccountNotice.EventType];
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    public async Task<bool> Handle(DispatchSupportNoticeCommand request, CancellationToken ct)
+    {
+        if (!sender.IsConfigured())
+            return false;
+        var notice = await outbox.ClaimNextAsync(EventTypes, clock.GetUtcNow(), TimeSpan.FromSeconds(180), ct);
+        if (notice is null)
+            return false;
+        string? error = null;
+        try
+        {
+            var message = await ComposeAsync(notice, ct);
+            if (message is not null)
+                await sender.SendAsync(message, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            error = "SUPPORT_NOTIFICATION_UNAVAILABLE";
+        }
+
+        await outbox.CompleteAsync(notice, error, clock.GetUtcNow(), ct);
+        return true;
+    }
+
+    /// <summary>The notification to send, or null when the notice is obsolete and is acknowledged silently.</summary>
+    private async Task<InAppNotice?> ComposeAsync(ClaimedNotice notice, CancellationToken ct)
+    {
+        if (notice.EventType == SubscriptionRenewalNotice.EventType)
+        {
+            var fact = JsonSerializer.Deserialize<RenewalFact>(notice.Payload) ?? throw new InvalidOperationException();
+            var current = await reader.SubscriptionAsync(fact.TenantId, fact.SubscriptionId, ct);
+            var terms = await reader.SubscriptionsAsync(fact.TenantId, ct);
+            var active = await reader.IsTenantActiveAsync(fact.TenantId, ct);
+            // Payment can complete between scheduling and delivery; obsolete reminders are acknowledged silently.
+            if (!active || SubscriptionRenewalNotice.Days(current, terms, clock.GetUtcNow()) != fact.Days)
+                return null;
+            var ids = Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct));
+            return new(notice.EventId, SubscriptionRenewalNotice.Topic, fact.TenantId,
+                fact.Days == 1 ? "Gói nền tảng sẽ hết hạn trong 24 giờ" : "Gói nền tảng sắp hết hạn",
+                $"Kỳ gói kết thúc vào {fact.EndsAt:dd/MM/yyyy HH:mm} UTC. Hãy gia hạn để tiếp tục sử dụng.",
+                "PLATFORM_SUBSCRIPTION", fact.SubscriptionId, ids);
+        }
+
+        if (notice.EventType == AssociationVerificationRules.NoticeEvent)
+        {
+            var fact = JsonSerializer.Deserialize<LegalFact>(notice.Payload, Web) ?? throw new InvalidOperationException();
+            if (fact.TenantId == Guid.Empty || fact.VerificationId == Guid.Empty || fact.Side is not ("AA" or "SA"))
+                throw new InvalidOperationException();
+            var tenant = await reader.TenantAsync(fact.TenantId, ct);
+            var operating = tenant.Status is TenantStatus.ACTIVE or TenantStatus.SUSPENDED;
+            // An association being set up has no association grants yet: tell its assigned administrator.
+            var ids = Checked(fact.Side == "AA" && !operating
+                ? await reader.AssignedAdministratorsAsync(fact.TenantId, ct)
+                : await recipients.ForTenantAsync(fact.TenantId, fact.Side, ct));
+            var (title, body) = (fact.Side, fact.Status) switch
+            {
+                ("SA", _) => ("Có hồ sơ pháp lý hiệp hội cần duyệt", $"{tenant.LegalName} đã gửi hồ sơ pháp lý. Mở hàng đợi hồ sơ để xem và duyệt."),
+                (_, "APPROVED") => ("Hồ sơ pháp lý đã được duyệt", "Hiệp hội đã được xác minh pháp lý. Bạn có thể tiếp tục chọn gói và thanh toán."),
+                (_, "REJECTED") => ("Hồ sơ pháp lý bị từ chối", "Mở Hồ sơ pháp lý để xem lý do và nộp lại hồ sơ."),
+                (_, "NEED_MORE_INFO") => ("Hồ sơ pháp lý cần bổ sung", "Quản trị nền tảng yêu cầu bổ sung giấy tờ. Mở Hồ sơ pháp lý để xem nội dung cần bổ sung."),
+                (_, "CANCELLED") => ("Yêu cầu xác minh lại đã hủy", "Quản trị nền tảng đã hủy yêu cầu xác minh lại hồ sơ pháp lý."),
+                _ => ("Yêu cầu xác minh lại hồ sơ pháp lý", "Quản trị nền tảng yêu cầu hiệp hội nộp lại giấy tờ. Mở Hồ sơ pháp lý để xem giấy tờ và hạn nộp.")
+            };
+            return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.Side == "AA" && operating ? fact.TenantId : null, title, body,
+                "ASSOCIATION_VERIFICATION", fact.Side == "SA" ? fact.TenantId : fact.VerificationId, ids);
+        }
+
+        if (notice.EventType == PayoutAccountNotice.EventType)
+        {
+            var fact = JsonSerializer.Deserialize<PayoutAccountNotice.Fact>(notice.Payload, Web) ?? throw new InvalidOperationException();
+            if (!PayoutAccountNotice.Valid(fact))
+                throw new InvalidOperationException();
+            var account = PayoutAccountNotice.Account(fact);
+            if (fact.Action == "SUBMITTED")
+            {
+                var tenant = await reader.TenantAsync(fact.TenantId, ct);
+                return new(notice.EventId, "TENANT_STATUS_CHANGED", null, "Có tài khoản nhận tiền cần duyệt",
+                    $"{tenant.LegalName} gửi tài khoản nhận tiền {account}. Mở hàng đợi để đối chiếu với PayOS và duyệt.",
+                    PayoutAccountNotice.ObjectType, fact.PayoutAccountId, Checked(await recipients.ForTenantAsync(fact.TenantId, "SA", ct)));
+            }
+            var (title, body) = fact.Action switch
+            {
+                "APPROVED" => ("Tài khoản nhận tiền đã được duyệt", $"Tài khoản {account} bắt đầu nhận phí hội viên và phí sự kiện."),
+                "LOCKED" => ("Tài khoản nhận tiền bị tạm khóa", $"Quản trị nền tảng đã tạm khóa tài khoản {account}. Doanh nghiệp chưa thể thanh toán mới; liên hệ BizConnect để được hỗ trợ."),
+                "UNLOCKED" => ("Tài khoản nhận tiền đã được mở khóa", $"Tài khoản {account} nhận thanh toán trở lại."),
+                _ => ("Tài khoản nhận tiền bị từ chối", $"BizConnect từ chối tài khoản {account}. Mở Tài khoản nhận tiền để xem lý do và gửi lại.")
+            };
+            return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.TenantId, title, body,
+                PayoutAccountNotice.ObjectType, fact.PayoutAccountId, Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct)));
+        }
+
+        if (notice.EventType == TenantStatusChanged)
+        {
+            var fact = JsonSerializer.Deserialize<TenantFact>(notice.Payload, Web) ?? throw new InvalidOperationException();
+            if (fact.TenantId == Guid.Empty || fact.Status is not ("ACTIVE" or "SUSPENDED") || string.IsNullOrWhiteSpace(fact.Reason))
+                throw new InvalidOperationException();
+            var ids = Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct));
+            return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.TenantId,
+                fact.Status == "SUSPENDED" ? "Hiệp hội đang tạm đình chỉ" : "Hiệp hội được khôi phục hoạt động",
+                $"Lý do: {fact.Reason}. Mở trang hiệp hội để xem thông tin và gửi hỗ trợ.", "TENANT", fact.TenantId, ids);
+        }
+
+        var support = JsonSerializer.Deserialize<SupportFact>(notice.Payload) ?? throw new InvalidOperationException();
+        Guid[] supportIds;
+        if (support.CompanyId is not null && support.Side is "AA" or "BUSINESS")
+            supportIds = [support.RequesterAccountId ?? throw new InvalidOperationException()]; // The business owner who asked.
+        else
+        {
+            // The service token is bound to the subject: the association, or the requesting company for platform recipients.
+            var side = support.Side == "AA_RECEIVER" ? "AA" : support.Side;
+            supportIds = (support.RecipientTenantId ?? support.TenantId) is { } tenant
+                ? await recipients.ForTenantAsync(tenant, side, ct)
+                : await recipients.ForCompanyAsync(support.CompanyId ?? throw new InvalidOperationException(), side, ct);
+        }
+
+        Checked(supportIds);
+        var kind = await reader.MessageKindAsync(support.RequestId, support.MessageId, ct);
+        return new(notice.EventId, "SUPPORT_UPDATED", support.RecipientTenantId ?? support.TenantId,
+            kind switch
+            {
+                SupportMessageKind.CREATED => "Có yêu cầu hỗ trợ mới",
+                SupportMessageKind.RESOLVE => "Yêu cầu hỗ trợ đã được giải quyết",
+                _ => "Yêu cầu hỗ trợ có cập nhật"
+            },
+            "Mở yêu cầu hỗ trợ để xem nội dung và phản hồi.",
+            support.Side == "AA_RECEIVER" ? "ASSOCIATION_SUPPORT_REQUEST" : "SUPPORT_REQUEST", support.RequestId, supportIds);
+    }
+
+    private static Guid[] Checked(Guid[] ids) => ids.Length is < 1 or > 1000 ? throw new InvalidOperationException() : ids;
+
+    private sealed record RenewalFact(Guid TenantId, Guid SubscriptionId, DateTimeOffset EndsAt, int Days);
+    private sealed record TenantFact(Guid TenantId, string Status, string Reason);
+    private sealed record LegalFact(Guid TenantId, Guid VerificationId, string Status, string Kind, string Side);
+    private sealed record SupportFact(Guid? TenantId, Guid RequestId, Guid MessageId, string Side, Guid? CompanyId = null,
+        Guid? RecipientTenantId = null, Guid? RequesterAccountId = null);
+}

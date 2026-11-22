@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package bizconnect.ai.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Ai.V1";
+
+service AiInternalService {
+  rpc SyncEntitlements (SyncEntitlementsRequest) returns (SyncEntitlementsResponse);
+  rpc SyncCompanyMembership (SyncCompanyMembershipRequest) returns (SyncCompanyMembershipResponse);
+}
+
+message SyncEntitlementsRequest {
+  string tenant_id = 1;
+  string capability_code = 2;
+  bool is_entitled = 3;
+  string effective_from = 4;
+  string effective_until = 5;
+  string source_subscription_id = 6;
+  string source_plan_version_id = 7;
+  int64 source_revision = 8;
+  string source_evaluated_at = 9;
+  optional string ai_models_json = 10;
+  optional string ai_usage_limits_json = 11;
+}
+
+message SyncEntitlementsResponse {
+  bool success = 1;
+  string message = 2;
+  bool model_policy_applied = 3;
+  bool usage_limits_applied = 4;
+}
+
+message SyncCompanyMembershipRequest {
+  string tenant_id = 1;
+  string company_id = 2;
+  string membership_id = 3;
+  int64 company_version = 4;
+  int64 membership_version = 5;
+  bool eligible = 6;
+  string display_name = 7;
+  string description = 8;
+  repeated string industries = 9;
+  reserved 10;
+  reserved "capabilities";
+  reserved 11;
+  reserved "products";
+}
+
+message SyncCompanyMembershipResponse {
+  bool success = 1;
+  string message = 2;
+}

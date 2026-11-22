@@ -1,0 +1,11 @@
+# `docker compose up -d` from the repository root: pulls the GHCR images and the private
+# demo-data image, restores the demo snapshot and starts every container.
+# Build from source instead: `docker compose -f compose.build.yml up -d`.
+# Match the original deploy/docker-compose.yml project name to reuse its volumes.
+name: deploy
+include:
+  - path:
+      - ./deploy/docker-compose.yml
+      - ./deploy/demo-snapshot/compose.yml
+      - ./deploy/compose.server.yml
+    env_file: ./deploy/server.conf

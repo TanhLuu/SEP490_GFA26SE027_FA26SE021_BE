@@ -1,0 +1,2 @@
+namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
+public sealed record PlanConfigurationFeatureRequest(string Code, IReadOnlyCollection<PlanConfigurationQuotaRequest> Quotas);

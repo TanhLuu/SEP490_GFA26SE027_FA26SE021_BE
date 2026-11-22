@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminTenantsController
+    participant P2 as CreateManagedTenantCommandHandler
+    participant P3 as ManagedTenantStore
+    participant P4 as PostgreSQL
+    P0->>P1: POST Create
+    P1->>P2: Handle
+    P2->>P3: RegistrationByTenantAsync
+    P3->>P4: Truy vấn / lưu theo method source
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 201

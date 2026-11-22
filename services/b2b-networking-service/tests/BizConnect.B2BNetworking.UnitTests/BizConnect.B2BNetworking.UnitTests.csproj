@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
@@ -8,10 +8,95 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BizConnect.B2BNetworking.Domain/BizConnect.B2BNetworking.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.B2BNetworking.Application/BizConnect.B2BNetworking.Application.csproj" />
+    <ProjectReference Include="../../src/BizConnect.B2BNetworking.Infrastructure/BizConnect.B2BNetworking.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Common\" />
+    <Folder Include="Domain\" />
+    <Folder Include="Features\BusinessCards\" />
+    <Folder Include="Features\BusinessCards\Commands\RequestConnectionFromBusinessCard\" />
+    <Folder Include="Features\BusinessCards\Queries\GetPersonalBusinessCard\" />
+    <Folder Include="Features\BusinessCards\Queries\ResolveBusinessCardQr\" />
+    <Folder Include="Features\BusinessNeeds\" />
+    <Folder Include="Features\BusinessNeeds\Commands\ActivateBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Commands\ChangeBusinessNeedExpiry\" />
+    <Folder Include="Features\BusinessNeeds\Commands\CloseBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Commands\CreateBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Commands\DeleteBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Commands\PauseBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Commands\UpdateBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Queries\GetBusinessNeed\" />
+    <Folder Include="Features\BusinessNeeds\Queries\GetMyBusinessNeeds\" />
+    <Folder Include="Features\BusinessNeeds\Queries\GetRecommendedPosts\" />
+    <Folder Include="Features\BusinessNeeds\Queries\SearchBusinessNeeds\" />
+    <Folder Include="Features\Directory\" />
+    <Folder Include="Features\Directory\Queries\GetCompanyDirectoryProfile\" />
+    <Folder Include="Features\Directory\Queries\SearchCompanies\" />
+    <Folder Include="Features\Insights\" />
+    <Folder Include="Features\Insights\Queries\GetEngagementSignals\" />
+    <Folder Include="Features\Insights\Queries\GetInsightEvidence\" />
+    <Folder Include="Features\Insights\Queries\GetInsightSnapshot\" />
+    <Folder Include="Features\Matching\" />
+    <Folder Include="Features\Matching\Commands\ExplainRecommendation\" />
+    <Folder Include="Features\Matching\Commands\GenerateNeedRecommendations\" />
+    <Folder Include="Features\MeasurementUnits\" />
+    <Folder Include="Features\MeasurementUnits\Commands\DeleteMeasurementUnit\" />
+    <Folder Include="Features\MeasurementUnits\Commands\SaveMeasurementUnit\" />
+    <Folder Include="Features\MeasurementUnits\Queries\ListMeasurementUnits\" />
+    <Folder Include="Features\Meetings\" />
+    <Folder Include="Features\Meetings\Commands\AcceptMeeting\" />
+    <Folder Include="Features\Meetings\Commands\CancelMeeting\" />
+    <Folder Include="Features\Meetings\Commands\CompleteMeeting\" />
+    <Folder Include="Features\Meetings\Commands\CreateMeeting\" />
+    <Folder Include="Features\Meetings\Commands\RescheduleMeeting\" />
+    <Folder Include="Features\Meetings\Queries\GetMeeting\" />
+    <Folder Include="Features\Meetings\Queries\GetMeetingHistory\" />
+    <Folder Include="Features\Meetings\Queries\GetMeetings\" />
+    <Folder Include="Features\MembershipBenefits\" />
+    <Folder Include="Features\Messaging\" />
+    <Folder Include="Features\Messaging\Commands\ClearConversationHistory\" />
+    <Folder Include="Features\Messaging\Commands\MarkMessageDelivered\" />
+    <Folder Include="Features\Messaging\Commands\MarkMessageRead\" />
+    <Folder Include="Features\Messaging\Commands\OpenConversation\" />
+    <Folder Include="Features\Messaging\Commands\SendMessage\" />
+    <Folder Include="Features\Messaging\Queries\GetAttachmentFile\" />
+    <Folder Include="Features\Messaging\Queries\GetConversation\" />
+    <Folder Include="Features\Messaging\Queries\GetConversationByConnection\" />
+    <Folder Include="Features\Messaging\Queries\GetMessages\" />
+    <Folder Include="Features\Networking\" />
+    <Folder Include="Features\Networking\Commands\AcceptBusinessIntroduction\" />
+    <Folder Include="Features\Networking\Commands\AcceptConnection\" />
+    <Folder Include="Features\Networking\Commands\BlockConnection\" />
+    <Folder Include="Features\Networking\Commands\CloseConnection\" />
+    <Folder Include="Features\Networking\Commands\DeclineBusinessIntroduction\" />
+    <Folder Include="Features\Networking\Commands\DeclineConnection\" />
+    <Folder Include="Features\Networking\Commands\RequestConnection\" />
+    <Folder Include="Features\Networking\Commands\SendBusinessIntroduction\" />
+    <Folder Include="Features\Networking\Commands\UnblockConnection\" />
+    <Folder Include="Features\Networking\Commands\WithdrawConnection\" />
+    <Folder Include="Features\Networking\Queries\GetConnection\" />
+    <Folder Include="Features\Networking\Queries\GetConnections\" />
+    <Folder Include="Features\Networking\Queries\GetIntroduction\" />
+    <Folder Include="Features\Networking\Queries\GetIntroductions\" />
+    <Folder Include="Features\ProductCategories\" />
+    <Folder Include="Features\ProductCategories\Commands\DeleteProductCategory\" />
+    <Folder Include="Features\ProductCategories\Commands\SaveProductCategory\" />
+    <Folder Include="Features\ProductCategories\Queries\GetProductCategoryTree\" />
+    <Folder Include="Features\ProductCategories\Queries\ListProductCategories\" />
+    <Folder Include="Features\Projections\" />
+    <Folder Include="Features\Recommendations\" />
+    <Folder Include="Features\Recommendations\Commands\DismissNeedRecommendation\" />
+    <Folder Include="Features\Recommendations\Commands\MarkNeedRecommendationsSeen\" />
+    <Folder Include="Features\Recommendations\Commands\RefreshRecommendation\" />
+    <Folder Include="Features\Recommendations\Commands\RestoreNeedRecommendation\" />
+    <Folder Include="Features\Recommendations\Commands\SweepRecommendations\" />
+    <Folder Include="Features\Recommendations\Queries\GetNeedRecommendations\" />
+    <Folder Include="Features\Recommendations\Queries\GetNeedRecommendationsOverview\" />
+    <Folder Include="Features\Recommendations\Queries\GetNewRecommendationsCount\" />
   </ItemGroup>
 </Project>
-

@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminAiController
+    participant P2 as GetAiTenantUsageQueryHandler
+    participant P3 as AiAdministrationClient
+    P0->>P1: GET TenantUsage
+    P1->>P2: BuildAsync
+    P2->>P3: SendAsync
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

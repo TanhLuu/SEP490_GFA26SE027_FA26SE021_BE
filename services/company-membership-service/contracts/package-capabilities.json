@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "serviceCode": "company-membership-service",
+  "features": [
+    {
+      "code": "MEMBERSHIP_ACTIVATION",
+      "name": "Quản lý hội viên cơ bản",
+      "description": "Có trong mọi gói hợp lệ: xét duyệt, kích hoạt và quản lý hội viên; hạn mức đếm ACTIVE và PENDING_FEE.",
+      "consumer": "Company & Membership",
+      "isCore": true
+    }
+  ],
+  "quotas": [
+    {
+      "code": "ACTIVE_MEMBERS",
+      "name": "Số hội viên tối đa",
+      "description": "Đếm ACTIVE và chỗ đã giữ cho PENDING_FEE, riêng từng hiệp hội.",
+      "unit": "hội viên",
+      "consumer": "Company & Membership",
+      "featureCode": "MEMBERSHIP_ACTIVATION"
+    },
+    {
+      "code": "AI_QUESTIONS_PER_MEMBER_MONTH",
+      "name": "Lượt hỏi AI tư vấn mỗi hội viên/tháng",
+      "description": "AA chia cho gói hội viên không vượt mức này. 0 = tắt chatbox.",
+      "unit": "lượt/hội viên/tháng",
+      "consumer": "Company & Membership",
+      "featureCode": "AI_ACCESS",
+      "groupTitle": "AI tư vấn cho hội viên",
+      "inputLabel": "Lượt hỏi mỗi hội viên/tháng",
+      "required": true
+    }
+  ]
+}

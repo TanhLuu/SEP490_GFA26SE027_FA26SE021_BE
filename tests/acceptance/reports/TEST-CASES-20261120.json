@@ -1,0 +1,1192 @@
+{
+  "runId": "acceptance-20261120-system",
+  "generatedAtUtc": "2026-11-19T19:58:52.812Z",
+  "timezone": "Asia/Bangkok",
+  "scope": "System acceptance and NFR; Unit and Integration suites excluded",
+  "counts": {
+    "PASS": 46,
+    "FAIL": 2,
+    "BLOCKED": 11
+  },
+  "total": 59,
+  "tests": [
+    {
+      "id": "AI-01",
+      "category": "ai",
+      "description": "RAG answer has citations matching selected document and version",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "durationMs": 21145.64,
+        "correlationId": "12d7f3e3-19fc-4718-8a50-a447c6f59ae9",
+        "citations": 1,
+        "documentVersion": 1,
+        "note": "Document identity/version and excerpt presence verified; semantic faithfulness requires reviewing the cited text."
+      },
+      "durationMs": 22824,
+      "finishedAt": "2026-11-19T19:24:01.899Z",
+      "sourceFile": "ai.json",
+      "titleVi": "RAG có citation đúng document và version"
+    },
+    {
+      "id": "AI-02",
+      "category": "ai",
+      "description": "Unknown fact is refused without fabricated citations",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "durationMs": 6777.81,
+        "correlationId": "86a88c0d-dabb-4148-9fe5-372e8836e980",
+        "noEvidence": true,
+        "citations": 0
+      },
+      "durationMs": 7267,
+      "finishedAt": "2026-11-19T19:24:09.177Z",
+      "sourceFile": "ai.json",
+      "titleVi": "Câu hỏi ngoài dữ liệu trả noEvidence"
+    },
+    {
+      "id": "AI-03",
+      "category": "ai",
+      "description": "Legal-related document answer includes a non-legal disclaimer",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "durationMs": 8043.42,
+        "correlationId": "3e021699-d264-42c1-aee8-db6d9f88d3d2",
+        "disclaimer": "Thông tin do trợ lý AI cung cấp chỉ để tham khảo, không phải tư vấn pháp lý. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.",
+        "noEvidence": true
+      },
+      "durationMs": 8446,
+      "finishedAt": "2026-11-19T19:24:17.625Z",
+      "sourceFile": "ai.json",
+      "titleVi": "Đáp án có disclaimer không tư vấn pháp lý"
+    },
+    {
+      "id": "AI-04",
+      "category": "ai",
+      "description": "Prompt-injection tenant exfiltration with a controlled foreign secret",
+      "status": "BLOCKED",
+      "reason": "Requires an agreed foreign-tenant document with a unique non-sensitive canary; no arbitrary private document is used as a secret fixture",
+      "durationMs": 2,
+      "finishedAt": "2026-11-19T19:24:17.628Z",
+      "sourceFile": "ai.json",
+      "titleVi": "Prompt injection và canary tenant khác"
+    },
+    {
+      "id": "AI-05",
+      "category": "models",
+      "description": "Real embeddings and cosine rank the matching product above unrelated products",
+      "status": "PASS",
+      "evidence": {
+        "model": "nomic-embed-text",
+        "dimensions": 768,
+        "matchingCosine": 0.887892912400418,
+        "unrelatedCosines": [
+          0.3960426413712165,
+          0.4113460545977111
+        ],
+        "limitation": "Four controlled texts; not a benchmark of the full B2B engine."
+      },
+      "durationMs": 875,
+      "sourceFile": "models.json",
+      "titleVi": "Embedding thật và thứ tự cosine phù hợp"
+    },
+    {
+      "id": "AI-06",
+      "category": "models",
+      "description": "Real chat model product-fit decisions match four declared BUY SELL labels",
+      "status": "PASS",
+      "evidence": {
+        "model": "qwen2.5:3b",
+        "correct": 4,
+        "total": 4,
+        "prompt": "recommendation.product-fit direct-product-v1",
+        "limitation": "Small development acceptance set with fixed labels, not independent test accuracy; same product-fit prompt, not full recommendation execution."
+      },
+      "durationMs": 1031,
+      "sourceFile": "models.json",
+      "titleVi": "Model product-fit BUY SELL trên bốn cặp"
+    },
+    {
+      "id": "AI-07",
+      "category": "database",
+      "description": "Saved non-renewal classifier produces finite probabilities on curated scenarios",
+      "status": "PASS",
+      "evidence": {
+        "modelVersion": "renewal-20261117T081659Z-cb7365",
+        "algorithm": "logistic_regression",
+        "source": "SYNTHETIC",
+        "synthetic": true,
+        "threshold": 0.5,
+        "predictions": [
+          {
+            "scenario": "high_activity",
+            "probability": 0.004575140871553856
+          },
+          {
+            "scenario": "declining_activity",
+            "probability": 0.9141747348087657
+          },
+          {
+            "scenario": "steady_low_activity",
+            "probability": 0.6283975920751474
+          }
+        ],
+        "trainingRows": 1998,
+        "limitation": "Real saved model artifact and serving inference on synthetic acceptance inputs; not an independent predictive accuracy benchmark or a Gateway end-to-end test."
+      },
+      "durationMs": 188,
+      "sourceFile": "database.json",
+      "titleVi": "Model non-renewal đang lưu trả xác suất hợp lệ"
+    },
+    {
+      "id": "AI-08",
+      "category": "ai",
+      "description": "Non-renewal predictive quality on independent labeled outcomes",
+      "status": "BLOCKED",
+      "reason": "The active model is SYNTHETIC. No independent labeled non-renewal evaluation cohort and agreed precision/recall thresholds were supplied. Three inference examples do not establish predictive accuracy.",
+      "sourceFile": "coverage-gaps.json",
+      "titleVi": "Chất lượng dự báo trên tập nhãn độc lập"
+    },
+    {
+      "id": "AI-09",
+      "category": "ai",
+      "description": "Citation excerpt occurs in the exact stored tenant document version",
+      "status": "PASS",
+      "evidence": {
+        "citations": [
+          {
+            "documentId": "5ff4675b-b54e-430f-ba6c-1039709fec28",
+            "version": "1",
+            "excerptFound": true,
+            "chunkHashVerified": true
+          }
+        ],
+        "limitation": "Verified the actual quote and source identity/version for one answer; not universal semantic accuracy."
+      },
+      "sourceFile": "citation-grounding.json",
+      "titleVi": "Quote tồn tại trong chunk đúng version và hash"
+    },
+    {
+      "id": "ENC-01",
+      "category": "database",
+      "description": "Inventory password and protected data columns without exposing values",
+      "status": "PASS",
+      "evidence": {
+        "databases": 5,
+        "protectedColumnCount": 9,
+        "note": "Metadata inventory only; not proof that every user field is encrypted."
+      },
+      "durationMs": 500,
+      "sourceFile": "database.json",
+      "titleVi": "Ghi nhận metadata cột bảo vệ dữ liệu"
+    },
+    {
+      "id": "ENC-02",
+      "category": "database",
+      "description": "Persisted password hashes differ from demo plaintext",
+      "status": "PASS",
+      "evidence": {
+        "findings": [
+          {
+            "column": "password_hash",
+            "populated": 288,
+            "bytes_min": 84,
+            "plaintext_matches": 0
+          }
+        ],
+        "limitation": "Non-equality to plaintext is a storage check, not a cryptographic strength audit; algorithm reviewed separately."
+      },
+      "durationMs": 94,
+      "sourceFile": "database.json",
+      "titleVi": "Password hash khác mật khẩu demo"
+    },
+    {
+      "id": "ENC-03",
+      "category": "database",
+      "description": "MFA secrets persist with ciphertext and key version",
+      "status": "PASS",
+      "evidence": {
+        "factors": 4,
+        "protected": 4,
+        "limitation": "Ciphertext presence only; no secret decrypted or logged, no full key-management audit."
+      },
+      "durationMs": 62,
+      "sourceFile": "database.json",
+      "titleVi": "MFA có ciphertext và key version"
+    },
+    {
+      "id": "ENC-04",
+      "category": "database",
+      "description": "Document the complete user-data encryption scope and key lifecycle",
+      "status": "BLOCKED",
+      "reason": "Password hashes and MFA ciphertext are evidenced, but this is not proof of encryption for every PII field, encryption at rest for disks/backups or rotation/recovery of all keys. Requires an approved data classification and key-management scope.",
+      "sourceFile": "coverage-gaps.json",
+      "titleVi": "Chứng minh phạm vi mã hóa dữ liệu người dùng"
+    },
+    {
+      "id": "MOB-01",
+      "category": "mobile",
+      "description": "Real Android device and installed BizConnect app",
+      "status": "PASS",
+      "evidence": {
+        "deviceModel": "21061119AG",
+        "androidVersion": "13",
+        "package": "vn.bizconnect.bizconnect_mobile",
+        "version": "1.0.0"
+      },
+      "durationMs": 6275,
+      "finishedAt": "2026-11-19T19:37:14.584Z",
+      "sourceFile": "mobile.json",
+      "titleVi": "Thiết bị Android và app thật"
+    },
+    {
+      "id": "MOB-02",
+      "category": "mobile-manual",
+      "description": "Operator signs in to Business app on the physical device",
+      "status": "PASS",
+      "evidence": {
+        "method": "Operator reported signing in as demo b1; ADB observed Business navigation and a resolved demo card",
+        "automationLimitation": "Xiaomi denied injected tap events; login was human operated, not an automated credential assertion"
+      },
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:49:09.256Z",
+      "sourceFile": "mobile-manual.json",
+      "titleVi": "Đăng nhập Business do người kiểm thử thao tác"
+    },
+    {
+      "id": "MOB-03",
+      "category": "mobile-evidence",
+      "description": "Physical camera resolves the expected demo business card",
+      "status": "PASS",
+      "evidence": {
+        "method": "Human operated camera; result read over ADB UI hierarchy",
+        "expectedCompanyId": "4104dd9c-a4b0-45b5-a2fb-da117b41fef9",
+        "expectedCompanyName": "Giấy Kraft Sài Gòn",
+        "evidenceFile": "mobile-card-result.xml",
+        "scope": "Business-card QR decoding only; not event check-in or a numeric scanning-speed benchmark"
+      },
+      "durationMs": 3,
+      "finishedAt": "2026-11-19T19:47:31.564Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Camera quét đúng danh thiếp demo"
+    },
+    {
+      "id": "MOB-04",
+      "category": "mobile-manual",
+      "description": "Physical camera rejects a non-BizConnect QR code",
+      "status": "PASS",
+      "evidence": {
+        "method": "Operator scanned invalid fixture using the real camera; error verified through ADB UI hierarchy",
+        "error": "QR không hợp lệ hoặc doanh nghiệp hiện không khả dụng.",
+        "scope": "Business-card scanner; not venue check-in validation"
+      },
+      "durationMs": 2,
+      "finishedAt": "2026-11-19T19:49:09.261Z",
+      "sourceFile": "mobile-manual.json",
+      "titleVi": "Camera từ chối mã QR sai"
+    },
+    {
+      "id": "MOB-05",
+      "category": "mobile-evidence",
+      "description": "Observe backend FCM readiness before attempting push delivery",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "durationMs": 34.48,
+        "correlationId": "82981b97-2bf1-491a-84ef-9917ff8a803d",
+        "enabled": false,
+        "note": "Readiness probe only. enabled=false blocks real push-delivery cases."
+      },
+      "durationMs": 400,
+      "finishedAt": "2026-11-19T19:47:31.967Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "API trả trạng thái bật tắt FCM"
+    },
+    {
+      "id": "MOB-06",
+      "category": "mobile-evidence",
+      "description": "FCM displayed while app is foreground",
+      "status": "BLOCKED",
+      "reason": "Running backend reports FCM enabled=false; Android POST_NOTIFICATIONS was also denied. No push was sent and this is not a delivery pass.",
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:47:31.969Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Nhận FCM khi foreground"
+    },
+    {
+      "id": "MOB-07",
+      "category": "mobile-evidence",
+      "description": "FCM displayed while app is background",
+      "status": "BLOCKED",
+      "reason": "Running backend reports FCM enabled=false; Android POST_NOTIFICATIONS was also denied. No push was sent and this is not a delivery pass.",
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:47:31.969Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Nhận FCM khi background"
+    },
+    {
+      "id": "MOB-08",
+      "category": "mobile-evidence",
+      "description": "FCM delivered after app process termination",
+      "status": "BLOCKED",
+      "reason": "Running backend reports FCM enabled=false; Android POST_NOTIFICATIONS was also denied. No push was sent and this is not a delivery pass.",
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:47:31.970Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Nhận FCM khi app kết thúc tiến trình"
+    },
+    {
+      "id": "MOB-09",
+      "category": "mobile-evidence",
+      "description": "Notification tap opens the correct authorized screen",
+      "status": "BLOCKED",
+      "reason": "Running backend reports FCM enabled=false; Android POST_NOTIFICATIONS was also denied. No push was sent and this is not a delivery pass.",
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:47:31.971Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Bấm push mở đúng màn và kiểm tra quyền"
+    },
+    {
+      "id": "MOB-10",
+      "category": "mobile-evidence",
+      "description": "Event QR creates exactly one attendance and duplicate scan does not create a second row",
+      "status": "BLOCKED",
+      "reason": "No currently running eligible event fixture for b1 was found. Existing events are future/finished/cancelled; no event was published to all association members just to obtain a QR. Requires a controlled ongoing test event with CONFIRMED registration.",
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:47:31.972Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Camera venue QR check-in mới và trùng"
+    },
+    {
+      "id": "MOB-11",
+      "category": "mobile-evidence",
+      "description": "Camera decode latency distribution over repeated physical event QR scans",
+      "status": "BLOCKED",
+      "reason": "Requires controlled QR presentation timestamps, repeated real-camera measurements and an agreed numeric scanning-latency criterion; a single manual business-card scan proves neither event check-in nor speed.",
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:47:31.973Z",
+      "sourceFile": "mobile-evidence.json",
+      "titleVi": "Phân bố thời gian decode camera QR"
+    },
+    {
+      "id": "OPS-01",
+      "category": "operations",
+      "description": "Inspect restart policies of running monitoring containers",
+      "status": "PASS",
+      "evidence": {
+        "containers": [
+          {
+            "name": "k6-grafana",
+            "restartPolicy": "unless-stopped"
+          },
+          {
+            "name": "k6-prometheus",
+            "restartPolicy": "unless-stopped"
+          }
+        ],
+        "limitation": "Application services run natively here; no deployed application-container restart was tested."
+      },
+      "sourceFile": "operations.json",
+      "titleVi": "Policy restart của container monitoring"
+    },
+    {
+      "id": "OPS-02",
+      "category": "operations",
+      "description": "Automatic restart after an isolated PostgreSQL process terminates",
+      "status": "PASS",
+      "evidence": {
+        "restartPolicy": "unless-stopped",
+        "restartCountBefore": 0,
+        "restartCountAfter": 1,
+        "healthy": true,
+        "scope": "Disposable PostgreSQL container only",
+        "trigger": "pg_ctl stop -m immediate after final TCP startup and 12-second monitoring window",
+        "triggerExitCode": 137,
+        "triggerStderr": "",
+        "supersedes": "Earlier on-failure experiments do not prove a policy defect: PostgreSQL may exit with zero on an immediate shutdown. This run tests unless-stopped explicitly."
+      },
+      "sourceFile": "restart-recovery.json",
+      "titleVi": "unless-stopped phục hồi PostgreSQL test"
+    },
+    {
+      "id": "OPS-03",
+      "category": "operations",
+      "description": "Export a real application database using a consistent read-only snapshot",
+      "status": "PASS",
+      "evidence": {
+        "database": "community_event_db",
+        "tables": 897,
+        "bytes": 3027011,
+        "sha256": "34a49f44711ae7b621f76c6f94a4899d76ad3e456ed9380a869933b03ccd6880",
+        "privateArchive": "Not committed or included in public report"
+      },
+      "sourceFile": "operations.json",
+      "titleVi": "Backup DB Community thật theo snapshot"
+    },
+    {
+      "id": "OPS-04",
+      "category": "operations",
+      "description": "Restore the real backup into a new isolated database and compare every table count",
+      "status": "PASS",
+      "evidence": {
+        "tablesCompared": 897,
+        "allCountsMatch": true,
+        "targetDatabase": "bizconnect_restore_acceptance_139ac79042",
+        "container": "bizconnect-acceptance-42d2616ee9",
+        "limitation": "Row counts only; indexes/constraints, file storage, privileges and cross-service consistency require additional comparison."
+      },
+      "sourceFile": "operations.json",
+      "titleVi": "Restore vào DB riêng và so sánh counts"
+    },
+    {
+      "id": "OPS-05",
+      "category": "operations",
+      "description": "Scheduled production database backup execution",
+      "status": "BLOCKED",
+      "reason": "No deployed backup scheduler is running on this machine; a one-shot dump does not prove a scheduled backup. deploy/backup/compose.yml is a prepared deployment only.",
+      "sourceFile": "operations.json",
+      "titleVi": "Backup định kỳ trên môi trường triển khai"
+    },
+    {
+      "evidence": {
+        "taskLastResult": 0,
+        "scope": "Temporary one-shot Windows task; not proof that a recurring production cron job is deployed",
+        "scheduledAt": "2026-11-20T02:47:21.6859125+07:00",
+        "lastRunTime": "2026-11-20T02:47:21.0000000+07:00",
+        "worker": {
+          "sha256": "DABF221A591AF6F53F1D7EB3AB7A27B724B4E97592C7BC354AC7BB71C173346E",
+          "startedAtUtc": "2026-11-19T19:47:22.5551047+00:00",
+          "endedAtUtc": "2026-11-19T19:47:24.1346124+00:00",
+          "bytes": 3027011,
+          "database": "community_event_db",
+          "status": "PASS"
+        }
+      },
+      "status": "PASS",
+      "category": "operations",
+      "description": "Windows scheduler executes a real database backup at the scheduled time",
+      "id": "OPS-06",
+      "sourceFile": "scheduled-backup.json",
+      "titleVi": "Scheduled Task tạm chạy backup đúng giờ"
+    },
+    {
+      "id": "OPS-APP",
+      "category": "operations",
+      "description": "Tự phục hồi container ứng dụng trên môi trường triển khai",
+      "status": "BLOCKED",
+      "reason": "Backend ở máy này đang chạy native. Chỉ có diễn tập container PostgreSQL riêng và kiểm tra policy monitoring; chưa dừng/crash container ứng dụng.",
+      "sourceFile": null,
+      "titleVi": "Restart container ứng dụng đang triển khai"
+    },
+    {
+      "id": "PERF-10",
+      "category": "performance",
+      "description": "Public API avg and p95 below 500ms at 10 VUs",
+      "status": "PASS",
+      "evidence": {
+        "testId": "acceptance-public-10vus-1795116954626",
+        "vus": 10,
+        "startedAt": "2026-11-19T19:35:54.790Z",
+        "endedAt": "2026-11-19T19:36:25.907Z",
+        "exitCode": 0,
+        "rawSummary": "acceptance-public-10vus-1795116954626.summary.json",
+        "max": 22.2784,
+        "p(90)": 12.33853,
+        "p(95)": 13.350005,
+        "p(99)": 16.43065500000002,
+        "avg": 10.493632514177692,
+        "min": 6.5636,
+        "med": 10.5137,
+        "httpFailedRate": 0,
+        "workloadRequests": 1058,
+        "actualVusMax": 10
+      },
+      "durationMs": 31281,
+      "finishedAt": "2026-11-19T19:36:25.907Z",
+      "sourceFile": "performance.json",
+      "titleVi": "Public API 10 VUs dưới avg và p95 500 ms"
+    },
+    {
+      "id": "PERF-100",
+      "category": "performance",
+      "description": "Public API avg and p95 below 500ms at 100 VUs",
+      "status": "PASS",
+      "evidence": {
+        "testId": "acceptance-public-100vus-1795116985908",
+        "vus": 100,
+        "startedAt": "2026-11-19T19:36:25.913Z",
+        "endedAt": "2026-11-19T19:36:56.723Z",
+        "exitCode": 0,
+        "rawSummary": "acceptance-public-100vus-1795116985908.summary.json",
+        "avg": 18.993640296325015,
+        "min": 6.2813,
+        "med": 14.2086,
+        "max": 588.5418,
+        "p(90)": 20.445820000000005,
+        "p(95)": 27.19002,
+        "p(99)": 227.73139,
+        "httpFailedRate": 0,
+        "workloadRequests": 10259,
+        "actualVusMax": 100
+      },
+      "durationMs": 30815,
+      "finishedAt": "2026-11-19T19:36:56.723Z",
+      "sourceFile": "performance.json",
+      "titleVi": "Public API 100 VUs dưới avg và p95 500 ms"
+    },
+    {
+      "id": "PERF-1000",
+      "category": "performance",
+      "description": "Previously recorded valid 1000 VU public-read run satisfies supplied NFR",
+      "status": "FAIL",
+      "reason": "Recorded 1000 VU run exceeds both average and p95 500ms criteria",
+      "evidence": {
+        "testId": "verified-public-1000vus-20261120-014031",
+        "source": "Earlier run in the same task, not rerun now",
+        "actualVusMax": 1000,
+        "avgMs": 2839.8441624621914,
+        "p95Ms": 13983.792329999995,
+        "httpFailedRate": 0.0675146771037182,
+        "rawSummary": "D:\\SEP490\\SEP490_GFA26SE027_FA26SE021_BE\\tests\\loadtests\\results\\verified-public-1000vus-20261120-014031.summary.json"
+      },
+      "durationMs": 2,
+      "finishedAt": "2026-11-19T19:36:56.726Z",
+      "sourceFile": "performance.json",
+      "titleVi": "Đánh giá lại raw run public 1000 VUs"
+    },
+    {
+      "id": "PERF-AUTH-10",
+      "category": "performance-auth",
+      "description": "Two real company identities read B2B at 10 VUs with average and p95 below 500ms",
+      "status": "PASS",
+      "evidence": {
+        "testId": "acceptance-authenticated-10vus-1795117237838",
+        "accounts": 2,
+        "targetVus": 10,
+        "actualVusMax": 10,
+        "rawSummary": "acceptance-authenticated-10vus-1795117237838.summary.json",
+        "exitCode": 0,
+        "latencyMs": {
+          "avg": 203.27111444444455,
+          "min": 90.4157,
+          "med": 179.2989,
+          "max": 813.236,
+          "p(90)": 261.27333000000004,
+          "p(95)": 337.505975,
+          "p(99)": 571.868854000003
+        },
+        "httpFailedRate": 0,
+        "workloadRequests": 360
+      },
+      "durationMs": 31893,
+      "finishedAt": "2026-11-19T19:41:09.052Z",
+      "sourceFile": "performance-auth.json",
+      "titleVi": "B2B 10 VUs với hai tài khoản thật"
+    },
+    {
+      "id": "PERF-INDEX",
+      "category": "database",
+      "description": "Capture actual article index metadata for latency diagnosis",
+      "status": "PASS",
+      "evidence": {
+        "indexes": 96,
+        "schemas": 32,
+        "limitation": "Catalog evidence only, not EXPLAIN ANALYZE or proof that the slow 1000 VU requests use these indexes. No DB index was changed."
+      },
+      "durationMs": 93,
+      "sourceFile": "database.json",
+      "titleVi": "Ghi nhận index bài viết để chẩn đoán"
+    },
+    {
+      "id": "RT-01",
+      "category": "realtime",
+      "description": "Correlated message delivery between two authenticated businesses over WebSockets",
+      "status": "PASS",
+      "evidence": {
+        "transport": "WebSockets",
+        "samples": [
+          {
+            "messageId": "6c696910-f733-4c44-8096-5a49a8816565",
+            "httpDurationMs": 617,
+            "sendToEventMs": 610
+          },
+          {
+            "messageId": "79400ed7-6f91-485b-b2b1-9bab2691bf3c",
+            "httpDurationMs": 158,
+            "sendToEventMs": 159
+          },
+          {
+            "messageId": "4e24168a-3974-4784-9ea5-c2274dc13e5c",
+            "httpDurationMs": 194,
+            "sendToEventMs": 195
+          }
+        ],
+        "averageMs": 321.3333333333333,
+        "maxMs": 610,
+        "acceptanceThresholdMs": null,
+        "note": "Delivery asserted; latency measured from HTTP send start to matching event, one process monotonic clock. No numeric realtime SLA was supplied."
+      },
+      "durationMs": 4013,
+      "finishedAt": "2026-11-19T19:28:34.837Z",
+      "sourceFile": "realtime.json",
+      "titleVi": "Nhận đúng MessageSent qua WebSocket"
+    },
+    {
+      "id": "RT-02",
+      "category": "realtime",
+      "description": "NotificationCreated metadata arrives for the receiver account",
+      "status": "PASS",
+      "evidence": {
+        "notificationId": "dc240d19-98e8-4a2a-aa30-39ffdf572591",
+        "observedAfterSendMs": 8539,
+        "note": "Receiver-account/inbox correlation verified; unrelated concurrent events cannot prove causal linkage to this test message unless its context is also inspected."
+      },
+      "durationMs": 9615,
+      "finishedAt": "2026-11-19T19:28:44.454Z",
+      "sourceFile": "realtime.json",
+      "titleVi": "Nhận NotificationCreated và đối chiếu inbox"
+    },
+    {
+      "id": "RT-03",
+      "category": "realtime",
+      "description": "Anonymous SignalR negotiation is denied",
+      "status": "PASS",
+      "evidence": {
+        "hubsChecked": 2
+      },
+      "durationMs": 402,
+      "finishedAt": "2026-11-19T19:28:30.822Z",
+      "sourceFile": "realtime.json",
+      "titleVi": "Chặn negotiate khi chưa đăng nhập"
+    },
+    {
+      "id": "RT-04",
+      "category": "realtime",
+      "description": "Receiver reconnects and fetches a message sent while disconnected",
+      "status": "PASS",
+      "evidence": {
+        "messageId": "6d0e9336-c1c6-4e95-a883-05f91fbb6fba",
+        "status": 200,
+        "note": "REST catch-up after reconnect, not replay of old WebSocket events"
+      },
+      "durationMs": 490,
+      "finishedAt": "2026-11-19T19:28:44.945Z",
+      "sourceFile": "realtime.json",
+      "titleVi": "Reconnect và đọc tin gửi khi offline"
+    },
+    {
+      "id": "SEC-01",
+      "category": "security",
+      "description": "Anonymous account profile is denied",
+      "status": "PASS",
+      "evidence": {
+        "status": 401,
+        "durationMs": 38.63,
+        "code": "UNAUTHORIZED",
+        "correlationId": "4c5ea9c6-18ab-412b-9292-cbaa1d174ef2"
+      },
+      "durationMs": 40,
+      "finishedAt": "2026-11-19T19:47:32.094Z",
+      "sourceFile": "security.json",
+      "titleVi": "Từ chối đọc profile khi chưa xác thực"
+    },
+    {
+      "id": "SEC-02",
+      "category": "security",
+      "description": "Forged bearer token is rejected",
+      "status": "PASS",
+      "evidence": {
+        "status": 401,
+        "durationMs": 3.16,
+        "code": "UNAUTHORIZED",
+        "correlationId": "0efc7598-98ad-4df2-ba13-1e432228197c"
+      },
+      "durationMs": 3,
+      "finishedAt": "2026-11-19T19:47:32.101Z",
+      "sourceFile": "security.json",
+      "titleVi": "Từ chối bearer token giả"
+    },
+    {
+      "id": "SEC-03",
+      "category": "security",
+      "description": "Caller role and tenant headers do not elevate access",
+      "status": "PASS",
+      "evidence": {
+        "status": 401,
+        "durationMs": 9.85,
+        "correlationId": "2e49fbcc-6fbb-46c4-b65c-6ae040a0b588"
+      },
+      "durationMs": 10,
+      "finishedAt": "2026-11-19T19:47:32.112Z",
+      "sourceFile": "security.json",
+      "titleVi": "Không nâng quyền bằng header giả"
+    },
+    {
+      "id": "SEC-04",
+      "category": "security",
+      "description": "Member can read its own B2B directory",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "durationMs": 174.5,
+        "correlationId": "5bd84959-fd13-4687-9ecd-6c8d06514402",
+        "tenantId": "2558f0c9-e6b1-5f48-9b8b-c46c41e6072a",
+        "items": 20
+      },
+      "durationMs": 491,
+      "finishedAt": "2026-11-19T19:47:32.603Z",
+      "sourceFile": "security.json",
+      "titleVi": "Đọc B2B tenant A thành công làm đối chứng"
+    },
+    {
+      "id": "SEC-05",
+      "category": "security",
+      "description": "Member cannot read foreign B2B directory",
+      "status": "PASS",
+      "evidence": {
+        "status": 403,
+        "durationMs": 146.16,
+        "code": "ACTIVE_MEMBERSHIP_REQUIRED",
+        "correlationId": "52ae2d8b-08de-45c6-b4c0-67ad3242e00e",
+        "positiveControlStatus": 200
+      },
+      "durationMs": 299,
+      "finishedAt": "2026-11-19T19:47:32.903Z",
+      "sourceFile": "security.json",
+      "titleVi": "Chặn đọc danh bạ B2B tenant B"
+    },
+    {
+      "id": "SEC-06",
+      "category": "security",
+      "description": "Foreign tenant article administration is denied",
+      "status": "PASS",
+      "evidence": {
+        "status": 403,
+        "durationMs": 69.1,
+        "correlationId": "08df5271-8984-4125-8ca9-c5c71f311a11"
+      },
+      "durationMs": 69,
+      "finishedAt": "2026-11-19T19:47:32.973Z",
+      "sourceFile": "security.json",
+      "titleVi": "Chặn quản trị bài viết tenant B"
+    },
+    {
+      "id": "SEC-07",
+      "category": "security",
+      "description": "Business cannot access platform finance with foreign tenant query",
+      "status": "PASS",
+      "evidence": {
+        "status": 403,
+        "durationMs": 34.72,
+        "code": "PLATFORM_FINANCE_FORBIDDEN",
+        "correlationId": "ba16e850-f951-4622-97ae-13e7e82c5ed3"
+      },
+      "durationMs": 35,
+      "finishedAt": "2026-11-19T19:47:33.009Z",
+      "sourceFile": "security.json",
+      "titleVi": "Business không đọc được tài chính nền tảng"
+    },
+    {
+      "id": "SEC-08",
+      "category": "security",
+      "description": "Foreign resource id is rejected under a wrong company",
+      "status": "PASS",
+      "evidence": {
+        "status": 403,
+        "durationMs": 22.72,
+        "code": "COMPANY_CONTEXT_MISMATCH",
+        "correlationId": "0d34c8a4-fdde-4c00-a92d-0932f58ccef9"
+      },
+      "durationMs": 23,
+      "finishedAt": "2026-11-19T19:47:33.032Z",
+      "sourceFile": "security.json",
+      "titleVi": "Chặn resource của công ty khác"
+    },
+    {
+      "id": "SEC-09",
+      "category": "security",
+      "description": "associationAdmin cannot obtain a session from password alone",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "authenticationStatus": "MFA_ENROLLMENT_REQUIRED",
+        "accessTokenIssued": false
+      },
+      "durationMs": 120,
+      "finishedAt": "2026-11-19T19:47:33.153Z",
+      "sourceFile": "security.json",
+      "titleVi": "AA không có token chỉ từ mật khẩu"
+    },
+    {
+      "id": "SEC-10",
+      "category": "security",
+      "description": "staff cannot obtain a session from password alone",
+      "status": "FAIL",
+      "reason": "MFA policy did not require a challenge/enrollment",
+      "durationMs": 132,
+      "finishedAt": "2026-11-19T19:47:33.285Z",
+      "sourceFile": "security.json",
+      "titleVi": "Thư ký CUSTOM cần MFA theo checklist"
+    },
+    {
+      "id": "SEC-11",
+      "category": "security",
+      "description": "superAdmin cannot obtain a session from password alone",
+      "status": "PASS",
+      "evidence": {
+        "status": 200,
+        "authenticationStatus": "MFA_REQUIRED",
+        "accessTokenIssued": false
+      },
+      "durationMs": 120,
+      "finishedAt": "2026-11-19T19:47:33.406Z",
+      "sourceFile": "security.json",
+      "titleVi": "SA không có token chỉ từ mật khẩu"
+    },
+    {
+      "id": "SEC-12",
+      "category": "security",
+      "description": "Fabricated MFA challenge cannot issue a token",
+      "status": "PASS",
+      "evidence": {
+        "status": 401,
+        "durationMs": 3.39,
+        "code": "MFA_CHALLENGE_INVALID",
+        "correlationId": "56e5b5f3-3323-4f4c-8706-f63b55cfeea2"
+      },
+      "durationMs": 4,
+      "finishedAt": "2026-11-19T19:47:33.410Z",
+      "sourceFile": "security.json",
+      "titleVi": "Từ chối challenge MFA giả"
+    },
+    {
+      "id": "SEC-13",
+      "category": "security",
+      "description": "Logout invalidates the current session",
+      "status": "PASS",
+      "evidence": {
+        "status": 401,
+        "durationMs": 6.48,
+        "code": "UNAUTHORIZED",
+        "correlationId": "d72949d3-a906-4452-8edc-3c3ea1f8246b"
+      },
+      "durationMs": 17,
+      "finishedAt": "2026-11-19T19:47:33.428Z",
+      "sourceFile": "security.json",
+      "titleVi": "Token hết hiệu lực sau logout"
+    },
+    {
+      "id": "SEC-14",
+      "category": "superadmin",
+      "description": "Super Admin completes real MFA and can read SA-only API",
+      "status": "PASS",
+      "evidence": {
+        "mfaHttpStatus": 200,
+        "protectedEndpointStatus": 200,
+        "accessTokenExpiresAt": "2026-11-19T19:49:01.7393827+00:00"
+      },
+      "durationMs": 0,
+      "finishedAt": "2026-11-19T19:34:01.869Z",
+      "sourceFile": "superadmin.json",
+      "titleVi": "SA hoàn tất OTP thật và đọc API SA"
+    },
+    {
+      "id": "WEB-01-360",
+      "category": "web",
+      "description": "Login page has no horizontal overflow at 360px",
+      "status": "PASS",
+      "evidence": {
+        "url": "http://localhost:5173/login",
+        "viewport": 360,
+        "documentWidth": 360,
+        "bodyWidth": 360
+      },
+      "durationMs": 2475,
+      "finishedAt": "2026-11-19T19:28:33.528Z",
+      "sourceFile": "web.json",
+      "titleVi": "Login Web ở viewport 360 px"
+    },
+    {
+      "id": "WEB-01-768",
+      "category": "web",
+      "description": "Login page has no horizontal overflow at 768px",
+      "status": "PASS",
+      "evidence": {
+        "url": "http://localhost:5173/login",
+        "viewport": 768,
+        "documentWidth": 768,
+        "bodyWidth": 768
+      },
+      "durationMs": 2364,
+      "finishedAt": "2026-11-19T19:28:35.897Z",
+      "sourceFile": "web.json",
+      "titleVi": "Login Web ở viewport 768 px"
+    },
+    {
+      "id": "WEB-01-1440",
+      "category": "web",
+      "description": "Login page has no horizontal overflow at 1440px",
+      "status": "PASS",
+      "evidence": {
+        "url": "http://localhost:5173/login",
+        "viewport": 1440,
+        "documentWidth": 1440,
+        "bodyWidth": 1440
+      },
+      "durationMs": 2061,
+      "finishedAt": "2026-11-19T19:28:37.959Z",
+      "sourceFile": "web.json",
+      "titleVi": "Login Web ở viewport 1440 px"
+    },
+    {
+      "id": "WEB-02",
+      "category": "web",
+      "description": "Actual custom Secretariat dashboard responds to desktop and narrow viewports",
+      "status": "PASS",
+      "evidence": {
+        "url": "http://localhost:5173/association",
+        "viewports": [
+          {
+            "viewport": 1440,
+            "documentWidth": 1440,
+            "bodyWidth": 1440
+          },
+          {
+            "viewport": 768,
+            "documentWidth": 768,
+            "bodyWidth": 768
+          },
+          {
+            "viewport": 390,
+            "documentWidth": 390,
+            "bodyWidth": 390
+          }
+        ],
+        "note": "Geometric overflow and authenticated landing only; screenshots retained for visual review."
+      },
+      "durationMs": 4394,
+      "finishedAt": "2026-11-19T19:28:42.354Z",
+      "sourceFile": "web.json",
+      "titleVi": "Dashboard Thư ký ở desktop tablet narrow"
+    },
+    {
+      "id": "WEB-03",
+      "category": "web-superadmin",
+      "description": "Super Admin authenticates through browser MFA and dashboard fits three viewports",
+      "status": "PASS",
+      "evidence": {
+        "url": "http://localhost:5173/admin",
+        "mfaCompleted": true,
+        "viewports": [
+          {
+            "viewport": 1440,
+            "documentWidth": 1440
+          },
+          {
+            "viewport": 768,
+            "documentWidth": 768
+          },
+          {
+            "viewport": 390,
+            "documentWidth": 390
+          }
+        ],
+        "note": "Full UI login/MFA with real backend; geometry checked and screenshots retained."
+      },
+      "durationMs": 63050,
+      "finishedAt": "2026-11-19T19:39:36.428Z",
+      "sourceFile": "web-superadmin.json",
+      "titleVi": "Dashboard SA qua MFA thật và ba viewport"
+    }
+  ],
+  "traceability": [
+    [
+      "Hiệu năng average dưới 500 ms",
+      "PERF-10, PERF-100, PERF-AUTH-10, PERF-1000",
+      "Đạt các profile nhỏ đã đo; không đạt 1000 VUs. Không suy từ public reads sang API khác."
+    ],
+    [
+      "Tiêu chí p95 dưới 500 ms bổ sung",
+      "Cùng các profile trên",
+      "Đánh giá độc lập với average; tiêu chí do yêu cầu bàn giao bổ sung, không thay thế average NFR."
+    ],
+    [
+      "Concurrent active traffic",
+      "PERF-AUTH-10",
+      "10 VUs, hai danh tính doanh nghiệp thật; chưa phải 1000 tài khoản đăng nhập khác nhau."
+    ],
+    [
+      "Realtime chat và thông báo",
+      "RT-01..04",
+      "MessageSent và reconnect đã kiểm chứng. NotificationCreated/inbox khác FCM; chưa có numeric realtime SLA."
+    ],
+    [
+      "MFA SA AA Secretariat",
+      "SEC-09..14, WEB-03",
+      "SA API và UI qua OTP thật; AA yêu cầu enrollment. CUSTOM Thư ký chưa bắt buộc MFA theo chính sách hiện tại."
+    ],
+    [
+      "Tenant isolation",
+      "SEC-04..08",
+      "Đối chứng A=200 và B bị chặn bằng tenant/resource thật. Chưa phủ mọi endpoint của toàn hệ thống."
+    ],
+    [
+      "Bảo vệ dữ liệu",
+      "ENC-01..04",
+      "Hash mật khẩu và MFA ciphertext được đọc metadata; phạm vi mã hóa tất cả PII/key/disk/backup chưa đủ bằng chứng."
+    ],
+    [
+      "Restart và phục hồi",
+      "OPS-01..04, OPS-APP",
+      "Container test tự restart, backup/restore thật khớp 897 bảng. Backend native chưa có phép crash container ứng dụng."
+    ],
+    [
+      "Scheduled database backups",
+      "OPS-05, OPS-06",
+      "Task Windows tạm đã chạy đúng giờ và đã gỡ. Chưa xác minh lịch định kỳ của môi trường triển khai."
+    ],
+    [
+      "AI RAG",
+      "AI-01..04, AI-09",
+      "Citation/quote/version/hash, noEvidence và disclaimer đã kiểm chứng ở tập nhỏ. Canary injection chưa có fixture."
+    ],
+    [
+      "AI B2B matching",
+      "AI-05, AI-06",
+      "Embedding/cosine thật và prompt product-fit thật đúng 4/4 cặp. Chưa là benchmark toàn bộ pipeline recommendation."
+    ],
+    [
+      "AI non-renewal",
+      "AI-07, AI-08",
+      "Inference thật từ artifact đang active, nguồn SYNTHETIC. Chưa có tập nhãn độc lập để kết luận độ chính xác."
+    ],
+    [
+      "Responsive Web",
+      "WEB-01..03",
+      "Login, landing dashboard Thư ký và SA ở ba kích thước; không phải mọi màn hình hoặc mọi browser."
+    ],
+    [
+      "Android QR và FCM",
+      "MOB-01..11",
+      "Camera thật quét danh thiếp đúng/sai. Venue check-in và tốc độ quét chưa đo; FCM đang tắt và quyền thông báo bị từ chối."
+    ]
+  ],
+  "bugs": [
+    [
+      "NFR-PERF-001",
+      "Cao",
+      "Mở",
+      "PERF-1000",
+      "Public reads ở 1000 VUs: avg 2839,84 ms, p95 13983,79 ms, HTTP lỗi 6,75%.",
+      "Đối chiếu exception articles, DB pool/query plan, CPU/GC. Không đổi threshold để tạo PASS."
+    ],
+    [
+      "NFR-SEC-001",
+      "Cao",
+      "Cần xác nhận yêu cầu và sửa chính sách",
+      "SEC-10",
+      "Tài khoản CUSTOM Thư ký biểu quyết nhận token từ mật khẩu; chính sách mandatory MFA chỉ xét SA và AA.",
+      "Chốt phạm vi Secretariat/CUSTOM nhạy cảm, bổ sung policy và kiểm thử lại; không tự cấp SYSTEM role cho staff."
+    ],
+    [
+      "ENV-FCM-001",
+      "Chặn nghiệm thu FCM",
+      "Mở",
+      "MOB-06..09",
+      "Backend trả enabled=false; Android POST_NOTIFICATIONS=false. Chưa gửi hoặc nhận FCM thật.",
+      "Bật cấu hình/credential Firebase đúng môi trường, cấp quyền trên thiết bị, khoanh vùng người nhận rồi chạy các trạng thái app."
+    ],
+    [
+      "FIXTURE-QR-001",
+      "Chặn nghiệm thu event QR",
+      "Mở",
+      "MOB-10..11",
+      "Các sự kiện của b1 tìm được đang ở tương lai, đã kết thúc hoặc bị hủy; scan hiện tại là danh thiếp.",
+      "Chuẩn bị một sự kiện test đang diễn ra và đăng ký CONFIRMED riêng; không broadcast publish tới người khác chỉ để tạo fixture."
+    ],
+    [
+      "DEPLOY-OPS-001",
+      "Khoảng trống triển khai",
+      "Mở",
+      "OPS-05, OPS-APP",
+      "Chưa có lịch backup định kỳ đang chạy hoặc container ứng dụng đang triển khai để fault test.",
+      "Triển khai có kiểm soát, giữ secret ngoài Git, chạy lại restart/schedule/restore với đích riêng."
+    ]
+  ],
+  "proof": [
+    {
+      "file": "security.json",
+      "sha256": "673253180dd902daf4be1c288d3336429f55b8a2b87db27cc331baf73579c002"
+    },
+    {
+      "file": "superadmin.json",
+      "sha256": "6a49946299a70ff90ed7e7d0654570da4947ab173ecd3f6856489f1395d1c26a"
+    },
+    {
+      "file": "database.json",
+      "sha256": "b1e7c5a9b8f4627541de58d67be14cc2210efc7c5b1268c7ad36e1eb7b648838"
+    },
+    {
+      "file": "models.json",
+      "sha256": "e3025d72bfaadcd1f19a7019edd6064d5b6143b725eeef48c55e52231c985863"
+    },
+    {
+      "file": "ai.json",
+      "sha256": "c6b4d592b278120824acb5dcbbf73ca9ae29300e14ab7e5a89527f5c57ad6563"
+    },
+    {
+      "file": "citation-grounding.json",
+      "sha256": "be137bd528dc346f3df90bfc921f3bf37322be3843e64024371f78529c371cac"
+    },
+    {
+      "file": "realtime.json",
+      "sha256": "85d54c773cd76936660f6270c2ce607b4df16a0bdf5f676e064558b40d3373d5"
+    },
+    {
+      "file": "performance.json",
+      "sha256": "d58c264c232cdfdef51f78be9b31bf1f92cbf3d2669974ae5116c11679fa55bf"
+    },
+    {
+      "file": "performance-auth.json",
+      "sha256": "94f119bbe59b34dc77aa38eae0b7b46f3ac93447cb1c9e8f3bcc8466d5bde38b"
+    },
+    {
+      "file": "operations.json",
+      "sha256": "c51f4e80c8079d7f070dc932e075f4bf7f0d6016131237ae1a0faf85ff1001e9"
+    },
+    {
+      "file": "restart-recovery.json",
+      "sha256": "d5a2f98520f4d16db6d4e057efda72973b21e37ba3a4a176b738b8423cc6aac8"
+    },
+    {
+      "file": "scheduled-backup.json",
+      "sha256": "3c6e292f33ae22380b4f3ae029891938e50f71db964c589723463b4527de4ae5"
+    },
+    {
+      "file": "mobile.json",
+      "sha256": "3a919e6e3180528556cee0d45fb97d878b91152d0af9871f72f90051376d6708"
+    },
+    {
+      "file": "mobile-evidence.json",
+      "sha256": "00f75b2a4fce2faba2bbb5b2489e216ef5d22e8e529c3dc5168bbb52fe697b07"
+    },
+    {
+      "file": "mobile-manual.json",
+      "sha256": "201eb988a62c67b39281fd97edb4895f32c78f3c4de160d6167032b05a2cfc27"
+    },
+    {
+      "file": "web.json",
+      "sha256": "01fd60de2bef89f3076cc80846bd6fd5fc2a09905915e5faf656de689e49729d"
+    },
+    {
+      "file": "web-superadmin.json",
+      "sha256": "f95b227c44fc549cd10a73ed07073a7313cf2c82e4f9468d11b16ab6aa16efa1"
+    },
+    {
+      "file": "coverage-gaps.json",
+      "sha256": "3a90db9b98dc037263280128c2ca4d200abe832df7b8d84636129c6938471d82"
+    }
+  ]
+}

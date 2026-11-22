@@ -1,0 +1,20 @@
+flowchart TD
+    Start(("Start"))
+    N0["Nhận HTTP request"]
+    Start --> N0
+    N1["Kiểm tra path UUID"]
+    N0 --> N1
+    N2["Xác thực token Platform và tenant"]
+    N1 --> N2
+    N3["Đọc registry tenant"]
+    N2 --> N3
+    N4["Đọc trạng thái và mã lỗi trong registry"]
+    N3 --> N4
+    N5["Trả HTTP 200"]
+    N4 --> N5
+    N1 -->|Lỗi| Failure
+    N4 -->|Lỗi| Failure
+    Failure["Trả lỗi theo Validation"]
+    End(("End"))
+    N5 --> End
+    Failure --> End

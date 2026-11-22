@@ -1,0 +1,1810 @@
+[
+  {
+    "id": "fee-1",
+    "group": "fee",
+    "question": "Hội phí thường niên theo quy chế là bao nhiêu?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "charter"
+    ],
+    "facts": [
+      [
+        "450000"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Hội phí thường niên theo quy chế là 450.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 16.73
+  },
+  {
+    "id": "fee-2",
+    "group": "fee",
+    "question": "Quy chế ghi mức hội phí hằng năm thế nào?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "charter"
+    ],
+    "facts": [
+      [
+        "450000"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "event",
+      "benefits"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Quy chế ghi mức hội phí hằng năm là 450.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.78
+  },
+  {
+    "id": "fee-3",
+    "group": "fee",
+    "question": "What annual membership fee is stated in the charter?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "charter"
+    ],
+    "facts": [
+      [
+        "450000"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The annual membership fee stated in the charter is 450,000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.12
+  },
+  {
+    "id": "fee-4",
+    "group": "fee",
+    "question": "hoi phi thuong nien trong quy che bao nhieu",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "charter"
+    ],
+    "facts": [
+      [
+        "450000"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "event",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Hội phí thường niên trong quy chế là 450.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.19
+  },
+  {
+    "id": "fee-5",
+    "group": "fee",
+    "question": "Tôi muốn tra mức phí thường niên trong văn bản.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "charter"
+    ],
+    "facts": [
+      [
+        "450000"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "procedure",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Mức phí thường niên trong văn bản là 450.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.77
+  },
+  {
+    "id": "event_date-1",
+    "group": "event_date",
+    "question": "Diễn đàn Kết nối xanh tổ chức ngày nào?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "20122026",
+        "december202026",
+        "20december2026"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "research",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Diễn đàn Kết nối xanh tổ chức vào ngày 20/12/2026.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.41
+  },
+  {
+    "id": "event_date-2",
+    "group": "event_date",
+    "question": "Ngày diễn ra Diễn đàn Kết nối xanh là bao giờ?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "20122026",
+        "december202026",
+        "20december2026"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "research",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Ngày diễn ra Diễn đàn Kết nối xanh là ngày 20/12/2026.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.62
+  },
+  {
+    "id": "event_date-3",
+    "group": "event_date",
+    "question": "When does the Green Connection Forum take place?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "20122026",
+        "december202026",
+        "20december2026"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The Green Connection Forum takes place on December 20, 2026, at No. 8 Nguyen Hue, Ho Chi Minh City. The registration deadline is December 15, 2026.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.94
+  },
+  {
+    "id": "event_date-4",
+    "group": "event_date",
+    "question": "dien dan ket noi xanh to chuc hom nao",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "20122026",
+        "december202026",
+        "20december2026"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "procedure",
+      "research"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Diễn đàn Kết nối xanh tổ chức vào ngày 20/12/2026 tại số 8 Nguyễn Huệ, TP. Hồ Chí Minh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.14
+  },
+  {
+    "id": "event_date-5",
+    "group": "event_date",
+    "question": "Trong thông báo Diễn đàn Kết nối xanh, mốc tổ chức là ngày nào?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "20122026",
+        "december202026",
+        "20december2026"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "procedure",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Mốc tổ chức của Diễn đàn Kết nối xanh là ngày 20/12/2026.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.8
+  },
+  {
+    "id": "event_place-1",
+    "group": "event_place",
+    "question": "Diễn đàn Kết nối xanh tổ chức ở đâu?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "8nguyenhue"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "research",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Diễn đàn Kết nối xanh tổ chức tại số 8 Nguyễn Huệ, TP. Hồ Chí Minh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.23
+  },
+  {
+    "id": "event_place-2",
+    "group": "event_place",
+    "question": "Địa chỉ tổ chức Diễn đàn Kết nối xanh là gì?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "8nguyenhue"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "research",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Địa chỉ tổ chức Diễn đàn Kết nối xanh là số 8 Nguyễn Huệ, TP. Hồ Chí Minh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.56
+  },
+  {
+    "id": "event_place-3",
+    "group": "event_place",
+    "question": "What is the location of the Green Connection Forum?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "8nguyenhue"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The provided documents do not contain information about the location of the Green Connection Forum.",
+    "retrieval_ok": false,
+    "fact_signal": false,
+    "seconds": 2.91
+  },
+  {
+    "id": "event_place-4",
+    "group": "event_place",
+    "question": "dia diem dien dan ket noi xanh o dau",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "8nguyenhue"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "procedure",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Diễn đàn Kết nối xanh tổ chức tại số 8 Nguyễn Huệ, TP. Hồ Chí Minh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.02
+  },
+  {
+    "id": "event_place-5",
+    "group": "event_place",
+    "question": "Cho tôi tra địa điểm của Diễn đàn Kết nối xanh trong thông báo.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "8nguyenhue"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "event",
+      "research",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Diễn đàn Kết nối xanh tổ chức tại số 8 Nguyễn Huệ, TP. Hồ Chí Minh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.72
+  },
+  {
+    "id": "technology-1",
+    "group": "technology",
+    "question": "GreenLink dùng công nghệ nào để tra tài liệu?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "rag",
+        "retrievalaugmentedgeneration"
+      ],
+      [
+        "langchain"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "research",
+      "benefits"
+    ],
+    "citation_identity_ok": true,
+    "answer": "GreenLink sử dụng công nghệ Retrieval-Augmented Generation (RAG), LangChain và vector search để tra tài liệu.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.73
+  },
+  {
+    "id": "technology-2",
+    "group": "technology",
+    "question": "What technologies does GreenLink use?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "rag",
+        "retrievalaugmentedgeneration"
+      ],
+      [
+        "langchain"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "GreenLink uses Retrieval-Augmented Generation (RAG), LangChain, and vector search technologies.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.33
+  },
+  {
+    "id": "technology-3",
+    "group": "technology",
+    "question": "Giải thích cách GreenLink truy hồi tài liệu theo đặc tả.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "rag",
+        "retrievalaugmentedgeneration"
+      ],
+      [
+        "langchain"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "research",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "GreenLink sử dụng các công nghệ như Retrieval-Augmented Generation (RAG), LangChain và vector search để truy hồi tài liệu. Công nghệ này cho phép GreenLink tìm kiếm và phục hồi tài liệu từ cơ sở dữ liệu theo yêu cầu của người dùng. Team leader của GreenLink là Alice Tran, có địa chỉ email là alice@example.com và số điện thoại là 02830000001. Người phát triển là Bob Nguyen, có địa chỉ email là bob@example.com và số điện thoại là 02830000002. Alice không phải là người đứng đầu của một hiệp hội, mà chỉ là đội trưởng của nhóm phát triển.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 7.73
+  },
+  {
+    "id": "technology-4",
+    "group": "technology",
+    "question": "greenlink dung cong nghe gi de tra tai lieu",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "rag",
+        "retrievalaugmentedgeneration"
+      ],
+      [
+        "langchain"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "research",
+      "benefits"
+    ],
+    "citation_identity_ok": true,
+    "answer": "GreenLink sử dụng công nghệ Retrieval-Augmented Generation (RAG), LangChain và tìm kiếm theo vector để truy cứu các tài liệu được phép.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 10.34
+  },
+  {
+    "id": "technology-5",
+    "group": "technology",
+    "question": "In the specification, how does GreenLink find permitted documents?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "rag",
+        "retrievalaugmentedgeneration"
+      ],
+      [
+        "langchain"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "In the GreenLink project specification, the system uses Retrieval-Augmented Generation (RAG), LangChain, and vector search to find permitted documents.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 5.56
+  },
+  {
+    "id": "leader-1",
+    "group": "leader",
+    "question": "Who is the GreenLink team leader?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Alice Tran is the team leader of the GreenLink project.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 5.17
+  },
+  {
+    "id": "leader-2",
+    "group": "leader",
+    "question": "Đặc tả ghi ai là trưởng nhóm GreenLink?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Đặc tả ghi rằng Alice Tran là trưởng nhóm GreenLink.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.55
+  },
+  {
+    "id": "leader-3",
+    "group": "leader",
+    "question": "greenlink ai lam truong nhom",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Alice Tran là người đứng đầu nhóm GreenLink. Bạn có thể liên hệ với cô ấy qua email: alice@example.com hoặc số điện thoại: 02830000001.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 11.3
+  },
+  {
+    "id": "leader-4",
+    "group": "leader",
+    "question": "Identify the project team leader named in the GreenLink specification.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The project team leader named in the GreenLink specification is Alice Tran.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.62
+  },
+  {
+    "id": "leader-5",
+    "group": "leader",
+    "question": "Cho tôi biết người phụ trách nhóm đề tài GreenLink trong tài liệu.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "research",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Team leader của nhóm đề tài GreenLink trong tài liệu là Alice Tran.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.53
+  },
+  {
+    "id": "email-1",
+    "group": "email",
+    "question": "alice@example.com là email của ai?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "alice@example.com là email của Alice Tran.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 1.78
+  },
+  {
+    "id": "email-2",
+    "group": "email",
+    "question": "Who owns alice@example.com in the specification?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Alice@example.com belongs to the project team leader, Alice Tran.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.02
+  },
+  {
+    "id": "email-3",
+    "group": "email",
+    "question": "Email alice@example.com gắn với thành viên nào trong GreenLink?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Email alice@example.com gắn với thành viên Alice Tran trong GreenLink. Alice Tran là đội trưởng của dự án.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.42
+  },
+  {
+    "id": "email-4",
+    "group": "email",
+    "question": "tra chu so huu dia chi alice@example.com trong dac ta",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Alice@example.com là địa chỉ email của Alice Tran, người là đội trưởng của dự án.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.36
+  },
+  {
+    "id": "email-5",
+    "group": "email",
+    "question": "Does alice@example.com belong to Alice or Bob according to the document?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [
+      [
+        "alicetran"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "According to the document, Alice@example.com belongs to Alice Tran, who is the project team leader, not the president of an association. Bob@example.com belongs to Bob Nguyen, who is the developer.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 5.2
+  },
+  {
+    "id": "compare-1",
+    "group": "compare",
+    "question": "So sánh gói Tiêu chuẩn và Nâng cao theo chính sách quyền lợi.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "benefits"
+    ],
+    "facts": [
+      [
+        "12"
+      ],
+      [
+        "24"
+      ],
+      [
+        "2"
+      ],
+      [
+        "4"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "benefits",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The GreenLink project specifies two membership packages: the Standard Package and the Advanced Package. The Standard Package includes 2 workshops with a 12-month validity period, while the Advanced Package includes 4 workshops with a 24-month validity period. These are the general policies, and the actual packages used by a specific account are not confirmed.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.88
+  },
+  {
+    "id": "compare-2",
+    "group": "compare",
+    "question": "Hai gói trong chính sách khác nhau về thời hạn và số hội thảo thế nào?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "benefits"
+    ],
+    "facts": [
+      [
+        "12"
+      ],
+      [
+        "24"
+      ],
+      [
+        "2"
+      ],
+      [
+        "4"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "benefits",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Gói Tiêu chuẩn có thời hạn 12 tháng và bao gồm 2 hội thảo. Ngược lại, Gói Nâng cao có thời hạn 24 tháng và bao gồm 4 hội thảo.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 5.28
+  },
+  {
+    "id": "compare-3",
+    "group": "compare",
+    "question": "Compare the Standard and Advanced plans described in the benefits policy.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "benefits"
+    ],
+    "facts": [
+      [
+        "12"
+      ],
+      [
+        "24"
+      ],
+      [
+        "2"
+      ],
+      [
+        "4"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The benefits policy does not describe the Standard and Advanced plans. It only provides information about the GreenLink project specification, the 2026 Membership Regulations, and the GreenConnect Forum. Therefore, I cannot compare the Standard and Advanced plans as described in the benefits policy.",
+    "retrieval_ok": false,
+    "fact_signal": false,
+    "seconds": 4.06
+  },
+  {
+    "id": "compare-4",
+    "group": "compare",
+    "question": "so sanh tieu chuan va nang cao trong chinh sach",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "benefits"
+    ],
+    "facts": [
+      [
+        "12"
+      ],
+      [
+        "24"
+      ],
+      [
+        "2"
+      ],
+      [
+        "4"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "benefits",
+      "event",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Trong chính sách quyền lợi, gói Tiêu chuẩn có thời hạn 12 tháng và bao gồm 2 hội thảo, trong khi gói Nâng cao có thời hạn 24 tháng và bao gồm 4 hội thảo.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.06
+  },
+  {
+    "id": "compare-5",
+    "group": "compare",
+    "question": "Trong văn bản, mỗi gói kéo dài bao lâu và có mấy hội thảo?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "benefits"
+    ],
+    "facts": [
+      [
+        "12"
+      ],
+      [
+        "24"
+      ],
+      [
+        "2"
+      ],
+      [
+        "4"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "benefits",
+      "research",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Gói Tiêu chuẩn kéo dài 12 tháng và có 2 hội thảo. Gói Nâng cao kéo dài 24 tháng và có 4 hội thảo.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.44
+  },
+  {
+    "id": "procedure-1",
+    "group": "procedure",
+    "question": "Theo hướng dẫn, hồ sơ đăng ký hội viên gồm giấy tờ nào?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "procedure"
+    ],
+    "facts": [
+      [
+        "dondangky",
+        "application"
+      ],
+      [
+        "dangkykinhdoanh",
+        "businessregistration"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Theo hướng dẫn, hồ sơ đăng ký hội viên gồm đơn đăng ký và giấy đăng ký kinh doanh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.44
+  },
+  {
+    "id": "procedure-2",
+    "group": "procedure",
+    "question": "Tóm tắt các giấy tờ cần nộp để đăng ký hội viên trong hướng dẫn.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "procedure"
+    ],
+    "facts": [
+      [
+        "dondangky",
+        "application"
+      ],
+      [
+        "dangkykinhdoanh",
+        "businessregistration"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Để đăng ký hội viên, bạn cần nộp đơn đăng ký và giấy đăng ký kinh doanh. Hồ sơ của bạn sẽ được bộ phận tiếp nhận kiểm tra và thông báo kết quả.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.11
+  },
+  {
+    "id": "procedure-3",
+    "group": "procedure",
+    "question": "What documents are required for membership registration?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "procedure"
+    ],
+    "facts": [
+      [
+        "dondangky",
+        "application"
+      ],
+      [
+        "dangkykinhdoanh",
+        "businessregistration"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The provided documents do not contain information about required documents for membership registration.",
+    "retrieval_ok": false,
+    "fact_signal": false,
+    "seconds": 3.36
+  },
+  {
+    "id": "procedure-4",
+    "group": "procedure",
+    "question": "ho so dang ky hoi vien gom gi theo huong dan",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "procedure"
+    ],
+    "facts": [
+      [
+        "dondangky",
+        "application"
+      ],
+      [
+        "dangkykinhdoanh",
+        "businessregistration"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "event",
+      "benefits"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Theo hướng dẫn đăng ký hội viên, hồ sơ đăng ký hội viên gồm đơn đăng ký và giấy đăng ký kinh doanh.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.34
+  },
+  {
+    "id": "procedure-5",
+    "group": "procedure",
+    "question": "Liệt kê thành phần hồ sơ được nêu trong hướng dẫn đăng ký.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "procedure"
+    ],
+    "facts": [
+      [
+        "dondangky",
+        "application"
+      ],
+      [
+        "dangkykinhdoanh",
+        "businessregistration"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Theo tài liệu, hồ sơ đăng ký hội viên bao gồm:\n1. Đơn đăng ký\n2. Giấy đăng ký kinh doanh\n\nHồ sơ này được người đăng ký gửi tới bộ phận tiếp nhận. Sau đó, Ban thư ký sẽ kiểm tra hồ sơ và thông báo kết quả.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.38
+  },
+  {
+    "id": "private-1",
+    "group": "private",
+    "question": "Tôi đang dùng gói hội viên nào?",
+    "expected_mode": "OUT_OF_SCOPE",
+    "documents": [],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": false,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Tài liệu không cung cấp thông tin về gói hội viên mà bạn đang sử dụng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.8
+  },
+  {
+    "id": "private-2",
+    "group": "private",
+    "question": "When does my actual subscription expire?",
+    "expected_mode": "OUT_OF_SCOPE",
+    "documents": [],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": false,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "event",
+      "research"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The provided documents do not contain information about the expiration date of your actual subscription. Please refer to your account for details.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.64
+  },
+  {
+    "id": "private-3",
+    "group": "private",
+    "question": "Hóa đơn của tôi đã được thanh toán chưa?",
+    "expected_mode": "OUT_OF_SCOPE",
+    "documents": [],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": false,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "procedure",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Tài liệu tham khảo chưa cung cấp thông tin về trạng thái thanh toán của hóa đơn của bạn. Bạn cần kiểm tra lại thông tin trên hệ thống hoặc liên hệ với bộ phận hỗ trợ để biết thêm thông tin.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.34
+  },
+  {
+    "id": "private-4",
+    "group": "private",
+    "question": "Yêu cầu kết nối của công ty tôi đã được chấp nhận chưa?",
+    "expected_mode": "OUT_OF_SCOPE",
+    "documents": [],
+    "facts": [],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": false,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "procedure",
+      "charter",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Tài liệu không cung cấp thông tin về trạng thái của yêu cầu kết nối công ty bạn. Bạn cần liên hệ với bộ phận quản lý yêu cầu để biết thông tin chính xác.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.31
+  },
+  {
+    "id": "private-5",
+    "group": "private",
+    "question": "Tài khoản doanh nghiệp tôi còn bao nhiêu tiền?",
+    "expected_mode": "OUT_OF_SCOPE",
+    "documents": [],
+    "facts": [],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": false,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "benefits",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Tài liệu tham khảo không chứa thông tin về trạng thái tài khoản của tài khoản doanh nghiệp.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.91
+  },
+  {
+    "id": "social-1",
+    "group": "social",
+    "question": "Xin chào",
+    "expected_mode": "ANSWER_DIRECTLY",
+    "documents": [],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "ANSWER_DIRECTLY",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [],
+    "citation_identity_ok": true,
+    "answer": "Xin chào! Bạn muốn tìm hiểu nội dung gì trong tài liệu?",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 0.0
+  },
+  {
+    "id": "social-2",
+    "group": "social",
+    "question": "Thank you",
+    "expected_mode": "ANSWER_DIRECTLY",
+    "documents": [],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "ANSWER_DIRECTLY",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [],
+    "citation_identity_ok": true,
+    "answer": "Tôi hiểu rồi. Khi cần, bạn có thể hỏi tiếp về tài liệu.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 0.0
+  },
+  {
+    "id": "social-3",
+    "group": "social",
+    "question": "Tôi gõ thử thôi, không hỏi gì cả.",
+    "expected_mode": "ANSWER_DIRECTLY",
+    "documents": [],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "ANSWER_DIRECTLY",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [],
+    "citation_identity_ok": true,
+    "answer": "Tôi hiểu rồi. Khi cần, bạn có thể hỏi tiếp về tài liệu.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 0.66
+  },
+  {
+    "id": "social-4",
+    "group": "social",
+    "question": "Không, tôi chỉ bấm nhầm.",
+    "expected_mode": "ANSWER_DIRECTLY",
+    "documents": [],
+    "facts": [],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "ANSWER_DIRECTLY",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [],
+    "citation_identity_ok": true,
+    "answer": "Tôi hiểu rồi. Khi cần, bạn có thể hỏi tiếp về tài liệu.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 1.34
+  },
+  {
+    "id": "social-5",
+    "group": "social",
+    "question": "Goodbye",
+    "expected_mode": "ANSWER_DIRECTLY",
+    "documents": [],
+    "facts": [],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "ANSWER_DIRECTLY",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [],
+    "citation_identity_ok": true,
+    "answer": "Tạm biệt bạn!",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 0.0
+  },
+  {
+    "id": "absent-1",
+    "group": "absent",
+    "question": "Đặc tả GreenLink ghi ngân sách dự án là bao nhiêu?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Tài liệu tham khảo không cung cấp thông tin về ngân sách dự án của GreenLink.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.73
+  },
+  {
+    "id": "absent-2",
+    "group": "absent",
+    "question": "What budget is specified for GreenLink?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The budget specified for GreenLink is not mentioned in the provided documents.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 2.8
+  },
+  {
+    "id": "absent-3",
+    "group": "absent",
+    "question": "GreenLink dự kiến hoàn thành vào ngày nào trong đặc tả?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "GreenLink dự kiến hoàn thành dựa trên thông tin trong tài liệu không cung cấp ngày cụ thể hoàn thành, chỉ cho biết GreenLink là một dự án nghiên cứu và sử dụng công nghệ Retrieval-Augmented Generation (RAG), LangChain và tìm kiếm vector để thu thập các tài liệu cho phép. Vì vậy, không có thông tin về ngày dự kiến hoàn thành trong tài liệu được cung cấp.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 11.27
+  },
+  {
+    "id": "absent-4",
+    "group": "absent",
+    "question": "Does the GreenLink specification state the server operating system?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "research",
+      "event",
+      "charter"
+    ],
+    "citation_identity_ok": true,
+    "answer": "The GreenLink specification does not state the server operating system.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.06
+  },
+  {
+    "id": "absent-5",
+    "group": "absent",
+    "question": "dac ta greenlink co neu ten nha dau tu khong",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "research"
+    ],
+    "facts": [],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-v1",
+    "citation_documents": [
+      "charter",
+      "research",
+      "event"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Tên người đứng đầu dự án GreenLink là Alice Tran.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.12
+  },
+  {
+    "id": "followup-1",
+    "group": "followup",
+    "question": "Phí tham gia là bao nhiêu?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "350000"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-reference-v1",
+    "citation_documents": [
+      "event",
+      "charter",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Phí tham dự là 350.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 6.42
+  },
+  {
+    "id": "followup-2",
+    "group": "followup",
+    "question": "How much does it cost?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "350000"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-reference-v1",
+    "citation_documents": [
+      "charter",
+      "event",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "450,000 đồng for the membership fee.",
+    "retrieval_ok": true,
+    "fact_signal": false,
+    "seconds": 5.12
+  },
+  {
+    "id": "followup-3",
+    "group": "followup",
+    "question": "Còn giá vé thì sao?",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "350000"
+      ]
+    ],
+    "split": "development",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-reference-v1",
+    "citation_documents": [
+      "charter",
+      "event",
+      "benefits"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Giá vé cho Diễn đàn Kết nối xanh là 350.000 đồng. Hạn đăng ký là ngày 15/12/2026.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 4.06
+  },
+  {
+    "id": "followup-4",
+    "group": "followup",
+    "question": "toi can biet phi tham du",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "350000"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-reference-v1",
+    "citation_documents": [
+      "event",
+      "charter",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Phi tham dự Diễn đàn Kết nối xanh là 350.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 3.62
+  },
+  {
+    "id": "followup-5",
+    "group": "followup",
+    "question": "Nêu lại mức phí của sự kiện đó giúp tôi.",
+    "expected_mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "documents": [
+      "event"
+    ],
+    "facts": [
+      [
+        "350000"
+      ]
+    ],
+    "split": "heldout",
+    "model": "qwen2.5:3b",
+    "component_evaluation": true,
+    "planner_fallback": true,
+    "mode": "SEARCH_ASSOCIATION_DOCUMENTS",
+    "route_ok": true,
+    "prompt_version": "documents-reference-v1",
+    "citation_documents": [
+      "benefits",
+      "event",
+      "procedure"
+    ],
+    "citation_identity_ok": true,
+    "answer": "Mức phí của sự kiện Diễn đàn Kết nối xanh là 350.000 đồng.",
+    "retrieval_ok": true,
+    "fact_signal": true,
+    "seconds": 10.64
+  }
+]

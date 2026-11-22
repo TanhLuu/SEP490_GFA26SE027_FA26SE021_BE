@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package bizconnect.insights.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Insights.V1";
+
+service InsightsSyncService {
+  rpc GetDailySnapshots (GetDailySnapshotsRequest) returns (GetDailySnapshotsResponse);
+  rpc GetEvidencePage (GetEvidencePageRequest) returns (GetEvidencePageResponse);
+}
+
+message GetDailySnapshotsRequest {
+  string tenant_id = 1;
+  string start = 2;
+  string end = 3;
+}
+
+message OwnerMetricItem {
+  string producer = 1;
+  string code = 2;
+  string tenant_id = 3;
+  string dimension_type = 4;
+  string dimension_id = 5;
+  string dimension_label = 6;
+  string value = 7;
+  reserved 8;
+  reserved "currency";
+  string period_start = 9;
+  string period_end = 10;
+  string captured_at = 11;
+}
+
+message GetDailySnapshotsResponse {
+  repeated OwnerMetricItem metrics = 1;
+}
+
+message GetEvidencePageRequest {
+  string tenant_id = 1;
+  string channel = 2;
+  string after = 3;
+  optional int32 size = 4;
+}
+
+message OwnerEvidenceItem {
+  string event_id = 1;
+  string producer = 2;
+  string event_type = 3;
+  int32 payload_version = 4;
+  string tenant_id = 5;
+  string category = 6;
+  string action = 7;
+  string resource_type = 8;
+  string resource_id = 9;
+  string result = 10;
+  string actor_id = 11;
+  string correlation_id = 12;
+  string occurred_at = 13;
+  // Originating user request, never the sync worker's connection address.
+  string ip_address = 14;
+}
+
+message GetEvidencePageResponse {
+  repeated OwnerEvidenceItem items = 1;
+  string next = 2;
+}

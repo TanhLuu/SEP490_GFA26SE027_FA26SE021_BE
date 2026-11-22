@@ -1,0 +1,20 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as MfaController
+    participant P2 as ConfirmMfaEnrollmentCommandHandler
+    participant P3 as MfaActions
+    participant P4 as SessionTokenIssuer
+    participant P5 as AuthenticationStore
+    participant P6 as PostgreSQL
+    P0->>P1: POST Confirm
+    P1->>P2: Handle
+    P2->>P3: Promote
+    P3->>P4: Issue
+    P4->>P5: Add
+    P5->>P6: Truy vấn / lưu theo method source
+    P5-->>P4: Trả kết quả / lỗi
+    P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

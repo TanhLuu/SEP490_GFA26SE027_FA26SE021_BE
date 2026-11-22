@@ -1,7 +1,8 @@
 # Build from the repository root.
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /source
-COPY Directory.Build.props ./
+COPY Directory.Build.props Directory.Build.targets ./
+COPY building-blocks/ building-blocks/
 COPY gateway/ gateway/
 RUN dotnet restore gateway/BizConnect.Gateway.sln
 RUN dotnet publish gateway/src/BizConnect.Gateway/BizConnect.Gateway.csproj -c Release --no-restore -o /app/publish /p:UseAppHost=false

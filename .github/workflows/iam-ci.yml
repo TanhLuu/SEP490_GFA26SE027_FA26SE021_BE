@@ -1,0 +1,24 @@
+name: IAM CI/CD
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "services/iam-service/**"
+      - ".github/workflows/iam-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: iam
+      solution: services/iam-service/BizConnect.IAM.sln

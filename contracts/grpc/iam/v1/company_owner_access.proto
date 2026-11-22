@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package bizconnect.iam.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Iam.V1";
+
+service IamCompanyAccess {
+  rpc AssignCompanyOwnerAccess (CompanyOwnerAccessRequest)
+      returns (CompanyOwnerAccessResponse);
+}
+
+message CompanyOwnerAccessRequest {
+  string command_id = 1;
+  string account_id = 2;
+  string company_id = 3;
+  int64 lifecycle_version = 4;
+  string action = 5;
+}
+
+message CompanyOwnerAccessResponse {
+  string state = 1;
+  string assignment_id = 2;
+  bool already_applied = 3;
+}

@@ -1,0 +1,27 @@
+[entryPoints.web]
+  address = ":8080"
+  [entryPoints.web.transport.respondingTimeouts]
+    readTimeout = "30s"
+    writeTimeout = "180s"
+    idleTimeout = "180s"
+
+[entryPoints.ping]
+  address = ":9000"
+
+[ping]
+  entryPoint = "ping"
+
+[providers.file]
+  directory = "/etc/traefik/dynamic"
+  watch = true
+
+[api]
+  dashboard = false
+  insecure = false
+
+[log]
+  level = "WARN"
+  format = "json"
+
+# Access logging is deliberately not enabled: query strings may carry hub tickets.
+# No Docker socket, dashboard, insecureSkipVerify or forwardedHeaders.insecure.

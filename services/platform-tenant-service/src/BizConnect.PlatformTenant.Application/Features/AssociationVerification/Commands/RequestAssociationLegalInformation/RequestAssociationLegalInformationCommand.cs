@@ -1,0 +1,4 @@
+using MediatR;
+
+namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.RequestAssociationLegalInformation;
+public sealed record RequestAssociationLegalInformationCommand(Guid verificationId, AssociationVerificationDecision input) : IRequest<AssociationLegalView>;

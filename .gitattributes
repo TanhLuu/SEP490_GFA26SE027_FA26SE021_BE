@@ -1,0 +1,6 @@
+# Container startup scripts must keep Unix line endings on Windows checkouts too.
+deploy/observability/start-grafana.sh text eol=lf
+deploy/ollama/pull-models.sh text eol=lf
+tests/loadtests/run-container.sh text eol=lf
+deploy/demo-snapshot/*.sh text eol=lf
+deploy/demo-snapshot/run text eol=lf
