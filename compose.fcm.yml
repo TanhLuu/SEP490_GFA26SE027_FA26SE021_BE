@@ -1,0 +1,12 @@
+# Server entry point with Firebase mounted separately from the GHCR images.
+# Shares the existing deployment's project and volumes.
+name: deploy
+include:
+  - path:
+      - ./deploy/docker-compose.yml
+      - ./deploy/demo-snapshot/compose.yml
+      - ./deploy/compose.server.yml
+      - ./deploy/compose.fcm.yml
+    env_file:
+      - ./deploy/server.conf
+      - ./deploy/.secrets/firebase/fcm.env

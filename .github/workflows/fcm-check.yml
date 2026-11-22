@@ -1,0 +1,29 @@
+name: Check FCM Configuration
+# Checks the two repository settings without deploying or putting keys into images.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - .github/workflows/fcm-check.yml
+      - deploy/fcm/**
+      - compose.fcm.yml
+      - deploy/compose.fcm.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fcm-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Firebase service account and project ID
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+        run: python3 deploy/fcm/prepare.py --check-only

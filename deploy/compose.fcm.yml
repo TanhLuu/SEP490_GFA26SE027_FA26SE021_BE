@@ -1,0 +1,21 @@
+# Applied after compose.server.yml. The nested env command takes precedence over
+# the snapshot's disabled FCM settings loaded by /run/demo-config/run.
+services:
+  notification-service:
+    entrypoint:
+      - bash
+      - /run/demo-config/run
+      - env
+      - Push__Fcm__Enabled=true
+      - Push__Fcm__ProjectId=${FCM_PROJECT_ID:?FCM_PROJECT_ID is required}
+      - Push__Fcm__CredentialsPath=/run/secrets/firebase/firebase-admin.json
+      - Push__Fcm__DataProtectionKeysPath=/app/demo-push-keys/files
+      - dotnet
+      - BizConnect.Notification.API.dll
+    volumes:
+      - type: bind
+        source: ./.secrets/firebase/firebase-admin.json
+        target: /run/secrets/firebase/firebase-admin.json
+        read_only: true
+        bind:
+          create_host_path: false
