@@ -5,8 +5,11 @@
 Cách làm: dựng một **máy nguồn** Windows theo [CAU-HINH-BACKEND-LAN-DAU.md](CAU-HINH-BACKEND-LAN-DAU.md). Script ở đó tự sinh mọi khóa và lưu ngoài Git. Sau đó **xuất bundle** từ máy này rồi chạy Docker như bình thường.
 
 ```
-Dựng máy nguồn (mục 1)  →  Dữ liệu ban đầu (mục 2)  →  Xuất bundle (mục 3)  →  Chạy bằng Docker (mục 4)
+Máy Windows của nhóm:  Dựng máy nguồn (mục 1) → Dữ liệu ban đầu (mục 2) → Xuất bundle (mục 3)
+Server (VPS):          Chạy bằng Docker (mục 4) — chỉ cần Docker và Git
 ```
+
+Mục 1–3 chạy **trên máy Windows** (PowerShell, .NET SDK, Python), **không chạy trên VPS**. VPS không cần cài Python hay .NET: nó chỉ nhận kết quả qua image `bizconnect-demo-data` mà GitHub Actions dựng từ `bundle.zip`.
 
 > Quy ước an toàn: mật khẩu, khóa và bundle **không commit, không dán vào chat, không công khai**. Package `bizconnect-demo-data` trên GHCR phải để **private**.
 
@@ -87,7 +90,7 @@ docker compose -f compose.build.yml up -d --build
 
 1. Vào repo BE trên GitHub → Releases → release riêng tư `demo-snapshot` → thay asset `bundle.zip` bằng file vừa xuất.
 2. Vào Actions → **Demo Data Image** → Run workflow trên `main`. Đợi workflow hoàn tất (xanh).
-3. Trên server, trong thư mục repo BE:
+3. Server mới chưa có gì: dựng theo mục 4.1. Server đã chạy bản cũ: trong thư mục repo BE chạy
 
    ```bash
    git pull
@@ -98,11 +101,90 @@ docker compose -f compose.build.yml up -d --build
    `down -v` **xóa toàn bộ dữ liệu trên server**. Chỉ bỏ qua bước này khi server chưa từng chạy.
 4. Kiểm tra bằng `docker compose ps -a`: `demo-config` và `demo-restore` phải ở trạng thái `Exited (0)`, các service ở trạng thái `healthy`.
 
-Những thứ cần làm **ngoài** bundle trên server:
-- `docker login ghcr.io` bằng token có quyền `read:packages`;
-- tên miền trong `deploy/server.conf`, hoặc `.env` ở gốc repo trên server;
-- DNS hoặc Cloudflare trỏ `<domain>` và `*.<domain>` về server;
-- webhook PayOS `https://<domain>/billing-payment/api/billing/payos/webhook`.
+### 4.1 Dựng VPS mới từ đầu
+
+Mục này là cách nhanh cho bản demo. Muốn làm theo hướng production (khóa SSH, không mở cổng web, deploy key, backup, giám sát), xem [TRIEN-KHAI-PRODUCTION.md](TRIEN-KHAI-PRODUCTION.md).
+
+Yêu cầu:
+- Ubuntu 22.04/24.04;
+- tối thiểu 4 vCPU, 8 GB RAM (khuyến nghị 16 GB) và 40 GB ổ trống;
+- quyền root;
+- tên miền;
+- token GitHub (classic) có quyền `repo` và `read:packages`.
+
+1. **Cập nhật hệ thống, cài Docker và Git:**
+
+   ```bash
+   apt update && apt upgrade -y
+   apt install -y git
+   curl -fsSL https://get.docker.com | sh
+   docker compose version            # cần Compose 2.24 trở lên
+   ```
+
+2. **Tường lửa:** chỉ mở SSH và HTTP. Traefik là container duy nhất mở cổng, các service khác chỉ chạy trong mạng Docker.
+
+   ```bash
+   ufw allow OpenSSH && ufw allow 80/tcp && ufw --force enable
+   ```
+
+3. **Đăng nhập GHCR**, một lần, để tải image riêng tư:
+
+   ```bash
+   echo '<TOKEN>' | docker login ghcr.io -u <github-user> --password-stdin
+   ```
+
+4. **Lấy repo BE.** Khi được hỏi Password, nhập token. `credential.helper store` lưu lại token để các lần `git pull` sau không hỏi nữa:
+
+   ```bash
+   cd ~
+   git clone https://github.com/<owner>/SEP490_GFA26SE027_FA26SE021_BE.git
+   cd SEP490_GFA26SE027_FA26SE021_BE
+   git config credential.helper store
+   ```
+
+5. **Tên miền:** nếu khác giá trị trong `deploy/server.conf`, tạo file `.env` ở gốc repo. Git bỏ qua file này nên `git pull` không ghi đè:
+
+   ```bash
+   cat > .env <<'EOF'
+   BIZCONNECT_DOMAIN=<domain>
+   BIZCONNECT_PUBLIC_URL=https://<domain>
+   EOF
+   ```
+
+6. **DNS (Cloudflare):**
+   - Thêm tên miền vào Cloudflare.
+   - Tạo bản ghi `A @` và `A *` trỏ về IP VPS, bật proxy.
+   - Đổi nameserver ở nhà đăng ký tên miền sang nameserver của Cloudflare.
+   - SSL/TLS chọn **Flexible**, bật **Always Use HTTPS**.
+
+7. **Khởi động.** Lần đầu tải khoảng 15 image và 2 model AI, mất vài phút đến vài chục phút:
+
+   ```bash
+   docker compose up -d
+   docker compose ps -a              # demo-config, demo-restore: Exited (0); service: healthy
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: <domain>' http://localhost/iam/health   # 200
+   ```
+
+8. **Tự cập nhật khi có bản mới** (tùy chọn). Cứ 10 phút VPS tự kéo code và image mới:
+
+   ```bash
+   tee /usr/local/bin/bizconnect-update >/dev/null <<'EOF'
+   #!/bin/bash
+   set -euo pipefail
+   cd /root/SEP490_GFA26SE027_FA26SE021_BE
+   git pull --ff-only -q
+   docker compose up -d --remove-orphans
+   docker image prune -f >/dev/null
+   EOF
+   chmod +x /usr/local/bin/bizconnect-update
+   ( crontab -l 2>/dev/null; echo '*/10 * * * * flock -n /tmp/bizconnect-update.lock /usr/local/bin/bizconnect-update >> /var/log/bizconnect-update.log 2>&1' ) | crontab -
+   ```
+
+9. **Cấu hình ngoài server:**
+   - Trong trang quản trị PayOS, đặt webhook `https://<domain>/billing-payment/api/billing/payos/webhook`.
+   - Repo FE_MOBILE: đặt biến `API_GATEWAY_URL=https://<domain>` (Settings → Secrets and variables → Actions → Variables), chạy lại workflow Mobile CI để có APK mới.
+
+Không sửa file nào của repo trên VPS: cấu hình riêng của server để trong `.env`, để `git pull` luôn chạy được.
 
 ---
 
