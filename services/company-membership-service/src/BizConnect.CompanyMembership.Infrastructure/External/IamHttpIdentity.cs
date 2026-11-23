@@ -5,14 +5,19 @@ using Microsoft.Extensions.Configuration;
 
 using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
-// Only the audited local IAM authority is supported here. A different deployment authority
-// requires an explicit approved destination contract; HTTPS alone is not a credential-egress allowlist.
+// Only the audited IAM authorities are supported here: the local development host and the IAM
+// container of the Compose deployment. A different authority requires an explicit approved destination
+// contract; HTTPS alone is not a credential-egress allowlist.
 public sealed class IamHttpIdentity(HttpClient client, string? baseUrl, IConfiguration configuration) : IIamIdentity, IDisposable
 {
     private readonly IamTokenValidator tokens = new(configuration);
+
+    private static bool AuditedAuthority(Uri uri) =>
+        uri.Host == "localhost" && uri.Port == 5100 || uri.Host == "iam-service" && uri.Port == 8443;
+
     private Uri BaseUri()
     {
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "localhost" || uri.Port != 5100 || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !AuditedAuthority(uri) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
             throw new BusinessException(503, "IAM_DEPENDENCY_UNAVAILABLE");
         return uri;
     }
