@@ -24,6 +24,16 @@ public sealed class CreateRegistrationCommandHandlerTests
     }
 
     [Fact]
+    public async Task CompanyOwnerCannotRegisterAnotherCompany()
+    {
+        _w.Actor.OwnsCompany = true;
+
+        await Expect.Failure(() => Create(), "ACCOUNT_ALREADY_OWNS_COMPANY");
+        Assert.Empty(_w.Store.Rows<Company>());
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact]
     public async Task OneRegistrationPerAccount()
     {
         _w.Seed();

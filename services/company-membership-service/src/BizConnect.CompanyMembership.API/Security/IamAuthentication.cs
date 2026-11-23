@@ -69,6 +69,13 @@ public sealed class BusinessActor(IHttpContextAccessor accessor, IIamIdentity ia
         return Task.CompletedTask;
     }
 
+    public async Task<bool> OwnsCompanyAsync(CancellationToken ct)
+    {
+        await ApplicantAsync(ct);
+        var bearer = AuthenticationHeaderValue.Parse(Context.Request.Headers.Authorization!).Parameter!;
+        return await iam.HasCompanyAccessAsync(bearer, ct);
+    }
+
     private async Task RequireRoleAsync(string role, string scope, Guid? id, CancellationToken ct)
     {
         await ApplicantAsync(ct);
