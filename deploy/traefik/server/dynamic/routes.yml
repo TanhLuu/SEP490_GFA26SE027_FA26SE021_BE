@@ -1,0 +1,36 @@
+# Same routing as routing.py, with one Gateway: API prefixes on <domain> and *.<domain> go to the
+# Gateway, every other request to the web app. BIZCONNECT_DOMAIN comes from deploy/server.conf.
+{{ $domain := env "BIZCONNECT_DOMAIN" }}
+{{ $pattern := $domain | replace "." "[.]" }}
+http:
+  routers:
+    business-api:
+      rule: '(Host(`{{ $domain }}`) || HostRegexp(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.]{{ $pattern }}$`)) && (Path(`/iam`) || PathPrefix(`/iam/`) || Path(`/platform-tenant`) || PathPrefix(`/platform-tenant/`) || Path(`/company-membership`) || PathPrefix(`/company-membership/`) || Path(`/community-event`) || PathPrefix(`/community-event/`) || Path(`/b2b-networking`) || PathPrefix(`/b2b-networking/`) || Path(`/billing-payment`) || PathPrefix(`/billing-payment/`) || Path(`/notification`) || PathPrefix(`/notification/`) || Path(`/insights-audit`) || PathPrefix(`/insights-audit/`) || Path(`/health/ready`))'
+      priority: 100
+      entryPoints: [web]
+      service: gateway
+      middlewares: [private-paths]
+    business-web:
+      rule: 'Host(`{{ $domain }}`) || HostRegexp(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.]{{ $pattern }}$`)'
+      priority: 10
+      entryPoints: [web]
+      service: business-web
+  services:
+    gateway:
+      loadBalancer:
+        servers:
+          - url: http://gateway:8080
+    business-web:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: http://web:80
+  middlewares:
+    # Internal-route protection stays at the Gateway; this drops spoofed identity headers.
+    private-paths:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Tenant: ""
+          X-Tenant-Id: ""
+          X-Effective-Permissions: ""
+          X-User-Role: ""
