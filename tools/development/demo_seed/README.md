@@ -85,6 +85,8 @@ bash tools/development/demo_seed/repair_legacy_registrations.sh --server        
 
 Tài khoản đã tự tạo thêm một hồ sơ khác được liệt kê ở mục *Skipped* và phải xử lý riêng.
 
+Script cũng sửa **Hiệp hội Doanh nghiệp Quận Tân Bình** (tạo 12/10): hiệp hội đang hoạt động nhưng chưa có hồ sơ pháp lý được duyệt nên không hiện *Đã xác minh*. Script thêm hồ sơ pháp lý lần đầu được SA duyệt ngay trước ngày kích hoạt, kèm lịch sử; không có tệp đính kèm vì bộ seed cũ chưa tải lên tệp nào.
+
 ## Lưu ý
 
 - **SMTP được tắt trong suốt quá trình seed**, nên không email nào được gửi. Các địa chỉ `aaN@gmail.com`, `bN@gmail.com` là hộp thư Gmail thật của người khác: sau khi bật lại SMTP, tránh dùng chức năng gửi email tới chúng.

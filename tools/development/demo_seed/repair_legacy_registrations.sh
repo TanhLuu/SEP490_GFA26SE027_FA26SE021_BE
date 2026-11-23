@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
-# Adds the missing approved business registration to companies of the old demo seed (b1-b20, created
-# 14/10/2026 through company verification only). Joining an association requires an APPROVED
-# BusinessRegistration of the company, so these owners could not join any association.
+# Repairs data of the old demo seed (October 2026) that the current flows never produce.
+#
+# Companies (b1-b20, created 14/10/2026 through company verification only): joining an association
+# requires an APPROVED BusinessRegistration of the company, so these owners could not join any association.
 #
 # For every company that IAM makes someone BUSINESS_OWNER of, is ACTIVE and verified, has no approved
 # registration and whose owner has no registration yet, it inserts:
 #   - an APPROVED registration (applicant = owner, submitted at company creation, approved at verification);
 #   - the SUBMITTED -> APPROVED history entry, by the Super Admin;
 #   - the latest BUSINESS_REGISTRATION_CERTIFICATE and EVIDENCE files of the company's verification cases.
-# IDs are derived from the company, so running it again changes nothing.
+#
+# Associations (Hiệp hội Doanh nghiệp Quận Tân Bình, created 12/10/2026): ACTIVE without an approved
+# legal dossier, so the directory does not show it as verified. For every ACTIVE association without an
+# APPROVED verification it inserts an INITIAL verification approved by the Super Admin just before
+# activation, with its DRAFT -> SUBMITTED -> APPROVED history (no file: the old seed uploaded none).
+#
+# IDs are derived from the company or association, so running it again changes nothing.
 #
 #   bash repair_legacy_registrations.sh --local    # developer machine, container postgres-pgvector
 #   bash repair_legacy_registrations.sh --server   # server, from the BE repository root (docker compose)
@@ -99,6 +106,40 @@ order by t.registration_id, d.document_type, d.uploaded_at desc;
 \echo 'Result:'
 select (select count(*) from targets) as registrations,
        (select count(*) from "BusinessRegistrationDocument" d join targets t using (registration_id)) as documents;
+$( ((dry)) && echo rollback || echo commit );
+SQL
+
+psql_db platform_tenant_db <<SQL
+begin;
+create temp table legacy_associations on commit drop as
+select t.tenant_id, t.legal_name, coalesce(t.activated_at, t.created_at) as approved_at,
+       md5('legacy-association-verification:' || t.tenant_id)::uuid as verification_id
+from tenants t
+where t.status = 'ACTIVE'
+  and not exists (select 1 from association_verifications v where v.tenant_id = t.tenant_id and v.status = 'APPROVED');
+
+\echo 'Associations to repair:'
+select legal_name, approved_at::date as approved_on from legacy_associations order by legal_name;
+
+insert into association_verifications (verification_id, tenant_id, kind, status, requested_document_types, reason, due_at,
+  severity, suspended_by_case, decision_reason, submitted_at, decided_at, decided_by_account_id, created_at, updated_at, version)
+select verification_id, tenant_id, 'INITIAL', 'APPROVED', '{}', null, null, null, false,
+       'Hồ sơ pháp lý đầy đủ, hợp lệ.', approved_at - interval '30 minutes', approved_at - interval '1 minute',
+       '$admin'::uuid, approved_at - interval '1 hour', approved_at - interval '1 minute', 3
+from legacy_associations;
+
+insert into association_verification_history (history_id, verification_id, from_status, to_status, reason,
+  changed_by_account_id, changed_at)
+select md5('legacy-association-history:' || verification_id || ':' || step.to_status)::uuid, verification_id,
+       step.from_status, step.to_status, step.reason, step.actor, step.at
+from legacy_associations,
+lateral (values (null, 'DRAFT', null, null::uuid, approved_at - interval '1 hour'),
+                ('DRAFT', 'SUBMITTED', null, null::uuid, approved_at - interval '30 minutes'),
+                ('SUBMITTED', 'APPROVED', 'Hồ sơ pháp lý đầy đủ, hợp lệ.', '$admin'::uuid, approved_at - interval '1 minute'))
+  as step(from_status, to_status, reason, actor, at);
+
+\echo 'Result:'
+select count(*) as association_verifications from legacy_associations;
 $( ((dry)) && echo rollback || echo commit );
 SQL
 ((dry)) && echo "Dry run: nothing was written." || echo "Done."
