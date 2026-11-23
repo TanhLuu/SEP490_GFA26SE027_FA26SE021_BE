@@ -187,7 +187,13 @@ services:
     environment:
       BIZCONNECT_TENANT_BASE_DOMAINS: ${BIZCONNECT_DOMAIN}
 
-  # Edge proxy: <domain> and *.<domain>; API prefixes to the Gateway, everything else to the web app.
+  # Signed Android APK published by the FE_MOBILE repository; Traefik serves it at /download/BizConnect.apk.
+  apk:
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-apk:${BIZCONNECT_IMAGE_TAG}
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    restart: unless-stopped
+
+  # Edge proxy: <domain> and *.<domain>; API prefixes to the Gateway, /download to the APK, everything else to the web app.
   traefik:
     image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
     restart: unless-stopped

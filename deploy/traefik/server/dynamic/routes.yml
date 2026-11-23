@@ -1,5 +1,5 @@
 # Same routing as routing.py, with one Gateway: API prefixes on <domain> and *.<domain> go to the
-# Gateway, every other request to the web app. BIZCONNECT_DOMAIN comes from deploy/server.conf.
+# Gateway, /download to the APK container, every other request to the web app. BIZCONNECT_DOMAIN comes from deploy/server.conf.
 {{ $domain := env "BIZCONNECT_DOMAIN" }}
 {{ $pattern := $domain | replace "." "[.]" }}
 http:
@@ -10,6 +10,11 @@ http:
       entryPoints: [web]
       service: gateway
       middlewares: [private-paths]
+    app-download:
+      rule: '(Host(`{{ $domain }}`) || HostRegexp(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.]{{ $pattern }}$`)) && (Path(`/download`) || PathPrefix(`/download/`))'
+      priority: 50
+      entryPoints: [web]
+      service: app-download
     business-web:
       rule: 'Host(`{{ $domain }}`) || HostRegexp(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.]{{ $pattern }}$`)'
       priority: 10
@@ -20,6 +25,10 @@ http:
       loadBalancer:
         servers:
           - url: http://gateway:8080
+    app-download:
+      loadBalancer:
+        servers:
+          - url: http://apk:80
     business-web:
       loadBalancer:
         passHostHeader: true
