@@ -63,7 +63,9 @@ public sealed class LoginCommandHandler(IAccountLifecycleStore accounts, IAuthen
             {
                 var hash = tokens.Hash(request.Device.Identifier);
                 device = await store.DeviceAsync(account.AccountId, hash, cancel);
-                if (device?.RevokedAt is not null) return new Outcome(null, new IamException("DEVICE_REVOKED", ErrorKind.Forbidden));
+                // Revoking a device is a remote sign-out: its sessions and refresh tokens are already dead, and a
+                // correct password (plus any MFA step that follows) admits the device again.
+                if (device?.RevokedAt is not null) device.RevokedAt = null;
                 if (device is null)
                 {
                     device = new Device { DeviceId = Guid.NewGuid(), AccountId = account.AccountId,

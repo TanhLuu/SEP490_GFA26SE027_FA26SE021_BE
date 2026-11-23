@@ -134,7 +134,6 @@ Schema `MfaChallengeResult` (ví dụ):
 | 429 | Rate limiting | Vượt policy rate limit |
 | 400 | `INVALID_DEVICE` | Thông tin thiết bị không hợp lệ. |
 | 401 | `INVALID_CREDENTIALS` | Email hoặc mật khẩu không hợp lệ. |
-| 403 | `DEVICE_REVOKED` | Thiết bị đã bị thu hồi. |
 | 403 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `WEB_ONLY_ACCOUNT` | Tài khoản quản trị cần đăng nhập trên Web. |
 | 409 | `ACCOUNT_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
