@@ -25,12 +25,12 @@ public sealed class GetSurveyParticipationQueryHandler(ISender sender, ISurveySt
         var now = clock.GetUtcNow();
         var status = SurveyRules.DisplayStatus(survey, now);
         var submitted = await repository.HasParticipatedAsync(id, companyId, ct);
-        // A cancelled survey is reported as cancelled (not missing); it takes no more answers.
-        if (!submitted && survey.Status != SurveyStatus.CANCELLED && !SurveyRules.AcceptsResponses(survey, now))
-            throw new NotFoundException();
         // A cancelled survey shows only that it was cancelled: no questions, no answers read back.
         if (survey.Status == SurveyStatus.CANCELLED)
             return new(survey.SurveyId, survey.Title, survey.Description, survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, [], submitted, status);
+        // Closed or not yet open (MSG46): reported by status, not as missing, and without the questionnaire.
+        if (!submitted && !SurveyRules.AcceptsResponses(survey, now))
+            return new(survey.SurveyId, survey.Title, survey.Description, survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, [], false, status);
         if (!submitted)
             return new(survey.SurveyId, survey.Title, survey.Description, survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, SurveyDto.Questionnaire(survey), false, status);
         // The company reads back its own answers; anonymous answers are not linked to it.

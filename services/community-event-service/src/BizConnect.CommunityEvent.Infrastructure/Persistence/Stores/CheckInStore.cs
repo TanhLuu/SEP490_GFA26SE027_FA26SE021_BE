@@ -87,7 +87,8 @@ public sealed class CheckInStore(CommunityEventDbContext db) : ICheckInStore
         if (company is not null)
             query = query.Where(x => x.Registration.CompanyId == company);
         var count = await query.LongCountAsync(ct);
-        var items = await query.OrderBy(x => x.Registration.RegistrationId).Skip(page.Offset).Take(page.PageSize).Select(x => new RegistrationCheckInDto(x.Registration.RegistrationId, x.Registration.AccountId, x.Registration.CompanyId, x.Registration.Status, x.Attendance != null, x.Attendance == null ? null : x.Attendance.CheckedInAt, x.Attendance == null ? null : x.Attendance.Method, null, null)).ToArrayAsync(ct);
+        // Registration order, so the waitlist reads in the order it is served (first come, first promoted).
+        var items = await query.OrderBy(x => x.Registration.RegisteredAt).ThenBy(x => x.Registration.RegistrationId).Skip(page.Offset).Take(page.PageSize).Select(x => new RegistrationCheckInDto(x.Registration.RegistrationId, x.Registration.AccountId, x.Registration.CompanyId, x.Registration.Status, x.Attendance != null, x.Attendance == null ? null : x.Attendance.CheckedInAt, x.Attendance == null ? null : x.Attendance.Method, null, null)).ToArrayAsync(ct);
         return new(items, count, page.Page, page.PageSize);
     }
 }

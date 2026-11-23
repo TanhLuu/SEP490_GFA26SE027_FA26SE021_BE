@@ -1,5 +1,6 @@
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Mfa;
+using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.IAM.UnitTests.Common;
 using Xunit;
@@ -20,6 +21,20 @@ public sealed class LoginCommandHandlerTests
 
         Assert.StartsWith("jwt-", pair.AccessToken);
         Assert.Single(_h.Auth.Sessions);
+    }
+
+    [Fact]
+    public async Task RevokedDeviceSignsInAgainWithPassword()
+    {
+        var account = _h.Accounts.Seed();
+        var device = new Device { DeviceId = Guid.NewGuid(), AccountId = account.AccountId,
+            DeviceIdentifierHash = _h.Tokens.Hash("browser-1"), FirstSeenAt = FixedClock.T0.AddDays(-1), RevokedAt = FixedClock.T0.AddHours(-1) };
+        _h.Auth.Add(device);
+
+        Assert.IsType<TokenPair>(await _h.Login(Credentials(device: new LoginDevice { Identifier = "browser-1" })));
+
+        Assert.Null(device.RevokedAt);
+        Assert.Equal(device.DeviceId, Assert.Single(_h.Auth.Sessions).Value.DeviceId);
     }
 
     [Fact]
