@@ -10,6 +10,10 @@ x-ghcr: &ghcr
 x-config-ready: &config-ready
   demo-config:
     condition: service_completed_successfully
+# Public links in the snapshot environment follow the deployed domain (applied by deploy/demo-snapshot/run).
+x-public-links: &public-links
+  BIZCONNECT_PUBLIC_URL: ${BIZCONNECT_PUBLIC_URL}
+  BIZCONNECT_DOMAIN: ${BIZCONNECT_DOMAIN}
 x-config: &config
   type: volume
   source: demo-config
@@ -79,7 +83,8 @@ services:
     ports: !reset []
 
   iam-service:
-    environment: !override {}
+    environment: !override
+      <<: *public-links
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-iam:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
@@ -97,7 +102,8 @@ services:
       - {<<: *config, volume: {subpath: platform-tenant-service}}
 
   company-membership-service:
-    environment: !override {}
+    environment: !override
+      <<: *public-links
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-company-membership:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
@@ -124,7 +130,8 @@ services:
       - {<<: *config, volume: {subpath: b2b-networking-service}}
 
   billing-payment-service:
-    environment: !override {}
+    environment: !override
+      <<: *public-links
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-billing-payment:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
