@@ -1,7 +1,23 @@
 #!/bin/bash
 # Starts the given command with the demo snapshot environment stored next to this script
 # (NUL-separated KEY=VALUE pairs, written by publish_data_image.py).
+# Public links follow BIZCONNECT_PUBLIC_URL and BIZCONNECT_DOMAIN of the container (deploy/server.conf),
+# so a new domain needs only a restart; other values, such as JWT issuers, stay as in the snapshot.
 set -euo pipefail
+public_url=${BIZCONNECT_PUBLIC_URL:-}
+public_url=${public_url%/}
+domain=${BIZCONNECT_DOMAIN:-}
+if [[ $domain == localhost ]]; then public_url=''; domain=''; fi
 args=()
-while IFS= read -r -d '' pair; do args+=("$pair"); done < "$(dirname "$0")/env"
+while IFS= read -r -d '' pair; do
+  key=${pair%%=*}
+  value=${pair#*=}
+  case $key in
+    PayOS__ReturnUrl|PayOS__CancelUrl|PayOS__WebhookUrl|NotificationEmail__WebBaseUrl|NotificationMembership__WebOrigin)
+      if [[ -n $public_url && $value =~ ^https?://[^/]+(.*)$ ]]; then value=$public_url${BASH_REMATCH[1]}; fi ;;
+    PayOS__TenantBaseDomains__0)
+      if [[ -n $domain ]]; then value=$domain; fi ;;
+  esac
+  args+=("$key=$value")
+done < "$(dirname "$0")/env"
 exec env "${args[@]}" "$@"
