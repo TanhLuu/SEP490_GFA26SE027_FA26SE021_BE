@@ -62,7 +62,14 @@ public sealed class GetSurveyParticipationQueryHandlerTests
     }
 
     [Fact]
-    public Task ClosedSurveyNotAnsweredIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(store.SeedSurvey(SurveyStatus.CLOSED).SurveyId));
+    public async Task ClosedSurveyNotAnsweredShowsOnlyItsStatus()
+    {
+        var view = await Read(store.SeedSurvey(SurveyStatus.CLOSED).SurveyId);
+
+        Assert.Equal("CLOSED", view.Status);
+        Assert.False(view.AlreadySubmitted);
+        Assert.Empty(view.Questions);
+    }
 
     [Fact]
     public Task DraftIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(store.SeedSurvey().SurveyId));
