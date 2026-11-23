@@ -5,16 +5,16 @@ using BizConnect.CompanyMembership.Application.IntegrationEvents;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Fixtures;
 
-public sealed record RegisteredIdentity(VerifiedAccount Account, Func<string, Guid?, IamScope> ScopeResolver);
+public sealed record RegisteredIdentity(VerifiedAccount Account, Func<string, Guid?, IamScope> ScopeResolver, bool OwnsCompany = false);
 
 public sealed class TestIamIdentity : IIamIdentity
 {
     private static readonly ConcurrentDictionary<string, RegisteredIdentity> Identities = new(StringComparer.Ordinal);
 
-    public static string Register(VerifiedAccount account, Func<string, Guid?, IamScope> scopeResolver)
+    public static string Register(VerifiedAccount account, Func<string, Guid?, IamScope> scopeResolver, bool ownsCompany = false)
     {
         var token = "test_token_" + Guid.NewGuid().ToString("N");
-        Identities[token] = new RegisteredIdentity(account, scopeResolver);
+        Identities[token] = new RegisteredIdentity(account, scopeResolver, ownsCompany);
         return token;
     }
 
@@ -44,7 +44,8 @@ public sealed class TestIamIdentity : IIamIdentity
         return Register(
             new VerifiedAccount(accId, true),
             (scopeType, scopeId) => new IamScope(scopeType, scopeId,
-                scopeType == "COMPANY" && scopeId == companyId ? [new IamRole("BUSINESS_OWNER", "SYSTEM")] : [])
+                scopeType == "COMPANY" && scopeId == companyId ? [new IamRole("BUSINESS_OWNER", "SYSTEM")] : []),
+            ownsCompany: true
         );
     }
 
@@ -65,6 +66,9 @@ public sealed class TestIamIdentity : IIamIdentity
 
         return Task.FromResult(new IamScope(scopeType, scopeId, []));
     }
+
+    public Task<bool> HasCompanyAccessAsync(string bearer, CancellationToken ct) =>
+        Task.FromResult(Identities.TryGetValue(bearer, out var registered) && registered.OwnsCompany);
 }
 
 public sealed class TestTargetTenantValidation : ITargetTenantValidation

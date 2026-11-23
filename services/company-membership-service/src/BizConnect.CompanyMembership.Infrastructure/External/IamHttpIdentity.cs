@@ -110,5 +110,43 @@ public sealed class IamHttpIdentity(HttpClient client, string? baseUrl, IConfigu
         }
     }
 
+    public async Task<bool> HasCompanyAccessAsync(string bearer, CancellationToken ct)
+    {
+        await tokens.AccountAsync(bearer, ct);
+        using var channel = GrpcChannel.ForAddress(BaseUri(), new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
+        var iamClient = new IamAccountService.IamAccountServiceClient(channel);
+        var headers = new Metadata
+        {
+            {
+                "Authorization",
+                $"Bearer {bearer}"}
+        };
+        try
+        {
+            var response = await iamClient.GetCompanyAccessAsync(new GetCompanyAccessRequest(), headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+            if (!response.HasAccess)
+                return false;
+            if (response.ScopeType != "COMPANY" || !Guid.TryParse(response.ScopeId, out var companyId) || companyId == Guid.Empty)
+                throw new BusinessException(503, "IAM_INVALID_RESPONSE");
+            return true;
+        }
+        catch (RpcException ex)when (ex.StatusCode == StatusCode.Unauthenticated)
+        {
+            throw new BusinessException(401, "UNAUTHORIZED");
+        }
+        catch (RpcException ex)when (ex.StatusCode == StatusCode.PermissionDenied)
+        {
+            throw new BusinessException(403, "IAM_ACCESS_DENIED");
+        }
+        catch (RpcException transportError)when (transportError.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded or StatusCode.Unimplemented)
+        {
+            throw new BusinessException(503, "IAM_DEPENDENCY_UNAVAILABLE");
+        }
+        catch (RpcException)
+        {
+            throw new BusinessException(503, "GRPC_DEPENDENCY_REJECTED");
+        }
+    }
+
     public void Dispose() => client.Dispose();
 }

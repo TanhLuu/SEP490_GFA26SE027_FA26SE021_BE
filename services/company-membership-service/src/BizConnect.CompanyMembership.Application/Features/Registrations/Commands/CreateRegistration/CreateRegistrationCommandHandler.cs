@@ -14,6 +14,9 @@ public sealed class CreateRegistrationCommandHandler(RegistrationActions actions
         var input = request.Input;
         var ct = cancellationToken;
         await actor.ApplicantAsync(ct);
+        // IAM keeps one active authority per account: an approved registration could never make an
+        // existing company owner the owner of a second company, so the registration is refused up front.
+        Rules.Require(!await actor.OwnsCompanyAsync(ct), 409, "ACCOUNT_ALREADY_OWNS_COMPANY");
         // Share the catalog lock with industry updates; the applicant unique index also guards duplicate companies.
         return await store.SerializedAsync(IndustryCatalogActions.LockId, async () =>
         {

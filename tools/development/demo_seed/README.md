@@ -73,6 +73,18 @@ Các bước dưới đây trong thực tế cần một hệ thống bên ngoà
 - **Lùi kỳ hội viên** của 4 doanh nghiệp để tạo trường hợp "sắp hết hạn".
 - **Lịch sử gia hạn** (`renewal_history`): các kỳ gói tháng đã qua (từ 01/12/2025) của mọi hội viên đang hoạt động, mỗi kỳ có một lần phân loại 18–29 ngày trước khi hết hạn; kỳ "không gia hạn" là kỳ mà hội viên chỉ quay lại sau 40–100 ngày. Hoạt động càng ít và càng giảm thì càng dễ không gia hạn (có nhiễu). Nhờ đó nguồn "Dữ liệu thật" ở trang Phân loại hội viên có đủ kết quả để huấn luyện. Bước này xóa bộ quan sát demo cũ `DEMO_ASSOCIATION_TRAINING_20261118` (không có kết quả gia hạn) và bật "chia sẻ dữ liệu để huấn luyện" cho các hiệp hội demo chưa chọn. Chạy lại an toàn: hội viên đã có lịch sử được bỏ qua.
 
+## Sửa doanh nghiệp của bộ seed cũ
+
+Doanh nghiệp b1–b20 (gồm 4 tài khoản email nhóm) có từ bộ seed cũ ngày 14/10. Bộ seed đó chỉ xác minh công ty, không tạo hồ sơ đăng ký, nên các doanh nghiệp này báo *cần Super Admin duyệt hồ sơ* khi gia nhập hiệp hội. `repair_legacy_registrations.sh` bổ sung cho mỗi công ty: hồ sơ đăng ký đã duyệt (theo ngày xác minh cũ), lịch sử duyệt và 2 giấy tờ sẵn có từ hồ sơ xác minh. Chạy lại nhiều lần không tạo trùng.
+
+```bash
+bash tools/development/demo_seed/repair_legacy_registrations.sh --local --dry-run   # máy phát triển: chỉ liệt kê
+bash tools/development/demo_seed/repair_legacy_registrations.sh --local             # máy phát triển: ghi
+bash tools/development/demo_seed/repair_legacy_registrations.sh --server            # server, tại gốc repo BE
+```
+
+Tài khoản đã tự tạo thêm một hồ sơ khác được liệt kê ở mục *Skipped* và phải xử lý riêng.
+
 ## Lưu ý
 
 - **SMTP được tắt trong suốt quá trình seed**, nên không email nào được gửi. Các địa chỉ `aaN@gmail.com`, `bN@gmail.com` là hộp thư Gmail thật của người khác: sau khi bật lại SMTP, tránh dùng chức năng gửi email tới chúng.
