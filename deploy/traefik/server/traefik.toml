@@ -1,0 +1,27 @@
+# Static configuration of the server-mode edge (root compose.yml). Routes: traefik/server/dynamic.
+[entryPoints.web]
+  address = ":8080"
+  [entryPoints.web.transport.respondingTimeouts]
+    readTimeout = "30s"
+    writeTimeout = "180s"
+    idleTimeout = "180s"
+
+[entryPoints.ping]
+  address = ":9000"
+
+[ping]
+  entryPoint = "ping"
+
+[providers.file]
+  directory = "/etc/traefik/dynamic"
+  watch = true
+
+[api]
+  dashboard = false
+  insecure = false
+
+[log]
+  level = "WARN"
+  format = "json"
+
+# Access logging stays off: query strings may carry hub tickets.

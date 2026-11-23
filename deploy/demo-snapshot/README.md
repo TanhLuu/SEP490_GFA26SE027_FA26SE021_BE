@@ -50,6 +50,8 @@ docker compose up -d
 
 Compose tải image các service từ GHCR (`deploy/compose.server.yml`) cùng image riêng tư `bizconnect-demo-data`. Container `demo-config` chép cấu hình của từng service vào volume, `demo-restore` import snapshot, sau đó mọi service khởi động với đúng cấu hình như máy nguồn. Tag image nằm trong `deploy/server.conf`: mặc định là `latest`, bản build từ nhánh main. Muốn chạy nhánh khác thì đổi sang `branch-<nhánh>`.
 
+Compose cũng chạy Web và Traefik. Image `bizconnect-web` do repo FE_WEB tự build lên GHCR (workflow Web Image). Traefik nhận `<domain>` và `*.<domain>`: các prefix API (`/iam`, `/billing-payment`…) vào Gateway, còn lại vào Web, nên Web gọi API cùng origin. Đặt tên miền trong `deploy/server.conf`: `BIZCONNECT_DOMAIN` (mặc định `localhost`) và cổng `BIZCONNECT_HTTP_PORT` (mặc định 80). Web nhận tên miền gốc lúc container khởi động qua `/config.js`, nên đổi tên miền không phải build lại image. HTTPS wildcard cần DNS-01: làm theo `deploy/traefik/traefik.vps.example.toml`.
+
 GitHub Actions tạo mọi image:
 
 1. **Publish Images** phát hành cả 10 image service từ cùng một commit. Workflow tự chạy khi `deploy/compose.server.yml`, `deploy/server.conf` hoặc chính workflow thay đổi; sau đó mỗi service tự cập nhật qua CI riêng khi code của nó đổi.
