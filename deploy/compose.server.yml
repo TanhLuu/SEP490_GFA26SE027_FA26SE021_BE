@@ -1,8 +1,9 @@
-# Server mode, merged by the root compose.yml: services run the images published to GHCR
-# (service-ci.yml) and the demo snapshot comes from the private demo-data image
+# Server mode, merged by the root compose.yml: services and the web app run the images published to
+# GHCR, Traefik is the edge, and the demo snapshot comes from the private demo-data image
 # (demo-snapshot/publish_data_image.py), so the server needs only this repository.
 # demo-config copies each service's environment into a volume; deploy/demo-snapshot/run
 # loads it before the original command starts.
+# Only Traefik publishes a port in server mode: Docker rules bypass ufw, so service ports stay internal.
 x-ghcr: &ghcr
   build: !reset null
   pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
@@ -75,11 +76,13 @@ services:
   gateway:
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
 
   iam-service:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-iam:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.IAM.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: iam-service}}
@@ -88,6 +91,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-platform-tenant:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.PlatformTenant.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: platform-tenant-service}}
@@ -96,6 +100,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-company-membership:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CompanyMembership.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: company-membership-service}}
@@ -104,6 +109,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-community-event:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CommunityEvent.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: community-event-service}}
@@ -112,6 +118,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-b2b-networking:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.B2BNetworking.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: b2b-networking-service}}
@@ -120,6 +127,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-billing-payment:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.BillingPayment.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: billing-payment-service}}
@@ -128,6 +136,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-notification:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.Notification.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: notification-service}}
@@ -136,6 +145,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-insights-audit:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.InsightsAudit.API.dll]
     volumes:
       - {<<: *config, volume: {subpath: insights-audit-service}}
@@ -144,6 +154,7 @@ services:
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-ai:${BIZCONNECT_IMAGE_TAG}
+    ports: !reset []
     entrypoint: [bash, /run/demo-config/run]
     command: [uvicorn, "app.main:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-server-header]
     volumes:
@@ -160,6 +171,39 @@ services:
   ai-models-init:
     volumes: !override
       - ./ollama/pull-models.sh:/opt/models/pull-models.sh:ro
+
+  # Web app image published by the FE_WEB repository; served behind Traefik with same-origin API calls.
+  web:
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-web:${BIZCONNECT_IMAGE_TAG}
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    restart: unless-stopped
+    environment:
+      BIZCONNECT_TENANT_BASE_DOMAINS: ${BIZCONNECT_DOMAIN}
+
+  # Edge proxy: <domain> and *.<domain>; API prefixes to the Gateway, everything else to the web app.
+  traefik:
+    image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
+    restart: unless-stopped
+    command: ["--configFile=/etc/traefik/traefik.toml"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BIZCONNECT_DOMAIN: ${BIZCONNECT_DOMAIN}
+    ports:
+      - "${BIZCONNECT_HTTP_PORT:-80}:8080"
+    volumes:
+      - ./traefik/server/traefik.toml:/etc/traefik/traefik.toml:ro
+      - ./traefik/server/dynamic:/etc/traefik/dynamic:ro
+    depends_on:
+      gateway: {condition: service_started}
+      web: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
 volumes:
   demo-config:
