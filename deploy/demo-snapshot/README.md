@@ -73,6 +73,8 @@ Tài khoản, password hash, quyền, membership, invoice, payment và nội dun
 
 ## Các điều chỉnh chỉ áp dụng cho bản phục hồi
 
+- Sau mỗi lần khôi phục, `repair_legacy_data.sh` bổ sung dữ liệu còn thiếu của bộ seed cũ: hồ sơ đăng ký đã duyệt cho doanh nghiệp b1–b20 và hồ sơ pháp lý đã duyệt cho Hiệp hội Doanh nghiệp Quận Tân Bình. Script không tạo trùng, lỗi của nó không chặn service khởi động. Chi tiết: [tools/development/demo_seed/README.md](../../tools/development/demo_seed/README.md).
+
 - SMTP giữ nguyên trạng thái của máy nguồn; trong snapshot hiện tại là `ACTIVE`, credential được phục hồi đầy đủ để gửi email khi service chạy. FCM vẫn tắt. Dữ liệu email, device token và credential ciphertext vẫn được giữ.
 - URL DB/service/storage chuyển sang container và named volume. Issuer, key ID và khóa mã hóa giữ tương thích với dữ liệu. Kết nối .NET nội bộ dùng HTTPS/HTTP2 với CA riêng; Gateway public vẫn HTTP.
 - AI provider localhost chuyển sang `ollama:11434`; identity của embedding được đổi tương ứng, giữ nguyên vector.

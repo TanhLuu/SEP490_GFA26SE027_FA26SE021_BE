@@ -81,7 +81,7 @@ def main():
         stage=Path(tmp)
         shutil.copytree(BUNDLE,stage/'snapshot')
         (stage/'demo').mkdir()
-        for name in ['restore.sh','guard.sql','ownership.sql']: shutil.copyfile(HERE/name,stage/'demo'/name)
+        for name in ['restore.sh','guard.sql','ownership.sql','repair_legacy_data.sh']: shutil.copyfile(HERE/name,stage/'demo'/name)
         write_config(stage/'config',local,server)
         (stage/'Dockerfile').write_text(DOCKERFILE,newline='\n')
         build=['docker','build','--pull']+[x for tag in tags for x in ('-t',tag)]+[str(stage)]

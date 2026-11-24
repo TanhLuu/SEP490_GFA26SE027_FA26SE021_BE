@@ -73,19 +73,21 @@ Các bước dưới đây trong thực tế cần một hệ thống bên ngoà
 - **Lùi kỳ hội viên** của 4 doanh nghiệp để tạo trường hợp "sắp hết hạn".
 - **Lịch sử gia hạn** (`renewal_history`): các kỳ gói tháng đã qua (từ 01/12/2025) của mọi hội viên đang hoạt động, mỗi kỳ có một lần phân loại 18–29 ngày trước khi hết hạn; kỳ "không gia hạn" là kỳ mà hội viên chỉ quay lại sau 40–100 ngày. Hoạt động càng ít và càng giảm thì càng dễ không gia hạn (có nhiễu). Nhờ đó nguồn "Dữ liệu thật" ở trang Phân loại hội viên có đủ kết quả để huấn luyện. Bước này xóa bộ quan sát demo cũ `DEMO_ASSOCIATION_TRAINING_20261118` (không có kết quả gia hạn) và bật "chia sẻ dữ liệu để huấn luyện" cho các hiệp hội demo chưa chọn. Chạy lại an toàn: hội viên đã có lịch sử được bỏ qua.
 
-## Sửa doanh nghiệp của bộ seed cũ
+## Sửa dữ liệu của bộ seed cũ
 
-Doanh nghiệp b1–b20 (gồm 4 tài khoản email nhóm) có từ bộ seed cũ ngày 14/10. Bộ seed đó chỉ xác minh công ty, không tạo hồ sơ đăng ký, nên các doanh nghiệp này báo *cần Super Admin duyệt hồ sơ* khi gia nhập hiệp hội. `repair_legacy_registrations.sh` bổ sung cho mỗi công ty: hồ sơ đăng ký đã duyệt (theo ngày xác minh cũ), lịch sử duyệt và 2 giấy tờ sẵn có từ hồ sơ xác minh. Chạy lại nhiều lần không tạo trùng.
+Bộ seed cũ (tháng 10) để lại 2 chỗ sai mà luồng hiện tại không tạo ra:
+- **Doanh nghiệp b1–b20** (gồm 4 tài khoản email nhóm): chỉ được xác minh công ty, không có hồ sơ đăng ký, nên báo *cần Super Admin duyệt hồ sơ* khi gia nhập hiệp hội.
+- **Hiệp hội Doanh nghiệp Quận Tân Bình**: đang hoạt động nhưng chưa có hồ sơ pháp lý được duyệt, nên không hiện *Đã xác minh*.
+
+`deploy/demo-snapshot/repair_legacy_data.sh` bổ sung các bản ghi còn thiếu (hồ sơ đã duyệt, lịch sử, giấy tờ sẵn có). Script chạy lại nhiều lần không tạo trùng. **Job `demo-restore` tự chạy script sau mỗi lần khôi phục**, nên `docker compose up -d` trên máy mới hay server cũ đều có dữ liệu đã sửa. Chạy tay khi cần:
 
 ```bash
-bash tools/development/demo_seed/repair_legacy_registrations.sh --local --dry-run   # máy phát triển: chỉ liệt kê
-bash tools/development/demo_seed/repair_legacy_registrations.sh --local             # máy phát triển: ghi
-bash tools/development/demo_seed/repair_legacy_registrations.sh --server            # server, tại gốc repo BE
+bash deploy/demo-snapshot/repair_legacy_data.sh --local --dry-run   # máy phát triển: chỉ liệt kê
+bash deploy/demo-snapshot/repair_legacy_data.sh --local             # máy phát triển: ghi
+bash deploy/demo-snapshot/repair_legacy_data.sh --server            # server, tại gốc repo BE
 ```
 
 Tài khoản đã tự tạo thêm một hồ sơ khác được liệt kê ở mục *Skipped* và phải xử lý riêng.
-
-Script cũng sửa **Hiệp hội Doanh nghiệp Quận Tân Bình** (tạo 12/10): hiệp hội đang hoạt động nhưng chưa có hồ sơ pháp lý được duyệt nên không hiện *Đã xác minh*. Script thêm hồ sơ pháp lý lần đầu được SA duyệt ngay trước ngày kích hoạt, kèm lịch sử; không có tệp đính kèm vì bộ seed cũ chưa tải lên tệp nào.
 
 ## Lưu ý
 
