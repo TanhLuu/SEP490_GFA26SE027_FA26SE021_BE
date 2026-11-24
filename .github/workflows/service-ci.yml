@@ -80,7 +80,7 @@ jobs:
         if: always() && inputs.service != 'ai'
         uses: actions/upload-artifact@v4
         with:
-          name: tests-${{ inputs.service }}
+          name: tests-${{ inputs.service }}-${{ github.run_attempt }}
           path: TestResults/${{ inputs.service }}/
           if-no-files-found: warn
 
