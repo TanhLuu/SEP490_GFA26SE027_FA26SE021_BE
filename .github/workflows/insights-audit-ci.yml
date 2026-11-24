@@ -2,7 +2,7 @@ name: Insights & Audit CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/insights-audit-service/**"
       - ".github/workflows/insights-audit-ci.yml"

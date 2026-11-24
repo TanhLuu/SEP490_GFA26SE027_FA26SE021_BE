@@ -2,7 +2,7 @@ name: Platform & Tenant CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/platform-tenant-service/**"
       - ".github/workflows/platform-tenant-ci.yml"

@@ -2,7 +2,7 @@ name: Notification CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/notification-service/**"
       - ".github/workflows/notification-ci.yml"

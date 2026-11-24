@@ -2,7 +2,7 @@ name: Check FCM Configuration
 # Checks the two repository settings without deploying or putting keys into images.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - .github/workflows/fcm-check.yml
       - deploy/fcm/**
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

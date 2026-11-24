@@ -1,5 +1,8 @@
-# Same routing as routing.py, with one Gateway: API prefixes on <domain> and *.<domain> go to the
-# Gateway, /download to the APK container, every other request to the web app. BIZCONNECT_DOMAIN comes from deploy/server.conf.
+# Routers and static services: API prefixes on <domain> and *.<domain> go to the active Gateway
+# slot, /download to the APK container, every other request to the active web slot.
+# BIZCONNECT_DOMAIN comes from deploy/server.conf. The `gateway` and `business-web` services plus
+# the *-active-slot middlewares live in active.yml (blue/green selection, kept outside Git in the
+# traefik-dynamic volume, written by traefik-routes-init and deploy/traefik/routing.py).
 {{ $domain := env "BIZCONNECT_DOMAIN" }}
 {{ $pattern := $domain | replace "." "[.]" }}
 http:
@@ -9,7 +12,7 @@ http:
       priority: 100
       entryPoints: [web]
       service: gateway
-      middlewares: [private-paths]
+      middlewares: [gateway-active-slot, private-paths]
     app-download:
       rule: '(Host(`{{ $domain }}`) || HostRegexp(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.]{{ $pattern }}$`)) && (Path(`/download`) || PathPrefix(`/download/`))'
       priority: 50
@@ -20,20 +23,12 @@ http:
       priority: 10
       entryPoints: [web]
       service: business-web
+      middlewares: [web-active-slot]
   services:
-    gateway:
-      loadBalancer:
-        servers:
-          - url: http://gateway:8080
     app-download:
       loadBalancer:
         servers:
           - url: http://apk:80
-    business-web:
-      loadBalancer:
-        passHostHeader: true
-        servers:
-          - url: http://web:80
   middlewares:
     # Internal-route protection stays at the Gateway; this drops spoofed identity headers.
     private-paths:

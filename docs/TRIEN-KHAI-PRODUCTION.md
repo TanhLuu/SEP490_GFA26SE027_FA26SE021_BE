@@ -612,8 +612,8 @@ docker compose ps -a
 ```
 
 **✅ Kết quả đúng:**
-- `demo-config`, `demo-restore`, `ai-models-init`, `ai-model-catalog-init`: **Exited (0)**;
-- các service còn lại: **Up … (healthy)**. Nếu còn `starting` thì đợi thêm vài phút rồi chạy lại.
+- `demo-config`, `demo-restore`, `ai-models-init`, `ai-model-catalog-init`, `traefik-routes-init`: **Exited (0)**;
+- các service còn lại: **Up … (healthy)** — gồm cả 4 slot `gateway-blue/green`, `web-blue/green` (blue phục vụ, green dự phòng). Nếu còn `starting` thì đợi thêm vài phút rồi chạy lại.
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: <domain>' http://127.0.0.1/health/ready
@@ -648,11 +648,15 @@ Test-NetConnection <IP_VPS> -Port 80
 # I. Backup
 
 Backup gồm 3 phần:
-- **9 database**;
-- **file nghiệp vụ**: logo, giấy tờ, tài liệu AI…;
-- **khóa**: thiếu khóa thì không giải mã được dữ liệu cá nhân trong backup.
+- **9 database** — container `database-backup` trong Compose **tự làm hằng ngày lúc 02:00** (giờ Việt Nam), lưu vào volume `deploy_database-backups`, giữ 14 ngày. Không phải cài gì thêm.
+- **file nghiệp vụ**: logo, giấy tờ, tài liệu AI… — script ở Bước 32 lo phần này;
+- **khóa**: thiếu khóa thì không giải mã được dữ liệu cá nhân trong backup — script ở Bước 32 lo phần này.
+
+> **VPS đã làm Bước 32–34 theo bản cũ của tài liệu này** (script tự dump 9 database): làm thêm **Bước 32b** để script không dump database trùng với container.
 
 ## Bước 32. Tạo thư mục và script backup
+
+Script này nén các volume file/khóa và chép **cả bản sao lưu database của container** ra thư mục backup, rồi đẩy lên Google Drive (khi đã làm Bước 36).
 
 **Làm ở:** 🐧 VPS. Dán **cả khối** lệnh dưới đây một lần:
 
@@ -663,15 +667,14 @@ chmod 700 /var/backups/bizconnect
 
 sudo tee /usr/local/bin/bizconnect-backup >/dev/null <<'EOF'
 #!/bin/bash
-# Backup 9 database + volume file/khóa của BizConnect; giữ 14 ngày.
+# Backup file/khóa BizConnect + chép bản dump 9 database của container database-backup; giữ 14 ngày.
 set -euo pipefail
 cd /home/deploy/SEP490_GFA26SE027_FA26SE021_BE
 dir=/var/backups/bizconnect/$(date +%F_%H%M)
 mkdir -p "$dir"
-for db in iam platform_tenant company_membership community_event b2b_networking billing_payment notification insights_audit ai; do
-  docker compose exec -T postgres bash /run/demo-config/run \
-    sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$0"' "${db}_db" > "$dir/${db}_db.dump"
-done
+# 9 database do container database-backup tự dump lúc 02:00; chỉ chép kết quả ra đây.
+docker run --rm -v deploy_database-backups:/data:ro -v "$dir:/out" alpine \
+  tar -czf /out/database-backups.tar.gz -C /data .
 for volume in demo-platform-files demo-company-files demo-community-files demo-b2b-files demo-insights-files demo-push-keys demo-runtime-keys demo-config; do
   docker run --rm -v "deploy_${volume}:/data:ro" -v "$dir:/out" alpine \
     tar -czf "/out/${volume}.tar.gz" -C /data .
@@ -690,9 +693,37 @@ ls -l /usr/local/bin/bizconnect-backup
 
 **✅ Kết quả đúng:** dòng cuối có `-rwxr-xr-x` và `bizconnect-backup`.
 
-## Bước 33. Chạy thử backup
+## Bước 32b. Chỉ khi VPS đang dùng script theo bản cũ
 
-**Làm ở:** 🐧 VPS.
+Bản cũ của script tự chạy `pg_dump` 9 database — giờ container `database-backup` đã làm việc đó, chạy cả hai là dump trùng hai lần. Chép lại **cả khối** Bước 32 một lần nữa (lệnh `tee` ghi đè script cũ), rồi kiểm tra:
+
+```bash
+grep -c pg_dump /usr/local/bin/bizconnect-backup
+```
+
+**✅ Kết quả đúng:** in ra `0` (script mới không còn tự chạy pg_dump). Crontab ở Bước 34 giữ nguyên, không phải sửa.
+
+## Bước 33. Kiểm tra container sao lưu database và chạy thử script
+
+**Làm ở:** 🐧 VPS. Trước tiên xem container sao lưu database có chạy không:
+
+```bash
+cd ~/SEP490_GFA26SE027_FA26SE021_BE
+docker compose ps database-backup
+```
+
+**✅ Kết quả đúng:** trạng thái `Up ... (healthy)`.
+
+Chạy sao lưu database ngay một lần (không chờ 02:00) và xem kết quả:
+
+```bash
+docker compose exec database-backup python3 /opt/backup/backup.py dump-all --config /run/bizconnect-backup/config.json
+docker compose exec database-backup find /backups -name '*.dump'
+```
+
+**✅ Kết quả đúng:** dòng thông báo backup thành công và danh sách có **9 file** `.dump` (mỗi database một thư mục).
+
+Rồi chạy thử script backup file/khóa:
 
 ```bash
 bizconnect-backup
@@ -701,7 +732,7 @@ ls -lh /var/backups/bizconnect/*/
 
 **✅ Kết quả đúng:**
 - dòng `Backup OK: /var/backups/bizconnect/...`;
-- danh sách có **9 file** `*_db.dump` và **8 file** `*.tar.gz`, file nào cũng lớn hơn 0.
+- danh sách có `database-backups.tar.gz` và **8 file** `demo-*.tar.gz`, file nào cũng lớn hơn 0.
 
 > Backup chứa dữ liệu cá nhân và khóa giải mã, nên phải bảo vệ như mật khẩu. Thư mục đã được đặt quyền chỉ `deploy` đọc được.
 
@@ -718,26 +749,28 @@ crontab -l
 
 ## Bước 35. Diễn tập khôi phục
 
-Backup chưa từng khôi phục thử thì chưa chắc dùng được. Lệnh dưới:
-1. khôi phục bản `iam_db` mới nhất vào một database **tạm**;
-2. đếm số bảng;
-3. xóa database tạm.
+Backup chưa từng khôi phục thử thì chưa chắc dùng được. Các lệnh dưới:
+1. tạo một database **tạm** tên `bizconnect_restore_check`;
+2. khôi phục bản `iam_db` mới nhất vào đó;
+3. đếm số bảng;
+4. xóa database tạm.
 
 Database đang chạy không bị đụng tới. **Lặp lại bước này mỗi tháng một lần.**
 
-**Làm ở:** 🐧 VPS.
+**Làm ở:** 🐧 VPS. Chạy lần lượt từng lệnh:
 
 ```bash
 cd ~/SEP490_GFA26SE027_FA26SE021_BE
-latest=$(ls -d /var/backups/bizconnect/*/ | tail -1)
-docker compose exec -T postgres bash /run/demo-config/run sh -c '
-  createdb -U "$POSTGRES_USER" restore_check &&
-  pg_restore -U "$POSTGRES_USER" -d restore_check --no-owner --no-acl &&
-  psql -U "$POSTGRES_USER" -d restore_check -Atc "select count(*) from pg_stat_user_tables";
-  dropdb -U "$POSTGRES_USER" restore_check' < "${latest}iam_db.dump"
+docker compose exec postgres bash /run/demo-config/run sh -c 'createdb -U "$POSTGRES_USER" bizconnect_restore_check'
+latest=$(docker compose exec database-backup sh -c "ls -t /backups/iam_db/*.dump | head -1" | tr -d '\r')
+docker compose exec database-backup python3 /opt/backup/backup.py restore --config /run/bizconnect-backup/config.json --archive "$latest" --target-database bizconnect_restore_check --confirm-target bizconnect_restore_check --apply
+docker compose exec postgres bash /run/demo-config/run sh -c 'psql -U "$POSTGRES_USER" -d bizconnect_restore_check -Atc "select count(*) from pg_stat_user_tables"'
+docker compose exec postgres bash /run/demo-config/run sh -c 'dropdb -U "$POSTGRES_USER" bizconnect_restore_check'
 ```
 
-**✅ Kết quả đúng:** in ra một số lớn hơn 0 (số bảng đã khôi phục), không có chữ `error`.
+**✅ Kết quả đúng:** lệnh restore in `Đã restore vào đúng DB tạm được chỉ định.`, lệnh đếm in một số lớn hơn 0, không có chữ `error`.
+
+> Script restore chỉ chấp nhận database tạm trống tên `bizconnect_restore_...`; nó không bao giờ ghi vào database đang chạy. Chi tiết xem [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md).
 
 ## Bước 36. Kết nối Google Drive để chép backup ra ngoài
 
@@ -846,22 +879,46 @@ Giữ cửa sổ này mở, rồi mở trình duyệt vào http://localhost:3000
 
 Production **không tự động cập nhật**. Chỉ cập nhật khi:
 - bản mới đã được merge lên `main`;
-- tab **Actions** của cả repo BE và FE_WEB đều xanh.
+- tab **Actions** của cả repo BE và FE_WEB đều xanh — gồm cả workflow **Backup Image** nếu lần merge đó có sửa `deploy/backup/`; chưa xanh mà `docker compose pull` sẽ báo thiếu image `bizconnect-backup`.
 
 **Làm ở:** 🐧 VPS.
 
 ```bash
 cd ~/SEP490_GFA26SE027_FA26SE021_BE
 bizconnect-backup                        # 1. backup trước khi cập nhật
-git pull --ff-only                       # 2. lấy file compose mới
-docker compose pull                      # 3. tải image mới
-docker compose up -d --remove-orphans    # 4. chỉ tạo lại container có thay đổi
-docker compose ps -a                     # 5. kiểm tra các service healthy
+git pull --ff-only origin main           # lấy script mới trước lần chạy đầu tiên
+./deploy/deploy.sh update                # 2. cập nhật toàn bộ (blue-green cho gateway + web)
+docker compose ps -a                     # 3. kiểm tra các service healthy
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: <domain>' http://127.0.0.1/health/ready   # 200
-docker image prune -f                    # 6. xóa image cũ
 ```
 
-Xong thì mở web, thử đăng nhập và vài chức năng chính. Nếu bản mới lỗi, xem log theo bảng dưới. Khi phải khôi phục dữ liệu từ backup thì nhờ người hiểu hệ thống làm theo [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md).
+`deploy.sh update` tự làm: `git pull` → ghim digest thực tế của hai slot đang chạy trước khi tải image → cập nhật backend (tạo lại, có thể gián đoạn) → với **gateway** và **web**: bật bản mới ở slot đang nghỉ, chờ healthy, chuyển traffic, **giữ bản cũ chạy** làm đường quay lại. Slot đang phục vụ không bị tạo lại trong bước cập nhật backend. Blue-green không bảo đảm API hoạt động liên tục khi các backend hoặc database đang khởi động lại.
+
+Lệnh quản lý slot:
+
+```bash
+./deploy/deploy.sh status                # slot đang phục vụ + image ghim của từng slot
+./deploy/deploy.sh rollback gateway      # quay về bản gateway trước đó (tức thì)
+./deploy/deploy.sh rollback web          # quay về bản web trước đó (tức thì)
+```
+
+Xong thì mở web, thử đăng nhập và vài chức năng chính. Nếu bản mới lỗi, tạm gỡ dòng cron cập nhật bằng `crontab -e`, rollback bằng lệnh trên rồi xem log theo bảng dưới; nếu không tạm dừng cron, lần chạy sau sẽ cập nhật lại bản mới. Rollback chỉ đổi gateway/web, không hoàn tác backend hay migration dữ liệu. Khi phải khôi phục dữ liệu từ backup thì làm theo [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md).
+
+> **Lần cập nhật đầu tiên sau khi repo có blue-green**: cấu trúc container thay đổi (gateway/web tách thành gateway-blue/green, web-blue/green) nên có thể gián đoạn. Sao lưu trước, giữ nguyên `.env`, project Compose và các volume hiện có; không chạy `down -v`. Lần đầu hai slot có thể cùng một phiên bản, nên chưa có bản cũ riêng để rollback.
+
+**VPS đang dùng cron `bizconnect-update` cũ** (bản demo): đổi sang script mới, làm từng lệnh:
+
+```bash
+crontab -e                                              # 1. chỉ gỡ dòng gọi bizconnect-update cũ
+cd ~/SEP490_GFA26SE027_FA26SE021_BE                       # 2. đúng repo đang chạy, không clone sang project khác
+git pull --ff-only origin main                          # 3. lấy deploy.sh
+./deploy/deploy.sh update                               # 4. cập nhật và kiểm tra thủ công trước
+./deploy/deploy.sh status
+crontab -e                                              # 5. thêm đúng một dòng cập nhật, nếu muốn tự động
+# Ví dụ cho user deploy; thay đường dẫn theo `pwd` trên VPS:
+# */10 * * * * /home/deploy/SEP490_GFA26SE027_FA26SE021_BE/deploy/deploy.sh update >> /home/deploy/bizconnect-update.log 2>&1
+crontab -l                                              # kiểm tra cron của đúng user; cron root: sudo crontab -l
+```
 
 ## Kiểm tra hằng tuần
 

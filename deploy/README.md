@@ -685,7 +685,7 @@ docker compose up -d --build
 
 Cần sao lưu database **và** các khóa bên ngoài repository, đặc biệt PersonalData, MFA và SMTP. Có bản database nhưng mất khóa mã hóa vẫn có thể không đọc lại được dữ liệu.
 
-Volume là nơi lưu bền vững của container, chưa thay thế một bản backup độc lập. Lịch backup không nằm trong lệnh up mặc định. Quy trình backup/restore PostgreSQL nằm ở [backup/RUNBOOK.md](backup/RUNBOOK.md), cấu hình thêm bằng `deploy/backup/compose.yml`.
+Volume là nơi lưu bền vững của container, chưa thay thế một bản backup độc lập. Compose Development này không kèm lịch backup; **chế độ server** (compose.yml ở gốc repo) có sẵn container `database-backup` tự `pg_dump` 9 database lúc 02:00 giờ Việt Nam vào volume `deploy_database-backups`. Quy trình backup/restore PostgreSQL nằm ở [backup/RUNBOOK.md](backup/RUNBOOK.md); cách chạy tách riêng cho môi trường khác dùng `deploy/backup/compose.yml`.
 
 ## 10. Các cấu hình tùy chọn
 

@@ -21,7 +21,7 @@ concurrency:
 jobs:
   cleanup:
     name: Delete old image versions
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 20
     steps:
       - uses: dataaxiom/ghcr-cleanup-action@v1

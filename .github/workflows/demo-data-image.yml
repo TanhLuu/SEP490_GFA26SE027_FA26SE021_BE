@@ -3,7 +3,7 @@ name: Demo Data Image
 # "demo-snapshot" release. After replacing that asset, run this workflow manually.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "compose.yml"
       - "compose.build.yml"
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   publish:
     name: Build and publish demo-data image
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,27 @@
+name: Deployment CI
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "compose*.yml"
+      - ".github/workflows/deployment-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check deployment scripts and server configuration
+        run: |
+          bash -n deploy/deploy.sh
+          python3 -m unittest discover -s deploy -p 'test_deploy.py' -v
+          python3 -m unittest discover -s deploy/traefik -p 'test_*.py' -v
+          python3 -m unittest discover -s deploy/backup -p 'test_*.py' -v
+          python3 -m unittest discover -s deploy/demo-snapshot -p 'test_*.py' -v
+          docker compose config --quiet

@@ -165,20 +165,20 @@ Yêu cầu:
    curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: <domain>' http://localhost/iam/health   # 200
    ```
 
-8. **Tự cập nhật khi có bản mới** (tùy chọn). Cứ 10 phút VPS tự kéo code và image mới:
+8. **Tự cập nhật khi có bản mới** (tùy chọn). Cứ 10 phút VPS tự kéo code và image mới bằng script blue-green trong repo (`deploy/deploy.sh`): gateway và web được bật bản mới song song, khỏe mới nhận traffic, nên **không gián đoạn** khi cập nhật hai thành phần này; các service backend vẫn cập nhật kiểu tạo lại (gián đoạn vài giây):
 
    ```bash
-   tee /usr/local/bin/bizconnect-update >/dev/null <<'EOF'
-   #!/bin/bash
-   set -euo pipefail
-   cd /root/SEP490_GFA26SE027_FA26SE021_BE
-   git pull --ff-only -q
-   docker compose up -d --remove-orphans
-   docker image prune -f >/dev/null
-   EOF
-   chmod +x /usr/local/bin/bizconnect-update
-   ( crontab -l 2>/dev/null; echo '*/10 * * * * flock -n /tmp/bizconnect-update.lock /usr/local/bin/bizconnect-update >> /var/log/bizconnect-update.log 2>&1' ) | crontab -
+   ( crontab -l 2>/dev/null; echo '*/10 * * * * /root/SEP490_GFA26SE027_FA26SE021_BE/deploy/deploy.sh update >> /var/log/bizconnect-update.log 2>&1' ) | crontab -
    ```
+
+   Script tự chống chạy chồng (flock). Xem slot đang phục vụ: `deploy/deploy.sh status`. Quay về bản cũ ngay lập tức: `deploy/deploy.sh rollback gateway` (hoặc `web`).
+
+   > **VPS đang dùng script `bizconnect-update` cũ:** gỡ cron cũ trước khi thêm cron mới:
+   > ```bash
+   > crontab -e  # chỉ bỏ dòng gọi script cũ, giữ các tác vụ khác
+   > ```
+
+   Trên VPS đã chạy trước đây: sao lưu, giữ project/volume và `.env`, lấy code `main`, chạy `deploy/deploy.sh update` rồi kiểm tra thủ công trước khi thêm cron. Lần chuyển sang hai slot có thể gián đoạn; hai slot ban đầu có thể cùng phiên bản. Backend vẫn có thể gián đoạn khi cập nhật. Tạm dừng cron trước khi rollback, để cron không tự đưa bản mới lên lại.
 
 9. **Cấu hình ngoài server:**
    - Trong trang quản trị PayOS, đặt webhook `https://<domain>/billing-payment/api/billing/payos/webhook`.
