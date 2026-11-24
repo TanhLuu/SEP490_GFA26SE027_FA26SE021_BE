@@ -2,7 +2,7 @@ name: Community & Event CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/community-event-service/**"
       - ".github/workflows/community-event-ci.yml"

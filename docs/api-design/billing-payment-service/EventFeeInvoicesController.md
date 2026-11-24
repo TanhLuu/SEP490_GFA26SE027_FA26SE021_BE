@@ -372,7 +372,8 @@ Body `request` — `CancelFeesRequest`:
   "operationId": "11111111-1111-4111-8111-111111111111",
   "registrationIds": [
     "11111111-1111-4111-8111-111111111111"
-  ]
+  ],
+  "keepCollected": false
 }
 ```
 
@@ -381,6 +382,7 @@ Body `request` — `CancelFeesRequest`:
 | `tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `operationId` | Trường `OperationId` của `CancelFeesRequest` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registrationIds` | Trường `RegistrationIds` của `CancelFeesRequest` | `array<string (GUID)>` | Không nullable theo kiểu | Xem Validation | `["11111111-1111-4111-8111-111111111111"]` |
+| `keepCollected` | `true` khi hiệp hội hủy cả sự kiện: hóa đơn đã thu tiền giữ nguyên `PAID` (BizConnect không hoàn tiền), chỉ hóa đơn chưa thanh toán bị hủy. `false` (doanh nghiệp tự hủy đăng ký): hóa đơn đã thu tiền làm yêu cầu bị từ chối `409 EVENT_PAYMENT_ALREADY_COLLECTED` | `boolean` | Không bắt buộc, mặc định `false` | — | `false` |
 
 ### Response sample
 

@@ -2,7 +2,7 @@ name: Billing & Payment CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/billing-payment-service/**"
       - ".github/workflows/billing-payment-ci.yml"

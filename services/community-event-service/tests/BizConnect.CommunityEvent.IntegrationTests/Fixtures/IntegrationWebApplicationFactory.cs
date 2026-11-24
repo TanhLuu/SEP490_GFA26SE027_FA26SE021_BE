@@ -83,6 +83,7 @@ public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy
     Task<VotingMembershipIdentity?> IVotingMembershipResolver.ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) =>
         Task.FromResult<VotingMembershipIdentity?>(new(tenantId, accountId, companyId, iam.Membership));
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) => Task.CompletedTask;
+    public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) => Task.CompletedTask;
     public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company,
         DateTimeOffset due, decimal amount, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(new(Guid.NewGuid(), "ISSUED"));
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(null);

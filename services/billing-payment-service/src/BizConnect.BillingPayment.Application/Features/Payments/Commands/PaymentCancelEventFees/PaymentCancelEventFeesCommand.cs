@@ -10,4 +10,5 @@ using MediatR;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelEventFees;
-public sealed record PaymentCancelEventFeesCommand(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, IBillingServiceActor caller) : IRequest<MediatR.Unit>;
+/// <param name="keepCollected">The whole event is cancelled: fees already collected stay with the association (no refund) instead of blocking it.</param>
+public sealed record PaymentCancelEventFeesCommand(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, IBillingServiceActor caller, bool keepCollected = false) : IRequest<MediatR.Unit>;

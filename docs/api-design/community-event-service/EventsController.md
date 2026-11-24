@@ -1820,6 +1820,8 @@ Action: `Cancel`.
 
 Thực hiện thao tác `Cancel` của `EventsController`. Luồng được xử lý bởi `CancelEventCommand`.
 
+Hiệp hội hủy được sự kiện ở trạng thái `DRAFT`, `PUBLISHED`, `OPEN` hoặc `CLOSED`, kể cả khi đã có người thanh toán phí. Với sự kiện có phí: hóa đơn chưa thanh toán bị hủy (đóng link PayOS); khoản phí đã thanh toán đã vào tài khoản của hiệp hội và giữ nguyên, BizConnect không hoàn tiền. Mọi đăng ký bị hủy và người đăng ký nhận thông báo.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |

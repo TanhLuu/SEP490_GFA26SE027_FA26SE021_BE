@@ -20,11 +20,11 @@ public sealed class EventFeeInvoicesController(IMediator mediator, MediatR.IMedi
         return outcome.Created ? StatusCode(201, outcome.Invoice) : Ok(outcome.Invoice);
     }
 
-    public sealed record CancelFeesRequest(Guid TenantId, Guid OperationId, IReadOnlyList<Guid> RegistrationIds);
+    public sealed record CancelFeesRequest(Guid TenantId, Guid OperationId, IReadOnlyList<Guid> RegistrationIds, bool KeepCollected = false);
     [HttpPost("cancel-unpaid")]
     public async Task<IActionResult> CancelUnpaid(CancelFeesRequest request, CancellationToken ct)
     {
-        await payments.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelEventFees.PaymentCancelEventFeesCommand(request.TenantId, request.OperationId, request.RegistrationIds, caller), ct);
+        await payments.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelEventFees.PaymentCancelEventFeesCommand(request.TenantId, request.OperationId, request.RegistrationIds, caller, request.KeepCollected), ct);
         return NoContent();
     }
 
