@@ -26,12 +26,20 @@ public sealed class EventPaymentConflictException(string code) : Exception(code 
 
 public interface IEventPaymentCancellation
 {
+    /// <summary>Voids the registrations' fee invoices; refused when any of them was already paid.</summary>
     Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct);
+
+    /// <summary>
+    /// The association cancels the whole event: unpaid fees are voided, collected ones stay with the
+    /// association (BizConnect does not refund) instead of blocking the cancellation.
+    /// </summary>
+    Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct);
 }
 
 public sealed class UnavailableEventBoundary : IEventParticipantBoundary, IEventPaymentCancellation
 {
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
+    public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
     public Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) => throw new ExternalDependencyUnavailableException();
 }
 

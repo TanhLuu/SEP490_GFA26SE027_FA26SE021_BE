@@ -14,9 +14,16 @@ public sealed class PaymentCancelEventFeesCommandHandlerTests
     private Invoice EventInvoice(InvoiceStatus status = InvoiceStatus.ISSUED) =>
         _w.Ledger.Add(Make.EventFee(_w.Tenant, _w.Company, Guid.NewGuid(), status));
 
-    private Task Cancel(IReadOnlyList<Guid> registrations, Guid? operation = null, BillingServiceActor? caller = null) =>
+    private Task Cancel(IReadOnlyList<Guid> registrations, Guid? operation = null, BillingServiceActor? caller = null, bool keepCollected = false) =>
         new PaymentCancelEventFeesCommandHandler(_w.Cancellation(null), _w.Settlement(), _w.Ledger, _w.Ledger, _w.Ledger, _w.Clock)
-            .Handle(new(_w.Tenant, operation ?? Guid.NewGuid(), registrations, caller ?? Services.Events(_w.Tenant)), default);
+            .Handle(new(_w.Tenant, operation ?? Guid.NewGuid(), registrations, caller ?? Services.Events(_w.Tenant), keepCollected), default);
+
+    private Invoice PaidEventInvoice()
+    {
+        var invoice = EventInvoice(InvoiceStatus.PAID);
+        invoice.PaidAmount = invoice.TotalAmount;
+        return invoice;
+    }
 
     [Fact]
     public async Task UnpaidRegistrationsAreVoided()
@@ -40,5 +47,27 @@ public sealed class PaymentCancelEventFeesCommandHandlerTests
         await Cancel([invoice.SourceId]);
 
         Assert.Equal((PaymentIntentStatus.CANCELLED, InvoiceStatus.VOID), (intent.Status, invoice.Status));
+    }
+
+    [Fact]
+    public async Task CollectedFeeBlocksRegistrationCancellation()
+    {
+        var (paid, unpaid) = (PaidEventInvoice(), EventInvoice());
+
+        var error = await Assert.ThrowsAsync<BillingException>(() => Cancel([paid.SourceId, unpaid.SourceId]));
+
+        Assert.Equal("EVENT_PAYMENT_ALREADY_COLLECTED", error.Code);
+        Assert.Equal((InvoiceStatus.PAID, InvoiceStatus.ISSUED), (paid.Status, unpaid.Status));
+    }
+
+    [Fact]
+    public async Task EventCancellationKeepsCollectedFeesAndVoidsTheRest()
+    {
+        var (paid, unpaid) = (PaidEventInvoice(), EventInvoice());
+
+        await Cancel([paid.SourceId, unpaid.SourceId], keepCollected: true);
+
+        Assert.Equal((InvoiceStatus.PAID, InvoiceStatus.VOID), (paid.Status, unpaid.Status));
+        Assert.Single(_w.Ledger.History);
     }
 }

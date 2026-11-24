@@ -89,12 +89,14 @@ internal sealed class EventBoundary : IEventParticipantBoundary, IEventQuotaPoli
     public Exception? Failure { get; set; }
     public EventInvoiceRef? Invoice { get; set; } = new(Guid.NewGuid(), "PENDING");
     public List<Guid> Cancellations { get; } = [];
+    public List<Guid> EventCancellations { get; } = [];
     public List<Guid> Creations { get; } = [];
     public decimal? InvoicedAmount { get; private set; }
     public List<Guid> Provisions { get; } = [];
     public Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) => Failure is null ? Task.FromResult(Participant) : Task.FromException<EventParticipantContext>(Failure);
     public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => Failure is null ? Task.FromResult(Limit) : Task.FromException<decimal?>(Failure);
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) { if (Failure is not null) return Task.FromException(Failure); Cancellations.AddRange(registrations); return Task.CompletedTask; }
+    public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) { if (Failure is not null) return Task.FromException(Failure); EventCancellations.AddRange(registrations); return Task.CompletedTask; }
     public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct) { InvoicedAmount = amount; Creations.Add(registration); return Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure); }
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure);
     public Task<EventRegistrationDto> TryProvisionAsync(Guid tenantId, Guid requestId, EventRegistrationDto registration, CancellationToken ct) { Provisions.Add(requestId); return Task.FromResult(registration); }

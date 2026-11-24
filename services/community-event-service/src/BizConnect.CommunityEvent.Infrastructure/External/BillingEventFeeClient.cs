@@ -24,11 +24,17 @@ public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityP
     public const string Scope = "billing.event-fee.create billing.event-fee.read";
     public bool Configured => !string.IsNullOrWhiteSpace(config["BillingEventFee:BaseUrl"]);
 
-    public async Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct)
+    public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) =>
+        CancelFeesAsync(tenant, operation, registrations, false, ct);
+
+    public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) =>
+        CancelFeesAsync(tenant, eventId, registrations, true, ct);
+
+    private async Task CancelFeesAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, bool keepCollected, CancellationToken ct)
     {
         if (registrations.Count == 0)
             return;
-        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/cancel-unpaid", new { tenantId = tenant, operationId = operation, registrationIds = registrations }, ct);
+        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/cancel-unpaid", new { tenantId = tenant, operationId = operation, registrationIds = registrations, keepCollected }, ct);
         if (response.StatusCode == HttpStatusCode.NoContent)
             return;
         if (response.StatusCode == HttpStatusCode.Conflict)

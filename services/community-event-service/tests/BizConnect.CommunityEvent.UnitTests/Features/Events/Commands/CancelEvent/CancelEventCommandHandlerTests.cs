@@ -38,6 +38,22 @@ public sealed class CancelEventCommandHandlerTests
     }
 
     [Fact]
+    public async Task PaidEventCancelsFeesKeepingCollectedOnes()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
+        var registration = TestData.Registration(e);
+        _w.Store.Registrations.Add(registration);
+        e.Status = EventStatus.CLOSED;
+
+        var result = await Cancel(new(TestData.Tenant, e.EventId, new(1)));
+
+        Assert.Equal(EventStatus.CANCELLED, result.Status);
+        Assert.Equal([registration.RegistrationId], _w.Boundary.EventCancellations);
+        Assert.Empty(_w.Boundary.Cancellations);
+        Assert.Equal(EventRegistrationStatus.CANCELLED, registration.Status);
+    }
+
+    [Fact]
     public async Task PreservesEventWhenBillingRejectsCancellation()
     {
         var e = _w.Store.SeedEvent(EventStatus.OPEN, true);

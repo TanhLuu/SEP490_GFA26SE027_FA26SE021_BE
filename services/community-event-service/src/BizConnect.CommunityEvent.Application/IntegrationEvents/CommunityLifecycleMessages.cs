@@ -18,7 +18,11 @@ public static class CommunityLifecycleMessages
     public static OutboxMessage Registration(Event e, EventRegistration registration, DateTimeOffset now)
     {
         var id = Guid.NewGuid();
-        var detail = e.Status == EventStatus.CANCELLED ? "Sự kiện đã được hủy." : registration.Status switch
+        var detail = e.Status == EventStatus.CANCELLED
+            ? e.PaymentRequired && registration.BillingInvoiceId is not null
+                ? "Sự kiện đã được hủy. Nếu bạn đã đóng phí, vui lòng liên hệ hiệp hội về khoản phí; BizConnect không hoàn tiền."
+                : "Sự kiện đã được hủy."
+            : registration.Status switch
         {
             EventRegistrationStatus.PENDING_PAYMENT => $"Đã có chỗ; vui lòng thanh toán trước {registration.HoldExpiresAt?.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy} (giờ Việt Nam).",
             EventRegistrationStatus.CONFIRMED => "Đăng ký tham dự đã được xác nhận.",

@@ -20,7 +20,7 @@ env:
 jobs:
   validate:
     name: Build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 40
     permissions:
       contents: read
@@ -52,22 +52,35 @@ jobs:
           dotnet restore "$SOLUTION"
           dotnet build "$SOLUTION" --configuration Release --no-restore
 
+      - name: Run unit tests
+        if: inputs.service != 'ai'
+        run: |
+          test_root="$(dirname "$SOLUTION")/tests"
+          if [ -d "$test_root" ]; then
+            while IFS= read -r project; do
+              dotnet test "$project" --configuration Release --no-build --no-restore \
+                --logger trx --results-directory "TestResults/$SERVICE/unit" \
+                --blame-hang-timeout 3m
+            done < <(find "$test_root" -name '*UnitTests.csproj' -print)
+          fi
+
       - name: Run integration tests
-        if: inputs.service == 'billing-payment' || inputs.service == 'company-membership'
+        if: inputs.service == 'billing-payment' || inputs.service == 'company-membership' || inputs.service == 'community-event'
         run: |
           case "$SERVICE" in
             billing-payment) project=services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/BizConnect.BillingPayment.IntegrationTests.csproj ;;
             company-membership) project=services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/BizConnect.CompanyMembership.IntegrationTests.csproj ;;
+            community-event) project=services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/BizConnect.CommunityEvent.IntegrationTests.csproj ;;
           esac
           dotnet test "$project" --configuration Release --no-build --no-restore \
             --logger "trx;LogFileName=integration.trx" --results-directory "TestResults/$SERVICE" \
             --blame-hang-timeout 3m
 
-      - name: Upload integration test results
-        if: always() && (inputs.service == 'billing-payment' || inputs.service == 'company-membership')
+      - name: Upload test results
+        if: always() && inputs.service != 'ai'
         uses: actions/upload-artifact@v4
         with:
-          name: integration-${{ inputs.service }}
+          name: tests-${{ inputs.service }}
           path: TestResults/${{ inputs.service }}/
           if-no-files-found: warn
 
@@ -96,7 +109,7 @@ jobs:
     name: Build and publish AMD64 image
     needs: validate
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/')
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 30
     permissions:
       contents: read

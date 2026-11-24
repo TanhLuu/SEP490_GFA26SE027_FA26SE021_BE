@@ -24,7 +24,7 @@ public sealed class CancelEventCommandHandler(IEventStore repository, IEventRegi
                 throw new BizConnect.CommunityEvent.Domain.Exceptions.EventStateException();
             var registrations = await registrationStore.LifecycleRegistrationsAsync(id, ct);
             if (e.PaymentRequired)
-                await payments.CancelUnpaidAsync(tenant, id, registrations.Select(r => r.RegistrationId).ToArray(), ct);
+                await payments.CancelEventFeesAsync(tenant, id, registrations.Select(r => r.RegistrationId).ToArray(), ct);
             EventRules.Transition(e, "cancel", clock.GetUtcNow());
             foreach (var r in registrations.Where(r => r.Status != EventRegistrationStatus.CANCELLED))
                 EventRegistrationRules.Cancel(r, e, clock.GetUtcNow());
