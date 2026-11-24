@@ -53,6 +53,12 @@ def server_setting(name):
 
 
 def write_config(target,local,server):
+    # Server mode disables the single gateway profile. Both slots must still use
+    # the exact public gateway environment from the local Compose definition.
+    slots=('gateway-blue','gateway-green')
+    if 'gateway' not in server and all(name in server for name in slots):
+        if server[slots[0]]!=server[slots[1]]: raise RuntimeError('Gateway slot environments differ')
+        server={**server,'gateway':server[slots[0]]}
     for name in sorted(set(local)|set(server)):
         # The optional load-test job targets a slot in server mode; it has no
         # private bundle environment and reads K6_BASE_URL from Compose directly.
