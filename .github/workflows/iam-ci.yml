@@ -2,7 +2,7 @@ name: IAM CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/iam-service/**"
       - ".github/workflows/iam-ci.yml"

@@ -2,7 +2,7 @@ name: Company & Membership CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/company-membership-service/**"
       - ".github/workflows/company-membership-ci.yml"

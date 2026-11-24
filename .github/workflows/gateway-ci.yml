@@ -2,7 +2,7 @@ name: Gateway CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "gateway/**"
       - ".github/workflows/gateway-ci.yml"

@@ -2,7 +2,7 @@ name: Check FCM Configuration
 # Checks the two repository settings without deploying or putting keys into images.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - .github/workflows/fcm-check.yml
       - deploy/fcm/**

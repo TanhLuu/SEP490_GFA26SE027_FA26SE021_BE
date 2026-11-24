@@ -2,7 +2,7 @@ name: B2B Networking CI/CD
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "services/b2b-networking-service/**"
       - ".github/workflows/b2b-networking-ci.yml"

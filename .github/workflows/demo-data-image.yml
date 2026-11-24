@@ -3,7 +3,7 @@ name: Demo Data Image
 # "demo-snapshot" release. After replacing that asset, run this workflow manually.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     paths:
       - "compose.yml"
       - "compose.build.yml"
