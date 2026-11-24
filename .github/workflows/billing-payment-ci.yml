@@ -6,6 +6,7 @@ on:
     paths:
       - "services/billing-payment-service/**"
       - ".github/workflows/billing-payment-ci.yml"
+      - ".github/workflows/service-ci.yml"
   workflow_dispatch:
 
 permissions:
