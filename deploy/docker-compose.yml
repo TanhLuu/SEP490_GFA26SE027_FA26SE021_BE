@@ -32,6 +32,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+      # WAL crash recovery after an abrupt stop can take a while; avoid autoheal restarts.
+      start_period: 30s
 
   # Development infrastructure only. Production uses externally provisioned AMQPS + per-service ACLs.
   rabbitmq:
@@ -166,7 +168,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -196,7 +199,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -229,7 +233,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -267,7 +272,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -291,7 +297,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -322,7 +329,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -352,7 +360,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -374,7 +383,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # First boot after demo-restore runs migrations/seed; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy
@@ -406,7 +416,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      # Python boot plus first DB checks can exceed 65s on a small VPS; avoid autoheal restarts.
+      start_period: 300s
     depends_on:
       postgres:
         condition: service_healthy

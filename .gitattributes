@@ -4,3 +4,4 @@ deploy/ollama/pull-models.sh text eol=lf
 tests/loadtests/run-container.sh text eol=lf
 deploy/demo-snapshot/*.sh text eol=lf
 deploy/demo-snapshot/run text eol=lf
+deploy/deploy.sh text eol=lf

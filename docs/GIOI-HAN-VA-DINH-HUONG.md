@@ -83,8 +83,8 @@ Các hạng mục dưới đây thuộc định hướng phát triển ở các 
 - **Định hướng**: Mở rộng RabbitMQ Event-Driven Architecture thành chuẩn chung bắt buộc cho toàn bộ 100% các domain event giữa tất cả các service khi triển khai trên hạ tầng Kubernetes đa cụm.
 
 ### 5.3. Triển Khai Blue-Green & GitOps
-- **Hiện tại**: Sử dụng Docker Compose kết hợp Traefik Reverse Proxy và script chuyển đổi traffic không gián đoạn (Blue-Green Switch) sau khi kiểm tra trạng thái sức khỏe `/health/ready`.
-- **Định hướng**: Xây dựng quy trình GitOps hoàn chỉnh với ArgoCD/FluxCD trên Kubernetes khi chuyển sang môi trường Production quy mô doanh nghiệp lớn.
+- **Hiện tại**: Gateway và Web chạy blue-green trên VPS: hai slot thường trực, `deploy/deploy.sh` bật bản mới ở slot nghỉ, kiểm tra `/health/ready` rồi mới chuyển traffic qua Traefik (file provider, atomic replace, tự khôi phục khi lỗi); slot cũ giữ chạy làm rollback tức thì. Các service backend (8 service .NET, AI) cập nhật tuần tự kiểu tạo lại — chạy hai bản song song sẽ xử lý trùng tác vụ nền (outbox, nhắc gia hạn, đối soát PayOS, consumer RabbitMQ) và xung đột migration, nên chấp nhận gián đoạn vài giây.
+- **Định hướng**: Mở rộng blue-green/canary cho các service backend (cần điều phối migration và khóa tác vụ nền) bằng quy trình GitOps hoàn chỉnh với ArgoCD/FluxCD trên Kubernetes khi chuyển sang môi trường Production quy mô doanh nghiệp lớn.
 
 ---
 

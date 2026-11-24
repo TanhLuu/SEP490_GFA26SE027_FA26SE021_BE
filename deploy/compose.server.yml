@@ -4,6 +4,8 @@
 # demo-config copies each service's environment into a volume; deploy/demo-snapshot/run
 # loads it before the original command starts.
 # Only Traefik publishes a port in server mode: Docker rules bypass ufw, so service ports stay internal.
+x-autoheal: &autoheal
+  bizconnect.autoheal: "true"
 x-ghcr: &ghcr
   build: !reset null
   pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
@@ -45,6 +47,7 @@ services:
       - demo-rabbitmq-config:/assets/rabbitmq-config
 
   postgres:
+    labels: *autoheal
     environment: !override {}
     entrypoint: [bash, /run/demo-config/run, docker-entrypoint.sh]
     command: [postgres]
@@ -53,6 +56,7 @@ services:
     depends_on: *config-ready
 
   rabbitmq:
+    labels: *autoheal
     environment: !override {}
     entrypoint: [bash, /run/demo-config/run, docker-entrypoint.sh]
     command: [rabbitmq-server]
@@ -60,6 +64,7 @@ services:
       - {<<: *config, volume: {subpath: rabbitmq}}
 
   redis-cache:
+    labels: *autoheal
     environment: !override {}
     command: ["sh", "-ec", '. /run/demo-config/env.sh && exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-256mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no']
     healthcheck:
@@ -69,6 +74,7 @@ services:
     depends_on: *config-ready
 
   redis-control:
+    labels: *autoheal
     environment: !override {}
     command: ["sh", "-ec", '. /run/demo-config/env.sh && exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory "$${REDIS_MEMORY:-128mb}" --maxmemory-policy noeviction --appendonly yes --appendfsync everysec']
     healthcheck:
@@ -77,12 +83,32 @@ services:
       - {<<: *config, volume: {subpath: redis-control}}
     depends_on: *config-ready
 
+  # Single gateway/web are replaced by blue/green slots below; the profile keeps them
+  # defined for merges but never started in server mode.
   gateway:
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
+    profiles: [server-single]
+
+  # Blue/green gateway slots: each one pins its image via a variable that deploy/deploy.sh
+  # writes into the root .env. The updater excludes serving slots from recreation;
+  # a manual Compose up still applies configuration changes. Traffic selection lives
+  # in the traefik-dynamic volume (active.yml).
+  gateway-blue: &gateway-slot
+    labels: *autoheal
+    extends: {file: docker-compose.yml, service: gateway}
+    build: !reset null
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    ports: !reset []
+    image: ${GATEWAY_BLUE_IMAGE:-${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}}
+
+  gateway-green:
+    <<: *gateway-slot
+    image: ${GATEWAY_GREEN_IMAGE:-${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}}
 
   iam-service:
+    labels: *autoheal
     environment: !override
       <<: *public-links
     <<: *ghcr
@@ -93,6 +119,7 @@ services:
       - {<<: *config, volume: {subpath: iam-service}}
 
   platform-tenant-service:
+    labels: *autoheal
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-platform-tenant:${BIZCONNECT_IMAGE_TAG}
@@ -102,6 +129,7 @@ services:
       - {<<: *config, volume: {subpath: platform-tenant-service}}
 
   company-membership-service:
+    labels: *autoheal
     environment: !override
       <<: *public-links
     <<: *ghcr
@@ -112,6 +140,7 @@ services:
       - {<<: *config, volume: {subpath: company-membership-service}}
 
   community-event-service:
+    labels: *autoheal
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-community-event:${BIZCONNECT_IMAGE_TAG}
@@ -121,6 +150,7 @@ services:
       - {<<: *config, volume: {subpath: community-event-service}}
 
   b2b-networking-service:
+    labels: *autoheal
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-b2b-networking:${BIZCONNECT_IMAGE_TAG}
@@ -130,6 +160,7 @@ services:
       - {<<: *config, volume: {subpath: b2b-networking-service}}
 
   billing-payment-service:
+    labels: *autoheal
     environment: !override
       <<: *public-links
     <<: *ghcr
@@ -140,6 +171,7 @@ services:
       - {<<: *config, volume: {subpath: billing-payment-service}}
 
   notification-service:
+    labels: *autoheal
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-notification:${BIZCONNECT_IMAGE_TAG}
@@ -149,6 +181,7 @@ services:
       - {<<: *config, volume: {subpath: notification-service}}
 
   insights-audit-service:
+    labels: *autoheal
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-insights-audit:${BIZCONNECT_IMAGE_TAG}
@@ -158,6 +191,7 @@ services:
       - {<<: *config, volume: {subpath: insights-audit-service}}
 
   ai-service:
+    labels: *autoheal
     environment: !override {}
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-ai:${BIZCONNECT_IMAGE_TAG}
@@ -179,6 +213,52 @@ services:
     volumes: !override
       - ./ollama/pull-models.sh:/opt/models/pull-models.sh:ro
 
+  ollama:
+    labels: *autoheal
+
+  # Restarts labeled BizConnect containers that report unhealthy: the restart policy only covers exited
+  # processes, not hung ones. One-shot jobs declare no healthcheck, so they are never touched.
+  # The docker.sock mount gives this container root-equivalent control of the host; keep the image pinned.
+  autoheal:
+    image: willfarrell/autoheal:1.2.0
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: bizconnect.autoheal
+      AUTOHEAL_INTERVAL: "30"
+      AUTOHEAL_DEFAULT_STOP_TIMEOUT: "30"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+
+  # Daily pg_dump of the 9 application databases (deploy/backup/). Credentials come from
+  # the demo-config volume like every other service; nothing secret in Git, images or logs.
+  database-backup:
+    labels: *autoheal
+    image: ${BIZCONNECT_REGISTRY}/bizconnect-backup:${BIZCONNECT_IMAGE_TAG}
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    restart: unless-stopped
+    environment:
+      # cron runs in UTC inside the container: 19:00 UTC = 02:00 Asia/Ho_Chi_Minh.
+      BACKUP_CRON_SCHEDULE: ${BACKUP_CRON_SCHEDULE:-0 19 * * *}
+    volumes:
+      - {<<: *config, volume: {subpath: postgres}}
+      - database-backups:/backups
+    depends_on:
+      <<: *config-ready
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "test -s /etc/cron.d/bizconnect-backup && kill -0 1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+
   # Web app image published by the FE_WEB repository; served behind Traefik with same-origin API calls.
   web:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-web:${BIZCONNECT_IMAGE_TAG}
@@ -186,6 +266,27 @@ services:
     restart: unless-stopped
     environment:
       BIZCONNECT_TENANT_BASE_DOMAINS: ${BIZCONNECT_DOMAIN}
+    profiles: [server-single]
+
+  # Blue/green web slots; same pinning rules as the gateway slots above.
+  web-blue: &web-slot
+    labels: *autoheal
+    image: ${WEB_BLUE_IMAGE:-${BIZCONNECT_REGISTRY}/bizconnect-web:${BIZCONNECT_IMAGE_TAG}}
+    pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
+    restart: unless-stopped
+    environment:
+      BIZCONNECT_TENANT_BASE_DOMAINS: ${BIZCONNECT_DOMAIN}
+    # Lightweight readiness so deploy.sh and autoheal can tell a slot is serving.
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null http://127.0.0.1:80/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  web-green:
+    <<: *web-slot
+    image: ${WEB_GREEN_IMAGE:-${BIZCONNECT_REGISTRY}/bizconnect-web:${BIZCONNECT_IMAGE_TAG}}
 
   # Signed Android APK published by the FE_MOBILE repository; Traefik serves it at /download/BizConnect.apk.
   apk:
@@ -193,8 +294,41 @@ services:
     pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
     restart: unless-stopped
 
-  # Edge proxy: <domain> and *.<domain>; API prefixes to the Gateway, /download to the APK, everything else to the web app.
+  # k6 keeps working in server mode: the single gateway is replaced by slots, so the
+  # load-test job waits for the blue slot (override K6_BASE_URL to pick another target).
+  k6:
+    environment:
+      BASE_URL: "${K6_BASE_URL:-http://gateway-blue:8080}"
+    depends_on: !override
+      gateway-blue:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+
+  # Seeds the traefik-dynamic volume: always refresh routes.yml from the repo (so git pull
+  # takes effect) but create active.yml (slot selection, outside Git) only when missing,
+  # so a brand-new VPS serves blue after a single `docker compose up -d` and the active
+  # slot survives restarts. deploy/traefik/routing.py switches active.yml later.
+  traefik-routes-init:
+    image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
+    restart: "no"
+    user: "0:0"
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        cp /seed/routes.yml /dynamic/routes.yml
+        if [ ! -s /dynamic/active.yml ]; then cp /seed/active.yml /dynamic/active.yml; fi
+        chown 65532:65532 /dynamic /dynamic/routes.yml /dynamic/active.yml
+        chmod 755 /dynamic; chmod 644 /dynamic/routes.yml /dynamic/active.yml
+    volumes:
+      - ./traefik/server/dynamic:/seed:ro
+      - traefik-dynamic:/dynamic
+
+  # Edge proxy: <domain> and *.<domain>; API prefixes to the active Gateway slot,
+  # /download to the APK, everything else to the active web slot.
   traefik:
+    labels: *autoheal
     image: ${TRAEFIK_IMAGE:-traefik:v3.7.16}
     restart: unless-stopped
     command: ["--configFile=/etc/traefik/traefik.toml"]
@@ -208,10 +342,13 @@ services:
       - "${BIZCONNECT_HTTP_PORT:-80}:8080"
     volumes:
       - ./traefik/server/traefik.toml:/etc/traefik/traefik.toml:ro
-      - ./traefik/server/dynamic:/etc/traefik/dynamic:ro
+      - traefik-dynamic:/etc/traefik/dynamic:ro
     depends_on:
-      gateway: {condition: service_started}
-      web: {condition: service_started}
+      traefik-routes-init: {condition: service_completed_successfully}
+      gateway-blue: {condition: service_started}
+      gateway-green: {condition: service_started}
+      web-blue: {condition: service_started}
+      web-green: {condition: service_started}
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=ping"]
       interval: 10s
@@ -220,3 +357,8 @@ services:
 
 volumes:
   demo-config:
+  # pg_dump archives from database-backup; survives `docker compose down` (no -v).
+  database-backups:
+  # Traefik dynamic configuration: routes.yml (refreshed from the repo) plus active.yml
+  # (blue/green slot selection, written only by routing.py / traefik-routes-init).
+  traefik-dynamic:

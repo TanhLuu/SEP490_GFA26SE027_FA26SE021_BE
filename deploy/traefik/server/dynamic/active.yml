@@ -1,0 +1,16 @@
+{
+  "http": {
+    "services": {
+      "gateway": {"weighted": {"services": [{"name": "gateway-blue-slot", "weight": 1}]}},
+      "gateway-blue-slot": {"loadBalancer": {"servers": [{"url": "http://gateway-blue:8080"}]}},
+      "gateway-green-slot": {"loadBalancer": {"servers": [{"url": "http://gateway-green:8080"}]}},
+      "business-web": {"weighted": {"services": [{"name": "web-blue-slot", "weight": 1}]}},
+      "web-blue-slot": {"loadBalancer": {"passHostHeader": true, "servers": [{"url": "http://web-blue:80"}]}},
+      "web-green-slot": {"loadBalancer": {"passHostHeader": true, "servers": [{"url": "http://web-green:80"}]}}
+    },
+    "middlewares": {
+      "gateway-active-slot": {"headers": {"customResponseHeaders": {"X-BizConnect-Gateway-Slot": "blue"}}},
+      "web-active-slot": {"headers": {"customResponseHeaders": {"X-BizConnect-Web-Slot": "blue"}}}
+    }
+  }
+}

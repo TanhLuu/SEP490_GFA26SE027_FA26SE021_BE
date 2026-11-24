@@ -19,6 +19,14 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 PREFIXES = ('iam', 'platform-tenant', 'company-membership', 'community-event',
             'b2b-networking', 'billing-payment', 'notification', 'insights-audit')
 SLOT_HEADER = 'X-BizConnect-Gateway-Slot'
+# Server-mode blue/green: active.yml in the traefik-dynamic volume holds only the slot
+# selection (weighted services + slot response headers); routes.yml keeps every router.
+COMPONENTS = {
+    'gateway': dict(service='gateway', prefix='gateway', header='X-BizConnect-Gateway-Slot',
+                    probe_path='/health/ready'),
+    'web': dict(service='business-web', prefix='web', header='X-BizConnect-Web-Slot',
+                probe_path='/'),
+}
 
 
 def origin(value):
@@ -82,6 +90,15 @@ def atomic_write(path, value):
             json.dump(value, output, ensure_ascii=False, indent=2)
             output.flush()
             os.fsync(output.fileno())
+        # Keep the previous mode/owner: the switch may run as root (helper container)
+        # while Traefik reads the file as UID 65532; mkstemp would leave root-only 0600.
+        try:
+            stat = os.stat(path)
+            os.chmod(temp, stat.st_mode & 0o777)
+            if hasattr(os, 'chown'):
+                os.chown(temp, stat.st_uid, stat.st_gid)
+        except (FileNotFoundError, PermissionError, OSError):
+            pass
         os.replace(temp, path)
     finally:
         if os.path.exists(temp):
@@ -93,14 +110,14 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def healthy(base, *, host=None, slot=None, timeout=3):
+def healthy(base, *, host=None, slot=None, timeout=3, path='/health/ready', header=SLOT_HEADER):
     headers = {'Cache-Control': 'no-cache'}
     if host:
         headers['Host'] = host
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(
-                Request(origin(base)+'/health/ready', headers=headers), timeout=timeout) as response:
-            return response.status == 200 and (slot is None or response.headers.get(SLOT_HEADER) == slot)
+                Request(origin(base)+path, headers=headers), timeout=timeout) as response:
+            return response.status == 200 and (slot is None or response.headers.get(header) == slot)
     except (OSError, ValueError, HTTPError, URLError):
         return False
 
@@ -159,6 +176,49 @@ def switch(path, target, probe_url, proxy_url, host, *, probe=healthy, delay=tim
             raise
 
 
+def active_slot(path, component):
+    """Read the slot that the given component ('gateway' or 'web') currently serves."""
+    spec = COMPONENTS[component]
+    data = json.loads(Path(path).read_text(encoding='utf8'))
+    name = data['http']['services'][spec['service']]['weighted']['services'][0]['name']
+    expected = {spec['prefix']+'-blue-slot': 'blue', spec['prefix']+'-green-slot': 'green'}
+    if name not in expected:
+        raise ValueError('Unrecognized active slot for '+component+'.')
+    return expected[name]
+
+
+def set_active(path, component, target, probe_url, proxy_url, host, *, probe=healthy, delay=time.sleep, wait=15):
+    """Health-gated switch of one component's active slot in active.yml (server mode).
+
+    Same safety rails as switch(): 3 successful candidate probes before any change,
+    atomic replace, proxy confirmation, restore on any failure, and an exclusive lock.
+    """
+    path = Path(path)
+    spec = COMPONENTS[component]
+    if target not in {'blue', 'green'} or not 1 <= wait <= 60:
+        raise ValueError('Invalid slot or switch deadline.')
+    origin(probe_url); origin(proxy_url); domain(host)
+    with exclusive(path):
+        old = json.loads(path.read_text(encoding='utf8'))
+        current = active_slot(path, component)
+        if not all(probe(probe_url, path=spec['probe_path'], header=spec['header']) for _ in range(3)):
+            raise ValueError('Candidate health failed; active route was not changed.')
+        updated = json.loads(json.dumps(old))
+        updated['http']['services'][spec['service']]['weighted']['services'] = [
+            {'name': spec['prefix']+'-'+target+'-slot', 'weight': 1}]
+        updated['http']['middlewares'][spec['prefix']+'-active-slot']['headers']['customResponseHeaders'][spec['header']] = target
+        try:
+            atomic_write(path, updated)
+            for _ in range(wait):
+                if probe(proxy_url, host=host, slot=target, path=spec['probe_path'], header=spec['header']):
+                    return target
+                delay(1)
+            raise ValueError('Proxy did not confirm the new slot; previous route restored.')
+        except BaseException:
+            atomic_write(path, old)
+            raise
+
+
 def main():
     parser = argparse.ArgumentParser(description='Cấu hình Traefik và chuyển gateway sau kiểm tra health.')
     commands = parser.add_subparsers(dest='command', required=True)
@@ -172,6 +232,12 @@ def main():
     change.add_argument('--gradual', action='store_true', help='Health-gated 10%, 50%, 100% traffic ramp.')
     for name in ('file', 'target', 'probe-url', 'proxy-url', 'host'):
         change.add_argument('--'+name, required=True)
+    status = commands.add_parser('status', help='In slot đang hoạt động của gateway và web trong active.yml.')
+    status.add_argument('--file', required=True)
+    activate = commands.add_parser('set-active', help='Chuyển slot một thành phần trong active.yml sau kiểm tra health.')
+    activate.add_argument('--component', choices=sorted(COMPONENTS), required=True)
+    for name in ('file', 'target', 'probe-url', 'proxy-url', 'host'):
+        activate.add_argument('--'+name, required=True)
     args = parser.parse_args()
     try:
         if args.command == 'init':
@@ -179,6 +245,12 @@ def main():
                 raise ValueError('Route file already exists; use switch for an existing deployment.')
             atomic_write(args.output, configuration(args.base_domain,args.blue,args.green,args.web,args.active,args.tls))
             print('Đã tạo cấu hình; chưa khởi chạy Traefik/container.')
+        elif args.command == 'status':
+            for component in sorted(COMPONENTS):
+                print(component+'='+active_slot(args.file, component))
+        elif args.command == 'set-active':
+            set_active(args.file,args.component,args.target,args.probe_url,args.proxy_url,args.host)
+            print('Đã chuyển '+args.component+' sau kiểm tra health và xác nhận qua proxy.')
         else:
             switch(args.file,args.target,args.probe_url,args.proxy_url,args.host,gradual=args.gradual)
             print('Đã chuyển gateway sau kiểm tra health và xác nhận qua proxy.')

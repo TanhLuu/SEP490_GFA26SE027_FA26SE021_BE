@@ -28,6 +28,28 @@ Gateway cần CORS origins/subdomain origins khớp scheme/port, cấu hình pro
 
 ## Blue-green
 
+### Trên server (chế độ mặc định của VPS)
+
+`deploy/compose.server.yml` chạy thường trực 4 slot: `gateway-blue/green` và `web-blue/green`. Mỗi slot ghim image bằng biến riêng trong `.env` gốc (`GATEWAY_BLUE_IMAGE`, `GATEWAY_GREEN_IMAGE`, `WEB_BLUE_IMAGE`, `WEB_GREEN_IMAGE`) nên `docker compose up -d` trần không bao giờ tạo lại slot đang phục vụ. Định tuyến nằm trong named volume `traefik-dynamic`:
+
+- `routes.yml` — mọi router (API, /download, web), chép từ `deploy/traefik/server/dynamic/routes.yml` mỗi lần `up` bởi job `traefik-routes-init` (git pull route mới có hiệu lực);
+- `active.yml` — chỉ chứa lựa chọn slot (service `gateway`/`business-web` weighted + header `X-BizConnect-Gateway-Slot`/`X-BizConnect-Web-Slot`); job init chỉ tạo khi chưa có (mặc định blue), nên trạng thái slot bền qua restart và không bị git pull ghi đè.
+
+`deploy/deploy.sh update` (cron 10 phút) cập nhật backend kiểu cũ, còn gateway/web: bật slot nghỉ bằng image mới → chờ healthy → `routing.py set-active` chuyển route (health 3 lần, atomic replace, lỗi thì khôi phục) → giữ slot cũ chạy làm rollback tức thì (`deploy.sh rollback gateway|web`). Xem slot: `deploy.sh status`.
+
+Chuyển slot bằng tay (chạy routing.py trong container trên network của stack):
+
+```bash
+docker run --rm --network deploy_default -v deploy_traefik-dynamic:/etc/traefik/dynamic \
+  -v "$PWD/deploy/traefik/routing.py:/opt/routing.py:ro" python:3.12-slim \
+  python3 /opt/routing.py set-active --component gateway --file /etc/traefik/dynamic/active.yml \
+  --target green --probe-url http://gateway-green:8080 --proxy-url http://traefik:8080 --host <domain>
+```
+
+Test: `test_routing_slots.py` (unittest, không cần container) phủ đọc/chuyển slot, khôi phục khi health hoặc proxy xác nhận thất bại, và lock chống chuyển đồng thời.
+
+### Dev/local (overlay docker-compose.traefik.yml)
+
 Hai gateway phải dùng cấu hình tương đương, truy cập cùng các backend và schema tương thích. Bản mới phải được người vận hành chạy sẵn. Script chỉ kiểm tra health và cập nhật file route; không start/stop/recreate container.
 
 ```powershell

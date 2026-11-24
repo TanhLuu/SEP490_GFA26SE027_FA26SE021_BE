@@ -8,6 +8,29 @@ Sao chép config.example.json ra vùng runtime ngoài Git, điền đúng host/u
 
 `deploy/backup/compose.yml` là deployment riêng dùng network PostgreSQL đã tồn tại. Khi người vận hành cho phép khởi chạy: cấu hình BACKUP_CONFIG_FILE, BACKUP_PGPASS_FILE, BACKUP_OUTPUT_DIR, BACKUP_NETWORK ngoài repo. Container cron chạy 02:00 UTC mỗi ngày theo mặc định; đổi BACKUP_CRON_SCHEDULE khi cần. Không khởi chạy container này trong bước kiểm thử khi chưa được phép.
 
+## Chạy mặc định ở chế độ server
+
+Ở chế độ server (`docker compose up -d` tại gốc repo), service `database-backup` trong `deploy/compose.server.yml` chạy sẵn, không cần tạo file cấu hình: khi không có secret `/run/secrets/backup_config`, entrypoint tự sinh cấu hình từ volume `demo-config` (subpath `postgres`, cùng nguồn mọi service khác đọc) — pgpass quyền 0600 và config.json quyền 0600 trong `/run/bizconnect-backup` (0700), đủ 9 database, giữ 14 ngày/tối thiểu 3 bản. Giá trị bí mật không được in ra log.
+
+- Image: `ghcr.io/<owner>/bizconnect-backup`, build bởi workflow `.github/workflows/backup-image.yml` (chạy khi `deploy/backup/**` đổi trên main). Cập nhật VPS phải chờ workflow này xanh trước, nếu không `docker compose pull` sẽ báo thiếu image.
+- Lịch mặc định `0 19 * * *` — cron trong container chạy UTC, 19:00 UTC = 02:00 giờ Việt Nam. Đổi bằng biến `BACKUP_CRON_SCHEDULE` trong `.env` ở gốc repo.
+- Bản sao lưu nằm trong volume `deploy_database-backups`, mỗi database một thư mục chứa `.dump` + `.manifest.json` + `.integrity`.
+
+Các thao tác thường dùng trên VPS (thư mục gốc repo):
+
+```bash
+# Chạy sao lưu ngay, không chờ cron
+docker compose exec database-backup python3 /opt/backup/backup.py dump-all --config /run/bizconnect-backup/config.json
+
+# Liệt kê bản sao lưu
+docker compose exec database-backup find /backups -name '*.dump'
+
+# Chép toàn bộ volume ra thư mục trên VPS (rồi chép tiếp ra ngoài VPS bằng scp/rclone)
+docker run --rm -v deploy_database-backups:/backups:ro -v "$PWD/backup-export":/out alpine cp -a /backups/. /out/
+```
+
+Khôi phục thử dùng đúng quy trình ở mục "Khôi phục thử" bên dưới, chạy bên trong container: tạo DB tạm trống `bizconnect_restore_<tên>` bằng psql trong container postgres (script không tự tạo), chạy `restore` plan-only rồi `--apply`, đối chiếu dữ liệu, xong xóa DB tạm đó bằng `DROP DATABASE`.
+
 pg_dump chạy theo từng DB với custom archive. Snapshot nhất quán trong một DB, không phải một transaction chung cho chín DB. Với quy trình cần tính nhất quán liên service, phải chốt cửa sổ dừng ghi/drain và manifest outbox/payment/object storage cùng thời điểm.
 
 ```powershell

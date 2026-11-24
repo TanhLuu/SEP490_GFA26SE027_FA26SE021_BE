@@ -54,6 +54,9 @@ def server_setting(name):
 
 def write_config(target,local,server):
     for name in sorted(set(local)|set(server)):
+        # The optional load-test job targets a slot in server mode; it has no
+        # private bundle environment and reads K6_BASE_URL from Compose directly.
+        if name == 'k6': continue
         # Server-only services (web, traefik) take no configuration from the bundle.
         if name in WRAPPED or name not in local or local[name]==server.get(name,{}): continue
         raise RuntimeError(name+' needs the bundle environment; add it to WRAPPED and compose.server.yml')
