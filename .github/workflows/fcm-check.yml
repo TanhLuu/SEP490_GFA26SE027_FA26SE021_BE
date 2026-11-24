@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

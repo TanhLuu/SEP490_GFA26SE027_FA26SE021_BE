@@ -20,7 +20,7 @@ env:
 jobs:
   validate:
     name: Build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 40
     permissions:
       contents: read
@@ -109,7 +109,7 @@ jobs:
     name: Build and publish AMD64 image
     needs: validate
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/')
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
     timeout-minutes: 30
     permissions:
       contents: read
