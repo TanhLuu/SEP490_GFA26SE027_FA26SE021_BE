@@ -88,3 +88,8 @@ for name in "${assets[@]}"; do
 done
 printf '%s\n' "$snapshot" >/restore-state/completed
 echo "Demo snapshot ready: $snapshot"
+# Idempotent data repair of the old demo seed, also for snapshots restored before it existed.
+# A failure is reported but never blocks the services that wait for this job.
+if [[ -f /opt/demo/repair_legacy_data.sh ]]; then
+  bash /opt/demo/repair_legacy_data.sh --direct || echo "Legacy demo data repair failed; services start without it." >&2
+fi
