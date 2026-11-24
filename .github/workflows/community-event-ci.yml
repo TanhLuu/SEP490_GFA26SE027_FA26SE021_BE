@@ -6,6 +6,7 @@ on:
     paths:
       - "services/community-event-service/**"
       - ".github/workflows/community-event-ci.yml"
+      - ".github/workflows/service-ci.yml"
   workflow_dispatch:
 
 permissions:

@@ -58,7 +58,7 @@ jobs:
           test_root="$(dirname "$SOLUTION")/tests"
           if [ -d "$test_root" ]; then
             while IFS= read -r project; do
-              dotnet test "$project" --configuration Release --no-build --no-restore \
+              dotnet test "$project" --configuration Release \
                 --logger trx --results-directory "TestResults/$SERVICE/unit" \
                 --blame-hang-timeout 3m
             done < <(find "$test_root" -name '*UnitTests.csproj' -print)
