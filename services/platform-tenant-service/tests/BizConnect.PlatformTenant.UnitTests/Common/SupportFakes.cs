@@ -51,7 +51,7 @@ public sealed class FakeSupportStore : ISupportRequestStore, ISupportWriteStore,
         return Task.FromResult(new SupportMessagePage(rows.Skip((page - 1) * size).Take(size).Select(m => new SupportMessageView(m.MessageId, m.AuthorAccountId, m.AuthorRole.ToString(), m.Kind.ToString(), m.Body, m.CreatedAt, Attachments.Where(a => a.MessageId == m.MessageId).Select(a => new SupportAttachmentView(a.AttachmentId, a.FileName, a.ContentType)).ToArray())).ToArray(), page, size, rows.Length));
     }
     public Task<IReadOnlySet<Guid>> TenantIdsAsync(Guid company, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(RelatedTenants);
-    public Task<IReadOnlyList<SupportRecipient>> RecipientsAsync(IReadOnlySet<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<SupportRecipient>>(ids.Contains(Tenant.TenantId) && Tenant.Status is TenantStatus.ACTIVE or TenantStatus.SUSPENDED ? [new(Tenant.TenantId, Tenant.LegalName)] : []);
+    public Task<IReadOnlyList<SupportRecipient>> RecipientsAsync(IReadOnlySet<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<SupportRecipient>>((ids.Contains(Tenant.TenantId) && Tenant.Status is TenantStatus.ACTIVE or TenantStatus.SUSPENDED) ? [new(Tenant.TenantId, Tenant.LegalName)] : []);
     public Task<SupportRequestData?> GetAsync(Guid tenant, Guid id, CancellationToken ct) { Reads++; return Task.FromResult(Data(Requests.SingleOrDefault(r => r.SupportRequestId == id && r.RecipientTenantId == tenant))); }
     public Task<SupportRequestPage> ListAsync(Guid tenant, int page, int size, CancellationToken ct)
     {
