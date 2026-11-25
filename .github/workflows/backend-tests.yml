@@ -131,6 +131,7 @@ jobs:
         id: unit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
+          mkdir -p ../../TestResults/ai/unit
           .venv/bin/python -m pytest tests -m "not integration" -q -p no:cacheprovider \
             --basetemp=../../TestResults/ai/unit/tmp --junitxml=../../TestResults/ai/unit/unit.xml
 
@@ -139,6 +140,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           docker info --format '{{.ServerVersion}}'
+          mkdir -p ../../TestResults/ai/integration
           .venv/bin/python -m pytest tests/integration -m integration -q -p no:cacheprovider \
             --basetemp=../../TestResults/ai/integration/tmp --junitxml=../../TestResults/ai/integration/integration.xml
 
