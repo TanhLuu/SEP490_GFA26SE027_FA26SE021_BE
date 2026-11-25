@@ -3,11 +3,9 @@ set -eu
 
 case "${TEST_NUMBER:-1}" in
     1) script=01-smoke-test.js ;;
-    2) script=02-event-qr-spike.js ;;
-    3) script=03-b2b-directory-load.js ;;
-    4) script=04-community-feed-cache.js ;;
-    8) script=07-extreme-stress-1000-vus.js ;;
-    *) echo 'Choose TEST_NUMBER=1, 2, 3, 4 or 8; legacy AI/mixed tests remain blocked.' >&2; exit 2 ;;
+    2) script=02-community-feed-cache.js ;;
+    3) script=03-extreme-stress-1000-vus.js ;;
+    *) echo 'Choose TEST_NUMBER=1, 2 or 3.' >&2; exit 2 ;;
 esac
 export TEST_PROFILE=${TEST_PROFILE:-verify}
 case "$TEST_PROFILE" in verify|load) ;; *) echo 'TEST_PROFILE must be verify or load' >&2; exit 2 ;; esac

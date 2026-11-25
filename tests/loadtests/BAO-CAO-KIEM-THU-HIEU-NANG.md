@@ -1,14 +1,10 @@
 # Rà soát và đính chính kết quả kiểm thử tải BizConnect
 
-## K?t qu? t?i m?i ? 20/11/2026
+## Kết quả tải mới 20/11/2026
 
-?? ch?y b?i ??c landing/articles c?ng khai ??t ??nh **1.000 VUs**. K?t qu? **KH?NG ??T**: 11.242 request nghi?p v?, 759 l?i HTTP (6,75%), p95 13.983,79 ms, p99 15.019,15 ms. ??y l? m?t l?n ?o th?t c? ghi nh?n th?t b?i, kh?ng ph?i k?t qu? pass.
+Đã chạy bài đọc landing/articles công khai (nay là bài 3, `03-extreme-stress-1000-vus.js`) đạt đỉnh **1.000 VUs**. Kết quả **KHÔNG ĐẠT**: 11.242 request nghiệp vụ, 759 lỗi HTTP (6,75%), p95 13.983,79 ms, p99 15.019,15 ms. Đây là một lần đo thật được ghi nhận là thất bại, không phải kết quả pass. Lần đo mới cần tăng tải dần (100 → 300 → 500 → 1.000 VUs) bằng `run-all.sh` để tìm mức chịu tải cao nhất.
 
-- [B?o c?o chi ti?t](reports/BAO-CAO-verified-public-1000vus-20261120-014031.md)
-- [B?n HTML ?? ??c/in](reports/BAO-CAO-verified-public-1000vus-20261120-014031.html)
-- [Raw k6 summary](results/verified-public-1000vus-20261120-014031.summary.json)
-
-C?c m?c b?n d??i gi? l?i ph?n ??nh ch?nh k?t qu? c?.
+Các mục bên dưới giữ lại phần đính chính kết quả cũ.
 
 Ngày rà soát: 20/11/2026. Trạng thái: **chưa có kết quả tải cao hợp lệ cho nghiệp vụ check-in/B2B/AI**.
 
@@ -55,7 +51,7 @@ Các nhận định đạt SLA của báo cáo cũ được rút lại; chưa x�
 - Bài đọc 1.000 VUs tách khỏi bài ghi check-in. Không còn gọi workload đọc là toàn hệ thống.
 - Thiếu fixture, token/quyền không hợp lệ hoặc sai endpoint làm dừng preflight.
 - Lưu raw summary riêng theo testid; trả mã lỗi khi k6 thất bại.
-- Chặn các kịch bản AI/mixed cũ 05, 06, all-in-one cho đến khi di trú hợp đồng.
+- Đã xóa các kịch bản AI/mixed cũ (05, 06, all-in-one) và hai bài cần dữ liệu riêng (QR check-in ghi dữ liệu thật, danh bạ B2B riêng). Bộ test còn 3 bài: 1 health, 2 bài viết công khai, 3 tải đọc tới 1.000 VUs (tùy chọn thêm B2B).
 - Grafana hiển thị status, assertions nghiệp vụ và tách setup/control khỏi workload.
 - Không suy luận hiệu quả Redis, khả năng scale hoặc giới hạn tải từ một biểu đồ latency.
 
