@@ -1,0 +1,162 @@
+name: Backend Unit and Integration Tests
+
+# Run on demand only; this workflow never publishes images or deploys services.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  dotnet:
+    name: ${{ matrix.service }} / unit + integration
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - service: iam
+            project: IAM
+          - service: platform-tenant
+            project: PlatformTenant
+          - service: company-membership
+            project: CompanyMembership
+          - service: billing-payment
+            project: BillingPayment
+          - service: community-event
+            project: CommunityEvent
+          - service: b2b-networking
+            project: B2BNetworking
+          - service: notification
+            project: Notification
+          - service: insights-audit
+            project: InsightsAudit
+    env:
+      SERVICE: ${{ matrix.service }}
+      PROJECT: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore and build test projects
+        id: build
+        run: |
+          root="services/$SERVICE-service"
+          for suite in UnitTests IntegrationTests; do
+            project="$root/tests/BizConnect.$PROJECT.$suite/BizConnect.$PROJECT.$suite.csproj"
+            test -f "$project"
+            dotnet restore "$project"
+            dotnet build "$project" --configuration Release --no-restore
+          done
+
+      - name: Run unit tests
+        id: unit
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet test "services/$SERVICE-service/tests/BizConnect.$PROJECT.UnitTests/BizConnect.$PROJECT.UnitTests.csproj" \
+            --configuration Release --no-build --no-restore \
+            --logger "trx;LogFileName=unit.trx" --results-directory "TestResults/$SERVICE/unit" \
+            --blame-hang-timeout 3m
+
+      - name: Run integration tests with isolated PostgreSQL
+        id: integration
+        # Run even when unit tests fail, so both suites produce results.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          dotnet test "services/$SERVICE-service/tests/BizConnect.$PROJECT.IntegrationTests/BizConnect.$PROJECT.IntegrationTests.csproj" \
+            --configuration Release --no-build --no-restore \
+            --logger "trx;LogFileName=integration.trx" --results-directory "TestResults/$SERVICE/integration" \
+            --blame-hang-timeout 5m
+
+      - name: Test summary
+        if: always()
+        env:
+          BUILD_RESULT: ${{ steps.build.outcome }}
+          UNIT_RESULT: ${{ steps.unit.outcome }}
+          INTEGRATION_RESULT: ${{ steps.integration.outcome }}
+        run: |
+          printf '### %s\n\n| Build | Unit tests | Integration tests |\n|---|---|---|\n| %s | %s | %s |\n' \
+            "$SERVICE" "$BUILD_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-tests-${{ matrix.service }}-${{ github.run_attempt }}
+          path: TestResults/${{ matrix.service }}/
+          if-no-files-found: warn
+          retention-days: 14
+
+  ai:
+    name: ai / unit + integration
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: services/ai-service
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install service and test dependencies
+        id: install
+        run: |
+          uv sync --locked --python 3.12
+          uv pip install --python .venv/bin/python -r tests/integration/requirements.txt
+
+      - name: Run unit tests
+        id: unit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          .venv/bin/python -m pytest tests -m "not integration" -q -p no:cacheprovider \
+            --basetemp=../../TestResults/ai/unit/tmp --junitxml=../../TestResults/ai/unit/unit.xml
+
+      - name: Run integration tests with isolated PostgreSQL
+        id: integration
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          .venv/bin/python -m pytest tests/integration -m integration -q -p no:cacheprovider \
+            --basetemp=../../TestResults/ai/integration/tmp --junitxml=../../TestResults/ai/integration/integration.xml
+
+      - name: Test summary
+        if: always()
+        env:
+          INSTALL_RESULT: ${{ steps.install.outcome }}
+          UNIT_RESULT: ${{ steps.unit.outcome }}
+          INTEGRATION_RESULT: ${{ steps.integration.outcome }}
+        run: |
+          printf '### AI\n\n| Dependencies | Unit tests | Integration tests |\n|---|---|---|\n| %s | %s | %s |\n' \
+            "$INSTALL_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-tests-ai-${{ github.run_attempt }}
+          path: TestResults/ai/**/*.xml
+          if-no-files-found: warn
+          retention-days: 14
