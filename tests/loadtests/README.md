@@ -14,11 +14,12 @@ Không có lựa chọn mặc định âm thầm chạy 1.000 VUs khi nhập sai
 
 ## Chạy tất cả trên VPS bằng một lệnh
 
-Tại thư mục gốc BE trên VPS (chế độ server), truyền tên miền con của một hiệp hội có thật:
+Tại thư mục gốc BE trên VPS (chế độ server). Hiệp hội mặc định là `hoabinh`; muốn test hiệp hội khác thì
+truyền tên miền con của nó làm tham số đầu (ví dụ `run-all.sh tanbinh full`) hoặc đặt `LOADTEST_TENANT`:
 
 ```bash
-bash tests/loadtests/run-all.sh tanbinh            # bản nhỏ: bài 1, 2, 3 mỗi bài vài giây
-bash tests/loadtests/run-all.sh tanbinh full       # đo chịu tải trọn gói, khoảng 7 phút
+bash tests/loadtests/run-all.sh                    # bản nhỏ: bài 1, 2, 3 mỗi bài vài giây
+bash tests/loadtests/run-all.sh full               # đo chịu tải trọn gói, khoảng 7 phút
 ```
 
 `full` chạy liền một mạch: bài 1 và bài 2 ở tải thật, rồi bài 3 lần lượt 100 → 300 → 500 → 1.000 VUs.
@@ -27,8 +28,8 @@ và in một bảng (VUs, số request, req/s, p95, p99, % lỗi, RAM trống) k
 Đổi các mức bằng `LOADTEST_STEPS="50 100 200"`, đổi ngưỡng RAM bằng `LOADTEST_MIN_FREE_MB=1000`.
 k6 chạy cùng máy với hệ thống, nên chạy lúc không có người dùng; nhấn Ctrl+C để dừng bất cứ lúc nào.
 
-Chạy từng phần khi cần: `bash tests/loadtests/run-all.sh tanbinh load` (bài 3 dùng 20 VUs), hoặc
-`LOADTEST_TESTS=3 LOADTEST_VUS=500 bash tests/loadtests/run-all.sh tanbinh load` cho riêng một bài.
+Chạy từng phần khi cần: `bash tests/loadtests/run-all.sh load` (bài 3 dùng 20 VUs), hoặc
+`LOADTEST_TESTS=3 LOADTEST_VUS=500 bash tests/loadtests/run-all.sh load` cho riêng một bài.
 
 Script tự lấy slot gateway đang phục vụ (header Traefik), đổi tên miền con thành tenant GUID, tải image k6 (giới hạn 10 phút) và trả mã khác 0 nếu có bước không đạt. `BIZCONNECT_DOMAIN` và `BIZCONNECT_HTTP_PORT` được đọc theo đúng thứ tự của Compose (`.env` trước, rồi `deploy/server.conf`).
 
@@ -87,7 +88,7 @@ Script đăng nhập **một lần trong setup**, không đăng nhập theo requ
 read -r -p 'Email doanh nghiệp hội viên: ' LOADTEST_EMAIL
 read -r -s -p 'Mật khẩu: ' LOADTEST_PASSWORD; echo
 export INCLUDE_B2B=1 LOADTEST_EMAIL LOADTEST_PASSWORD
-bash tests/loadtests/run-all.sh tanbinh verify
+bash tests/loadtests/run-all.sh verify
 unset INCLUDE_B2B LOADTEST_EMAIL LOADTEST_PASSWORD
 ```
 
