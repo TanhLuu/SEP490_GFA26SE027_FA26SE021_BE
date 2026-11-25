@@ -21,11 +21,26 @@ LOCK_FILE=${BIZCONNECT_DEPLOY_LOCK:-/tmp/bizconnect-deploy.lock}
 ENV_FILE=$REPO_DIR/.env
 ACTIVE_FILE=/etc/traefik/dynamic/active.yml           # path inside the routing container
 PYTHON_IMAGE=${BIZCONNECT_PYTHON_IMAGE:-python:3.12-slim}
+# Registry pulls have no built-in deadline; a stalled download (seen with Docker Hub) would
+# otherwise hold the lock forever and every later cron run would silently skip.
+PULL_TIMEOUT=${BIZCONNECT_PULL_TIMEOUT:-600}
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
 
 compose() { docker compose --project-directory "$REPO_DIR" "$@"; }
+
+run_timeout() { # run_timeout SECONDS COMMAND...: exit 124 when the deadline passes
+    timeout --kill-after=30 "$1" "${@:2}"
+}
+
+pull_images() { # all images of the stack, bounded by PULL_TIMEOUT
+    run_timeout "$PULL_TIMEOUT" docker compose --project-directory "$REPO_DIR" pull -q
+}
+
+pull_image() { # pull_image IMAGE, bounded by PULL_TIMEOUT
+    run_timeout "$PULL_TIMEOUT" docker pull -q "$1" >/dev/null
+}
 
 # --- .env pinning: only the four *_IMAGE slot variables are ever touched. ---
 pin_get() { # pin_get VAR -> value or empty
@@ -162,13 +177,14 @@ switch_component() { # switch_component gateway|web
     idle=$(idle_slot "$active")
     target_image=$(repo_image "$component")
 
-    docker pull -q "$target_image" >/dev/null || die "cannot pull $target_image"
+    pull_image "$target_image" \
+        || { log "$component: cannot pull $target_image within ${PULL_TIMEOUT}s; keeping $active"; return 1; }
     target_id=$(image_id "$target_image")
     [ -n "$target_id" ] || { log "$component: cannot inspect target image; keeping current slot"; return 1; }
     current_id=$(container_image_id "$component-$active")
     if [ -z "$current_id" ]; then
         log "$component: active slot $active is not running; starting it unchanged"
-        compose up -d --no-deps "$component-$active"
+        compose up -d --pull missing --no-deps "$component-$active"
         current_id=$(container_image_id "$component-$active")
     fi
     if [ "$target_id" = "$current_id" ]; then
@@ -181,7 +197,7 @@ switch_component() { # switch_component gateway|web
     var=$(var_name "$component" "$idle")
     log "$component: updating idle slot $idle"
     pin_set "$var" "$digest" || { log "$component: cannot persist image pin; keeping $active"; return 1; }
-    compose up -d --no-deps "$component-$idle" \
+    compose up -d --pull missing --no-deps "$component-$idle" \
         || { log "$component: idle slot failed to start; active slot untouched"; return 1; }
     wait_healthy "$component-$idle" 180 \
         || { log "$component: idle slot never became healthy; traffic stays on $active"; return 1; }
@@ -201,14 +217,22 @@ cmd_update() {
     log "git pull"
     git pull --ff-only -q || die "git pull failed"
     freeze_slots
-    log "pulling images"
-    compose pull -q || log "WARN: some images could not be pulled; continuing with local ones"
+    log "pulling images (limit ${PULL_TIMEOUT}s)"
+    local pull_rc=0
+    pull_images || pull_rc=$?
+    case $pull_rc in
+        0) ;;
+        124|137) log "WARN: image pull exceeded ${PULL_TIMEOUT}s and was stopped; continuing with local images" ;;
+        *) log "WARN: some images could not be pulled; continuing with local images" ;;
+    esac
 
     pin_missing_slots
     # Start missing services in dependency order, without replacing existing slots.
     # Changing a tag reference to a digest can itself trigger Compose recreation,
     # even when both references identify the same image.
-    compose up -d --remove-orphans --no-recreate || die "initialization failed"
+    # --pull missing: images were just pulled (or the pull timed out); do not let
+    # pull_policy: always trigger a second, unbounded download here.
+    compose up -d --pull missing --remove-orphans --no-recreate || die "initialization failed"
     # Recreate backend/edge services only. --no-deps prevents Traefik dependencies
     # from recreating either slot; slot updates belong exclusively to switch_component.
     local services=() service
@@ -217,7 +241,7 @@ cmd_update() {
     done < <(compose config --services)
     [ "${#services[@]}" -gt 0 ] || die "cannot resolve backend services"
     log "updating backend services"
-    compose up -d --no-deps "${services[@]}" || die "compose up failed"
+    compose up -d --pull missing --no-deps "${services[@]}" || die "compose up failed"
 
     local rc=0
     switch_component gateway || rc=1

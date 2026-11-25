@@ -19,5 +19,6 @@ Các tài liệu liên quan:
 - [Database startup và migration](docs/DATABASE-STARTUP.md).
 - [Vận hành model AI](docs/AI-MODEL-RUNTIME.md).
 - [Fixture, credentials và kết quả k6](tests/loadtests/README.md).
+- [Theo dõi VPS hằng ngày: container, autoheal, blue-green, sao lưu, tự cập nhật](docs/THEO-DOI-VPS.md).
 
 Cấu hình Compose hiện tại dùng môi trường Development. Web/Mobile được chạy hoặc triển khai từ repository frontend riêng.

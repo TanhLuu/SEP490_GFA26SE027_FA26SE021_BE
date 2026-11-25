@@ -36,7 +36,7 @@ Làm xong, hệ thống đạt được:
 | H. Chạy hệ thống | 28–31 | Dừng bản cũ (nếu có), khởi động, kiểm tra |
 | I. Backup | 32–37 | Script backup, lịch tự động, diễn tập khôi phục, chép sang Google Drive |
 | J. Giám sát | 38–39 | Cảnh báo qua email, Grafana |
-| Vận hành | — | [Cập nhật phiên bản](#cập-nhật-phiên-bản-mới), [kiểm tra hằng tuần](#kiểm-tra-hằng-tuần), [xử lý sự cố](#xử-lý-sự-cố), [giới hạn còn lại](#giới-hạn-còn-lại) |
+| Vận hành | — | [Cập nhật phiên bản](#cập-nhật-phiên-bản-mới), [kiểm tra hằng tuần](#kiểm-tra-hằng-tuần), [xử lý sự cố](#xử-lý-sự-cố), [giới hạn còn lại](#giới-hạn-còn-lại). Theo dõi hằng ngày chi tiết: [THEO-DOI-VPS.md](THEO-DOI-VPS.md) |
 
 ---
 

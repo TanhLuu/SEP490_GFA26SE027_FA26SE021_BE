@@ -24,12 +24,20 @@ routing_run() {
     echo "switch $*" >> "$REPO_DIR/events"
     [ "${SWITCH_FAIL:-}" != 1 ]
 }
+pull_images() {
+    echo "compose pull" >> "$REPO_DIR/events"
+    [ "$(pin_get GATEWAY_BLUE_IMAGE)" = ghcr.io/test/image@sha256:old ] || exit 90
+    # Simulate a stalled registry: timeout(1) reports 124 and nothing new arrives.
+    if [ "${PULL_STALL:-}" = 1 ]; then return 124; fi
+    latest=new
+}
+pull_image() {
+    echo "pull $1" >> "$REPO_DIR/events"
+    if [ "${PULL_STALL:-}" = 1 ]; then return 124; fi
+}
 compose() {
     echo "compose $*" >> "$REPO_DIR/events"
-    if [ "$1" = pull ]; then
-        [ "$(pin_get GATEWAY_BLUE_IMAGE)" = ghcr.io/test/image@sha256:old ] || exit 90
-        latest=new
-    elif [ "$1" = config ]; then
+    if [ "$1" = config ]; then
         printf 'demo-config\npostgres\ngateway-blue\ngateway-green\nweb-blue\nweb-green\ntraefik\n'
     elif [ "$1" = up ]; then
         # Any up without --no-recreate may only include the idle slot explicitly.
@@ -71,7 +79,39 @@ class DeployTests(unittest.TestCase):
         self.assertIn('WEB_BLUE_IMAGE=ghcr.io/test/image@sha256:old', pins)
         self.assertIn('GATEWAY_GREEN_IMAGE=ghcr.io/test/image@sha256:ghcr.io/test/bizconnect-gateway:latest', pins)
         self.assertIn('UNRELATED_SETTING=preserve', pins)
-        self.assertIn('compose up -d --no-deps demo-config postgres traefik', events)
+        self.assertIn('compose up -d --pull missing --no-deps demo-config postgres traefik', events)
+
+    def test_every_compose_up_skips_unbounded_pulls(self):
+        # pull_policy: always would otherwise re-download inside `up` with no deadline.
+        result, _, events = self.run_bash(FIXTURE)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        ups = [line for line in events.splitlines() if line.startswith('compose up')]
+        self.assertTrue(ups)
+        self.assertTrue(all('--pull missing' in line for line in ups), ups)
+
+    def test_stalled_pull_finishes_run_and_keeps_serving_slots(self):
+        result, pins, events = self.run_bash(FIXTURE, PULL_STALL='1')
+        output = result.stdout + result.stderr
+        self.assertIn('image pull exceeded', output)
+        # The run must end (lock released) and never switch to an image it could not get.
+        self.assertNotIn('switch set-active', events)
+        self.assertIn('GATEWAY_BLUE_IMAGE=ghcr.io/test/image@sha256:old', pins)
+        self.assertIn('WEB_BLUE_IMAGE=ghcr.io/test/image@sha256:old', pins)
+        self.assertNotIn('GATEWAY_GREEN_IMAGE=ghcr.io/test/image@sha256:ghcr.io', pins)
+
+    def test_pull_timeout_wrapper_stops_a_hung_command(self):
+        commands = r'''
+source "$DEPLOY_SCRIPT"
+PULL_TIMEOUT=1
+start=$(date +%s)
+rc=0
+run_timeout "$PULL_TIMEOUT" sleep 30 || rc=$?   # deploy.sh enables set -e
+echo "rc=$rc elapsed=$(( $(date +%s) - start ))"
+'''
+        result, _, _ = self.run_bash(commands)
+        self.assertIn('rc=124', result.stdout, result.stdout + result.stderr)
+        elapsed = int(result.stdout.split('elapsed=')[1].split()[0])
+        self.assertLess(elapsed, 10)
 
     def test_missing_digest_aborts_before_pull_or_recreation(self):
         result, _, events = self.run_bash(FIXTURE, NO_DIGEST='1')
