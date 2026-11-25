@@ -617,6 +617,7 @@ Chạy trong `~/SEP490_GFA26SE027_FA26SE021_BE` (xem [mục 0](#0-chuẩn-bị-m
 | Kết quả sao lưu tự động | `docker compose logs --timestamps database-backup \| tail -20` |
 | Sao lưu ngay | `docker compose exec database-backup python3 /opt/backup/backup.py dump-all --config /run/bizconnect-backup/config.json` |
 | Cron đang bật | `crontab -l` |
+| Chạy toàn bộ bài k6 (bản nhỏ) | `bash tests/loadtests/run-all.sh <tên-miền-con>` — xem [tests/loadtests/README.md](../tests/loadtests/README.md) |
 
 **Lịch nên làm:**
 - **Mỗi ngày:** [mục 1](#1-kiểm-tra-nhanh-mỗi-ngày-1-phút).
