@@ -65,6 +65,29 @@ class DataConfigTests(unittest.TestCase):
             file.write_text('new snapshot')
             self.assertNotEqual(before, content_hash(stage))
 
+    def test_rabbitmq_runtime_flags_do_not_require_repacking_bundle_config(self):
+        local = {name: {} for name in WRAPPED}
+        server = {**local, 'rabbitmq': {'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '+sbwt none'}}
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            write_config(Path(first), local, local)
+            write_config(Path(second), local, server)
+            self.assertEqual((Path(second)/'rabbitmq/env').read_bytes(), b'')
+            self.assertEqual(content_hash(Path(first)), content_hash(Path(second)))
+
+    def test_other_rabbitmq_server_only_variables_remain_rejected(self):
+        local = {name: {} for name in WRAPPED}
+        server = {**local, 'rabbitmq': {'RABBITMQ_DEFAULT_VHOST': 'unexpected'}}
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(RuntimeError):
+                write_config(Path(directory), local, server)
+
+    def test_rabbitmq_runtime_flag_is_not_allowed_on_another_service(self):
+        local = {name: {} for name in WRAPPED}
+        server = {**local, 'iam-service': {'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '+sbwt none'}}
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(RuntimeError):
+                write_config(Path(directory), local, server)
+
 
 class DataPublishTests(unittest.TestCase):
     def test_unchanged_content_reuses_image_without_docker_build(self):

@@ -68,7 +68,12 @@ def write_config(target,local,server):
         raise RuntimeError(name+' needs the bundle environment; add it to WRAPPED and compose.server.yml')
     for name in WRAPPED:
         env=local[name]
-        if set(server.get(name,{}))-set(env)-RUNTIME_KEYS: raise RuntimeError(name+' has server-only variables')
+        runtime_keys=RUNTIME_KEYS
+        if name == 'rabbitmq':
+            # The private bundle overrides the base Compose environment. These
+            # scheduler flags come from server Compose at container start-up.
+            runtime_keys=runtime_keys|{'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS'}
+        if set(server.get(name,{}))-set(env)-runtime_keys: raise RuntimeError(name+' has server-only variables')
         folder=target/name; folder.mkdir(parents=True)
         (folder/'env').write_bytes(b''.join((k+'='+env[k]).encode()+b'\0' for k in sorted(env)))
         shutil.copyfile(HERE/'run',folder/'run')
