@@ -39,7 +39,8 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Cache NuGet packages
-        if: inputs.service != 'ai'
+        # Persistent local runners already retain ~/.nuget/packages between jobs.
+        if: inputs.service != 'ai' && runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
@@ -144,6 +145,9 @@ jobs:
           echo "dockerfile=$dockerfile" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
+        with:
+          name: ${{ runner.environment == 'self-hosted' && format('bizconnect-ci-{0}', runner.name) || '' }}
+          keep-state: ${{ runner.environment == 'self-hosted' }}
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -174,8 +178,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=bizconnect-${{ inputs.service }}
-          cache-to: type=gha,mode=max,scope=bizconnect-${{ inputs.service }}
+          cache-from: ${{ runner.environment == 'github-hosted' && format('type=gha,scope=bizconnect-{0}', inputs.service) || '' }}
+          cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,scope=bizconnect-{0}', inputs.service) || '' }}
 
       - name: Published image summary
         env:
