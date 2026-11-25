@@ -16,6 +16,14 @@ x-config-ready: &config-ready
 x-public-links: &public-links
   BIZCONNECT_PUBLIC_URL: ${BIZCONNECT_PUBLIC_URL}
   BIZCONNECT_DOMAIN: ${BIZCONNECT_DOMAIN}
+# Server mode logs warnings and errors only: per-request Information logs (ASP.NET hosting,
+# Ocelot, EF commands) cost CPU under load. Command-line settings outrank the snapshot
+# environment that deploy/demo-snapshot/run loads, so no demo-data image rebuild is needed.
+x-quiet-logs: &quiet-logs
+  - --Logging:LogLevel:Default=Warning
+  - --Logging:LogLevel:Microsoft.AspNetCore=Warning
+  - --Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command=Warning
+  - --Logging:LogLevel:System.Net.Http.HttpClient=Warning
 x-config: &config
   type: volume
   source: demo-config
@@ -57,7 +65,10 @@ services:
 
   rabbitmq:
     labels: *autoheal
-    environment: !override {}
+    # Stop Erlang scheduler busy-waiting (high idle CPU in containers); the broker still
+    # wakes immediately on traffic.
+    environment: !override
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+sbwt none +sbwtdcpu none +sbwtdio none"
     entrypoint: [bash, /run/demo-config/run, docker-entrypoint.sh]
     command: [rabbitmq-server]
     volumes:
@@ -102,6 +113,7 @@ services:
     pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
     ports: !reset []
     image: ${GATEWAY_BLUE_IMAGE:-${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}}
+    command: *quiet-logs
 
   gateway-green:
     <<: *gateway-slot
@@ -115,6 +127,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-iam:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.IAM.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: iam-service}}
 
@@ -125,6 +138,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-platform-tenant:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.PlatformTenant.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: platform-tenant-service}}
 
@@ -136,6 +150,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-company-membership:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CompanyMembership.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: company-membership-service}}
 
@@ -146,6 +161,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-community-event:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CommunityEvent.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: community-event-service}}
 
@@ -156,6 +172,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-b2b-networking:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.B2BNetworking.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: b2b-networking-service}}
 
@@ -167,6 +184,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-billing-payment:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.BillingPayment.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: billing-payment-service}}
 
@@ -177,6 +195,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-notification:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.Notification.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: notification-service}}
 
@@ -187,6 +206,7 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-insights-audit:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.InsightsAudit.API.dll]
+    command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: insights-audit-service}}
 

@@ -1,6 +1,7 @@
 using BizConnect.Caching;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
+using BizConnect.Gateway.Caching;
 using BizConnect.Gateway.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,13 @@ builder.Services.AddSingleton(sp => new TenantHostBoundary(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("tenant-site-lookup"),
     sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<IWebHostEnvironment>()));
 builder.Services.AddHealthChecks();
+// Anonymous public reads are answered from memory for a few seconds (PublicReadCachePolicy).
+builder.Services.AddOutputCache(options =>
+{
+    options.AddBasePolicy(new PublicReadCachePolicy(PublicReadCachePolicy.Lifetime(builder.Configuration)));
+    options.MaximumBodySize = 1024 * 1024;
+    options.SizeLimit = 64 * 1024 * 1024;
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddCors(options => options.AddPolicy(GatewayCorsPolicy.Name,
     GatewayCorsPolicy.Create(builder.Configuration)));
@@ -91,6 +99,8 @@ if (trafficPolicy.RateLimitingEnabled)
     app.UseWhen(context => trafficPolicy.IsProxyRequest(context.Request.Path), branch => branch.UseRateLimiter());
 // Apply existing proxy rate limits before making any additional IAM/site lookup.
 app.Use((context, next) => app.Services.GetRequiredService<TenantHostBoundary>().InvokeAsync(context, next));
+// After every boundary check, so only requests that would reach Ocelot are cached or served from cache.
+app.UseOutputCache();
 await app.UseOcelot();
 await app.RunAsync();
 

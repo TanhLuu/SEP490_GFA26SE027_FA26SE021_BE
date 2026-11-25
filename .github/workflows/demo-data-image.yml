@@ -1,6 +1,8 @@
 name: Demo Data Image
 # Publishes the private bizconnect-demo-data image from bundle.zip attached to the private
 # "demo-snapshot" release. After replacing that asset, run this workflow manually.
+# Compose changes still validate the generated config, but identical image content
+# is reused from its inputs-<sha256> tag instead of being rebuilt.
 on:
   push:
     branches: [main]
@@ -16,6 +18,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if the same demo-data content is already published"
+        type: boolean
+        default: false
 permissions:
   contents: read
   packages: write
@@ -47,10 +54,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - uses: docker/setup-buildx-action@v3
+
       - name: Build and publish
+        env:
+          FORCE_REBUILD: ${{ inputs.force || false }}
         run: |
           export BIZCONNECT_REGISTRY="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          python3 deploy/demo-snapshot/publish_data_image.py --push
+          options=()
+          if [ "$FORCE_REBUILD" = true ]; then options+=(--force); fi
+          python3 deploy/demo-snapshot/publish_data_image.py --push "${options[@]}"
 
       - name: Remove private bundle
         if: always()
