@@ -17,20 +17,20 @@ Không có lựa chọn mặc định âm thầm chạy 1.000 VUs khi nhập sai
 Tại thư mục gốc BE trên VPS (chế độ server), truyền tên miền con của một hiệp hội có thật:
 
 ```bash
-bash tests/loadtests/run-all.sh tanbinh            # bản nhỏ: chạy bài 1, 2, 3 mỗi bài vài giây
-bash tests/loadtests/run-all.sh tanbinh load       # tải thật: bài 3 dùng 20 VUs, bài 2 tự tăng tới 100 VUs
-LOADTEST_VUS=50 bash tests/loadtests/run-all.sh tanbinh load   # tăng tải bài 3
+bash tests/loadtests/run-all.sh tanbinh            # bản nhỏ: bài 1, 2, 3 mỗi bài vài giây
+bash tests/loadtests/run-all.sh tanbinh full       # đo chịu tải trọn gói, khoảng 7 phút
 ```
 
-Muốn tăng dần riêng bài 3 (không chạy lại bài 1 và 2), chọn bài bằng `LOADTEST_TESTS`:
+`full` chạy liền một mạch: bài 1 và bài 2 ở tải thật, rồi bài 3 lần lượt 100 → 300 → 500 → 1.000 VUs.
+Script dừng ở mức đầu tiên không đạt hoặc khi RAM trống còn dưới 700 MB, ghi RAM/CPU sau mỗi bước
+và in một bảng (VUs, số request, req/s, p95, p99, % lỗi, RAM trống) kèm **mức tải cao nhất đạt** của bài 3.
+Đổi các mức bằng `LOADTEST_STEPS="50 100 200"`, đổi ngưỡng RAM bằng `LOADTEST_MIN_FREE_MB=1000`.
+k6 chạy cùng máy với hệ thống, nên chạy lúc không có người dùng; nhấn Ctrl+C để dừng bất cứ lúc nào.
 
-```bash
-for v in 100 300 500 1000; do LOADTEST_TESTS=3 LOADTEST_VUS=$v bash tests/loadtests/run-all.sh tanbinh load || break; done
-```
+Chạy từng phần khi cần: `bash tests/loadtests/run-all.sh tanbinh load` (bài 3 dùng 20 VUs), hoặc
+`LOADTEST_TESTS=3 LOADTEST_VUS=500 bash tests/loadtests/run-all.sh tanbinh load` cho riêng một bài.
 
-Từ 300 VUs trở lên k6 tranh CPU/RAM với hệ thống trên cùng VPS: mở cửa sổ khác theo dõi `docker stats` và `free -h`, nhấn Ctrl+C để dừng. Mức cao nhất còn `[ĐẠT]` là giới hạn chịu tải của VPS.
-
-Script tự lấy slot gateway đang phục vụ (header Traefik), đổi tên miền con thành tenant GUID, tải image k6 (giới hạn 10 phút), chạy lần lượt bài 1, 2, 3 rồi in bảng tổng kết; lệnh trả mã khác 0 nếu có bài không đạt. `BIZCONNECT_DOMAIN` và `BIZCONNECT_HTTP_PORT` được đọc theo đúng thứ tự của Compose (`.env` trước, rồi `deploy/server.conf`).
+Script tự lấy slot gateway đang phục vụ (header Traefik), đổi tên miền con thành tenant GUID, tải image k6 (giới hạn 10 phút) và trả mã khác 0 nếu có bước không đạt. `BIZCONNECT_DOMAIN` và `BIZCONNECT_HTTP_PORT` được đọc theo đúng thứ tự của Compose (`.env` trước, rồi `deploy/server.conf`).
 
 ## Chạy nhanh bằng Compose
 

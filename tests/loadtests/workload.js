@@ -88,8 +88,16 @@ export function summary(data) {
       note: 'Passing checks does not establish system capacity, cache hit rate or distinct authenticated users.' },
     ...data,
   };
+  // One machine-readable line for run-all.sh: workload requests, rate, latency, errors and peak VUs.
+  const value = (name, stat) => (metrics[name] && metrics[name].values && metrics[name].values[stat]) || 0;
+  const line = 'Metrics: requests=' + value('http_reqs{phase:workload}', 'count')
+    + ' rps=' + value('http_reqs{phase:workload}', 'rate').toFixed(1)
+    + ' p95_ms=' + value('http_req_duration{phase:workload}', 'p(95)').toFixed(0)
+    + ' p99_ms=' + value('http_req_duration{phase:workload}', 'p(99)').toFixed(0)
+    + ' error_pct=' + (value('http_req_failed{phase:workload}', 'rate') * 100).toFixed(2)
+    + ' vus_max=' + value('vus_max', 'max');
   return {
     [__ENV.SUMMARY_PATH || 'test-run-summary.json']: JSON.stringify(report, null, 2),
-    stdout: '\nResult: ' + status + '; business samples: ' + samples + '. Raw metrics saved to summary JSON.\n',
+    stdout: '\nResult: ' + status + '; business samples: ' + samples + '. Raw metrics saved to summary JSON.\n' + line + '\n',
   };
 }
