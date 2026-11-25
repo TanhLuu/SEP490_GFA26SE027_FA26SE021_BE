@@ -55,8 +55,57 @@ tiếp theo; entry point cũ `compose.yml` vẫn dùng snapshot tắt FCM.
 Đăng nhập Mobile để đăng ký device token thuộc cùng Firebase project, rồi kiểm tra
 luồng thông báo hiện có. Xem hướng dẫn [FCM Android](CAU-HINH-FCM.md).
 
-## Khi có VPS
+## Khi có VPS: bật bằng GitHub Actions
 
-Copy riêng Firebase Admin key đến thư mục runtime trên VPS, chạy lại lệnh chuẩn bị
-cấu hình bằng đường dẫn Linux và dùng `compose.fcm.yml`. Chỉ cần cấu hình SSH trong
-GitHub nếu sau này muốn GitHub Actions tự deploy lên VPS.
+Workflow **Deploy FCM to VPS** lấy key trong GitHub Secrets, gửi lên VPS qua SSH rồi bật
+FCM cho Notification Service. Workflow chỉ chạy khi bấm **Run workflow**.
+
+Khóa SSH của workflow **chỉ chạy được một script** trên VPS (`deploy/fcm/remote.sh`,
+dùng `restrict,command=` của OpenSSH): không mở shell, không chạy lệnh khác, không
+chuyển cổng. Script nhận key qua stdin, kiểm tra bằng `prepare.py`, ghi
+`deploy/.secrets/firebase`, đặt `COMPOSE_FILE` trong `.env` gốc trỏ tới `compose.fcm.yml`
+rồi chỉ tạo lại `notification-service`. Nhờ `COMPOSE_FILE`, `deploy.sh` và cron về sau
+vẫn giữ FCM bật. Script không in nội dung key.
+
+### Lần đầu trên mỗi VPS (khoảng 5 phút)
+
+1. Trên VPS, trong thư mục repo BE, đã `git pull` bản có `deploy/fcm/authorize-github.sh`:
+
+   ```bash
+   bash deploy/fcm/authorize-github.sh
+   ```
+
+   Nếu VPS có nhiều IP hoặc chạy sau NAT, truyền IP public:
+   `bash deploy/fcm/authorize-github.sh 203.0.113.10`.
+
+2. Script in 3 mục. Tạo đúng tên trong **Settings → Secrets and variables → Actions**:
+
+   | Tab | Name | Giá trị |
+   | --- | --- | --- |
+   | Secrets | `VPS_SSH_KEY` | Khối `-----BEGIN OPENSSH PRIVATE KEY-----` … `END …`, chép nguyên văn |
+   | Secrets | `VPS_SSH_KNOWN_HOSTS` | Một dòng `<ip> ssh-ed25519 AAAA…` |
+   | Variables | `VPS_SSH_TARGET` | Ví dụ `root@203.0.113.10` |
+   | Variables | `VPS_SSH_PORT` | Chỉ cần khi SSH không dùng cổng 22 |
+
+   Khóa riêng bị xóa khỏi VPS ngay sau khi in. Chép xong, chạy `clear`.
+
+3. **Actions → Deploy FCM to VPS → Run workflow**. Thành công khi bước cuối in `fcm=enabled`.
+
+### Khi đổi VPS
+
+Trên VPS mới (đã cài stack và `git pull`), chạy lại bước 1, rồi **cập nhật lại** 3 giá trị
+ở bước 2 (IP và host key đã đổi), rồi Run workflow. Hai giá trị Firebase không phải đổi.
+
+### Xem trạng thái hoặc tắt
+
+```bash
+bash deploy/fcm/remote.sh status        # compose_file, credential, fcm=enabled|disabled
+```
+
+Thu hồi quyền của GitHub: xóa dòng có `bizconnect-github-fcm` trong `~/.ssh/authorized_keys`.
+Tắt FCM: xóa dòng `COMPOSE_FILE=` trong `.env`, rồi `docker compose up -d --no-deps notification-service`.
+
+### Bật tay, không qua GitHub
+
+Chép key lên VPS bằng `scp`, rồi trên VPS:
+`bash deploy/fcm/remote.sh install fir-prj-ee2cb < /đường/dẫn/firebase.json` và xóa file đã chép.

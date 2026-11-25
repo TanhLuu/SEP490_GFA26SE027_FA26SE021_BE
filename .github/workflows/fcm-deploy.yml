@@ -1,0 +1,75 @@
+name: Deploy FCM to VPS
+# Sends the Firebase Admin key stored in this repository's secrets to the VPS and turns
+# FCM push on for notification-service. Manual only (Actions > Run workflow).
+# The SSH key used here can run nothing on the VPS except deploy/fcm/remote.sh: it is an
+# OpenSSH forced command created by deploy/fcm/authorize-github.sh. See docs/DEPLOY-FCM.md.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fcm-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: Enable FCM on the VPS
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check Firebase service account and project ID
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+        run: python3 deploy/fcm/prepare.py --check-only
+
+      - name: Check VPS connection settings
+        env:
+          VPS_SSH_TARGET: ${{ vars.VPS_SSH_TARGET }}
+          VPS_SSH_PORT: ${{ vars.VPS_SSH_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$VPS_SSH_TARGET" ] || missing="$missing variable:VPS_SSH_TARGET"
+          [ -n "$VPS_SSH_KEY" ] || missing="$missing secret:VPS_SSH_KEY"
+          [ -n "$VPS_SSH_KNOWN_HOSTS" ] || missing="$missing secret:VPS_SSH_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing:$missing. Run 'bash deploy/fcm/authorize-github.sh' on the VPS and copy its output (docs/DEPLOY-FCM.md)."
+            exit 1
+          fi
+          [[ $VPS_SSH_TARGET =~ ^[a-z_][a-z0-9_-]*@[A-Za-z0-9.-]+$ ]] || { echo "::error::VPS_SSH_TARGET must look like root@203.0.113.10"; exit 1; }
+          [[ ${VPS_SSH_PORT:-22} =~ ^[0-9]+$ ]] || { echo "::error::VPS_SSH_PORT must be a number"; exit 1; }
+
+      - name: Install SSH client when missing
+        run: |
+          command -v ssh >/dev/null && exit 0
+          if [ "$(id -u)" -eq 0 ]; then sudo=""; else sudo="sudo"; fi
+          $sudo apt-get update -qq
+          $sudo apt-get install -y -qq --no-install-recommends openssh-client >/dev/null
+
+      - name: Send key and enable FCM
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+          VPS_SSH_TARGET: ${{ vars.VPS_SSH_TARGET }}
+          VPS_SSH_PORT: ${{ vars.VPS_SSH_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/fcm-ssh.XXXXXX")
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$dir/key"
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
+          opts=(-i "$dir/key" -p "${VPS_SSH_PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes
+                -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts"
+                -o ConnectTimeout=20 -o ServerAliveInterval=30)
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" | ssh "${opts[@]}" "$VPS_SSH_TARGET" "install $FCM_PROJECT_ID"
+          echo "Server status:"
+          ssh "${opts[@]}" "$VPS_SSH_TARGET" status < /dev/null | tee "$dir/status"
+          grep -qx 'fcm=enabled' "$dir/status"
