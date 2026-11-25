@@ -1,7 +1,9 @@
 #!/bin/bash
 # Run every verified k6 workload on the VPS (server mode) with one command.
 #
-#   bash tests/loadtests/run-all.sh <subdomain|tenant-guid> [verify|load|full]
+#   bash tests/loadtests/run-all.sh [subdomain|tenant-guid] [verify|load|full]
+#
+#   The association defaults to LOADTEST_TENANT, else hoabinh, so `run-all.sh full` is enough.
 #
 #   verify (default): each test a few seconds with 1-2 virtual users; safe on a live system.
 #   load:             real load. Test 1 uses 3 VUs, test 2 ramps to 100 VUs (fixed in its
@@ -21,17 +23,19 @@
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
-TARGET=${1:-}
-PROFILE=${2:-verify}
+# The first argument may be the profile alone: the association then defaults to hoabinh.
+case ${1:-} in
+    ''|verify|load|full) TARGET=${LOADTEST_TENANT:-hoabinh}; PROFILE=${1:-verify} ;;
+    *) TARGET=$1; PROFILE=${2:-verify} ;;
+esac
 VUS=${LOADTEST_VUS:-20}
 K6_IMAGE=${K6_IMAGE:-grafana/k6:1.0.0}
 ONLY=${LOADTEST_TESTS:-}
 STEPS=${LOADTEST_STEPS:-100 300 500 1000}
 MIN_FREE_MB=${LOADTEST_MIN_FREE_MB:-700}
 
-usage() { echo "Cách dùng: bash tests/loadtests/run-all.sh <tên-miền-con|tenant-guid> [verify|load|full]" >&2; exit 2; }
+usage() { echo "Cách dùng: bash tests/loadtests/run-all.sh [tên-miền-con|tenant-guid] [verify|load|full] (mặc định hoabinh)" >&2; exit 2; }
 is_vus() { case $1 in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge 1 ] && [ "$1" -le 1000 ]; }
-[ -n "$TARGET" ] || usage
 case $PROFILE in verify|load|full) ;; *) usage ;; esac
 is_vus "$VUS" || { echo "LOADTEST_VUS phải là số nguyên từ 1 đến 1000" >&2; exit 2; }
 for v in $STEPS; do is_vus "$v" || { echo "LOADTEST_STEPS chỉ gồm số nguyên từ 1 đến 1000" >&2; exit 2; }; done
@@ -49,7 +53,7 @@ SLOT=$(curl -s -m 10 -o /dev/null -D - -H "Host: $DOMAIN" "$EDGE/health/ready" \
     | tr -d '\r' | sed -n 's/^[Xx]-[Bb]iz[Cc]onnect-[Gg]ateway-[Ss]lot: *//p' | head -1)
 case $SLOT in blue|green) ;; *) echo "Không xác định được slot gateway đang phục vụ (web có đang chạy không?)" >&2; exit 1 ;; esac
 
-# Tenant: accept a GUID, a subdomain, or a full URL such as https://tanbinh.example.com.
+# Tenant: accept a GUID, a subdomain, or a full URL such as https://hoabinh.example.com.
 if [[ $TARGET =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
     TENANT_ID=$TARGET; SUB=$TARGET
 else
