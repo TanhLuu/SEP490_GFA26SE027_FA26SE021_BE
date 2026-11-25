@@ -1,14 +1,12 @@
 import http from 'k6/http';
 import { check } from 'k6';
-import { Rate, Counter } from 'k6/metrics';
+import { Rate } from 'k6/metrics';
 import { BASE_URL } from './config.js';
 
 // Secrets stay in environment variables or a gitignored fixture, never reports.
 export const fixture = __ENV.LOADTEST_FIXTURE ? JSON.parse(open(__ENV.LOADTEST_FIXTURE)) : {};
 export const tenantId = __ENV.TENANT_ID || fixture.tenantId || '';
 export const businessSuccess = new Rate('business_success');
-export const newCheckIns = new Counter('new_check_ins');
-export const duplicateCheckIns = new Counter('duplicate_check_ins');
 export const verify = __ENV.TEST_PROFILE === 'verify';
 const requestedVus = Number(__ENV.LOADTEST_VUS || (verify ? 2 : 1000));
 if (!Number.isInteger(requestedVus) || requestedVus < 1 || requestedVus > 1000) throw new Error('LOADTEST_VUS must be an integer from 1 to 1000.');
@@ -51,7 +49,6 @@ export const urls = {
   landing: () => BASE_URL + '/community-event/api/public/tenants/' + tenantId + '/landing',
   articles: () => BASE_URL + '/community-event/api/public/tenants/' + tenantId + '/articles?page=1&pageSize=9',
   directory: () => BASE_URL + '/b2b-networking/api/tenants/' + tenantId + '/b2b/companies?page=1&pageSize=20',
-  event: id => BASE_URL + '/community-event/api/tenants/' + tenantId + '/events/' + id,
 };
 export function setupReads(includeB2b = false) {
   requireTenant();

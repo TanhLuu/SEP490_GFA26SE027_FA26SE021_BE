@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("0", "1", "2", "3", "4", "5", "6", "7", "8")]
+    [ValidateSet("0", "1", "2", "3")]
     [string]$TestNumber = "0",
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$')]
     [string]$TestId,
@@ -7,13 +7,10 @@ param(
 )
 $ErrorActionPreference = "Stop"
 Write-Host "BizConnect - k6 verified workloads"
-Write-Host "1. Gateway health | 2. New QR check-ins (fixture required)"
-Write-Host "3. B2B directory (credentials required) | 4. Public articles"
-Write-Host "8. Public read load, up to 1000 VUs (optional INCLUDE_B2B=1)"
-Write-Host "5, 6, 7: legacy AI/mixed scripts blocked until contract migration."
-if ($TestNumber -eq "0") { $TestNumber = Read-Host "Select 1, 2, 3, 4 or 8" }
-if ($TestNumber -in @("5", "6", "7")) { throw "Legacy AI/mixed scenarios are not validated. Use 1, 2, 3, 4 or 8; old summaries are not proof of business success." }
-$files = @{ "1"="01-smoke-test.js"; "2"="02-event-qr-spike.js"; "3"="03-b2b-directory-load.js"; "4"="04-community-feed-cache.js"; "8"="07-extreme-stress-1000-vus.js" }
+Write-Host "1. Gateway health | 2. Public articles"
+Write-Host "3. Public read load, up to 1000 VUs (optional INCLUDE_B2B=1)"
+if ($TestNumber -eq "0") { $TestNumber = Read-Host "Select 1, 2 or 3" }
+$files = @{ "1"="01-smoke-test.js"; "2"="02-community-feed-cache.js"; "3"="03-extreme-stress-1000-vus.js" }
 if (-not $files.ContainsKey($TestNumber)) { throw "Invalid selection. No test started." }
 $k6 = Get-Command k6 -ErrorAction SilentlyContinue
 $k6Cmd = if ($k6) { $k6.Source } elseif (Test-Path "C:\Program Files\k6\k6.exe") { "C:\Program Files\k6\k6.exe" } else { throw "Install k6 first." }

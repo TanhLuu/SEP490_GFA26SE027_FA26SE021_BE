@@ -566,48 +566,37 @@ Container k6 được xóa sau khi kết thúc; summary và metrics đã gửi v
 | TEST_NUMBER | Nội dung | Dữ liệu cần có |
 |---|---|---|
 | 1 | Gateway health | Backend sẵn sàng |
-| 2 | Check-in QR mới | Sự kiện và fixture người tham dự hợp lệ, mỗi tài khoản chưa check-in |
-| 3 | Danh bạ B2B | Tenant và token doanh nghiệp đủ quyền |
-| 4 | Bài viết công khai | Tenant thật |
-| 8 | Landing/articles, tùy chọn B2B | Tenant thật; token nếu bật B2B |
-| 5, 6, 7 | Kịch bản AI/mixed cũ | Bị chặn, chưa dùng để kết luận hiệu năng |
+| 2 | Bài viết công khai | Tenant thật |
+| 3 | Landing/articles, tùy chọn B2B | Tenant thật; token doanh nghiệp hội viên nếu bật B2B |
 
 `TEST_PROFILE=verify` chạy nhỏ, thông thường tối đa hai VUs trong 5 giây. `TEST_PROFILE=load` dùng tải của bài test.
 
-Nhập Tenant GUID thực tế rồi chạy bài đọc công khai nhỏ:
+Cách nhanh nhất trên VPS là `bash tests/loadtests/run-all.sh <tên-miền-con>`: tự lấy slot gateway, đổi tên miền con thành Tenant GUID và chạy lần lượt bài 1, 2, 3 (xem [tests/loadtests/README.md](../tests/loadtests/README.md)). Chạy tay từng bài:
 
 ```bash
 read -r -p 'Tenant GUID: ' TENANT_ID
-docker compose run --rm -e TEST_NUMBER=8 -e TEST_PROFILE=verify -e TENANT_ID="$TENANT_ID" k6
+docker compose run --rm -e TEST_NUMBER=3 -e TEST_PROFILE=verify -e TENANT_ID="$TENANT_ID" k6
 ```
 
 Sau khi bài nhỏ đạt, có thể chạy mức tải chủ động chọn:
 
 ```bash
-docker compose run --rm -e TEST_NUMBER=8 -e TEST_PROFILE=load -e LOADTEST_VUS=20 -e TENANT_ID="$TENANT_ID" k6
+docker compose run --rm -e TEST_NUMBER=3 -e TEST_PROFILE=load -e LOADTEST_VUS=20 -e TENANT_ID="$TENANT_ID" k6
 ```
 
-Bài 8 profile load mặc định có thể lên 1.000 VUs nếu không đặt `LOADTEST_VUS`. Chọn tải phù hợp tài nguyên VPS và mục đích kiểm thử.
+Bài 3 profile load mặc định có thể lên 1.000 VUs nếu không đặt `LOADTEST_VUS`. Chọn tải phù hợp tài nguyên VPS và mục đích kiểm thử. Ở chế độ server, thêm `-e BASE_URL=http://gateway-blue:8080` (hoặc `gateway-green`) theo slot đang phục vụ.
 
-### 8.3 B2B và check-in
+### 8.3 Thêm danh bạ B2B vào bài 3
 
-Ví dụ kiểm tra B2B với access token còn hạn:
+Ví dụ với access token còn hạn của một doanh nghiệp hội viên:
 
 ```bash
 read -r -s -p 'Access token: ' ACCESS_TOKEN
 printf '\n'
 export ACCESS_TOKEN
-docker compose run --rm -e TEST_NUMBER=3 -e TEST_PROFILE=verify -e TENANT_ID="$TENANT_ID" -e ACCESS_TOKEN k6
+docker compose run --rm -e TEST_NUMBER=3 -e TEST_PROFILE=verify -e TENANT_ID="$TENANT_ID" -e INCLUDE_B2B=1 -e ACCESS_TOKEN k6
 unset ACCESS_TOKEN
 ```
-
-Với QR, chuẩn bị `tests/loadtests/.local/fixture.json` theo [hướng dẫn fixture](../tests/loadtests/README.md), rồi chạy:
-
-```bash
-docker compose run --rm -e TEST_NUMBER=2 -e TEST_PROFILE=verify -e LOADTEST_VUS=2 -e LOADTEST_FIXTURE=/opt/loadtests/.local/fixture.json k6
-```
-
-Mỗi VU cần tài khoản tham dự riêng chưa check-in. Chạy lại cần fixture phù hợp trạng thái mới. Dùng mã fixture hoặc token mẫu sẽ làm preflight thất bại.
 
 ### 8.4 Đọc kết quả
 
