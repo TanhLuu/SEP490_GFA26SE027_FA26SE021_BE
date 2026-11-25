@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/publish-images.yml"
+      - ".github/workflows/service-ci.yml"
       - "deploy/compose.server.yml"
       - "deploy/server.conf"
   workflow_dispatch:
