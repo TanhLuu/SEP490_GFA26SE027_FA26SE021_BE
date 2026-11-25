@@ -1,0 +1,86 @@
+#!/bin/bash
+# Turns FCM push on for notification-service from a Firebase Admin JSON read on stdin.
+#
+#   Over SSH (GitHub workflow "Deploy FCM to VPS"): this is the forced command of the
+#   dedicated key added by deploy/fcm/authorize-github.sh, so that key can run nothing
+#   else. The requested action arrives in SSH_ORIGINAL_COMMAND.
+#   By hand on the VPS:  bash deploy/fcm/remote.sh install <project-id> < firebase-admin.json
+#                        bash deploy/fcm/remote.sh status
+#
+# install: validates the JSON (deploy/fcm/prepare.py), writes deploy/.secrets/firebase,
+# points every Compose command (cron deploy.sh included) at compose.fcm.yml through
+# COMPOSE_FILE in the root .env, then recreates notification-service only.
+# Secret values are never printed.
+set -euo pipefail
+umask 077
+
+REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$REPO_DIR"
+SECRETS=deploy/.secrets/firebase
+LOCK_FILE=${BIZCONNECT_DEPLOY_LOCK:-/tmp/bizconnect-deploy.lock}
+FCM_COMPOSE=$REPO_DIR/compose.fcm.yml
+MAX_JSON_BYTES=65536
+UPLOAD=""   # temporary copy of the received JSON; global so the EXIT trap can always see it
+trap '[ -z "$UPLOAD" ] || rm -f "$UPLOAD"' EXIT
+
+log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
+die() { log "ERROR: $*" >&2; exit 1; }
+
+fcm_enabled() {
+    local cid
+    cid=$(docker compose ps -q notification-service 2>/dev/null | head -n 1)
+    [ -n "$cid" ] || return 1
+    docker inspect --format '{{json .Config.Entrypoint}}' "$cid" 2>/dev/null | grep -q 'Push__Fcm__Enabled=true'
+}
+
+set_compose_file() { # replace or append only the COMPOSE_FILE line of the root .env
+    local tmp
+    [ -f .env ] || (umask 077; touch .env)
+    tmp=$(mktemp .env.XXXXXX)
+    grep -v '^COMPOSE_FILE=' .env > "$tmp" || true
+    printf 'COMPOSE_FILE=%s\n' "$FCM_COMPOSE" >> "$tmp"
+    chmod --reference=.env "$tmp" 2>/dev/null || chmod 600 "$tmp"
+    mv "$tmp" .env
+}
+
+cmd_install() {
+    local project=${1:-}
+    [[ $project =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || die "invalid Firebase project ID"
+    mkdir -p deploy/.secrets
+    UPLOAD=$(mktemp deploy/.secrets/firebase-upload.XXXXXX)
+    head -c "$MAX_JSON_BYTES" > "$UPLOAD"
+    [ -s "$UPLOAD" ] || die "no Firebase Admin JSON received on stdin; nothing changed"
+    # prepare.py validates before writing; on failure the current files stay untouched.
+    python3 deploy/fcm/prepare.py "$SECRETS" --credentials-file "$UPLOAD" --project-id "$project" \
+        || die "Firebase credential rejected; nothing changed"
+    rm -f "$UPLOAD"; UPLOAD=""
+    chmod 700 "$SECRETS"
+    chmod 644 "$SECRETS/firebase-admin.json"   # read by the app user through a read-only bind mount
+
+    # Never race the cron updater; it recreates services too.
+    exec 9>"$LOCK_FILE"
+    flock -w 900 9 || die "deploy.sh is still running after 15 minutes; try again later"
+
+    COMPOSE_FILE=$FCM_COMPOSE docker compose config --quiet || die "compose.fcm.yml is invalid; .env not changed"
+    set_compose_file
+    log "COMPOSE_FILE now points at compose.fcm.yml (kept by deploy.sh and cron)"
+    timeout --kill-after=30 900 docker compose up -d --pull missing --no-deps --wait notification-service \
+        || die "notification-service did not become healthy; see: docker compose logs --tail 100 notification-service"
+    fcm_enabled || die "notification-service is running without FCM"
+    log "FCM push enabled on notification-service (project $project)"
+}
+
+cmd_status() {
+    if grep -q "^COMPOSE_FILE=$FCM_COMPOSE\$" .env 2>/dev/null; then echo "compose_file=compose.fcm.yml"; else echo "compose_file=default"; fi
+    if [ -s "$SECRETS/firebase-admin.json" ]; then echo "credential=present"; else echo "credential=missing"; fi
+    if fcm_enabled; then echo "fcm=enabled"; else echo "fcm=disabled"; fi
+}
+
+request=${SSH_ORIGINAL_COMMAND:-$*}
+read -r action argument extra <<< "$request" || true
+[ -z "${extra:-}" ] || die "unexpected arguments"
+case ${action:-} in
+    install) cmd_install "${argument:-}" ;;
+    status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
+    *) die "allowed commands: 'install <firebase-project-id>' (JSON on stdin) or 'status'" ;;
+esac
