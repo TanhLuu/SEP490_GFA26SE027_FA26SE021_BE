@@ -70,16 +70,59 @@ def write_config(target,local,server):
         env=local[name]
         if set(server.get(name,{}))-set(env)-RUNTIME_KEYS: raise RuntimeError(name+' has server-only variables')
         folder=target/name; folder.mkdir(parents=True)
-        (folder/'env').write_bytes(b''.join((k+'='+v).encode()+b'\0' for k,v in env.items()))
+        (folder/'env').write_bytes(b''.join((k+'='+env[k]).encode()+b'\0' for k in sorted(env)))
         shutil.copyfile(HERE/'run',folder/'run')
         if name in SHELL_ENV:
             if any(not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',k) for k in env): raise RuntimeError(name+' key is not shell-safe')
-            (folder/'env.sh').write_text(''.join(f"export {k}='"+v.replace("'","'\\''")+"'\n" for k,v in env.items()),newline='\n')
+            (folder/'env.sh').write_text(''.join(f"export {k}='"+env[k].replace("'","'\\''")+"'\n" for k in sorted(env)),newline='\n')
+
+
+def content_hash(stage):
+    """Hash only files actually copied into the image, without logging private config."""
+    digest=hashlib.sha256()
+    for file in sorted(stage.rglob('*')):
+        if not file.is_file(): continue
+        name=file.relative_to(stage).as_posix().encode()
+        digest.update(len(name).to_bytes(8,'big'))
+        digest.update(name)
+        digest.update(file.stat().st_size.to_bytes(8,'big'))
+        with file.open('rb') as stream:
+            digest.update(hashlib.file_digest(stream,'sha256').digest())
+    return digest.hexdigest()
+
+
+def existing_content(image):
+    result=subprocess.run(['docker','manifest','inspect',image],capture_output=True,text=True,check=False)
+    if result.returncode == 0: return True
+    error=(result.stderr+'\n'+result.stdout).lower()
+    if any(message in error for message in ('manifest unknown','manifest_unknown','no such manifest','not found')):
+        return False
+    # Auth/network failure is not evidence that the content is missing.
+    raise RuntimeError('Cannot check demo-data content in registry; verify registry access before retrying')
+
+
+def publish_stage(stage,image,tags,*,push=False,force=False):
+    content_image=image+':inputs-'+content_hash(stage)
+    if push and not force and existing_content(content_image):
+        command=['docker','buildx','imagetools','create','--prefer-index=false']
+        command += [x for tag in tags for x in ('--tag',tag)]
+        if subprocess.run(command+[content_image]).returncode:
+            raise RuntimeError('Cannot update demo-data tags from existing content')
+        print('Demo-data content unchanged; reused published image without building')
+        return False
+    build_tags=list(dict.fromkeys(tags+[content_image]))
+    build=['docker','build','--pull']+[x for tag in build_tags for x in ('-t',tag)]+[str(stage)]
+    if subprocess.run(build).returncode: raise RuntimeError('docker build failed')
+    if push:
+        for tag in build_tags:
+            if subprocess.run(['docker','push',tag]).returncode: raise RuntimeError('docker push failed for '+tag)
+    return True
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--push',action='store_true',help='push the image to GHCR (needs docker login ghcr.io)')
+    parser.add_argument('--force',action='store_true',help='rebuild even when identical content is already published')
     args=parser.parse_args()
     verify_bundle()
     local,server=environments('compose.build.yml'),environments('compose.yml')
@@ -93,11 +136,7 @@ def main():
         for name in ['restore.sh','guard.sql','ownership.sql','repair_legacy_data.sh']: shutil.copyfile(HERE/name,stage/'demo'/name)
         write_config(stage/'config',local,server)
         (stage/'Dockerfile').write_text(DOCKERFILE,newline='\n')
-        build=['docker','build','--pull']+[x for tag in tags for x in ('-t',tag)]+[str(stage)]
-        if subprocess.run(build).returncode: raise RuntimeError('docker build failed')
-    if args.push:
-        for tag in tags:
-            if subprocess.run(['docker','push',tag]).returncode: raise RuntimeError('docker push failed for '+tag)
+        publish_stage(stage,image,tags,push=args.push,force=args.force)
     print('Demo-data image ready: '+', '.join(tags)+(' (pushed)' if args.push else ' (local only; add --push to publish)'))
 
 

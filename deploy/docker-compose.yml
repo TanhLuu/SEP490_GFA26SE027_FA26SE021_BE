@@ -44,6 +44,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-bizconnect}
+      # No Erlang scheduler busy-waiting: avoids high idle CPU in containers.
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+sbwt none +sbwtdcpu none +sbwtdio none"
     ports:
       - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
       - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"

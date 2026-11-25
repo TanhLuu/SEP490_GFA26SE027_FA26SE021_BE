@@ -1,16 +1,29 @@
 name: Publish Images
-# Publishes every service image from one commit, so a single tag (branch-<branch>,
-# sha-<commit>, latest on main) covers the whole server deployment. It also runs when the
-# Compose server configuration changes, since workflow_dispatch is offered only on the default branch.
+# On push, publishes consumers of changed shared Docker inputs; direct service
+# changes belong to their own CI workflows. Manual runs select changed services
+# against base_ref (the selected commit's first parent by default), or explicit services.
 on:
   push:
     branches: [main]
     paths:
       - ".github/workflows/publish-images.yml"
       - ".github/workflows/service-ci.yml"
-      - "deploy/compose.server.yml"
-      - "deploy/server.conf"
+      - "deploy/ci/select_images.py"
+      - ".dockerignore"
+      - "building-blocks/**"
+      - "contracts/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
   workflow_dispatch:
+    inputs:
+      services:
+        description: "changed, all (full release), or comma-separated service names"
+        type: string
+        default: changed
+      base_ref:
+        description: "Compare changed inputs with this commit/tag; empty uses the selected commit's first parent"
+        type: string
+        default: ""
 permissions:
   contents: read
   packages: write
@@ -18,32 +31,36 @@ concurrency:
   group: publish-images-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  select:
+    name: Select changed images
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has_images: ${{ steps.select.outputs.has_images }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select images from Docker build inputs
+        id: select
+        env:
+          BASE_REF: ${{ github.event_name == 'push' && github.event.before || inputs.base_ref }}
+          HEAD_REF: ${{ github.sha }}
+          SERVICES: ${{ inputs.services || 'changed' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          options=()
+          if [ "$EVENT_NAME" = push ]; then options+=(--automatic); fi
+          python3 deploy/ci/select_images.py --base "$BASE_REF" --head "$HEAD_REF" --services "$SERVICES" "${options[@]}"
   publish:
     name: ${{ matrix.service }}
+    needs: select
+    if: needs.select.outputs.has_images == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - service: gateway
-            solution: gateway/BizConnect.Gateway.sln
-          - service: iam
-            solution: services/iam-service/BizConnect.IAM.sln
-          - service: platform-tenant
-            solution: services/platform-tenant-service/BizConnect.PlatformTenant.sln
-          - service: company-membership
-            solution: services/company-membership-service/BizConnect.CompanyMembership.sln
-          - service: community-event
-            solution: services/community-event-service/BizConnect.CommunityEvent.sln
-          - service: b2b-networking
-            solution: services/b2b-networking-service/BizConnect.B2BNetworking.sln
-          - service: billing-payment
-            solution: services/billing-payment-service/BizConnect.BillingPayment.sln
-          - service: notification
-            solution: services/notification-service/BizConnect.Notification.sln
-          - service: insights-audit
-            solution: services/insights-audit-service/BizConnect.InsightsAudit.sln
-          - service: ai
-            solution: ""
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     uses: ./.github/workflows/service-ci.yml
     with:
       service: ${{ matrix.service }}
