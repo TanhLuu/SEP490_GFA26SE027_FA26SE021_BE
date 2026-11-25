@@ -3,6 +3,18 @@
 Bộ test dùng API thật và chỉ coi HTTP 200 kèm nội dung đúng hợp đồng là thành công.
 Các số liệu cũ 401/404 không phải kết quả hiệu năng nghiệp vụ.
 
+## Chạy tất cả trên VPS bằng một lệnh
+
+Tại thư mục gốc BE trên VPS (chế độ server), truyền tên miền con của một hiệp hội có thật:
+
+```bash
+bash tests/loadtests/run-all.sh tanbinh            # bản nhỏ: mỗi bài vài giây, an toàn khi đang có người dùng
+bash tests/loadtests/run-all.sh tanbinh load       # tải thật: bài 8 dùng 20 VUs, bài 4 tự tăng tới 100 VUs
+LOADTEST_VUS=50 bash tests/loadtests/run-all.sh tanbinh load   # tăng tải bài 8
+```
+
+Script tự lấy slot gateway đang phục vụ, đổi tên miền con thành tenant GUID, tải image k6 (giới hạn 10 phút), chạy bài 1, 4, 8 rồi in bảng tổng kết. Bài 3 chỉ chạy khi đã `export ACCESS_TOKEN`, hoặc `LOADTEST_EMAIL` cùng `LOADTEST_PASSWORD`. Bài 2 ghi check-in thật nên không chạy trong lệnh này. Bài 5, 6, 7 đã bị chặn trong code. Lệnh trả mã khác 0 nếu có bài không đạt.
+
 ## Chạy nhanh
 
 Compose chính của BE đã có Prometheus, Grafana và dashboard k6. Tại thư mục gốc BE,
