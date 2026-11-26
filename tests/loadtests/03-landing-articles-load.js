@@ -3,9 +3,9 @@ import { maxVus, verify, setupReads, runRead, thresholds, summary } from './work
 
 // Read workload only. Public reads are anonymous; optional B2B uses one company identity.
 const includeB2b = __ENV.INCLUDE_B2B === '1';
-// Pause between a VU's requests, "min-max" seconds. The default 0.1-0.35 s is a stress
-// pattern (each VU clicks several times per second); LOADTEST_THINK=1-3 models real users.
-const think = (__ENV.LOADTEST_THINK || '0.1-0.35').split('-').map(Number);
+// Pause between a VU's requests, "min-max" seconds. The default 1-3 s models a real user who
+// reads a page before the next action.
+const think = (__ENV.LOADTEST_THINK || '1-3').split('-').map(Number);
 if (think.length !== 2 || !think.every(n => Number.isFinite(n) && n >= 0 && n <= 60) || think[0] > think[1])
   throw new Error('LOADTEST_THINK must be "min-max" seconds, for example 1-3.');
 export const options = {

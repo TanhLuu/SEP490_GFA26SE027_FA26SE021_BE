@@ -10,7 +10,7 @@ Write-Host "BizConnect - k6 verified workloads"
 Write-Host "1. Gateway health | 2. Public articles"
 Write-Host "3. Public read load, up to 1000 VUs (optional INCLUDE_B2B=1)"
 if ($TestNumber -eq "0") { $TestNumber = Read-Host "Select 1, 2 or 3" }
-$files = @{ "1"="01-smoke-test.js"; "2"="02-community-feed-cache.js"; "3"="03-extreme-stress-1000-vus.js" }
+$files = @{ "1"="01-smoke-test.js"; "2"="02-community-feed-cache.js"; "3"="03-landing-articles-load.js" }
 if (-not $files.ContainsKey($TestNumber)) { throw "Invalid selection. No test started." }
 $k6 = Get-Command k6 -ErrorAction SilentlyContinue
 $k6Cmd = if ($k6) { $k6.Source } elseif (Test-Path "C:\Program Files\k6\k6.exe") { "C:\Program Files\k6\k6.exe" } else { throw "Install k6 first." }

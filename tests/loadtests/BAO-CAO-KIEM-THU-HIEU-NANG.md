@@ -2,7 +2,7 @@
 
 ## Kết quả tải mới 20/11/2026
 
-Đã chạy bài đọc landing/articles công khai (nay là bài 3, `03-extreme-stress-1000-vus.js`) đạt đỉnh **1.000 VUs**. Kết quả **KHÔNG ĐẠT**: 11.242 request nghiệp vụ, 759 lỗi HTTP (6,75%), p95 13.983,79 ms, p99 15.019,15 ms. Đây là một lần đo thật được ghi nhận là thất bại, không phải kết quả pass. Lần đo mới cần tăng tải dần (100 → 300 → 500 → 1.000 VUs) bằng `run-all.sh` để tìm mức chịu tải cao nhất.
+Đã chạy bài đọc landing/articles công khai (nay là bài 3, `03-landing-articles-load.js`) đạt đỉnh **1.000 VUs**. Kết quả **KHÔNG ĐẠT**: 11.242 request nghiệp vụ, 759 lỗi HTTP (6,75%), p95 13.983,79 ms, p99 15.019,15 ms. Đây là một lần đo thật được ghi nhận là thất bại, không phải kết quả pass. Lần đo mới tăng tải dần (250 → 500 → 1.000 VUs, mỗi VU nghỉ 1–3 giây) bằng `run-all.sh full` để tìm mức chịu tải cao nhất.
 
 Các mục bên dưới giữ lại phần đính chính kết quả cũ.
 

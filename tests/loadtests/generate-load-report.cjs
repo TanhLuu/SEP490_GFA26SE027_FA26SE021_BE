@@ -37,7 +37,7 @@ const sections = [
     ['Test ID', id], ['Thời điểm bắt đầu', time(manifest.startedAtUtc) + ' (UTC+07)'], ['Thời điểm kết thúc tiến trình', time(manifest.endedAtUtc) + ' (UTC+07)'],
     ['Backend', manifest.baseUrl], ['Tenant', manifest.tenantId], ['Xác thực', 'Đọc công khai, không đăng nhập'],
     ['API landing', '/community-event/api/public/tenants/{tenantId}/landing'], ['API bài viết', '/community-event/api/public/tenants/{tenantId}/articles?page=1&pageSize=9'],
-    ['Phân bổ request', 'Chọn ngẫu nhiên: khoảng 70% articles, 30% landing theo mỗi iteration; thời gian nghỉ 0,10–0,35 giây'],
+    ['Phân bổ request', 'Chọn ngẫu nhiên: khoảng 70% articles, 30% landing theo mỗi iteration; thời gian nghỉ theo LOADTEST_THINK (mặc định 1–3 giây)'],
     ['Timeout HTTP', '15 giây; không tự retry'], ['Điều kiện thành công', 'HTTP 200 và body đúng cấu trúc; landing khớp tenant, articles có items/totalCount/page/pageSize hợp lệ'],
     ['k6', manifest.k6Version], ['Prometheus / Grafana', env.prometheus.data.version + ' / ' + env.grafana.version],
     ['Máy phát tải', env.host.cpuModel.trim() + '; ' + env.host.logicalCpuCount + ' CPU logic; RAM ' + env.host.totalMemoryGiB + ' GiB; ' + env.host.platform + ' ' + env.host.release],

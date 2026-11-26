@@ -4,7 +4,7 @@ set -eu
 case "${TEST_NUMBER:-1}" in
     1) script=01-smoke-test.js ;;
     2) script=02-community-feed-cache.js ;;
-    3) script=03-extreme-stress-1000-vus.js ;;
+    3) script=03-landing-articles-load.js ;;
     *) echo 'Choose TEST_NUMBER=1, 2 or 3.' >&2; exit 2 ;;
 esac
 export TEST_PROFILE=${TEST_PROFILE:-verify}

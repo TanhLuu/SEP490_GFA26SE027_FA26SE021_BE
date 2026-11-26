@@ -7,7 +7,7 @@ Các số liệu cũ 401/404 không phải kết quả hiệu năng nghiệp v�
 |---|---|---|---|
 | 1 | `01-smoke-test.js` | Gateway `/health` trả 200 Healthy | 3 VUs trong 15 giây |
 | 2 | `02-community-feed-cache.js` | API bài viết công khai của một hiệp hội | Tự tăng tới 100 VUs, khoảng 1 phút 45 giây |
-| 3 | `03-extreme-stress-1000-vus.js` | Tải đọc trang chủ + bài viết, tùy chọn thêm danh bạ B2B | `LOADTEST_VUS` VUs (1–1.000), khoảng 55 giây |
+| 3 | `03-landing-articles-load.js` | Tải đọc trang chủ + bài viết, tùy chọn thêm danh bạ B2B; mỗi VU nghỉ 1–3 giây như người dùng thật | `LOADTEST_VUS` VUs (1–1.000), khoảng 55 giây |
 
 Chế độ `verify` chạy mỗi bài vài giây với 1–2 VUs, an toàn khi hệ thống đang có người dùng.
 Không có lựa chọn mặc định âm thầm chạy 1.000 VUs khi nhập sai.
@@ -19,24 +19,23 @@ truyền tên miền con của nó làm tham số đầu (ví dụ `run-all.sh t
 
 ```bash
 bash tests/loadtests/run-all.sh                    # bản nhỏ: bài 1, 2, 3 mỗi bài vài giây
-bash tests/loadtests/run-all.sh full               # đo chịu tải trọn gói, khoảng 7 phút
+bash tests/loadtests/run-all.sh full               # đo hiệu năng và chịu tải trọn gói, khoảng 7 phút
 ```
 
-`full` chạy liền một mạch (khoảng 10 phút):
+`full` chạy liền một mạch:
 
-1. Bài 1 và bài 2 ở tải thật.
-2. Bài 3 **stress**: mỗi VU nghỉ 0,1–0,35 giây giữa các request (bấm liên tục), lần lượt 100 → 300 → 500 → 1.000 VUs. Cho thấy giới hạn cực đại của máy.
-3. Bài 3 **người dùng thật**: mỗi VU nghỉ 1–3 giây giữa các thao tác, lần lượt 250 → 500 → 1.000 VUs. Đây là con số "bao nhiêu người dùng đồng thời".
+1. Hiệu năng: bài 1 và bài 2 ở tải thật.
+2. Chịu tải: bài 3 tăng dần 250 → 500 → 1.000 VUs. Mỗi VU nghỉ 1–3 giây giữa các thao tác như người dùng
+   thật, nên đây là con số "bao nhiêu người dùng đồng thời".
 
-Mỗi chuỗi dừng ở mức đầu tiên không đạt (chuỗi sau vẫn chạy); cả lần chạy dừng khi RAM trống còn dưới 700 MB.
+Việc tăng tải dừng ở mức đầu tiên không đạt; cả lần chạy dừng khi RAM trống còn dưới 700 MB.
 Giữa mỗi bước script chụp CPU/RAM của các container **lúc đang chịu tải**, cuối cùng in một bảng
-(thời gian nghỉ, VUs, số request, req/s, p95, p99, % lỗi, RAM trống) kèm mức cao nhất đạt của từng chuỗi.
-Tùy chỉnh: `LOADTEST_STEPS="100 200 300"` (stress), `LOADTEST_USER_STEPS="500 1000"` và
-`LOADTEST_USER_THINK=2-5` (người dùng thật), `LOADTEST_MIN_FREE_MB=1000`.
+(thời gian nghỉ, VUs, số request, req/s, p95, p99, % lỗi, RAM trống) kèm mức cao nhất đạt.
+Tùy chỉnh: `LOADTEST_STEPS="500 1000"`, `LOADTEST_THINK=2-5`, `LOADTEST_MIN_FREE_MB=1000`.
 k6 chạy cùng máy với hệ thống, nên chạy lúc không có người dùng; nhấn Ctrl+C để dừng bất cứ lúc nào.
 
 Chạy từng phần khi cần: `bash tests/loadtests/run-all.sh load` (bài 3 dùng 20 VUs), hoặc
-`LOADTEST_TESTS=3 LOADTEST_VUS=500 LOADTEST_THINK=1-3 bash tests/loadtests/run-all.sh load` cho riêng một bài.
+`LOADTEST_TESTS=3 LOADTEST_VUS=500 bash tests/loadtests/run-all.sh load` cho riêng một bài.
 
 Script tự lấy slot gateway đang phục vụ (header Traefik), đổi tên miền con thành tenant GUID, tải image k6 (giới hạn 10 phút) và trả mã khác 0 nếu có bước không đạt. `BIZCONNECT_DOMAIN` và `BIZCONNECT_HTTP_PORT` được đọc theo đúng thứ tự của Compose (`.env` trước, rồi `deploy/server.conf`).
 

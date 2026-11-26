@@ -49,7 +49,7 @@ async function runCase(name, script, expectedExitZero, extra = {}, vus = 1) {
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
-    const reads = '03-extreme-stress-1000-vus.js';
+    const reads = '03-landing-articles-load.js';
     await runCase('ok', reads, true);
     for (const name of ['401', '404', 'invalid-body', 'connection-error', 'workload-401']) await runCase(name, reads, false);
     await runCase('missing-b2b-credentials', reads, false, { INCLUDE_B2B: '1' });
