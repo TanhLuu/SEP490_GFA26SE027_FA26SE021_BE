@@ -11,6 +11,9 @@ TestResults/
 services/company-membership-service/src/BizConnect.CompanyMembership.API/.local/
 
 
+# Output of deploy/evidence.sh on the VPS.
+/evidence/
+
 # Firebase Admin credentials / persisted push encryption keys are operator-managed secrets.
 **/*firebase-adminsdk*.json
 deploy/firebase/
