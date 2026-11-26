@@ -102,6 +102,12 @@ Trên VPS mới (đã cài stack và `git pull`), chạy lại bước 1, rồi 
 bash deploy/fcm/remote.sh status        # compose_file, credential, fcm=enabled|disabled
 ```
 
+`compose_file` in tên file mà `COMPOSE_FILE` trong `.env` đang trỏ tới, kèm `(fcm configured)`
+nếu cấu hình đó bật FCM. Nếu `COMPOSE_FILE` đã trỏ tới một cấu hình bật FCM (ví dụ file
+runtime riêng có thêm proxy Tailscale cho model AI), `install` và workflow **giữ nguyên** dòng
+đó, chỉ cập nhật key rồi tạo lại `notification-service`. Chỉ khi chưa có `COMPOSE_FILE`, hoặc
+cấu hình đang dùng tắt FCM, script mới đặt `COMPOSE_FILE` trỏ tới `compose.fcm.yml`.
+
 Thu hồi quyền của GitHub: xóa dòng có `bizconnect-github-fcm` trong `~/.ssh/authorized_keys`.
 Tắt FCM: xóa dòng `COMPOSE_FILE=` trong `.env`, rồi `docker compose up -d --no-deps notification-service`.
 

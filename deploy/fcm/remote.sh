@@ -8,8 +8,11 @@
 #                        bash deploy/fcm/remote.sh status
 #
 # install: validates the JSON (deploy/fcm/prepare.py), writes deploy/.secrets/firebase,
-# points every Compose command (cron deploy.sh included) at compose.fcm.yml through
-# COMPOSE_FILE in the root .env, then recreates notification-service only.
+# then recreates notification-service only. COMPOSE_FILE in the root .env decides which
+# Compose files every command (cron deploy.sh included) uses:
+#   - already set and its configuration enables FCM (for example an operator runtime file
+#     that also adds a Tailscale model proxy): left untouched;
+#   - unset, or its configuration has FCM off: pointed at compose.fcm.yml.
 # Secret values are never printed.
 set -euo pipefail
 umask 077
@@ -31,6 +34,14 @@ fcm_enabled() {
     cid=$(docker compose ps -q notification-service 2>/dev/null | head -n 1)
     [ -n "$cid" ] || return 1
     docker inspect --format '{{json .Config.Entrypoint}}' "$cid" 2>/dev/null | grep -q 'Push__Fcm__Enabled=true'
+}
+
+current_compose_file() { # value of COMPOSE_FILE in the root .env, empty when unset
+    sed -n 's/^COMPOSE_FILE=//p' .env 2>/dev/null | tail -n 1
+}
+
+config_enables_fcm() { # config_enables_fcm FILE: does that Compose configuration turn FCM on?
+    COMPOSE_FILE=$1 docker compose config --format json 2>/dev/null | grep -q 'Push__Fcm__Enabled=true'
 }
 
 set_compose_file() { # replace or append only the COMPOSE_FILE line of the root .env
@@ -61,9 +72,16 @@ cmd_install() {
     exec 9>"$LOCK_FILE"
     flock -w 900 9 || die "deploy.sh is still running after 15 minutes; try again later"
 
-    COMPOSE_FILE=$FCM_COMPOSE docker compose config --quiet || die "compose.fcm.yml is invalid; .env not changed"
-    set_compose_file
-    log "COMPOSE_FILE now points at compose.fcm.yml (kept by deploy.sh and cron)"
+    local current; current=$(current_compose_file)
+    if [ -n "$current" ] && config_enables_fcm "$current"; then
+        # An operator runtime configuration (for example with a Tailscale model proxy)
+        # already enables FCM; switching it to compose.fcm.yml would drop its extra services.
+        log "COMPOSE_FILE kept ($(basename "$current")): its configuration already enables FCM"
+    else
+        COMPOSE_FILE=$FCM_COMPOSE docker compose config --quiet || die "compose.fcm.yml is invalid; .env not changed"
+        set_compose_file
+        log "COMPOSE_FILE now points at compose.fcm.yml (kept by deploy.sh and cron)"
+    fi
     timeout --kill-after=30 900 docker compose up -d --pull missing --no-deps --wait notification-service \
         || die "notification-service did not become healthy; see: docker compose logs --tail 100 notification-service"
     fcm_enabled || die "notification-service is running without FCM"
@@ -71,7 +89,14 @@ cmd_install() {
 }
 
 cmd_status() {
-    if grep -q "^COMPOSE_FILE=$FCM_COMPOSE\$" .env 2>/dev/null; then echo "compose_file=compose.fcm.yml"; else echo "compose_file=default"; fi
+    local current; current=$(current_compose_file)
+    if [ -z "$current" ]; then
+        echo "compose_file=default"
+    elif config_enables_fcm "$current"; then
+        echo "compose_file=$(basename "$current") (fcm configured)"
+    else
+        echo "compose_file=$(basename "$current") (fcm not configured)"
+    fi
     if [ -s "$SECRETS/firebase-admin.json" ]; then echo "credential=present"; else echo "credential=missing"; fi
     if fcm_enabled; then echo "fcm=enabled"; else echo "fcm=disabled"; fi
 }
