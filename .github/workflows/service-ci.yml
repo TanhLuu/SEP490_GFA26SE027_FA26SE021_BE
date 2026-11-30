@@ -84,11 +84,18 @@ jobs:
         if: inputs.service == 'ai'
         uses: astral-sh/setup-uv@v6
 
+      - name: Set up DOC reader runtime
+        if: inputs.service == 'ai'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install and check AI service
         if: inputs.service == 'ai'
         working-directory: services/ai-service
         run: |
           uv sync --locked --python 3.12
+          npm ci --prefix app/documents/doc_reader --omit=dev --ignore-scripts
           uv pip check
           uvx ruff check . --select E9,F63,F7,F82 --output-format github
 

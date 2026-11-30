@@ -112,12 +112,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - uses: astral-sh/setup-uv@v6
 
       - name: Install service and test dependencies
         id: install
         run: |
           uv sync --locked --python 3.12
+          npm ci --prefix app/documents/doc_reader --omit=dev --ignore-scripts
           uv pip install --python .venv/bin/python -r tests/integration/requirements.txt
 
       - name: Run unit tests
