@@ -5,7 +5,7 @@ on:
     paths:
       - "deploy/**"
       - "compose*.yml"
-      - ".github/workflows/deployment-ci.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,9 @@ jobs:
       - name: Check deployment scripts and server configuration
         run: |
           bash -n deploy/deploy.sh
+          for script in deploy/vps/*.sh deploy/fcm/*.sh; do bash -n "$script"; done
           python3 -m unittest discover -s deploy -p 'test_deploy.py' -v
+          python3 -m unittest discover -s deploy/ci -p 'test_*.py' -v
           python3 -m unittest discover -s deploy/traefik -p 'test_*.py' -v
           python3 -m unittest discover -s deploy/backup -p 'test_*.py' -v
           python3 -m unittest discover -s deploy/demo-snapshot -p 'test_*.py' -v

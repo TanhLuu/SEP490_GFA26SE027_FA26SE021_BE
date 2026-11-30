@@ -7,3 +7,4 @@ deploy/demo-snapshot/run text eol=lf
 deploy/deploy.sh text eol=lf
 tests/loadtests/run-all.sh text eol=lf
 deploy/fcm/*.sh text eol=lf
+deploy/vps/*.sh text eol=lf

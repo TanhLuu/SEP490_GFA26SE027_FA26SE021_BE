@@ -4,7 +4,6 @@ import fnmatch
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import subprocess
 
@@ -50,22 +49,23 @@ def matches(path, source):
             or fnmatch.fnmatchcase(path, source))
 
 
-def select(paths, *, automatic=False, root=ROOT):
+CI_INPUTS = [".github/workflows/build-images.yml", ".github/workflows/service-ci.yml"]
+
+
+def row(service):
+    name = SERVICES[service]
+    return {"service": service, "solution": f"{directory(service)}/BizConnect.{name}.sln" if name else ""}
+
+
+def select(paths, *, root=ROOT):
+    """Services whose Docker build inputs (or the shared CI definition) changed."""
     selected = []
-    for service, name in SERVICES.items():
-        workflow = f".github/workflows/{service}-ci.yml"
-        inputs = build_inputs(service, root) + [workflow, ".github/workflows/service-ci.yml"]
-        if not any(matches(path, source) for path in paths for source in inputs):
-            continue
-        if automatic:
-            # Existing service workflows own their direct push builds. Leave them
-            # out of this shared-input workflow, including pushes changing both.
-            text = (root / workflow).read_text(encoding="utf-8")
-            push_paths = re.findall(r'^\s+- ["\']([^"\']+)["\']\s*$', text, re.MULTILINE)
-            if any(fnmatch.fnmatchcase(path, pattern) for path in paths for pattern in push_paths):
-                continue
-        selected.append({"service": service, "solution": (
-            f"{directory(service)}/BizConnect.{name}.sln" if name else "")})
+    for service in SERVICES:
+        # The whole service directory (tests included, as the old per-service workflows did),
+        # every other file its Dockerfile copies, and the shared CI definition.
+        inputs = [directory(service) + "/"] + build_inputs(service, root) + CI_INPUTS
+        if any(matches(path, source) for path in paths for source in inputs):
+            selected.append(row(service))
     return {"include": selected}
 
 
@@ -89,24 +89,22 @@ def main():
     parser.add_argument("--base", default="")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--services", default="changed", help="changed, all, or comma-separated service names")
-    parser.add_argument("--automatic", action="store_true", help="leave direct pushes to service CI")
     parser.add_argument("--working-tree", action="store_true", help="preview changes against --base, including new files")
     args = parser.parse_args()
-    if args.services == "changed":
+    services = args.services.replace(" ", "")
+    if services in ("", "changed"):
         if args.working_tree:
             raw = git("diff", "--no-renames", "--name-only", "-z", args.base or "HEAD", "--")
             raw += git("ls-files", "--others", "--exclude-standard", "-z")
             paths = [p.decode("utf-8") for p in raw.split(b"\0") if p]
         else:
             paths = changed_paths(args.base, args.head)
-        matrix = select(paths, automatic=args.automatic)
+        matrix = select(paths)
     else:
-        requested = list(SERVICES) if args.services == "all" else args.services.split(",")
-        if any(service.strip() not in SERVICES for service in requested):
-            parser.error("Unknown service; use: " + ", ".join(SERVICES))
-        matrix = {"include": [{"service": service, "solution": (
-            f"{directory(service)}/BizConnect.{SERVICES[service]}.sln" if SERVICES[service] else "")}
-            for service in dict.fromkeys(s.strip() for s in requested)]}
+        requested = list(SERVICES) if services == "all" else [s for s in services.split(",") if s]
+        if not requested or any(service not in SERVICES for service in requested):
+            parser.error("Unknown service; use: changed, all, or " + ", ".join(SERVICES))
+        matrix = {"include": [row(service) for service in dict.fromkeys(requested)]}
     encoded = json.dumps(matrix, separators=(",", ":"))
     print(encoded)
     if os.environ.get("GITHUB_OUTPUT"):

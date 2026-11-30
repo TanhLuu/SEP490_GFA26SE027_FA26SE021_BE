@@ -1,6 +1,6 @@
 # Kiểm chứng B2B biệt lập
 
-CI/CD tự động hiện dùng workflow chung `service-ci.yml` và runner `tests/integration/run-integration.ps1 -Service <service>`. Quy tắc chọn service, các bước kiểm tra/publish và tag image nằm ở [hướng dẫn CI/CD](../../tests/README.md#cicd).
+CI/CD của backend: `build-images.yml` chọn service bằng `select_images.py` rồi gọi khuôn chung `service-ci.yml` (build, test, đẩy image); `deploy-vps.yml` triển khai lên VPS sau khi build đạt. Mọi job chạy trên runner tự host, không dùng artifact hay cache của GitHub. Tổng quan và cách chạy tay: [docs/CI-CD.md](../../docs/CI-CD.md).
 
 `run_b2b_tests.py` là bộ kiểm chứng B2B riêng, không được gọi bởi workflow CI/CD service hiện tại. Chỉ chạy sau khi có quyền tạo/dọn tài nguyên test:
 
@@ -15,7 +15,7 @@ Fixture HTTP không tự chạy worker lifecycle hoặc gửi thông báo từ c
 Kiểm tra cấu hình CI/CD tại local:
 
 ```powershell
-services/ai-service/.venv/Scripts/python.exe deploy/ci/test_workflows.py
+cd deploy/ci; ../../services/ai-service/.venv/Scripts/python.exe -m unittest test_workflows test_select_images
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy/ci/test-integration-runner.ps1
 ```
 

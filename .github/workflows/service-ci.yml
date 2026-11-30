@@ -9,6 +9,10 @@ on:
       solution:
         default: ""
         type: string
+      no_cache:
+        description: Rebuild every Docker layer instead of reusing the shared cache
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -38,15 +42,8 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Cache NuGet packages
-        # Persistent local runners already retain ~/.nuget/packages between jobs.
-        if: inputs.service != 'ai' && runner.environment == 'github-hosted'
-        uses: actions/cache@v4
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ inputs.service }}-${{ hashFiles('Directory.Build.*', '**/*.csproj') }}
-          restore-keys: ${{ runner.os }}-nuget-${{ inputs.service }}-
-
+      # Persistent self-hosted runners keep ~/.nuget/packages and the uv cache between jobs,
+      # so no GitHub cache storage is used.
       - name: Restore and build Release
         if: inputs.service != 'ai'
         run: |
@@ -77,14 +74,6 @@ jobs:
             --logger "trx;LogFileName=integration.trx" --results-directory "TestResults/$SERVICE" \
             --blame-hang-timeout 3m
 
-      - name: Upload test results
-        if: always() && inputs.service != 'ai'
-        uses: actions/upload-artifact@v4
-        with:
-          name: tests-${{ inputs.service }}-${{ github.run_attempt }}
-          path: TestResults/${{ inputs.service }}/
-          if-no-files-found: warn
-
       - name: Set up Python
         if: inputs.service == 'ai'
         uses: actions/setup-python@v5
@@ -94,9 +83,6 @@ jobs:
       - name: Set up uv
         if: inputs.service == 'ai'
         uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          cache-dependency-glob: services/ai-service/uv.lock
 
       - name: Install and check AI service
         if: inputs.service == 'ai'
@@ -105,6 +91,46 @@ jobs:
           uv sync --locked --python 3.12
           uv pip check
           uvx ruff check . --select E9,F63,F7,F82 --output-format github
+
+      - name: Run AI unit tests
+        if: inputs.service == 'ai'
+        working-directory: services/ai-service
+        run: |
+          uv pip install --python .venv/bin/python -r tests/integration/requirements.txt
+          mkdir -p "../../TestResults/$SERVICE/unit"
+          .venv/bin/python -m pytest tests -m "not integration" -q -p no:cacheprovider \
+            --basetemp="../../TestResults/$SERVICE/unit/tmp" --junitxml="../../TestResults/$SERVICE/unit/unit.xml"
+
+      - name: Test summary
+        # Written to the run summary page instead of artifacts (no GitHub storage quota).
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, pathlib, xml.etree.ElementTree as ET
+          service = os.environ["SERVICE"]
+          rows = []
+          for path in sorted(pathlib.Path("TestResults", service).rglob("*")):
+              if path.suffix not in (".trx", ".xml"):
+                  continue
+              root = ET.parse(path).getroot()
+              if path.suffix == ".trx":
+                  counters = next((e for e in root.iter() if e.tag.endswith("Counters")), None)
+                  if counters is None:
+                      continue
+                  total, passed, failed = (int(counters.get(k, 0)) for k in ("total", "passed", "failed"))
+              else:
+                  suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+                  total = sum(int(s.get("tests", 0)) for s in suites)
+                  failed = sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for s in suites)
+                  passed = total - failed - sum(int(s.get("skipped", 0)) for s in suites)
+              rows.append(f"| {path.parent.name}/{path.name} | {total} | {passed} | {failed} |")
+          print(f"### Tests: {service}\n")
+          if rows:
+              print("| Result file | Total | Passed | Failed |\n|---|---|---|---|")
+              print("\n".join(rows))
+          else:
+              print("No test result files.")
+          PY
 
   image:
     name: Build and publish AMD64 image
@@ -140,14 +166,16 @@ jobs:
               ;;
             *) echo "Unknown service: $SERVICE" >&2; exit 1 ;;
           esac
-          echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-$SERVICE" >> "$GITHUB_OUTPUT"
+          name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bizconnect-$SERVICE"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "cache=$name:buildcache" >> "$GITHUB_OUTPUT"
           echo "context=$context" >> "$GITHUB_OUTPUT"
           echo "dockerfile=$dockerfile" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
         with:
-          name: ${{ runner.environment == 'self-hosted' && format('bizconnect-ci-{0}', runner.name) || '' }}
-          keep-state: ${{ runner.environment == 'self-hosted' }}
+          name: bizconnect-ci-${{ runner.name }}
+          keep-state: true
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -178,8 +206,11 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: ${{ runner.environment == 'github-hosted' && format('type=gha,scope=bizconnect-{0}', inputs.service) || '' }}
-          cache-to: ${{ runner.environment == 'github-hosted' && format('type=gha,mode=max,scope=bizconnect-{0}', inputs.service) || '' }}
+          # One layer cache in GHCR shared by every runner (tag buildcache, never pulled by the VPS).
+          # A missing or broken cache only means a full rebuild, never a failed job.
+          no-cache: ${{ inputs.no_cache }}
+          cache-from: type=registry,ref=${{ steps.image.outputs.cache }}
+          cache-to: type=registry,ref=${{ steps.image.outputs.cache }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
 
       - name: Published image summary
         env:

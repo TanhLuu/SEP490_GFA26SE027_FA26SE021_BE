@@ -1,24 +1,16 @@
-"""Static CI contract checks. Does not execute actions, publish images or access DBs."""
-from itertools import combinations
+"""Static CI contract checks. Does not execute actions, publish images or access the VPS."""
 from pathlib import Path
-import fnmatch
 import unittest
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
-SERVICES = {
-    "iam": "IAM",
-    "platform-tenant": "PlatformTenant",
-    "company-membership": "CompanyMembership",
-    "billing-payment": "BillingPayment",
-    "community-event": "CommunityEvent",
-    "b2b-networking": "B2BNetworking",
-    "notification": "Notification",
-    "insights-audit": "InsightsAudit",
-    "gateway": "Gateway",
-    "ai": None,
+RUNNER = ["self-hosted", "Linux", "X64", "bizconnect-ci-local"]
+EXPECTED = {
+    "build-images.yml", "service-ci.yml", "deploy-vps.yml", "deployment-ci.yml",
+    "backup-image.yml", "demo-data-image.yml", "backend-tests.yml", "fcm-deploy.yml",
+    "cleanup-images.yml",
 }
 
 
@@ -34,122 +26,114 @@ def load(name):
     return yaml.load((WORKFLOWS / name).read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
 
 
-def directory(service):
-    return "gateway" if service == "gateway" else f"services/{service}-service"
+def steps(workflow, job):
+    return workflow["jobs"][job]["steps"]
+
+
+def step(workflow, job, name):
+    return next(s for s in steps(workflow, job) if s.get("name") == name)
 
 
 class WorkflowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.callers = {service: load(f"{service}-ci.yml") for service in SERVICES}
-        cls.shared = load("service-ci.yml")
-        cls.backend = load("backend-ci.yml")
+        cls.all = {path.name: load(path.name) for path in WORKFLOWS.glob("*.yml")}
+        cls.build = cls.all["build-images.yml"]
+        cls.shared = cls.all["service-ci.yml"]
+        cls.deploy = cls.all["deploy-vps.yml"]
 
-    def test_yaml_and_expected_workflows(self):
-        expected = {f"{service}-ci.yml" for service in SERVICES} | {"service-ci.yml", "backend-ci.yml"}
-        self.assertEqual({path.name for path in WORKFLOWS.glob("*.yml")}, expected)
-        for name in expected:
+    def test_expected_workflows_only(self):
+        self.assertEqual(set(self.all), EXPECTED)
+
+    def test_every_job_runs_on_self_hosted_runner(self):
+        for name, workflow in self.all.items():
+            for job_name, job in workflow["jobs"].items():
+                if "uses" in job:
+                    continue  # reusable workflow call; the called jobs are checked themselves
+                with self.subTest(workflow=name, job=job_name):
+                    self.assertEqual(job["runs-on"], RUNNER)
+
+    def test_no_github_storage_quota_is_used(self):
+        for name in self.all:
+            text = (WORKFLOWS / name).read_text(encoding="utf-8")
             with self.subTest(workflow=name):
-                self.assertTrue(load(name)["jobs"])
+                for banned in ("actions/upload-artifact", "actions/cache@", "type=gha", "github-hosted"):
+                    self.assertNotIn(banned, text)
 
-    def test_only_branch_push_and_manual_triggers(self):
-        for service, workflow in self.callers.items():
-            with self.subTest(service=service):
-                self.assertEqual(set(workflow["on"]), {"push", "workflow_dispatch"})
-                self.assertEqual(workflow["on"]["push"]["branches"], ["**"])
-                self.assertNotIn("tags", workflow["on"]["push"])
-                self.assertEqual(workflow["on"]["push"]["paths"], [f"{directory(service)}/**", f".github/workflows/{service}-ci.yml"])
-                self.assertEqual(workflow["concurrency"]["cancel-in-progress"], "true")
-                self.assertIn("github.ref", workflow["concurrency"]["group"])
+    def test_every_automatic_workflow_can_also_run_by_hand(self):
+        for name, workflow in self.all.items():
+            if set(workflow["on"]) - {"workflow_call"}:
+                with self.subTest(workflow=name):
+                    self.assertIn("workflow_dispatch", workflow["on"])
 
-    def test_selection_for_single_multiple_and_unrelated_changes(self):
-        scenarios = []
-        for service in SERVICES:
-            scenarios.extend([
-                ([f"{directory(service)}/src/nested/Changed.cs"], {service}),
-                ([f".github/workflows/{service}-ci.yml"], {service}),
-            ])
-        for first, second in combinations(SERVICES, 2):
-            # Also models a file moved between two service directories.
-            scenarios.append(([f"{directory(first)}/deleted.cs", f"{directory(second)}/added.cs"], {first, second}))
-        for path in ("docs/readme.md", "tests/README.md", "tests/shared/UnitCase.cs", "tests/requirements-python.txt", "contracts/grpc/iam/v1/account_service.proto", "building-blocks/Redis/RedisRuntime.cs", "Directory.Build.props", "Directory.Build.targets", ".dockerignore", "deploy/postgres/init/init.sql", ".github/workflows/backend-ci.yml", ".github/workflows/service-ci.yml", "tests/integration/run-integration.ps1"):
-            scenarios.append(([path], set()))
-        scenarios.append(([], set()))
-        for paths, expected in scenarios:
-            with self.subTest(paths=paths):
-                actual = {service for service, workflow in self.callers.items() if any(fnmatch.fnmatchcase(path, pattern) for path in paths for pattern in workflow["on"]["push"]["paths"])}
-                self.assertEqual(actual, expected)
-
-    def test_callers_select_their_own_solution_and_unit_project(self):
-        for service, name in SERVICES.items():
-            with self.subTest(service=service):
-                jobs = self.callers[service]["jobs"]
-                self.assertEqual(set(jobs), {"ci"})
-                self.assertEqual(jobs["ci"]["uses"], "./.github/workflows/service-ci.yml")
-                inputs = jobs["ci"]["with"]
-                self.assertEqual(inputs["service"], service)
-                if service == "ai":
-                    self.assertEqual(set(inputs), {"service"})
-                    continue
-                solution = f"{directory(service)}/BizConnect.{name}.sln"
-                self.assertEqual(inputs["solution"], solution)
-                self.assertTrue((ROOT / solution).is_file())
-                if service == "gateway":
-                    self.assertNotIn("unit_project", inputs)
-                else:
-                    project = f"{directory(service)}/tests/BizConnect.{name}.UnitTests/BizConnect.{name}.UnitTests.csproj"
-                    self.assertEqual(inputs["unit_project"], project)
-                    self.assertTrue((ROOT / project).is_file())
+    def test_build_images_triggers_and_manual_inputs(self):
+        on = self.build["on"]
+        self.assertEqual(on["push"]["branches"], ["main"])
+        for path in ("gateway/**", "services/**", "building-blocks/**", "contracts/**",
+                     ".github/workflows/service-ci.yml", "deploy/ci/select_images.py"):
+            self.assertIn(path, on["push"]["paths"])
+        inputs = on["workflow_dispatch"]["inputs"]
+        self.assertEqual(inputs["services"]["default"], "changed")
+        self.assertEqual(inputs["no_cache"]["type"], "boolean")
+        job = self.build["jobs"]["build"]
+        self.assertEqual(job["needs"], "select")
+        self.assertEqual(job["if"], "needs.select.outputs.has_images == 'true'")
+        self.assertEqual(job["strategy"]["matrix"], "${{ fromJSON(needs.select.outputs.matrix) }}")
+        self.assertEqual(job["uses"], "./.github/workflows/service-ci.yml")
+        self.assertEqual(steps(self.build, "select")[0]["with"]["fetch-depth"], "0")
 
     def test_validation_gates_publishing(self):
         self.assertEqual(set(self.shared["on"]), {"workflow_call"})
-        self.assertEqual(set(self.shared["jobs"]), {"validate", "image"})
         image = self.shared["jobs"]["image"]
         self.assertEqual(image["needs"], "validate")
-        self.assertEqual(image["if"], "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/')")
-        steps = self.shared["jobs"]["validate"]["steps"]
-        names = [step.get("name") for step in steps]
-        integration = next(step for step in steps if step.get("name") == "Integration tests for this service")
-        self.assertGreater(names.index(integration["name"]), names.index("Unit tests"))
-        self.assertGreater(names.index(integration["name"]), names.index("AI Unit tests"))
-        self.assertNotIn("if", integration)
-        self.assertIn("Service = $env:SERVICE", integration["run"])
-        self.assertIn("NoBuild = $true", integration["run"])
-        self.assertTrue(all(step.get("continue-on-error") != "true" for step in steps))
-        upload = next(step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@"))
-        self.assertEqual(upload["if"], "always()")
-
-    def test_only_image_job_has_package_write(self):
         self.assertEqual(self.shared["jobs"]["validate"]["permissions"], {"contents": "read"})
-        self.assertEqual(self.shared["jobs"]["image"]["permissions"]["packages"], "write")
-        for workflow in self.callers.values():
-            self.assertEqual(workflow["permissions"]["packages"], "write")
-        self.assertEqual(self.backend["permissions"], {"contents": "read"})
+        self.assertEqual(image["permissions"]["packages"], "write")
+        names = [s.get("name") for s in steps(self.shared, "validate")]
+        for expected in ("Restore and build Release", "Run unit tests", "Run integration tests",
+                         "Install and check AI service", "Run AI unit tests", "Test summary"):
+            self.assertIn(expected, names)
+        self.assertTrue(all(s.get("continue-on-error") != "true" for s in steps(self.shared, "validate")))
+        self.assertIn("pytest", step(self.shared, "validate", "Run AI unit tests")["run"])
 
-    def test_image_is_amd64_and_tags_are_separated(self):
-        steps = self.shared["jobs"]["image"]["steps"]
-        build = next(step for step in steps if step.get("uses", "").startswith("docker/build-push-action@"))
+    def test_image_tags_platform_and_shared_registry_cache(self):
+        build = next(s for s in steps(self.shared, "image") if s.get("uses", "").startswith("docker/build-push-action@"))
         self.assertEqual(build["with"]["platforms"], "linux/amd64")
         self.assertEqual(build["with"]["push"], "true")
-        meta = next(step for step in steps if step.get("uses", "").startswith("docker/metadata-action@"))
-        self.assertEqual(meta["with"]["flavor"], "latest=false")
-        self.assertEqual(meta["with"]["tags"].splitlines(), ["type=ref,event=branch,prefix=branch-", "type=sha,format=long", "type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}"])
-        for workflow in WORKFLOWS.glob("*.yml"):
-            self.assertNotIn("linux/arm64", workflow.read_text(encoding="utf-8"))
+        self.assertEqual(build["with"]["no-cache"], "${{ inputs.no_cache }}")
+        self.assertTrue(build["with"]["cache-from"].startswith("type=registry,"))
+        self.assertIn("ignore-error=true", build["with"]["cache-to"])
+        meta = next(s for s in steps(self.shared, "image") if s.get("uses", "").startswith("docker/metadata-action@"))
+        self.assertEqual(meta["with"]["tags"].splitlines(), [
+            "type=ref,event=branch,prefix=branch-", "type=sha,format=long",
+            "type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}"])
+
+    def test_cleanup_keeps_build_cache(self):
+        tags = self.all["cleanup-images.yml"]["jobs"]["cleanup"]["steps"][0]["with"]["exclude-tags"]
+        self.assertIn("buildcache", tags.split(","))
+
+    def test_deploy_vps_follows_successful_builds_and_is_manual(self):
+        on = self.deploy["on"]
+        self.assertEqual(set(on["workflow_run"]["workflows"]), {"Build Images", "Backup Image"})
+        self.assertEqual(on["workflow_run"]["branches"], ["main"])
+        self.assertEqual(on["workflow_dispatch"]["inputs"]["action"]["options"], ["update", "restart", "status"])
+        self.assertIn("conclusion == 'success'", self.deploy["jobs"]["deploy"]["if"])
+        self.assertEqual(self.deploy["concurrency"]["cancel-in-progress"], "false")
+        self.assertEqual(self.deploy["permissions"], {"contents": "read"})
+        run = step(self.deploy, "deploy", "Run on the VPS")["run"]
+        self.assertIn("StrictHostKeyChecking=yes", run)
+        self.assertIn("BatchMode=yes", run)
+        names = {w["name"] for w in self.all.values()}
+        self.assertTrue({"Build Images", "Backup Image"} <= names)
 
     def test_dockerfile_targets_exist(self):
+        from select_images import SERVICES, directory
         for service in SERVICES:
+            dockerfile = ROOT / ("gateway/src/BizConnect.Gateway/Dockerfile" if service == "gateway"
+                                 else f"{directory(service)}/Dockerfile")
             with self.subTest(service=service):
-                dockerfile = ROOT / ("gateway/src/BizConnect.Gateway/Dockerfile" if service == "gateway" else f"{directory(service)}/Dockerfile")
-                text = dockerfile.read_text(encoding="utf-8")
-                if service != "ai":
-                    self.assertIn(" AS final", text)
                 self.assertTrue(dockerfile.is_file())
-
-    def test_full_backend_is_manual_without_duplicate_image_job(self):
-        self.assertEqual(set(self.backend["on"]), {"workflow_dispatch"})
-        self.assertEqual(set(self.backend["jobs"]), {"validate", "integration"})
-        self.assertEqual(self.backend["jobs"]["integration"]["needs"], "validate")
+                if service != "ai":
+                    self.assertIn(" AS final", dockerfile.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

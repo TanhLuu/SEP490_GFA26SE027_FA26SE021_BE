@@ -94,15 +94,7 @@ jobs:
         run: |
           printf '### %s\n\n| Build | Unit tests | Integration tests |\n|---|---|---|\n| %s | %s | %s |\n' \
             "$SERVICE" "$BUILD_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-tests-${{ matrix.service }}-${{ github.run_attempt }}
-          path: TestResults/${{ matrix.service }}/
-          if-no-files-found: warn
-          retention-days: 14
+      # Results stay in the run summary (no artifact upload, so no GitHub storage quota).
 
   ai:
     name: ai / unit + integration
@@ -154,12 +146,3 @@ jobs:
         run: |
           printf '### AI\n\n| Dependencies | Unit tests | Integration tests |\n|---|---|---|\n| %s | %s | %s |\n' \
             "$INSTALL_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-tests-ai-${{ github.run_attempt }}
-          path: TestResults/ai/**/*.xml
-          if-no-files-found: warn
-          retention-days: 14

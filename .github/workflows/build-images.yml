@@ -1,0 +1,83 @@
+name: Build Images
+# Builds, tests and publishes backend service images (replaces the 10 *-ci.yml workflows and
+# publish-images.yml). Runs on the self-hosted runners only.
+#   push to main : services whose code, shared Docker inputs or CI definition changed
+#   Run workflow : changed | all | comma-separated names (gateway,iam,platform-tenant,
+#                  company-membership,community-event,b2b-networking,billing-payment,
+#                  notification,insights-audit,ai); tick no_cache to rebuild every layer.
+# Each service: build -> unit tests -> integration tests (where they exist) -> image to GHCR.
+# A failed build or test never publishes an image. "Deploy VPS" runs after a successful build.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gateway/**"
+      - "services/**"
+      - "building-blocks/**"
+      - "contracts/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - ".dockerignore"
+      - "deploy/ci/select_images.py"
+      - ".github/workflows/build-images.yml"
+      - ".github/workflows/service-ci.yml"
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "changed, all, or comma-separated service names (e.g. iam,gateway,ai)"
+        type: string
+        default: changed
+      base_ref:
+        description: "For 'changed': compare with this commit/tag; empty = previous commit"
+        type: string
+        default: ""
+      no_cache:
+        description: "Rebuild every Docker layer (ignore the shared cache)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: build-images-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  select:
+    name: Select services
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has_images: ${{ steps.select.outputs.has_images }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select services
+        id: select
+        env:
+          BASE_REF: ${{ github.event_name == 'push' && github.event.before || inputs.base_ref }}
+          HEAD_REF: ${{ github.sha }}
+          SERVICES: ${{ inputs.services || 'changed' }}
+        run: |
+          python3 deploy/ci/select_images.py --base "$BASE_REF" --head "$HEAD_REF" --services "$SERVICES"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os
+          line = next(l for l in open(os.environ["GITHUB_OUTPUT"], encoding="utf-8") if l.startswith("matrix="))
+          import json
+          names = [r["service"] for r in json.loads(line[7:])["include"]]
+          print("### Selected services\n\n" + (", ".join(names) or "none (nothing to build)"))
+          PY
+  build:
+    name: ${{ matrix.service }}
+    needs: select
+    if: needs.select.outputs.has_images == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: ${{ matrix.service }}
+      solution: ${{ matrix.solution }}
+      no_cache: ${{ inputs.no_cache == true }}

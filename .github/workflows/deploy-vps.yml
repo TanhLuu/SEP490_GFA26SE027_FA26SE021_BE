@@ -1,0 +1,108 @@
+name: Deploy VPS
+# Runs deploy/deploy.sh update on the VPS right away instead of waiting for the 10-minute cron
+# (which stays as the fallback). Same safety: flock, bounded pulls, blue/green for gateway/web.
+#   automatic : after "Build Images" or "Backup Image" succeeds on main
+#   Run workflow: action=update (default), restart (recreate listed services even when the
+#                 image did not change), or status
+# The SSH key can only run deploy/vps/remote-deploy.sh on the server (OpenSSH forced command,
+# created by deploy/vps/authorize-deploy.sh). Without the settings, automatic runs are skipped.
+on:
+  workflow_run:
+    workflows: ["Build Images", "Backup Image"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "update = pull and roll out new images; restart = recreate services; status = show state"
+        type: choice
+        options: [update, restart, status]
+        default: update
+      services:
+        description: "Only for restart: comma-separated Compose services (e.g. iam-service,notification-service)"
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: Deploy to VPS
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    timeout-minutes: 30
+    steps:
+      - name: Check VPS connection settings
+        id: settings
+        env:
+          AUTOMATIC: ${{ github.event_name == 'workflow_run' }}
+          VPS_SSH_TARGET: ${{ vars.VPS_SSH_TARGET }}
+          VPS_SSH_PORT: ${{ vars.VPS_SSH_PORT }}
+          VPS_DEPLOY_SSH_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$VPS_SSH_TARGET" ] || missing="$missing variable:VPS_SSH_TARGET"
+          [ -n "$VPS_DEPLOY_SSH_KEY" ] || missing="$missing secret:VPS_DEPLOY_SSH_KEY"
+          [ -n "$VPS_SSH_KNOWN_HOSTS" ] || missing="$missing secret:VPS_SSH_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            msg="Missing:$missing. Run 'bash deploy/vps/authorize-deploy.sh <public-ip>' on the VPS and copy its output."
+            if [ "$AUTOMATIC" = true ]; then
+              echo "::warning::$msg Skipped; the VPS cron still deploys within 10 minutes."
+              echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "::error::$msg"; exit 1
+          fi
+          [[ $VPS_SSH_TARGET =~ ^[a-z_][a-z0-9_-]*@[A-Za-z0-9.-]+$ ]] || { echo "::error::VPS_SSH_TARGET must look like root@203.0.113.10"; exit 1; }
+          [[ ${VPS_SSH_PORT:-22} =~ ^[0-9]+$ ]] || { echo "::error::VPS_SSH_PORT must be a number"; exit 1; }
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build the remote command
+        id: command
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          ACTION: ${{ inputs.action || 'update' }}
+          SERVICES: ${{ inputs.services }}
+        run: |
+          services=${SERVICES// /}
+          case $ACTION in
+            update|status) command=$ACTION ;;
+            restart)
+              [[ $services =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || { echo "::error::restart needs services, e.g. iam-service,notification-service"; exit 1; }
+              command="restart $services" ;;
+            *) echo "::error::unknown action $ACTION"; exit 1 ;;
+          esac
+          echo "value=$command" >> "$GITHUB_OUTPUT"
+
+      - name: Install SSH client when missing
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          command -v ssh >/dev/null && exit 0
+          if [ "$(id -u)" -eq 0 ]; then sudo=""; else sudo="sudo"; fi
+          $sudo apt-get update -qq
+          $sudo apt-get install -y -qq --no-install-recommends openssh-client >/dev/null
+
+      - name: Run on the VPS
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          REMOTE_COMMAND: ${{ steps.command.outputs.value }}
+          VPS_SSH_TARGET: ${{ vars.VPS_SSH_TARGET }}
+          VPS_SSH_PORT: ${{ vars.VPS_SSH_PORT }}
+          VPS_DEPLOY_SSH_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/deploy-ssh.XXXXXX")
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$VPS_DEPLOY_SSH_KEY" | tr -d '\r' > "$dir/key"
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" | tr -d '\r' > "$dir/known_hosts"
+          opts=(-i "$dir/key" -p "${VPS_SSH_PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes
+                -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts"
+                -o ConnectTimeout=20 -o ServerAliveInterval=30)
+          ssh "${opts[@]}" "$VPS_SSH_TARGET" "$REMOTE_COMMAND" < /dev/null
+          echo "--- Server status ---"
+          ssh "${opts[@]}" "$VPS_SSH_TARGET" status < /dev/null | tee "$dir/status"
+          { echo "### VPS after \`$REMOTE_COMMAND\`"; echo; echo '```text'; cat "$dir/status"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

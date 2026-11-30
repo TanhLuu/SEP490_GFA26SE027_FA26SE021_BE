@@ -22,9 +22,14 @@ class SelectionTests(unittest.TestCase):
             'gateway/src/BizConnect.Gateway/appsettings.json',
             'gateway/src/BizConnect.Gateway/Caching/PublicReadCachePolicy.cs',
             'deploy/compose.server.yml', 'deploy/docker-compose.yml',
-            '.github/workflows/publish-images.yml', 'deploy/ci/select_images.py',
-            'tests/loadtests/run-all.sh',
+            'deploy/ci/select_images.py', 'tests/loadtests/run-all.sh',
         ]), {'gateway'})
+
+    def test_every_service_directory_selects_that_service(self):
+        for service in SERVICES:
+            folder = 'gateway' if service == 'gateway' else f'services/{service}-service'
+            with self.subTest(service=service):
+                self.assertEqual(names([f'{folder}/some/nested/File.txt']), {service})
 
     def test_shared_dotnet_inputs_do_not_rebuild_ai(self):
         for path in ('building-blocks/Caching/Cache.cs', 'Directory.Build.props', 'Directory.Build.targets', '.dockerignore'):
@@ -39,20 +44,21 @@ class SelectionTests(unittest.TestCase):
                      'services/ai-service/Dockerfile', 'services/ai-service/.dockerignore'):
             with self.subTest(path=path):
                 self.assertEqual(names([path]), {'ai'})
-        self.assertEqual(names(['services/ai-service/tests/test_api.py']), set())
+        # Tests are not copied into the image but are run by CI, so a test change rebuilds too.
+        self.assertEqual(names(['services/ai-service/tests/test_api.py']), {'ai'})
 
     def test_move_between_services_selects_both_sides(self):
         self.assertEqual(names(['services/iam-service/src/deleted.cs',
                                 'services/notification-service/src/added.cs']), {'iam', 'notification'})
 
-    def test_automatic_push_leaves_direct_changes_to_service_ci(self):
-        self.assertEqual(names(['gateway/src/BizConnect.Gateway/Program.cs'], automatic=True), set())
+    def test_shared_and_direct_changes_are_built_once(self):
         self.assertEqual(names(['building-blocks/Caching/Cache.cs',
-                               'gateway/src/BizConnect.Gateway/Program.cs'], automatic=True), set(SERVICES)-{'gateway', 'ai'})
+                                'gateway/src/BizConnect.Gateway/Program.cs']), set(SERVICES)-{'ai'})
 
-    def test_reusable_workflow_change_does_not_duplicate_existing_callers(self):
-        self.assertEqual(names(['.github/workflows/service-ci.yml'], automatic=True),
-                         set(SERVICES)-{'billing-payment', 'community-event'})
+    def test_ci_definition_change_rebuilds_every_service(self):
+        for path in ('.github/workflows/service-ci.yml', '.github/workflows/build-images.yml'):
+            with self.subTest(path=path):
+                self.assertEqual(names([path]), set(SERVICES))
 
     def test_empty_or_deployment_only_changes_select_no_services(self):
         self.assertEqual(names([]), set())
@@ -94,22 +100,19 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual({row['service'] for row in json.loads(result.stdout)['include']}, set(SERVICES))
 
-    def test_invalid_service_fails_without_emitting_a_matrix(self):
-        result = subprocess.run([sys.executable, '-B', str(ROOT/'deploy/ci/select_images.py'), '--services', 'unknown'],
-                                capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, '')
+    def test_manual_list_accepts_spaces(self):
+        result = subprocess.run([sys.executable, '-B', str(ROOT/'deploy/ci/select_images.py'), '--services', 'iam, gateway ,ai'],
+                                capture_output=True, text=True, env={k:v for k,v in os.environ.items() if k != 'GITHUB_OUTPUT'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([row['service'] for row in json.loads(result.stdout)['include']], ['iam', 'gateway', 'ai'])
 
-    def test_workflow_yaml_uses_dynamic_matrix_and_skip_guard(self):
-        import yaml
-        workflow = yaml.load((ROOT/'.github/workflows/publish-images.yml').read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
-        jobs = workflow['jobs']
-        self.assertEqual(jobs['publish']['needs'], 'select')
-        self.assertEqual(jobs['publish']['if'], "needs.select.outputs.has_images == 'true'")
-        self.assertEqual(jobs['publish']['strategy']['matrix'], '${{ fromJSON(needs.select.outputs.matrix) }}')
-        checkout = jobs['select']['steps'][0]
-        self.assertEqual(checkout['with']['fetch-depth'], '0')
-        self.assertEqual(workflow['on']['workflow_dispatch']['inputs']['services']['default'], 'changed')
+    def test_invalid_service_fails_without_emitting_a_matrix(self):
+        for value in ('unknown', 'iam,unknown', ','):
+            with self.subTest(value=value):
+                result = subprocess.run([sys.executable, '-B', str(ROOT/'deploy/ci/select_images.py'), '--services', value],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, '')
 
 
 if __name__ == '__main__':

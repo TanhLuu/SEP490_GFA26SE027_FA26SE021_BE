@@ -5,7 +5,9 @@ name: Cleanup Images
 # Scheduled runs use the default branch only.
 on:
   schedule:
-    - cron: "0 20 * * 6"
+    # 14:00 Sunday Vietnam time, when the self-hosted runner machine is usually on
+    # (the old 03:00 slot waited 24 hours for an offline runner and was cancelled).
+    - cron: "0 7 * * 0"
   workflow_dispatch:
     inputs:
       dry-run:
@@ -29,7 +31,8 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           # Listed explicitly: wildcard expansion would need a personal access token.
           packages: bizconnect-gateway,bizconnect-iam,bizconnect-platform-tenant,bizconnect-company-membership,bizconnect-community-event,bizconnect-b2b-networking,bizconnect-billing-payment,bizconnect-notification,bizconnect-insights-audit,bizconnect-ai,bizconnect-demo-data
-          exclude-tags: latest,branch-*,snapshot-*
+          # buildcache = shared Docker layer cache of CI (never pulled by the VPS).
+          exclude-tags: latest,branch-*,snapshot-*,buildcache
           keep-n-tagged: 5
           delete-untagged: true
           older-than: 7 days
