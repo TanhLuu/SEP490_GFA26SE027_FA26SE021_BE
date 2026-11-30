@@ -66,6 +66,8 @@ internal static class CompanyAiTransport
                 "AI_DOCUMENT_FILE_TOO_LARGE",
                 "AI_DOCUMENT_UNSUPPORTED_TYPE",
                 "AI_DOCUMENT_INVALID_FILE",
+                "AI_DOCUMENT_INVALID_ENCODING",
+                "AI_DOCUMENT_UNSUPPORTED_STRUCTURE",
                 "AI_DOCUMENT_TEXT_NOT_FOUND",
                 "AI_DOCUMENT_EXTRACTION_FAILED",
                 "AI_DOCUMENT_ARCHIVE_UNSAFE",

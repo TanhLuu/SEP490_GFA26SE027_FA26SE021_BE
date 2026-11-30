@@ -17,6 +17,9 @@ def fold(value):
 
 
 def canonical_date(raw):
+    # Numeric identifier/UUID fragments are not dates. Validate the bounded
+    # calendar shape before int/date conversion, which can otherwise overflow.
+    if not DATE.fullmatch(raw):return None
     try:
         if '-' in raw:
             year, month, day = map(int, raw.split('-'))

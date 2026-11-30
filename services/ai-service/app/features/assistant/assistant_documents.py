@@ -24,6 +24,13 @@ def selected_documents(plan, documents):
     return (documents[0]['document_id'],) if len(documents) == 1 else None
 
 
+def all_documents_requested(message):
+    text=normalized_phrase(message)
+    if re.search(r'\b(?:khong|dung|ngoai tru|tru|not|except|excluding|exclude|only|chi)\b',text):return False
+    return bool(re.search(r'\b(?:tat ca|toan bo)(?: cac)? (?:tai lieu|van ban)\b'
+        r'|\b(?:all|every)(?: (?:the|selected|available|these))? documents?\b',text))
+
+
 def explicit_document_choice(state, documents):
     """Confirm a title/response to our numbered picker without trusting an LLM guess."""
     data=json.loads(state)

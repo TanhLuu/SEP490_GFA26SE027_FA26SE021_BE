@@ -1,4 +1,4 @@
-"""Tenant/service/actor-scoped, finite conversation memory with no automatic retry."""
+"""Tenant/service/actor-scoped memory with bounded understanding and source-backed answers."""
 import asyncio
 import hashlib
 import json
@@ -29,14 +29,15 @@ from app.db.tenant_lock import lock_tenant
 from app.features.assistant.assistant_turn import (PLANNING_CAPABILITY, _clip,
     turn_metadata, planning_command)
 from app.features.assistant.assistant_planner import parse_plan, TurnPlan, planner_payload
-from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA, QueryPlanValidator
+from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA, QueryPlanValidator, verbatim_query_plan
 from app.features.assistant.intent_router import ROUTING_PROMPT, ROUTING_VALIDATOR, routing_messages, decide
+from app.features.assistant.intent_router import SCOPE_REVIEW_PROMPT, SCOPE_REVIEW_VALIDATOR, scope_review_messages
 from app.features.assistant.document_operations import (OPERATION_PROMPT, OPERATION_VALIDATOR,
     SOCIAL_PROMPT, SOCIAL_VALIDATOR, operation_messages)
 from app.features.assistant.assistant_reply import reply_prompt
 from app.features.assistant.assistant_social import social_act
 from app.features.assistant.assistant_documents import (planning_documents,
-    selected_documents, explicit_document_choice, reference_documents)
+    selected_documents, explicit_document_choice, reference_documents,all_documents_requested)
 from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, retrieval_queries
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
@@ -293,12 +294,14 @@ class ConversationService:
         document_ids=selected_documents(plan,documents)
         summary=plan.operation=='SUMMARIZE_DOCUMENT'
         explicit_choice=explicit_document_choice(state,documents)
-        if plan.document_scope == 'ALL':
+        if plan.document_scope == 'ALL' or (plan.queries and all_documents_requested(message)):
             # The catalog is presentation-bounded; ALL still means the full
             # Company's current allowlist, never only the visible first titles.
             document_ids=tuple(request.association_document_ids or ())
         elif explicit_choice:
             document_ids=explicit_choice
+        elif request.document_selection_ids and (summary or plan.operation=='COMPARE') and not plan.document_indices:
+            document_ids=tuple(request.document_selection_ids)
         elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
             document_ids=reference_documents(state,documents) or None
         elif summary and len(documents)>1 and not plan.document_indices and plan.document_scope != 'ALL':
@@ -393,49 +396,70 @@ class ConversationService:
         command=ExecutionRequest(tenant_id=request.tenant_id,capability=PLANNING_CAPABILITY,
             correlation_id=request.correlation_id,
             requested_max_output_tokens=min(256,self.settings.planning_output_tokens),messages=translation_messages(original))
-        usage=await grounded.execution.execute(command,prompt=TRANSLATION_PROMPT,response_schema=TRANSLATION_SCHEMA,
-            validator=TranslationValidator(original),repair_invalid_output=False)
+        try:
+            usage=await grounded.execution.execute(command,prompt=TRANSLATION_PROMPT,response_schema=TRANSLATION_SCHEMA,
+                validator=TranslationValidator(original),repair_invalid_output=False)
+        except ExecutionError as error:
+            if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED}:raise
+            logging.getLogger(__name__).warning('assistant_translation_skipped code=%s',error.code.value)
+            return queries,ExecutionResult(error.execution_id,'FAILED',None,None,output_repaired=True)
         translated=json.loads(usage.content)['query']
-        return list(dict.fromkeys((queries[0],translated)))[:2],usage
+        # Keep the literal question and its constraints; translation is only a third search hint.
+        return list(dict.fromkeys((*queries,translated)))[:3],usage
 
     async def _understand(self, request, command, state, grounded, fingerprint):
+        from app.features.assistant.intent_router import unresolved_detail_request,explicit_personal_lookup
+        if explicit_personal_lookup(request.user_message):
+            return TurnPlan('OUT_OF_SCOPE'),ExecutionResult(None,'SUCCEEDED',None,None)
+        if unresolved_detail_request(state):
+            return TurnPlan('ASK_CLARIFICATION'),ExecutionResult(None,'SUCCEEDED',None,None)
+        route=operation=None
         try:
             route,routing=await decide(grounded.execution,command,ROUTING_PROMPT,ROUTING_VALIDATOR,routing_messages(state))
             if route in {'CLARIFY','ACCOUNT'}:
+                route,review=await decide(grounded.execution,command,SCOPE_REVIEW_PROMPT,
+                    SCOPE_REVIEW_VALIDATOR,scope_review_messages(state))
+                routing=replace(review,output_repaired=routing.output_repaired or review.output_repaired)
+            if route in {'CLARIFY','ACCOUNT'}:
+                logging.getLogger(__name__).info('assistant_intent_decided route=%s',route)
                 return TurnPlan('ASK_CLARIFICATION' if route=='CLARIFY' else 'OUT_OF_SCOPE'),routing
             social=route=='SOCIAL'
             operation,operation_usage=await decide(grounded.execution,command,
                 SOCIAL_PROMPT if social else OPERATION_PROMPT,SOCIAL_VALIDATOR if social else OPERATION_VALIDATOR,
                 operation_messages(state,social=social))
+            logging.getLogger(__name__).info('assistant_intent_decided route=%s operation=%s',route,operation)
             if social:
                 return TurnPlan('ANSWER_DIRECTLY',social_act=operation),operation_usage
             # Intent is already resolved without catalog/old assistant factual prose.
             # This last child call only rewrites the question and selects sources.
-            command=command.model_copy(update={'messages':(*command.messages[:-1],
+            # Final-turn replay is handled before this method. Child execution metadata
+            # does not retain plan text, so a failed turn must be allowed to recompute it.
+            command=command.model_copy(update={'idempotency_key':None,'messages':(*command.messages[:-1],
                 Message(role='user',content=planner_payload(state,operation)))})
             planning = await grounded.execution.execute(command, prompt=planning_prompt(state),
                 response_schema=PLAN_SCHEMA,
                 validator=QueryPlanValidator(operation,frozenset(evidence_numbers(state)),state),
-                repair_invalid_output=True,
-                request_identity=fingerprint if request.idempotency_key is not None else None)
+                repair_invalid_output=True)
             if planning.duplicate:
                 if planning.status in {'SUCCEEDED','FAILED'}:
                     # Metadata-only child replay cannot recover a validated intent.
-                    # Do not turn that absence into an arbitrary document search.
-                    return TurnPlan('ASK_CLARIFICATION'),replace(planning,output_repaired=True)
+                    fallback=verbatim_query_plan(state,operation)
+                    if fallback is not None:return fallback,replace(planning,output_repaired=True)
                 raise ExecutionError(ErrorCode.UNAVAILABLE, planning.execution_id)
             plan=parse_plan(planning.content)
+            if plan.mode=='ASK_CLARIFICATION':
+                # Scope and operation were already understood. A standalone question
+                # can search its own words without guessing a missing referent.
+                fallback=verbatim_query_plan(state,operation)
+                if fallback is not None:plan=fallback
         except ExecutionError as invalid:
-            if invalid.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED} or invalid.execution_id is None:
+            fallback=(verbatim_query_plan(state,operation) if route=='DOCUMENTS' and operation is not None else None)
+            if invalid.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED} or fallback is None:
+                # A provider/JSON failure is a technical error, not proof that the user was unclear.
                 raise
-            async with self.database.sessions() as session:
-                failed = await session.get(AiExecution,invalid.execution_id)
-                if failed is None or failed.status!='FAILED':
-                    raise invalid
-                planning=ExecutionResult(failed.id,'FAILED',failed.provider_id,failed.model_id,
-                    output_repaired=True)
-            # Failed understanding cannot justify guessing a topic from retrieved text.
-            plan=TurnPlan('ASK_CLARIFICATION')
+            logging.getLogger(__name__).warning('assistant_query_plan_fallback code=%s',invalid.code.value)
+            plan=fallback
+            planning=ExecutionResult(invalid.execution_id,'FAILED',None,None,output_repaired=True)
         return plan, planning
 
     async def _cache_answer(self, cache, key, request, message, prompt, answer):

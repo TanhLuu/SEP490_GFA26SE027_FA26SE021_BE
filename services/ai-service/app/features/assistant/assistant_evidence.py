@@ -1,4 +1,4 @@
-"""Bounded generation and conservative verbatim answers; no extra LLM verifier call."""
+"""Bounded generation and conservative discourse-reference selection."""
 import re
 import unicodedata
 
@@ -59,8 +59,25 @@ _ASPECT_WORDS = frozenset((
 def needs_previous_context(message):
     from app.features.assistant.assistant_dialogue import rewrite_request, substantive_question, short_reply
     message = substantive_question(message)
-    folded = message.casefold()
-    words = terms(message)
-    referring = bool(_REFERENCE_WORDS.intersection(words)) or any(value in folded for value in _REFERENCE_PHRASES)
-    subjectless = bool(question_terms(message)) and set(question_terms(message)) <= _ASPECT_WORDS
+    # A reference to the currently selected document is not a reference to an old
+    # conversation topic. This normalization is only for context selection.
+    from app.features.assistant.assistant_grounding import words as folded_words
+    context_message=re.sub(r'\b(?:tài liệu|tai lieu|văn bản|van ban) (?:này|nay|đang chọn|dang chon|đã chọn|da chon)\b|\b(?:this|selected) documents?\b',
+        'document',message,flags=re.I)
+    context_text=' '.join(folded_words(context_message))
+    original_words=terms(context_message)
+    referring = (bool(_REFERENCE_WORDS.intersection(original_words))
+        or any(' '.join(folded_words(value)) in context_text for value in _REFERENCE_PHRASES)
+        or bool(re.match(r'^(?:the thi\b|vay thi\b)',context_text))
+        or any(value in context_text for value in ('biet them','noi ro hon','chi tiet hon','lan truoc',
+            'tell me more','more details','please elaborate'))
+        or bool(re.fullmatch(r'(?:(?:chon|choose) )?(?:(?:tai lieu|so|document|number) )?\d+',context_text))
+        or bool(re.fullmatch(r'(?:(?:bang|sang|in|into) )?(?:tieng anh|tieng viet|english|vietnamese)',context_text))
+        or bool(re.fullmatch(r'(?:tom tat|giai thich|viet|noi) lai',context_text)))
+    stop={*folded_words(' '.join(_STOP)),'what','which','is','are','the','does','do','please','can','you','tell','me','and','about'}
+    meaningful=set(context_text.split())-stop
+    aspects={*folded_words(' '.join(_ASPECT_WORDS)),
+        'how','much','when','where','cost','price','fee','deadline','time','duration','requirements',
+        'con','giay','to','ho','so'}
+    subjectless=bool(meaningful) and meaningful<=aspects
     return referring or subjectless or rewrite_request(message) or short_reply(message)

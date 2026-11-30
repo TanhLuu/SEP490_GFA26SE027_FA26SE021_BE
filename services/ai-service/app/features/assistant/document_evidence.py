@@ -38,7 +38,15 @@ def source_quote(quote, source):
     pattern = r'\s+'.join(re.escape(word) for word in quote.split())
     match = re.search(pattern, source)
     if match is None:
-        raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        # Small models sometimes insert a space inside a date or amount. Ignore
+        # whitespace only, then return the exact original slice. No characters,
+        # punctuation, signs, digits or capitalization may be changed.
+        positions=[index for index,char in enumerate(source) if not char.isspace()]
+        compact=''.join(source[index] for index in positions)
+        needle=''.join(char for char in quote if not char.isspace())
+        start=compact.find(needle)
+        if start<0:raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        return source[positions[start]:positions[start+len(needle)-1]+1]
     return match.group()
 
 

@@ -169,7 +169,11 @@ def planning_command(request, message, settings, history):
     from app.features.assistant.assistant_planner import planner_payload
     from app.features.assistant.planner_contract import planner_prefix
     from app.features.assistant.assistant_policy import document_history
+    from app.features.assistant.assistant_evidence import needs_previous_context
     history = document_history(history)
+    # A self-contained new question cannot inherit an old topic, clarification or quoted answer.
+    if not needs_previous_context(message):
+        history = ()
     # Reserve for the larger prefix first; add its examples only when an
     # actual grounded referent survived the history allowance.
     overhead = sum(len(m.content) for m in planner_prefix(reference=True))

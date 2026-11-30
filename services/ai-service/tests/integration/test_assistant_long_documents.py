@@ -1,0 +1,75 @@
+"""Long-document evidence retrieval against isolated PostgreSQL, without real models."""
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from sqlalchemy import select
+
+from app.db.tenancy import tenant_scope
+from app.models import AiContextChunk,AiContextDocument
+from app.features.assistant.document_reading import collect_document_evidence
+from app.features.knowledge.schemas import GroundedExecutionRequest
+from tests.integration.test_assistant_long_live import long_text
+
+pytestmark=pytest.mark.integration
+
+
+async def test_overview_samples_the_tail_and_middle_instead_of_only_the_first_chunks(ai_host):
+    tenant=await ai_host.tenant()
+    document=await ai_host.document(tenant,long_text({80:'The final annual membership fee is 7400000 VND.'}),title='Long policy')
+    question='Summarize all selected documents.'
+    command=GroundedExecutionRequest(tenant_id=tenant,correlation_id='long-overview',capability='assistant.grounded',
+        retrieval_query=question,source_types=('ASSOCIATION_DOCUMENT',),association_document_ids=(document,),
+        messages=({'role':'user','content':question},))
+    grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
+        retriever=SimpleNamespace(retrieve=AsyncMock(side_effect=AssertionError('An overview should use structural sampling'))))
+    with tenant_scope(tenant):
+        hits,total,overview=await collect_document_evidence(grounded,command,[question],True,'SUMMARIZE_DOCUMENT',question)
+    assert overview and total==80 and len(hits)==40
+    assert {hit.chunk_index for hit in hits[:2]}=={0,79}
+    assert any(25<=hit.chunk_index<=55 for hit in hits)
+    assert any('7400000' in hit.content for hit in hits)
+
+
+async def test_focused_comparison_finds_late_facts_and_preserves_each_document(ai_host):
+    tenant=await ai_host.tenant()
+    a=await ai_host.document(tenant,long_text({77:'The annual membership fee for 2025 is 4000000 VND.'}),title='Policy 2025')
+    b=await ai_host.document(tenant,long_text({79:'The annual membership fee for 2026 is 2000000 VND.'}),title='Policy 2026')
+    hidden=await ai_host.document(tenant,long_text({77:'The annual membership fee is 99000000 VND.'}),title='Unselected policy')
+    question='Compare annual membership fees in 2025 and 2026 across all selected documents.'
+    ai_host.models.operation_outputs=[{'operation':'COMPARE'}]
+    ai_host.models.query_outputs=[{'query':question,'subject':'annual membership fees','document_indices':[]}]
+    ai_host.models.calls.clear()
+    response=await ai_host.client.post('/internal/ai/assistant/answer',headers=ai_host.headers(tenant),json={
+        'tenant_id':str(tenant),'user_message':question,'retrieval_query':question,
+        'source_types':['ASSOCIATION_DOCUMENT'],'association_document_ids':[a,b,hidden],'document_selection_ids':[a,b]})
+    assert response.status_code==200,response.text
+    body=response.json()
+    assert '4000000' in body['content'] and '2000000' in body['content']
+    assert {row['external_document_id'] for row in body['citations']}=={a,b}
+    assert body['read_coverage']['partial'] and body['read_coverage']['chunks_available']==160
+    assert '99000000' not in str(ai_host.models.calls)
+
+
+async def test_adjacent_exception_is_retrieved_with_the_same_active_tenant_filters(ai_host):
+    tenant=await ai_host.tenant()
+    document=await ai_host.document(tenant,long_text({
+        77:'Annual membership renewal requests qualify for the published refund policy.',
+        78:'Exception: annual membership renewal fees are not refunded after the deadline.'}),title='Renewal policy')
+    question='What is the annual membership renewal refund policy?'
+    command=GroundedExecutionRequest(tenant_id=tenant,correlation_id='long-adjacent',capability='assistant.grounded',
+        retrieval_query=question,source_types=('ASSOCIATION_DOCUMENT',),association_document_ids=(document,),
+        messages=({'role':'user','content':question},))
+    with tenant_scope(tenant):
+        async with ai_host.database.sessions() as session:
+            rows=(await session.execute(select(AiContextChunk,AiContextDocument).join(AiContextDocument).where(
+                AiContextDocument.external_document_id==document,AiContextChunk.chunk_index==76))).all()
+        chunk,stored=rows[0]
+        from app.features.knowledge.schemas import ContextHit
+        anchor=ContextHit(chunk.id,stored.id,stored.source_id,'ASSOCIATION_DOCUMENT',str(tenant),document,'1',
+            stored.title,76,chunk.content,chunk.content_sha256,.5)
+        grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
+            retriever=SimpleNamespace(retrieve=AsyncMock(return_value=(anchor,))))
+        hits,_,_=await collect_document_evidence(grounded,command,[question],False,'ANSWER',question)
+    assert any('Exception:' in hit.content and 'not refunded' in hit.content for hit in hits)
+    assert {hit.external_document_id for hit in hits}=={document}

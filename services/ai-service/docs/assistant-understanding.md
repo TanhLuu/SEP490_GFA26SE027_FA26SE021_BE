@@ -1,0 +1,231 @@
+# Document question understanding
+
+The assistant resolves the current request before reading only the caller's permitted,
+active documents. Lexical/vector retrieval and source-bound citation validation remain in place.
+
+- A standalone question starts a new topic. Bounded history is supplied only for follow-ups,
+  document-picker replies and requests to restate/translate a previous answer.
+- Routing distinguishes document policies from actual personal account/payment state.
+  Unaccented Vietnamese and colloquial requests are supported by the intent prompts.
+- Scope and operation decisions opt into ExecutionService's single invalid-output repair.
+  Authorization, quota and provider failures are never converted to clarification replies.
+- An initial CLARIFY/ACCOUNT decision receives one independent scope check with user
+  context only. This reduces false rejection, but does not make a weak model reliable.
+- A whole-message request such as "tell me more" without a user subject asks for
+  clarification before inference. Clear personal live-account lookups stay outside
+  document answering; polite wording and hypothetical/document-policy questions do not
+  trigger that conservative guard.
+- When scope and operation are already valid, a failed query rewrite may search the exact
+  original standalone question. It never guesses a follow-up subject or expands document access.
+- Genuine unresolved references still ask for clarification. Exhausted technical failures
+  return existing error codes so the client can show a retry action.
+- Final-turn idempotency is retained. Read-only child decisions can be recomputed on retry:
+  their execution metadata does not persist the plan text needed to resume a failed turn.
+- The original question, resolved query and optional English hint share a three-query limit
+  and the existing total chunk/read budget. Results are fused before final relevance ranking,
+  rather than letting the first query consume the entire evidence budget.
+- Invalid optional translation retains the original queries. Synthesis must answer the
+  requested field, preserve conditions/negation and cite the supporting source passages.
+  Translation hints never enter source reading, synthesis or evidence review as a
+  resolved question. Query planning can restore missing Vietnamese accents while the
+  literal user question is preserved.
+- Evidence selection never sees the generated draft, which could contaminate its sources.
+  Single-document answering uses an independent evidence check after drafting; multi-document
+  answering selects and validates evidence per document before drafting.
+  Fabricated quotes/IDs fail validation, with at most one structured-output repair.
+  Whitespace-only formatting differences, including a space inside a date, recover the
+  exact original source slice; changing a digit, punctuation or negation is rejected.
+- Each answer paragraph is checked against those narrower proofs, rather than an entire
+  chunk containing unrelated fees. Conservative wording checks prefer exact source extracts
+  when prose introduces new concepts or when negation/multiple values could be misbound.
+  These checks are safeguards, not a general semantic-entailment proof.
+- Invalid/truncated synthesis may recover through a verified original-source extract.
+  Authorization, quota, provider timeout and a context window too small for verification
+  remain errors. Missing evidence follows the existing no-evidence response contract.
+- Single-document summaries recovered as extracts are marked partial. Multi-document
+  coverage is marked partial when reading/proof/output budgets omit sources or evidence,
+  not simply because the final presentation uses exact quotations.
+
+The answer-cache revision changes with this behavior; old cache entries are not reused.
+No conversation, provider/model configuration, embedding or retention data is reset.
+
+Validation must distinguish deterministic regression tests from live-model quality checks.
+A green API test with fake model HTTP does not establish the accuracy of a deployed model.
+
+## Repeatable local-model evaluation
+
+The default suite uses disposable PostgreSQL, fake model HTTP, and skips live inference.
+The live suite uses the same isolated database with synthetic policy text and forwards
+model HTTP only to local Ollama (`127.0.0.1:11434`). It never uses the application's
+existing database, credentials, provider registry or conversation history.
+
+From `services/ai-service`, with Docker and the named Ollama models already available:
+
+```powershell
+$env:PYTHONUTF8='1'
+$env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
+.venv/Scripts/python.exe -B -m pytest tests/integration/test_assistant_live.py -q -s -p no:cacheprovider
+Remove-Item Env:BIZCONNECT_LIVE_MODEL
+```
+
+`nomic-embed-text` is the embedding model for this evaluation. Changing the evaluated
+chat model does not change runtime model selection or grant models outside a purchased
+plan. Production use still requires an enabled provider/model and the plan entitlement
+to that model. Register/check them through the existing administration workflow.
+
+Evaluate each model with the same dataset; record failures as well as passes. These
+small synthetic checks do not establish accuracy on every uploaded document or latency
+under concurrent load. In particular, `qwen2.5:3b` still misclassifies some clear policy
+questions after the safeguards; it should not be treated as quality-qualified by unit tests.
+The single-document evidence check adds one bounded model call per generated answer;
+negative scope decisions can add one more. Retry bounds and existing timeouts stay in force.
+
+## Multiple documents
+
+- Reading batches rotate between documents, including when the first document is long.
+  The normal read budget provides a first slot for each document when that fits the
+  existing configured call limit. Input/output/context limits are not removed.
+- Two passages is a per-document/batch selection limit, not a limit for the entire
+  answer. Exact facts duplicated in different documents retain both provenances.
+- For a requested multi-document overview/comparison, the entire short source corpus
+  is kept when all available chunks fit the citation/context limits and each body is
+  at most 700 characters. It is not passed through a lossy relevance selector. The
+  synthesis receives every original body; omitted-source drafts fall back to labelled
+  originals. `read_calls=0` here means no auxiliary extraction calls, not missing evidence.
+- Each document may answer only one part of a compound question or one side/year of
+  a comparison. It is not rejected for failing to answer the whole question alone.
+- Source selection and verbatim validation happen once before multi-source synthesis.
+  Existing valid reading results are reused. Question-specific direct retrieval chunks
+  or invalid-reading fallback chunks require the independent per-document selector;
+  the complete short overview/comparison path retains its entire original evidence.
+- That selector uses the existing read-call setting as its bounded recovery budget;
+  it does not retry a whole conversation. Timeout, entitlement and quota errors remain
+  errors. A malformed source review may be omitted with partial coverage when other
+  independently verified sources remain.
+- The final draft must cite every document contributing selected proof. An omitted
+  source or unsafe paraphrase falls back to separately labelled original extracts.
+  Displayed titles are exact authorized metadata, not a priority assigned by the model.
+- Comparisons preserve each amount, applicable period and condition. A higher ingestion
+  revision or later upload alone does not make a policy legally effective or override
+  a conflicting document. Source-attributed differences remain visible.
+- An explicit unqualified request for all documents retains the full caller-supplied
+  allowlist, including approved documents whose index has not arrived. Missing sources,
+  exhausted budgets or evidence omitted from a summary cause partial coverage.
+- Only bounded calendar-shaped strings enter date conversion. Oversized or malformed
+  identifier components cannot cause an overflow while preparing a multi-document plan.
+- Permission/activity/version checks run again before committing the answer. A source
+  revoked during synthesis cannot be published as a successful grounded answer.
+
+Opt-in multi-document checks use the same local Ollama and isolated PostgreSQL setup:
+
+```powershell
+$env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
+.venv/Scripts/python.exe -B -m pytest tests/integration/test_assistant_multi_live.py -q -s -p no:cacheprovider
+Remove-Item Env:BIZCONNECT_LIVE_MODEL
+```
+
+They cover five complementary documents, a compound procedure/fee/activation question,
+conflicting amounts, duplicate facts, hidden/foreign sources and different effective
+years with intentionally different ingestion revisions. These synthetic checks do not
+prove exhaustive accuracy on an arbitrary number of real documents, OCR or concurrent load.
+
+## Long documents
+
+- A question about particular facts, including a topic-specific summary, uses lexical/vector
+  retrieval per selected document rather than reading only its first chunks. This separate
+  search is capped at five document scopes; broader allowlists retain the bounded global
+  search. The original/resolved/translation search-query limit remains three, and query
+  embeddings are reused by the existing tenant/model cache.
+- Comparisons search for each document's side of the question, including a policy near
+  the end of a long file. Adjacent chunks are fetched through the same tenant, allowlist,
+  active/expiry and physical-version filters to retain nearby qualifications or table context.
+- Question-focused evidence can use whole original sentence windows. Windows do not cut
+  inside sentences/numbers to satisfy a character limit. An overly long sentence or weak
+  incidental keyword match is left to the bounded reader, not presented as proven evidence.
+  The original chunk ID/hash remains unchanged and is revalidated before publication.
+- General overviews instead sample eight regions of each document. The first and actual
+  last chunks are prioritized, followed by middle regions; source metadata/IDs are ranked
+  in SQL before fetching bounded original text. Sampling is not a claim to have read every
+  page, and omitted chunks/read batches keep partial coverage visible.
+- A multi-source draft must cover every selected proof, including a second qualifying
+  clause from the same document. An explicit empty answer is treated as missing evidence,
+  rather than replaced with unrelated raw excerpts.
+
+Opt-in live checks now also include 80-section synthetic documents, 80–240 indexed chunks
+per scenario, facts at sections 41–79, a condition in the final section, and an absent topic:
+
+```powershell
+$env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
+.venv/Scripts/python.exe -B -m pytest tests/integration/test_assistant_long_live.py -q -s -p no:cacheprovider
+Remove-Item Env:BIZCONNECT_LIVE_MODEL
+```
+
+These checks exercise already extracted/indexed text. They do not test PDF layout recovery,
+OCR, image-only scans, every cross-reference/table structure or unlimited document size.
+There is no migration, re-embedding of existing data, change to package entitlements or
+automatic selection of a stronger runtime model.
+
+## Actual association file uploads and Word tables
+
+Association knowledge accepts TXT (UTF-8), binary Word DOC, and DOCX. PDF is not
+an accepted association upload. The multipart tests submit original bytes to
+`/internal/ai/context/files`; extraction, validation, SQL chunk storage, embeddings,
+retrieval, answer checking and citation generation use the normal application path.
+Their PostgreSQL databases are disposable. The binary DOC fixture is synthetic;
+Office is not a runtime or CI dependency (the passive Node reader is required).
+
+DOCX tables preserve their physical grid, including horizontal spans, vertical
+groups and omitted cells. Explicit Word header flags take precedence. Recognizable
+header labels can be inferred conservatively; unknown rows retain neutral column
+coordinates rather than being promoted to headers. Multirow headers keep their
+parent/year paths. Duplicate/blank column labels remain distinguishable. A merged
+data cell across several fields is labelled by its span, without assigning its
+value to each field. Malformed geometry, unsupported legacy `hMerge` markup and
+excessively nested tables fail closed. This is not a guarantee of understanding
+every visual layout or distinguishing data from every unmarked textual header.
+
+```powershell
+.venv/Scripts/python.exe -B -m pytest tests/documents tests/integration/test_document_files.py -q -p no:cacheprovider
+$env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
+.venv/Scripts/python.exe -B -m pytest tests/integration/test_document_files_live.py -q -s -p no:cacheprovider
+Remove-Item Env:BIZCONNECT_LIVE_MODEL
+```
+
+The opt-in model checks exercise real UTF-8 BOM TXT, genuine DOC, multilevel DOCX
+fee tables, headerless tables, a table near the end of an 80-section DOCX, three
+mixed-format sources, and an unknown company with no supporting fee record.
+The deterministic API checks also cover re-upload/version replacement, tenant and
+writer boundaries, contradictory types, corruption, empty files and size/page limits.
+
+## Numbering, notes and encoding
+
+DOCX extraction reconstructs decimal/zero-padded, alphabetic and Roman list markers,
+including multilevel placeholders, start overrides, restart rules and inherited
+paragraph numbering. Bullet markers dependent on an Office symbol font use a neutral
+bullet. Linked numbering definitions and section-break restarts that the reader cannot
+resolve safely are rejected. Six synthetic numbering sequences were independently
+compared with Microsoft Word, including an explicit three-level restart. Word is used
+only for that local comparison, never by the upload service or CI.
+
+Referenced DOCX footnotes/endnotes are inserted at their original reference position
+with a clear note label, including notes inside table cells and tables inside notes.
+Unreferenced notes do not enter the searchable text. Repeated references reuse the
+same extracted note without incrementing its list counters again. Missing/recursive
+notes, external note relationships and unresolved tracked changes are rejected rather
+than silently dropping a qualification. Existing bounds on archives, extracted text,
+nesting, pages and upload bytes still apply.
+
+TXT is decoded strictly as UTF-8 (BOM allowed), with no automatic encoding guess.
+Invalid byte sequences return `AI_DOCUMENT_INVALID_ENCODING` (422). Unsupported Word
+structures return `AI_DOCUMENT_UNSUPPORTED_STRUCTURE` (422). Company-Membership passes
+through these allowlisted codes and retains them on a failed upload; the Web batch,
+replacement and failed-document displays explain recovery. Valid UTF-8 that already
+contains incorrectly converted characters is not automatically repaired.
+
+The production DOC parser also requires Node and its locked `word-extractor` dependency.
+Both AI test workflows install them before running the real binary-DOC checks. The
+opt-in live suite also covers querying an automatic step number and a refund exception
+present only in a footnote.
+
+Numbering rules used during implementation: [level restart](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.levelrestart?view=openxml-3.0.1)
+and [start override](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.startoverridenumberingvalue?view=openxml-3.0.1).

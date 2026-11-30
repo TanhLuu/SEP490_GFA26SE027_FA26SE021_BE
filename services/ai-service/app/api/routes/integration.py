@@ -54,7 +54,7 @@ def response(request, call, result):
     return JSONResponse(jsonable_encoder(result), headers={"X-Correlation-Id":call.correlation_id})
 
 
-@router.post("/context/files", description=DESCRIPTION + " TXT/text-PDF/DOCX only; no OCR. Original files are not retained.",
+@router.post("/context/files", description=DESCRIPTION + " Association knowledge accepts TXT/DOC/DOCX only; no OCR. Original files are not retained.",
              openapi_extra=UPLOAD_OPENAPI)
 async def ingest_file(request: Request, call: Call):
     result, extracted, version = await IngestFileCommandHandler().handle(IngestFileCommand(request))

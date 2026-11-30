@@ -8,10 +8,15 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 from docx import Document
 from docx.table import Table
+from docx.text.paragraph import Paragraph
+from docx.oxml.ns import qn
 from pypdf import PdfReader
 
 from app.core.config import Settings
 from app.documents.models import DocumentError
+from app.documents.docx_tables import table_lines
+from app.documents.docx_numbering import Numbering
+from app.documents.docx_notes import Notes
 
 # Parser diagnostics can quote untrusted document metadata. Suppress them,
 # rather than log raw parser warnings/exceptions through the hosting root.
@@ -30,7 +35,10 @@ def bounded_parts(parts, max_chars: int) -> str:
 
 
 def extract_txt(data: bytes, settings: Settings) -> tuple[str, None]:
-    text = data.decode("utf-8-sig", errors="strict")
+    try:
+        text = data.decode("utf-8-sig", errors="strict")
+    except UnicodeDecodeError:
+        raise DocumentError("AI_DOCUMENT_INVALID_ENCODING", 422) from None
     # Only UTF-8 is supported; do not guess legacy or UTF-16 encodings.
     if any((ord(c) < 32 and c not in "\t\n\r") or ord(c) == 127 for c in text):
         raise DocumentError("AI_DOCUMENT_INVALID_FILE")
@@ -121,25 +129,31 @@ def docx_declared_pages(data: bytes) -> int | None:
 def extract_docx(data: bytes, settings: Settings) -> tuple[str, int | None]:
     validate_docx_archive(data, settings)
     document = Document(BytesIO(data))
-    def text_blocks(container):
-        for block in container.iter_inner_content():
+    if any(next(document.element.iter(qn('w:' + tag)), None) is not None
+           for tag in ('ins', 'del', 'moveFrom', 'moveTo')):
+        raise DocumentError('AI_DOCUMENT_UNSUPPORTED_STRUCTURE')
+    numbering = Numbering(document)
+    notes = Notes(document, settings.context_max_document_chars)
+    note_numbering = {kind: Numbering(document) for kind in ('footnote', 'endnote')}
+
+    def render_note(note, kind):
+        blocks = (Paragraph(child, document) if child.tag == qn('w:p') else Table(child, document)
+                  for child in note if child.tag in {qn('w:p'), qn('w:tbl')})
+        return bounded_parts(text_blocks(blocks, 1, note_numbering[kind]),
+                             settings.context_max_document_chars).replace('\n', ' / ')
+
+    def text_blocks(container, depth=0, lists=None):
+        lists = numbering if lists is None else lists
+        if depth > 16:
+            raise DocumentError('AI_DOCUMENT_INVALID_FILE')
+        blocks = container.iter_inner_content() if hasattr(container, 'iter_inner_content') else container
+        for block in blocks:
             if isinstance(block, Table):
-                headers = None
-                for row in block.rows:
-                    # Merged cells may repeat the same XML cell; retain it once.
-                    cells, seen = [], set()
-                    for cell in row.cells:
-                        if cell._tc in seen:
-                            continue
-                        seen.add(cell._tc)
-                        cells.append(" / ".join(part.strip() for part in text_blocks(cell) if part.strip()))
-                    if headers is None:
-                        headers = cells
-                        yield " | ".join(cells)
-                    elif len(cells) == len(headers) and all(headers):
-                        yield " | ".join(f"{header}: {value}" for header, value in zip(headers, cells))
-                    else:
-                        yield " | ".join(cells)
+                def cell_text(cell):
+                    return bounded_parts((part.strip() for part in text_blocks(cell, depth + 1, lists) if part.strip()),
+                                         settings.context_max_document_chars).replace('\n', ' / ')
+                yield from table_lines(block, cell_text)
             else:
-                yield block.text
+                yield lists.prefix(block) + notes.text(block, render_note)
+
     return bounded_parts(text_blocks(document), settings.context_max_document_chars), None

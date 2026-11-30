@@ -65,6 +65,12 @@ def postgres():
 class ModelHttp:
     def __init__(self):
         self.calls = []
+        self.routing_outputs = []
+        self.query_outputs = []
+        self.answer_outputs = []
+        self.review_outputs = []
+        self.operation_outputs = []
+        self.read_outputs = []
 
     async def handle(self, request):
         assert request.url.host == "models.integration.test", "Unexpected external model destination"
@@ -74,16 +80,25 @@ class ModelHttp:
             return httpx.Response(200, json={"data": [{"index": i, "embedding": [1.0, .5, .25]} for i, _ in enumerate(body["input"])]})
         properties = body.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {})
         if "route" in properties:
-            content = {"route": "DOCUMENTS"}
+            content = self.routing_outputs.pop(0) if self.routing_outputs else {"route": "DOCUMENTS"}
         elif "operation" in properties:
-            content = {"operation": "ANSWER"}
+            content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif "query" in properties:
-            content = {"query": QUESTION, "subject": "membership fee", "document_indices": []}
+            content = self.query_outputs.pop(0) if self.query_outputs else {"query": QUESTION, "subject": "membership fee", "document_indices": []}
         elif "sections" in properties:
-            content = {"sections": [{"text": ANSWER, "sources": [1]}]}
+            content = self.answer_outputs.pop(0) if self.answer_outputs else {"sections": [{"text": ANSWER, "sources": [1]}]}
+        elif "verdict" in properties:
+            sources=json.loads(body['messages'][-1]['content'])['sources']
+            content = self.review_outputs.pop(0) if self.review_outputs else {
+                "verdict":"SUPPORTED","passages":[{"source":1,
+                    "quote":ANSWER if ANSWER in sources[0]['quote'] else sources[0]['quote'][:700]}]}
+        elif "passages" in properties:
+            sources=json.loads(body['messages'][-1]['content'])['sources']
+            content=self.read_outputs.pop(0) if self.read_outputs else {'passages':[
+                {'source':i,'quote':source.get('content',source.get('quote'))[:1200]} for i,source in enumerate(sources[:2],1)]}
         else:
             raise AssertionError(f"Unexpected model contract: {sorted(properties)}")
-        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": json.dumps(content)}, "finish_reason": "stop"}]})
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": content if isinstance(content,str) else json.dumps(content)}, "finish_reason": "stop"}]})
 
 
 class AiTestHost:
@@ -117,10 +132,10 @@ class AiTestHost:
             source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_revision=1, source_evaluated_at=now,
             ai_models=refs, ai_usage_limits={"analyses_per_month": analyses}))
 
-    async def document(self, tenant, text=ANSWER, *, external_id=None, title="Membership fee policy", index=True, source_type="ASSOCIATION_DOCUMENT"):
+    async def document(self, tenant, text=ANSWER, *, external_id=None, title="Membership fee policy", index=True, source_type="ASSOCIATION_DOCUMENT", source_version="1"):
         identity = str(external_id or uuid4())
         request = ContextIngestionRequest(tenant_id=tenant, source_type=source_type, external_source_id=str(tenant),
-            external_document_id=identity, source_version="1", title=title, content=text)
+            external_document_id=identity, source_version=source_version, title=title, content=text)
         with tenant_scope(tenant):
             service = ContextIngestionService(self.database, self.settings)
             if index:
