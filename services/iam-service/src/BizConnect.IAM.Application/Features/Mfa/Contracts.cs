@@ -12,6 +12,8 @@ public sealed class TotpOptions
     public TimeSpan RecentMfaLifetime { get; set; } = TimeSpan.FromMinutes(10);
     public TimeSpan SetupLifetime { get; set; } = TimeSpan.FromMinutes(15);
     public int RecoveryCodeCount { get; set; } = 10;
+    /// <summary>Administrators and association staff must enrol MFA. A demo environment may turn this off; MFA stays optional.</summary>
+    public bool MandatoryForAdministrators { get; set; } = true;
 }
 public sealed class MfaPasswordRequest { public string CurrentPassword { get; init; } = ""; }
 /// <summary>Re-authentication before a sensitive action in another service: the password, plus a TOTP code when MFA is on.</summary>
