@@ -22,7 +22,7 @@ public static class EngagementDashboard
         var assessment=result?.Assessment;var facts=result?.Facts;
         var recommendation=assessment is null||job is null?null:new EngagementNarrativeView(job.AnalysisId!.Value,
             "UNKNOWN",string.Join("\n",assessment.SuggestedActions),true,RationaleSource.AI,assessment,facts);
-        return new(member.CompanyId,member.MembershipId,facts?.CompanyName,facts?.Industries??[],
+        return new(member.CompanyId,member.MembershipId,member.CompanyName,facts?.Industries??[],
             assessment is null?null:job?.CompletedAt, assessment?.Observations??[],assessment is null?null:job?.SubjectVersion,
             recommendation,member.MembershipId!=Guid.Empty,assessment,facts);
     }
@@ -42,8 +42,8 @@ public static class EngagementDashboard
         return query.Sort switch
         {
             EngagementSort.Attention => rows.OrderBy(r => r.Flag?.Classification == EngagementClassification.NEEDS_ATTENTION ? 0 : 1)
-                .ThenByDescending(r => r.Flag?.Probability ?? -1).ThenBy(r => r.CompanyName),
-            EngagementSort.TermEnd => rows.OrderBy(r => r.Flag?.DaysToTermEnd ?? int.MaxValue).ThenBy(r => r.CompanyName),
+                .ThenByDescending(r => r.Flag?.Probability ?? -1).ThenBy(r => r.CompanyName).ThenBy(r => r.CompanyId),
+            EngagementSort.TermEnd => rows.OrderBy(r => r.Flag?.DaysToTermEnd ?? int.MaxValue).ThenBy(r => r.CompanyName).ThenBy(r => r.CompanyId),
             _ => rows.OrderBy(r => r.CompanyName).ThenBy(r => r.CompanyId)
         };
     }

@@ -47,7 +47,18 @@ public sealed class EngagementSignalStore(CompanyMembershipDbContext db, TenantF
     private async Task<EngagementMemberPage> PageAsync(Guid? tenant, Guid? after, int size, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
-        var rows = await db.Memberships.AsNoTracking().Where(EngagementMembershipFacts.AssessmentCandidate).Where(x => (tenant == null || x.TenantId == tenant) && (after == null || x.MembershipId.CompareTo(after.Value) > 0) && db.MembershipPackageSubscriptions.Any(term => term.MembershipId == x.MembershipId && term.Status == PackageSubscriptionStatus.PAID && term.StartsAt <= now && term.EndsAt != null)).OrderBy(x => x.MembershipId).Take(size + 1).Select(x => new EngagementMember(x.TenantId, x.CompanyId, x.MembershipId)).ToListAsync(ct);
+        var rows = await db.Memberships.AsNoTracking()
+            .Where(EngagementMembershipFacts.AssessmentCandidate)
+            .Where(m => (tenant == null || m.TenantId == tenant) && (after == null || m.MembershipId.CompareTo(after.Value) > 0))
+            .Where(m => db.MembershipPackageSubscriptions.Any(term => term.MembershipId == m.MembershipId &&
+                term.Status == PackageSubscriptionStatus.PAID && term.StartsAt <= now && term.EndsAt != null))
+            .OrderBy(m => m.MembershipId)
+            .Take(size + 1)
+            .Select(m => new EngagementMember(m.TenantId, m.CompanyId, m.MembershipId,
+                tenant == null ? null : db.Companies.Where(company => company.CompanyId == m.CompanyId)
+                    .Select(company => string.IsNullOrWhiteSpace(company.DisplayName) ? company.LegalName : company.DisplayName)
+                    .FirstOrDefault()))
+            .ToListAsync(ct);
         return new(rows.Take(size).ToArray(), rows.Count > size ? rows[size - 1].MembershipId : null);
     }
 }

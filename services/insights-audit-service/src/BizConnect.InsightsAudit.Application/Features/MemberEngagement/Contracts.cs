@@ -3,7 +3,7 @@ using BizConnect.InsightsAudit.Domain.Enums;
 
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 
-public sealed record EngagementMember(Guid TenantId, Guid CompanyId, Guid MembershipId);
+public sealed record EngagementMember(Guid TenantId, Guid CompanyId, Guid MembershipId, string? CompanyName = null);
 public sealed record EngagementMemberPage(IReadOnlyList<EngagementMember> Items, Guid? Next);
 public sealed record MembershipRenewalFact(string Status, DateTimeOffset? EndsAt, bool Renewed);
 

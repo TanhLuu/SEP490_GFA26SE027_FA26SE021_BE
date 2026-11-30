@@ -12,7 +12,7 @@ public interface IEngagementSignalReader
     Task<T> ReadAsync<T>(ReadEngagementSignalsQuery request, Func<MembershipPackageSubscription[], Guid[]> versionIdsFor, Func<EngagementSignalSnapshot, T> select, CancellationToken ct);
 }
 
-public sealed record EngagementMember(Guid TenantId, Guid CompanyId, Guid MembershipId);
+public sealed record EngagementMember(Guid TenantId, Guid CompanyId, Guid MembershipId, string? CompanyName = null);
 public sealed record EngagementMemberPage(IReadOnlyList<EngagementMember> Items, Guid? Next);
 /// <summary>Active or expired memberships with paid term history, keyset-paged by membership id; tenant null = platform scope.</summary>
 public interface IEngagementMemberReader

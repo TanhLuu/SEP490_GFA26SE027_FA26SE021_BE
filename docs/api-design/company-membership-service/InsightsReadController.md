@@ -393,7 +393,8 @@ Schema `EngagementMemberPage` (ví dụ):
     {
       "tenantId": "11111111-1111-4111-8111-111111111111",
       "companyId": "11111111-1111-4111-8111-111111111111",
-      "membershipId": "11111111-1111-4111-8111-111111111111"
+      "membershipId": "11111111-1111-4111-8111-111111111111",
+      "companyName": "Công ty An Việt"
     }
   ],
   "next": null
@@ -406,6 +407,7 @@ Schema `EngagementMemberPage` (ví dụ):
 | `items[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].membershipId` | ID hội viên | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].companyName` | Tên hiển thị hiện tại của doanh nghiệp, dùng tên pháp lý nếu thiếu tên hiển thị | `string` | Cho phép null | Chỉ trả tên khi truy vấn theo hiệp hội | `"Công ty An Việt"` |
 | `next` | Trường `Next` của `EngagementMemberPage` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
