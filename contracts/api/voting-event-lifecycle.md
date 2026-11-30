@@ -2,14 +2,16 @@
 
 ## Biểu quyết
 
-- AA/nhân sự có `COMMUNITY_VOTING_MANAGE` tạo, sửa nháp, mở/đóng/hủy và công bố kết quả. Quyền thao tác tiếp tục phụ thuộc tính năng `VOTING` của gói nền tảng.
+- AA/nhân sự có `COMMUNITY_VOTING_MANAGE` tạo, sửa nháp, mở, đóng hoặc hủy phiên. Quyền thao tác phụ thuộc tính năng `VOTING` của gói nền tảng.
 - `POST /api/tenants/{tenant}/voting-sessions/{id}/open` nhận `{}`. Không nhận bộ lọc gói hội viên. Company chốt mọi doanh nghiệp ACTIVE có hội viên ACTIVE, chưa hết hạn trong hiệp hội; tối đa 10.000 hội viên mỗi phiên.
 - `minimumTurnoutPercent` mặc định 50, nhận giá trị lớn hơn 0 đến 100, tối đa hai chữ số thập phân. Chỉ sửa khi còn nháp. Ngưỡng phiếu tối thiểu = làm tròn lên `totalEligible × minimumTurnoutPercent / 100`.
 - Kết quả bổ sung `minimumTurnoutPercent`, `requiredVotes`, `quorumReached`, `recognized`. Không đủ tỷ lệ: vẫn xem số phiếu, không công nhận kết quả. Quy tắc chọn phương án tính riêng trên số phiếu đã bỏ. Kết quả đang mở là tạm thời.
 - Mỗi hội viên một phiếu kín; không sửa/rút phiếu. Bảng ballot không lưu membership/account/company của người bỏ phiếu.
 - AA có `COMMUNITY_VOTING_READ` xem `GET .../{id}/participants?page=1&pageSize=20&hasVoted=true`. Đáp ứng phân trang gồm `membershipId`, `companyName`, `hasVoted`; không có lựa chọn hay thời điểm bỏ phiếu. Bỏ `hasVoted` để xem tất cả.
 - Business đọc `GET .../available` gồm cả lịch sử đã đóng/hủy của mình. Các truy vấn lịch sử vẫn kiểm tra danh tính, phạm vi hiệp hội và snapshot; không yêu cầu hiệp hội tiếp tục mua tính năng VOTING. Bỏ phiếu vẫn kiểm tra tính năng và khoảng thời gian.
-- Worker đóng phiên hết giờ. Thông báo mở phiên gửi từ thời điểm `opensAt`, theo snapshot; thông báo kết quả chỉ phát sau khi AA công bố. In-app/FCM dùng luồng Notification hiện có và chống gửi trùng theo event ID.
+- Khi người quản lý đóng phiên hoặc worker đóng phiên hết giờ, `PUBLISHED_AFTER_CLOSE` công bố kết quả tổng hợp cho danh sách hội viên đã chốt. `publishedAt` bằng `closedAt`. Với `INTERNAL_ONLY`, kết quả chỉ hiển thị trong trang quản trị và `publishedAt` là null.
+- Việc công bố ghi một thông báo `VOTING_RESULTS_PUBLISHED` cùng giao dịch với phiên. In-app/FCM dùng luồng Notification hiện có. Thông báo mở phiên được gửi từ `opensAt` cho danh sách đã chốt.
+- Phiên `PUBLISHED_AFTER_CLOSE` đã đóng trước khi áp dụng quy tắc tự động và còn `publishedAt = null` vẫn chờ người quản lý công bố qua `POST .../{id}/publish-results`.
 - Phiên cũ có `minimum_turnout_percent = NULL`: giữ nguyên quy tắc cũ, không tự áp 50%.
 
 ## Sự kiện

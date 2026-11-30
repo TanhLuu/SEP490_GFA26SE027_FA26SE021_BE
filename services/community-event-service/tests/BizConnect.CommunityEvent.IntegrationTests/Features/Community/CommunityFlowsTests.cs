@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.CommunityEvent.Application.Features.CheckIn;
+using BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceCommunityLifecycle;
 using BizConnect.CommunityEvent.Application.Features.Notices;
 using BizConnect.CommunityEvent.Application.Features.Notices.Commands.DispatchNoticeDelivery;
 using BizConnect.CommunityEvent.Application.Features.Voting;
@@ -20,6 +21,77 @@ using Xunit;
 namespace BizConnect.CommunityEvent.IntegrationTests.Features.Community;
 public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
+    [Theory]
+    [InlineData(false, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
+    [InlineData(true, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
+    [InlineData(false, VotingResultVisibility.INTERNAL_ONLY, false)]
+    [InlineData(true, VotingResultVisibility.INTERNAL_ONLY, false)]
+    [InlineData(true, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, true)]
+    public async Task ClosingVoting_PersistsVisibilityAndQueuesOneNoticeWhenShared(bool due, VotingResultVisibility visibility, bool closeConcurrently)
+    {
+        var tenant = await TenantAsync();
+        Authenticate(tenant);
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        var now = Factory.Clock.GetUtcNow();
+        var session = new VotingSession
+        {
+            VotingSessionId = Guid.NewGuid(), TenantId = tenant, Title = "Voting results",
+            Status = VotingSessionStatus.OPEN, OpensAt = now.AddHours(-1), ClosesAt = due ? now : now.AddHours(1),
+            ResultVisibility = visibility, DecisionRule = "NONE", MinimumTurnoutPercent = 50,
+            EligibilitySnapshottedAt = now.AddHours(-1), CreatedAt = now.AddDays(-1), CreatedByAccountId = Factory.Iam.Account
+        };
+        var eligibility = new VoteEligibility { VoteEligibilityId = Guid.NewGuid(), VotingSessionId = session.VotingSessionId, MembershipId = Factory.Iam.Membership, CreatedAt = now.AddHours(-1) };
+        db.VotingSessions.Add(session);
+        db.VoteEligibilities.Add(eligibility);
+        db.VoteParticipations.Add(new VoteParticipation { VoteParticipationId = Guid.NewGuid(), VoteEligibilityId = eligibility.VoteEligibilityId });
+        await db.SaveChangesAsync();
+        var route = $"/api/tenants/{tenant}/voting-sessions/{session.VotingSessionId}";
+
+        if (due)
+        {
+            using var worker = Factory.Services.CreateScope();
+            var sweep = worker.ServiceProvider.GetRequiredService<ISender>().Send(new AdvanceCommunityLifecycleCommand());
+            if (closeConcurrently)
+            {
+                using var competingClose = await Client.PostAsync($"{route}/close", null);
+                Assert.Contains(competingClose.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict });
+            }
+            await sweep;
+        }
+        else
+        {
+            using var closed = await Client.PostAsync($"{route}/close", null);
+            Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        }
+
+        using var duplicate = await Client.PostAsync($"{route}/close", null);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        await db.Entry(session).ReloadAsync();
+        Assert.Equal(VotingSessionStatus.CLOSED, session.Status);
+        Assert.Equal(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)), session.ClosedAt);
+        var notices = await db.OutboxMessages.Where(m => m.AggregateId == session.VotingSessionId).ToListAsync();
+        Authenticate(tenant, owner: true);
+        using var results = await Client.GetAsync($"{route}/published-results");
+        if (visibility == VotingResultVisibility.INTERNAL_ONLY)
+        {
+            Assert.Null(session.PublishedAt);
+            Assert.Empty(notices);
+            Assert.Equal(HttpStatusCode.NotFound, results.StatusCode);
+            return;
+        }
+        Assert.Equal(session.ClosedAt, session.PublishedAt);
+        Assert.Contains("VOTING_RESULTS_PUBLISHED", Assert.Single(notices).Payload);
+        Assert.Equal(HttpStatusCode.OK, results.StatusCode);
+        var tally = await results.Content.ReadFromJsonAsync<VotingResults>();
+        Assert.NotNull(tally);
+        Assert.Equal(1, tally.TotalEligible);
+        Assert.Equal(0, tally.TotalVotesCast);
+        Assert.False(tally.QuorumReached);
+        Assert.False(tally.Recognized);
+    }
+
     [Fact]
     public async Task SecretBallot_HasNoVoterIdentity_AndDuplicateVoteIsRejected()
     {

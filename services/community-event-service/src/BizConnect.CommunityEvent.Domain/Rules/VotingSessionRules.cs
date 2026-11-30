@@ -96,6 +96,8 @@ public static class VotingSessionRules
             throw new VotingStateException("Only OPEN sessions may close.");
         entity.Status = VotingSessionStatus.CLOSED;
         entity.ClosedAt = now.ToUniversalTime();
+        if (entity.ResultVisibility == VotingResultVisibility.PUBLISHED_AFTER_CLOSE)
+            Publish(entity, now);
     }
 
     public static void Cancel(VotingSession entity)

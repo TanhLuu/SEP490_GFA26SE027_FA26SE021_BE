@@ -19,7 +19,7 @@ public sealed class GetPublishedVotingResultsQueryHandlerTests
     private VotingSession Closed(bool published = true, bool snapshot = true)
     {
         var session = VotingData.Session(VotingSessionStatus.CLOSED);
-        if (published) session.PublishedAt = TestData.Now;
+        if (!published) session.PublishedAt = null;
         store.Seed(session, snapshot);
         return session;
     }

@@ -18,16 +18,15 @@ using BizConnect.CommunityEvent.Application.Features.Maintenance;
 using Microsoft.Extensions.Logging;
 
 namespace BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceCommunityLifecycle;
-public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanceStore maintenance, IVotingStore votingStore, ICommunityMaintenanceRunner runner, TimeProvider clock, ILogger<AdvanceCommunityLifecycleCommandHandler> logger) : IRequestHandler<AdvanceCommunityLifecycleCommand, int>
+public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanceStore maintenance, IVotingStore votingStore, IOutboxStore outbox, ICommunityMaintenanceRunner runner, TimeProvider clock, ILogger<AdvanceCommunityLifecycleCommandHandler> logger) : IRequestHandler<AdvanceCommunityLifecycleCommand, int>
 {
     public async Task<int> Handle(AdvanceCommunityLifecycleCommand command, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var voting = await maintenance.DueVotingAsync(now, ct);
         foreach (var item in voting)
-            await votingStore.WithLockedAsync(item.TenantId, item.Id, entity =>
+            await VotingAccess.WithLockAsync(votingStore, outbox, item.TenantId, item.Id, session =>
             {
-                var session = entity ?? throw new NotFoundException();
                 if (session.Status == VotingSessionStatus.OPEN && session.ClosesAt <= now)
                     VotingSessionRules.Close(session, now);
                 return Task.FromResult(true);

@@ -21,7 +21,7 @@ public sealed class CloseVotingSessionCommandHandlerTests
         new CloseVotingSessionCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
     [Fact]
-    public async Task PersistsLifecycleChange()
+    public async Task ClosingSharedSessionPublishesAndQueuesOneNotice()
     {
         var s = VotingData.Session(VotingSessionStatus.OPEN);
         store.Seed(s);
@@ -29,6 +29,24 @@ public sealed class CloseVotingSessionCommandHandlerTests
         var result = await Close(new(TestData.Tenant, s.VotingSessionId));
 
         Assert.Equal(VotingSessionStatus.CLOSED, result.Status);
+        Assert.Equal(TestData.Now, result.ClosedAt);
+        Assert.Equal(result.ClosedAt, result.PublishedAt);
         Assert.Equal(1, store.Saves);
+        await Assert.ThrowsAsync<VotingStateException>(() => Close(new(TestData.Tenant, s.VotingSessionId)));
+        Assert.Contains("VOTING_RESULTS_PUBLISHED", Assert.Single(unit.Messages).Payload);
+    }
+
+    [Fact]
+    public async Task ClosingInternalSessionKeepsResultsPrivate()
+    {
+        var session = VotingData.Session(VotingSessionStatus.OPEN);
+        session.ResultVisibility = VotingResultVisibility.INTERNAL_ONLY;
+        store.Seed(session);
+
+        var result = await Close(new(TestData.Tenant, session.VotingSessionId));
+
+        Assert.Equal(TestData.Now, result.ClosedAt);
+        Assert.Null(result.PublishedAt);
+        Assert.Empty(unit.Messages);
     }
 }

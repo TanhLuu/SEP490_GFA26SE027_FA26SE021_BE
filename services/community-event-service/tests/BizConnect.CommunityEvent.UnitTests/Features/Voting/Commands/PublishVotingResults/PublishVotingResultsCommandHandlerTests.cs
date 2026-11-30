@@ -21,9 +21,10 @@ public sealed class PublishVotingResultsCommandHandlerTests
         new PublishVotingResultsCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
     [Fact]
-    public async Task PersistsLifecycleChange()
+    public async Task ManagerCanPublishPreviouslyClosedUnpublishedSession()
     {
         var s = VotingData.Session(VotingSessionStatus.CLOSED);
+        s.PublishedAt = null;
         store.Seed(s);
 
         var result = await Publish(new(TestData.Tenant, s.VotingSessionId));

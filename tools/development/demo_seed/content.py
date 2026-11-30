@@ -193,7 +193,6 @@ def cast_votes(i, emails, rng):
             v = un(c.get(f"{CE}/tenants/{T}/voting-sessions/{v['votingSessionId']}"))
             if v["status"] == "OPEN":
                 c.post(f"{CE}/tenants/{T}/voting-sessions/{v['votingSessionId']}/close")
-            c.post(f"{CE}/tenants/{T}/voting-sessions/{v['votingSessionId']}/publish-results")
 
 
 def register_events(i, emails, rng):

@@ -15,6 +15,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
     {
         var store = new MaintenanceStore();
         var voting = new VotingStore();
+        var outbox = new TestUnit();
         var s = VotingData.Session(VotingSessionStatus.OPEN);
         s.ClosesAt = TestData.Now;
         voting.Seed(s);
@@ -24,11 +25,15 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueEvents.AddRange([new(TestData.Tenant, first), new(TestData.Tenant, second)]);
         store.FailedEvent = first;
 
-        var result = await new AdvanceCommunityLifecycleCommandHandler(store, voting, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance).Handle(new(), default);
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance);
+        var result = await handler.Handle(new(), default);
 
         Assert.Equal(3, result);
         Assert.Equal(VotingSessionStatus.CLOSED, voting.Sessions[0].Status);
         Assert.Equal(new[] { first, second }, store.Run);
+        Assert.Equal(TestData.Now, voting.Sessions[0].PublishedAt);
+        await handler.Handle(new(), default);
+        Assert.Contains("VOTING_RESULTS_PUBLISHED", Assert.Single(outbox.Messages).Payload);
     }
 
     [Fact]
@@ -41,9 +46,11 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         voting.Seed(s);
         store.DueVoting.Add(new(TestData.Tenant, s.VotingSessionId));
 
-        var result = await new AdvanceCommunityLifecycleCommandHandler(store, voting, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance).Handle(new(), default);
+        var outbox = new TestUnit();
+        var result = await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance).Handle(new(), default);
 
         Assert.Equal(1, result);
         Assert.Equal(VotingSessionStatus.OPEN, voting.Sessions[0].Status);
+        Assert.Empty(outbox.Messages);
     }
 }

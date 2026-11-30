@@ -1119,7 +1119,7 @@ Action: `Close`.
 
 ### Overview
 
-Thực hiện thao tác `Close` của `VotingSessionsController`. Luồng được xử lý bởi `CloseVotingSessionCommand`.
+Đóng phiên đang mở. Với `PUBLISHED_AFTER_CLOSE`, kết quả tổng hợp được công bố trong cùng giao dịch và `publishedAt` bằng `closedAt`. Với `INTERNAL_ONLY`, `publishedAt` là null. Worker áp dụng cùng quy tắc khi phiên hết giờ.
 
 ### API Specification
 
@@ -1529,7 +1529,7 @@ Action: `Publish`.
 
 ### Overview
 
-Thực hiện thao tác `Publish` của `VotingSessionsController`. Luồng được xử lý bởi `PublishVotingResultsCommand`.
+Công bố kết quả cho phiên `PUBLISHED_AFTER_CLOSE` đã đóng theo quy tắc cũ và còn `publishedAt = null`. Các phiên đóng theo quy tắc hiện tại tự công bố ngay khi đóng.
 
 ### API Specification
 
