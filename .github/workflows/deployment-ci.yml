@@ -22,7 +22,10 @@ jobs:
           bash -n deploy/deploy.sh
           for script in deploy/vps/*.sh deploy/fcm/*.sh; do bash -n "$script"; done
           python3 -m unittest discover -s deploy -p 'test_deploy.py' -v
-          python3 -m unittest discover -s deploy/ci -p 'test_*.py' -v
+          # Workflow checks parse YAML; the runner image has no PyYAML, so use a throwaway venv.
+          python3 -m venv "$RUNNER_TEMP/ci-venv"
+          "$RUNNER_TEMP/ci-venv/bin/pip" install -q 'pyyaml>=6,<7'
+          (cd deploy/ci && "$RUNNER_TEMP/ci-venv/bin/python" -m unittest test_select_images test_workflows -v)
           python3 -m unittest discover -s deploy/traefik -p 'test_*.py' -v
           python3 -m unittest discover -s deploy/backup -p 'test_*.py' -v
           python3 -m unittest discover -s deploy/demo-snapshot -p 'test_*.py' -v
