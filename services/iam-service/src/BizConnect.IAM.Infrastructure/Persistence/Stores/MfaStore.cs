@@ -3,11 +3,10 @@ using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace BizConnect.IAM.Infrastructure.Persistence.Stores;
 
-public sealed class MfaStore(IAMDbContext db, IOptions<TotpOptions> totp) : IMfaStore, IMfaRequirementEvaluator, IAdministrationRoleReader
+public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvaluator, IAdministrationRoleReader
 {
     public Task<MfaFactor?> ActiveAsync(Guid accountId, CancellationToken ct)
         => db.MfaFactors.AsNoTracking().SingleOrDefaultAsync(x => x.AccountId == accountId && x.FactorType == MfaFactorType.TOTP && x.Status == MfaFactorStatus.ACTIVE, ct);
@@ -52,7 +51,7 @@ public sealed class MfaStore(IAMDbContext db, IOptions<TotpOptions> totp) : IMfa
     }
     public async Task<MfaDecision> EvaluateAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
     {
-        var mandatory = totp.Value.MandatoryForAdministrators && await (from assignment in db.AccountRoleAssignments join role in db.Roles on assignment.RoleId equals role.RoleId
+        var mandatory = await (from assignment in db.AccountRoleAssignments join role in db.Roles on assignment.RoleId equals role.RoleId
             where assignment.AccountId == accountId && assignment.Status == RoleAssignmentStatus.ACTIVE && assignment.RevokedAt == null &&
                 assignment.EffectiveFrom <= now && (assignment.ExpiresAt == null || assignment.ExpiresAt > now) &&
                 role.Status == RoleStatus.ACTIVE &&
