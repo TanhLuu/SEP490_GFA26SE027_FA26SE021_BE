@@ -5,8 +5,7 @@ name: Cleanup Images
 # Scheduled runs use the default branch only.
 on:
   schedule:
-    # 14:00 Sunday Vietnam time, when the self-hosted runner machine is usually on
-    # (the old 03:00 slot waited 24 hours for an offline runner and was cancelled).
+    # 14:00 Sunday Vietnam time; independent of the local machine's power state.
     - cron: "0 7 * * 0"
   workflow_dispatch:
     inputs:
@@ -23,7 +22,7 @@ concurrency:
 jobs:
   cleanup:
     name: Delete old image versions
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: dataaxiom/ghcr-cleanup-action@v1

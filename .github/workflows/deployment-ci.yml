@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
           bash -n deploy/deploy.sh
           for script in deploy/vps/*.sh deploy/fcm/*.sh; do bash -n "$script"; done
           python3 -m unittest discover -s deploy -p 'test_deploy.py' -v
-          # Workflow checks parse YAML; the runner image has no PyYAML, so use a throwaway venv.
+          # Parse workflow YAML in a dedicated temporary environment.
           python3 -m venv "$RUNNER_TEMP/ci-venv"
           "$RUNNER_TEMP/ci-venv/bin/pip" install -q 'pyyaml>=6,<7'
           (cd deploy/ci && "$RUNNER_TEMP/ci-venv/bin/python" -m unittest test_select_images test_workflows -v)

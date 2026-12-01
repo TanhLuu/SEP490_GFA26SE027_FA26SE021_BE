@@ -1,6 +1,6 @@
 name: Build Images
 # Builds, tests and publishes backend service images (replaces the 10 *-ci.yml workflows and
-# publish-images.yml). Runs on the self-hosted runners only.
+# publish-images.yml). Runs on GitHub-hosted Ubuntu runners.
 #   push to main : services whose code, shared Docker inputs or CI definition changed
 #   Run workflow : changed | all | comma-separated names (gateway,iam,platform-tenant,
 #                  company-membership,community-event,b2b-networking,billing-payment,
@@ -44,7 +44,7 @@ concurrency:
 jobs:
   select:
     name: Select services
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
@@ -75,6 +75,7 @@ jobs:
     if: needs.select.outputs.has_images == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     uses: ./.github/workflows/service-ci.yml
     with:

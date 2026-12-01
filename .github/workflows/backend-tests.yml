@@ -19,11 +19,11 @@ env:
 jobs:
   dotnet:
     name: ${{ matrix.service }} / unit + integration
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 3
       matrix:
         include:
           - service: iam
@@ -98,7 +98,7 @@ jobs:
 
   ai:
     name: ai / unit + integration
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:

@@ -31,7 +31,7 @@ jobs:
   deploy:
     name: Deploy to VPS
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Check VPS connection settings

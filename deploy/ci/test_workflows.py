@@ -6,7 +6,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
-RUNNER = ["self-hosted", "Linux", "X64", "bizconnect-ci-local"]
+RUNNER = "ubuntu-24.04"
 EXPECTED = {
     "build-images.yml", "service-ci.yml", "deploy-vps.yml", "deployment-ci.yml",
     "backup-image.yml", "demo-data-image.yml", "backend-tests.yml", "fcm-deploy.yml",
@@ -45,7 +45,7 @@ class WorkflowTests(unittest.TestCase):
     def test_expected_workflows_only(self):
         self.assertEqual(set(self.all), EXPECTED)
 
-    def test_every_job_runs_on_self_hosted_runner(self):
+    def test_every_job_runs_on_github_hosted_ubuntu(self):
         for name, workflow in self.all.items():
             for job_name, job in workflow["jobs"].items():
                 if "uses" in job:
@@ -57,7 +57,7 @@ class WorkflowTests(unittest.TestCase):
         for name in self.all:
             text = (WORKFLOWS / name).read_text(encoding="utf-8")
             with self.subTest(workflow=name):
-                for banned in ("actions/upload-artifact", "actions/cache@", "type=gha", "github-hosted"):
+                for banned in ("actions/upload-artifact", "actions/cache@", "type=gha"):
                     self.assertNotIn(banned, text)
 
     def test_every_automatic_workflow_can_also_run_by_hand(self):
@@ -94,6 +94,36 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn(expected, names)
         self.assertTrue(all(s.get("continue-on-error") != "true" for s in steps(self.shared, "validate")))
         self.assertIn("pytest", step(self.shared, "validate", "Run AI unit tests")["run"])
+
+    def test_all_existing_service_integration_projects_are_selected(self):
+        from select_images import SERVICES, directory
+        integration = step(self.shared, "validate", "Run integration tests")
+        self.assertEqual(integration["if"], "inputs.service != 'ai'")
+        self.assertIn("find", integration["run"])
+        self.assertIn("'*IntegrationTests.csproj'", integration["run"])
+        self.assertNotIn("case", integration["run"])
+        found = []
+        for service in SERVICES:
+            if service in {"gateway", "ai"}:
+                continue
+            projects = list((ROOT / directory(service) / "tests").rglob("*IntegrationTests.csproj"))
+            self.assertTrue(projects, service)
+            found.extend(projects)
+        self.assertEqual(len(found), 8)
+        ai = step(self.shared, "validate", "Run AI integration tests with isolated PostgreSQL")
+        self.assertEqual(ai["if"], "inputs.service == 'ai'")
+        self.assertIn("tests/integration -m integration", ai["run"])
+        self.assertIn("docker info", ai["run"])
+
+    def test_ephemeral_builders_do_not_depend_on_persistent_runner_names(self):
+        for name, workflow in self.all.items():
+            for job in workflow["jobs"].values():
+                for item in job.get("steps", []):
+                    if item.get("uses", "").startswith("docker/setup-buildx-action@"):
+                        with self.subTest(workflow=name):
+                            options = item.get("with", {})
+                            self.assertNotIn("keep-state", options)
+                            self.assertNotIn("runner.name", options.get("name", ""))
 
     def test_image_tags_platform_and_shared_registry_cache(self):
         build = next(s for s in steps(self.shared, "image") if s.get("uses", "").startswith("docker/build-push-action@"))

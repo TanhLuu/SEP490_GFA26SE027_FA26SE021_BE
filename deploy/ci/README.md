@@ -1,6 +1,6 @@
 # Kiểm chứng B2B biệt lập
 
-CI/CD của backend: `build-images.yml` chọn service bằng `select_images.py` rồi gọi khuôn chung `service-ci.yml` (build, test, đẩy image); `deploy-vps.yml` triển khai lên VPS sau khi build đạt. Mọi job chạy trên runner tự host, không dùng artifact hay cache của GitHub. Tổng quan và cách chạy tay: [docs/CI-CD.md](../../docs/CI-CD.md).
+CI/CD của backend: `build-images.yml` chọn service bằng `select_images.py` rồi gọi khuôn chung `service-ci.yml` (build, unit/integration test, đẩy image); `deploy-vps.yml` triển khai lên VPS sau khi build đạt. Mọi job chạy trên máy GitHub `ubuntu-24.04`, không cần runner local. Kết quả test ghi vào run summary; cache Docker dùng GHCR. Tổng quan và cách chạy tay: [docs/CI-CD.md](../../docs/CI-CD.md).
 
 `run_b2b_tests.py` là bộ kiểm chứng B2B riêng, không được gọi bởi workflow CI/CD service hiện tại. Chỉ chạy sau khi có quyền tạo/dọn tài nguyên test:
 

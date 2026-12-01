@@ -13,7 +13,7 @@ concurrency:
 jobs:
   deploy:
     name: Enable FCM on the VPS
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

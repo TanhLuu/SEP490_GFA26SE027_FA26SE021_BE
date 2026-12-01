@@ -23,8 +23,8 @@ env:
 
 jobs:
   validate:
-    name: Build
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    name: Build, unit and integration tests
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
@@ -42,8 +42,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      # Persistent self-hosted runners keep ~/.nuget/packages and the uv cache between jobs,
-      # so no GitHub cache storage is used.
+      # Each hosted VM installs the pinned toolchains and restores its own dependencies.
       - name: Restore and build Release
         if: inputs.service != 'ai'
         run: |
@@ -63,16 +62,17 @@ jobs:
           fi
 
       - name: Run integration tests
-        if: inputs.service == 'billing-payment' || inputs.service == 'company-membership' || inputs.service == 'community-event'
+        if: inputs.service != 'ai'
         run: |
-          case "$SERVICE" in
-            billing-payment) project=services/billing-payment-service/tests/BizConnect.BillingPayment.IntegrationTests/BizConnect.BillingPayment.IntegrationTests.csproj ;;
-            company-membership) project=services/company-membership-service/tests/BizConnect.CompanyMembership.IntegrationTests/BizConnect.CompanyMembership.IntegrationTests.csproj ;;
-            community-event) project=services/community-event-service/tests/BizConnect.CommunityEvent.IntegrationTests/BizConnect.CommunityEvent.IntegrationTests.csproj ;;
-          esac
-          dotnet test "$project" --configuration Release --no-build --no-restore \
-            --logger "trx;LogFileName=integration.trx" --results-directory "TestResults/$SERVICE" \
-            --blame-hang-timeout 3m
+          docker info --format '{{.ServerVersion}}'
+          test_root="$(dirname "$SOLUTION")/tests"
+          if [ -d "$test_root" ]; then
+            while IFS= read -r project; do
+              dotnet test "$project" --configuration Release \
+                --logger "trx;LogFileName=integration.trx" --results-directory "TestResults/$SERVICE/integration" \
+                --blame-hang-timeout 5m
+            done < <(find "$test_root" -name '*IntegrationTests.csproj' -print)
+          fi
 
       - name: Set up Python
         if: inputs.service == 'ai'
@@ -107,6 +107,15 @@ jobs:
           mkdir -p "../../TestResults/$SERVICE/unit"
           .venv/bin/python -m pytest tests -m "not integration" -q -p no:cacheprovider \
             --basetemp="../../TestResults/$SERVICE/unit/tmp" --junitxml="../../TestResults/$SERVICE/unit/unit.xml"
+
+      - name: Run AI integration tests with isolated PostgreSQL
+        if: inputs.service == 'ai'
+        working-directory: services/ai-service
+        run: |
+          docker info --format '{{.ServerVersion}}'
+          mkdir -p "../../TestResults/$SERVICE/integration"
+          .venv/bin/python -m pytest tests/integration -m integration -q -p no:cacheprovider \
+            --basetemp="../../TestResults/$SERVICE/integration/tmp" --junitxml="../../TestResults/$SERVICE/integration/integration.xml"
 
       - name: Test summary
         # Written to the run summary page instead of artifacts (no GitHub storage quota).
@@ -143,7 +152,7 @@ jobs:
     name: Build and publish AMD64 image
     needs: validate
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/')
-    runs-on: [self-hosted, Linux, X64, bizconnect-ci-local]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -180,9 +189,6 @@ jobs:
           echo "dockerfile=$dockerfile" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
-        with:
-          name: bizconnect-ci-${{ runner.name }}
-          keep-state: true
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
