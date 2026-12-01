@@ -90,7 +90,7 @@ public sealed class IamHttpIdentity(HttpClient client, string? baseUrl, IConfigu
                 result.Add(new(role.Code, role.Type));
             }
 
-            return new IamScope(scopeType, scopeId, result);
+            return new IamScope(scopeType, scopeId, result, response.Permissions.ToArray());
         }
         catch (RpcException ex)when (ex.StatusCode == StatusCode.Unauthenticated)
         {

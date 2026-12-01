@@ -8,7 +8,19 @@ public sealed class BillingException(int status, string code) : Exception(code)
     public string Code { get; } = code;
 }
 
-public sealed record BillingIdentity(Guid AccountId, string RoleCode, string RoleKind, string ScopeType, Guid? ScopeId);
+/// <summary>The caller's live IAM role in the selected scope; <c>Permissions</c> are that role's effective permissions.</summary>
+public sealed record BillingIdentity(Guid AccountId, string RoleCode, string RoleKind, string ScopeType, Guid? ScopeId,
+    IReadOnlyCollection<string>? Permissions = null)
+{
+    public bool Has(string permission) => Permissions?.Contains(permission) == true;
+}
+
+/// <summary>IAM permissions Billing grants to association staff (CUSTOM roles).</summary>
+public static class BillingPermissions
+{
+    /// <summary>Read-only: the association's membership and event fee invoices.</summary>
+    public const string InvoiceRead = "BILLING_INVOICE_READ";
+}
 public interface IBillingIdentityVerifier
 {
     Task<BillingIdentity?> VerifyAsync(string bearer, CancellationToken ct);
@@ -25,6 +37,12 @@ public interface IBillingActor
     BillingIdentity? Identity { get; }
 
     void Association(Guid tenantId);
+
+    /// <summary>
+    /// Association Admin, or staff of the association holding <see cref="BillingPermissions.InvoiceRead"/>.
+    /// Returns true for staff, who only see what companies pay the association.
+    /// </summary>
+    bool AssociationInvoices(Guid tenantId, string deniedCode = "INVOICE_READ_FORBIDDEN");
 }
 
 public sealed class BillingActor : IBillingActor
@@ -37,7 +55,19 @@ public sealed class BillingActor : IBillingActor
         Require(tenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
         Require(Identity is not null, 401, "UNAUTHENTICATED");
         Require(Identity!.RoleKind == "SYSTEM" && Identity.RoleCode == "ASSOCIATION_ADMIN" && Identity.ScopeType == "TENANT" && Identity.ScopeId == tenantId, 403, "TENANT_ADMINISTRATION_FORBIDDEN");
-    // CUSTOM delegation is denied until its actual IAM financial permission contract is verified.
+    // Payout accounts and invoice actions stay with the Association Admin; staff only read invoices (AssociationInvoices).
+    }
+
+    public bool AssociationInvoices(Guid tenantId, string deniedCode = "INVOICE_READ_FORBIDDEN")
+    {
+        Require(tenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
+        Require(Identity is not null, 401, "UNAUTHENTICATED");
+        var identity = Identity!;
+        var inTenant = identity.ScopeType == "TENANT" && identity.ScopeId == tenantId;
+        if (inTenant && identity.RoleKind == "SYSTEM" && identity.RoleCode == "ASSOCIATION_ADMIN")
+            return false;
+        Require(inTenant && identity.RoleKind == "CUSTOM" && identity.Has(BillingPermissions.InvoiceRead), 403, deniedCode);
+        return true;
     }
 
 

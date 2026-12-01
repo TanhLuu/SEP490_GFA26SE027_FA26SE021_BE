@@ -4,7 +4,8 @@ namespace BizConnect.IAM.Application.Features.Authorization;
 
 public sealed record Scope(ScopeType Type, Guid? Id);
 public sealed record AuthorizationDecision(bool Allowed, string Reason);
-public sealed record EffectiveRole(string Code, string Type);
+/// <summary>A role effective in the evaluated scope; <c>Name</c> is what the account sees (an association names its own roles).</summary>
+public sealed record EffectiveRole(string Code, string Type, string? Name = null);
 public sealed record EffectivePermissions(ScopeType ScopeType, Guid? ScopeId, IReadOnlyList<EffectiveRole> Roles,
     IReadOnlyList<string> Permissions, bool MfaVerified);
 public sealed record PermissionView(string Code, string Name, string? Description, string ServiceName,
@@ -14,7 +15,8 @@ public sealed record RoleView(Guid RoleId, string Code, string Name, string? Des
 public sealed record AssignmentView(Guid AssignmentId, Guid AccountId, Guid RoleId, ScopeType TargetScopeType,
     Guid? TargetScopeId, string Status, DateTimeOffset EffectiveFrom, DateTimeOffset? ExpiresAt,
     DateTimeOffset? RevokedAt, Guid? RevokedByAccountId, string? RevokeReason, string GrantSourceType, long Version,
-    string? AccountName = null, string? RoleName = null, string? RevokedByAccountName = null);
+    string? AccountName = null, string? RoleName = null, string? RevokedByAccountName = null,
+    bool? AwaitingFirstPassword = null);
 public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int Total);
 public sealed class CreateRoleRequest
 {
@@ -61,6 +63,8 @@ public static class IamAuthorizationCatalog
     /// role needs one permission to be recognised in its Company; it grants nothing else.
     /// </summary>
     public const string CompanyAppAccess = "iam.company_app.access";
+    /// <summary>Read-only access to the association's membership and event fee invoices (Billing checks it).</summary>
+    public const string BillingInvoiceRead = "BILLING_INVOICE_READ";
     public static readonly IReadOnlyList<PermissionDefinition> Permissions = Array.AsReadOnly(new[]
     {
         new PermissionDefinition("iam.permissions.read", "Xem danh mục quyền", "Xem các quyền có thể gán cho vai trò.", true, ScopeType.PLATFORM, ScopeType.TENANT, ScopeType.COMPANY),
@@ -85,10 +89,11 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("TENANT_SUBSCRIPTION_MANAGE", "Quản lý gói nền tảng", "Gia hạn, đổi gói và thanh toán gói nền tảng.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_READ", "Xem yêu cầu hỗ trợ", "Xem các yêu cầu đã gửi tới BizConnect.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUPPORT_CREATE", "Gửi yêu cầu hỗ trợ", "Gửi yêu cầu hỗ trợ tới BizConnect.", true, ScopeType.TENANT),
-        new PermissionDefinition("INSIGHTS_REPORT_READ", "Xem báo cáo", "Xem báo cáo hoạt động và điểm hoạt động.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition("INSIGHTS_REPORT_READ", "Xem phân tích hội viên", "Xem phân tích hoạt động và mức độ gắn kết của hội viên.", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_AUDIT_READ", "Xem nhật ký kiểm toán", "Xem lịch sử thao tác trong hiệp hội.", true, ScopeType.PLATFORM, ScopeType.TENANT),
-        new PermissionDefinition("INSIGHTS_FINANCIAL_READ", "Xem báo cáo tài chính", "Xem số liệu doanh thu và thanh toán.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition("INSIGHTS_FINANCIAL_READ", "Xem số liệu phí trong phân tích", "Xem hội phí và phí sự kiện của từng hội viên trong phân tích hội viên.", true, ScopeType.PLATFORM, ScopeType.TENANT),
         new PermissionDefinition("INSIGHTS_EXPORT", "Xuất báo cáo", "Tải báo cáo về máy.", true, ScopeType.PLATFORM, ScopeType.TENANT),
+        new PermissionDefinition(BillingInvoiceRead, "Xem hóa đơn thu phí", "Xem và xuất Excel hóa đơn hội phí, phí sự kiện của hiệp hội.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_CONTENT_READ", "Xem tin tức", "Xem tin tức và thông báo của hiệp hội.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", "Quản lý tin tức", "Đăng, sửa và gỡ tin tức, thông báo.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_SURVEY_READ", "Xem khảo sát", "Xem khảo sát và kết quả.", true, ScopeType.TENANT),

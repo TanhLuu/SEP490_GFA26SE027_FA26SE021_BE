@@ -21,6 +21,16 @@ public sealed class CheckAssociationLegalAccessCommandHandlerTests
     }
 
     [Fact]
+    public async Task RejectsStaffEvenWithTheProfilePermissions()
+    {
+        _w.Actor.Roles = [];
+        _w.Actor.Granted.Add(TenantPermissions.ProfileRead);
+        _w.Actor.Granted.Add(TenantPermissions.ProfileUpdate);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => new CheckAssociationLegalAccessCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, false), default));
+    }
+
+    [Fact]
     public async Task RejectsCrossTenantAccess()
     {
         _w.Actor.Granted.Add(TenantPermissions.ProfileRead);

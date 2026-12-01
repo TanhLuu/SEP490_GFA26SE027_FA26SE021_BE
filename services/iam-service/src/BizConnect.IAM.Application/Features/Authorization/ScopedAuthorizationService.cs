@@ -44,7 +44,7 @@ public sealed class ScopedAuthorizationService(IAuthorizationStore store, ScopeR
             if (!path.Scopes.Contains(scope.Type) || !await rules.CoversAsync(path.Role,
                 new(path.Assignment.TargetScopeType, path.Assignment.TargetScopeId), scope, ct)) continue;
             permissions.Add(path.Permission.Code);
-            roles.Add(new(path.Role.Code, path.Role.RoleType.ToString()));
+            roles.Add(new(path.Role.Code, path.Role.RoleType.ToString(), path.Role.Name));
         }
         return new("PERMISSION_DENIED", permissions.Order().ToArray(), roles.OrderBy(x => x.Code).ToArray(), mfa);
     }

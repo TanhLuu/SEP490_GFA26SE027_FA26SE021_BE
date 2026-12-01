@@ -127,8 +127,13 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         var roleIds = rows.Select(x => x.RoleId).Distinct().ToArray();
         var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => x.DisplayName, ct);
         var roles = await db.Roles.AsNoTracking().Where(x => roleIds.Contains(x.RoleId)).ToDictionaryAsync(x => x.RoleId, x => x.Name, ct);
+        // Still on the emailed temporary password: the owner has never activated the account.
+        var holders = rows.Select(x => x.AccountId).Distinct().ToArray();
+        var awaiting = await db.PasswordCredentials.AsNoTracking().Where(x => holders.Contains(x.AccountId))
+            .ToDictionaryAsync(x => x.AccountId, x => x.MustChangePassword, ct);
         return new(rows.Select(x => ScopeRules.View(x) with { AccountName = names.GetValueOrDefault(x.AccountId),
-            RoleName = roles.GetValueOrDefault(x.RoleId), RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id) : null }).ToArray(), page, size, count);
+            RoleName = roles.GetValueOrDefault(x.RoleId), RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id) : null,
+            AwaitingFirstPassword = awaiting.GetValueOrDefault(x.AccountId) }).ToArray(), page, size, count);
     }
     public void Add(Role role) => db.Roles.Add(role);
     public void Add(AccountRoleAssignment assignment) => db.AccountRoleAssignments.Add(assignment);

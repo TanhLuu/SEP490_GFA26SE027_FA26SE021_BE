@@ -93,4 +93,18 @@ public sealed class BusinessActor(IHttpContextAccessor accessor, IIamIdentity ia
         // CUSTOM staff and SUPER_ADMIN must not inherit Association membership administration.
         return RequireRoleAsync("ASSOCIATION_ADMIN", "TENANT", tenantId, ct);
     }
+
+    public async Task InvoiceReaderAsync(Guid tenantId, CancellationToken ct)
+    {
+        Rules.Require(tenantId != Guid.Empty, 400, "INVALID_TENANT_ID");
+        await ApplicantAsync(ct);
+        var bearer = AuthenticationHeaderValue.Parse(Context.Request.Headers.Authorization!).Parameter!;
+        var result = await iam.ScopeAsync(bearer, "TENANT", tenantId, ct);
+        var admin = result.Roles.Any(x => x.Type == "SYSTEM" && x.Code == "ASSOCIATION_ADMIN");
+        var staff = result.Roles.Any(x => x.Type == "CUSTOM") && result.Permissions?.Contains(InvoiceRead) == true;
+        Rules.Require(admin || staff, 403, "INVOICE_READER_REQUIRED");
+    }
+
+    /// <summary>IAM permission that lets association staff read fee invoices (and so the payer names).</summary>
+    private const string InvoiceRead = "BILLING_INVOICE_READ";
 }

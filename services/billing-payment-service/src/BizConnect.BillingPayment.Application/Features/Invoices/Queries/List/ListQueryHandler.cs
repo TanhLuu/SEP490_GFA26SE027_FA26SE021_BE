@@ -39,8 +39,27 @@ public sealed class ListQueryHandler(IInvoiceStore storeInvoiceStore, IBillingAc
         }
         else
         {
-            scope = ReadScope(query.TenantId);
-            if (PlatformInvoiceScope.IsSuperAdmin(identity))
+            scope = ReadScope(query.TenantId, out var staff);
+            if (staff)
+            {
+                // Staff read what companies pay the association, never its own platform subscription.
+                Require(query.PayerType is null or PayerType.COMPANY, 403, "INVOICE_READ_FORBIDDEN");
+                query = new InvoiceQuery
+                {
+                    TenantId = query.TenantId,
+                    SourceType = query.SourceType,
+                    SourceId = query.SourceId,
+                    PayerType = PayerType.COMPANY,
+                    PayerId = query.PayerId,
+                    Status = query.Status,
+                    OverdueOnly = query.OverdueOnly,
+                    PaidFromDate = query.PaidFromDate,
+                    PaidToDate = query.PaidToDate,
+                    Page = query.Page,
+                    PageSize = query.PageSize
+                };
+            }
+            else if (PlatformInvoiceScope.IsSuperAdmin(identity))
             {
                 // Only what associations pay the platform: platform subscription invoices.
                 Require(query.SourceType is null or InvoiceSourceType.PLATFORM_SUBSCRIPTION, 403, "INVOICE_READ_FORBIDDEN");
@@ -69,14 +88,17 @@ public sealed class ListQueryHandler(IInvoiceStore storeInvoiceStore, IBillingAc
         return new(page.Items.Select(View).ToArray(), page.PageNumber, page.PageSize, page.Total);
     }
 
-    private Guid? ReadScope(Guid? requested)
+    /// <summary>Super Admin reads any association; Association Admin and invoice-reading staff read their own.</summary>
+    private Guid? ReadScope(Guid? requested, out bool staff)
     {
+        staff = false;
         Require(requested is null || requested != Guid.Empty, 400, "INVALID_TENANT_ID");
         var identity = actor.Identity;
         Require(identity is not null, 401, "UNAUTHENTICATED");
         if (identity!.RoleKind == "SYSTEM" && identity.RoleCode == "SUPER_ADMIN" && identity.ScopeType == "PLATFORM")
             return requested;
-        Require(identity.RoleKind == "SYSTEM" && identity.RoleCode == "ASSOCIATION_ADMIN" && identity.ScopeType == "TENANT" && identity.ScopeId is not null && identity.ScopeId != Guid.Empty && (requested is null || requested == identity.ScopeId), 403, "INVOICE_READ_FORBIDDEN");
+        Require(identity.ScopeType == "TENANT" && identity.ScopeId is { } tenant && tenant != Guid.Empty && (requested is null || requested == tenant), 403, "INVOICE_READ_FORBIDDEN");
+        staff = actor.AssociationInvoices(identity.ScopeId!.Value);
         return identity.ScopeId;
     }
 }

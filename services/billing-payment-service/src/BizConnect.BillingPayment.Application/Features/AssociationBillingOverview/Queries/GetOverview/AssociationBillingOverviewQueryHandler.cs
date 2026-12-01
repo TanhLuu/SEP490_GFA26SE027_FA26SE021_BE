@@ -6,7 +6,7 @@ public sealed class AssociationBillingOverviewQueryHandler(IBillingActor actor, 
 {
     public async Task<AssociationBillingOverview> Handle(AssociationBillingOverviewQuery request, CancellationToken ct)
     {
-        actor.Association(request.TenantId);
+        actor.AssociationInvoices(request.TenantId, "TENANT_ADMINISTRATION_FORBIDDEN");
         var now = clock.GetUtcNow();
         var totals = await store.TotalsAsync(request.TenantId, now, ct);
         var local = now.ToOffset(TimeSpan.FromHours(7));

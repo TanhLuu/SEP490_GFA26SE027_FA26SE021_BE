@@ -13,7 +13,13 @@ public sealed class CheckAssociationLegalAccessCommandHandler(IAssociationVerifi
         var write = request.write;
         if (account.IsSuperAdmin)
             throw new ForbiddenException("Use the platform workspace.");
+        // Legal documents are the association's legal identity and the platform reviews what is submitted:
+        // only its administrator handles them, never staff holding the profile permissions.
+        if (!account.Roles.Contains(AssociationAdmin, StringComparer.OrdinalIgnoreCase))
+            throw new ForbiddenException("Only the association administrator manages legal documents.");
         access.EnsureTenantAccess(tenantId, write ? TenantPermissions.ProfileUpdate : TenantPermissions.ProfileRead);
         return Task.CompletedTask;
     }
+
+    private const string AssociationAdmin = "ASSOCIATION_ADMIN";
 }

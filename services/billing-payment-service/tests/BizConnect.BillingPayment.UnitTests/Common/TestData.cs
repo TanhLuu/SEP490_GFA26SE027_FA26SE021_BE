@@ -23,6 +23,9 @@ public static class Who
     public static BillingIdentity SuperAdmin() => new(Guid.NewGuid(), "SUPER_ADMIN", "SYSTEM", "PLATFORM", null);
     public static BillingIdentity Association(Guid tenant) => new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "SYSTEM", "TENANT", tenant);
     public static BillingIdentity Custom(Guid tenant) => new(Guid.NewGuid(), "ASSOCIATION_ADMIN", "CUSTOM", "TENANT", tenant);
+    /// <summary>Association staff whose role holds the invoice read permission.</summary>
+    public static BillingIdentity InvoiceStaff(Guid tenant) =>
+        new(Guid.NewGuid(), "KE_TOAN", "CUSTOM", "TENANT", tenant, [BillingPermissions.InvoiceRead]);
     public static BillingIdentity Owner(Guid company) => new(Guid.NewGuid(), "BUSINESS_OWNER", "SYSTEM", "COMPANY", company);
 
     public static BillingActor Actor(BillingIdentity? identity)

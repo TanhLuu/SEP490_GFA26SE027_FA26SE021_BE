@@ -22,7 +22,10 @@ public static class PaymentRules
         var user = identity!;
         var payer = user.RoleKind == "SYSTEM" && (invoice.PayerType == PayerType.COMPANY && user.RoleCode == "BUSINESS_OWNER" && user.ScopeType == "COMPANY" && user.ScopeId == invoice.PayerId || invoice.PayerType == PayerType.TENANT && user.RoleCode == "ASSOCIATION_ADMIN" && user.ScopeType == "TENANT" && user.ScopeId == invoice.PayerId);
         var reader = !initiation && user.RoleKind == "SYSTEM" && (user.RoleCode == "SUPER_ADMIN" && user.ScopeType == "PLATFORM" && user.ScopeId is null && PlatformInvoiceScope.Visible(invoice) || user.RoleCode == "ASSOCIATION_ADMIN" && user.ScopeType == "TENANT" && user.ScopeId == invoice.TenantId);
-        BillingActor.Require(payer || reader, 403, "PAYMENT_SCOPE_FORBIDDEN");
+        // Association staff allowed to read fee invoices also see their payments and receipts (never start one).
+        var staff = !initiation && user.RoleKind == "CUSTOM" && user.ScopeType == "TENANT" && user.ScopeId == invoice.TenantId &&
+            invoice.PayerType == PayerType.COMPANY && user.Has(BillingPermissions.InvoiceRead);
+        BillingActor.Require(payer || reader || staff, 403, "PAYMENT_SCOPE_FORBIDDEN");
     }
 
     public static void Receiver(BillingIdentity? identity, Invoice invoice)

@@ -26,7 +26,11 @@ public sealed class ScopeRules
     }
     public static bool AdministrationPermission(string code) => code is
         "iam.permissions.read" or "iam.roles.read" or "iam.roles.manage" or
-        "iam.role_permissions.manage" or "iam.role_assignments.read" or "iam.role_assignments.manage";
+        "iam.role_permissions.manage" or "iam.role_assignments.read" or "iam.role_assignments.manage" or
+        // The audit log watches the staff themselves; its exports (and report exports) stay with the administrator.
+        "INSIGHTS_AUDIT_READ" or "INSIGHTS_EXPORT" or
+        // Renewing or changing the platform plan commits the association to pay BizConnect.
+        "TENANT_SUBSCRIPTION_MANAGE";
     // Persisted catalog flags also seed AA's system grants. Product policy reserves staff/role administration
     // to SYSTEM SA/AA, including reads; legacy CUSTOM mappings must never make it effective.
     public static bool CustomDelegable(PermissionView permission) => permission.IsCustomAssignable && !AdministrationPermission(permission.Code);

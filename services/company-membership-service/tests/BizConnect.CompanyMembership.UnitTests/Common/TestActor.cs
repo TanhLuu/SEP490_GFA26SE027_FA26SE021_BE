@@ -15,6 +15,7 @@ public sealed class TestActor : IBusinessActor
     public Task SuperAdminAsync(CancellationToken ct) => Check(SuperAdmin,"SUPER_ADMIN_REQUIRED");
     public Task OwnerAsync(Guid company,CancellationToken ct) => Check(Company==company,"COMPANY_OWNER_REQUIRED");
     public Task AssociationAsync(Guid tenant,CancellationToken ct) => Check(Tenant==tenant,"ASSOCIATION_ADMIN_REQUIRED");
+    public Task InvoiceReaderAsync(Guid tenant,CancellationToken ct) => Check(Tenant==tenant,"INVOICE_READER_REQUIRED");
 }
 public sealed class FakeTenantValidation : ITargetTenantValidation
 {

@@ -8,7 +8,8 @@ namespace BizConnect.IAM.UnitTests.Features.Authorization.Queries.ListPermission
 public sealed class ListPermissionsQueryHandlerTests
 {
     public static readonly string[] Reserved = ["iam.permissions.read", "iam.roles.read", "iam.roles.manage",
-        "iam.role_permissions.manage", "iam.role_assignments.read", "iam.role_assignments.manage"];
+        "iam.role_permissions.manage", "iam.role_assignments.read", "iam.role_assignments.manage",
+        "INSIGHTS_AUDIT_READ", "INSIGHTS_EXPORT", "TENANT_SUBSCRIPTION_MANAGE"];
 
     [Fact]
     public async Task TenantCatalogHidesAdministrationButKeepsBusinessPermissions()
@@ -19,5 +20,6 @@ public sealed class ListPermissionsQueryHandlerTests
         Assert.DoesNotContain(permissions, permission => Reserved.Contains(permission.Code));
         Assert.Contains(permissions, permission => permission.Code == "COMMUNITY_CONTENT_READ");
         Assert.Contains(permissions, permission => permission.Code == "INSIGHTS_REPORT_READ");
+        Assert.Contains(permissions, permission => permission.Code == "BILLING_INVOICE_READ");
     }
 }

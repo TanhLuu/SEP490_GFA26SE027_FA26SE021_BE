@@ -13,4 +13,6 @@ public interface IBusinessActor
     Task SuperAdminAsync(CancellationToken ct);
     Task OwnerAsync(Guid companyId, CancellationToken ct);
     Task AssociationAsync(Guid tenantId, CancellationToken ct);
+    /// <summary>Association Admin, or association staff whose role may read the association's fee invoices.</summary>
+    Task InvoiceReaderAsync(Guid tenantId, CancellationToken ct);
 }

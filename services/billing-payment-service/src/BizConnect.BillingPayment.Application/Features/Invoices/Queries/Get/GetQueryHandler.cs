@@ -15,21 +15,26 @@ public sealed class GetQueryHandler(InvoiceDetailActions details, IInvoiceStore 
     {
         var id = command.Id;
         var tenant = command.Tenant;
-        var scope = ReadScope(tenant);
+        var scope = ReadScope(tenant, out var staff);
         var invoice = await storeInvoiceStore.ByIdAsync(id, scope, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
+        if (staff && invoice.PayerType != PayerType.COMPANY)
+            throw new BillingException(404, "INVOICE_NOT_FOUND");
         if (PlatformInvoiceScope.IsSuperAdmin(actor.Identity) && !PlatformInvoiceScope.Visible(invoice))
             throw new BillingException(404, "INVOICE_NOT_FOUND");
         return await details.DetailAsync(invoice, ct);
     }
 
-    private Guid? ReadScope(Guid? requested)
+    /// <summary>Super Admin reads any association; Association Admin and invoice-reading staff read their own.</summary>
+    private Guid? ReadScope(Guid? requested, out bool staff)
     {
+        staff = false;
         Require(requested is null || requested != Guid.Empty, 400, "INVALID_TENANT_ID");
         var identity = actor.Identity;
         Require(identity is not null, 401, "UNAUTHENTICATED");
         if (identity!.RoleKind == "SYSTEM" && identity.RoleCode == "SUPER_ADMIN" && identity.ScopeType == "PLATFORM")
             return requested;
-        Require(identity.RoleKind == "SYSTEM" && identity.RoleCode == "ASSOCIATION_ADMIN" && identity.ScopeType == "TENANT" && identity.ScopeId is not null && identity.ScopeId != Guid.Empty && (requested is null || requested == identity.ScopeId), 403, "INVOICE_READ_FORBIDDEN");
+        Require(identity.ScopeType == "TENANT" && identity.ScopeId is { } tenant && tenant != Guid.Empty && (requested is null || requested == tenant), 403, "INVOICE_READ_FORBIDDEN");
+        staff = actor.AssociationInvoices(identity.ScopeId!.Value);
         return identity.ScopeId;
     }
 }

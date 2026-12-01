@@ -24,6 +24,17 @@ public sealed class GetQueryHandlerTests
     }
 
     [Fact]
+    public async Task InvoiceStaffReadMemberInvoiceButNotThePlatformSubscription()
+    {
+        var member = _w.MemberInvoice();
+        var platform = _w.Ledger.Add(Make.Platform(_w.Tenant));
+
+        Assert.Equal(member.InvoiceId, (await Get(member.InvoiceId, null, Who.InvoiceStaff(_w.Tenant))).Invoice.InvoiceId);
+        await Expect.Failure(() => Get(platform.InvoiceId, null, Who.InvoiceStaff(_w.Tenant)), "INVOICE_NOT_FOUND");
+        await Expect.Failure(() => Get(member.InvoiceId, null, Who.Custom(_w.Tenant)), "INVOICE_READ_FORBIDDEN");
+    }
+
+    [Fact]
     public async Task SuperAdminReadsPlatformInvoice()
     {
         var invoice = _w.Ledger.Add(Make.Platform(_w.Tenant));

@@ -94,7 +94,7 @@ public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration c
             var kind = role.Type;
             if (string.IsNullOrWhiteSpace(code) || code.Length > 100 || kind is not ("SYSTEM" or "CUSTOM"))
                 throw Dependency();
-            return new(accountId, code, kind, scopeType, scopeId);
+            return new(accountId, code, kind, scopeType, scopeId, permissions.Permissions.ToHashSet(StringComparer.Ordinal));
         }
         catch (RpcException error)when (error.StatusCode is StatusCode.Unauthenticated or StatusCode.PermissionDenied)
         {
