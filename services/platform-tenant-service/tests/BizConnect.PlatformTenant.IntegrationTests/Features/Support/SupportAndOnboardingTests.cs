@@ -90,6 +90,28 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         await AssertErrorAsync(response, HttpStatusCode.Conflict, "LEGAL_VERIFICATION_REQUIRED");
         Assert.Empty(await db.TenantSubscriptions.ToListAsync());
     }
+    [Theory]
+    [InlineData("storage/ensure")]
+    [InlineData("complete-provisioning")]
+    public async Task UnpaidTenant_CannotProvisionStorageOrActivate(string action)
+    {
+        var tenant = await SeedTenantAsync(TenantStatus.PENDING);
+        Authenticate(superAdmin: true);
+        var storageCalls = Factory.Storage.Calls;
+
+        using var response = await Client.PostAsync($"/api/admin/tenants/{tenant.TenantId}/{action}", null);
+
+        await AssertErrorAsync(response, HttpStatusCode.Conflict);
+        Assert.Equal(storageCalls, Factory.Storage.Calls);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+        var saved = await db.Tenants.AsNoTracking().SingleAsync(t => t.TenantId == tenant.TenantId);
+        Assert.Equal(TenantStatus.PENDING, saved.Status);
+        Assert.Null(saved.ProvisionedAt);
+        Assert.Null(saved.ActivatedAt);
+        Assert.Empty(await db.TenantSubscriptions.ToListAsync());
+    }
+
     [Fact]
     public async Task VerifiedPayment_ProvisionsStorageBeforeActivatingTenant()
     {

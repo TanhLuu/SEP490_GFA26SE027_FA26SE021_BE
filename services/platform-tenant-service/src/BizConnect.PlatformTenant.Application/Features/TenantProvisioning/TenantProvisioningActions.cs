@@ -2,6 +2,7 @@ using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.TenantStorage;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantProvisioning;
 public sealed class TenantProvisioningActions(ITenantActivationStore store, IActivationSessionStore sessions, ITenantStorageProvisioner storage, TimeProvider timeProvider) : PaymentStateContext(store)
@@ -32,8 +33,13 @@ public sealed class TenantProvisioningActions(ITenantActivationStore store, IAct
 
     public async Task<TenantActivationResult> CompleteTenantProvisioningAsync(Guid tenantId, CancellationToken cancellationToken)
     {
-        // Storage first: an association is never activated before its data storage is ready.
-        // A failure leaves it PROVISIONING; the integration worker and the admin action retry.
+        var candidate = await store.TenantAsync(tenantId, false, cancellationToken)
+            ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
+        if (candidate.Status is not (TenantStatus.PROVISIONING or TenantStatus.ACTIVE))
+            throw new ConflictException($"Provisioning cannot be completed while Tenant status is {candidate.Status}.");
+        TenantStorageRules.EnsureCanProvision(candidate);
+        // Verify payment before any schema creation; verify current state again under lock before activation.
+        // A storage failure leaves it PROVISIONING so the worker and admin can retry.
         await storage.EnsureReadyAsync(tenantId, cancellationToken);
         var completedAt = timeProvider.GetUtcNow();
         TenantActivationPersistenceResult result;
@@ -42,6 +48,7 @@ public sealed class TenantProvisioningActions(ITenantActivationStore store, IAct
             result = await sessions.InTransactionAsync(async () =>
             {
                 var tenant = await store.TenantAsync(tenantId, true, cancellationToken) ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
+                TenantStorageRules.EnsureCanProvision(tenant);
                 var subscription = tenant.Subscriptions.SingleOrDefault(item => item.Operation == SubscriptionOperation.INITIAL && item.Status != TenantSubscriptionStatus.CANCELLED) ?? throw new ConflictException("Tenant has no subscription to activate.");
                 if (tenant.Status == TenantStatus.ACTIVE)
                 {
