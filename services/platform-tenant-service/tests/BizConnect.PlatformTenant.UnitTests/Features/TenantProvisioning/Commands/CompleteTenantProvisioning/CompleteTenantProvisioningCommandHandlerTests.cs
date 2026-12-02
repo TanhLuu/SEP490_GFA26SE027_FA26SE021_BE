@@ -40,4 +40,53 @@ public sealed class CompleteTenantProvisioningCommandHandlerTests
         Assert.Single(_store.Added.OfType<OutboxMessage>());
         Assert.Equal(1, _store.Saves);
     }
+
+    [Theory]
+    [InlineData(TenantStatus.PENDING)]
+    [InlineData(TenantStatus.PROVISIONING)]
+    [InlineData(TenantStatus.ACTIVE)]
+    public async Task UnverifiedInitialPayment_CannotCreateStorageOrActivate(TenantStatus status)
+    {
+        _store.Row.Status = status;
+        await Assert.ThrowsAsync<ConflictException>(Complete);
+        Assert.Empty(_storage.Ensured);
+        Assert.Empty(_store.Added);
+        Assert.Equal(status, _store.Row.Status);
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _store.Row.Subscriptions[0].Status);
+        Assert.Equal(0, _store.Saves);
+    }
+
+    [Fact]
+    public async Task MissingTenant_DoesNotCreateStorage()
+    {
+        _store.Row.TenantId = Guid.NewGuid();
+        await Assert.ThrowsAsync<NotFoundException>(Complete);
+        Assert.Empty(_storage.Ensured);
+    }
+
+    [Fact]
+    public async Task StorageFailure_DoesNotActivateOrGrantAdministratorAccess()
+    {
+        Prepare();
+        _storage.Failure = new HttpRequestException("Storage unavailable");
+        await Assert.ThrowsAsync<HttpRequestException>(Complete);
+        Assert.Equal(TenantStatus.PROVISIONING, _store.Row.Status);
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, _store.Row.Subscriptions[0].Status);
+        Assert.Empty(_store.Added);
+        Assert.Equal(0, _store.Saves);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task IncompleteLegalOrIamPreparation_CannotActivate(bool legalApproved, bool preparationComplete)
+    {
+        Prepare();
+        _store.LegalApproved = legalApproved;
+        _store.PreparationComplete = preparationComplete;
+        await Assert.ThrowsAsync<ConflictException>(Complete);
+        Assert.Equal(TenantStatus.PROVISIONING, _store.Row.Status);
+        Assert.Empty(_store.Added);
+        Assert.Equal(0, _store.Saves);
+    }
 }
