@@ -48,7 +48,17 @@ public abstract class CompanyMembershipTestBase : IAsyncLifetime
         foreach (var tenant in tenants)
         {
             var schemaName = TenantSchemaNames.For(tenant);
-            await db.Database.ExecuteSqlRawAsync($"DROP SCHEMA IF EXISTS \"{schemaName}\" CASCADE;");
+            await db.Database.OpenConnectionAsync();
+            try
+            {
+                await using var command = db.Database.GetDbConnection().CreateCommand();
+                command.CommandText = "DROP SCHEMA IF EXISTS " + TenantSchemaNames.Quote(schemaName) + " CASCADE;";
+                await command.ExecuteNonQueryAsync();
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
         }
 
         await db.Database.ExecuteSqlRawAsync("""

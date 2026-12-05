@@ -61,6 +61,14 @@
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.Infrastructure'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Redis/RedisSignalR.cs" Link="Caching/RedisSignalR.cs" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="8.0.21" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="8.0.34" />
+    <PackageReference Include="MessagePack" Version="2.5.307" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.Notification.Infrastructure'">
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
   </ItemGroup>
 </Project>

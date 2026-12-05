@@ -63,6 +63,7 @@ class LangChainOpenAiTransport:
                          # ChatOpenAI requires a value; self-hosted servers ignore it.
                          api_key="self-hosted",
                          temperature=selection.temperature, timeout=self.timeout, max_retries=0, stream_usage=False,
+                         use_responses_api=False, output_version="v0",
                          # OpenAI-compatible servers (Ollama included) read max_tokens; newer LangChain sends
                          # max_completion_tokens instead, so the native field is sent explicitly.
                          extra_body={"max_tokens": selection.max_output_tokens} if selection.max_output_tokens is not None else None)

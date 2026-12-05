@@ -55,7 +55,7 @@ public sealed class SweepRecommendationsCommandHandlerTests
 
     private sealed class Store : IRecommendationStore
     {
-        public StoredRecommendationSet? Set;
+        public StoredRecommendationSet? Set { get; set; }
         public RecommendationSetVersions? Version;
         public string? SavedVersion;
         public HashSet<Guid> Active = [];

@@ -308,7 +308,19 @@ public sealed class TenantSchemaProvisioner(string connectionString, TenantSchem
         // do not retain an idle connection for every association during startup.
         var connection = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema, Pooling = false }.ConnectionString;
         await using var db = migrationContext(connection, schema);
-        await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {TenantSchemaNames.Quote(schema)}", ct);
+        // PostgreSQL identifiers cannot be parameters; Quote accepts only generated tenant schema names.
+        var quotedSchema = TenantSchemaNames.Quote(schema);
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await using var command = db.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "CREATE SCHEMA IF NOT EXISTS " + quotedSchema;
+            await command.ExecuteNonQueryAsync(ct);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
         if (initializeFresh is not null && !(await db.Database.GetAppliedMigrationsAsync(ct)).Any())
             await initializeFresh(db, schema, ct);
         else
