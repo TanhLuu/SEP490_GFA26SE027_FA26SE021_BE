@@ -2,6 +2,11 @@ using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Application.Features.Invoices;
 using BizConnect.BillingPayment.API.Security;
 using BizConnect.BillingPayment.Application.Features.EventFeeInvoices;
+using BizConnect.BillingPayment.Application.Features.EventFeeRefunds;
+using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Commands.RecordEventFeeRefund;
+using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Commands.RevokeEventFeeRefund;
+using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Queries.EventFeePayments;
+using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Queries.EventFeeRefundHistory;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +32,21 @@ public sealed class EventFeeInvoicesController(IMediator mediator, MediatR.IMedi
         await payments.Send(new BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentCancelEventFees.PaymentCancelEventFeesCommand(request.TenantId, request.OperationId, request.RegistrationIds, caller, request.KeepCollected), ct);
         return NoContent();
     }
+
+    /// <summary>Invoices, collected amounts and external refunds of the registrations of a cancelled paid event.</summary>
+    [HttpPost("payments/lookup")]
+    public Task<IReadOnlyList<EventFeePaymentView>> Payments(EventFeePaymentsRequest request, CancellationToken ct) => mediator.Send(new EventFeePaymentsQuery(request), ct);
+
+    /// <summary>The Association Admin's statement that a collected fee was paid back outside BizConnect.</summary>
+    [HttpPost("refunds")]
+    public Task<EventFeePaymentView> RecordRefund(EventFeeRefundRequest request, CancellationToken ct) => mediator.Send(new RecordEventFeeRefundCommand(request), ct);
+
+    [HttpPost("refunds/revoke")]
+    public Task<EventFeePaymentView> RevokeRefund(EventFeeRefundRevokeRequest request, CancellationToken ct) => mediator.Send(new RevokeEventFeeRefundCommand(request), ct);
+
+    /// <summary>Every refund statement of one registration, withdrawn ones with their reason.</summary>
+    [HttpPost("refunds/history")]
+    public Task<IReadOnlyList<EventFeeRefundHistoryView>> RefundHistory(EventFeeRefundHistoryRequest request, CancellationToken ct) => mediator.Send(new EventFeeRefundHistoryQuery(request), ct);
 
     [HttpGet("invoices/by-source/{registrationId:guid}")]
     public async Task<InvoiceResultV1> BySource(Guid registrationId, [FromQuery] Guid tenantId, CancellationToken ct)

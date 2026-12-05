@@ -94,7 +94,8 @@ public static class ExportSheets
         ["MeasurementUnit"] = "Đơn vị tính", ["ProductCategory"] = "Danh mục sản phẩm", ["Industry"] = "Ngành nghề",
         ["PlatformPlan"] = "Gói nền tảng", ["PlatformFeature"] = "Tính năng gói nền tảng", ["PlatformQuota"] = "Hạn mức gói nền tảng",
         ["AiProvider"] = "Nhà cung cấp AI", ["AiModel"] = "Mô hình AI", ["AiUsagePolicy"] = "Chính sách sử dụng AI",
-        ["EngagementModel"] = "Mô hình phân loại hội viên", ["MembershipPackage"] = "Gói hội viên", ["Article"] = "Tin tức"
+        ["EngagementModel"] = "Mô hình phân loại hội viên", ["MembershipPackage"] = "Gói hội viên", ["Article"] = "Tin tức",
+        ["EventRegistration"] = "Đăng ký sự kiện"
     };
     private static readonly Dictionary<string, string> States = new()
     {
@@ -164,6 +165,7 @@ public static class ExportSheets
         ["MembershipPackage_ACTIVATED"] = "Mở bán gói hội viên", ["MembershipPackage_DEACTIVATED"] = "Ngừng bán gói hội viên",
         ["Article_PUBLISHED"] = "Xuất bản tin tức", ["Article_ARCHIVED"] = "Lưu trữ tin tức", ["Article_RESTORED"] = "Khôi phục tin tức",
         ["Article_DELETED"] = "Xóa vĩnh viễn tin tức", ["Article_DUPLICATED"] = "Tạo bản sao tin tức",
+        ["EventFeeRefund_RECORDED"] = "Ghi nhận đã hoàn phí sự kiện", ["EventFeeRefund_REVOKED"] = "Bỏ ghi nhận hoàn phí sự kiện",
         // Payments
         ["Invoice_DRAFT"] = "Tạo hóa đơn nháp", ["Invoice_ISSUED"] = "Phát hành hóa đơn",
         ["Invoice_PAID"] = "Hóa đơn được thanh toán", ["Invoice_VOID"] = "Hủy hóa đơn"

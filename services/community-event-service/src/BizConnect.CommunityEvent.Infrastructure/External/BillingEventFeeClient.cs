@@ -19,9 +19,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.External;
 /// Billing event-fee edge (`BillingEventFee:BaseUrl`). Service token bound to the event's tenant, audience
 /// billing-payment-service. The price is the immutable fee of the event in Community.
 /// </summary>
-public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityPrivateClient tokens, IConfiguration config, IHostEnvironment environment) : IEventBillingClient
+public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityPrivateClient tokens, IConfiguration config, IHostEnvironment environment) : IEventBillingClient, IEventFeeRefunds
 {
     public const string Scope = "billing.event-fee.create billing.event-fee.read";
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
     public bool Configured => !string.IsNullOrWhiteSpace(config["BillingEventFee:BaseUrl"]);
 
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) =>
@@ -67,6 +68,60 @@ public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityP
         if (response.StatusCode != HttpStatusCode.OK)
             throw new ExternalDependencyUnavailableException();
         return await Invoice(response, tenant, registration, ct);
+    }
+
+    public async Task<IReadOnlyList<EventFeePayment>> PaymentsAsync(Guid tenant, IReadOnlyList<Guid> registrations, CancellationToken ct)
+    {
+        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/payments/lookup", new { tenantId = tenant, registrationIds = registrations }, ct);
+        if (response.StatusCode != HttpStatusCode.OK)
+            throw new ExternalDependencyUnavailableException();
+        return await Read<EventFeePayment[]>(response, ct);
+    }
+
+    public Task<EventFeePayment> RecordAsync(Guid tenant, Guid registration, Guid account, EventFeeRefundRequest request, CancellationToken ct) =>
+        RefundAsync(tenant, "api/internal/billing/event-fees/refunds", new { tenantId = tenant, registrationId = registration, accountId = account, refundedOn = request.RefundedOn, note = request.Note }, ct);
+
+    public Task<EventFeePayment> RevokeAsync(Guid tenant, Guid registration, Guid account, Guid eventFeeRefundId, string reason, CancellationToken ct) =>
+        RefundAsync(tenant, "api/internal/billing/event-fees/refunds/revoke", new { tenantId = tenant, registrationId = registration, accountId = account, eventFeeRefundId, reason }, ct);
+
+    public async Task<IReadOnlyList<EventFeeRefundHistoryEntry>> HistoryAsync(Guid tenant, Guid registration, CancellationToken ct)
+    {
+        using var response = await SendAsync(tenant, HttpMethod.Post, "api/internal/billing/event-fees/refunds/history", new { tenantId = tenant, registrationId = registration }, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new NotFoundException();
+        if (response.StatusCode != HttpStatusCode.OK)
+            throw new ExternalDependencyUnavailableException();
+        return await Read<EventFeeRefundHistoryEntry[]>(response, ct);
+    }
+
+    private async Task<EventFeePayment> RefundAsync(Guid tenant, string path, object body, CancellationToken ct)
+    {
+        using var response = await SendAsync(tenant, HttpMethod.Post, path, body, ct);
+        if (response.StatusCode == HttpStatusCode.OK)
+            return await Read<EventFeePayment>(response, ct);
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+        {
+            // Billing's rule codes (for example EVENT_FEE_REFUND_ALREADY_RECORDED) reach the caller unchanged.
+            using var json = await Json(response, ct);
+            var code = json.RootElement.TryGetProperty("code", out var value) ? value.GetString() : null;
+            if (!string.IsNullOrWhiteSpace(code) && code.Length <= 100)
+                throw new EventFeeRefundException((int)response.StatusCode, code);
+        }
+
+        throw new ExternalDependencyUnavailableException();
+    }
+
+    private static async Task<T> Read<T>(HttpResponseMessage response, CancellationToken ct)
+    {
+        using var json = await Json(response, ct);
+        try
+        {
+            return json.RootElement.Deserialize<T>(WebJson) ?? throw new ExternalDependencyUnavailableException();
+        }
+        catch (Exception e)when (e is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            throw new ExternalDependencyUnavailableException();
+        }
     }
 
     private async Task<HttpResponseMessage> SendAsync(Guid tenant, HttpMethod method, string path, object? body, CancellationToken ct)

@@ -20,7 +20,7 @@ public static class CommunityLifecycleMessages
         var id = Guid.NewGuid();
         var detail = e.Status == EventStatus.CANCELLED
             ? e.PaymentRequired && registration.BillingInvoiceId is not null
-                ? "Sự kiện đã được hủy. Nếu bạn đã đóng phí, vui lòng liên hệ hiệp hội về khoản phí; BizConnect không hoàn tiền."
+                ? "Sự kiện đã được hủy. Nếu bạn đã đóng phí, hiệp hội sẽ hoàn phí cho bạn bên ngoài BizConnect và ghi nhận trên hệ thống khi đã hoàn."
                 : "Sự kiện đã được hủy."
             : registration.Status switch
         {

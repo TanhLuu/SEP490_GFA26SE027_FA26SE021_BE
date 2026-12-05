@@ -94,7 +94,7 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
         }
 
         var total = await query.LongCountAsync(ct);
-        var items = await query.OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Skip(page.Offset).Take(page.PageSize).Select(r => new EventRegistrationDto(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt, null, null)).ToArrayAsync(ct);
+        var items = await query.OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Skip(page.Offset).Take(page.PageSize).Select(r => new EventRegistrationDto(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt, null, null, null)).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 

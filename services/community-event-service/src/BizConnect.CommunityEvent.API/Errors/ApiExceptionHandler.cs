@@ -25,6 +25,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             Domain.Exceptions.VotingStateException => (409, "Conflict"),
             Domain.Exceptions.EventStateException => (409, "Conflict"),
             Application.Features.Events.EventPaymentConflictException failure => (409, failure.Code),
+            Application.Features.Events.EventFeeRefundException refund => (refund.Status, refund.Code),
             DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } => (409, "Conflict"),
             ExternalDependencyUnavailableException => (503, "External dependency unavailable"),
             _ => (500, "An unexpected error occurred")};

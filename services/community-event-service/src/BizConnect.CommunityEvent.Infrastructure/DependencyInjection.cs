@@ -135,6 +135,7 @@ internal static class IntegrationRegistration
         services.AddScoped<BillingEventFeeClient>();
         services.AddScoped<IEventPaymentCancellation>(sp => sp.GetRequiredService<BillingEventFeeClient>());
         services.AddScoped<IEventBillingClient>(sp => sp.GetRequiredService<BillingEventFeeClient>());
+        services.AddScoped<IEventFeeRefunds>(sp => sp.GetRequiredService<BillingEventFeeClient>());
         services.AddScoped<IEventFeeOutcomeSender, ScopedEventFeeOutcomeSender>();
         services.AddScoped<ICommunityMaintenanceStore, CommunityMaintenanceStore>();
         services.AddScoped<ICommunityMaintenanceRunner, ScopedCommunityMaintenanceRunner>();

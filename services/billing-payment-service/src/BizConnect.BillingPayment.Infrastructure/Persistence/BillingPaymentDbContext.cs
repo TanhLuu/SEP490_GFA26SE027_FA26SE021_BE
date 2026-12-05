@@ -13,6 +13,7 @@ public sealed class BillingPaymentDbContext(DbContextOptions<BillingPaymentDbCon
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
     public DbSet<Receipt> Receipts => Set<Receipt>();
+    public DbSet<EventFeeRefund> EventFeeRefunds => Set<EventFeeRefund>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 

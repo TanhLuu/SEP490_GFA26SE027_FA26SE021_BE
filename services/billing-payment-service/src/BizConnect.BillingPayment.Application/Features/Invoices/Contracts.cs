@@ -21,7 +21,7 @@ public sealed class MembershipFeeInvoiceRequestV1
     public string? PackageName { get; init; }
 }
 
-public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount, decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version, decimal DiscountAmount = 0, string? DiscountDescription = null, DateTimeOffset? PaidAt = null, string Description = "", string PriceSourceType = "", Guid? PriceSourceId = null);
+public sealed record InvoiceResultV1(Guid InvoiceId, string InvoiceNumber, Guid TenantId, InvoiceSourceType SourceType, Guid SourceId, PayerType PayerType, Guid PayerId, PayeeType PayeeType, Guid? PayeeId, decimal Subtotal, decimal TotalAmount, decimal PaidAmount, InvoiceStatus Status, DateTimeOffset? IssuedAt, DateTimeOffset? DueAt, long Version, decimal DiscountAmount = 0, string? DiscountDescription = null, DateTimeOffset? PaidAt = null, string Description = "", string PriceSourceType = "", Guid? PriceSourceId = null, BizConnect.BillingPayment.Application.Features.EventFeeRefunds.ExternalRefundView? ExternalRefund = null);
 public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 Invoice);
 // Immutable Platform price snapshot, accepted only from its independently authenticated service.
 public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId, decimal Amount, string BillingPeriod, string Operation, DateTimeOffset DueAt, string? PlanName = null);

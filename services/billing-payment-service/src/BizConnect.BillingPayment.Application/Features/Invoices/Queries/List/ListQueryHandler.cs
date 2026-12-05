@@ -9,7 +9,7 @@ using static BizConnect.BillingPayment.Application.Common.BillingActor;
 using static BizConnect.BillingPayment.Application.Features.Invoices.InvoiceUseCaseRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Invoices.Queries.List;
-public sealed class ListQueryHandler(IInvoiceStore storeInvoiceStore, IBillingActor actor) : IRequestHandler<ListQuery, Page<InvoiceResultV1>>
+public sealed class ListQueryHandler(IInvoiceStore storeInvoiceStore, IBillingActor actor, BizConnect.BillingPayment.Application.Features.EventFeeRefunds.IEventFeeRefundStore? refunds = null) : IRequestHandler<ListQuery, Page<InvoiceResultV1>>
 {
     public async Task<Page<InvoiceResultV1>> Handle(ListQuery command, CancellationToken ct)
     {
@@ -85,7 +85,8 @@ public sealed class ListQueryHandler(IInvoiceStore storeInvoiceStore, IBillingAc
         Require(query.Page is> 0 and <= 100000 && query.PageSize is> 0 and <= 100, 400, "INVALID_PAGINATION");
         Require((query.SourceType is null || Enum.IsDefined(query.SourceType.Value)) && (query.PayerType is null || Enum.IsDefined(query.PayerType.Value)) && (query.Status is null || Enum.IsDefined(query.Status.Value)) && query.SourceId != Guid.Empty && query.PayerId != Guid.Empty, 400, "INVALID_INVOICE_FILTER");
         var page = await storeInvoiceStore.ListAsync(query, scope, ct);
-        return new(page.Items.Select(View).ToArray(), page.PageNumber, page.PageSize, page.Total);
+        var items = await BizConnect.BillingPayment.Application.Features.EventFeeRefunds.EventFeeRefundRules.WithRefundsAsync(refunds, page.Items.Select(View).ToArray(), ct);
+        return new(items, page.PageNumber, page.PageSize, page.Total);
     }
 
     /// <summary>Super Admin reads any association; Association Admin and invoice-reading staff read their own.</summary>

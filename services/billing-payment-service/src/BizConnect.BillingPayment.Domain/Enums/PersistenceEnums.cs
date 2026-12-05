@@ -4,6 +4,7 @@ namespace BizConnect.BillingPayment.Domain.Enums;
 
 // Canonical values are persisted as strings; the only payment provider is PayOS.
 public enum ActiveStatus { ACTIVE, INACTIVE }
+public enum ExternalRefundStatus { CONFIRMED, REVOKED }
 public enum PayoutReviewStatus { PENDING, APPROVED, REJECTED, WITHDRAWN }
 public enum PayerType { TENANT, COMPANY }
 public enum PayeeType { PLATFORM, TENANT }
