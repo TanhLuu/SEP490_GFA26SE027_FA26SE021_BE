@@ -22,6 +22,82 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.EventFeeRefund", b =>
+                {
+                    b.Property<Guid>("EventFeeRefundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_fee_refund_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<Guid>("ConfirmedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("RefundedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("refunded_on");
+
+                    b.Property<Guid>("RegistrationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registration_id");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("revoke_reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("EventFeeRefundId");
+
+                    b.HasIndex("TenantId", "RegistrationId");
+
+                    b.HasIndex(new[] { "InvoiceId" }, "IX_EventFeeRefund_invoice_confirmed")
+                        .IsUnique()
+                        .HasFilter("status = 'CONFIRMED'");
+
+                    b.ToTable("EventFeeRefund", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EventFeeRefund_amount", "amount > 0");
+
+                            t.HasCheckConstraint("CK_EventFeeRefund_revoked", "(status = 'REVOKED') = (revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND revoke_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_EventFeeRefund_status", "status IN ('CONFIRMED', 'REVOKED')");
+                        });
+                });
+
             modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -796,6 +872,15 @@ namespace BizConnect.BillingPayment.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Receipt", (string)null);
+                });
+
+            modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.EventFeeRefund", b =>
+                {
+                    b.HasOne("BizConnect.BillingPayment.Domain.Entities.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BizConnect.BillingPayment.Domain.Entities.InvoiceStatusHistory", b =>

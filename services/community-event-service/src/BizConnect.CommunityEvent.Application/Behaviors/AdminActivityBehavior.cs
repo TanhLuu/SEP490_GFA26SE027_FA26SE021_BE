@@ -5,6 +5,8 @@ using BizConnect.CommunityEvent.Application.Features.Content.Commands.DeleteArti
 using BizConnect.CommunityEvent.Application.Features.Content.Commands.DuplicateArticle;
 using BizConnect.CommunityEvent.Application.Features.Content.Commands.PublishArticle;
 using BizConnect.CommunityEvent.Application.Features.Content.Commands.RestoreArticle;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.RecordEventFeeRefund;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.RevokeEventFeeRefund;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Behaviors;
@@ -12,7 +14,7 @@ namespace BizConnect.CommunityEvent.Application.Behaviors;
 /// <summary>One administrative change for the audit log of an association.</summary>
 public sealed record AdminActivityEntry(string Action, string ResourceType, Guid? ResourceId, Guid TenantId);
 
-/// <summary>The association news commands recorded in the audit log once they succeed.</summary>
+/// <summary>The association news and event-fee refund commands recorded in the audit log once they succeed.</summary>
 public static class AdminActivityRules
 {
     public static AdminActivityEntry? Describe(object request, object? response) => request switch
@@ -22,6 +24,8 @@ public static class AdminActivityRules
         RestoreArticleCommand c => new("Article_RESTORED", "Article", c.ArticleId, c.Tenant),
         DeleteArticleCommand c => new("Article_DELETED", "Article", c.ArticleId, c.Tenant),
         DuplicateArticleCommand c => new("Article_DUPLICATED", "Article", (response as ArticleResponse)?.ArticleId ?? c.ArticleId, c.TenantId),
+        RecordEventFeeRefundCommand c => new("EventFeeRefund_RECORDED", "EventRegistration", c.RegistrationId, c.TenantId),
+        RevokeEventFeeRefundCommand c => new("EventFeeRefund_REVOKED", "EventRegistration", c.RegistrationId, c.TenantId),
         _ => null
     };
 }

@@ -15,6 +15,10 @@ using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvents;
 using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetAvailableEvents;
 using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetMyEventRegistration;
 using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEventRegistrations;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEventFeeRefunds;
+using BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEventFeeRefundHistory;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.RecordEventFeeRefund;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.RevokeEventFeeRefund;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -64,4 +68,18 @@ public sealed class EventsController(ISender sender) : ControllerBase
     {
         return await sender.Send(new GetEventRegistrationsQuery(tenantId, eventId, new(page, pageSize), status), ct);
     }
+
+    /// <summary>Collected fees of this cancelled paid event and the refunds the association recorded.</summary>
+    [HttpGet("{eventId:guid}/fee-refunds")]
+    public Task<PageResult<EventRegistrationDto>> FeeRefunds(Guid tenantId, Guid eventId, CancellationToken ct, int page = 1, int pageSize = 20) => sender.Send(new GetEventFeeRefundsQuery(tenantId, eventId, new(page, pageSize)), ct);
+
+    /// <summary>Every refund statement of one registration, withdrawn ones with their reason.</summary>
+    [HttpGet("{eventId:guid}/registrations/{registrationId:guid}/refund-history")]
+    public Task<IReadOnlyList<EventFeeRefundHistoryEntry>> RefundHistory(Guid tenantId, Guid eventId, Guid registrationId, CancellationToken ct) => sender.Send(new GetEventFeeRefundHistoryQuery(tenantId, eventId, registrationId), ct);
+
+    /// <summary>Association Admin: the fee of this cancelled event was paid back outside BizConnect.</summary>
+    [HttpPost("{eventId:guid}/registrations/{registrationId:guid}/refund")]
+    public Task<EventFeePayment> RecordRefund(Guid tenantId, Guid eventId, Guid registrationId, EventFeeRefundRequest request, CancellationToken ct) => sender.Send(new RecordEventFeeRefundCommand(tenantId, eventId, registrationId, request), ct);
+    [HttpPost("{eventId:guid}/registrations/{registrationId:guid}/refund/revoke")]
+    public Task<EventFeePayment> RevokeRefund(Guid tenantId, Guid eventId, Guid registrationId, EventFeeRefundRevokeRequest request, CancellationToken ct) => sender.Send(new RevokeEventFeeRefundCommand(tenantId, eventId, registrationId, request), ct);
 }

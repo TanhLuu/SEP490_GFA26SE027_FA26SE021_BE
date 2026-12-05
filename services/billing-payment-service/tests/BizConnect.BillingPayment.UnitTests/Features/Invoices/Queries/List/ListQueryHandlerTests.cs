@@ -31,6 +31,20 @@ public sealed class ListQueryHandlerTests
     }
 
     [Fact]
+    public async Task OwnerSeesTheAssociationsRefundStatement()
+    {
+        var registration = Guid.NewGuid();
+        var invoice = _ledger.Add(Make.EventFee(_tenant, _company, registration, InvoiceStatus.PAID));
+        var refunds = new RefundLedger(_ledger);
+        refunds.Add(invoice, registration, Guid.NewGuid());
+
+        var page = await new ListQueryHandler(_ledger, Who.Actor(Who.Owner(_company)), refunds).Handle(new ListQuery(new InvoiceQuery { TenantId = _tenant }), default);
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal((InvoiceStatus.PAID, 300000m), (item.Status, item.ExternalRefund!.Amount));
+    }
+
+    [Fact]
     public Task OwnerCannotReadOtherPayer() =>
         Expect.Failure(() => List(Who.Owner(_company), new InvoiceQuery { TenantId = _tenant, PayerId = Guid.NewGuid() }), "INVOICE_READ_FORBIDDEN");
 

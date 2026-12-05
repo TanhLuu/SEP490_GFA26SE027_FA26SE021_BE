@@ -44,6 +44,32 @@ public sealed class UnavailableEventBoundary : IEventParticipantBoundary, IEvent
 }
 
 public sealed record EventInvoiceRef(Guid InvoiceId, string Status);
+
+/// <summary>The association's statement that it paid the fee back outside BizConnect; no money is moved.</summary>
+public sealed record EventFeeRefundInfo(Guid EventFeeRefundId, decimal Amount, DateOnly RefundedOn, string? Note, Guid ConfirmedBy, DateTimeOffset ConfirmedAt);
+/// <summary>Billing state of a registration of a cancelled paid event: collected amount and external refund.</summary>
+public sealed record EventFeePayment(Guid RegistrationId, Guid InvoiceId, string InvoiceNumber, string Status, decimal PaidAmount, EventFeeRefundInfo? Refund);
+/// <summary>One refund statement of a registration: CONFIRMED, or REVOKED with who withdrew it, when and why.</summary>
+public sealed record EventFeeRefundHistoryEntry(Guid EventFeeRefundId, decimal Amount, DateOnly RefundedOn, string? Note, string Status, Guid ConfirmedBy, DateTimeOffset ConfirmedAt, Guid? RevokedBy, DateTimeOffset? RevokedAt, string? RevokeReason);
+public sealed record EventFeeRefundRequest(DateOnly RefundedOn, string? Note);
+public sealed record EventFeeRefundRevokeRequest(Guid EventFeeRefundId, string Reason);
+
+/// <summary>Billing's answer that rejects a refund statement (for example a fee that was never collected).</summary>
+public sealed class EventFeeRefundException(int status, string code) : Exception(code)
+{
+    public int Status { get; } = status;
+    public string Code { get; } = code;
+}
+
+/// <summary>External refunds of event fees, kept by Billing next to the invoice.</summary>
+public interface IEventFeeRefunds
+{
+    Task<IReadOnlyList<EventFeePayment>> PaymentsAsync(Guid tenant, IReadOnlyList<Guid> registrations, CancellationToken ct);
+    Task<EventFeePayment> RecordAsync(Guid tenant, Guid registration, Guid account, EventFeeRefundRequest request, CancellationToken ct);
+    Task<EventFeePayment> RevokeAsync(Guid tenant, Guid registration, Guid account, Guid eventFeeRefundId, string reason, CancellationToken ct);
+    /// <summary>Every statement of the registration's invoice, newest first.</summary>
+    Task<IReadOnlyList<EventFeeRefundHistoryEntry>> HistoryAsync(Guid tenant, Guid registration, CancellationToken ct);
+}
 public interface IEventBillingClient : IEventPaymentCancellation
 {
     bool Configured { get; }
@@ -66,7 +92,7 @@ public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string?
 }
 
 public sealed record EventSummary(Guid EventId, string Title, ContentVisibility Visibility, EventStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, EventRegistrationStatus? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0, decimal? FeeAmount = null, int WaitlistedCount = 0);
-public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId, EventRegistrationStatus Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null)
+public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId, EventRegistrationStatus Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null, EventFeePayment? Payment = null)
 {
     public static EventRegistrationDto From(EventRegistration r) => new(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt);
 }
