@@ -55,6 +55,17 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
     // Schedule-only edits must advance the aggregate token even with a fixed/coarse clock.
     public void MarkEventChanged(Event e) => db.Entry(e).Property(x => x.UpdatedAt).IsModified = true;
     public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => db.Events.AsNoTracking().Include(e => e.Schedule).SingleOrDefaultAsync(e => e.TenantId == tenant && e.EventId == id, ct);
+    public async Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct)
+    {
+        var query = from r in db.EventRegistrations.AsNoTracking()
+                    join e in db.Events on r.EventId equals e.EventId
+                    where e.TenantId == tenant && e.EventId == eventId
+                    select r;
+        return await query.GroupBy(r => r.EventId).Select(g => new EventRegistrationCounts(
+            g.Count(r => r.Status == EventRegistrationStatus.CONFIRMED),
+            g.Count(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT),
+            g.Count(r => r.Status == EventRegistrationStatus.WAITLISTED))).SingleOrDefaultAsync(ct) ?? new(0, 0, 0);
+    }
     public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null)
     {
         var query = db.Events.AsNoTracking().Where(e => e.TenantId == tenant);
