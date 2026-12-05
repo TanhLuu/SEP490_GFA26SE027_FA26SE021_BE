@@ -32,6 +32,16 @@ internal sealed class EventStore : IEventStore, IEventMutationStore, IEventRegis
     public void Add(Event entity) { entity.Version = 1; Events.Add(entity); }
     public void MarkEventChanged(Event entity) => changed.Add(entity);
     public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Events.SingleOrDefault(e => e.TenantId == tenant && e.EventId == id));
+    public int RegistrationCountReads { get; private set; }
+    public Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct)
+    {
+        RegistrationCountReads++;
+        var rows = Registrations.Where(r => r.EventId == eventId && Events.Any(e => e.TenantId == tenant && e.EventId == r.EventId)).ToArray();
+        return Task.FromResult(new EventRegistrationCounts(
+            rows.Count(r => r.Status == EventRegistrationStatus.CONFIRMED),
+            rows.Count(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT),
+            rows.Count(r => r.Status == EventRegistrationStatus.WAITLISTED)));
+    }
     public Task<long> CountCreatedAsync(Guid tenant, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) => Task.FromResult(Events.LongCount(e => e.TenantId == tenant && e.CreatedAt >= from && e.CreatedAt < until));
     public async Task<T> InTenantLockAsync<T>(Guid tenant, Func<CancellationToken, Task<T>> work, CancellationToken ct) { TenantLocks++; return await work(ct); }
     public async Task<T> InEventLockAsync<T>(Guid tenant, Guid id, Func<Event?, Task<T>> work, CancellationToken ct)
