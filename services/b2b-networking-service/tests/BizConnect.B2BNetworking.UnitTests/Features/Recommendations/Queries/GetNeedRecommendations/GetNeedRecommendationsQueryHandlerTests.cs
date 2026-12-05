@@ -37,7 +37,7 @@ public sealed class GetNeedRecommendationsQueryHandlerTests
     private sealed class Recommendations : IRecommendationStore
     {
         public StoredRecommendationSet? Set;
-        public RecommendationSetVersions? Version;
+        public RecommendationSetVersions? Version { get; set; }
         public HashSet<Guid> Active = [];
         public List<RecommendationKey> Marked = [];
         public Task<StoredRecommendationSet?> NeedSetAsync(Guid need, Guid tenant, CancellationToken ct) => Task.FromResult(Set);
