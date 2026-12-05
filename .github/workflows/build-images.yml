@@ -50,7 +50,7 @@ jobs:
       matrix: ${{ steps.select.outputs.matrix }}
       has_images: ${{ steps.select.outputs.has_images }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
