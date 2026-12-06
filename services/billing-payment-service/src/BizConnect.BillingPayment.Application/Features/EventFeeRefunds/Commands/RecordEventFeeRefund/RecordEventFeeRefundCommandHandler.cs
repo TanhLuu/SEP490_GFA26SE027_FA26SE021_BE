@@ -16,7 +16,9 @@ public sealed class RecordEventFeeRefundCommandHandler(IEventFeeRefundStore stor
         caller.EventFeeCaller(request.TenantId, "billing.event-fee.create");
         var note = EventFeeRefundRules.Text(request.Note);
         Require(request.RegistrationId != Guid.Empty && request.AccountId != Guid.Empty, 400, "INVALID_EVENT_FEE_REFUND");
-        Require(note is null || note.Length <= EventFeeRefundRules.NoteMaxLength, 400, "INVALID_EVENT_FEE_REFUND_NOTE");
+        // The bank reference is what the company checks against its statement.
+        Require(note is not null, 400, "EVENT_FEE_REFUND_REFERENCE_REQUIRED");
+        Require(note!.Length <= EventFeeRefundRules.NoteMaxLength, 400, "INVALID_EVENT_FEE_REFUND_NOTE");
         var now = clock.GetUtcNow();
         Require(request.RefundedOn <= DateOnly.FromDateTime(now.ToOffset(Vietnam).DateTime), 400, "INVALID_EVENT_FEE_REFUND_DATE");
         var invoice = await CollectedInvoiceAsync(request.TenantId, request.RegistrationId, ct);

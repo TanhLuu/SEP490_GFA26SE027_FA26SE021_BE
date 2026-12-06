@@ -32,5 +32,12 @@ public static class CommunityLifecycleMessages
         return Create(id, new(e.TenantId, e.EventId, "EVENT", $"{e.Title}: {detail}", "EVENT_REGISTRATION_UPDATED", [registration.AccountId], 1, id, now), now);
     }
 
+    /// <summary>The association recorded or withdrew the refund of a cancelled paid event: tell the registrant.</summary>
+    public static OutboxMessage RefundStatement(Event e, EventRegistration registration, string detail, DateTimeOffset now)
+    {
+        var id = Guid.NewGuid();
+        return Create(id, new(e.TenantId, e.EventId, "EVENT", $"{e.Title}: {detail}", "EVENT_REGISTRATION_UPDATED", [registration.AccountId], 1, id, now), now);
+    }
+
     public static OutboxMessage Create(Guid id, CommunityLifecycleNotice notice, DateTimeOffset now) => OutboxMessageRules.CreatePending(new(id, Kind, 1, JsonSerializer.Serialize(notice), now, notice.ObjectType, notice.ObjectId));
 }

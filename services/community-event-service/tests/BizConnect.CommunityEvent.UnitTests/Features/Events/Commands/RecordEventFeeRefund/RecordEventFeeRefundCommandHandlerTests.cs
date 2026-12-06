@@ -1,6 +1,8 @@
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Features.Events.Commands.RecordEventFeeRefund;
+using BizConnect.CommunityEvent.Application.IntegrationEvents;
+using System.Text.Json;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Events;
 using BizConnect.CommunityEvent.UnitTests.Common;
@@ -16,7 +18,9 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
     private readonly EventFeeRefundRequest _request = new(new DateOnly(2026, 11, 3), "VCB 123456");
 
     private Task<EventFeePayment> Record(Guid eventId, Guid registration) =>
-        new RecordEventFeeRefundCommandHandler(_w.Store, _w.Store, _refunds, _w.Access, _actor).Handle(new(TestData.Tenant, eventId, registration, _request), default);
+        new RecordEventFeeRefundCommandHandler(_w.Store, _w.Store, _refunds, _w.Access, _actor, _w.Unit, _w.Unit, _w.Clock).Handle(new(TestData.Tenant, eventId, registration, _request), default);
+
+    private CommunityLifecycleNotice Notice() => JsonSerializer.Deserialize<CommunityLifecycleNotice>(Assert.Single(_w.Unit.Messages).Payload)!;
 
     private (Event Event, EventRegistration Registration) CancelledPaidEvent()
     {
@@ -38,6 +42,12 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         Assert.Equal((TestData.Tenant, registration.RegistrationId, TestData.Account, _request), Assert.Single(_refunds.Recorded));
         Assert.Equal(new DateOnly(2026, 11, 3), payment.Refund!.RefundedOn);
         Assert.Contains((TestData.Tenant, CommunityPermissions.EVENT_MANAGE), _w.Access.Calls);
+        var notice = Notice();
+        Assert.Equal(registration.AccountId, Assert.Single(notice.AccountIds));
+        Assert.Equal("EVENT_REGISTRATION_UPDATED", notice.TopicCode);
+        Assert.Contains("mã giao dịch VCB 123456", notice.Title);
+        Assert.Contains("150.000 đ", notice.Title);
+        Assert.Equal(1, _w.Unit.Saves);
     }
 
     [Fact]
@@ -83,5 +93,6 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         var error = await Assert.ThrowsAsync<EventFeeRefundException>(() => Record(e.EventId, registration.RegistrationId));
 
         Assert.Equal("EVENT_FEE_REFUND_ALREADY_RECORDED", error.Code);
+        Assert.Empty(_w.Unit.Messages);
     }
 }

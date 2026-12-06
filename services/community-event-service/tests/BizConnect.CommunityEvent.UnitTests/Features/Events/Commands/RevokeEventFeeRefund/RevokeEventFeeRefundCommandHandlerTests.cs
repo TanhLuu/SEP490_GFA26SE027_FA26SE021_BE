@@ -1,5 +1,7 @@
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Features.Events.Commands.RevokeEventFeeRefund;
+using BizConnect.CommunityEvent.Application.IntegrationEvents;
+using System.Text.Json;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.UnitTests.Common;
@@ -21,7 +23,7 @@ public sealed class RevokeEventFeeRefundCommandHandlerTests
         _w.Store.Registrations.Add(registration);
         e.Status = EventStatus.CANCELLED;
         registrationId = registration.RegistrationId;
-        return new RevokeEventFeeRefundCommandHandler(_w.Store, _w.Store, _refunds, _w.Access, new TestActor())
+        return new RevokeEventFeeRefundCommandHandler(_w.Store, _w.Store, _refunds, _w.Access, new TestActor(), _w.Unit, _w.Unit, _w.Clock)
             .Handle(new(TestData.Tenant, e.EventId, registration.RegistrationId, new(refundId ?? _refundId, reason)), default);
     }
 
@@ -32,6 +34,9 @@ public sealed class RevokeEventFeeRefundCommandHandlerTests
 
         Assert.Equal((TestData.Tenant, registration, TestData.Account, _refundId, "Bấm nhầm"), Assert.Single(_refunds.Revoked));
         Assert.Null(payment.Refund);
+        var notice = JsonSerializer.Deserialize<CommunityLifecycleNotice>(Assert.Single(_w.Unit.Messages).Payload)!;
+        Assert.Contains("Lý do: Bấm nhầm", notice.Title);
+        Assert.Equal(1, _w.Unit.Saves);
     }
 
     [Fact]
