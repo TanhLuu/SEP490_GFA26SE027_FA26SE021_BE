@@ -8,7 +8,7 @@ public sealed class GetEventFeeRefundHistoryQueryHandler(IEventStore events, IEv
     {
         // Staff who read the registrations also read the refund history; only the Association Admin changes it.
         EventAccessRules.Manage(authorizer, query.Tenant, true);
-        var registration = await EventFeeRefundRules.PaidRegistrationAsync(events, registrations, query.Tenant, query.EventId, query.RegistrationId, ct);
+        var (_, registration) = await EventFeeRefundRules.PaidRegistrationAsync(events, registrations, query.Tenant, query.EventId, query.RegistrationId, ct);
         return await refunds.HistoryAsync(query.Tenant, registration.RegistrationId, ct);
     }
 }

@@ -38,13 +38,12 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
     }
 
     [Fact]
-    public async Task BlankNoteIsStoredAsNone()
+    public async Task BankReferenceIsRequired()
     {
         Paid();
 
-        await Record(note: "   ");
-
-        Assert.Null(Assert.Single(_refunds.Refunds).Note);
+        await Expect.Failure(() => Record(note: "   "), "EVENT_FEE_REFUND_REFERENCE_REQUIRED");
+        Assert.Empty(_refunds.Refunds);
     }
 
     [Fact]
