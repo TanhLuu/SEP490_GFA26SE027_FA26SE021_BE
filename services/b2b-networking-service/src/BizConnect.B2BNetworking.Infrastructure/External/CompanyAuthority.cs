@@ -76,7 +76,7 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
     {
         if (s.CompanyId == Guid.Empty || s.SourceVersion < 0 || s.UpdatedAt == default ||
             string.IsNullOrWhiteSpace(s.DisplayName) || s.DisplayName.Length > 255 || s.Description?.Length > 100000 ||
-            s.LogoObjectKey?.Length > 500 || s.Status is not ("ACTIVE" or "SUSPENDED" or "DEACTIVATED" or "PENDING_VERIFICATION") ||
+            s.LogoObjectKey?.Length > 500 || s.Status is not ("ACTIVE" or "SUSPENDED" or "PENDING_VERIFICATION") ||
             s.Industries is null || s.Memberships is null ||
             s.Industries.Count > 100 || s.Memberships.Count > 1000 ||
             s.Industries.Any(x => x.IndustryId == Guid.Empty || string.IsNullOrWhiteSpace(x.IndustryName) || x.IndustryName.Length > 200) ||

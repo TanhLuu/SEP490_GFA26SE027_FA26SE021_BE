@@ -12,7 +12,7 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
     {
         builder.ToTable("Company", table =>
         {
-            table.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
+            table.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED')");
         });
         builder.HasKey(entity => entity.CompanyId);
         // Tax id, e-mail and phone are encrypted (personal data); their formats are validated by CompanyProfileRules.
