@@ -7,6 +7,5 @@ public enum CompanyStatus
 {
     PENDING_VERIFICATION,
     ACTIVE,
-    SUSPENDED,
-    DEACTIVATED
+    SUSPENDED
 }

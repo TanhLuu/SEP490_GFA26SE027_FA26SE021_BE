@@ -32,8 +32,11 @@ public sealed class PaymentActivityClient(HttpClient http, IConfiguration config
             var root = document.RootElement;
             if (root.GetProperty("resourceId").GetGuid() != id || !root.GetProperty("version").TryGetInt64(out var version) || version < 0)
                 throw Unavailable();
-            var status = root.GetProperty("status").GetString();
-            if (status is not ("ACTIVE" or "SUSPENDED" or "DEACTIVATED" or "PENDING_VERIFICATION" or "PENDING" or "PROVISIONING" or "CLOSING" or "CLOSED")) throw Unavailable();
+            var status = root.GetProperty("status").GetString() ?? throw Unavailable();
+            var validStatus = kind == "companies"
+                ? status is "ACTIVE" or "SUSPENDED" or "PENDING_VERIFICATION"
+                : status is "ACTIVE" or "SUSPENDED" or "DEACTIVATED" or "PENDING_VERIFICATION" or "PENDING" or "PROVISIONING" or "CLOSING" or "CLOSED";
+            if (!validStatus) throw Unavailable();
             return status;
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException) { throw Unavailable(); }

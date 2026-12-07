@@ -507,7 +507,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED')");
+                            t.HasCheckConstraint("CK_Company_status", "\"status\" IN ('PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED')");
                         });
 
                     b.HasAnnotation("BizConnect:BlindIndex:TaxIdIndex", "TaxId\ncompany.tax_id");
