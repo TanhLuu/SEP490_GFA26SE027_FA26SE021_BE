@@ -40,4 +40,11 @@ public sealed class RefreshCommandHandlerTests
         Assert.Equal(InvoiceStatus.ISSUED, invoice.Status);
         Assert.Equal(1000000m, intent.ProviderAmountPaid);
     }
+
+    [Fact]
+    public Task UnrelatedCompanyIsForbidden()
+    {
+        var (_, intent) = _w.PlatformCheckout();
+        return Assert.ThrowsAsync<BillingException>(() => Refresh(intent.PaymentIntentId, Who.Owner(Guid.NewGuid())));
+    }
 }

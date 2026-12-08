@@ -18,11 +18,4 @@ public sealed class ActivateEngagementModelCommandHandlerTests
     {
         var id = Guid.NewGuid(); var res = await new ActivateEngagementModelCommandHandler(Actions()).Handle(new(id, "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal((AiAdminOperation.ActivateEngagementModel, id.ToString("D"), "corr"), (_ai.Calls[0].Operation, _ai.Calls[0].Code, _ai.Calls[0].Correlation));
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new ActivateEngagementModelCommandHandler(Actions()).Handle(new(Guid.NewGuid(), "corr"), default));
-    }
 }

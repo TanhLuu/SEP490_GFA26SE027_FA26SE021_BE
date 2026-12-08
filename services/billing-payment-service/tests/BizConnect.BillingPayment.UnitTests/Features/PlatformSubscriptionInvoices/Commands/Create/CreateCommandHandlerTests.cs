@@ -40,4 +40,8 @@ public sealed class CreateCommandHandlerTests
         Assert.False(again.Created);
         Assert.Equal(first.Invoice.InvoiceId, again.Invoice.InvoiceId);
     }
+
+    [Fact]
+    public Task ZeroAmountIsRejected() =>
+        Assert.ThrowsAsync<BillingException>(() => Create(new(Guid.NewGuid(), _tenant, Guid.NewGuid(), 0m, "MONTHLY", "INITIAL", TestData.T0.AddDays(7))));
 }

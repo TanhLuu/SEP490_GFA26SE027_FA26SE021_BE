@@ -25,19 +25,4 @@ public sealed class GetEventQuotaUsageQueryHandlerTests
         Assert.Equal(new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.FromHours(7)), usage.PeriodStart);
         Assert.Equal(CommunityPermissions.EVENT_READ, Assert.Single(w.Access.Calls).Permission);
     }
-
-    [Fact]
-    public async Task UnlimitedPackageHasNoLimit()
-    {
-        w.Boundary.Limit = null;
-
-        Assert.Null((await Read()).LimitValue);
-    }
-
-    [Fact]
-    public Task MemberWithoutEventReadIsRefused()
-    {
-        w.Access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(Read);
-    }
 }

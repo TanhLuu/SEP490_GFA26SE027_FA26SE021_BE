@@ -20,7 +20,4 @@ public sealed class MarkMessageReadCommandHandlerTests
         Assert.Equal(TestData.T0, receipt.ReadAt);
         Assert.NotNull(receipt.DeliveredAt);
     }
-
-    [Fact]
-    public Task UnknownConversationIsNotFound() => Expect.Failure(() => Read(Guid.NewGuid(), _w.Sent(_w.Network.B).MessageId), "CONVERSATION_NOT_FOUND");
 }

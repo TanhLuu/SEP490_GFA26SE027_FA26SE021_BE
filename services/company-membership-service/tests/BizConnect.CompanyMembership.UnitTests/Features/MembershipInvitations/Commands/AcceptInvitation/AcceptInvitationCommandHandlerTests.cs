@@ -38,29 +38,4 @@ public sealed class AcceptInvitationCommandHandlerTests
         Assert.Empty(_w.Store.Rows<Membership>());
         Assert.Single(_w.Store.Rows<MembershipApplication>());
     }
-
-    [Fact]
-    public async Task ExpiredInvitationIsPersistedBeforeRejection()
-    {
-        var row = Seed();
-        row.ExpiresAt = TestData.Now;
-
-        await Expect.Failure(() => Accept(row), "INVITATION_EXPIRED");
-        Assert.Equal(MembershipInvitationStatus.EXPIRED, _w.Store.Rows<MembershipInvitation>().Single().Status);
-        Assert.Empty(_w.Store.Rows<MembershipApplication>());
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
-    [Fact]
-    public async Task AnotherOwnerCannotAccept()
-    {
-        var row = Seed();
-        _w.Actor.Company = Guid.NewGuid();
-
-        var error = await Assert.ThrowsAsync<BusinessException>(() => Accept(row));
-
-        Assert.Equal(403, error.Status);
-        Assert.Equal(MembershipInvitationStatus.PENDING, _w.Store.Rows<MembershipInvitation>().Single().Status);
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

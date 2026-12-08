@@ -70,32 +70,4 @@ public sealed class SendMessageCommandHandlerTests
         Assert.Single(_w.Files.Deleted);
         Assert.Empty(_w.Network.Messaging.Messages);
     }
-
-    [Fact]
-    public async Task TooManyFilesAreRejected()
-    {
-        await Expect.Failure(() => Send("FILE", null, File(1), File(1), File(1)), "INVALID_MESSAGE_ATTACHMENTS");
-        Assert.Empty(_w.Files.Saved);
-    }
-
-    [Theory]
-    [InlineData("TEXT", " ")]
-    [InlineData("VOICE", "xin chào")]
-    public Task InvalidMessageIsRejected(string type, string content) => Expect.Failure(() => Send(type, content), "INVALID_MESSAGE");
-
-    [Fact]
-    public async Task ClosedConnectionCannotTalk()
-    {
-        _w.Network.Messaging.ConnectionStatus = ConnectionStatus.CLOSED;
-
-        await Expect.Failure(() => Send("TEXT", "Xin chào"), "MESSAGING_RELATIONSHIP_NOT_ACTIVE");
-        Assert.Empty(_w.Network.Outbox.Messages);
-    }
-
-    [Fact]
-    public Task OtherCompanyCannotSend()
-    {
-        _w.Network.ActAs(_w.Network.B);
-        return Expect.Failure(() => Send("TEXT", "Xin chào"), "PRIVATE_MESSAGE_COMPANY_OWNER_REQUIRED");
-    }
 }

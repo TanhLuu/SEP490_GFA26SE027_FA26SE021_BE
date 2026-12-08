@@ -15,4 +15,20 @@ public sealed class DisableTotpCommandHandlerTests
         f.ActiveFactor();
         return Expect.Failure(() => f.Disable(), "MFA_REAUTHENTICATION_REQUIRED");
     }
+
+    [Fact]
+    public async Task RecentMfaDisablesActiveFactor()
+    {
+        var f = new MfaFlow(recentMfa: true);
+        f.ActiveFactor();
+        await f.Disable();
+        Assert.NotEqual(BizConnect.IAM.Domain.Enums.MfaFactorStatus.ACTIVE, f.H.Mfa.Factors.Single().Status);
+    }
+
+    [Fact]
+    public Task NoActiveFactorIsRejected()
+    {
+        var f = new MfaFlow(recentMfa: true);
+        return Assert.ThrowsAnyAsync<Exception>(() => f.Disable());
+    }
 }

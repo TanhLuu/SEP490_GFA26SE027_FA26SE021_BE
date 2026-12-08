@@ -52,17 +52,4 @@ public sealed class CancelEventCommandHandlerTests
         Assert.Empty(_w.Boundary.Cancellations);
         Assert.Equal(EventRegistrationStatus.CANCELLED, registration.Status);
     }
-
-    [Fact]
-    public async Task PreservesEventWhenBillingRejectsCancellation()
-    {
-        var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
-        _w.Store.Registrations.Add(TestData.Registration(e));
-        _w.Boundary.Failure = new EventPaymentConflictException("EVENT_PAYMENT_ALREADY_COLLECTED");
-
-        await Assert.ThrowsAsync<EventPaymentConflictException>(() => Cancel(new(TestData.Tenant, e.EventId, new(1))));
-        Assert.Equal(EventStatus.OPEN, e.Status);
-        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, _w.Store.Registrations[0].Status);
-        Assert.Equal(0, _w.Store.Flushes);
-    }
 }

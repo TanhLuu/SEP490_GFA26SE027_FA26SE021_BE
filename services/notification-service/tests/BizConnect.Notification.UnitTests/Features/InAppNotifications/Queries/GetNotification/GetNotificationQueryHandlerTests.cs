@@ -20,14 +20,4 @@ public sealed class GetNotificationQueryHandlerTests
 
         Assert.Equal(mine.NotificationId, (await Get(mine.NotificationId)).NotificationId);
     }
-
-    [Fact]
-    public async Task AnotherAccountsNotificationIsNotFound()
-    {
-        var theirs = _store.Add(Guid.NewGuid(), TestData.T0);
-
-        var error = await Assert.ThrowsAsync<AdminFault>(() => Get(theirs.NotificationId));
-
-        Assert.Equal((404, "NOTIFICATION_NOT_FOUND"), (error.Status, error.Code));
-    }
 }

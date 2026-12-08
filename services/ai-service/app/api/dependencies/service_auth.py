@@ -6,7 +6,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.auth.service_jwt import AuthError
 from app.core.errors import BoundaryError
-from app.documents.upload import UPLOAD_PATH
+from app.documents.upload import UPLOAD_PATHS
 
 bearer = HTTPBearer(auto_error=False, scheme_name="ServiceBearer",
     description="External trusted-authority RS256 backend-service JWT; not a user/browser token.")
@@ -88,7 +88,7 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
         except (KeyError, ValueError, TypeError, AttributeError):
             raise AuthError("AI_AUTH_CALLER_FORBIDDEN", 403) from None
         # Multipart is checked after its bounded parser; JSON is already bounded by middleware.
-        if request.method not in {"GET", "HEAD"} and request.url.path != UPLOAD_PATH:
+        if request.method not in {"GET", "HEAD"} and request.url.path not in UPLOAD_PATHS:
             try:
                 body = await request.json()
                 if str(UUID(body["tenant_id"])) != trusted_tenant:
@@ -122,7 +122,7 @@ async def require_service_call(request: Request, credentials: HTTPAuthorizationC
     correlation = single_header(request, "X-Correlation-Id", True)
     key = single_header(request, "Idempotency-Key")
     request.state.correlation_id = correlation
-    is_upload = request.url.path == UPLOAD_PATH and request.method == "POST"
+    is_upload = request.url.path in UPLOAD_PATHS and request.method == "POST"
     required_type = "multipart/form-data" if is_upload else "application/json"
     types = request.headers.getlist("content-type")
     if request.method not in {"GET", "HEAD"} and (len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != required_type):

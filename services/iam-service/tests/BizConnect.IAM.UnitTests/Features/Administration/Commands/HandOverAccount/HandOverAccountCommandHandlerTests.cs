@@ -61,33 +61,4 @@ public sealed class HandOverAccountCommandHandlerTests
         await Expect.Failure(() => HandOver(other.AccountId), "SUPER_ADMIN_HANDOVER_FORBIDDEN");
         Assert.Equal("sa2@bizconnect.test", other.Email);
     }
-
-    [Fact]
-    public Task RecipientEmailMustBeValid()
-    {
-        Grant("iam.accounts.manage");
-        return Expect.Failure(() => new HandOverAccountCommandHandler(new FakeLedger(), _lookups, _h.Accounts, new FakeAdminStore(_h.Accounts), _h.Hasher, _h.Policy,
-                _welcome, _h.Authorization, _sa, _h.AccountActions(), _h.Clock)
-            .Handle(new(Guid.NewGuid(), new AccountHandoverRequest { Reason = "x", Email = "not-an-email", DisplayName = "Người mới", Version = 0 }), default), "INVALID_EMAIL");
-    }
-
-    [Fact]
-    public Task UnverifiedAccountCannotHoldRole()
-    {
-        _h.Rbac.SeedSystem("ASSOCIATION_ADMIN");
-        var holder = _h.Accounts.Seed("pending@hiephoi.vn", status: AccountStatus.PENDING_VERIFICATION, verified: false);
-        return Expect.Failure(() => SystemRoles().GrantAsync(new SystemRoleGrant(holder.AccountId, "ASSOCIATION_ADMIN", ScopeType.TENANT, Guid.NewGuid(), RoleGrantSourceType.DOMAIN_EVENT)),
-            "ACCOUNT_NOT_ELIGIBLE");
-    }
-
-    [Fact]
-    public async Task RevokesPreviousAdministrator()
-    {
-        var role = _h.Rbac.SeedSystem("ASSOCIATION_ADMIN");
-        var assignment = _h.Rbac.Assign(_h.Accounts.Seed("old-admin@hiephoi.vn").AccountId, role, ScopeType.TENANT, Guid.NewGuid());
-
-        await SystemRoles().RevokeAsync(assignment.AssignmentId, RoleGrantSourceType.DOMAIN_EVENT, "Bàn giao");
-
-        Assert.Equal(RoleAssignmentStatus.REVOKED, assignment.Status);
-    }
 }

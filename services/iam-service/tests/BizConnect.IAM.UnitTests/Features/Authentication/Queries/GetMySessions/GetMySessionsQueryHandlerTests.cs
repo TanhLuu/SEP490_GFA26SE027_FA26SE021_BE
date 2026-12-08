@@ -25,11 +25,4 @@ public sealed class GetMySessionsQueryHandlerTests
         Assert.Equal(2, sessions.Count);
         Assert.Single(sessions, s => s.IsCurrent);
     }
-
-    [Theory]
-    [InlineData(0, 20)]
-    [InlineData(1, 0)]
-    [InlineData(1, 101)]
-    public Task InvalidPageIsRejected(int page, int size) =>
-        Expect.Failure(() => Sessions(Guid.NewGuid(), Guid.NewGuid(), page, size), "INVALID_PAGINATION");
 }

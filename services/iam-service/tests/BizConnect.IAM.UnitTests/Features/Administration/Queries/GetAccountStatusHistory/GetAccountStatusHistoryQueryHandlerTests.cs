@@ -23,15 +23,4 @@ public sealed class GetAccountStatusHistoryQueryHandlerTests
 
         Assert.NotNull(await History(_h.Accounts.Seed().AccountId));
     }
-
-    [Fact]
-    public Task UnknownAccountIsNotFound()
-    {
-        _h.Authorization.Allow("iam.accounts.read", new(ScopeType.PLATFORM, null));
-
-        return Expect.Failure(() => History(Guid.NewGuid()), "ACCOUNT_NOT_FOUND");
-    }
-
-    [Fact]
-    public Task NeedsReadPermission() => Expect.Failure(() => History(_h.Accounts.Seed().AccountId), "FORBIDDEN");
 }

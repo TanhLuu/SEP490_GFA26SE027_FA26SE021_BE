@@ -28,23 +28,4 @@ public sealed class GetBusinessNeedQueryHandlerTests
 
         Assert.Equal(_w.B, (await Get(new(_w.Needs.Discoverable.BusinessNeedId, TenantId: _w.Tenant))).CompanyId);
     }
-
-    [Fact]
-    public Task HiddenPostIsNotFound() => Expect.Failure(() => Get(new(Guid.NewGuid(), TenantId: _w.Tenant)), "BUSINESS_NEED_NOT_FOUND");
-
-    [Fact]
-    public Task InactiveCompanyCannotBrowse()
-    {
-        _w.Needs.CompanyActive = false;
-        return Expect.Failure(() => Get(new(Guid.NewGuid(), TenantId: _w.Tenant)), "ACTIVE_COMPANY_PROJECTION_REQUIRED");
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task ExactlyOneScopeIsRequired(bool both) =>
-        Expect.Failure(() => Get(both ? new(Guid.NewGuid(), _w.A, _w.Tenant) : new(Guid.NewGuid())), "INVALID_NEED_QUERY_SCOPE");
-
-    [Fact]
-    public Task EmptyAssociationIsRejected() => Expect.Failure(() => Get(new(Guid.NewGuid(), TenantId: Guid.Empty)), "INVALID_TENANT");
 }

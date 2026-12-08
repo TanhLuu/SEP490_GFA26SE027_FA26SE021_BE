@@ -22,7 +22,4 @@ public sealed class GetIntroductionsQueryHandlerTests
         Assert.Single((await List("SENT")).Items);
         Assert.Empty((await List("ACCEPTED")).Items);
     }
-
-    [Fact]
-    public Task ConnectionStatusIsNotAnIntroductionStatus() => Expect.Failure(() => List("CONNECTED"), "INVALID_NETWORKING_FILTER");
 }

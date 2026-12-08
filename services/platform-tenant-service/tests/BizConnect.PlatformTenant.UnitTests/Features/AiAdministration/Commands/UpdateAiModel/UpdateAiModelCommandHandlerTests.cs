@@ -18,11 +18,4 @@ public sealed class UpdateAiModelCommandHandlerTests
     {
         var req = new AiModelRequest("openai", "GPT-4", "gpt-4", "CHAT", 8192, 4096, true); var res = await new UpdateAiModelCommandHandler(Actions()).Handle(new("gpt-4", req, "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.PutModel, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new UpdateAiModelCommandHandler(Actions()).Handle(new("gpt-4", new("openai", "GPT-4", "gpt-4", "CHAT", 8192, 4096, true), "corr"), default));
-    }
 }

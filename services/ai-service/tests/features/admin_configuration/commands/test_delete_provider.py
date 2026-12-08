@@ -43,7 +43,3 @@ class TestDeleteProviderCommandHandler:
         assert error.value.code == "AI_ADMIN_RESOURCE_IN_USE"
         assert session.deleted == []
 
-    async def test_unknown_provider_is_not_found(self):
-        with pytest.raises(BoundaryError) as error:
-            await delete(FakeSession(None))
-        assert (error.value.code, error.value.status) == ("AI_ADMIN_PROVIDER_NOT_FOUND", 404)

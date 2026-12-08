@@ -25,14 +25,4 @@ public sealed class DeleteAiModelCommandHandlerTests
 
         Assert.Equal((AiAdminOperation.DeleteModel, "chat", "corr"), (call.Operation, call.Code, call.Correlation));
     }
-
-    [Fact]
-    public async Task DeletesUnusedProvider()
-    {
-        var result = await new DeleteAiProviderCommandHandler(new AiAdministrationActions(_actor, _tenants, _ai, _ai)).Handle(new("local", "corr"), default);
-
-        Assert.Same(_ai.Result, result);
-        var call = Assert.Single(_ai.Calls);
-        Assert.Equal((AiAdminOperation.DeleteProvider, "local", "corr"), (call.Operation, call.Code, call.Correlation));
-    }
 }

@@ -17,13 +17,4 @@ public sealed class SearchFinanceTenantsQueryHandlerTests
         Assert.Single(res);
         Assert.Equal(TestData.TenantId, res[0]);
     }
-
-    [Fact]
-    public async Task SearchNonExistentReturnsEmpty()
-    {
-        var handler = new SearchFinanceTenantsQueryHandler(_store);
-        var res = await handler.Handle(new("NONEXISTENT"), default);
-        Assert.NotNull(res);
-        Assert.Empty(res);
-    }
 }

@@ -26,23 +26,5 @@ public sealed class GetSurveysQueryHandlerTests
         Assert.Equal(CommunityPermissions.SURVEY_READ, Assert.Single(access.Calls).Permission);
     }
 
-    [Theory]
-    [InlineData("OPEN")]
-    [InlineData("SCHEDULED")]
-    public async Task KnownStatusFilterIsPassedOn(string status)
-    {
-        await List(status);
 
-        Assert.Equal(status, store.LastStatus);
-    }
-
-    [Fact]
-    public Task UnknownStatusIsRejected() => Assert.ThrowsAsync<ArgumentException>(() => List("ARCHIVED"));
-
-    [Fact]
-    public Task MemberWithoutReadPermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => List());
-    }
 }

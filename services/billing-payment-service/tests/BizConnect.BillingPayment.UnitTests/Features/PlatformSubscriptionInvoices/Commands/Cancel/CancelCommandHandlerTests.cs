@@ -36,4 +36,8 @@ public sealed class CancelCommandHandlerTests
 
         Assert.Equal((PaymentIntentStatus.CANCELLED, InvoiceStatus.VOID), (intent.Status, invoice.Status));
     }
+
+    [Fact]
+    public Task WrongSubscriptionIsRefused() =>
+        Expect.Failure(() => Cancel(_w.Ledger.Add(Make.Platform(_w.Tenant)), Guid.NewGuid()), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
 }

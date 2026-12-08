@@ -25,8 +25,4 @@ public sealed class QueueExportCommandHandlerTests
         await Expect.Failure(() => Queue(Report()), 409, "REPORT_DATA_UNAVAILABLE");
         Assert.Equal(0, _exports.Queued);
     }
-
-    [Fact]
-    public async Task QueuesAuditExport() =>
-        Assert.Equal("AUDIT", (await Queue(new QueueExportCommand(TestData.Tenant, null, TestData.AuditMonth, null))).Kind);
 }

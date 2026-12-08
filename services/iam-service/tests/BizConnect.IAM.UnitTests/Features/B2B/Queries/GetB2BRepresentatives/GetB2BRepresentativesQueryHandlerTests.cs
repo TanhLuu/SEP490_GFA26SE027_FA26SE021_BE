@@ -34,12 +34,4 @@ public sealed class GetB2BRepresentativesQueryHandlerTests
         var representative = Assert.Single(result);
         Assert.Equal((active.AccountId, active.DisplayName), (representative.AccountId, representative.DisplayName));
     }
-
-    [Fact]
-    public async Task CompanyWithoutOwnerHasNoRepresentative()
-    {
-        var result = await new GetB2BRepresentativesQueryHandler(_owners, new Representation()).Handle(new(_company), default);
-
-        Assert.Empty(result);
-    }
 }

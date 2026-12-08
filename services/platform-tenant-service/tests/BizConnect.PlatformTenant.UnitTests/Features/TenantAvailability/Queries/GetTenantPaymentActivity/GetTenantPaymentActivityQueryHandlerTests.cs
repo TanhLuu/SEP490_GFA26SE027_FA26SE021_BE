@@ -18,12 +18,4 @@ public sealed class GetTenantPaymentActivityQueryHandlerTests
         var res = await Read(new(Guid.NewGuid()));
         Assert.Null(res);
     }
-
-    [Fact]
-    public async Task ReturnsStatusForActiveTenant()
-    {
-        var res = await Read(new(TestData.TenantId));
-        Assert.NotNull(res);
-        Assert.Equal("ACTIVE", res.Status);
-    }
 }

@@ -22,4 +22,8 @@ public sealed class RestoreNeedRecommendationCommandHandlerTests
 
     [Fact]
     public Task EmptyPartnerIsRejected() => Expect.Failure(() => Restore(Guid.Empty), "INVALID_RECOMMENDED_COMPANY");
+
+    [Fact]
+    public Task EmptyNeedIsRejected() =>
+        Assert.ThrowsAsync<Application.Common.RequestFailure>(() => new RestoreNeedRecommendationCommandHandler(_w.Recommendations()).Handle(new(_w.Owner, Guid.Empty, _w.Partner.CompanyId), default));
 }

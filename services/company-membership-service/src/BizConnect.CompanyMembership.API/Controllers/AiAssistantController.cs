@@ -12,6 +12,10 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Authorize, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AiAssistantController(IMediator mediator, IOptions<JsonOptions> json) : ControllerBase
 {
+    [HttpGet("api/companies/{companyId:guid}/tenants/{tenantId:guid}/ai/documents/{documentId:guid}/content")]
+    public async Task<ActionResult<BizConnect.CompanyMembership.Application.Features.AiAssistant.Queries.AssistantDocumentContent>> DocumentContent(
+        Guid companyId, Guid tenantId, Guid documentId, CancellationToken ct) =>
+        Ok(await mediator.Send(new BizConnect.CompanyMembership.Application.Features.AiAssistant.Queries.AssistantDocumentContentQuery(companyId, tenantId, documentId), ct));
     [HttpGet("api/companies/{companyId:guid}/tenants/{tenantId:guid}/ai/documents")]
     public async Task<ActionResult<IReadOnlyList<AssistantDocumentView>>> Documents(Guid companyId, Guid tenantId, CancellationToken ct)
         => Ok(await mediator.Send(new BizConnect.CompanyMembership.Application.Features.AiAssistant.Queries.AssistantDocumentsQuery(companyId, tenantId), ct));

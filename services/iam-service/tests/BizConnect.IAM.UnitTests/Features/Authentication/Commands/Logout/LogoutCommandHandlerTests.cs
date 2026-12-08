@@ -20,4 +20,22 @@ public sealed class LogoutCommandHandlerTests
         Assert.NotNull(s1.RevokedAt);
         Assert.Null(s2.RevokedAt);
     }
+
+    [Fact]
+    public Task UnknownSessionIsNotFound()
+    {
+        var account = _h.Accounts.Seed();
+        return Expect.Failure(() => new LogoutCommandHandler(_h.SessionActions()).Handle(new(account.AccountId, Guid.NewGuid()), default), "RESOURCE_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task RepeatingLogoutKeepsSessionRevoked()
+    {
+        var account = _h.Accounts.Seed();
+        var s1 = _h.Auth.OpenSession(account.AccountId, FixedClock.T0);
+        var handler = new LogoutCommandHandler(_h.SessionActions());
+        await handler.Handle(new(account.AccountId, s1.SessionId), default);
+        await handler.Handle(new(account.AccountId, s1.SessionId), default);
+        Assert.NotNull(s1.RevokedAt);
+    }
 }

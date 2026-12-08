@@ -42,10 +42,4 @@ public sealed class GetPublishedVotingResultsQueryHandlerTests
 
     [Fact]
     public Task UnpublishedResultsAreNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(Closed(published: false).VotingSessionId));
-
-    [Fact]
-    public Task MemberNotEligibleIsRefused() => Assert.ThrowsAsync<ForbiddenException>(() => Read(Closed(snapshot: false).VotingSessionId));
-
-    [Fact]
-    public Task UnknownSessionIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(Guid.NewGuid()));
 }

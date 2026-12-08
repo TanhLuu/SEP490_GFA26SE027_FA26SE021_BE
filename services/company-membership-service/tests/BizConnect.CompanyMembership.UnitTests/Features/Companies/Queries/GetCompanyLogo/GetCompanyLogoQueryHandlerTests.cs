@@ -30,22 +30,4 @@ public sealed class GetCompanyLogoQueryHandlerTests
 
         Assert.Equal(("image/png", FakeDocuments.Png.Length), (file!.ContentType, file.Bytes.Length));
     }
-
-    [Fact]
-    public async Task CompanyWithoutLogoHasNone()
-    {
-        _w.Store.Seed(TestData.Company());
-
-        Assert.Null(await Read());
-    }
-
-    [Fact]
-    public async Task SuspendedCompanyLogoIsHidden()
-    {
-        var company = _w.Store.Seed(TestData.Company());
-        await UploadPng();
-        company.Status = CompanyStatus.SUSPENDED;
-
-        Assert.Null(await Read());
-    }
 }

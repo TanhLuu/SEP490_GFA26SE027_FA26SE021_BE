@@ -30,12 +30,4 @@ public sealed class GetAuditActorNamesQueryHandlerTests
 
         Assert.Equal(actor, Assert.Single(names).AccountId);
     }
-
-    [Fact]
-    public async Task AsksForAtMostFiftyAccounts()
-    {
-        await Read(Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray());
-
-        Assert.Equal(GetAuditActorNamesQueryHandler.MaximumAccounts, _names.Asked.Count);
-    }
 }

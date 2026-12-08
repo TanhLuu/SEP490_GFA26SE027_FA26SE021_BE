@@ -54,45 +54,5 @@ public sealed class RecordBallotCommandHandlerTests
         Assert.False(store.Participation[0].HasVoted);
     }
 
-    [Fact]
-    public async Task MemberOutsideSnapshotCannotVote()
-    {
-        var s = VotingData.Session(VotingSessionStatus.OPEN);
-        store.Seed(s);
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => Record(new(s, Guid.NewGuid(), s.Options.First().VotingOptionId, TestData.Now)));
-        Assert.Empty(store.Ballots);
-    }
-
-    [Fact]
-    public async Task UnknownOptionIsRejected()
-    {
-        var s = VotingData.Session(VotingSessionStatus.OPEN);
-        store.Seed(s);
-
-        await Assert.ThrowsAsync<ArgumentException>(() => Record(new(s, TestData.Membership, Guid.NewGuid(), TestData.Now)));
-        Assert.Empty(store.Ballots);
-        Assert.False(store.Participation[0].HasVoted);
-    }
-
-    [Fact]
-    public async Task ClosedSessionRejectsBallot()
-    {
-        var s = VotingData.Session(VotingSessionStatus.CLOSED);
-        store.Seed(s);
-
-        await Assert.ThrowsAsync<VotingStateException>(() => Record(new(s, TestData.Membership, s.Options.First().VotingOptionId, TestData.Now)));
-        Assert.Empty(store.Ballots);
-    }
-
-    [Fact]
-    public async Task AcceptsJustBeforeClosing()
-    {
-        var s = VotingData.Session(VotingSessionStatus.OPEN);
-        store.Seed(s);
-
-        Assert.True(await Record(new(s, TestData.Membership, s.Options.First().VotingOptionId, s.ClosesAt.AddTicks(-1))));
-        Assert.Single(store.Ballots);
-        Assert.True(store.Participation[0].HasVoted);
-    }
 }

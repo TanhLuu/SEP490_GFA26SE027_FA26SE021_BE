@@ -34,4 +34,11 @@ public sealed class WithdrawApplicationCommandHandlerTests
         await Expect.Failure(() => Withdraw(row), "INVALID_APPLICATION_TRANSITION");
         Assert.Equal(MembershipApplicationStatus.APPROVED, row.Status);
     }
+
+    [Fact]
+    public Task StaleVersionIsRejected()
+    {
+        var row = _w.Seed(MembershipApplicationStatus.SUBMITTED);
+        return Expect.Failure(() => Withdraw(row, version: 99), "CONCURRENCY_CONFLICT");
+    }
 }

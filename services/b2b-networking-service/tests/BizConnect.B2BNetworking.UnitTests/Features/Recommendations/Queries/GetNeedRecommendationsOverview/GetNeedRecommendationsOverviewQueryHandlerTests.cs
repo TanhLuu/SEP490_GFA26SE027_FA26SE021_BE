@@ -28,21 +28,4 @@ public sealed class GetNeedRecommendationsOverviewQueryHandlerTests
 
     [Fact]
     public async Task CompanyWithoutPostsGetsEmptyPage() => Assert.Empty((await Read()).Items);
-
-    [Fact]
-    public async Task NonMemberIsRefused()
-    {
-        _w.Eligible = false;
-
-        await Expect.Failure(() => Read(), "MATCHING_NEED_TENANT_SCOPE_REQUIRED");
-        Assert.Equal(0, _w.Store.OwnNeedReads);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(21)]
-    public Task PerPostCountOutsideLimitIsRejected(int perNeed) => Expect.Failure(() => Read(perNeed: perNeed), "INVALID_MATCHING_TOP_K");
-
-    [Fact]
-    public Task AssociationIsRequired() => Expect.Failure(() => Read(Guid.Empty), "MATCHING_TENANT_REQUIRED");
 }

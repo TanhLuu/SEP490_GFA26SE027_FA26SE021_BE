@@ -31,4 +31,16 @@ public sealed class UpdateVotingSessionCommandHandlerTests
         Assert.Equal("Edited", store.Sessions[0].Title);
         Assert.Equal(1, store.Saves);
     }
+
+    [Fact]
+    public Task UnknownSessionIsNotFound() =>
+        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => Update(new(TestData.Tenant, Guid.NewGuid(), VotingData.Request())));
+
+    [Fact]
+    public Task ClosedSessionCannotBeUpdated()
+    {
+        var s = VotingData.Session(VotingSessionStatus.CLOSED);
+        store.Seed(s);
+        return Assert.ThrowsAsync<VotingStateException>(() => Update(new(TestData.Tenant, s.VotingSessionId, VotingData.Request())));
+    }
 }

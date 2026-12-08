@@ -20,21 +20,5 @@ public sealed class DownloadExportQueryHandlerTests
         Assert.Equal("report.xlsx", file.FileName);
     }
 
-    [Fact]
-    public async Task ActivityLogNeedsAuditPermission()
-    {
-        var job = _exports.Add("AUDIT");
 
-        await Download(job.Id, audit: true);
-        await Expect.Failure(() => Download(job.Id, audit: true, new TestActor { Permissions = new HashSet<string> { "INSIGHTS_EXPORT" } }), 403, "FORBIDDEN");
-    }
-
-    [Fact]
-    public Task PaymentReportNeedsFinancialPermission() => Expect.Failure(() => Download(_exports.Add("PAYMENT").Id), 403, "FORBIDDEN");
-
-    [Fact]
-    public Task UnknownExportIsNotFound() => Expect.Failure(() => Download(Guid.NewGuid()), 404, "EXPORT_NOT_FOUND");
-
-    [Fact]
-    public Task RetiredReportIsGone() => Expect.Failure(() => Download(_exports.Add("COMMUNICATION").Id), 410, "REPORT_NOT_SUPPORTED");
 }

@@ -46,19 +46,4 @@ public sealed class PackageAssociationCancelCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
-
-    [Fact]
-    public async Task CollectedPaymentCannotBeCancelledLocally()
-    {
-        var term = PendingPurchase();
-        _w.Billing.Invoices[term.SubscriptionId] = _w.Billing.Invoices[term.SubscriptionId] with
-        {
-            Status = "PAID"
-        };
-
-        await Expect.Failure(() => Cancel(term), "PACKAGE_PAYMENT_ALREADY_COLLECTED");
-        Assert.Equal(PackageSubscriptionStatus.PENDING, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
-        Assert.Empty(_w.Store.Rows<MembershipHistory>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

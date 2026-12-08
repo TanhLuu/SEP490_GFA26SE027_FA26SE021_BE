@@ -28,3 +28,11 @@ class TestAvailableModelsQueryHandler:
         with pytest.raises(BoundaryError) as error:
             await read(FakeSession(None))
         assert error.value.code == "AI_ADMIN_PROVIDER_NOT_FOUND"
+
+    async def test_provider_with_no_models_returns_empty_list(self):
+        probe = AsyncMock(return_value={"success": True, "code": "AI_CONNECTION_OK", "models": []})
+
+        with patch.object(ProviderConnectionTester, "test", probe):
+            result = await read(FakeSession(provider_row()))
+
+        assert result["models"] == []

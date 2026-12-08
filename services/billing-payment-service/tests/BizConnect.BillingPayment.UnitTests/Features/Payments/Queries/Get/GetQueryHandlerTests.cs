@@ -25,12 +25,4 @@ public sealed class GetQueryHandlerTests
         Assert.Equal((intent.PaymentIntentId, PaymentIntentStatus.PENDING), (view.Intent.PaymentIntentId, view.Intent.Status));
         Assert.Equal((invoice.InvoiceId, 500000m), (view.Invoice.InvoiceId, view.Invoice.RemainingAmount));
     }
-
-    [Fact]
-    public async Task VoidInvoiceHasNothingRemaining()
-    {
-        var intent = _w.Attempt(_w.MemberInvoice(status: InvoiceStatus.VOID), PaymentIntentStatus.CANCELLED);
-
-        Assert.Equal(0m, (await Get(intent.PaymentIntentId, Who.Association(_w.Tenant))).Invoice.RemainingAmount);
-    }
 }

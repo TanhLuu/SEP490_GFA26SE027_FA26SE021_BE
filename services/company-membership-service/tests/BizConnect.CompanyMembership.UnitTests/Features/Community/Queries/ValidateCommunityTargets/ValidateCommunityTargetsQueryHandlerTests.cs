@@ -25,5 +25,4 @@ public sealed class ValidateCommunityTargetsQueryHandlerTests
         Assert.True(Assert.Single(result.Targets).IsValid);
         Assert.Equal(TestData.TenantId, result.TenantId);
     }
-
 }

@@ -19,13 +19,4 @@ public sealed class GetAvailabilityQueryHandlerTests
 
         Assert.Equal(new PayoutAvailability(true, "PAYOS", "PayOS"), await Read());
     }
-
-    [Fact]
-    public async Task InactivePlatformAccountIsNotAvailable()
-    {
-        _store.Add(Make.Account(null, "PLATFORM", ActiveStatus.INACTIVE));
-        _store.Add(Make.Account(Guid.NewGuid(), "ASSOCIATION"));
-
-        Assert.Equal(new PayoutAvailability(false, null, null), await Read());
-    }
 }

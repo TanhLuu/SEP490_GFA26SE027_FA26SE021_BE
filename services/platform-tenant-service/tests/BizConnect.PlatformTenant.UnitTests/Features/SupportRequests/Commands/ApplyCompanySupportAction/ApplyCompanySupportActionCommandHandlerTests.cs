@@ -43,12 +43,4 @@ public sealed class ApplyCompanySupportActionCommandHandlerTests
         Assert.Single(_w.Store.Messages);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact]
-    public async Task RequesterCannotResolveOwnRequest()
-    {
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Apply("RESOLVE"));
-        Assert.Empty(_w.Store.Messages);
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

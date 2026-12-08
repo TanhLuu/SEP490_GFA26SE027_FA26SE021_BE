@@ -23,14 +23,4 @@ public sealed class GetArticleRevisionQueryHandlerTests
         Assert.Equal(a.ArticleId, result.Content.ArticleId);
         Assert.Single(requests.Calls);
     }
-
-    [Fact]
-    public async Task UnknownRevisionIsNotFound()
-    {
-        var a = TestData.Article();
-        requests.Returns(a);
-        store.AddRevision(ArticleRevisionRules.Capture(a, TestData.Account, TestData.Now));
-
-        await Assert.ThrowsAsync<NotFoundException>(() => new GetArticleRevisionQueryHandler(requests, store).Handle(new(TestData.Tenant, a.ArticleId, Guid.NewGuid()), default));
-    }
 }

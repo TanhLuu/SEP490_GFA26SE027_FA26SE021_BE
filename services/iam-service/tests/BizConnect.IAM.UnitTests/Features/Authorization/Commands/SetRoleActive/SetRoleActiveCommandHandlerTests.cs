@@ -16,4 +16,15 @@ public sealed class SetRoleActiveCommandHandlerTests
 
     [Fact]
     public async Task Deactivates() => Assert.Equal("INACTIVE", (await SetActive(Editor, false)).Status);
+
+    [Fact]
+    public async Task ReactivatesInactiveRole()
+    {
+        await SetActive(Editor, false, 0);
+        Assert.Equal("ACTIVE", (await SetActive(Editor, true, 0)).Status);
+    }
+
+    [Fact]
+    public Task StaleVersionIsRejected() =>
+        Expect.Failure(() => SetActive(Editor, false, 99), "CONCURRENCY_CONFLICT");
 }

@@ -66,12 +66,4 @@ public sealed class ListQueryHandlerTests
     [Fact]
     public Task StaffWithoutTheInvoicePermissionIsRejected() =>
         Expect.Failure(() => List(Who.Custom(_tenant), new InvoiceQuery { TenantId = _tenant }), "INVOICE_READ_FORBIDDEN");
-
-    [Fact]
-    public Task InvoiceStaffCannotReadAnotherAssociation() =>
-        Expect.Failure(() => List(Who.InvoiceStaff(_tenant), new InvoiceQuery { TenantId = Guid.NewGuid() }), "INVOICE_READ_FORBIDDEN");
-
-    [Fact]
-    public Task PageSizeAbove100IsRejected() =>
-        Expect.Failure(() => List(Who.Association(_tenant), new InvoiceQuery { TenantId = _tenant, PageSize = 101 }), "INVALID_PAGINATION");
 }

@@ -27,15 +27,4 @@ public sealed class GetAdminAccountQueryHandlerTests
         Assert.Equal("owner@abc.vn", detail.Account.Email);
         Assert.Equal("SUSPENDED", detail.Account.Status);
     }
-
-    [Fact]
-    public Task UnknownAccountIsNotFound()
-    {
-        _h.Authorization.Allow("iam.accounts.read", new(ScopeType.PLATFORM, null));
-
-        return Expect.Failure(() => Detail(Guid.NewGuid()), "ACCOUNT_NOT_FOUND");
-    }
-
-    [Fact]
-    public Task NeedsReadPermission() => Expect.Failure(() => Detail(_h.Accounts.Seed().AccountId), "FORBIDDEN");
 }

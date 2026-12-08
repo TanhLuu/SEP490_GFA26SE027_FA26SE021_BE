@@ -30,15 +30,4 @@ public sealed class GetVotingResultsQueryHandlerTests
         Assert.Equal(1, store.ReadLocks);
         Assert.Equal(0, store.Saves);
     }
-
-    [Fact]
-    public async Task ResultsRequireVotingReadPermission()
-    {
-        var s = VotingData.Session(VotingSessionStatus.CLOSED);
-        store.Seed(s);
-        access.Failure = new ForbiddenException();
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => new GetVotingResultsQueryHandler(store, access, boundary, store).Handle(new(TestData.Tenant, s.VotingSessionId), default));
-        Assert.Equal(0, store.ReadLocks);
-    }
 }

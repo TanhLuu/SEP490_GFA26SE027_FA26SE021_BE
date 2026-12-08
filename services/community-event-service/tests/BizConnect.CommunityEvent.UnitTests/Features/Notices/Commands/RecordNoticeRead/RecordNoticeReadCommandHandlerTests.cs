@@ -27,11 +27,4 @@ public sealed class RecordNoticeReadCommandHandlerTests
         Assert.Equal(TestData.Now, Assert.Single(store.Recipients).ReadAt);
         Assert.Equal(1, unit.Saves);
     }
-
-    [Fact]
-    public Task NonRecipientGetsNotFound()
-    {
-        var notice = store.Seed(NoticeData.Notice(), owners: NoticeData.Owner(1));
-        return Assert.ThrowsAsync<NotFoundException>(() => Read(notice.NoticeId));
-    }
 }

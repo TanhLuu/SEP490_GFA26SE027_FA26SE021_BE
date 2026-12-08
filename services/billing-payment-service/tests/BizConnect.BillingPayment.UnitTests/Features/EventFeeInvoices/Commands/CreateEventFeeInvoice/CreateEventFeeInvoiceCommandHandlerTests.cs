@@ -45,4 +45,8 @@ public sealed class CreateEventFeeInvoiceCommandHandlerTests
         Assert.Equal(first.Invoice.InvoiceId, again.Invoice.InvoiceId);
         Assert.Single(_ledger.Invoices);
     }
+
+    [Fact]
+    public Task UnauthorizedCallerIsRejected() =>
+        Assert.ThrowsAsync<BillingException>(() => Create(Registration(), Services.Events(Guid.NewGuid())));
 }

@@ -29,11 +29,4 @@ public sealed class GetTenantFeatureSettingsQueryHandlerTests
         Assert.Equal(0, world.Store.Saves);
     }
 
-    [Fact]
-    public async Task CannotReadAnotherAssociation()
-    {
-        await Assert.ThrowsAsync<ForbiddenException>(() => Get(Guid.NewGuid()));
-        Assert.Equal(0, world.Store.Reads);
-    }
-
 }

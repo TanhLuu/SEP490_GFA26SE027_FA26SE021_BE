@@ -41,4 +41,11 @@ public sealed class PackageChangePlanCommandHandlerTests
         Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
         Assert.Empty(_w.Billing.Creates);
     }
+
+    [Fact]
+    public async Task MissingMembershipThrowsBusinessException()
+    {
+        await Assert.ThrowsAnyAsync<BizConnect.CompanyMembership.Application.Common.BusinessException>(() =>
+            new PackageChangePlanCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, Guid.NewGuid(), new(Guid.NewGuid(), Guid.NewGuid(), true)), default));
+    }
 }

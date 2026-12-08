@@ -25,3 +25,10 @@ class TestAnalyzeCommandHandler:
         with pytest.raises(ExecutionError) as error:
             await handlers.AnalyzeCommandHandler(database(), Settings()).handle(AnalyzeCommand(SimpleNamespace()))
         assert error.value.code == ErrorCode.ANALYSIS_LIMIT_REACHED
+
+    async def test_empty_analysis_content_is_returned(self, stub_service):
+        stub_service(handlers, "create_engagement_analysis_service", "analyze", result=SimpleNamespace(content=""))
+
+        result = await handlers.AnalyzeCommandHandler(database(), Settings()).handle(AnalyzeCommand(SimpleNamespace()))
+
+        assert result.content == ""

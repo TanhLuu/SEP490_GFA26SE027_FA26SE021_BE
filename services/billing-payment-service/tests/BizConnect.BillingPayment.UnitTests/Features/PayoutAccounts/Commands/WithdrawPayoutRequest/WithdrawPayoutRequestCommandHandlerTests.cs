@@ -39,4 +39,17 @@ public sealed class WithdrawPayoutRequestCommandHandlerTests
         Assert.Null(view.Request);
         Assert.Equal(PayoutReviewStatus.WITHDRAWN, Assert.Single(_store.Accounts).ReviewStatus);
     }
+
+    [Fact]
+    public Task MissingPendingRequestIsRejected() =>
+        Assert.ThrowsAsync<BillingException>(() => new WithdrawPayoutRequestCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
+            .Handle(new WithdrawPayoutRequestCommand(_tenant, Guid.NewGuid()), default));
+
+    [Fact]
+    public async Task StaleExpectedVersionIsRejected()
+    {
+        await Save(Who.Association(_tenant), _tenant);
+        await Assert.ThrowsAsync<BillingException>(() => new WithdrawPayoutRequestCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
+            .Handle(new WithdrawPayoutRequestCommand(_tenant, Guid.NewGuid()), default));
+    }
 }

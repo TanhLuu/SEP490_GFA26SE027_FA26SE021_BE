@@ -3,6 +3,7 @@ using BizConnect.Notification.API.Security;
 using BizConnect.Notification.Application.Common;
 using BizConnect.Notification.Application.Features.InAppNotifications;
 using BizConnect.Notification.Application.Features.InAppNotifications.Commands.CreateInAppNotification;
+using BizConnect.Notification.Application.Features.InAppNotifications.Commands.DeleteAllNotifications;
 using BizConnect.Notification.Application.Features.InAppNotifications.Commands.MarkAllNotificationsRead;
 using BizConnect.Notification.Application.Features.InAppNotifications.Commands.MarkNotificationRead;
 using BizConnect.Notification.Application.Features.InAppNotifications.Queries.GetNotification;
@@ -41,6 +42,10 @@ public sealed class MyNotificationsController(IMediator mediator) : ControllerBa
 
     [HttpPost("read-all")]
     public async Task<object> ReadAll(CancellationToken ct) => new { updated = await mediator.Send(new MarkAllNotificationsReadCommand(Account), ct) };
+
+    [HttpDelete]
+    public async Task<object> DeleteAll([FromQuery] DateTimeOffset before, CancellationToken ct) =>
+        new { deleted = await mediator.Send(new DeleteAllNotificationsCommand(Account, before), ct) };
 }
 
 /// <summary>Service-to-service producers only. Never routed for browser clients by the Gateway.</summary>

@@ -38,4 +38,13 @@ public sealed class WebhookCommandHandlerTests
         Assert.Equal(InvoiceStatus.PAID, invoice.Status);
         Assert.Single(_w.Ledger.Receipts);
     }
+
+    [Fact]
+    public async Task InvalidSignatureIsRejected()
+    {
+        _w.PlatformCheckout();
+        _w.PayOs.Signed = false;
+        await Assert.ThrowsAnyAsync<Exception>(() => Notify("""{"orderCode":123456}"""));
+        Assert.Empty(_w.Ledger.Transactions);
+    }
 }

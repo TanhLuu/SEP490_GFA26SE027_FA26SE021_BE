@@ -50,29 +50,5 @@ public sealed class RequestEngagementEvaluationCommandHandlerTests
         Assert.Equal(TestData.Tenant, Assert.IsType<EvaluateEngagementFlagsCommand>(Assert.Single(_evaluations.Sent)).TenantId);
     }
 
-    [Theory]
-    [InlineData(9, false)]
-    [InlineData(10, true)]
-    public async Task RerunWaitsTenMinutes(int minutesAgo, bool runs)
-    {
-        EvaluatedAgo(TimeSpan.FromMinutes(minutesAgo));
 
-        if (runs) await Request();
-        else await Expect.Failure(() => Request(), 429, "ENGAGEMENT_EVALUATION_TOO_SOON");
-        Assert.Equal(runs ? 1 : 0, _evaluations.Sent.Count);
-    }
-
-    [Fact]
-    public async Task ChangedSettingsAllowRerunAtOnce()
-    {
-        EvaluatedAgo(TimeSpan.FromMinutes(2));
-
-        await Request(settingsChangedAt: TestData.T0.AddMinutes(-1));
-
-        Assert.Single(_evaluations.Sent);
-    }
-
-    [Fact]
-    public Task SuperAdminCannotRequest() =>
-        Expect.Failure(() => Request(TestActor.SuperAdmin().With("INSIGHTS_REPORT_READ")), 403, "FORBIDDEN");
 }

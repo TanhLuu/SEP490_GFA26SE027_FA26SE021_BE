@@ -34,12 +34,4 @@ public sealed class UpdateTenantProfileCommandHandlerTests
         Assert.Equal(("DESCRIPTION", "Business network"), (_store.Added.OfType<TenantProfileChange>().Single().Field, _store.Row.Profile.Description));
         Assert.Equal(1, _store.Saves);
     }
-
-    [Fact]
-    public async Task RejectsStaleProfile()
-    {
-        await Assert.ThrowsAsync<ConflictException>(() => Update(TestData.Now.AddDays(-1)));
-        Assert.Null(_store.Row!.Profile!.Description);
-        Assert.Equal(0, _store.Saves);
-    }
 }

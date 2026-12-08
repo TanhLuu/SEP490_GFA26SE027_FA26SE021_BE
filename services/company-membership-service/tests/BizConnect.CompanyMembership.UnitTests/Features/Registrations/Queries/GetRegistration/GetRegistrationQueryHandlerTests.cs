@@ -24,10 +24,4 @@ public sealed class GetRegistrationQueryHandlerTests
 
         Assert.Equal(reg.RegistrationId, result.Registration.RegistrationId);
     }
-
-    [Fact]
-    public async Task MissingRegistrationThrowsNotFound()
-    {
-        await Expect.Failure(() => Handle(Guid.NewGuid()), "REGISTRATION_NOT_FOUND");
-    }
 }

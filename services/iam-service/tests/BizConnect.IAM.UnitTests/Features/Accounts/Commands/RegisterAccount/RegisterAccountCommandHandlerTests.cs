@@ -33,4 +33,11 @@ public sealed class RegisterAccountCommandHandlerTests
         await Expect.Failure(() => Register("OWNER@bizconnect.test"), "EMAIL_ALREADY_REGISTERED");
         Assert.Single(_h.Accounts.Accounts);
     }
+
+    [Fact]
+    public async Task NullPhoneBoundaryStillRegistersAccount()
+    {
+        var result = await Register(phone: null);
+        Assert.Equal("PENDING_VERIFICATION", result.Status);
+    }
 }

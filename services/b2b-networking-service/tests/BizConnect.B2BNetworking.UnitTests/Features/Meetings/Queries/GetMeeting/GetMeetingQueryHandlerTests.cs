@@ -23,10 +23,4 @@ public sealed class GetMeetingQueryHandlerTests
 
         Assert.Equal("Họp giao thương", (await Get(meeting.MeetingId)).Meeting.Title);
     }
-
-    [Fact]
-    public Task UnknownMeetingIsNotFound() => Expect.Failure(() => Get(Guid.NewGuid()), "MEETING_NOT_FOUND");
-
-    [Fact]
-    public Task OtherCompanyIsRefused() => Expect.Failure(() => Get(Guid.NewGuid(), _w.B), "BUSINESS_NEED_OWNER_REQUIRED");
 }

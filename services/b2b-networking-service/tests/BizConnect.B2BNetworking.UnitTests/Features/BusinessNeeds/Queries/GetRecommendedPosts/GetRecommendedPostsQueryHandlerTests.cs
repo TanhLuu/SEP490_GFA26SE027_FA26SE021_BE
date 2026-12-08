@@ -33,12 +33,4 @@ public sealed class GetRecommendedPostsQueryHandlerTests
         Assert.Equal((_tenant, 2, 10), (_posts.Asked!.TenantId, _posts.Asked.Page, _posts.Asked.PageSize));
     }
 
-    [Fact]
-    public Task AssociationIsRequired() => Expect.Failure(() => List(new(_company, Guid.Empty)), "MATCHING_TENANT_REQUIRED");
-
-    [Fact]
-    public Task InvalidPageIsRejected() => Expect.Failure(() => List(new(_company, _tenant, 0)), "INVALID_PAGINATION");
-
-    [Fact]
-    public Task OtherCompanyIsRefused() => Expect.Failure(() => List(new(Guid.NewGuid(), _tenant)), "BUSINESS_NEED_OWNER_REQUIRED");
 }

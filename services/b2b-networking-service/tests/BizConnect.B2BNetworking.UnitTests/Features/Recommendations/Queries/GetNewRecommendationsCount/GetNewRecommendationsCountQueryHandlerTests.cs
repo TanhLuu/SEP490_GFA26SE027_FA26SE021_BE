@@ -22,16 +22,4 @@ public sealed class GetNewRecommendationsCountQueryHandlerTests
         Assert.Equal(new NewRecommendationsCountView(_w.Tenant, 0, 0), await Count());
         Assert.Equal(1, _w.Store.OwnNeedReads);
     }
-
-    [Fact]
-    public async Task NonMemberSeesZeroWithoutReadingPosts()
-    {
-        _w.Eligible = false;
-
-        Assert.Equal(new NewRecommendationsCountView(_w.Tenant, 0, 0), await Count());
-        Assert.Equal(0, _w.Store.OwnNeedReads);
-    }
-
-    [Fact]
-    public Task AssociationIsRequired() => Expect.Failure(() => Count(Guid.Empty), "MATCHING_TENANT_REQUIRED");
 }

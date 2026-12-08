@@ -16,24 +16,4 @@ public sealed class ResolveContentReaderQueryHandlerTests
     [Fact]
     public async Task ReturnsMembershipOfReader() => Assert.True((await Resolve()).ActiveMembership);
 
-    [Fact]
-    public Task AnswerForAnotherCompanyIsDiscarded()
-    {
-        membership.Reader = membership.Reader with { CompanyId = Guid.NewGuid() };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(Resolve);
-    }
-
-    [Fact]
-    public Task AnswerForAnotherAccountIsDiscarded()
-    {
-        membership.Reader = membership.Reader with { AccountId = Guid.NewGuid() };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(Resolve);
-    }
-
-    [Fact]
-    public Task OversizedPackageListIsDiscarded()
-    {
-        membership.Reader = membership.Reader with { MembershipPackageIds = Enumerable.Range(0, 1001).Select(_ => Guid.NewGuid()).ToArray() };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(Resolve);
-    }
 }

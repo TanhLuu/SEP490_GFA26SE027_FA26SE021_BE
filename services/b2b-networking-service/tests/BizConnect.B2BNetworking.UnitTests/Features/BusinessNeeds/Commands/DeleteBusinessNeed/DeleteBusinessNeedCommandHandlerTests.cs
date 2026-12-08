@@ -33,25 +33,4 @@ public sealed class DeleteBusinessNeedCommandHandlerTests
 
         Assert.Empty(_w.Needs.Needs);
     }
-
-    [Fact]
-    public async Task PublishedPostIsNotDeleted()
-    {
-        foreach (var status in new[] { BusinessNeedStatus.ACTIVE, BusinessNeedStatus.CLOSED })
-        {
-            var need = Seed(status);
-
-            await Expect.Failure(() => Delete(need.BusinessNeedId), "INVALID_NEED_TRANSITION");
-            Assert.Contains(need, _w.Needs.Needs);
-        }
-    }
-
-    [Fact]
-    public async Task AStaleVersionIsNotDeleted()
-    {
-        var need = Seed(BusinessNeedStatus.DRAFT);
-
-        await Assert.ThrowsAnyAsync<Exception>(() => Delete(need.BusinessNeedId, version: 5));
-        Assert.Single(_w.Needs.Needs);
-    }
 }

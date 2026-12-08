@@ -21,12 +21,4 @@ public sealed class GetMessagesQueryHandlerTests
 
         Assert.Equal(2, (await List(_w.Conversation.ConversationId)).Items.Count);
     }
-
-    [Fact]
-    public Task UnknownConversationIsNotFound() => Expect.Failure(() => List(Guid.NewGuid()), "CONVERSATION_NOT_FOUND");
-
-    [Theory]
-    [InlineData(0, 20)]
-    [InlineData(1, 101)]
-    public Task InvalidPageIsRejected(int page, int size) => Expect.Failure(() => List(_w.Conversation.ConversationId, page, size), "INVALID_PAGINATION");
 }

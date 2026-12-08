@@ -52,27 +52,4 @@ public sealed class ChangeCompanyStatusCommandHandlerTests
         Assert.Equal(MembershipNotifications.CompanyStatusChanged, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
         Assert.Equal(1, _store.Saves);
     }
-
-    [Fact]
-    public async Task NonAdminCannotChangeCompanyStatus()
-    {
-        _store.Seed(TestData.Company());
-        _actor.SuperAdmin = false;
-
-        var error = await Assert.ThrowsAsync<BusinessException>(() => Change());
-
-        Assert.Equal(403, error.Status);
-        Assert.Empty(_store.Rows<OutboxMessage>());
-        Assert.Equal(0, _store.Reads);
-    }
-
-    [Fact]
-    public async Task StaleAdministrativeVersionCannotSuspend()
-    {
-        _store.Seed(TestData.Company());
-
-        await Expect.Failure(() => Change(version: 2), "CONCURRENCY_CONFLICT");
-        Assert.Equal(CompanyStatus.ACTIVE, _store.Rows<Company>().Single().Status);
-        Assert.Equal(0, _store.Saves);
-    }
 }

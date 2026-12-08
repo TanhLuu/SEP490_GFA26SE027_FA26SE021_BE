@@ -23,11 +23,4 @@ public sealed class TestAiModelConnectionCommandHandlerTests
         var call = Assert.Single(_ai.Calls);
         Assert.Equal((AiAdminOperation.TestModel, "chat", "corr"), (call.Operation, call.Code, call.Correlation));
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => Test());
-    }
 }

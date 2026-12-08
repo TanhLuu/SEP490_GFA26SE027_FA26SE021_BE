@@ -30,4 +30,8 @@ public sealed class VoidCommandHandlerTests
 
     [Fact]
     public Task OnlyTheReceiverCancels() => Expect.Failure(() => Void(Who.SuperAdmin(), _w.MemberInvoice()), "INVOICE_RECEIVER_REQUIRED");
+
+    [Fact]
+    public Task StaleVersionCannotVoid() =>
+        Assert.ThrowsAsync<BillingException>(() => Void(Association, _w.MemberInvoice(), version: 99));
 }

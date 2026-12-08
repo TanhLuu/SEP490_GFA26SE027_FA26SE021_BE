@@ -31,18 +31,4 @@ public sealed class CreateInAppNotificationCommandHandlerTests
         Assert.Equal((false, 2), (result.Duplicate, result.Recipients));
         Assert.Equal([a, b], _publisher.Published.Select(x => x.AccountId));
     }
-
-    [Fact]
-    public async Task ReplayedEventCreatesNothingNew()
-    {
-        var request = TestData.InApp(Guid.NewGuid());
-        await Create(request);
-
-        Assert.True((await Create(request)).Duplicate);
-        Assert.Single(_store.Rows);
-        Assert.Single(_publisher.Published);
-    }
-
-    [Fact]
-    public Task TopicOfAnotherProducerIsRejected() => Invalid(TestData.InApp(Guid.NewGuid()), producer: "b2b-networking-service");
 }

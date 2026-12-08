@@ -51,4 +51,8 @@ public sealed class SubmitSurveyResponseCommandHandlerTests
         Assert.Empty(store.Participations);
         Assert.Equal(0, store.Saves);
     }
+
+    [Fact]
+    public Task UnknownSurveyIsNotFound() =>
+        Assert.ThrowsAsync<NotFoundException>(() => Submit(new(TestData.Tenant, Guid.NewGuid(), new([]))));
 }

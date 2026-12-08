@@ -27,6 +27,9 @@ public sealed class NotificationsHub : Hub
 /// <summary>Pushes metadata only ("NotificationCreated"); clients re-read the inbox through the REST API.</summary>
 public sealed class SignalRInAppNotificationPublisher(IHubContext<NotificationsHub> hub) : IInAppNotificationPublisher
 {
+    public Task InboxChangedAsync(Guid accountId, CancellationToken ct) =>
+        hub.Clients.Group(NotificationsHub.Group(accountId)).SendAsync("NotificationInboxChanged", new { }, ct);
+
     public async Task PublishAsync(IReadOnlyList<CreatedInAppNotification> created, CancellationToken ct)
     {
         foreach (var item in created)

@@ -4,7 +4,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments;
 /// <param name = "ReturnPath">Page of the web app the payer returns to after PayOS (relative, /business/ or /association/).</param>
-public sealed record CreatePaymentIntent(Guid ClientRequestId, string? ReturnOrigin = null, Guid? RegistrationId = null, string? ReturnPath = null);
+public sealed record CreatePaymentIntent(Guid ClientRequestId, string? ReturnOrigin = null, Guid? RegistrationId = null, string? ReturnPath = null, bool ReturnToMobile = false);
 public sealed record PaymentIntentView(Guid PaymentIntentId, Guid InvoiceId, Guid ClientRequestId, decimal RequestedAmount, PaymentIntentStatus Status, string? ProviderReference, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? ProviderStatus = null, decimal? ProviderAmountPaid = null, DateTimeOffset? ExpiresAt = null, DateTimeOffset? ProviderSyncedAt = null, PayOsPaymentDetails? ProviderDetails = null);
 public sealed record InvoicePaymentView(Guid InvoiceId, InvoiceStatus Status, decimal TotalAmount, decimal PaidAmount, decimal RemainingAmount, DateTimeOffset? PaidAt, long Version, InvoiceSourceType? SourceType = null, Guid? SourceId = null, Guid? TenantId = null, string? InvoiceNumber = null, DateTimeOffset? IssuedAt = null, DateTimeOffset? DueAt = null);
 public sealed record PaymentStatusView(PaymentIntentView Intent, InvoicePaymentView Invoice);

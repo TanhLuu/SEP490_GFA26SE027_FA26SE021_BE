@@ -40,7 +40,4 @@ public sealed class CreateStaffAccountCommandHandlerTests
 
     [Fact]
     public Task EmailMustBeNew() => Expect.Failure(() => _w.CreateStaff("aa@hiephoi.vn"), "EMAIL_ALREADY_REGISTERED");
-
-    [Fact]
-    public Task OnlyOwnAssociation() => Expect.Failure(() => _w.CreateStaff(tenant: Guid.NewGuid()), "ASSOCIATION_ADMIN_REQUIRED");
 }

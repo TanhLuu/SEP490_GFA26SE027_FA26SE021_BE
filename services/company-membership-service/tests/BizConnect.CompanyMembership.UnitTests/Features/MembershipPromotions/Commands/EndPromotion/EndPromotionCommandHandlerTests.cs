@@ -32,4 +32,11 @@ public sealed class EndPromotionCommandHandlerTests
         Assert.Null(_w.Store.Rows<MembershipPackagePromotion>().Single().EndedAt);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact]
+    public async Task MissingPromotionThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new EndPromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, Guid.NewGuid()), default));
+    }
 }

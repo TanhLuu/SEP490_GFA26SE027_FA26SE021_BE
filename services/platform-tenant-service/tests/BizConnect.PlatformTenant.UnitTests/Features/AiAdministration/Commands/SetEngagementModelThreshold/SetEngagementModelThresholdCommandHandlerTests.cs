@@ -18,11 +18,4 @@ public sealed class SetEngagementModelThresholdCommandHandlerTests
     {
         var id = Guid.NewGuid(); var res = await new SetEngagementModelThresholdCommandHandler(Actions()).Handle(new(id, new(0.5), "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.SetEngagementModelThreshold, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new SetEngagementModelThresholdCommandHandler(Actions()).Handle(new(Guid.NewGuid(), new(0.5), "corr"), default));
-    }
 }

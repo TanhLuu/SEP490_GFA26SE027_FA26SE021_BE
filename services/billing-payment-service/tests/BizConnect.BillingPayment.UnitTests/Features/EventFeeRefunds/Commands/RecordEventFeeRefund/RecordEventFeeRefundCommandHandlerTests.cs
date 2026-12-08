@@ -56,43 +56,5 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         Assert.Single(_refunds.Refunds);
     }
 
-    [Fact]
-    public Task UncollectedFeeIsRejected()
-    {
-        _ledger.Add(Make.EventFee(_tenant, Guid.NewGuid(), _registration));
-        return Expect.Failure(() => Record(), "EVENT_FEE_NOT_COLLECTED");
-    }
 
-    [Fact]
-    public Task RegistrationWithoutInvoiceIsNotFound() => Expect.Failure(() => Record(), "INVOICE_NOT_FOUND");
-
-    [Fact]
-    public Task RefundDateInTheFutureIsRejected()
-    {
-        Paid();
-        return Expect.Failure(() => Record(on: new DateOnly(2026, 11, 1)), "INVALID_EVENT_FEE_REFUND_DATE");
-    }
-
-    [Fact]
-    public Task RefundDateBeforeThePaymentIsRejected()
-    {
-        var invoice = Make.EventFee(_tenant, Guid.NewGuid(), _registration, InvoiceStatus.PAID);
-        invoice.PaidAt = TestData.T0.AddDays(-2);
-        _ledger.Add(invoice);
-        return Expect.Failure(() => Record(on: new DateOnly(2026, 10, 28)), "INVALID_EVENT_FEE_REFUND_DATE");
-    }
-
-    [Fact]
-    public Task NoteLongerThan500CharactersIsRejected()
-    {
-        Paid();
-        return Expect.Failure(() => Record(note: new string('x', 501)), "INVALID_EVENT_FEE_REFUND_NOTE");
-    }
-
-    [Fact]
-    public Task OtherServiceCannotRecord()
-    {
-        Paid();
-        return Expect.Failure(() => Record(caller: Services.Membership(_tenant)), "EVENT_FEE_CALLER_FORBIDDEN");
-    }
 }

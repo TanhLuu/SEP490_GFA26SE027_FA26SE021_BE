@@ -1,3 +1,8 @@
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.core.errors import ErrorCode, ExecutionError
 from app.features.engagement import handlers
 from app.features.engagement.queries import ListEngagementModelsQuery
 from tests.common.engagement import FakeRegistry, model_row
@@ -21,3 +26,10 @@ class TestListEngagementModelsQueryHandler:
         FakeRegistry(monkeypatch)
 
         assert await read() == []
+
+    async def test_registry_failure_reaches_the_caller(self, monkeypatch):
+        monkeypatch.setattr(handlers.EngagementModelAdministration, "list", AsyncMock(side_effect=ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)))
+
+        with pytest.raises(ExecutionError) as error:
+            await read()
+        assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE

@@ -63,6 +63,18 @@ async def ingest_file(request: Request, call: Call):
         "extracted_character_count": extracted.extracted_character_count, "page_count": extracted.page_count})
 
 
+@router.post("/context/files/preview", description=DESCRIPTION + " Read-only text conversion; never ingests or calls a model.",
+             openapi_extra=UPLOAD_OPENAPI)
+async def preview_file(request: Request, call: Call):
+    from app.documents.upload import ingest_uploaded_document
+    if call.subject != 'company-membership-service':
+        raise BoundaryError('AI_AUTH_CALLER_FORBIDDEN', 403)
+    _, extracted, _ = await ingest_uploaded_document(request, preview=True)
+    result = response(request, call, {"text": extracted.text})
+    result.headers['Cache-Control'] = 'no-store'
+    return result
+
+
 @router.post("/context/documents/activation", description=DESCRIPTION + " Changes only the specified document/version, never sibling documents.")
 async def document_activation(body: ContextDocumentActivationBody, request: Request, call: Call):
     await ContextIngestionService(request.app.state.database, request.app.state.settings).set_document_active(

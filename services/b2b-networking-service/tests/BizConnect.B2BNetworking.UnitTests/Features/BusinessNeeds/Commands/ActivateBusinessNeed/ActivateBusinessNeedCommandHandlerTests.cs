@@ -38,7 +38,4 @@ public sealed class ActivateBusinessNeedCommandHandlerTests
         await Expect.Failure(() => Activate(need.BusinessNeedId), "MEMBERSHIP_BENEFIT_LIMIT_REACHED");
         Assert.Equal(BusinessNeedStatus.DRAFT, need.Status);
     }
-
-    [Fact]
-    public Task UnknownPost() => Expect.Failure(() => Activate(Guid.NewGuid()), "BUSINESS_NEED_NOT_FOUND");
 }

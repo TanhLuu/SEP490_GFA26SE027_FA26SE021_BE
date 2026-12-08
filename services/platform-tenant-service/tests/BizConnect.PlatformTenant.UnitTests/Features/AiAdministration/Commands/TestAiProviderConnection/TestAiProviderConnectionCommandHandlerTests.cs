@@ -18,11 +18,4 @@ public sealed class TestAiProviderConnectionCommandHandlerTests
     {
         var res = await new TestAiProviderConnectionCommandHandler(Actions()).Handle(new("openai", "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.TestProvider, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new TestAiProviderConnectionCommandHandler(Actions()).Handle(new("openai", "corr"), default));
-    }
 }

@@ -24,4 +24,16 @@ public sealed class UpdateQuotaCommandHandlerTests
         Assert.Equal(("Renamed", unit), (result.Name, result.Unit));
         Assert.Equal(1, _store.Saves);
     }
+
+    [Fact]
+    public async Task MissingQuotaThrowsNotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => Update(new(Guid.NewGuid(), new("Renamed", "unit", null))));
+    }
+
+    [Fact]
+    public async Task EmptyIdBoundaryThrowsNotFound()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => Update(new(Guid.Empty, new("Renamed", "unit", null))));
+    }
 }

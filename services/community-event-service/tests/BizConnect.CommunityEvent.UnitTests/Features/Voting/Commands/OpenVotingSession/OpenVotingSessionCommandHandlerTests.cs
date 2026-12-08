@@ -45,4 +45,8 @@ public sealed class OpenVotingSessionCommandHandlerTests
         await Assert.ThrowsAsync<ForbiddenException>(() => Open(new(TestData.Tenant, s.VotingSessionId, new())));
         Assert.Empty(store.Eligibility);
     }
+
+    [Fact]
+    public Task UnknownSessionIsNotFound() =>
+        Assert.ThrowsAsync<NotFoundException>(() => Open(new(TestData.Tenant, Guid.NewGuid(), new())));
 }

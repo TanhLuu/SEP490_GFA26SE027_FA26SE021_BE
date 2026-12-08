@@ -15,4 +15,14 @@ public sealed class UpdateRoleCommandHandlerTests
 
     [Fact]
     public Task NameOver150IsRejected() => Expect.Failure(() => Rename(new string('n', 151)), "INVALID_ROLE_NAME");
+
+    [Fact]
+    public async Task RenamesRoleAtBoundaryLength()
+    {
+        var view = await Rename(new string('n', 150));
+        Assert.Equal(150, view.Name.Length);
+    }
+
+    [Fact]
+    public Task BlankNameIsRejected() => Expect.Failure(() => Rename("   "), "INVALID_ROLE_NAME");
 }

@@ -171,6 +171,7 @@ class GroundedOutputValidator:
 
 
 def evidence_numbers(text):
+    from decimal import Decimal
     from app.features.knowledge.temporal_evidence import canonical_date
     result = set()
     for raw in re.findall(r"\d+(?:[.,:/-]\d+)*", text):
@@ -180,7 +181,9 @@ def evidence_numbers(text):
             result.add(canonical_date(raw) or re.sub(r"\d+", lambda match: str(int(match.group())), raw))
             result.update(str(int(value)) for value in re.findall(r"\d+", raw))
         else:
-            result.add(str(int(raw)) if raw.isdigit() else raw.replace(",", "."))
+            result.add(str(int(raw)) if raw.isdigit() else
+                format(Decimal(raw.replace(",", ".")).normalize(), 'f')
+                if re.fullmatch(r'\d+[.,]\d+', raw) else raw.replace(',', '.'))
     return result
 
 

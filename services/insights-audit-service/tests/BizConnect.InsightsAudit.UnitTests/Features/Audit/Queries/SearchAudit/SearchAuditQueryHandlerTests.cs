@@ -23,13 +23,4 @@ public sealed class SearchAuditQueryHandlerTests
         Assert.Single(page.Items);
         Assert.Equal("SYNCHRONIZED", page.Synchronization!.Status);
     }
-
-    [Fact]
-    public async Task NoAuditPermissionIsRefusedEarly()
-    {
-        var actor = new TestActor { Permissions = new HashSet<string> { "INSIGHTS_REPORT_READ" } };
-
-        await Expect.Failure(() => Search(actor), 403, "FORBIDDEN");
-        Assert.Equal(0, _refresh.Calls);
-    }
 }

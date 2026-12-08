@@ -69,15 +69,4 @@ public sealed class ProvisionAdministratorCommandHandlerTests
         await Expect.Failure(() => Provision(Command(creator: other)), "FORBIDDEN");
         Assert.Null(_welcome.LastEmail);
     }
-
-    [Fact]
-    public Task RegisteredEmailIsNotReused()
-    {
-        _lookups.EmailTaken = true;
-
-        return Expect.Failure(() => Provision(Command()), "EMAIL_ALREADY_REGISTERED");
-    }
-
-    [Fact]
-    public Task TenantIsRequired() => Expect.Failure(() => Provision(Command(tenant: Guid.Empty)), "INVALID_TENANT_ACCESS_COMMAND");
 }

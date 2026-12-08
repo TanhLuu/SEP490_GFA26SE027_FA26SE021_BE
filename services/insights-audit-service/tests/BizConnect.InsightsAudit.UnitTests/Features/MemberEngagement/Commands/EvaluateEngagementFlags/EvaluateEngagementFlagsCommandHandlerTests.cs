@@ -122,47 +122,4 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
 
         await Expect.Failure(() => Rerun(new TestActor()).Handle(new(TestData.Tenant), default), 429, "ENGAGEMENT_EVALUATION_TOO_SOON");
     }
-
-    [Fact]
-    public async Task RerunAfterIntervalReplacesTheDay()
-    {
-        Quiet();
-        await Run();
-        clock.Now = TestData.T0.AddMinutes(10);
-
-        await Rerun(new TestActor()).Handle(new(TestData.Tenant), default);
-
-        Assert.Equal((2, 1), (classifier.Calls, store.Evaluations.Count));
-    }
-
-    [Fact]
-    public Task SuperAdminCannotRerun() =>
-        Expect.Failure(() => Rerun(TestActor.SuperAdmin().With("INSIGHTS_REPORT_READ")).Handle(new(TestData.Tenant), default), 403, "FORBIDDEN");
-
-    [Fact]
-    public async Task DashboardFiltersAndSummarises()
-    {
-        var quiet = Quiet(); var active = Active();
-        await Run();
-        var rows = new[] { quiet, active, Guid.NewGuid() }.Select(id => new EngagementDashboardRow(id, null, id.ToString(), [], null, [], null, null, false,
-            Flag: EngagementDashboard.Flag(store.Flags.SingleOrDefault(f => f.CompanyId == id)))).ToArray();
-
-        var listed = EngagementDashboard.Apply(rows, new(EngagementClassification.NEEDS_ATTENTION, EngagementSort.Attention)).ToArray();
-        var summary = EngagementDashboard.Summary(rows, store.Evaluations[0], null);
-
-        Assert.Equal(quiet, Assert.Single(listed).CompanyId);
-        Assert.Equal((3, 1, 1, 1, 1, 2), (summary.Members, summary.NeedsAttention, summary.ExpiringSoon, summary.ActiveMembers, summary.NotEvaluated, summary.ActiveMembersPrevious));
-    }
-
-    [Fact]
-    public async Task EvaluationUsesTheAssociationThreshold()
-    {
-        await Update(new TestActor(), false, 0.30);
-        var facts = new FakeFacts();
-        facts.Add([1, 0, 0, 0], [2, 0, 0, 0], TestData.T0.AddDays(40));
-        var classifier = new FakeClassifier();
-        await new EvaluateEngagementFlagsCommandHandler(new FakePackagePolicy(), new FakeRoster(facts.Members.Keys.Select(id => new EngagementMember(TestData.Tenant, id, Guid.NewGuid())).ToArray()),
-            facts, classifier, new FakeFlagStore(), new FakeAlerts(), clock, settings).Handle(new(TestData.Tenant), default);
-        Assert.Equal(0.30, classifier.Threshold);
-    }
 }

@@ -42,4 +42,12 @@ public sealed class CreateCommandHandlerTests
         Assert.Null(intent.CheckoutUrl);
         Assert.Single(cancelled);
     }
+
+    [Fact]
+    public async Task CreatesPayOsCheckoutForValidInvoice()
+    {
+        _w.Receiving();
+        var launch = await Pay(_w.MemberInvoice());
+        Assert.StartsWith("https://pay.payos.vn/web/", launch.PayUrl);
+    }
 }

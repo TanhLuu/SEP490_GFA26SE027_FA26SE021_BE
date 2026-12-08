@@ -36,4 +36,11 @@ public sealed class OpenAssociationReverificationCommandHandlerTests
         Assert.Equal("LEGAL_DOCUMENT_TYPES_INVALID", error.Code);
         Assert.Empty(_w.Store.Cases);
     }
+
+    [Fact]
+    public async Task ZeroDaysBoundaryIsRejected()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Open(0));
+    }
 }

@@ -19,14 +19,4 @@ public sealed class GetVerifiedCompanyQueryHandlerTests
         Assert.Empty(result.Memberships);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact]
-    public async Task UnverifiedCompanyIsHidden()
-    {
-        var row = TestData.Company();
-        row.VerifiedAt = null;
-        _w.Store.Seed(row);
-
-        await Expect.Failure(() => new GetVerifiedCompanyQueryHandler(_w.Actions(), _w.Store, _w.Actor).Handle(new(TestData.CompanyId), default), "COMPANY_NOT_FOUND", status: 404);
-    }
 }

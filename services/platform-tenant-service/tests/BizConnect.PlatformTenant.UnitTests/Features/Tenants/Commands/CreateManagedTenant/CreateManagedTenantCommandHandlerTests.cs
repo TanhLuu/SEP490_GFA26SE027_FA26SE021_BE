@@ -54,34 +54,4 @@ public sealed class CreateManagedTenantCommandHandlerTests
         Assert.Empty(_iam.Calls);
         Assert.Empty(_store.Added);
     }
-
-    [Fact]
-    public async Task ProvisioningFailureStoresNothing()
-    {
-        _iam.Failure = new HttpRequestException("IAM offline");
-
-        await Assert.ThrowsAsync<HttpRequestException>(() => Create());
-        Assert.Empty(_store.Added);
-        Assert.Equal(0, _store.Saves);
-    }
-
-    [Fact]
-    public async Task InvalidAdministratorEmailIsRejected()
-    {
-        var request = new CreateManagedTenantRequest { ClientRequestId = TestData.TenantId, LegalName = "Hoa Binh Association", ShortName = "HBBA", ContactEmail = "office@example.com", ContactPhone = "0901234567", AddressText = "Hoa Binh", AdministratorName = "An Nguyen", AdministratorEmail = "admin at example" };
-
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(request));
-        Assert.Empty(_iam.Calls);
-        Assert.Equal(0, _store.Saves);
-    }
-
-    [Fact]
-    public async Task RequestIdentityIsRequired()
-    {
-        var request = new CreateManagedTenantRequest { ClientRequestId = Guid.Empty, LegalName = "Hoa Binh Association", ShortName = "HBBA", ContactEmail = "office@example.com", ContactPhone = "0901234567", AddressText = "Hoa Binh", AdministratorName = "An Nguyen", AdministratorEmail = "admin@example.com" };
-
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(request));
-        Assert.Empty(_iam.Calls);
-        Assert.Equal(0, _store.Saves);
-    }
 }

@@ -31,4 +31,13 @@ public sealed class IssueCommandHandlerTests
         return Assert.ThrowsAsync<BillingException>(() => new IssueCommandHandler(world.Cancellation(who), world.Ledger, Who.Actor(who), world.Clock)
             .Handle(new(world.Tenant, invoice.InvoiceId, InvoiceStatus.ISSUED, new InvoiceAction { Version = invoice.Version }), default));
     }
+
+    [Fact]
+    public Task StaleVersionCannotIssue()
+    {
+        var invoice = world.MemberInvoice(status: InvoiceStatus.DRAFT);
+        var who = Who.Association(world.Tenant);
+        return Assert.ThrowsAsync<BillingException>(() => new IssueCommandHandler(world.Cancellation(who), world.Ledger, Who.Actor(who), world.Clock)
+            .Handle(new(world.Tenant, invoice.InvoiceId, InvoiceStatus.ISSUED, new InvoiceAction { Version = invoice.Version + 1 }), default));
+    }
 }

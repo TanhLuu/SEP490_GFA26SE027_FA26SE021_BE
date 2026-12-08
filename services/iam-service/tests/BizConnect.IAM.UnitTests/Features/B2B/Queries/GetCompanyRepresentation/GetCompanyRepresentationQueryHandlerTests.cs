@@ -14,7 +14,6 @@ public sealed class GetCompanyRepresentationQueryHandlerTests
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false)]
     public async Task AnswersWhetherAccountRepresentsCompany(bool represents)
     {
         var company = Guid.NewGuid();

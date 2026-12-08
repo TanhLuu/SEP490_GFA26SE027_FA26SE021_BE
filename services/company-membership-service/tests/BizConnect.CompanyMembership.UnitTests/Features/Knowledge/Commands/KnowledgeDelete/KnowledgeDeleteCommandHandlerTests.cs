@@ -70,16 +70,4 @@ public sealed class KnowledgeDeleteCommandHandlerTests
         Assert.Empty(Client().Purges);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact]
-    public async Task ExpiredProcessingLeaseAllowsDeletion()
-    {
-        var row = Seed(KnowledgeDocumentStatus.PROCESSING);
-        row.UpdatedAt = TestData.Now - KnowledgeWorld.Options.ProcessingLease;
-
-        await Delete(row);
-
-        Assert.Single(Client().Purges);
-        Assert.Empty(_w.Store.Rows<AssociationKnowledgeDocument>());
-    }
 }

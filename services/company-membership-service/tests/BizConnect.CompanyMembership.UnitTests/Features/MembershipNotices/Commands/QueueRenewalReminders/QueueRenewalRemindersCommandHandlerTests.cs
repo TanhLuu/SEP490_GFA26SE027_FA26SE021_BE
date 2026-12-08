@@ -21,4 +21,18 @@ public sealed class QueueRenewalRemindersCommandHandlerTests
         Assert.Equal(0, await new QueueRenewalRemindersCommandHandler(scan, _clock).Handle(new(), default));
         Assert.Empty(scan.Notices);
     }
+
+    [Fact]
+    public async Task EmptyStoreReturnsZero()
+    {
+        var scan = new FakeMaintenance(_store);
+        Assert.Equal(0, await new QueueRenewalRemindersCommandHandler(scan, _clock).Handle(new(), default));
+        Assert.Empty(scan.Notices);
+    }
+
+    [Fact]
+    public async Task NullScanThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => new QueueRenewalRemindersCommandHandler(null!, _clock).Handle(new(), default));
+    }
 }

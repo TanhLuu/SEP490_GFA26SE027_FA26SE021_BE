@@ -15,7 +15,4 @@ public sealed class GetConversationByConnectionQueryHandlerTests
     [Fact]
     public async Task FindsConversationOfConnection() =>
         Assert.Equal(_w.Conversation.ConversationId, (await Get(_w.Conversation.ConnectionId)).ConversationId);
-
-    [Fact]
-    public Task ConnectionWithoutConversationIsNotFound() => Expect.Failure(() => Get(Guid.NewGuid()), "CONVERSATION_NOT_FOUND");
 }

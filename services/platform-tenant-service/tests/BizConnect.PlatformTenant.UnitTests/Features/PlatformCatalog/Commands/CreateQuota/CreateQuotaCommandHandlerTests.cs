@@ -26,4 +26,17 @@ public sealed class CreateQuotaCommandHandlerTests
         Assert.Single(_store.Added.OfType<QuotaDefinition>());
         Assert.Equal(1, _store.Saves);
     }
+
+    [Fact]
+    public async Task RejectsDuplicateDefinition()
+    {
+        var code = _store.Quotas[0].Code;
+        await Assert.ThrowsAsync<ConflictException>(() => Create(new(new(code, "Quota", "unit", null))));
+    }
+
+    [Fact]
+    public async Task UnsupportedCodeBoundaryThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => Create(new(new("UNKNOWN_QUOTA_CODE", "Quota", "unit", null))));
+    }
 }

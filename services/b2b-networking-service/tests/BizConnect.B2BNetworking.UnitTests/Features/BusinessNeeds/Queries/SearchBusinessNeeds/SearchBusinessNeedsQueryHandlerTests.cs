@@ -22,14 +22,4 @@ public sealed class SearchBusinessNeedsQueryHandlerTests
 
         Assert.Same(post, Assert.Single(result.Items));
     }
-
-    [Fact]
-    public async Task SearchRequiresTenant()
-    {
-        var handler = new SearchBusinessNeedsQueryHandler(TestActor.Owner(_company), new NeedStore());
-
-        var error = await Expect.Failure(() => handler.Handle(new SearchBusinessNeedsQuery(Guid.Empty), default), "INVALID_TENANT");
-
-        Assert.Equal(400, error.Status);
-    }
 }

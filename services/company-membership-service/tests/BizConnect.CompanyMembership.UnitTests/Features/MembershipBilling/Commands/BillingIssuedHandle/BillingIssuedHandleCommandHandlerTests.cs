@@ -73,4 +73,12 @@ public sealed class BillingIssuedHandleCommandHandlerTests
         Assert.Empty(_store.Rows<InboxMessage>());
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact]
+    public Task UnknownPurchaseIsRejected()
+    {
+        var payload = new MembershipInvoiceIssuedV1(Guid.NewGuid(), "INV-404", Guid.NewGuid(), TestData.TenantId, TestData.CompanyId, 100000m, "ISSUED", TestData.Now, TestData.Now.AddDays(1));
+        var msg = new BillingInvoiceEvent(Guid.NewGuid(), BillingInvoiceIssuedHandlerActions.EventType, 1, JsonSerializer.Serialize(payload, BillingInvoiceIssuedHandlerActions.Json), TestData.Now);
+        return Expect.Failure(() => Apply(msg), "BILLING_EVENT_CORRELATION_MISMATCH");
+    }
 }

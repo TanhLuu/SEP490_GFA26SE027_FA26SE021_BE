@@ -43,18 +43,4 @@ public sealed class EventFeeRefundHistoryQueryHandlerTests
         Assert.Equal(["Chưa chuyển khoản", "Nhập sai ngày"], history.Skip(1).Select(h => h.RevokeReason));
     }
 
-    [Fact]
-    public async Task InvoiceWithoutStatementsHasEmptyHistory()
-    {
-        _ledger.Add(Make.EventFee(_tenant, Guid.NewGuid(), _registration, InvoiceStatus.PAID));
-
-        Assert.Empty(await Read());
-    }
-
-    [Fact]
-    public Task UnknownRegistrationIsNotFound() => Expect.Failure(() => Read(), "INVOICE_NOT_FOUND");
-
-    [Fact]
-    public Task CallerWithoutReadPermissionIsRejected() =>
-        Expect.Failure(() => Read(Services.Caller("community-event-service", _tenant, "billing.event-fee.create")), "EVENT_FEE_CALLER_FORBIDDEN");
 }

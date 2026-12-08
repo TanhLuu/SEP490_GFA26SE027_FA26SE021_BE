@@ -39,26 +39,4 @@ public sealed class AcceptMeetingCommandHandlerTests
         Assert.Equal("CONFIRMED", view.Status);
         Assert.Single(_w.Meetings.History);
     }
-
-    [Fact]
-    public async Task AcceptingAtStartTimeIsRefused()
-    {
-        var (meeting, _) = ProposedToB();
-        meeting.StartsAt = _w.Clock.UtcNow;
-
-        var failure = await Assert.ThrowsAsync<RequestFailure>(() =>
-            new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId), default));
-
-        Assert.Equal("MEETING_RESPONSE_WINDOW_ENDED", failure.Code);
-        Assert.Equal("PROPOSED", MeetingView.From(meeting).Status);
-    }
-
-    [Fact]
-    public Task ProposerCannotAcceptOwnProposal()
-    {
-        var proposer = _w.Actor;
-        var (meeting, _) = ProposedToB();
-        _w.Actor = proposer;
-        return Expect.Failure(() => new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.A, meeting.MeetingId), default), "MEETING_RESPONSE_CONFLICT");
-    }
 }

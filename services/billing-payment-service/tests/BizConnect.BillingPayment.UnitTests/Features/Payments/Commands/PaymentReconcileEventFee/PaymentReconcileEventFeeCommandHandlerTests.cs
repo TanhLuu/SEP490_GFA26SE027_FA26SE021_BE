@@ -43,4 +43,8 @@ public sealed class PaymentReconcileEventFeeCommandHandlerTests
         Assert.Equal(0, _queries);
         Assert.Equal(InvoiceStatus.ISSUED, invoice.Status);
     }
+
+    [Fact]
+    public Task WrongServiceCallerIsForbidden() =>
+        Assert.ThrowsAsync<BillingException>(() => Reconcile(Guid.NewGuid(), Services.Caller("other-service", _w.Tenant, "billing.event-fee.read")));
 }

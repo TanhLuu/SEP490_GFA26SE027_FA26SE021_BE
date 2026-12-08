@@ -32,4 +32,12 @@ public sealed class RegisterPushDeviceCommandHandlerTests
 
     [Fact]
     public Task TooShortInstallationIdIsRejected() => Rejected(new string('a', 19), 400, "INVALID_PUSH_DEVICE");
+
+    [Fact]
+    public async Task RegistersValidBoundaryLengthInstallationId()
+    {
+        var registration = await Register(new string('a', 20));
+        Assert.Single(_devices.Registered);
+        Assert.NotNull(registration);
+    }
 }

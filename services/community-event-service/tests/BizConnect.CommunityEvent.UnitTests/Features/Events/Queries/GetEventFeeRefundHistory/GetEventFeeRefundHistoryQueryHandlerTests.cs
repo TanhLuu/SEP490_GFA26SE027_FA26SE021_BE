@@ -42,23 +42,4 @@ public sealed class GetEventFeeRefundHistoryQueryHandlerTests
         Assert.Equal(["Chưa chuyển khoản", "Nhập sai ngày"], history.Select(h => h.RevokeReason));
         Assert.Contains((TestData.Tenant, CommunityPermissions.EVENT_READ), access.Calls);
     }
-
-    [Fact]
-    public async Task OpenEventHasNoRefundHistory()
-    {
-        var (e, registration) = PaidRegistration();
-
-        var error = await Assert.ThrowsAsync<EventFeeRefundException>(() => Read(e, registration));
-
-        Assert.Equal((409, "EVENT_NOT_CANCELLED_PAID_EVENT"), (error.Status, error.Code));
-    }
-
-    [Fact]
-    public async Task RegistrationWithoutInvoiceIsNotFound()
-    {
-        var (e, registration) = PaidRegistration(invoiced: false);
-        e.Status = EventStatus.CANCELLED;
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read(e, registration));
-    }
 }

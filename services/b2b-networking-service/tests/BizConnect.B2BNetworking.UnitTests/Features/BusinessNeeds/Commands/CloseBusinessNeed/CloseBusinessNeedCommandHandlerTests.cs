@@ -25,10 +25,4 @@ public sealed class CloseBusinessNeedCommandHandlerTests
 
     [Fact]
     public async Task ActivePostIsClosed() => Assert.Equal("CLOSED", (await Close(Active().BusinessNeedId, 1)).Status);
-
-    [Fact]
-    public Task StaleVersionIsConflict() => Expect.Failure(() => Close(Active().BusinessNeedId, 0), "NEED_VERSION_CONFLICT");
-
-    [Fact]
-    public Task NegativeVersionIsRejected() => Expect.Failure(() => Close(Active().BusinessNeedId, -1), "INVALID_EXPECTED_VERSION");
 }

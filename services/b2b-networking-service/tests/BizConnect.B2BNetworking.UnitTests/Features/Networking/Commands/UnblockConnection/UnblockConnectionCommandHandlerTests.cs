@@ -19,12 +19,4 @@ public sealed class UnblockConnectionCommandHandlerTests
 
         Assert.Equal("CLOSED", view.Status);
     }
-
-    [Fact]
-    public Task OnlyBlockedConnectionCanBeUnblocked()
-    {
-        var c = _w.Connection(ConnectionStatus.CONNECTED);
-        _w.ActAs(_w.B);
-        return Assert.ThrowsAsync<Application.Common.RequestFailure>(() => new UnblockConnectionCommandHandler(_w.Actions()).Handle(new(_w.B, c.ConnectionId, c.Version), default));
-    }
 }

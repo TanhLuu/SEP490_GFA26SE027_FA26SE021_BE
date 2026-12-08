@@ -29,3 +29,9 @@ class TestGetStatisticsQueryHandler:
         with pytest.raises(ExecutionError) as error:
             handlers.GetStatisticsQueryHandler(no_database(), Settings())
         assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE
+
+    async def test_no_usage_across_associations_returns_empty_models(self):
+        with patch("app.features.entitlement.usage_meter.across_associations", AsyncMock(return_value=[])):
+            stats = await handlers.GetStatisticsQueryHandler(database(), Settings()).handle(GetStatisticsQuery())
+
+        assert stats["models"] == []

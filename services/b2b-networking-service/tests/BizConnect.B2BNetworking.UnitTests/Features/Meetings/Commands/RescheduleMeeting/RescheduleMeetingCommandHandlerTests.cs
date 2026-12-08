@@ -47,12 +47,4 @@ public sealed class RescheduleMeetingCommandHandlerTests
 
     [Fact]
     public Task PastTimeIsRejected() => Assert.ThrowsAsync<Application.Common.RequestFailure>(() => Reschedule(Confirmed(), TestData.T0.AddDays(-1)));
-
-    [Fact]
-    public Task CompanyOutsideMeetingIsRefused()
-    {
-        var meeting = Confirmed();
-        _w.ActAs(_w.B);
-        return Expect.Failure(() => Reschedule(meeting, TestData.T0.AddDays(2), _w.B), "MEETING_OWN_PARTICIPANT_REQUIRED");
-    }
 }

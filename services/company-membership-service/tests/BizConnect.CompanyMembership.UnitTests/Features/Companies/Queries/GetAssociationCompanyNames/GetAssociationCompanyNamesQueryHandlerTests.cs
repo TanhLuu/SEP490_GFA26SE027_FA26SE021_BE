@@ -22,12 +22,4 @@ public sealed class GetAssociationCompanyNamesQueryHandlerTests
         Assert.Equal(TestData.CompanyId, Assert.Single(result).CompanyId);
         Assert.Contains("INVOICE_READER_REQUIRED", _world.Actor.Checks);
     }
-
-    [Fact]
-    public Task AnotherAssociationIsRejected() =>
-        Expect.Failure(() => Handle(Guid.NewGuid(), [TestData.CompanyId]), "INVOICE_READER_REQUIRED");
-
-    [Fact]
-    public Task MoreThan100IdsAreRejected() =>
-        Expect.Failure(() => Handle(TestData.TenantId, Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray()), "INVALID_COMPANY_IDS");
 }

@@ -38,4 +38,11 @@ public sealed class ResendVerificationCommandHandlerTests
 
         Assert.Single(_h.Sender.Sent);
     }
+
+    [Fact]
+    public async Task UnknownEmailIsSilent()
+    {
+        await Resend("missing@bizconnect.test");
+        Assert.Empty(_h.Sender.Sent);
+    }
 }

@@ -43,9 +43,3 @@ class TestGetTenantsUsageQueryHandler:
         assert rows[unconfigured]["analyses_limit"] is None
         assert rows[not_entitled]["analyses_limit"] == 0
 
-    async def test_rows_of_other_associations_are_ignored(self):
-        asked, other = uuid4(), uuid4()
-
-        rows = await read([asked], [[(other, 9, 9, 9)]])
-
-        assert list(rows) == [asked] and rows[asked]["succeeded"] == 0

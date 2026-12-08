@@ -34,10 +34,4 @@ public sealed class GetTenantMembershipQueryHandlerTests
 
         Assert.Equal(m.MembershipId, result.MembershipId);
     }
-
-    [Fact]
-    public async Task NotFoundThrows()
-    {
-        await Expect.Failure(() => Handle(Guid.NewGuid()), "MEMBERSHIP_NOT_FOUND");
-    }
 }

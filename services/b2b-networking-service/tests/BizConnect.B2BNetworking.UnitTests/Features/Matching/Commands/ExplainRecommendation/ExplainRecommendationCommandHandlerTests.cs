@@ -22,4 +22,10 @@ public sealed class ExplainRecommendationCommandHandlerTests
         () => new ExplainRecommendationCommandHandler(null!, null!, null!, new MatchingLimits())
             .Handle(new ExplainRecommendationCommand(_tenant, Guid.NewGuid(), Subject, Guid.Empty, Guid.NewGuid()), default),
         "AI_EXPLANATION_INVALID_REQUEST");
+
+    [Fact]
+    public Task BothRecommendedCompanyAndRequestIdEmptyIsRejected() => Expect.Failure(
+        () => new ExplainRecommendationCommandHandler(null!, null!, null!, new MatchingLimits())
+            .Handle(new ExplainRecommendationCommand(_tenant, Guid.NewGuid(), Subject, Guid.Empty, Guid.Empty), default),
+        "AI_EXPLANATION_INVALID_REQUEST");
 }

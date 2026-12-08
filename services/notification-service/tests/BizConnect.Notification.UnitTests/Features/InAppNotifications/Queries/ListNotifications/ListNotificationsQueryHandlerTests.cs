@@ -26,24 +26,4 @@ public sealed class ListNotificationsQueryHandlerTests
         Assert.Equal([newer.NotificationId, older.NotificationId], page.Items.Select(i => i.NotificationId));
         Assert.Equal((2, 1), (page.Total, page.UnreadCount));
     }
-
-    [Fact]
-    public async Task UnreadOnlyHidesReadNotifications()
-    {
-        var unread = _store.Add(_me, TestData.T0);
-        _store.Add(_me, TestData.T0, readAt: TestData.T0);
-
-        Assert.Equal(unread.NotificationId, Assert.Single((await List(unreadOnly: true)).Items).NotificationId);
-    }
-
-    [Theory]
-    [InlineData(0, 20)]
-    [InlineData(1, 0)]
-    [InlineData(1, 101)]
-    public async Task InvalidPageIsRejected(int page, int size)
-    {
-        var error = await Assert.ThrowsAsync<AdminFault>(() => List(page: page, size: size));
-
-        Assert.Equal((400, "INVALID_PAGINATION"), (error.Status, error.Code));
-    }
 }

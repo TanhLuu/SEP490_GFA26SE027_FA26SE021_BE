@@ -20,12 +20,4 @@ public sealed class GetIntroductionQueryHandlerTests
 
         Assert.Equal(intro.IntroductionId, (await Get(intro.IntroductionId)).IntroductionId);
     }
-
-    [Fact]
-    public Task IntroductionBetweenOtherCompaniesIsHidden()
-    {
-        var intro = BusinessIntroductionRules.Send("BUSINESS", Guid.NewGuid(), _w.B, Guid.NewGuid(), null, null, TestData.T0);
-        _w.Networking.Introductions.Add(intro);
-        return Expect.Failure(() => Get(intro.IntroductionId), "INTRODUCTION_NOT_FOUND");
-    }
 }

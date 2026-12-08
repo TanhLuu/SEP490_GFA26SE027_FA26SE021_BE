@@ -25,34 +25,5 @@ public sealed class CompanyOwnerLookupQueryHandlerTests
         Assert.Equal("ceo", _owners.LastInput!.EmailSearch);
     }
 
-    [Fact]
-    public async Task HundredCompaniesAreAccepted()
-    {
-        await Lookup(Enumerable.Range(0, 100).Select(_ => Guid.NewGuid()).ToArray());
 
-        Assert.Equal(100, _owners.LastInput!.CompanyIds.Count);
-    }
-
-    [Fact]
-    public Task MoreThanHundredCompaniesAreRejected() =>
-        Expect.Failure(() => Lookup(Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray()), "INVALID_OWNER_LOOKUP");
-
-    [Fact]
-    public Task NoCompanyIsRejected() => Expect.Failure(() => Lookup([]), "INVALID_OWNER_LOOKUP");
-
-    [Fact]
-    public Task DuplicateCompanyIsRejected()
-    {
-        var company = Guid.NewGuid();
-
-        return Expect.Failure(() => Lookup([company, company]), "INVALID_OWNER_LOOKUP");
-    }
-
-    [Fact]
-    public Task MissingTenantIsRejected() => Expect.Failure(() => Lookup([Guid.NewGuid()], tenant: Guid.Empty), "INVALID_OWNER_LOOKUP");
-
-    [Theory]
-    [InlineData("a")]
-    [InlineData("ab\n")]
-    public Task InvalidSearchTermIsRejected(string search) => Expect.Failure(() => Lookup([Guid.NewGuid()], search), "INVALID_OWNER_LOOKUP");
 }

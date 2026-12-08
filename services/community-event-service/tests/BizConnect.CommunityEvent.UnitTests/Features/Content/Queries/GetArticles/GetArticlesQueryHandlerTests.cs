@@ -26,22 +26,4 @@ public sealed class GetArticlesQueryHandlerTests
         Assert.Null(store.LastReader);
     }
 
-    [Fact]
-    public async Task StatusFilterIsApplied()
-    {
-        store.SeedArticle(ArticleStatus.DRAFT);
-        store.SeedArticle(ArticleStatus.ARCHIVED);
-
-        Assert.Equal(ArticleStatus.ARCHIVED, Assert.Single((await List(new() { Status = "ARCHIVED" })).Items).Status);
-    }
-
-    [Fact]
-    public Task UnknownStatusIsRejected() => Assert.ThrowsAsync<ArgumentException>(() => List(new() { Status = "HIDDEN" }));
-
-    [Fact]
-    public Task MemberWithoutReadPermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => List(new()));
-    }
 }

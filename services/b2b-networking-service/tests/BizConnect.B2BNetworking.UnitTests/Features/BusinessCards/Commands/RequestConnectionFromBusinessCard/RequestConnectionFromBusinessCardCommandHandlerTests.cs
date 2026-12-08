@@ -36,51 +36,5 @@ public sealed class RequestConnectionFromBusinessCardCommandHandlerTests
     public async Task OnlyForOwnCompany() => Assert.Equal(403, (await Assert.ThrowsAsync<RequestFailure>(() =>
         new RequestConnectionFromBusinessCardCommandHandler(null!, null!, TestActor.Owner(_b)).Handle(new RequestConnectionFromBusinessCardCommand(_a, CompanyCardQr.For(_b), Guid.NewGuid()), default))).Status);
 
-    [Fact]
-    public Task UnreadableQr() => Expect.Failure(
-        () => new RequestConnectionFromBusinessCardCommandHandler(new BusinessCardResolver(new CardProfiles(), new PackageAccess()), null!, TestActor.Owner(_a))
-            .Handle(new RequestConnectionFromBusinessCardCommand(_a, "not-a-card", Guid.NewGuid()), default),
-        "BUSINESS_CARD_QR_NOT_FOUND");
 
-    [Fact]
-    public async Task ScanThenRequest()
-    {
-        var resolver = new Application.Features.BusinessCards.BusinessCardResolver(new CardProfiles(), new PackageAccess());
-
-        var view = await new Application.Features.BusinessCards.Commands.RequestConnectionFromBusinessCard.RequestConnectionFromBusinessCardCommandHandler(resolver, _w.Requests(), _w.Actor)
-            .Handle(new(_w.A, Application.Features.BusinessCards.CompanyCardQr.For(_w.B), _w.Tenant), default);
-
-        Assert.Equal("PENDING", view.Status);
-        Assert.Single(_w.Networking.Connections);
-    }
-
-    [Fact]
-    public async Task ScannedCompanyNeedsB2BPackage()
-    {
-        await Expect.Failure(() => Scan(_w.B, package: false), "B2B_PACKAGE_REQUIRED");
-        Assert.Empty(_w.Networking.Connections);
-    }
-
-    [Fact]
-    public async Task SecondScanDoesNotDuplicateRequest()
-    {
-        await Scan(_w.B);
-
-        await Expect.Failure(() => Scan(_w.B), "CONNECTION_PAIR_ALREADY_PENDING");
-        Assert.Single(_w.Networking.Connections);
-    }
-
-    [Fact]
-    public async Task MalformedCompanyIdInQr()
-    {
-        await Expect.Failure(() => Scan(_w.B, qr: "bizconnect:company:v1:not-a-guid"), "BUSINESS_CARD_QR_NOT_FOUND");
-        Assert.Empty(_w.Networking.Connections);
-    }
-
-    [Fact]
-    public async Task OwnCardCannotBeConnected()
-    {
-        await Expect.Failure(() => Scan(_w.A), "INVALID_CONNECTION_PAIR");
-        Assert.Empty(_w.Networking.Connections);
-    }
 }

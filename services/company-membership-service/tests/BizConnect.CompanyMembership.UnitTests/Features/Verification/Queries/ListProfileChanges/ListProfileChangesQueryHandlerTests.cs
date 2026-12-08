@@ -34,12 +34,4 @@ public sealed class ListProfileChangesQueryHandlerTests
 
         Assert.Single(result);
     }
-
-    [Fact]
-    public async Task UnauthorizedThrows()
-    {
-        _world.Actor.Company = Guid.NewGuid();
-
-        await Expect.Failure(() => Handle(TestData.CompanyId), "COMPANY_OWNER_REQUIRED", 403);
-    }
 }

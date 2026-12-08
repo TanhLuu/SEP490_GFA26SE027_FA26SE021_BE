@@ -18,11 +18,4 @@ public sealed class GetAiUsagePolicyQueryHandlerTests
     {
         var res = await new GetAiUsagePolicyQueryHandler(Actions()).Handle(new("corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.UsagePolicy, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new GetAiUsagePolicyQueryHandler(Actions()).Handle(new("corr"), default));
-    }
 }

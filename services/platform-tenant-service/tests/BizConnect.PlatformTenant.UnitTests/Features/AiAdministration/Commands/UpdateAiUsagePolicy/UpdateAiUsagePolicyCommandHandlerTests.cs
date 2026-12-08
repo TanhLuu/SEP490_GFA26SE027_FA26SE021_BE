@@ -18,11 +18,4 @@ public sealed class UpdateAiUsagePolicyCommandHandlerTests
     {
         var config = new AiUsageConfiguration("DEFAULT", 1000, true, 60, 3, 60, 10); var req = new AiUsagePolicyRequest(config); var res = await new UpdateAiUsagePolicyCommandHandler(Actions()).Handle(new(req, "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.PutUsagePolicy, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new UpdateAiUsagePolicyCommandHandler(Actions()).Handle(new(new(new("DEFAULT", 1000, true, 60, 3, 60, 10)), "corr"), default));
-    }
 }

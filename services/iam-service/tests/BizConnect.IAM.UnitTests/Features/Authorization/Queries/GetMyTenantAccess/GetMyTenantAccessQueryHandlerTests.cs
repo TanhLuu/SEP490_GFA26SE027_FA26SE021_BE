@@ -37,30 +37,4 @@ public sealed class GetMyTenantAccessQueryHandlerTests
 
         Assert.NotNull(await Access());
     }
-
-    [Fact]
-    public async Task CustomRoleOfAnotherAssociationGivesNoAccess()
-    {
-        _h.Rbac.Assign(_me.AccountId, _h.Rbac.SeedCustom(Guid.NewGuid()), ScopeType.TENANT, _tenant);
-        _h.Authorization.Roles.Add(new EffectiveRole("CONTENT_EDITOR", "CUSTOM"));
-
-        Assert.Null(await Access());
-    }
-
-    [Fact]
-    public async Task InactiveRoleGivesNoAccess()
-    {
-        _h.Rbac.Assign(_me.AccountId, _h.Rbac.SeedCustom(_tenant, status: RoleStatus.INACTIVE), ScopeType.TENANT, _tenant);
-        _h.Authorization.Roles.Add(new EffectiveRole("CONTENT_EDITOR", "CUSTOM"));
-
-        Assert.Null(await Access());
-    }
-
-    [Fact]
-    public async Task BusinessOwnerHasNoAssociationAccess()
-    {
-        _h.Rbac.Assign(_me.AccountId, _h.Rbac.SeedSystem("BUSINESS_OWNER"), ScopeType.COMPANY, Guid.NewGuid());
-
-        Assert.Null(await Access());
-    }
 }

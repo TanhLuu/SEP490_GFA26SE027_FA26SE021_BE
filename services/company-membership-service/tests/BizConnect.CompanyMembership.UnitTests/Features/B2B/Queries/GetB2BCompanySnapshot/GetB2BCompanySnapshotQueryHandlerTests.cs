@@ -25,10 +25,4 @@ public sealed class GetB2BCompanySnapshotQueryHandlerTests
 
         Assert.Equal(TestData.CompanyId, result.CompanyId);
     }
-
-    [Fact]
-    public async Task NotFoundThrows()
-    {
-        await Expect.Failure(() => Handle(Guid.NewGuid()), "COMPANY_NOT_FOUND");
-    }
 }

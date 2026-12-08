@@ -31,4 +31,8 @@ public sealed class CreatePlatformCommandHandlerTests
     [Fact]
     public Task OtherSubscriptionIsRefused() =>
         Expect.Failure(() => Pay(_w.Ledger.Add(Make.Platform(_w.Tenant)), Guid.NewGuid()), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
+
+    [Fact]
+    public Task WrongServiceCallerIsForbidden() =>
+        Assert.ThrowsAsync<BillingException>(() => Pay(_w.Ledger.Add(Make.Platform(_w.Tenant)), caller: Services.Caller("other-service", _w.Tenant, "billing.platform-subscription.pay")));
 }

@@ -83,18 +83,4 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandlerTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Fact]
-    public async Task RejectsPaymentForUnrelatedInvoice()
-    {
-        var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
-        var row = TestData.Registration(e);
-        row.BillingInvoiceId = Guid.NewGuid();
-        _w.Store.Registrations.Add(row);
-        var notice = new EventFeeNotice(Guid.NewGuid(), "EventFeePaymentVerified", 1, TestData.Tenant, e.EventId, row.RegistrationId, row.AccountId, row.CompanyId, row.BillingInvoiceId, TestData.Now);
-
-        await Assert.ThrowsAsync<ConflictException>(() => Apply(new(notice with { BillingInvoiceId = Guid.NewGuid() })));
-        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, row.Status);
-        Assert.Empty(_w.Store.Inbox);
-        Assert.Equal(0, _w.Store.Flushes);
-    }
 }

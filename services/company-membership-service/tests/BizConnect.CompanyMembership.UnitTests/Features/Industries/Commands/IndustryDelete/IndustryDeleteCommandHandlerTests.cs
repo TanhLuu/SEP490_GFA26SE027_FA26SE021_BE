@@ -26,5 +26,4 @@ public sealed class IndustryDeleteCommandHandlerTests
         Assert.Single(_store.Removed);
         Assert.Equal(1, _store.Saves);
     }
-
 }

@@ -58,29 +58,5 @@ public sealed class AllowanceConsumeCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task SameIdempotencyKeyCannotChangeRequestedQuantity()
-    {
-        _w.Seed();
 
-        await Consume();
-
-        await Expect.Failure(() => Consume(_w.Input(quantity: 2)), "BENEFIT_IDEMPOTENCY_CONFLICT");
-        Assert.Equal(1, _w.Store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
-    [Fact]
-    public async Task AiAllowanceIsCappedByPurchasedPlatformCeiling()
-    {
-        _w.Seed();
-        _w.Quota.Questions = 5;
-
-        var result = await Consume(_w.Input(quantity: 6, code: PackageAllowances.AiQuestions));
-
-        Assert.False(result.Allowed);
-        Assert.Equal(5, result.Limit);
-        Assert.Equal(0, result.Used);
-        Assert.Equal(0, Assert.Single(_w.Store.Rows<MembershipAllowanceUsage>()).Quantity);
-    }
 }

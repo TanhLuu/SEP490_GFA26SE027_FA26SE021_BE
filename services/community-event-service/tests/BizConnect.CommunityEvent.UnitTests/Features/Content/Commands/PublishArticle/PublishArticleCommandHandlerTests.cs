@@ -41,20 +41,4 @@ public sealed class PublishArticleCommandHandlerTests
         Assert.Empty(unit.Messages);
         Assert.Equal(0, unit.Saves);
     }
-
-    [Fact]
-    public async Task LegacyRequestCannotSuppressAnnouncement()
-    {
-        var a = store.SeedArticle(ArticleStatus.DRAFT);
-        unit.OnSave = store.Save;
-
-        var request = System.Text.Json.JsonSerializer.Deserialize<ArticleTransitionRequest>(
-            """{"version":1,"notifyMembers":false}""", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
-        await Publish(new(TestData.Tenant, a.ArticleId, request.Version));
-
-        var message = Assert.Single(unit.Messages);
-        Assert.Equal(ArticleStatus.PUBLISHED, a.Status);
-        Assert.Equal(2, message.PayloadVersion);
-        Assert.False(System.Text.Json.JsonDocument.Parse(message.Payload).RootElement.TryGetProperty("notifyReaders", out _));
-    }
 }

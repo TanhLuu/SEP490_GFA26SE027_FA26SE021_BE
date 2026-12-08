@@ -21,4 +21,16 @@ public sealed class DeletePromotionCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Fact]
+    public async Task MissingPromotionThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => new DeletePromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, Guid.NewGuid()), default));
+    }
+
+    [Fact]
+    public async Task EmptyPromotionIdBoundaryThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => new DeletePromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, Guid.Empty), default));
+    }
+
 }

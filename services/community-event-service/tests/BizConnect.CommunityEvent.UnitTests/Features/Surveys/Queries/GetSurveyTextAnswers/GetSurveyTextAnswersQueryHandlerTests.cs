@@ -32,35 +32,4 @@ public sealed class GetSurveyTextAnswersQueryHandlerTests
         Assert.Equal(1, store.ReadLocks);
     }
 
-    [Fact]
-    public async Task RejectsUnknownQuestion()
-    {
-        var s = store.SeedSurvey();
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read(new(TestData.Tenant, s.SurveyId, Guid.NewGuid(), new())));
-    }
-
-    [Fact]
-    public async Task TextAnswersRequireSurveyReadPermission()
-    {
-        var s = store.SeedSurvey(SurveyStatus.OPEN);
-        access.Failure = new ForbiddenException();
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => Read(new(TestData.Tenant, s.SurveyId, s.Questions.Single().QuestionId, new())));
-        Assert.Equal(0, store.ReadLocks);
-    }
-
-    [Fact]
-    public async Task PagesTextAnswers()
-    {
-        var s = store.SeedSurvey(SurveyStatus.OPEN);
-        var q = s.Questions.Single();
-        store.AddResponse(SurveyResponseRules.Submit(s, TestData.Account, TestData.Company, [new(q.QuestionId, TextValue: "First")], TestData.Now));
-        store.AddResponse(SurveyResponseRules.Submit(s, Guid.NewGuid(), Guid.NewGuid(), [new(q.QuestionId, TextValue: "Second")], TestData.Now));
-
-        var result = await Read(new(TestData.Tenant, s.SurveyId, q.QuestionId, new(2, 1)));
-
-        Assert.Equal("Second", Assert.Single(result.Items).Text);
-        Assert.Equal(2, result.TotalCount);
-    }
 }

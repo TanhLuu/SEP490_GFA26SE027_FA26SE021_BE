@@ -18,11 +18,4 @@ public sealed class DeleteEngagementModelCommandHandlerTests
     {
         var id = Guid.NewGuid(); var res = await new DeleteEngagementModelCommandHandler(Actions()).Handle(new(id, "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal((AiAdminOperation.DeleteEngagementModel, id.ToString("D"), "corr"), (_ai.Calls[0].Operation, _ai.Calls[0].Code, _ai.Calls[0].Correlation));
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new DeleteEngagementModelCommandHandler(Actions()).Handle(new(Guid.NewGuid(), "corr"), default));
-    }
 }

@@ -59,11 +59,15 @@ public sealed class FakeInAppNotificationStore : IInAppNotificationStore
             if (Rows[i].AccountId == accountId && Rows[i].View.ReadAt is null) { Rows[i] = (accountId, Rows[i].View with { ReadAt = now }); count++; }
         return Task.FromResult(count);
     }
+
+    public Task<int> DeleteAllAsync(Guid accountId, DateTimeOffset before, CancellationToken ct) =>
+        Task.FromResult(Rows.RemoveAll(x => x.AccountId == accountId && x.View.CreatedAt <= before));
 }
 
 /// <summary>Records realtime fan-out; can be told to fail.</summary>
 public sealed class FakeInAppPublisher : IInAppNotificationPublisher
 {
+    public Task InboxChangedAsync(Guid accountId, CancellationToken ct) => Task.CompletedTask;
     public List<CreatedInAppNotification> Published { get; } = [];
     public Exception? Failure { get; set; }
 

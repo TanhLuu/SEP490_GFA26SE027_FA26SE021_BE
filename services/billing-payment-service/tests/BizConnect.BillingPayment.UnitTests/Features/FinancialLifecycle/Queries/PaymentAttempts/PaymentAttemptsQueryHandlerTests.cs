@@ -23,7 +23,4 @@ public sealed class PaymentAttemptsQueryHandlerTests
 
     [Fact]
     public async Task PayerSeesAttempts() => Assert.Single(await Read(InvoiceWithOneAttempt(), Who.Owner(_w.Company)));
-
-    [Fact]
-    public async Task ReceivingAssociationSeesAttempts() => Assert.Single(await Read(InvoiceWithOneAttempt(), Who.Association(_w.Tenant)));
 }

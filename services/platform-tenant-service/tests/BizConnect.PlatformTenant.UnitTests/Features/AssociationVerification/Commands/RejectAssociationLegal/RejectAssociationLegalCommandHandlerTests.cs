@@ -29,4 +29,19 @@ public sealed class RejectAssociationLegalCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Fact]
+    public async Task NonSuperAdminThrowsForbidden()
+    {
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
+        await Assert.ThrowsAsync<ForbiddenException>(() => Reject(row));
+    }
+
+    [Fact]
+    public async Task MissingVerificationBoundaryThrows()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new RejectAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(Guid.Empty, new() { Version = 1, Reason = "Missing" }), default));
+    }
+
 }

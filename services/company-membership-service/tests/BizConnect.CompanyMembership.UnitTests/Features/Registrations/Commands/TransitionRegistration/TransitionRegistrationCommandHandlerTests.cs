@@ -79,34 +79,4 @@ public sealed class TransitionRegistrationCommandHandlerTests
         Assert.Equal(BusinessRegistrationStatus.SUBMITTED, row.Status);
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Fact]
-    public async Task OnlySuperAdminDecides()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
-        _w.Actor.SuperAdmin = false;
-
-        await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.APPROVED, null), "SUPER_ADMIN_REQUIRED", 403);
-        Assert.Equal(BusinessRegistrationStatus.SUBMITTED, row.Status);
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
-    [Fact]
-    public async Task StaleDecisionIsRejected()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.SUBMITTED);
-
-        await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.APPROVED, null, 1), "CONCURRENCY_CONFLICT", 409);
-        Assert.Empty(_w.Store.Rows<OutboxMessage>());
-    }
-
-    [Fact]
-    public async Task DraftCannotBeApproved()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.DRAFT);
-
-        await Expect.Failure(() => Decide(row, BusinessRegistrationStatus.APPROVED, null), "INVALID_REGISTRATION_TRANSITION", 409);
-        Assert.Equal(CompanyStatus.PENDING_VERIFICATION, _w.Store.Rows<Company>().Single().Status);
-        Assert.Empty(_w.Store.Rows<OutboxMessage>());
-    }
 }

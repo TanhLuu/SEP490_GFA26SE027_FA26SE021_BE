@@ -27,5 +27,4 @@ public sealed class DocumentTypeDeleteCommandHandlerTests
         Assert.Single(_store.Removed);
         Assert.Equal(1, _store.Saves);
     }
-
 }

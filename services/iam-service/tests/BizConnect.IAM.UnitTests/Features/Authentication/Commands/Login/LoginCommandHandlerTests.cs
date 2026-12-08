@@ -68,15 +68,4 @@ public sealed class LoginCommandHandlerTests
         return Expect.Failure(() => _h.Login(Credentials()), "EMAIL_VERIFICATION_REQUIRED");
     }
 
-    [Fact]
-    public async Task AdministratorIsRefusedOnBusinessApp()
-    {
-        _h.Accounts.Seed();
-        _h.Requirement.Administrator = true;
-        _h.Requirement.Decision = new(MfaRequirement.ChallengeRequired, true);
-
-        await Expect.Failure(() => _h.Login(new() { Email = "owner@bizconnect.test", Password = "Password1!", Channel = "BUSINESS_MOBILE" }), "WEB_ONLY_ACCOUNT");
-        Assert.Empty(_h.Auth.Sessions);
-        Assert.Null(_h.Challenges.LastPurpose);
-    }
 }

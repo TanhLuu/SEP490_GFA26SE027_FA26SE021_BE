@@ -230,6 +230,9 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                             throw new BusinessException(429, code);
                         if (code == "AI_OUTPUT_TRUNCATED")
                             throw new BusinessException(503, code);
+                        if (code is "AI_PROVIDER_TIMEOUT" or "AI_PROVIDER_UNAVAILABLE" or "AI_PROVIDER_DISABLED"
+                            or "AI_MODEL_NOT_CONFIGURED" or "AI_CONTEXT_PERSISTENCE_UNAVAILABLE")
+                            throw new BusinessException(503, code);
                         throw new BusinessException(503, code == "AI_ASSISTANT_INVALID_RESPONSE" ? code : "AI_ASSISTANT_UNAVAILABLE");
                     }
             }

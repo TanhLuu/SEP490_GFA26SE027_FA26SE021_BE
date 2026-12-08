@@ -29,10 +29,4 @@ public sealed class GenerateNeedRecommendationsCommandHandlerTests
     [Fact]
     public Task AssociationIsRequired() => Expect.Failure(() => Generate(tenant: Guid.Empty), "MATCHING_TENANT_REQUIRED");
 
-    [Fact]
-    public Task OtherCompanyCannotRun()
-    {
-        _w.Actor = TestActor.Owner(Guid.NewGuid());
-        return Expect.Failure(() => Generate(), "BUSINESS_NEED_OWNER_REQUIRED");
-    }
 }

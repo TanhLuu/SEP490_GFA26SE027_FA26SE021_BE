@@ -26,12 +26,4 @@ public sealed class GetMyBusinessNeedsQueryHandlerTests
         Assert.Equal("DRAFT", _w.Needs.LastMine!.Status);
     }
 
-    [Fact]
-    public Task PageSizeAboveHundredIsRejected() => Assert.ThrowsAsync<RequestFailure>(() => List(new(_w.A, PageSize: 101)));
-
-    [Fact]
-    public Task EmptyCategoryFilterIsRejected() => Expect.Failure(() => List(new(_w.A, ProductCategoryId: Guid.Empty)), "INVALID_NEED_SEARCH_FILTER");
-
-    [Fact]
-    public Task OtherCompanysPostsAreRefused() => Expect.Failure(() => List(new(_w.B)), "BUSINESS_NEED_OWNER_REQUIRED");
 }

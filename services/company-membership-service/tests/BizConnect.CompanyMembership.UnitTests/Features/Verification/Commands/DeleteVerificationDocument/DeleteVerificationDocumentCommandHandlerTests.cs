@@ -30,4 +30,19 @@ public sealed class DeleteVerificationDocumentCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Fact]
+    public async Task MissingDocumentThrows()
+    {
+        var row = _w.Seed();
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new DeleteVerificationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files).Handle(new(TestData.CompanyId, row.CaseId, Guid.NewGuid(), new() { Version = row.Version }), default));
+    }
+
+    [Fact]
+    public async Task MissingCaseThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new DeleteVerificationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files).Handle(new(TestData.CompanyId, Guid.NewGuid(), Guid.NewGuid(), new() { Version = 1 }), default));
+    }
+
 }

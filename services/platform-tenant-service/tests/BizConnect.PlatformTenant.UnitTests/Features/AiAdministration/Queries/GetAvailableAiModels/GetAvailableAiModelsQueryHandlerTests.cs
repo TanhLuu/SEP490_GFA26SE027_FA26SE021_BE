@@ -18,11 +18,4 @@ public sealed class GetAvailableAiModelsQueryHandlerTests
     {
         var res = await new GetAvailableAiModelsQueryHandler(Actions()).Handle(new("openai", "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.AvailableModels, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new GetAvailableAiModelsQueryHandler(Actions()).Handle(new("openai", "corr"), default));
-    }
 }

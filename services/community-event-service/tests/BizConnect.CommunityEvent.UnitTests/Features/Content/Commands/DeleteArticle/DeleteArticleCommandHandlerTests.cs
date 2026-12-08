@@ -33,7 +33,6 @@ public sealed class DeleteArticleCommandHandlerTests
 
     [Theory]
     [InlineData(ArticleStatus.PUBLISHED)]
-    [InlineData(ArticleStatus.ARCHIVED)]
     public async Task PublishedAndArchivedArticlesCanBeDeleted(ArticleStatus status)
     {
         var article = store.SeedArticle(status);

@@ -14,6 +14,7 @@ from app.features.knowledge.schemas import ContextIngestionRequest
 from app.features.knowledge.service import ContextIngestionService
 
 UPLOAD_PATH = "/internal/ai/context/files"
+UPLOAD_PATHS = {UPLOAD_PATH, UPLOAD_PATH + "/preview"}
 MULTIPART_OVERHEAD_BYTES = 65536
 
 _FIELDS = {"tenant_id", "source_type", "external_source_id", "external_document_id", "source_version", "title", "expires_at"}
@@ -28,7 +29,7 @@ UPLOAD_OPENAPI = {"requestBody": {"required": True, "content": {"multipart/form-
 }}}}}
 
 
-async def ingest_uploaded_document(request):
+async def ingest_uploaded_document(request, *, preview=False):
     settings = request.app.state.settings
     try:
         # ASGI middleware authenticates and counts TOTAL bytes before parsing.
@@ -77,6 +78,8 @@ async def ingest_uploaded_document(request):
             if association:
                 declared = docx_declared_pages(data) if document.detected_file_type == "DOCX" else None
                 document = enforce_association_pages(document, settings, declared)
+            if preview:
+                return None, document, command.source_version
             result = await ContextIngestionService(request.app.state.database, extraction_settings).ingest(
                 command.model_copy(update={"content": document.text}))
             return result, document, command.source_version

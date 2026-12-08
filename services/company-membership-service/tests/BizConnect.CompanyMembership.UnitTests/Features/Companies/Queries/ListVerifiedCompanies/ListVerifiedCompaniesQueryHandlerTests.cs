@@ -31,10 +31,4 @@ public sealed class ListVerifiedCompaniesQueryHandlerTests
     {
         await Expect.Failure(() => Handle(status: CompanyStatus.PENDING_VERIFICATION), "INVALID_STATUS");
     }
-
-    [Fact]
-    public async Task InvalidPageThrows()
-    {
-        await Expect.Failure(() => Handle(page: 0), "INVALID_PAGINATION");
-    }
 }

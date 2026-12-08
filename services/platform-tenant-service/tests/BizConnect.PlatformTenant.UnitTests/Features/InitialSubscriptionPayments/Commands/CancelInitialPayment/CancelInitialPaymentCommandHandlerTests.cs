@@ -34,4 +34,18 @@ public sealed class CancelInitialPaymentCommandHandlerTests
         Assert.Null(_store.Registration.RequestedPlanVersionId);
         Assert.Single(_store.CancelledInvoices);
     }
+
+    [Fact]
+    public async Task UnauthorizedActorThrows()
+    {
+        _actor.AccountId = Guid.NewGuid();
+        await Assert.ThrowsAnyAsync<Exception>(() => Cancel());
+    }
+
+    [Fact]
+    public async Task EmptySubscriptionIdBoundaryThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new CancelInitialPaymentCommandHandler(_onboarding, _actor, _clock, new TenantSubscriptionsActions(_store, _store, _store, _store, _store, new FakeAiAdministration())).Handle(new(_onboarding.Registration!.AssociationRegistrationId, Guid.Empty), default));
+    }
 }

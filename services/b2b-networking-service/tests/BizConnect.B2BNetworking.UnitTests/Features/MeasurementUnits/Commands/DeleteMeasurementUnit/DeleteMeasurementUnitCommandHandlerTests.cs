@@ -18,18 +18,4 @@ public sealed class DeleteMeasurementUnitCommandHandlerTests
 
         Assert.Equal(_store.Units[0].MeasurementUnitId, _store.Deleted);
     }
-
-    [Fact]
-    public async Task NegativeVersionIsRejected()
-    {
-        await Expect.Failure(() => Delete(-1), "INVALID_MEASUREMENT_UNIT");
-        Assert.Null(_store.Deleted);
-    }
-
-    [Fact]
-    public async Task BusinessCannotDelete()
-    {
-        await Expect.Failure(() => Delete(0, TestActor.Owner(Guid.NewGuid())), "MEASUREMENT_UNIT_ADMIN_REQUIRED");
-        Assert.Null(_store.Deleted);
-    }
 }

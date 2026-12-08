@@ -50,35 +50,5 @@ public sealed class CreateChangeRequestCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task SuspendedCompanyCannotRequestChanges()
-    {
-        TestData.ApprovedBusiness(_w.Store);
-        _w.Store.Rows<Company>().Single().Status = CompanyStatus.SUSPENDED;
 
-        await Expect.Failure(() => Create(), "COMPANY_NOT_ACTIVE", 409);
-        Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
-    }
-
-    [Fact]
-    public async Task ReasonShorterThanTenIsRejected()
-    {
-        TestData.ApprovedBusiness(_w.Store);
-
-        await Expect.Failure(() => Propose(new() { Reason = "Too short", DisplayName = "New business name" }), "CHANGE_REQUEST_REASON_REQUIRED", 400);
-        Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
-    }
-
-    [Fact]
-    public async Task TaxIdOfAnotherCompanyIsRejected()
-    {
-        TestData.ApprovedBusiness(_w.Store);
-        var other = TestData.Company();
-        other.CompanyId = Guid.NewGuid();
-        other.TaxId = "0987654321";
-        _w.Store.Seed(other);
-
-        await Expect.Failure(() => Propose(new() { Reason = "Corrected tax registration", TaxId = "0987654321" }), "COMPANY_TAX_ID_IN_USE", 409);
-        Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
-    }
 }

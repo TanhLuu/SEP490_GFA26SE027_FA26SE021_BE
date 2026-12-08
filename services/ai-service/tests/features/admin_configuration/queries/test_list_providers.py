@@ -20,3 +20,8 @@ class TestListProvidersQueryHandler:
         with pytest.raises(ExecutionError) as error:
             handlers.ListProvidersQueryHandler(no_database(), Settings())
         assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE
+
+    async def test_empty_providers_table_returns_empty_list(self):
+        rows = await handlers.ListProvidersQueryHandler(database(FakeSession(models=[])), Settings()).handle(ListProvidersQuery())
+
+        assert rows == []
