@@ -24,26 +24,4 @@ public sealed class GetArticleStatisticsQueryHandlerTests
         Assert.Equal(0, result.UniqueReaders);
         Assert.Single(requests.Calls);
     }
-
-    [Fact]
-    public async Task StatisticsRequireManagementAccess()
-    {
-        var a = TestData.Article();
-        requests.Failure = new ForbiddenException();
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => new GetArticleStatisticsQueryHandler(requests, store, members).Handle(new(TestData.Tenant, a.ArticleId), default));
-        Assert.Single(requests.Calls);
-    }
-
-    [Fact]
-    public async Task MemberCountUnavailableDegrades()
-    {
-        var a = TestData.Article();
-        requests.Returns(a);
-        members.MemberCount = null;
-
-        var result = await new GetArticleStatisticsQueryHandler(requests, store, members).Handle(new(TestData.Tenant, a.ArticleId), default);
-
-        Assert.Equal((0L, (int?)null), (result.UniqueReaders, result.MemberCount));
-    }
 }

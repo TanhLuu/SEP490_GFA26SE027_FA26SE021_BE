@@ -26,16 +26,4 @@ public sealed class GetEngagementScheduleQueryHandlerTests
         Assert.Equal((true, 24, 2, 3), (view.Enabled, view.IntervalHours, view.RunAtHour, view.Version));
         Assert.NotNull(view.NextRunAt);
     }
-
-    [Fact]
-    public async Task DisabledScheduleHasNoNextRun()
-    {
-        var view = await Get(TestActor.SuperAdmin(), new EngagementScheduleSettings { Enabled = false, IntervalHours = 24, RunAtHour = 2, UpdatedAt = TestData.T0 });
-
-        Assert.Null(view.NextRunAt);
-    }
-
-    [Fact]
-    public Task AssociationAdministratorIsRefused() =>
-        Expect.Failure(() => Get(new TestActor(), new EngagementScheduleSettings { Enabled = true, IntervalHours = 24 }), 403, "FORBIDDEN");
 }

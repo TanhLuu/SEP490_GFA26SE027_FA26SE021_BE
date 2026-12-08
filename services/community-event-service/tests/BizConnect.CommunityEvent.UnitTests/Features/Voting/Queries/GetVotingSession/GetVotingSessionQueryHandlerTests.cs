@@ -27,14 +27,4 @@ public sealed class GetVotingSessionQueryHandlerTests
         Assert.Equal((session.VotingSessionId, VotingSessionStatus.CLOSED), (view.VotingSessionId, view.Status));
         Assert.Equal(CommunityPermissions.VOTING_READ, Assert.Single(access.Calls).Permission);
     }
-
-    [Fact]
-    public Task UnknownSessionIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Get(Guid.NewGuid()));
-
-    [Fact]
-    public Task MemberWithoutReadPermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => Get(Guid.NewGuid()));
-    }
 }

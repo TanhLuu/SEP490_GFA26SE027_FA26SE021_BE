@@ -39,4 +39,11 @@ public sealed class RevokeMyDeviceCommandHandlerTests
         Assert.Equal(FixedClock.T0.AddDays(-1), device.RevokedAt);
         Assert.Empty(_h.Accounts.Events);
     }
+
+    [Fact]
+    public Task UnknownDeviceIsNotFound()
+    {
+        var account = _h.Accounts.Seed();
+        return Expect.Failure(() => RevokeDevice(account.AccountId, Guid.NewGuid()), "RESOURCE_NOT_FOUND");
+    }
 }

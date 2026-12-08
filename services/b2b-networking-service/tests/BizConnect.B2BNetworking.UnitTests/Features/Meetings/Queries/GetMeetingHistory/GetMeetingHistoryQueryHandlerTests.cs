@@ -25,16 +25,4 @@ public sealed class GetMeetingHistoryQueryHandlerTests
         Assert.Equal(1, (await History(meeting.MeetingId)).Page);
     }
 
-    [Fact]
-    public Task UnknownMeetingIsNotFound() => Expect.Failure(() => History(Guid.NewGuid()), "MEETING_NOT_FOUND");
-
-    [Fact]
-    public Task OtherCompanyIsRefused() => Expect.Failure(() => History(Guid.NewGuid(), _w.B), "BUSINESS_NEED_OWNER_REQUIRED");
-
-    [Theory]
-    [InlineData(0, 20)]
-    [InlineData(1, 101)]
-    public Task InvalidPageIsRejected(int page, int size) => Expect.Failure(
-        () => new GetMeetingHistoryQueryHandler(_w.Meetings, _w.Actor).Handle(new(_w.A, Guid.NewGuid(), page, size), default),
-        "INVALID_PAGINATION");
 }

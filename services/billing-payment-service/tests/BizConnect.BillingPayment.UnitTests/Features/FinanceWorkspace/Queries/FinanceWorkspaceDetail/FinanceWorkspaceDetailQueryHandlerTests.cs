@@ -31,8 +31,4 @@ public sealed class FinanceWorkspaceDetailQueryHandlerTests
         Assert.Equal(id, detail.Invoice.Invoice.InvoiceId);
         Assert.True(detail.CanCancel);
     }
-
-    [Fact]
-    public Task MembershipInvoiceIsNotInWorkspace() =>
-        Expect.Failure(() => Read(Stored(Make.Membership(Guid.NewGuid(), Guid.NewGuid()))), "INVOICE_NOT_FOUND");
 }

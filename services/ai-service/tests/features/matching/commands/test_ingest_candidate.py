@@ -27,3 +27,11 @@ class TestIngestCandidateCommandHandler:
         with pytest.raises(ExecutionError) as error:
             await handlers.IngestCandidateCommandHandler(database(), Settings()).handle(IngestCandidateCommand(candidate("cm:company-1")))
         assert error.value.code == ErrorCode.MATCH_INVALID_INPUT
+
+    async def test_minimal_one_char_profile_text_candidate_is_forwarded(self, stub_service):
+        body = CandidateProjectionRequest(tenant_id=uuid4(), external_candidate_id="company-min", source_version="1",
+                                          display_name="Công ty A", profile_text="A")
+        projection = stub_service(handlers, "CandidateProjectionService", "ingest", result={"accepted": True})
+
+        assert await handlers.IngestCandidateCommandHandler(database(), Settings()).handle(IngestCandidateCommand(body)) == {"accepted": True}
+        projection.ingest.assert_awaited_once_with(body)

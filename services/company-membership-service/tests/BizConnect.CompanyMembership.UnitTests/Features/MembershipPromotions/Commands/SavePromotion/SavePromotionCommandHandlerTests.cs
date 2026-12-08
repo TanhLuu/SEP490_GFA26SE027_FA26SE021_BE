@@ -48,12 +48,4 @@ public sealed class SavePromotionCommandHandlerTests
         Assert.Single(_w.Store.Rows<MembershipPackagePromotion>());
     }
 
-    [Fact]
-    public async Task PercentUpperBoundary()
-    {
-        var package = TestData.Package(_w.Store);
-
-        await Expect.Failure(() => Save(package.PackageId, discount: 100), "INVALID_PROMOTION_DISCOUNT");
-        Assert.Empty(_w.Store.Rows<MembershipPackagePromotion>());
-    }
 }

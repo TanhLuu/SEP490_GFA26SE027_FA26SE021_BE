@@ -23,3 +23,8 @@ class TestIngestFileCommandHandler:
         with pytest.raises(DocumentError) as error:
             await handlers.IngestFileCommandHandler().handle(IngestFileCommand(SimpleNamespace()))
         assert error.value.code == "AI_DOCUMENT_INVALID_FILE"
+
+    async def test_empty_document_with_zero_pages_is_returned(self, monkeypatch):
+        monkeypatch.setattr(handlers, "ingest_uploaded_document", AsyncMock(return_value={"document_id": "d1", "pages": 0}))
+
+        assert await handlers.IngestFileCommandHandler().handle(IngestFileCommand(SimpleNamespace())) == {"document_id": "d1", "pages": 0}

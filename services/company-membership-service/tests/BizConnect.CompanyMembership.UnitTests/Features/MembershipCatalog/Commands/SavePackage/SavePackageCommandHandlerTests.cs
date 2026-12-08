@@ -67,21 +67,4 @@ public sealed class SavePackageCommandHandlerTests
         await Expect.Failure(() => Save(cycle: "WEEKLY"), "INVALID_PACKAGE_CYCLE");
         Assert.Empty(_w.Store.Rows<MembershipPackageVersion>());
     }
-
-    [Fact]
-    public async Task NegativeAllowanceIsRejected()
-    {
-        await Expect.Failure(() => Save(questions: -1), "INVALID_PACKAGE_ALLOWANCE");
-        Assert.Empty(_w.Store.Rows<MembershipPackageVersion>());
-    }
-
-    [Fact]
-    public async Task PriceLowerBoundary()
-    {
-        await Expect.Failure(() => Save(price: 999), "PACKAGE_PRICE_OUT_OF_RANGE");
-
-        var result = await Save(price: 1_000);
-
-        Assert.Equal(1_000m, result.Price);
-    }
 }

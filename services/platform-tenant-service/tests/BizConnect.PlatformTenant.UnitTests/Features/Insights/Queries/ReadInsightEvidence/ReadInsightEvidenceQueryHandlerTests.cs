@@ -19,10 +19,4 @@ public sealed class ReadInsightEvidenceQueryHandlerTests
         var res = await Read(new(TestData.TenantId, "tenant-history", Guid.NewGuid(), 10));
         Assert.NotNull(res);
     }
-
-    [Fact]
-    public async Task InvalidChannelThrows()
-    {
-        await Assert.ThrowsAsync<ArgumentException>(() => Read(new(TestData.TenantId, "invalid-channel", Guid.NewGuid(), 10)));
-    }
 }

@@ -27,15 +27,4 @@ public sealed class SetupMfaEnrollmentCommandHandlerTests
         Assert.Equal(MfaFactorStatus.PENDING, _h.Mfa.Factors.Single(f => f.FactorId == setup.FactorId).Status);
         Assert.StartsWith("otpauth://totp/", setup.OtpauthUri);
     }
-
-    [Fact]
-    public async Task VerificationChallengeCannotStartEnrollment()
-    {
-        _h.Accounts.Seed();
-        _h.Requirement.Decision = new MfaDecision(MfaRequirement.EnrollmentRequired, true);
-        await _h.Login(Credentials());
-
-        await Expect.Failure(() => Setup("challenge:MFA_VERIFY"), "MFA_CHALLENGE_INVALID");
-        Assert.Empty(_h.Mfa.Factors);
-    }
 }

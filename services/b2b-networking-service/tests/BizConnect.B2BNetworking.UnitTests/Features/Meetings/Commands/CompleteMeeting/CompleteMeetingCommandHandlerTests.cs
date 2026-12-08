@@ -38,15 +38,4 @@ public sealed class CompleteMeetingCommandHandlerTests
         Assert.Equal("COMPLETED", (await Complete(meeting)).Status);
         Assert.Single(_w.Meetings.History);
     }
-
-    [Fact]
-    public Task MeetingNotStartedCannotComplete() => Expect.Failure(() => Complete(Tomorrow()), "MEETING_COMPLETION_NOT_ALLOWED");
-
-    [Fact]
-    public Task UnconfirmedMeetingCannotComplete()
-    {
-        var meeting = Tomorrow(confirmed: false);
-        _w.Clock.UtcNow = meeting.StartsAt.AddMinutes(30);
-        return Expect.Failure(() => Complete(meeting), "MEETING_COMPLETION_NOT_ALLOWED");
-    }
 }

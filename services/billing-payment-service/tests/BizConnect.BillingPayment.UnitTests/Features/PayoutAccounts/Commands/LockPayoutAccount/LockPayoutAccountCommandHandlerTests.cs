@@ -48,4 +48,11 @@ public sealed class LockPayoutAccountCommandHandlerTests
         Assert.Null(view.LockedAt);
         Assert.Contains("\"action\":\"UNLOCKED\"", _store.Events[^1].Payload);
     }
+
+    [Fact]
+    public Task NonSuperAdminCannotLockAccount()
+    {
+        var account = Receiving();
+        return Assert.ThrowsAsync<BillingException>(() => Lock(account, true, Who.Association(_tenant)));
+    }
 }

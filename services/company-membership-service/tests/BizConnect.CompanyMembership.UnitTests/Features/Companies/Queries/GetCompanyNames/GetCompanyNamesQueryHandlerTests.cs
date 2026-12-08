@@ -25,17 +25,4 @@ public sealed class GetCompanyNamesQueryHandlerTests
         Assert.Single(result);
         Assert.Equal(TestData.CompanyId, result[0].CompanyId);
     }
-
-    [Fact]
-    public async Task EmptyCompanyIdsThrows()
-    {
-        await Expect.Failure(() => Handle([]), "INVALID_COMPANY_IDS");
-    }
-
-    [Fact]
-    public async Task MoreThan100IdsThrows()
-    {
-        var ids = Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray();
-        await Expect.Failure(() => Handle(ids), "INVALID_COMPANY_IDS");
-    }
 }

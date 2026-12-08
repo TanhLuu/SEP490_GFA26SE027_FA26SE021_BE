@@ -16,4 +16,20 @@ public sealed class RevokeMySessionCommandHandlerTests
         var foreign = _h.Auth.OpenSession(_h.Accounts.Seed("other@bizconnect.test").AccountId, FixedClock.T0);
         return Expect.Failure(() => RevokeSession(me.AccountId, foreign.SessionId), "RESOURCE_NOT_FOUND");
     }
+
+    [Fact]
+    public async Task RevokesOwnSession()
+    {
+        var me = _h.Accounts.Seed();
+        var own = _h.Auth.OpenSession(me.AccountId, FixedClock.T0);
+        await RevokeSession(me.AccountId, own.SessionId);
+        Assert.NotNull(own.RevokedAt);
+    }
+
+    [Fact]
+    public Task EmptySessionGuidIsNotFound()
+    {
+        var me = _h.Accounts.Seed();
+        return Expect.Failure(() => RevokeSession(me.AccountId, Guid.Empty), "RESOURCE_NOT_FOUND");
+    }
 }

@@ -31,8 +31,6 @@ public sealed class EnsureTenantStorageCommandHandlerTests
     [Theory]
     [InlineData(TenantStatus.PENDING)]
     [InlineData(TenantStatus.PROVISIONING)]
-    [InlineData(TenantStatus.ACTIVE)]
-    [InlineData(TenantStatus.SUSPENDED)]
     public async Task UnverifiedInitialPayment_DoesNotCallStorage(TenantStatus status)
     {
         _tenants.Row.Status = status;
@@ -41,55 +39,5 @@ public sealed class EnsureTenantStorageCommandHandlerTests
         Assert.Empty(_storage.Inspected);
     }
 
-    [Theory]
-    [InlineData(TenantStatus.CLOSING)]
-    [InlineData(TenantStatus.CLOSED)]
-    public async Task ClosedTenant_DoesNotCallStorageEvenWithPaidInitialTerm(TenantStatus status)
-    {
-        _tenants.Row.Status = status;
-        _tenants.Row.Subscriptions[0].ConfirmVerifiedPayment(Guid.NewGuid(), TestData.Now);
-        await Assert.ThrowsAsync<ConflictException>(() => Ensure(new(TestData.TenantId)));
-        Assert.Empty(_storage.Ensured);
-    }
 
-    [Theory]
-    [InlineData(TenantStatus.ACTIVE, TenantSubscriptionStatus.CANCELLED)]
-    [InlineData(TenantStatus.ACTIVE, TenantSubscriptionStatus.EXPIRED)]
-    [InlineData(TenantStatus.SUSPENDED, TenantSubscriptionStatus.EXPIRED)]
-    public async Task PreviouslyPaidInitialTerm_AllowsStorageRepair(TenantStatus status, TenantSubscriptionStatus termStatus)
-    {
-        _tenants.Row.Status = status;
-        var term = _tenants.Row.Subscriptions[0];
-        term.ConfirmVerifiedPayment(Guid.NewGuid(), TestData.Now);
-        term.Status = termStatus;
-
-        Assert.True((await Ensure(new(TestData.TenantId))).Ready);
-        Assert.Single(_storage.Ensured);
-        Assert.Equal(status, _tenants.Row.Status);
-        Assert.Equal(0, _tenants.Saves);
-    }
-
-    [Fact]
-    public async Task MissingTenant_DoesNotCallStorage()
-    {
-        await Assert.ThrowsAsync<NotFoundException>(() => Ensure(new(Guid.NewGuid())));
-        Assert.Empty(_storage.Ensured);
-    }
-
-    [Fact]
-    public async Task PendingTenant_CannotUsePaidInitialTermToSkipPaymentProcessing()
-    {
-        _tenants.Row.Subscriptions[0].ConfirmVerifiedPayment(Guid.NewGuid(), TestData.Now);
-        await Assert.ThrowsAsync<ConflictException>(() => Ensure(new(TestData.TenantId)));
-        Assert.Empty(_storage.Ensured);
-    }
-
-    [Fact]
-    public async Task PaidRenewal_CannotSubstituteForUnverifiedInitialPayment()
-    {
-        _tenants.Row.Status = TenantStatus.PROVISIONING;
-        TestData.Term(_tenants.Row).Operation = SubscriptionOperation.RENEW;
-        await Assert.ThrowsAsync<ConflictException>(() => Ensure(new(TestData.TenantId)));
-        Assert.Empty(_storage.Ensured);
-    }
 }

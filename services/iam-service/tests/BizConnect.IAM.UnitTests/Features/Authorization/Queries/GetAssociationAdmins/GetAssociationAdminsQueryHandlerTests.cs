@@ -20,12 +20,4 @@ public sealed class GetAssociationAdminsQueryHandlerTests
         Assert.Equal([admin], result);
         Assert.Equal(("ASSOCIATION_ADMIN", ScopeType.TENANT, tenant), (holders.Asked!.Value.Role, holders.Asked.Value.Scope, holders.Asked.Value.Id!.Value));
     }
-
-    [Fact]
-    public async Task TenantWithoutAdministratorReturnsNone()
-    {
-        var result = await new GetAssociationAdminsQueryHandler(new FakeRoleHolders(), new FixedClock()).Handle(new(Guid.NewGuid()), default);
-
-        Assert.Empty(result);
-    }
 }

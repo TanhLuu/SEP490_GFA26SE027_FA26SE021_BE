@@ -23,15 +23,4 @@ public sealed class AllowanceUsageQueryHandlerTests
 
         Assert.NotNull(result);
     }
-
-    [Fact]
-    public async Task ReturnsUsageForAssociation()
-    {
-        TestData.ApprovedBusiness(_world.Store);
-        TestData.Member(_world.Store);
-
-        var result = await Handle(association: true);
-
-        Assert.NotNull(result);
-    }
 }

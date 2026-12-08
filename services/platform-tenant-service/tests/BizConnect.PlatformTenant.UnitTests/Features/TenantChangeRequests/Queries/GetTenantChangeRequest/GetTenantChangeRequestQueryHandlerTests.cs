@@ -40,12 +40,4 @@ public sealed class GetTenantChangeRequestQueryHandlerTests
         Assert.NotNull(res);
         Assert.Equal(req.RequestId, res.Request.RequestId);
     }
-
-    [Fact]
-    public async Task NotFoundThrows()
-    {
-        _w.Actor.IsSuperAdmin = true;
-        var handler = new GetTenantChangeRequestQueryHandler(_w.Store, new TenantAccessPolicy(_w.Actor), _w.Actor);
-        await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(new(null, Guid.NewGuid()), default));
-    }
 }

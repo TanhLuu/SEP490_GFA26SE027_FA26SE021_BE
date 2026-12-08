@@ -16,4 +16,19 @@ public sealed class RecoverBillingInboxCommandHandlerTests
 
         Assert.Equal(1, transport.Recoveries);
     }
+
+    [Fact]
+    public async Task RepeatedRecoveryIncrementsCounterBoundary()
+    {
+        var transport = new FakeIntegrationTransport();
+        await new RecoverBillingInboxCommandHandler(transport).Handle(new(), default);
+        await new RecoverBillingInboxCommandHandler(transport).Handle(new(), default);
+        Assert.Equal(2, transport.Recoveries);
+    }
+
+    [Fact]
+    public async Task NullTransportThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => new RecoverBillingInboxCommandHandler(null!).Handle(new(), default));
+    }
 }

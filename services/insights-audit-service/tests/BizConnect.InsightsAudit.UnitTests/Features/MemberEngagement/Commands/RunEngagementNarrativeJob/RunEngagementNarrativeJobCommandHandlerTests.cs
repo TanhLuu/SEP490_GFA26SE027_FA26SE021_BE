@@ -44,24 +44,4 @@ public sealed class RunEngagementNarrativeJobCommandHandlerTests
         Assert.True(_jobs.Deferred);
         Assert.Null(_jobs.Completed);
     }
-
-    [Fact]
-    public async Task PackageWithoutAnalyticsFailsTheJob()
-    {
-        _policy.Disabled = "ADVANCED_ANALYTICS";
-
-        await Run();
-
-        Assert.Equal("PACKAGE_CAPABILITY_DISABLED", _jobs.Completed!.Value.Error);
-    }
-
-    [Theory]
-    [InlineData(5, null)]
-    [InlineData(6, "AI_ANALYSIS_RECOVERY_EXHAUSTED")]
-    public async Task JobGivesUpAfterFiveAttempts(int attempts, string? error)
-    {
-        await Run(attempts);
-
-        Assert.Equal(error, _jobs.Completed!.Value.Error);
-    }
 }

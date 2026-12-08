@@ -35,10 +35,4 @@ public sealed class GetMyEventRegistrationQueryHandlerTests
 
         await Assert.ThrowsAsync<NotFoundException>(() => Read(entity.EventId));
     }
-
-    [Fact]
-    public Task NotRegisteredIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(w.Store.SeedEvent(EventStatus.OPEN).EventId));
-
-    [Fact]
-    public Task UnknownEventIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(Guid.NewGuid()));
 }

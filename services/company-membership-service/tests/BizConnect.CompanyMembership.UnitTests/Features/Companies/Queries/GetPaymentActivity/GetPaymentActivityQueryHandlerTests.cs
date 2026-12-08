@@ -33,12 +33,4 @@ public sealed class GetPaymentActivityQueryHandlerTests
         Assert.NotNull(result);
         Assert.Equal(TestData.CompanyId, result!.ResourceId);
     }
-
-    [Fact]
-    public async Task ReturnsNullWhenNotFound()
-    {
-        var result = await Handle(Guid.NewGuid());
-
-        Assert.Null(result);
-    }
 }

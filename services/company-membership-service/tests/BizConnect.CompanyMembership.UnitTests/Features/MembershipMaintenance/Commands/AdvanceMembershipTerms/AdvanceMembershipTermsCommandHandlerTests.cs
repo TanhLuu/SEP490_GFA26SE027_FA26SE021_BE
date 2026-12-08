@@ -50,22 +50,4 @@ public sealed class AdvanceMembershipTermsCommandHandlerTests
         Assert.Equal(pending.BillingInvoiceId, result.BillingInvoiceId);
         Assert.Equal(1, _store.Saves);
     }
-
-    [Fact]
-    public async Task SwitchesToPrepaidTermAtItsScheduledStart()
-    {
-        var member = ActiveMember();
-        var old = _store.Rows<MembershipPackageSubscription>().Single();
-        var start = old.EndsAt!.Value;
-        var target = _store.Seed(new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = member.MembershipId, PackageVersionId = Offer.PackageVersionId, Status = PackageSubscriptionStatus.PAID, BillingInvoiceId = Guid.NewGuid(), CreatedAt = TestData.Now, DueAt = TestData.Now.AddDays(1), StartsAt = start, EndsAt = start.AddYears(1), Operation = MembershipPackageOperation.RENEW });
-        member.EndsAt = target.EndsAt;
-        _clock.Now = start;
-
-        await Advance();
-
-        Assert.Equal(target.BillingInvoiceId, _store.Rows<Membership>().Single().BillingInvoiceId);
-        Assert.Equal(MembershipStatus.ACTIVE, _store.Rows<Membership>().Single().Status);
-        Assert.Equal("PACKAGE_TERM_STARTED", Assert.Single(_store.Rows<MembershipHistory>()).EventType);
-        Assert.Equal(1, _store.Saves);
-    }
 }

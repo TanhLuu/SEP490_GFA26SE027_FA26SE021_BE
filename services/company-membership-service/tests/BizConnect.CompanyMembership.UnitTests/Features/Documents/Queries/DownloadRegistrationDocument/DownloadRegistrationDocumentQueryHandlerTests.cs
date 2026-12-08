@@ -38,11 +38,4 @@ public sealed class DownloadRegistrationDocumentQueryHandlerTests
 
         Assert.Equal("decision.png", result.FileName);
     }
-
-    [Fact]
-    public async Task MissingDocumentThrowsNotFound()
-    {
-        var reg = _world.Seed();
-        await Expect.Failure(() => Handle(reg.RegistrationId, Guid.NewGuid()), "DOCUMENT_NOT_FOUND");
-    }
 }

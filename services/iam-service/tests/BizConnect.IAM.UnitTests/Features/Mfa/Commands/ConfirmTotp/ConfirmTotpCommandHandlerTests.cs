@@ -42,23 +42,5 @@ public sealed class ConfirmTotpCommandHandlerTests
         Assert.Equal(MfaFactorStatus.PENDING, _f.H.Mfa.Factors.Single().Status);
     }
 
-    [Fact]
-    public async Task SetupExpiresAfter15Minutes()
-    {
-        var setup = await _f.Setup();
-        _f.H.Clock.Now = FixedClock.T0.AddMinutes(15);
-        _f.Session.IdleExpiresAt = _f.H.Clock.Now.AddMinutes(30);
 
-        await Expect.Failure(() => _f.Confirm(setup.FactorId, "123456"), "MFA_SETUP_NOT_FOUND");
-    }
-
-    [Fact]
-    public async Task NextWindowCodeIsAccepted()
-    {
-        var setup = await _f.Setup();
-
-        await _f.Confirm(setup.FactorId, "654321");
-
-        Assert.Equal(MfaFactorStatus.ACTIVE, _f.H.Mfa.Factors.Single().Status);
-    }
 }

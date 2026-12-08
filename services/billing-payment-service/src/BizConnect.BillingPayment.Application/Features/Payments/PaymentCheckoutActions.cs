@@ -197,9 +197,11 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
     private PayOsDestination BrowserDestination(PayOsDestination destination, Guid intent, CreatePaymentIntent request, bool initial)
     {
         destination = payOsRuntime.ForBrowser(destination, request.ReturnOrigin);
-        Uri Callback(Uri uri, Guid id)
+        Uri Callback(Uri uri, Guid id, bool cancelled)
         {
             var builder = new UriBuilder(uri);
+            if (request.ReturnToMobile)
+                builder.Path = cancelled ? "/payment/mobile/cancel" : "/payment/mobile/return";
             builder.Query = (uri.Query.Length > 1 ? uri.Query[1..] + "&" : "") + "paymentIntentId=" + id.ToString("D");
             if (initial && request.RegistrationId is { } registration)
                 builder.Query = builder.Query[1..] + "&registrationId=" + registration.ToString("D");
@@ -209,8 +211,8 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
         }
         return destination with
         {
-            ReturnUrl = Callback(destination.ReturnUrl, intent),
-            CancelUrl = Callback(destination.CancelUrl, intent)
+            ReturnUrl = Callback(destination.ReturnUrl, intent, false),
+            CancelUrl = Callback(destination.CancelUrl, intent, true)
         };
     }
 }

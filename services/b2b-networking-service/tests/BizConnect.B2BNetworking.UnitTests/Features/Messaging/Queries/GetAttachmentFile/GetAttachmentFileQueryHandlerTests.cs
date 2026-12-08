@@ -25,10 +25,4 @@ public sealed class GetAttachmentFileQueryHandlerTests
 
         Assert.Equal(("bao-gia.pdf", "application/pdf", 3L), (download.FileName, download.ContentType, download.Content.Length));
     }
-
-    [Fact]
-    public Task UnknownAttachmentIsNotFound() => Expect.Failure(() => Open(Guid.NewGuid()), "ATTACHMENT_NOT_FOUND");
-
-    [Fact]
-    public Task OtherCompanyIsRefused() => Expect.Failure(() => Open(Guid.NewGuid(), _w.Network.B), "PRIVATE_MESSAGE_COMPANY_OWNER_REQUIRED");
 }

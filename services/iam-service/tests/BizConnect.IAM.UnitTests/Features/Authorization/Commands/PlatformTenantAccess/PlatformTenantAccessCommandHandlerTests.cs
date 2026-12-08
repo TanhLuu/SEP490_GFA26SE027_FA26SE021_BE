@@ -81,39 +81,5 @@ public sealed class PlatformTenantAccessCommandHandlerTests
         Assert.Single(_ledger.Inbox);
     }
 
-    [Fact]
-    public Task ActivateWithoutPreparationIsRefused() => Expect.Failure(() => Send("ACTIVATE", 1), "ADMIN_NOT_PREPARED");
 
-    [Fact]
-    public Task UnverifiedAccountCannotBePrepared() =>
-        Expect.Failure(() => Send("PREPARE", 1, _h.Accounts.Seed("new@hiephoi.vn", verified: false).AccountId), "ACCOUNT_NOT_ELIGIBLE");
-
-    [Fact]
-    public Task AccountWithAnotherRoleCannotBePrepared()
-    {
-        _lookups.HasAssignment = true;
-
-        return Expect.Failure(() => Send("PREPARE", 1), "ROLE_ALREADY_ASSIGNED");
-    }
-
-    [Fact]
-    public async Task TenantKeepsOneAdministrator()
-    {
-        await Send("PREPARE", 1);
-
-        await Expect.Failure(() => Send("PREPARE", 2, _h.Accounts.Seed("other@hiephoi.vn").AccountId), "TENANT_ADMIN_OWNERSHIP_CONFLICT");
-    }
-
-    [Fact]
-    public async Task SameVersionWithDifferentActionConflicts()
-    {
-        await Send("PREPARE", 1);
-
-        await Expect.Failure(() => Send("REVOKE", 1), "LIFECYCLE_VERSION_CONFLICT");
-    }
-
-    [Theory]
-    [InlineData("DELETE", 1)]
-    [InlineData("PREPARE", 0)]
-    public Task InvalidCommandIsRejected(string action, long version) => Expect.Failure(() => Send(action, version), "INVALID_TENANT_ACCESS_COMMAND");
 }

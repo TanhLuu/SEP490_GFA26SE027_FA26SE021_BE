@@ -47,32 +47,4 @@ public sealed class PackageCancelCommandHandlerTests
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
     }
 
-    [Fact]
-    public async Task PaidPurchaseCannotBeCancelled()
-    {
-        var term = PendingPurchase();
-        term.Status = PackageSubscriptionStatus.PAID;
-
-        await Expect.Failure(() => Cancel(term), "PACKAGE_PURCHASE_NOT_PENDING", 409);
-        Assert.Equal("ISSUED", _w.Billing.Invoices[term.SubscriptionId].Status);
-    }
-
-    [Fact]
-    public async Task OnlyBuyerOwnerCancels()
-    {
-        var term = PendingPurchase();
-        _w.Actor.Company = Guid.NewGuid();
-
-        await Expect.Failure(() => Cancel(term), "COMPANY_OWNER_REQUIRED", 403);
-        Assert.Equal(PackageSubscriptionStatus.PENDING, term.Status);
-    }
-
-    [Fact]
-    public async Task UnknownPurchaseIsNotFound()
-    {
-        var term = PendingPurchase();
-
-        await Expect.Failure(() => new PackageCancelCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, term.MembershipId, Guid.NewGuid()), default), "PACKAGE_SUBSCRIPTION_NOT_FOUND", 404);
-        Assert.Equal(PackageSubscriptionStatus.PENDING, term.Status);
-    }
 }

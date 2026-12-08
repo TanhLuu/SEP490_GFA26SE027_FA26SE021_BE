@@ -52,18 +52,4 @@ public sealed class DeliverEmailCommandHandlerTests
         Assert.Equal(earlier, await Deliver(request));
         Assert.Empty(_transport.Sent);
     }
-
-    [Fact]
-    public Task UnsupportedTemplateIsRefused() => Refused(TestData.Delivery() with { TemplateCode = "UNKNOWN" }, "EMAIL_TEMPLATE_NOT_SUPPORTED");
-
-    [Fact]
-    public Task NoActiveSenderIsRefused()
-    {
-        _store.Active = null;
-        return Refused(TestData.Delivery(), "EMAIL_CONFIGURATION_NOT_ACTIVE");
-    }
-
-    [Fact]
-    public Task PlainHttpLinkIsRefused() =>
-        Refused(TestData.Delivery(new("actionUrl", "http://app.bizconnect.vn/reset"), new("expiresAt", "10:00")), "EMAIL_TEMPLATE_VARIABLE_INVALID");
 }

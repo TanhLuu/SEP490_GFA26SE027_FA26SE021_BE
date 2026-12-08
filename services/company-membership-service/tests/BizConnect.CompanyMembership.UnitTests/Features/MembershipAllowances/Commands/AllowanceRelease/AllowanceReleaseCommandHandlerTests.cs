@@ -29,4 +29,19 @@ public sealed class AllowanceReleaseCommandHandlerTests
         Assert.Equal(2, _w.Store.Rows<MembershipAllowanceUsage>().Count());
         Assert.Equal(2, _w.Store.Saves);
     }
+
+    [Fact]
+    public async Task ReleasingZeroQuantityIsRejected()
+    {
+        _w.Seed();
+        await Expect.Failure(() => Release(_w.Input() with { Quantity = 0, IdempotencyKey = "release-0", ConsumptionId = Guid.NewGuid() }), "INVALID_BENEFIT_REQUEST");
+    }
+
+    [Fact]
+    public async Task ReleasingWithoutConsumptionIdSucceedsIdempotently()
+    {
+        _w.Seed();
+        var result = await Release(_w.Input() with { IdempotencyKey = "release-missing", ConsumptionId = Guid.NewGuid() });
+        Assert.NotNull(result);
+    }
 }

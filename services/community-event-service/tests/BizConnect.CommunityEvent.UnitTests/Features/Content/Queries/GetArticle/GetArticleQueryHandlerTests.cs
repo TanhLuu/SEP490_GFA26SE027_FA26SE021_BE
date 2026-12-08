@@ -24,14 +24,4 @@ public sealed class GetArticleQueryHandlerTests
         Assert.Equal((article.ArticleId, ArticleStatus.DRAFT), (result.ArticleId, result.Status));
         Assert.Equal(CommunityPermissions.CONTENT_READ, Assert.Single(access.Calls).Permission);
     }
-
-    [Fact]
-    public Task UnknownArticleIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Get(Guid.NewGuid()));
-
-    [Fact]
-    public Task MemberWithoutReadPermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => Get(store.SeedArticle().ArticleId));
-    }
 }

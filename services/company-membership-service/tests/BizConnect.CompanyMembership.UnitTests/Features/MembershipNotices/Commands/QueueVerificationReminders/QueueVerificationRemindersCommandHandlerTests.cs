@@ -24,4 +24,18 @@ public sealed class QueueVerificationRemindersCommandHandlerTests
         Assert.Equal(MembershipNotifications.VerificationUpdated, Assert.Single(scan.Notices).EventType);
         Assert.Equal(0, _store.Saves);
     }
+
+    [Fact]
+    public async Task EmptyStoreReturnsZero()
+    {
+        var scan = new FakeMaintenance(_store);
+        Assert.Equal(0, await new QueueVerificationRemindersCommandHandler(scan, _clock).Handle(new(), default));
+        Assert.Empty(scan.Notices);
+    }
+
+    [Fact]
+    public async Task NullScanThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => new QueueVerificationRemindersCommandHandler(null!, _clock).Handle(new(), default));
+    }
 }

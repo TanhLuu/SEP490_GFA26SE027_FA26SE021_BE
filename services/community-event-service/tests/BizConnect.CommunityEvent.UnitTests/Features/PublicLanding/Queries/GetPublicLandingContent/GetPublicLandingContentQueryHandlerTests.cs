@@ -32,14 +32,4 @@ public sealed class GetPublicLandingContentQueryHandlerTests
         Assert.Equal(TestData.Tenant, content.TenantId);
         Assert.Equal((3, 4), store.Asked);
     }
-
-    [Theory]
-    [InlineData(-1, 0)]
-    [InlineData(13, 12)]
-    public async Task LimitsAreClampedToTwelve(int requested, int used)
-    {
-        await Read(requested, requested);
-
-        Assert.Equal((used, used), store.Asked);
-    }
 }

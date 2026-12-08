@@ -23,4 +23,16 @@ public sealed class LogoutAllCommandHandlerTests
         Assert.NotNull(second.RevokedAt);
         Assert.Null(foreign.RevokedAt);
     }
+
+    [Fact]
+    public async Task AccountWithNoSessionsSucceedsSafely()
+    {
+        var account = _h.Accounts.Seed();
+        await new LogoutAllCommandHandler(_h.SessionActions()).Handle(new(account.AccountId), default);
+        Assert.Empty(_h.Auth.Sessions);
+    }
+
+    [Fact]
+    public Task EmptyAccountGuidIsNotFound() =>
+        Expect.Failure(() => new LogoutAllCommandHandler(_h.SessionActions()).Handle(new(Guid.Empty), default), "RESOURCE_NOT_FOUND");
 }

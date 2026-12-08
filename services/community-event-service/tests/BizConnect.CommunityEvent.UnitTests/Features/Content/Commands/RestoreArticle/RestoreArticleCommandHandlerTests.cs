@@ -31,4 +31,17 @@ public sealed class RestoreArticleCommandHandlerTests
         Assert.Equal(1, unit.Saves);
         Assert.Single(store.Revisions);
     }
+
+    [Fact]
+    public async Task UnknownArticleIsNotFound()
+    {
+        await Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => Restore(new(TestData.Tenant, Guid.NewGuid(), 1)));
+    }
+
+    [Fact]
+    public async Task StaleVersionIsRejected()
+    {
+        var a = store.SeedArticle(ArticleStatus.ARCHIVED);
+        await Assert.ThrowsAsync<ContentStateException>(() => Restore(new(TestData.Tenant, a.ArticleId, 99)));
+    }
 }

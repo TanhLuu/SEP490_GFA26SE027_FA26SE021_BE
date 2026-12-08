@@ -45,4 +45,8 @@ public sealed class PublishVotingResultsCommandHandlerTests
         Assert.Equal(0, store.Saves);
         Assert.Empty(unit.Messages);
     }
+
+    [Fact]
+    public Task UnknownSessionIsNotFound() =>
+        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => Publish(new(TestData.Tenant, Guid.NewGuid())));
 }

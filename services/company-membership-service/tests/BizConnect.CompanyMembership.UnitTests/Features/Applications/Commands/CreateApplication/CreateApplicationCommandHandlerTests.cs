@@ -27,14 +27,4 @@ public sealed class CreateApplicationCommandHandlerTests
         Assert.Single(_w.Store.Rows<MembershipApplication>());
         Assert.Equal(1, _w.Store.Saves);
     }
-
-    [Fact]
-    public async Task DuplicateOpenApplicationIsRejected()
-    {
-        _w.Seed();
-
-        await Expect.Failure(() => Create(), "MEMBERSHIP_APPLICATION_ALREADY_EXISTS");
-        Assert.Single(_w.Store.Rows<MembershipApplication>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

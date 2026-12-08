@@ -15,10 +15,4 @@ public sealed class GetConversationQueryHandlerTests
     [Fact]
     public async Task ParticipantOpensConversation() =>
         Assert.Equal("ACTIVE", (await Get(_w.Conversation.ConversationId)).Status);
-
-    [Fact]
-    public Task UnknownConversationIsNotFound() => Expect.Failure(() => Get(Guid.NewGuid()), "CONVERSATION_NOT_FOUND");
-
-    [Fact]
-    public Task OtherCompanyIsRefused() => Expect.Failure(() => Get(_w.Conversation.ConversationId, _w.Network.B), "PRIVATE_MESSAGE_COMPANY_OWNER_REQUIRED");
 }

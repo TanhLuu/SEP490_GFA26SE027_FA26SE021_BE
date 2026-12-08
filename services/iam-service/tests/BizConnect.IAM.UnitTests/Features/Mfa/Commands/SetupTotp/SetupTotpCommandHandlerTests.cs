@@ -20,4 +20,11 @@ public sealed class SetupTotpCommandHandlerTests
         await Expect.Failure(() => _f.Setup("Wrong1!x"), "CURRENT_PASSWORD_INVALID");
         Assert.Empty(_f.H.Mfa.Factors);
     }
+
+    [Fact]
+    public async Task ValidPasswordCreatesPendingAuthenticator()
+    {
+        var setup = await _f.Setup();
+        Assert.StartsWith("otpauth://totp/", setup.OtpauthUri);
+    }
 }

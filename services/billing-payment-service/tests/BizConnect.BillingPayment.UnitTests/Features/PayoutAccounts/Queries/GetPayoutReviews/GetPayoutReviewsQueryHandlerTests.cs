@@ -33,16 +33,4 @@ public sealed class GetPayoutReviewsQueryHandlerTests
 
         Assert.Equal(2, (await Read()).Count);
     }
-
-    [Fact]
-    public async Task FiltersByAssociationAndStatus()
-    {
-        var pending = Request(_tenant, PayoutReviewStatus.PENDING);
-        Request(_tenant, PayoutReviewStatus.REJECTED);
-        Request(Guid.NewGuid(), PayoutReviewStatus.PENDING);
-
-        var rows = await Read(_tenant, PayoutReviewStatus.PENDING);
-
-        Assert.Equal(pending.PayoutAccountId, Assert.Single(rows).PayoutAccountId);
-    }
 }

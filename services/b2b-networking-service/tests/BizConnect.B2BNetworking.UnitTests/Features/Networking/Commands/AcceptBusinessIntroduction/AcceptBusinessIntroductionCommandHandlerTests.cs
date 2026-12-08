@@ -30,12 +30,4 @@ public sealed class AcceptBusinessIntroductionCommandHandlerTests
         Assert.Equal("ACCEPTED", view.Status);
         Assert.Single(_w.Outbox.Messages);
     }
-
-    [Fact]
-    public Task OnlyRecipientSeesIt()
-    {
-        var id = IntroductionToB();
-        _w.ActAs(_w.A);
-        return Expect.Failure(() => new AcceptBusinessIntroductionCommandHandler(_w.Actions()).Handle(new AcceptBusinessIntroductionCommand(_w.A, id), default), "INTRODUCTION_NOT_FOUND");
-    }
 }

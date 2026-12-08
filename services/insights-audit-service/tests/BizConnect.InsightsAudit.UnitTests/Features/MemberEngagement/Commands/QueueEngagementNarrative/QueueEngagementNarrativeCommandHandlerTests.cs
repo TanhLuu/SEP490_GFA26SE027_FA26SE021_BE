@@ -69,15 +69,4 @@ public sealed class QueueEngagementNarrativeCommandHandlerTests
         await Expect.Failure(() => Queue(Guid.Empty), 400, "INVALID_SUBJECT");
         Assert.Empty(_jobs.Views);
     }
-
-    [Fact]
-    public async Task AnalysisReceivesTheClassification()
-    {
-        var same = await QueueWithFlagForSameMembership();
-        Assert.Equal(("NEEDS_ATTENTION", "Kỳ hội viên kết thúc sau 10 ngày."), (same.ModelClassification!.Result, Assert.Single(same.ModelClassification.Reasons)));
-    }
-
-    [Fact]
-    public async Task ClassificationOfAnotherMembershipIsIgnored() =>
-        Assert.Null((await QueueWithFlag(company => Flag(company, Guid.NewGuid()))).ModelClassification);
 }

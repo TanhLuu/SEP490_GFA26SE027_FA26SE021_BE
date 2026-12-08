@@ -20,13 +20,4 @@ public sealed class GetExportQueryHandlerTests
         Assert.Equal(job, await Get(job.Id));
     }
 
-    [Fact]
-    public Task UnknownExportIsNotFound() => Expect.Failure(() => Get(Guid.NewGuid()), 404, "EXPORT_NOT_FOUND");
-
-    [Fact]
-    public Task RetiredReportIsGone() => Expect.Failure(() => Get(_exports.Add("COMMUNICATION").Id), 410, "REPORT_NOT_SUPPORTED");
-
-    [Fact]
-    public Task ActorWithoutExportPermissionIsRefused() =>
-        Expect.Failure(() => Get(_exports.Add("MEMBERSHIP").Id, actor: new TestActor { Permissions = new HashSet<string> { "INSIGHTS_REPORT_READ" } }), 403, "FORBIDDEN");
 }

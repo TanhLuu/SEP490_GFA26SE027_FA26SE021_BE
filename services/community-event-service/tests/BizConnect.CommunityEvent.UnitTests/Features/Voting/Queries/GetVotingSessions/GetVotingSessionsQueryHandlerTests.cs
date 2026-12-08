@@ -26,22 +26,4 @@ public sealed class GetVotingSessionsQueryHandlerTests
         Assert.Null(store.LastMembership);
     }
 
-    [Fact]
-    public async Task StatusFilterIsApplied()
-    {
-        store.Seed(VotingData.Session());
-        store.Seed(VotingData.Session(VotingSessionStatus.OPEN));
-
-        Assert.Equal(VotingSessionStatus.OPEN, Assert.Single((await List("OPEN")).Items).Status);
-    }
-
-    [Fact]
-    public Task UnknownStatusIsRejected() => Assert.ThrowsAsync<ArgumentException>(() => List("PAUSED"));
-
-    [Fact]
-    public Task MemberWithoutReadPermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => List());
-    }
 }

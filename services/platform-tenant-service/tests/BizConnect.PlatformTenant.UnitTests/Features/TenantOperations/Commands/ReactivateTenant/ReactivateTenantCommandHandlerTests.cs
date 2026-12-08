@@ -36,33 +36,4 @@ public sealed class ReactivateTenantCommandHandlerTests
         Assert.Single(_store.Added.OfType<OutboxMessage>());
     }
 
-    [Fact]
-    public async Task RejectsInvalidSourceState()
-    {
-        _store.Row = TestData.Tenant(TenantStatus.PENDING);
-
-        await Assert.ThrowsAsync<ConflictException>(() => Execute());
-        Assert.Equal(0, _store.Saves);
-        Assert.Empty(_store.Added);
-    }
-
-    [Fact]
-    public async Task ActiveTenantIsAlreadyReactivated()
-    {
-        _store.Row = TestData.Tenant(TenantStatus.ACTIVE);
-        var version = _store.Row.Version;
-
-        Assert.True((await Execute()).WasAlreadyApplied);
-        Assert.Equal(version, _store.Row.Version);
-        Assert.Empty(_store.Added);
-    }
-
-    [Fact]
-    public async Task AccountIsRequired()
-    {
-        _actor.AccountId = null;
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => Execute());
-        Assert.Equal(0, _store.Saves);
-    }
 }

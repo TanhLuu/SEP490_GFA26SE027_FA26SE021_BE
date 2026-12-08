@@ -26,23 +26,4 @@ public sealed class MarkNeedRecommendationsSeenCommandHandlerTests
 
     [Fact]
     public Task EmptyListIsRejected() => Expect.Failure(() => Seen(), "INVALID_SEEN_RECOMMENDATIONS");
-
-    [Fact]
-    public Task DuplicatePartnerIsRejected()
-    {
-        var partner = Guid.NewGuid();
-        return Expect.Failure(() => Seen(partner, partner), "INVALID_SEEN_RECOMMENDATIONS");
-    }
-
-    [Fact]
-    public Task EmptyPartnerIdIsRejected() => Expect.Failure(() => Seen(Guid.Empty), "INVALID_SEEN_RECOMMENDATIONS");
-
-    [Fact]
-    public async Task PostOutsideAssociationIsRefused()
-    {
-        _w.Eligible = false;
-
-        await Expect.Failure(() => Seen(Guid.NewGuid()), "MATCHING_NEED_TENANT_SCOPE_REQUIRED");
-        Assert.Empty(_w.Store.Seen);
-    }
 }

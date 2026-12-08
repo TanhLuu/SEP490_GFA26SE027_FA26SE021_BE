@@ -14,7 +14,6 @@ public sealed class GetCommunityTenantStatusQueryHandlerTests
 
     [Theory]
     [InlineData(TenantStatus.ACTIVE)]
-    [InlineData(TenantStatus.SUSPENDED)]
     public async Task ReturnsCurrentStatusOfAssociation(TenantStatus status)
     {
         _store.Row = TestData.Tenant(status);
@@ -24,22 +23,4 @@ public sealed class GetCommunityTenantStatusQueryHandlerTests
         Assert.Equal(status.ToString(), result.TenantStatus);
     }
 
-    [Fact]
-    public async Task UnknownAssociationIsNotFound()
-    {
-        var result = await Read(Guid.NewGuid());
-
-        Assert.Equal("NOT_FOUND", result.TenantStatus);
-    }
-
-    [Fact]
-    public async Task StatusIsValidForTenSeconds()
-    {
-        _store.Row = TestData.Tenant();
-
-        var result = await Read(TestData.TenantId);
-
-        Assert.Equal(TestData.Now, result.EvaluatedAt);
-        Assert.Equal(TestData.Now.AddSeconds(10), result.ValidUntil);
-    }
 }

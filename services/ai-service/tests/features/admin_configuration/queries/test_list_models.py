@@ -34,3 +34,8 @@ class TestListModelsQueryHandler:
         with pytest.raises(ExecutionError) as error:
             await handlers.ListModelsQueryHandler(database(Broken()), Settings()).handle(ListModelsQuery())
         assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE
+
+    async def test_empty_models_table_returns_empty_list(self):
+        rows = await handlers.ListModelsQueryHandler(database(FakeSession(models=[])), Settings()).handle(ListModelsQuery())
+
+        assert rows == []

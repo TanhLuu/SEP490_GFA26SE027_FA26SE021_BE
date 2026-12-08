@@ -23,16 +23,4 @@ public sealed class SetConfigurationActiveCommandHandlerTests
 
         Assert.Equal((CatalogStatus.ACTIVE, true), (view.Status, view.IsDefault));
     }
-
-    [Fact]
-    public async Task IncompleteConfigurationCannotBeActivated()
-    {
-        var current = _store.Current = TestData.Configuration(CatalogStatus.INACTIVE);
-        (current.CredentialCiphertext, current.CredentialKeyVersion) = (null, null);
-
-        var error = await Assert.ThrowsAsync<AdminFault>(Activate);
-
-        Assert.Equal((400, "EMAIL_CONFIGURATION_INVALID"), (error.Status, error.Code));
-        Assert.Equal(0, _store.Saves);
-    }
 }

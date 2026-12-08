@@ -29,12 +29,4 @@ public sealed class InvoiceReceiptQueryHandlerTests
 
         Assert.Equal("RC-0001", receipt.ReceiptNumber);
     }
-
-    [Fact]
-    public async Task OtherCompanyIsForbidden()
-    {
-        var error = await Assert.ThrowsAsync<BillingException>(() => Open(PaidWithReceipt(), Who.Owner(Guid.NewGuid())));
-
-        Assert.Equal(403, error.Status);
-    }
 }

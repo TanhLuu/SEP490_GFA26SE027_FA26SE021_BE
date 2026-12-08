@@ -42,4 +42,11 @@ public sealed class DeleteAssociationLegalDocumentCommandHandlerTests
         Assert.Empty(_w.Files.Deleted);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact]
+    public async Task MissingDocumentBoundaryThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new DeleteAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, Guid.Empty, 1), default));
+    }
 }

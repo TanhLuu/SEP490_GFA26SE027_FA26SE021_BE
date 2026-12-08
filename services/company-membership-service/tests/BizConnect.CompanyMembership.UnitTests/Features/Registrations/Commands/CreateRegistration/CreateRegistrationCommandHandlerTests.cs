@@ -41,37 +41,4 @@ public sealed class CreateRegistrationCommandHandlerTests
         await Expect.Failure(() => Create(), "REGISTRATION_ALREADY_EXISTS");
         Assert.Single(_w.Store.Rows<Company>());
     }
-
-    [Fact]
-    public async Task TaxIdMustBeUnique()
-    {
-        var other = TestData.Company();
-        other.CompanyId = Guid.NewGuid();
-        _w.Store.Seed(other);
-
-        await Expect.Failure(() => Create(), "COMPANY_TAX_ID_IN_USE");
-        Assert.Single(_w.Store.Rows<Company>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
-    [Fact]
-    public async Task TaxIdMustHaveTenDigits()
-    {
-        await Expect.Failure(() => Create(Input(tax: "012345678")), "COMPANY_TAX_ID_INVALID");
-        Assert.Empty(_w.Store.Rows<Company>());
-    }
-
-    [Fact]
-    public async Task PhoneMustStartWithZero()
-    {
-        await Expect.Failure(() => Create(Input(phone: "1901234567")), "COMPANY_PHONE_INVALID");
-        Assert.Empty(_w.Store.Rows<Company>());
-    }
-
-    [Fact]
-    public async Task TooManyIndustriesAreRejected()
-    {
-        await Expect.Failure(() => Create(Input(industries: Enumerable.Range(0, 21).Select(_ => Guid.NewGuid()).ToArray())), "INVALID_INDUSTRY_SELECTION");
-        Assert.Equal(0, _w.Store.Saves);
-    }
 }

@@ -16,7 +16,7 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 
 /// <summary>In-app notifications. An association's notifications are kept in its schema; notifications without an
 /// association stay in public. An account's inbox spans both: public and every READY association schema.</summary>
-public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push, TenantFanOut? fanOut = null)
+public sealed partial class InAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push, TenantFanOut? fanOut = null)
     : IInAppNotificationStore
 {
     public async Task<(InAppNotificationResult Result, IReadOnlyList<CreatedInAppNotification> Created)> CreateAsync(
@@ -28,7 +28,7 @@ public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntime
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             // One producer event creates one notification even under concurrent retries.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({LockKey(producer, request.EventId)})", ct);
-            var existing = await FindAsync(producer, request.EventId, ct);
+            var existing = await FindAsync(producer, request.EventId, request.TenantId, ct);
             if (existing is not null) return (existing, []);
 
             var notification = new NotificationRecord
@@ -69,13 +69,17 @@ public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntime
         catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             db.ChangeTracker.Clear();
-            var existing = await FindAsync(producer, request.EventId, ct) ?? throw new InvalidOperationException("Notification replay not found.");
+            var existing = await FindAsync(producer, request.EventId, request.TenantId, ct) ?? throw new InvalidOperationException("Notification replay not found.");
             return (existing, []);
         }
     }
 
-    private async Task<InAppNotificationResult?> FindAsync(string producer, Guid eventId, CancellationToken ct)
+    private async Task<InAppNotificationResult?> FindAsync(string producer, Guid eventId, Guid? tenant, CancellationToken ct)
     {
+        var scope = tenant ?? Guid.Empty;
+        var deleted = await db.Database.SqlQuery<Guid>($"SELECT notification_id AS \"Value\" FROM public.in_app_event_receipt WHERE scope_id={scope} AND producer={producer} AND event_id={eventId}")
+            .SingleOrDefaultAsync(ct);
+        if (deleted != Guid.Empty) return new(deleted, true, 0);
         var row = await db.Notifications.AsNoTracking()
             .Where(x => x.SourceService == producer && x.SourceEventId == eventId)
             .Select(x => new { x.NotificationId, Count = db.NotificationRecipients.Count(r => r.NotificationId == x.NotificationId) })
@@ -92,7 +96,7 @@ public sealed class InAppNotificationStore(NotificationDbContext db, IFcmRuntime
         if (!Isolated) return [await query(false, ct)];
         var results = new List<T>();
         using (TenantData.ForSystem()) results.Add(await query(true, ct));
-        foreach (var tenant in await fanOut!.ReadyTenantsAsync(ct))
+        foreach (var tenant in (await fanOut!.ReadyTenantsAsync(ct)).Order())
             using (TenantData.ForTenant(tenant)) results.Add(await query(false, ct));
         return results;
     }

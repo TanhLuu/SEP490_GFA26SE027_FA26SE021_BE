@@ -11,6 +11,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IHostEnvironment environment, TimeProvider clock) : IAiKnowledgeClient, IDisposable
 {
     private sealed record IngestResponse(string? DetectedFileType, int ExtractedCharacterCount, int? PageCount);
+    private sealed record PreviewResponse(string? Text);
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -91,4 +92,29 @@ public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IH
     }
 
     public void Dispose() => http.Dispose();
+
+    public async Task<string> PreviewAsync(Guid tenant, Guid document, int version, string title, string filename, Stream stream, CancellationToken ct)
+    {
+        try
+        {
+            using var body = new MultipartFormDataContent();
+            body.Add(new StringContent(tenant.ToString("D")), "tenant_id");
+            body.Add(new StringContent(SourceType), "source_type");
+            body.Add(new StringContent(tenant.ToString("D")), "external_source_id");
+            body.Add(new StringContent(document.ToString("D")), "external_document_id");
+            body.Add(new StringContent(version.ToString(CultureInfo.InvariantCulture)), "source_version");
+            body.Add(new StringContent(title), "title");
+            body.Add(new StreamContent(stream), "file", filename);
+            using var request = CompanyAiTransport.Request(config, environment, clock, tenant, "context/files/preview", body);
+            using var response = await http.SendAsync(request, ct);
+            await CompanyAiTransport.ErrorAsync(response, "KNOWLEDGE_DOCUMENT_PREVIEW_UNAVAILABLE", ct);
+            var result = await response.Content.ReadFromJsonAsync<PreviewResponse>(Json, ct);
+            return result?.Text is { Length: > 0 and <= 1000000 } text ? text
+                : throw new BusinessException(503, "KNOWLEDGE_DOCUMENT_PREVIEW_UNAVAILABLE");
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException)
+        { throw new BusinessException(503, "KNOWLEDGE_DOCUMENT_PREVIEW_UNAVAILABLE"); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        { throw new BusinessException(503, "KNOWLEDGE_DOCUMENT_PREVIEW_TIMEOUT"); }
+    }
 }

@@ -32,4 +32,11 @@ public sealed class SubmitVerificationCaseCommandHandlerTests
         var k = _w.Seed(VerificationCaseStatus.APPROVED);
         await Expect.Failure(() => Submit(k), "INVALID_VERIFICATION_TRANSITION");
     }
+
+    [Fact]
+    public async Task MissingCaseThrowsBusinessException()
+    {
+        await Assert.ThrowsAnyAsync<BusinessException>(() =>
+            new SubmitVerificationCaseCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, new FakeRegistrations(_w.Store)).Handle(new(TestData.CompanyId, Guid.NewGuid(), new() { Version = 1 }), default));
+    }
 }

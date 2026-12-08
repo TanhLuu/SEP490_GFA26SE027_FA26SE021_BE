@@ -23,17 +23,4 @@ public sealed class CompanyRepresentativeQueryHandlerTests
         Assert.Equal("Lê Văn C", (await Representative()).DisplayName);
     }
 
-    [Fact]
-    public async Task SeveralOwnersAreNotGuessed()
-    {
-        _owners.Owners[_company] = [Owner("Lê Văn C"), Owner("Phạm Thị D")];
-
-        Assert.Null((await Representative()).DisplayName);
-    }
-
-    [Fact]
-    public async Task CompanyWithoutOwnerHasNoName() => Assert.Null((await Representative()).DisplayName);
-
-    [Fact]
-    public Task EmptyCompanyIdIsRejected() => Expect.Failure(() => Representative(Guid.Empty), "INVALID_COMPANY_ID");
 }

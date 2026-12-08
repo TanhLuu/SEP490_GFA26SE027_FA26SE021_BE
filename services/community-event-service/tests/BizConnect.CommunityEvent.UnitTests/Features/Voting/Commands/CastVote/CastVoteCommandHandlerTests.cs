@@ -30,4 +30,12 @@ public sealed class CastVoteCommandHandlerTests
         Assert.Equal(option, q.OptionId);
         Assert.Equal(1, store.Saves);
     }
+
+    [Fact]
+    public Task UnknownSessionIsNotFound() =>
+        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => new CastVoteCommandHandler(requests, clock, unit, store).Handle(new(TestData.Tenant, Guid.NewGuid(), new(Guid.NewGuid())), default));
+
+    [Fact]
+    public Task EmptySessionGuidIsNotFound() =>
+        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => new CastVoteCommandHandler(requests, clock, unit, store).Handle(new(TestData.Tenant, Guid.Empty, new(Guid.NewGuid())), default));
 }

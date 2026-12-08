@@ -37,11 +37,4 @@ public sealed class RevokeRoleAssignmentCommandHandlerTests
         await Expect.Failure(() => Revoke(created.AssignmentId, version: null), "VERSION_REQUIRED");
     }
 
-    [Fact]
-    public async Task ReasonOver500IsRejected()
-    {
-        var created = await _w.CreateStaff();
-
-        await Expect.Failure(() => Revoke(created.AssignmentId, new string('r', 501)), "INVALID_REVOKE_REASON");
-    }
 }

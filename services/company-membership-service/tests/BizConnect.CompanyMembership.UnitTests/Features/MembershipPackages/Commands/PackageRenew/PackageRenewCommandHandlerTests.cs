@@ -46,4 +46,11 @@ public sealed class PackageRenewCommandHandlerTests
         Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
         Assert.Empty(_w.Billing.Creates);
     }
+
+    [Fact]
+    public async Task EmptyReferenceBoundaryThrowsPreviewChanged()
+    {
+        var member = ActiveMember();
+        await Expect.Failure(() => Renew(member, Guid.Empty), "RENEWAL_PREVIEW_REQUIRED");
+    }
 }

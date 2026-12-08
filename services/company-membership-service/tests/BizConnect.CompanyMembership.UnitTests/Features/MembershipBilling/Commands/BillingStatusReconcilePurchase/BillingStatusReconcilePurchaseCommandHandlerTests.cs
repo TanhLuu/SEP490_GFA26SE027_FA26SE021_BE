@@ -46,4 +46,16 @@ public sealed class BillingStatusReconcilePurchaseCommandHandlerTests
         Assert.Single(_store.Rows<OutboxMessage>());
         Assert.Equal(1, _store.Saves);
     }
+
+    [Fact]
+    public Task UnknownPurchaseIdThrowsNotFound() =>
+        Expect.Failure(() => new BillingStatusReconcilePurchaseCommandHandler(BillingActions()).Handle(new(Guid.NewGuid()), default), "PACKAGE_SUBSCRIPTION_NOT_FOUND");
+
+    [Fact]
+    public async Task UnpaidIssuedInvoiceLeavesPurchasePending()
+    {
+        var term = PendingPurchase();
+        await new BillingStatusReconcilePurchaseCommandHandler(BillingActions()).Handle(new(term.SubscriptionId), default);
+        Assert.Equal(PackageSubscriptionStatus.PENDING, _store.Rows<MembershipPackageSubscription>().Single().Status);
+    }
 }

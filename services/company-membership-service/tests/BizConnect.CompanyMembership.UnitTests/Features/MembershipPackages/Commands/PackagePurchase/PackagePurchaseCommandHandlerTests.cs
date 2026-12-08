@@ -70,14 +70,4 @@ public sealed class PackagePurchaseCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task CancelledMembershipCannotPurchase()
-    {
-        var member = PendingMember();
-        member.Status = MembershipStatus.CANCELLED;
-
-        await Expect.Failure(() => Purchase(member), "MEMBERSHIP_PURCHASE_NOT_ALLOWED");
-        Assert.Empty(_w.Store.Rows<MembershipPackageSubscription>());
-        Assert.Empty(_w.Billing.Creates);
-    }
 }

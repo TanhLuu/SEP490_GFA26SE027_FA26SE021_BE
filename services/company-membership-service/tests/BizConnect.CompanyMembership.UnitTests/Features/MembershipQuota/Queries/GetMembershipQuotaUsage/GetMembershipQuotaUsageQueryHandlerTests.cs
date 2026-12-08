@@ -30,12 +30,4 @@ public sealed class GetMembershipQuotaUsageQueryHandlerTests
         Assert.Equal(1, result.UsageValue);
         Assert.Equal(100, result.LimitValue);
     }
-
-    [Fact]
-    public async Task UnauthorizedThrows()
-    {
-        _actor.Tenant = Guid.NewGuid();
-
-        await Expect.Failure(() => Handle(TestData.TenantId), "ASSOCIATION_ADMIN_REQUIRED", 403);
-    }
 }

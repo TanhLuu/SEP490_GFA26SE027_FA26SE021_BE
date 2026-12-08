@@ -35,4 +35,11 @@ public sealed class SubmitApplicationCommandHandlerTests
         await Expect.Failure(() => Submit(row), "COMPANY_NOT_ACTIVE");
         Assert.Equal(MembershipApplicationStatus.DRAFT, row.Status);
     }
+
+    [Fact]
+    public Task StaleVersionIsRejected()
+    {
+        var row = _w.Seed(MembershipApplicationStatus.DRAFT);
+        return Expect.Failure(() => Submit(row, version: 99), "CONCURRENCY_CONFLICT");
+    }
 }

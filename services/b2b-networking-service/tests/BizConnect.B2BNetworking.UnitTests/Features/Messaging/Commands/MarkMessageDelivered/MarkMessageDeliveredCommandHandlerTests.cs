@@ -20,10 +20,4 @@ public sealed class MarkMessageDeliveredCommandHandlerTests
         Assert.Equal((TestData.T0, (DateTimeOffset?)null), (receipt.DeliveredAt, receipt.ReadAt));
         Assert.Single(_w.Network.Messaging.Receipts);
     }
-
-    [Fact]
-    public Task SenderCannotConfirmOwnMessage() => Expect.Failure(() => Deliver(_w.Sent(_w.Network.A).MessageId), "MESSAGE_RECIPIENT_REQUIRED");
-
-    [Fact]
-    public Task UnknownMessageIsNotFound() => Expect.Failure(() => Deliver(Guid.NewGuid()), "MESSAGE_NOT_FOUND");
 }

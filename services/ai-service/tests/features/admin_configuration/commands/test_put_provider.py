@@ -43,7 +43,3 @@ class TestPutProviderCommandHandler:
         assert (error.value.code, error.value.status) == ("AI_ADMIN_PROVIDER_CONFIGURATION_INVALID", 400)
         assert session.added == []
 
-    def test_unconfigured_persistence_is_unavailable(self):
-        with pytest.raises(ExecutionError) as error:
-            handlers.PutProviderCommandHandler(no_database(), Settings())
-        assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE

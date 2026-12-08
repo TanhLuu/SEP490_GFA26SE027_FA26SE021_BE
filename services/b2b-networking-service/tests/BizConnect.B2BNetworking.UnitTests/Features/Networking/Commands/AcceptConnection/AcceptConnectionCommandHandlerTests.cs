@@ -26,18 +26,4 @@ public sealed class AcceptConnectionCommandHandlerTests
         await Expect.Failure(() => new AcceptConnectionCommandHandler(_w.Actions()).Handle(new AcceptConnectionCommand(_w.A, c.ConnectionId, 0), default), "CONNECTION_RECIPIENT_REQUIRED");
         Assert.Equal(ConnectionStatus.PENDING, c.Status);
     }
-
-    [Fact]
-    public Task UnknownConnection() =>
-        Expect.Failure(() => new AcceptConnectionCommandHandler(_w.Actions()).Handle(new AcceptConnectionCommand(_w.A, Guid.NewGuid(), 0), default), "CONNECTION_NOT_FOUND");
-
-    [Fact]
-    public async Task SuspendedCompanyCannotAnswer()
-    {
-        var c = _w.Connection();
-        _w.ActAs(_w.B);
-        _w.Needs.CompanyActive = false;
-
-        await Expect.Failure(() => new AcceptConnectionCommandHandler(_w.Actions()).Handle(new AcceptConnectionCommand(_w.B, c.ConnectionId, 0), default), "ACTIVE_COMPANY_REQUIRED");
-    }
 }

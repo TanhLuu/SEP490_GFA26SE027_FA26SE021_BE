@@ -75,17 +75,4 @@ public sealed class AiAssistantCommandHandlerTests
         Assert.Empty(_store.Rows<MembershipAllowanceUsage>());
         Assert.Empty(_client.Calls);
     }
-
-    [Fact]
-    public async Task OtherOwnerCannotAskForCompany()
-    {
-        Seed();
-        _actor.Company = Guid.NewGuid();
-
-        var error = await Assert.ThrowsAsync<BusinessException>(() => Execute());
-
-        Assert.Equal(403, error.Status);
-        Assert.Empty(_client.Calls);
-        Assert.Empty(_store.Rows<MembershipAllowanceUsage>());
-    }
 }

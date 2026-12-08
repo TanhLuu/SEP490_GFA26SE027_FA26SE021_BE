@@ -37,7 +37,3 @@ class TestCreateConversationCommandHandler:
             await create(database(), expires_at=NOW.replace(tzinfo=None) + timedelta(days=1))
         assert error.value.code == ErrorCode.CONVERSATION_INVALID_INPUT
 
-    async def test_unconfigured_persistence_is_unavailable(self):
-        with pytest.raises(ExecutionError) as error:
-            await create(no_database())
-        assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE

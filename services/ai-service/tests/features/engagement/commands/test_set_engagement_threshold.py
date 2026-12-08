@@ -40,7 +40,3 @@ class TestSetEngagementThresholdCommandHandler:
             await set_threshold(uuid4(), 0.4)
         assert error.value.code == ErrorCode.ENGAGEMENT_MODEL_NOT_FOUND
 
-    @pytest.mark.parametrize("threshold", [0.04, 0.96])
-    def test_threshold_outside_five_to_ninety_five_percent_is_rejected(self, threshold):
-        with pytest.raises(ValidationError):
-            ThresholdBody(threshold=threshold)

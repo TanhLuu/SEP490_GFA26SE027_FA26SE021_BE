@@ -35,13 +35,4 @@ public sealed class UpdateEngagementScheduleCommandHandlerTests
         Assert.NotNull(view.NextRunAt);
         Assert.Equal(1, store.Saves);
     }
-
-    [Fact]
-    public async Task StaleVersionIsRefused()
-    {
-        store.Settings.Version = 2;
-        await Expect.Failure(() => new UpdateEngagementScheduleCommandHandler(TestActor.SuperAdmin(), store, new FixedClock(Now)).Handle(new(new(true, 24, 2, 1)), default),
-            409, "SCHEDULE_VERSION_CONFLICT");
-        Assert.Equal(0, store.Saves);
-    }
 }

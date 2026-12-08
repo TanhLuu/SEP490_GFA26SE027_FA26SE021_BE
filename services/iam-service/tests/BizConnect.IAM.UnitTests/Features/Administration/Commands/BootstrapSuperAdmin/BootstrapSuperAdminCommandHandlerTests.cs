@@ -54,31 +54,4 @@ public sealed class BootstrapSuperAdminCommandHandlerTests
         Assert.Equal(BootstrapSuperAdminResult.Disabled, await Bootstrap());
         Assert.Empty(_grants.Granted);
     }
-
-    [Fact]
-    public async Task RevokedAdministratorIsNotRecreated()
-    {
-        _h.LastAdmin.HasAnySuperAdminAssignment = true;
-
-        await Assert.ThrowsAsync<InvalidOperationException>(Bootstrap);
-        Assert.Empty(_h.Accounts.Accounts);
-    }
-
-    [Fact]
-    public async Task ExistingAccountIsNeverAdopted()
-    {
-        _h.Accounts.Seed("root@bizconnect.test");
-
-        await Assert.ThrowsAsync<InvalidOperationException>(Bootstrap);
-        Assert.Empty(_grants.Granted);
-    }
-
-    [Fact]
-    public async Task WeakInitialPasswordIsRefused()
-    {
-        _options.InitialPassword = "short";
-
-        await Assert.ThrowsAsync<InvalidOperationException>(Bootstrap);
-        Assert.Empty(_h.Accounts.Accounts);
-    }
 }

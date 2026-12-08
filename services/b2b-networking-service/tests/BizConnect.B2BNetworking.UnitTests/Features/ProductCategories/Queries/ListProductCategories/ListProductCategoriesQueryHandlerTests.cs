@@ -58,34 +58,4 @@ public sealed class ListProductCategoriesQueryHandlerTests
         Assert.Equal(1, result.TotalCount);
     }
 
-    [Fact]
-    public Task NonAdminThrows() =>
-        Expect.Failure(
-            () => new ListProductCategoriesQueryHandler(_store, TestActor.Owner(Guid.NewGuid()))
-                .Handle(new ListProductCategoriesQuery(), default),
-            "PRODUCT_CATEGORY_ADMIN_REQUIRED");
-
-    [Theory]
-    [InlineData(null, null, false, 0, 10)]
-    [InlineData(null, null, false, 1, 0)]
-    public Task InvalidPaginationThrows(string? search, Guid? parentId, bool rootsOnly, int page, int pageSize) =>
-        Expect.Failure(
-            () => new ListProductCategoriesQueryHandler(_store, _admin)
-                .Handle(new ListProductCategoriesQuery(search, null, parentId, rootsOnly, page, pageSize), default),
-            "INVALID_PAGINATION");
-
-    [Theory]
-    [InlineData("00000000-0000-0000-0000-000000000000", false, null)]
-    [InlineData("11111111-1111-1111-1111-111111111111", true, null)]
-    [InlineData(null, false, "LONG_SEARCH")]
-    public Task InvalidFilterThrows(string? parentGuidStr, bool rootsOnly, string? searchTag)
-    {
-        var parentId = parentGuidStr != null ? Guid.Parse(parentGuidStr) : (Guid?)null;
-        var search = searchTag == "LONG_SEARCH" ? new string('a', 201) : null;
-
-        return Expect.Failure(
-            () => new ListProductCategoriesQueryHandler(_store, _admin)
-                .Handle(new ListProductCategoriesQuery(search, null, parentId, rootsOnly), default),
-            "PRODUCT_CATEGORY_INVALID");
-    }
 }

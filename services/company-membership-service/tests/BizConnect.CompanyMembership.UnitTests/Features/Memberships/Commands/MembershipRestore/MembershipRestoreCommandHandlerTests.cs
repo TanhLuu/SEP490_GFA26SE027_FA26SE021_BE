@@ -45,4 +45,11 @@ public sealed class MembershipRestoreCommandHandlerTests
         var row = ActiveMember();
         await Expect.Failure(() => Restore(row), "INVALID_MEMBERSHIP_TRANSITION");
     }
+
+    [Fact]
+    public async Task MissingMembershipThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new MembershipRestoreCommandHandler(Guard(), BillingActions(), Lifecycle(), _store, _actor, _clock).Handle(new(TestData.TenantId, Guid.NewGuid(), new() { Version = 1 }), default));
+    }
 }

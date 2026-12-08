@@ -9,6 +9,7 @@
 Both keep the native guarantees: bounded sizes, no provider text in errors, the same capacity gate and timeout, and
 usage accounted only when the provider reports it."""
 import asyncio
+import logging
 
 from app.core.config import Settings
 from app.providers.base import DeltaSink, ProviderCompletion
@@ -90,6 +91,7 @@ class LangChainOpenAiTransport:
         except ExecutionError:
             raise
         except (openai.APITimeoutError, TimeoutError):
+            logging.getLogger(__name__).warning('ai_provider_timeout stage=CHAT_DEADLINE operation=chat')
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         except openai.APIConnectionError:
             raise ExecutionError(ErrorCode.UNAVAILABLE) from None

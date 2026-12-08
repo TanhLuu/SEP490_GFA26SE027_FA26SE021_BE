@@ -22,12 +22,4 @@ public sealed class GetAssociationRegistrationQueryHandlerTests
         Assert.Equal(_store.Registration!.AssociationRegistrationId, result.AssociationRegistrationId);
         Assert.Equal(TestData.AccountId, result.SubmittedByAccountId);
     }
-
-    [Fact]
-    public async Task HidesAnotherAccountsRegistration()
-    {
-        _actor.AccountId = Guid.NewGuid();
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read());
-    }
 }

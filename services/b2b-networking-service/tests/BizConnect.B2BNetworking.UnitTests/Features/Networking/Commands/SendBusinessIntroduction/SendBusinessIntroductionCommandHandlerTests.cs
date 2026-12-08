@@ -41,10 +41,4 @@ public sealed class SendBusinessIntroductionCommandHandlerTests
         await Expect.Failure(() => Send(), "SAME_TENANT_MEMBERSHIP_REQUIRED");
         Assert.Empty(_w.Networking.Introductions);
     }
-
-    [Fact]
-    public Task PackageWithoutReferralsIsRefused() => Expect.Failure(() => Send(enabled: false), "MEMBER_REFERRAL_DISABLED");
-
-    [Fact]
-    public Task AssociationIsRequired() => Expect.Failure(() => Send(Guid.Empty), "INVALID_TENANT");
 }

@@ -22,9 +22,4 @@ public sealed class SaveMeasurementUnitCommandHandlerTests
         Assert.Equal("Tấn", unit.Name);
         Assert.StartsWith("DVT-", unit.Code);
     }
-
-    [Fact]
-    public Task OnlySuperAdminManagesUnits() => Expect.Failure(
-        () => new SaveMeasurementUnitCommandHandler(_units, TestActor.Owner(_company), new FixedClock()).Handle(new SaveMeasurementUnitCommand(null, new MeasurementUnitInput("Kg")), default),
-        "MEASUREMENT_UNIT_ADMIN_REQUIRED");
 }

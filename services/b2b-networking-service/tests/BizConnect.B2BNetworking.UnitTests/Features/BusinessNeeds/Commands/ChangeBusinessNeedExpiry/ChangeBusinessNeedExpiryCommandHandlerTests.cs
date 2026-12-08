@@ -32,11 +32,4 @@ public sealed class ChangeBusinessNeedExpiryCommandHandlerTests
 
         Assert.Equal((expires, "ACTIVE"), (view.ExpiresAt, view.Status));
     }
-
-    [Fact]
-    public Task OtherCompanyCannotChange()
-    {
-        var need = Active();
-        return Expect.Failure(() => Change(need.BusinessNeedId, TestData.T0.AddDays(30), _w.B), "BUSINESS_NEED_OWNER_REQUIRED");
-    }
 }

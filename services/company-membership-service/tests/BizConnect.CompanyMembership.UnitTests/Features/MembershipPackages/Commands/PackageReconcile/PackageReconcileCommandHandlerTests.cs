@@ -60,4 +60,11 @@ public sealed class PackageReconcileCommandHandlerTests
         Assert.Empty(_w.Billing.Reads);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact]
+    public async Task MissingSubscriptionThrowsBusinessException()
+    {
+        await Assert.ThrowsAnyAsync<BusinessException>(() =>
+            new PackageReconcileCommandHandler(BillingActions(), _w.Actions(), _w.Store).Handle(new(TestData.CompanyId, Guid.NewGuid(), Guid.NewGuid()), default));
+    }
 }

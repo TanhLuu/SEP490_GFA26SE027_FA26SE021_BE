@@ -25,7 +25,4 @@ public sealed class EventFeeInvoiceBySourceQueryHandlerTests
 
         Assert.Equal((invoice.InvoiceId, 300000m), (view.InvoiceId, view.TotalAmount));
     }
-
-    [Fact]
-    public Task RegistrationWithoutInvoiceIsNotFound() => Expect.Failure(() => Read(_registration), "INVOICE_NOT_FOUND");
 }

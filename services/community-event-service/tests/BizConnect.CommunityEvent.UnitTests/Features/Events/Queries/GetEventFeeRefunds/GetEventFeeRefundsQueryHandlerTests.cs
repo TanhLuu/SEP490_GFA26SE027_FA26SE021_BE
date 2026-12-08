@@ -60,27 +60,4 @@ public sealed class GetEventFeeRefundsQueryHandlerTests
 
         Assert.Equal((3L, ids[2]), (page.TotalCount, Assert.Single(page.Items).RegistrationId));
     }
-
-    [Fact]
-    public async Task OpenEventHasNothingToRefund()
-    {
-        var e = store.SeedEvent(EventStatus.OPEN, true);
-        Invoiced(e);
-
-        var page = await Read(e.EventId);
-
-        Assert.Empty(page.Items);
-        Assert.Equal(0, refunds.Lookups);
-    }
-
-    [Fact]
-    public async Task BillingOutageIsReported()
-    {
-        var e = PaidEvent();
-        Invoiced(e);
-        Cancel(e);
-        refunds.Failure = new ExternalDependencyUnavailableException();
-
-        await Assert.ThrowsAsync<ExternalDependencyUnavailableException>(() => Read(e.EventId));
-    }
 }

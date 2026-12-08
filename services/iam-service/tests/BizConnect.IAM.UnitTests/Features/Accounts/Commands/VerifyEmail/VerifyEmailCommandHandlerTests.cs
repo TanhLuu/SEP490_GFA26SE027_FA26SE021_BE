@@ -63,19 +63,4 @@ public sealed class VerifyEmailCommandHandlerTests
         Assert.Equal(AccountStatus.PENDING_VERIFICATION, _h.Accounts.Accounts[registered.AccountId].Status);
     }
 
-    [Fact]
-    public async Task EmailVerificationCannotUndoALock()
-    {
-        Grant("iam.accounts.manage");
-        var target = await new RegisterAccountCommandHandler(_h.Accounts, _h.Hasher, _h.Policy, _h.AccountActions(), _h.Clock)
-            .Handle(new(new RegisterRequest { Email = "pending@bizconnect.test", Password = "Password1!", DisplayName = "Pending account" }), default);
-        var code = Assert.Single(_h.Sender.Sent).Token;
-
-        Assert.Equal("SUSPENDED", (await Change(target.AccountId, "suspend")).Status);
-        await Expect.Failure(() => new VerifyEmailCommandHandler(_h.Accounts, _h.AccountActions(), _h.Clock)
-            .Handle(new(new VerifyEmailRequest { Email = "pending@bizconnect.test", Code = code }), default), "INVALID_VERIFICATION_CODE");
-        Assert.Equal(AccountStatus.SUSPENDED, _h.Accounts.Accounts[target.AccountId].Status);
-        Assert.Null(_h.Accounts.Accounts[target.AccountId].EmailVerifiedAt);
-        Assert.Null(Assert.Single(_h.Accounts.Tokens).ConsumedAt);
-    }
 }

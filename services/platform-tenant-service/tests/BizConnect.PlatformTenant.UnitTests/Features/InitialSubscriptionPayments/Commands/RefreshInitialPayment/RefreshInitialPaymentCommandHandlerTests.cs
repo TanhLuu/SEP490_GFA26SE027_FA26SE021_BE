@@ -28,4 +28,18 @@ public sealed class RefreshInitialPaymentCommandHandlerTests
         Assert.Equal(_store.Tenant!.Subscriptions[0].SubscriptionId, call.Subscription);
         Assert.Single(_billing.Synchronizations);
     }
+
+    [Fact]
+    public async Task UnauthorizedActorThrows()
+    {
+        _actor.AccountId = Guid.NewGuid();
+        await Assert.ThrowsAnyAsync<Exception>(() => Refresh());
+    }
+
+    [Fact]
+    public async Task EmptyRegistrationIdBoundaryThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new RefreshInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(Guid.Empty, Guid.NewGuid()), default));
+    }
 }

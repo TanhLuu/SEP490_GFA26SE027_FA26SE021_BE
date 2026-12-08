@@ -67,19 +67,5 @@ public sealed class CompanyOwnerAccessCommandHandlerTests
         await Expect.Failure(() => Activate(_h.Accounts.Seed("other@abc.vn").AccountId), "COMPANY_OWNER_CONFLICT");
     }
 
-    [Fact]
-    public async Task AccountReservedAsAssociationAdminCannotOwnCompany()
-    {
-        await new PlatformTenantAccessCommandHandler(_ledger, _lookups, _h.Accounts, _grants, _h.Clock)
-            .Handle(new(Guid.NewGuid(), _owner, Guid.NewGuid(), 1, "PREPARE"), default);
 
-        await Expect.Failure(() => Activate(), "ADMIN_PREPARATION_ALREADY_RESERVED");
-        Assert.Empty(_grants.Granted);
-    }
-
-    [Theory]
-    [InlineData("REVOKE", 1)]
-    [InlineData("ACTIVATE", 0)]
-    public Task InvalidCommandIsRejected(string action, long version) =>
-        Expect.Failure(() => Activate(action: action, version: version), "INVALID_COMPANY_OWNER_COMMAND");
 }

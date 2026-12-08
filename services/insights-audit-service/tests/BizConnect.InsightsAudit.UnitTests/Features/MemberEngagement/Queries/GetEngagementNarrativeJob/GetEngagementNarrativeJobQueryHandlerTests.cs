@@ -16,11 +16,4 @@ public sealed class GetEngagementNarrativeJobQueryHandlerTests
 
     [Fact]
     public Task UnknownJobIsNotFound() => Expect.Failure(() => Get(Guid.NewGuid()), 404, "AI_ANALYSIS_JOB_NOT_FOUND");
-
-    [Fact]
-    public Task FinancialAnalysisNeedsFinancialPermission()
-    {
-        var job = _jobs.Add(EngagementJobStatus.SUCCEEDED, financial: true);
-        return Expect.Failure(() => Get(job.JobId), 403, "FORBIDDEN");
-    }
 }

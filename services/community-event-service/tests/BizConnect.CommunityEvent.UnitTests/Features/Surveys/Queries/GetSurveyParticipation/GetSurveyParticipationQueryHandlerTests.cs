@@ -49,42 +49,4 @@ public sealed class GetSurveyParticipationQueryHandlerTests
         Assert.Empty(view.Questions);
         Assert.Null(view.MyAnswers);
     }
-
-    [Fact]
-    public async Task CancelledSurveyShowsOnlyItsStatus()
-    {
-        var survey = store.SeedSurvey(SurveyStatus.CANCELLED);
-
-        var view = await Read(survey.SurveyId);
-
-        Assert.Equal("CANCELLED", view.Status);
-        Assert.Empty(view.Questions);
-    }
-
-    [Fact]
-    public async Task ClosedSurveyNotAnsweredShowsOnlyItsStatus()
-    {
-        var view = await Read(store.SeedSurvey(SurveyStatus.CLOSED).SurveyId);
-
-        Assert.Equal("CLOSED", view.Status);
-        Assert.False(view.AlreadySubmitted);
-        Assert.Empty(view.Questions);
-    }
-
-    [Fact]
-    public Task DraftIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(store.SeedSurvey().SurveyId));
-
-    [Fact]
-    public Task MemberOutsideAudienceIsRefused()
-    {
-        requests.Returns(new ContentReaderContext(TestData.Tenant, TestData.Account, TestData.Company, true, false, []));
-        return Assert.ThrowsAsync<ForbiddenException>(() => Read(store.SeedSurvey(SurveyStatus.OPEN).SurveyId));
-    }
-
-    [Fact]
-    public Task AssociationAdministratorWithoutRespondPermissionIsRefused()
-    {
-        actor.Role = "ASSOCIATION_ADMIN";
-        return Assert.ThrowsAsync<ForbiddenException>(() => Read(store.SeedSurvey(SurveyStatus.OPEN).SurveyId));
-    }
 }

@@ -43,4 +43,18 @@ public sealed class DeactivatePayoutAccountCommandHandlerTests
 
         Assert.Equal(ActiveStatus.INACTIVE, view.Current!.Status);
     }
+
+    [Fact]
+    public Task MissingAccountIsNotFound() =>
+        Assert.ThrowsAsync<BillingException>(() => new DeactivatePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
+            .Handle(new DeactivatePayoutAccountCommand(_tenant, Guid.NewGuid()), default));
+
+    [Fact]
+    public async Task StaleExpectedVersionIsRejected()
+    {
+        var saved = await Save(Who.Association(_tenant), _tenant);
+        await Review(saved.Request!.PayoutAccountId!.Value, true, saved.Request.Version);
+        await Assert.ThrowsAsync<BillingException>(() => new DeactivatePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
+            .Handle(new DeactivatePayoutAccountCommand(_tenant, Guid.NewGuid()), default));
+    }
 }

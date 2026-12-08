@@ -24,16 +24,4 @@ public sealed class ListRegistrationsQueryHandlerTests
 
         Assert.Single(result.Items);
     }
-
-    [Fact]
-    public async Task InvalidPageThrows()
-    {
-        await Expect.Failure(() => Handle(page: 0), "INVALID_PAGINATION");
-    }
-
-    [Fact]
-    public async Task InvalidStatusThrows()
-    {
-        await Expect.Failure(() => Handle(status: (BusinessRegistrationStatus)999), "INVALID_STATUS");
-    }
 }

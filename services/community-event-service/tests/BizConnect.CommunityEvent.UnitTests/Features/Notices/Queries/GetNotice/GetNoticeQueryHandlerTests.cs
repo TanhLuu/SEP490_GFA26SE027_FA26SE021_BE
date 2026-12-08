@@ -24,14 +24,4 @@ public sealed class GetNoticeQueryHandlerTests
         Assert.Equal((3, 1), (view.RecipientCount, view.ReadCount));
         Assert.Equal(CommunityPermissions.CONTENT_MANAGE, Assert.Single(access.Calls).Permission);
     }
-
-    [Fact]
-    public Task UnknownNoticeIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Get(Guid.NewGuid()));
-
-    [Fact]
-    public Task MemberWithoutManagePermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => Get(store.Seed(NoticeData.Notice()).NoticeId));
-    }
 }

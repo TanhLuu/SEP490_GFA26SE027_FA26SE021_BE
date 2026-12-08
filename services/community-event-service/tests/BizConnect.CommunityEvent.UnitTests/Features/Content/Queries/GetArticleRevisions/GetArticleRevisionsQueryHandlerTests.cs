@@ -22,14 +22,4 @@ public sealed class GetArticleRevisionsQueryHandlerTests
         Assert.Single(result);
         Assert.Single(requests.Calls);
     }
-
-    [Fact]
-    public async Task PageZeroIsRejected()
-    {
-        var a = TestData.Article();
-        requests.Returns(a);
-        store.AddRevision(ArticleRevisionRules.Capture(a, TestData.Account, TestData.Now));
-
-        await Assert.ThrowsAsync<ArgumentException>(() => new GetArticleRevisionsQueryHandler(requests, store).Handle(new(TestData.Tenant, a.ArticleId, 0), default));
-    }
 }

@@ -20,8 +20,4 @@ public sealed class ListStaffAccountsQueryHandlerTests
         Assert.Single(page.Items);
         Assert.True(page.Total >= 2);
     }
-
-    [Fact]
-    public Task PageZeroIsRejected() =>
-        Expect.Failure(() => new ListStaffAccountsQueryHandler(H.Rbac, _w.Staff).Handle(new(_w.InTenant(), null, 0, 20), default), "INVALID_PAGINATION");
 }

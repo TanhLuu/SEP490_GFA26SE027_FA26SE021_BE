@@ -59,4 +59,11 @@ public sealed class ReviewPayoutAccountCommandHandlerTests
         Assert.Equal("Tên chủ tài khoản không khớp", view.ReviewNote);
         Assert.Contains("\"action\":\"REJECTED\"", _store.Events[^1].Payload);
     }
+
+    [Fact]
+    public async Task NonSuperAdminCannotReview()
+    {
+        var saved = await Save(Who.Association(_tenant), _tenant);
+        await Assert.ThrowsAsync<BillingException>(() => Review(saved.Request!.PayoutAccountId!.Value, true, saved.Request.Version, who: Who.Association(_tenant)));
+    }
 }

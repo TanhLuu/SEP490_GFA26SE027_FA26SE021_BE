@@ -44,16 +44,4 @@ public sealed class ListCompanyInvitationsQueryHandlerTests
 
         Assert.Single(result.Items);
     }
-
-    [Fact]
-    public async Task InvalidStatusThrows()
-    {
-        await Expect.Failure(() => Handle(status: (MembershipInvitationStatus)999), "INVALID_STATUS");
-    }
-
-    [Fact]
-    public async Task InvalidPageThrows()
-    {
-        await Expect.Failure(() => Handle(page: 0), "INVALID_PAGINATION");
-    }
 }

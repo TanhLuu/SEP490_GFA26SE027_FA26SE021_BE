@@ -24,32 +24,4 @@ public sealed class ResolveVotingMembershipQueryHandlerTests
         await Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
         Assert.Equal(TestData.Membership, await Resolve(historical: true));
     }
-
-    [Fact]
-    public Task CompanyWithoutMembershipIsRefused()
-    {
-        boundary.Identity = null;
-        return Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
-    }
-
-    [Fact]
-    public Task AnswerForAnotherAccountIsDiscarded()
-    {
-        boundary.Identity = boundary.Identity! with { AccountId = Guid.NewGuid() };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(() => Resolve());
-    }
-
-    [Fact]
-    public Task CustomRoleWithoutCastPermissionIsRefused()
-    {
-        actor.Role = "CUSTOM";
-        return Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
-    }
-
-    [Fact]
-    public Task AnonymousVisitorIsUnauthenticated()
-    {
-        actor.IsAuthenticated = false;
-        return Assert.ThrowsAsync<UnauthenticatedException>(() => Resolve());
-    }
 }

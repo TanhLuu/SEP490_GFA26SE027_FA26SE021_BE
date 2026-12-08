@@ -39,4 +39,12 @@ public sealed class CreateCommandHandlerTests
         var legacy = new MembershipFeeInvoiceRequestV1 { MembershipFeeObligationId = _obligation, TenantId = _tenant, CompanyId = _company, MembershipPackageId = _package, DueAt = TestData.T0.AddDays(7) };
         return Expect.Failure(() => IssueMembership(legacy), "INVALID_MEMBERSHIP_PACKAGE_PRICE");
     }
+
+    [Fact]
+    public async Task ValidDiscountedMembershipCreatesInvoice()
+    {
+        var outcome = await IssueMembership(Membership(discount: 200000m));
+        Assert.True(outcome.Created);
+        Assert.Equal(1000000m, outcome.Invoice.TotalAmount);
+    }
 }

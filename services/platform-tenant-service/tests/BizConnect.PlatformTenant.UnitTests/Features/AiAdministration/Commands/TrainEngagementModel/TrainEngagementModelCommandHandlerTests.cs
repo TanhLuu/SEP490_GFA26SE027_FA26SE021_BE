@@ -18,11 +18,4 @@ public sealed class TrainEngagementModelCommandHandlerTests
     {
         var res = await new TrainEngagementModelCommandHandler(Actions()).Handle(new(new("SYNTHETIC", false), "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.TrainEngagementModel, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new TrainEngagementModelCommandHandler(Actions()).Handle(new(new("SYNTHETIC", false), "corr"), default));
-    }
 }

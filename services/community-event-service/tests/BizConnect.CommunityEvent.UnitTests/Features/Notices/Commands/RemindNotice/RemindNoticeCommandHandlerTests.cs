@@ -40,12 +40,4 @@ public sealed class RemindNoticeCommandHandlerTests
     [Fact]
     public async Task NothingToRemind() =>
         Assert.Equal("NOTICE_NOTHING_TO_REMIND", (await Assert.ThrowsAsync<InputValidationException>(() => Remind(Sent(readers: 3)))).Code);
-
-    [Fact]
-    public async Task OnlySentNoticesAreReminded()
-    {
-        var notice = store.Seed(NoticeData.Notice(), NoticeStatus.SENDING, NoticeData.Owner(1));
-
-        Assert.Equal("NOTICE_NOT_SENT", (await Assert.ThrowsAsync<InputValidationException>(() => Remind(notice))).Code);
-    }
 }

@@ -26,4 +26,8 @@ public sealed class WithdrawConnectionCommandHandlerTests
         var c = _w.Connection(ConnectionStatus.CONNECTED);
         return Assert.ThrowsAsync<RequestFailure>(() => new WithdrawConnectionCommandHandler(_w.Actions()).Handle(new(_w.A, c.ConnectionId, c.Version), default));
     }
+
+    [Fact]
+    public Task UnknownConnectionIsNotFound() =>
+        Expect.Failure(() => new WithdrawConnectionCommandHandler(_w.Actions()).Handle(new(_w.A, Guid.NewGuid(), 1), default), "CONNECTION_NOT_FOUND");
 }

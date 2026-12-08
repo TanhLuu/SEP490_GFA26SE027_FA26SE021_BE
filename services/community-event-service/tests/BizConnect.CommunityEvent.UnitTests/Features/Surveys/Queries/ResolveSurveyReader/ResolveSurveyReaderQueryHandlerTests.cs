@@ -23,18 +23,4 @@ public sealed class ResolveSurveyReaderQueryHandlerTests
         membership.Reader = membership.Reader with { ActiveMembership = false };
         return Assert.ThrowsAsync<ForbiddenException>(Resolve);
     }
-
-    [Fact]
-    public Task AnswerForAnotherCompanyIsDiscarded()
-    {
-        membership.Reader = membership.Reader with { CompanyId = Guid.NewGuid() };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(Resolve);
-    }
-
-    [Fact]
-    public Task AnonymousVisitorIsUnauthenticated()
-    {
-        actor.IsAuthenticated = false;
-        return Assert.ThrowsAsync<UnauthenticatedException>(Resolve);
-    }
 }

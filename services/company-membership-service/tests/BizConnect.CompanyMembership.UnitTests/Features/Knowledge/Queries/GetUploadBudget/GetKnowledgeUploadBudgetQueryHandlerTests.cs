@@ -21,5 +21,4 @@ public sealed class GetKnowledgeUploadBudgetQueryHandlerTests
 
         Assert.Equal((1024L, 1280L), (result.MaximumFileBytes, result.MaximumRequestBytes));
     }
-
 }

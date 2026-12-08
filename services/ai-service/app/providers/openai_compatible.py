@@ -97,7 +97,11 @@ class OpenAiCompatibleTransport:
                                 raise ExecutionError(ErrorCode.INVALID_RESPONSE)
                             body.extend(chunk)
                         return self.parse_embeddings(body, len(messages)) if embedding else self.parse_response(body)
-        except (httpx.TimeoutException, TimeoutError):
+        except (httpx.TimeoutException, TimeoutError) as error:
+            stage = {httpx.ConnectTimeout: 'CONNECT', httpx.ReadTimeout: 'READ',
+                httpx.WriteTimeout: 'WRITE', httpx.PoolTimeout: 'POOL'}.get(type(error), 'DEADLINE')
+            logging.getLogger(__name__).warning('ai_provider_timeout stage=%s operation=%s',
+                stage, 'embedding' if embedding else 'chat')
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         except httpx.RequestError:
             raise ExecutionError(ErrorCode.UNAVAILABLE) from None

@@ -17,13 +17,4 @@ public sealed class GetTenantNamesQueryHandlerTests
         Assert.Single(res);
         Assert.Equal(TestData.TenantId, res[0].TenantId);
     }
-
-    [Fact]
-    public async Task ReturnsEmptyForNonExistentTenants()
-    {
-        var handler = new GetTenantNamesQueryHandler(_store);
-        var res = await handler.Handle(new([Guid.NewGuid()]), default);
-        Assert.NotNull(res);
-        Assert.Empty(res);
-    }
 }

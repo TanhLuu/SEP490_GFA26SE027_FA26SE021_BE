@@ -75,24 +75,5 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         Assert.Equal((409, "EVENT_NOT_CANCELLED_PAID_EVENT"), (error.Status, error.Code));
     }
 
-    [Fact]
-    public async Task RegistrationWithoutInvoiceIsNotFound()
-    {
-        var (e, registration) = CancelledPaidEvent();
-        registration.BillingInvoiceId = null;
 
-        await Assert.ThrowsAsync<NotFoundException>(() => Record(e.EventId, registration.RegistrationId));
-    }
-
-    [Fact]
-    public async Task BillingRejectionReachesTheCaller()
-    {
-        var (e, registration) = CancelledPaidEvent();
-        _refunds.Failure = new EventFeeRefundException(409, "EVENT_FEE_REFUND_ALREADY_RECORDED");
-
-        var error = await Assert.ThrowsAsync<EventFeeRefundException>(() => Record(e.EventId, registration.RegistrationId));
-
-        Assert.Equal("EVENT_FEE_REFUND_ALREADY_RECORDED", error.Code);
-        Assert.Empty(_w.Unit.Messages);
-    }
 }

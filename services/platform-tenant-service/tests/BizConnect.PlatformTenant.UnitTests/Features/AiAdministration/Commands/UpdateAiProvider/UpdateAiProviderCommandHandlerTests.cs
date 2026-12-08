@@ -18,11 +18,4 @@ public sealed class UpdateAiProviderCommandHandlerTests
     {
         var req = new AiProviderRequest("OpenAI", "https://api.openai.com", true); var res = await new UpdateAiProviderCommandHandler(Actions()).Handle(new("openai", req, "corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.PutProvider, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new UpdateAiProviderCommandHandler(Actions()).Handle(new("openai", new("OpenAI", "https://api.openai.com", true), "corr"), default));
-    }
 }

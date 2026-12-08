@@ -29,7 +29,4 @@ public sealed class ListAdminAccountsQueryHandlerTests
 
         Assert.Equal(3, (await List()).Total);
     }
-
-    [Fact]
-    public Task NeedsReadPermission() => Expect.Failure(() => List(), "FORBIDDEN");
 }

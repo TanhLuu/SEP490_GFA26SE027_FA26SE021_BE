@@ -21,17 +21,4 @@ public sealed class GetSupportRecipientsQueryHandlerTests
         Assert.Equal([superAdmin], await Recipients("SA", null));
         Assert.Equal(("SUPER_ADMIN", ScopeType.PLATFORM), (_holders.Asked!.Value.Role, _holders.Asked.Value.Scope));
     }
-
-    [Fact]
-    public async Task AssociationSideGoesToAdministratorsAndSupportStaff()
-    {
-        var tenant = Guid.NewGuid();
-        var admin = Guid.NewGuid();
-        var staff = Guid.NewGuid();
-        _holders.Holders[("ASSOCIATION_ADMIN", tenant)] = [admin];
-        _holders.Holders[("TENANT_SUPPORT_READ", tenant)] = [staff, admin];
-
-        Assert.Equal([admin, staff], await Recipients("AA", tenant));
-        Assert.Equal(("ASSOCIATION_ADMIN", ScopeType.TENANT, tenant), (_holders.Asked!.Value.Role, _holders.Asked.Value.Scope, _holders.Asked.Value.Id!.Value));
-    }
 }

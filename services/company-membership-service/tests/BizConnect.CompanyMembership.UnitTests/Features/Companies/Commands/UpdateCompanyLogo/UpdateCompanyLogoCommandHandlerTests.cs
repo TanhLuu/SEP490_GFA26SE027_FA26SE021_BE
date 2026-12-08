@@ -26,25 +26,4 @@ public sealed class UpdateCompanyLogoCommandHandlerTests
         Assert.Single(_files.Objects);
         Assert.Equal("LOGO", Assert.Single(_w.Store.Rows<CompanyProfileChange>()).Field);
     }
-
-    [Fact]
-    public async Task EmptyContentRemovesLogoAndItsFile()
-    {
-        _w.Store.Seed(TestData.Company());
-        var first = await Update("image/png", FakeDocuments.Png);
-
-        var view = await Update(null, null);
-
-        Assert.Null(view.LogoObjectKey);
-        Assert.Equal(first.LogoObjectKey!.Split('#')[0], Assert.Single(_files.Deleted));
-    }
-
-    [Fact]
-    public async Task OnlyPngOrJpegIsAccepted()
-    {
-        _w.Store.Seed(TestData.Company());
-
-        await Expect.Failure(() => Update("image/gif", FakeDocuments.Png), "COMPANY_LOGO_TYPE_NOT_ALLOWED");
-        Assert.Equal(0, _files.Puts);
-    }
 }

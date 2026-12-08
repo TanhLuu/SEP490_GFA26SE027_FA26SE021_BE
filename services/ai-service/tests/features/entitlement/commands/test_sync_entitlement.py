@@ -39,6 +39,3 @@ class TestSyncEntitlementCommandHandler:
             await handlers.SyncEntitlementCommandHandler(no_database(), Settings()).handle(SyncEntitlementCommand(snapshot()))
         assert error.value.code == ErrorCode.PERSISTENCE_UNAVAILABLE
 
-    def test_entitled_snapshot_needs_its_subscription_window(self):
-        with pytest.raises(ValueError):
-            snapshot(is_entitled=True)

@@ -33,3 +33,10 @@ class TestRecommendCommandHandler:
         with pytest.raises(ExecutionError) as error:
             await handlers.RecommendCommandHandler(database(), Settings()).handle(RecommendCommand(need()))
         assert error.value.code == ErrorCode.BUSY
+
+    async def test_no_matching_partners_returns_empty_items(self, stub_service):
+        stub_service(handlers, "RecommendationService", "recommend", result=SimpleNamespace(items=[]))
+
+        result = await handlers.RecommendCommandHandler(database(), Settings()).handle(RecommendCommand(need()))
+
+        assert result.items == []

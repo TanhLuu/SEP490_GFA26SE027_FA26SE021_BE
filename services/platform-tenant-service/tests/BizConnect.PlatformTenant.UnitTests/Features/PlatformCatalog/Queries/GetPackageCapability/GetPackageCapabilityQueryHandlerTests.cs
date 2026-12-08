@@ -26,13 +26,4 @@ public sealed class GetPackageCapabilityQueryHandlerTests
         var res2 = await handler.Handle(new(tenantId, "EVENT_CREATION", "community-event-service", "wrong-bound"), default);
         Assert.Null(res2);
     }
-
-    [Fact]
-    public async Task ReturnsNullForDisallowedServiceOrCode()
-    {
-        var handler = new GetPackageCapabilityQueryHandler(Actions());
-        var tenantId = Guid.NewGuid();
-        var res = await handler.Handle(new(tenantId, "UNKNOWN_CODE", "community-event-service", tenantId.ToString("D")), default);
-        Assert.Null(res);
-    }
 }

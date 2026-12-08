@@ -50,14 +50,4 @@ public sealed class SaveConfigurationCommandHandlerTests
         _store.Current.Version = 3;
         return Rejected(TestData.SaveRequest(version: 2), 409, "CONCURRENCY_CONFLICT");
     }
-
-    [Fact]
-    public Task MaskedPasswordIsRejected()
-    {
-        _store.Current = TestData.Configuration();
-        return Rejected(TestData.SaveRequest(version: 1, credential: "******"), 400, "EMAIL_CONFIGURATION_INVALID");
-    }
-
-    [Fact]
-    public Task PortZeroIsRejected() => Rejected(TestData.SaveRequest() with { SmtpPort = 0 }, 400, "EMAIL_CONFIGURATION_INVALID");
 }

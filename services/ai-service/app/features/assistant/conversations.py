@@ -37,7 +37,7 @@ from app.features.assistant.document_operations import (OPERATION_PROMPT, OPERAT
 from app.features.assistant.assistant_reply import reply_prompt
 from app.features.assistant.assistant_social import social_act
 from app.features.assistant.assistant_documents import (planning_documents,
-    selected_documents, explicit_document_choice, reference_documents,all_documents_requested)
+    selected_documents, explicit_document_choice, reference_documents,all_documents_requested,overview_plan)
 from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, retrieval_queries
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
@@ -282,7 +282,10 @@ class ConversationService:
         # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
         # ("lô", "rồi") as out-of-scope. While the assistant awaits an answer, "rồi"/"ok" may answer it.
         courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
-        if courtesy:
+        overview = overview_plan(state, request.document_selection_ids)
+        if overview is not None:
+            plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
+        elif courtesy:
             # No planner execution exists; the reply below records the turn's own execution.
             plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED',None,None)
         else:
@@ -367,6 +370,8 @@ class ConversationService:
             answer,source_hits=await read_documents(grounded,command,queries,message,summary,operation=plan.operation)
         except ExecutionError as error:
             if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
+                logging.getLogger(__name__).warning('assistant_turn_failed stage=documents code=%s execution=%s',
+                    error.code.value, error.execution_id)
                 raise
             # Persist the approved no-evidence reply so retries do not charge for
             # understanding again or leave the conversation unaware of this turn.

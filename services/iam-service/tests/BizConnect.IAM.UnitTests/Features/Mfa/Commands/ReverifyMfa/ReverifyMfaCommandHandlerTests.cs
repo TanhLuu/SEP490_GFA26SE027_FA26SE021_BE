@@ -15,4 +15,19 @@ public sealed class ReverifyMfaCommandHandlerTests
 
         await Expect.Failure(() => _f.Reverify("123456"), "MFA_CODE_REPLAYED");
     }
+
+    [Fact]
+    public async Task ValidCodeUpdatesMfaVerifiedAt()
+    {
+        _f.ActiveFactor();
+        await _f.Reverify("123456");
+        Assert.Equal(FixedClock.T0, _f.Session.MfaVerifiedAt);
+    }
+
+    [Fact]
+    public Task InvalidCodeIsRejected()
+    {
+        _f.ActiveFactor();
+        return Assert.ThrowsAnyAsync<Exception>(() => _f.Reverify("000000"));
+    }
 }

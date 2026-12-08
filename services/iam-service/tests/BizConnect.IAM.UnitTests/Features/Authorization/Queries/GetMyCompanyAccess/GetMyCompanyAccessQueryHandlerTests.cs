@@ -34,21 +34,4 @@ public sealed class GetMyCompanyAccessQueryHandlerTests
 
     [Fact]
     public async Task AccountWithoutRoleHasNoCompanyAccess() => Assert.Null(await Access());
-
-    [Fact]
-    public async Task AssociationRoleIsNotCompanyAccess()
-    {
-        _h.Rbac.Assign(_me.AccountId, _h.Rbac.SeedSystem("ASSOCIATION_ADMIN"), ScopeType.TENANT, Guid.NewGuid());
-
-        Assert.Null(await Access());
-    }
-
-    [Fact]
-    public async Task ExpiredOwnershipHasNoAccess()
-    {
-        var assignment = _h.Rbac.Assign(_me.AccountId, _h.Rbac.SeedSystem("BUSINESS_OWNER"), ScopeType.COMPANY, _company);
-        assignment.ExpiresAt = FixedClock.T0;
-
-        Assert.Null(await Access());
-    }
 }

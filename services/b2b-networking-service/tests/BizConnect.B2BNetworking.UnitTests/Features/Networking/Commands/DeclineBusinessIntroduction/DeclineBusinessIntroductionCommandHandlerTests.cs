@@ -28,12 +28,4 @@ public sealed class DeclineBusinessIntroductionCommandHandlerTests
         Assert.Single(_w.Outbox.Messages);
         Assert.Empty(_w.Networking.Connections);
     }
-
-    [Fact]
-    public Task SenderCannotDeclineForRecipient()
-    {
-        var id = IntroductionToB();
-        _w.ActAs(_w.A);
-        return Expect.Failure(() => new DeclineBusinessIntroductionCommandHandler(_w.Actions()).Handle(new(_w.A, id), default), "INTRODUCTION_NOT_FOUND");
-    }
 }

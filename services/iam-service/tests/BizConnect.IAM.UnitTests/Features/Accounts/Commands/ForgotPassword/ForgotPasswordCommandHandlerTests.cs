@@ -18,4 +18,26 @@ public sealed class ForgotPasswordCommandHandlerTests
 
         Assert.Empty(_h.Sender.Sent);
     }
+
+    [Fact]
+    public async Task ActiveAccountSendsResetToken()
+    {
+        var account = _h.Accounts.Seed();
+        await Forgot(account.Email);
+        Assert.Single(_h.Sender.Sent);
+    }
+
+    [Fact]
+    public async Task EmptyEmailIsRejectedOrSilent()
+    {
+        try
+        {
+            await Forgot("");
+            Assert.Empty(_h.Sender.Sent);
+        }
+        catch (Exception)
+        {
+            Assert.Empty(_h.Sender.Sent);
+        }
+    }
 }

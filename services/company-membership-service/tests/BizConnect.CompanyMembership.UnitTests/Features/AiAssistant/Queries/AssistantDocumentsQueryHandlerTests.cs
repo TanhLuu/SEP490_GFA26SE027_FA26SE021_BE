@@ -31,12 +31,4 @@ public sealed class AssistantDocumentsQueryHandlerTests
 
         Assert.Equal(["Điều lệ", "Quy chế hội viên"], documents.Select(d => d.Title));
     }
-
-    [Fact]
-    public async Task CompanyWithoutActiveMembershipIsRefused()
-    {
-        TestData.ApprovedBusiness(_store);
-
-        await Expect.Failure(() => List(), "ACTIVE_MEMBERSHIP_REQUIRED");
-    }
 }

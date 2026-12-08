@@ -24,7 +24,4 @@ public sealed class MarkAllNotificationsReadCommandHandlerTests
         Assert.All(_store.Rows.Where(r => r.AccountId == _me), r => Assert.NotNull(r.View.ReadAt));
         Assert.Null(_store.Rows.Single(r => r.AccountId == other).View.ReadAt);
     }
-
-    [Fact]
-    public async Task NothingUnreadMarksNothing() => Assert.Equal(0, await MarkAll());
 }

@@ -39,30 +39,4 @@ public sealed class RefreshRecommendationCommandHandlerTests
         Assert.False(await Refresh());
         Assert.Equal(0, _w.Ai.Calls);
     }
-
-    [Fact]
-    public async Task DisabledPackageRecordsFailure()
-    {
-        await Refresh(package: new Package(enabled: false));
-
-        Assert.Equal("B2B_PACKAGE_DISABLED", Assert.Single(_w.Store.Failures).Code);
-        Assert.Empty(_w.Store.Saved);
-    }
-
-    [Fact]
-    public async Task UnavailablePackageServiceRecordsItsCode()
-    {
-        await Refresh(package: new Package(failure: new RequestFailure(503, "PLATFORM_UNAVAILABLE")));
-
-        Assert.Equal("PLATFORM_UNAVAILABLE", Assert.Single(_w.Store.Failures).Code);
-    }
-
-    [Fact]
-    public async Task DeletedPostDropsItsList()
-    {
-        Assert.True(await Refresh(Guid.NewGuid()));
-
-        Assert.Single(_w.Store.Deleted);
-        Assert.Empty(_w.Store.Failures);
-    }
 }

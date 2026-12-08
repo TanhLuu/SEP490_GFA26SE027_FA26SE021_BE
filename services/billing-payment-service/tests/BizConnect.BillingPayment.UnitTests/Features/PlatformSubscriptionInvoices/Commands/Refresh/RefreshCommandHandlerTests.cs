@@ -34,4 +34,14 @@ public sealed class RefreshCommandHandlerTests
         var (_, otherIntent) = _w.PlatformCheckout();
         return Expect.Failure(() => Refresh(invoice.SourceId, invoice.InvoiceId, otherIntent.PaymentIntentId), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
     }
+
+    [Fact]
+    public async Task PendingCheckoutDoesNotSettleInvoice()
+    {
+        var (invoice, intent) = _w.PlatformCheckout();
+        _w.PayOs.Query = o => Make.State(o, 2000000m, "PENDING");
+        var view = await Refresh(invoice.SourceId, invoice.InvoiceId, intent.PaymentIntentId);
+        Assert.Equal(PaymentIntentStatus.PENDING, view.Status);
+        Assert.Equal(InvoiceStatus.ISSUED, invoice.Status);
+    }
 }

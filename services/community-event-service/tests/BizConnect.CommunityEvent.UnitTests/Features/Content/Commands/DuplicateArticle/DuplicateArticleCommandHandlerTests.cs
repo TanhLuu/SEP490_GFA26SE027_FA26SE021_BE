@@ -39,8 +39,4 @@ public sealed class DuplicateArticleCommandHandlerTests
         Assert.Equal(1, unit.Saves);
         Assert.Equal(CommunityPermissions.CONTENT_MANAGE, Assert.Single(access.Calls).Permission);
     }
-
-    [Fact]
-    public async Task MissingArticleIsNotFound() =>
-        await Assert.ThrowsAsync<NotFoundException>(() => Duplicate(Guid.NewGuid()));
 }

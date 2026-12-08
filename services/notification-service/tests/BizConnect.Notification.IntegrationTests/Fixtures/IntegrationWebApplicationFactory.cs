@@ -21,6 +21,7 @@ namespace BizConnect.Notification.IntegrationTests.Fixtures;
 public sealed class TestBoundaries : ITrustedNotificationIdentity, IEmailTransport, IMobilePushTransport,
     IFcmRuntimeConfigurationSource, IInAppNotificationPublisher
 {
+    public Task InboxChangedAsync(Guid accountId, CancellationToken ct) => Task.CompletedTask;
     public Guid Account { get; set; } = Guid.NewGuid();
     public ConcurrentQueue<TransientEmail> Emails { get; } = new();
     public ConcurrentQueue<(Guid Recipient, PushContent Content)> Pushes { get; } = new();

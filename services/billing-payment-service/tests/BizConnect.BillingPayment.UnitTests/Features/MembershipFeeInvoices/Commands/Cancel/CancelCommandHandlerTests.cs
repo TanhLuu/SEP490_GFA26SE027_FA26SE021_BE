@@ -30,4 +30,8 @@ public sealed class CancelCommandHandlerTests
     [Fact]
     public Task PaidInvoiceCannotBeCancelled() =>
         Expect.Failure(() => Cancel(_w.MemberInvoice(status: InvoiceStatus.PAID)), "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
+
+    [Fact]
+    public Task OtherCompanyCannotCancel() =>
+        Assert.ThrowsAsync<BillingException>(() => Cancel(_w.MemberInvoice(), company: Guid.NewGuid()));
 }

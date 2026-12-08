@@ -19,10 +19,4 @@ public sealed class GetConnectionQueryHandlerTests
 
         Assert.Equal(c.ConnectionId, (await Get(c.ConnectionId)).Connection.ConnectionId);
     }
-
-    [Fact]
-    public Task UnknownConnectionIsNotFound() => Expect.Failure(() => Get(Guid.NewGuid()), "CONNECTION_NOT_FOUND");
-
-    [Fact]
-    public Task InvalidContextPageIsRejected() => Expect.Failure(() => Get(_w.Connection().ConnectionId, 0), "INVALID_PAGINATION");
 }

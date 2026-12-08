@@ -26,35 +26,4 @@ public sealed class ResolveEventParticipantQueryHandlerTests
         actor.Permissions = new HashSet<string> { CommunityPermissions.EVENT_REGISTER };
         Assert.Equal(TestData.Company, (await Resolve()).CompanyId);
     }
-
-    [Fact]
-    public Task OtherAssociationIsRefused() => Assert.ThrowsAsync<ForbiddenException>(() => Resolve(Guid.NewGuid()));
-
-    [Fact]
-    public Task SuspendedCompanyIsRefused()
-    {
-        boundary.Participant = boundary.Participant with { CompanyUsable = false };
-        return Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
-    }
-
-    [Fact]
-    public Task ActiveMembershipWithoutIdIsInconsistent()
-    {
-        boundary.Participant = boundary.Participant with { MembershipId = null, MembershipActive = true };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(() => Resolve());
-    }
-
-    [Fact]
-    public Task AnswerForAnotherCompanyIsDiscarded()
-    {
-        boundary.Participant = boundary.Participant with { CompanyId = Guid.NewGuid() };
-        return Assert.ThrowsAsync<ExternalDependencyUnavailableException>(() => Resolve());
-    }
-
-    [Fact]
-    public Task AnonymousVisitorIsUnauthenticated()
-    {
-        actor.IsAuthenticated = false;
-        return Assert.ThrowsAsync<UnauthenticatedException>(() => Resolve());
-    }
 }

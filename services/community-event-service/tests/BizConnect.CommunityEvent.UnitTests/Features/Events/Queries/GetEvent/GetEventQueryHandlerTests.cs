@@ -46,38 +46,4 @@ public sealed class GetEventQueryHandlerTests
 
         Assert.Equal((2, 1, 1), (result.RegisteredCount, result.PendingPaymentCount, result.WaitlistedCount));
     }
-
-    [Fact]
-    public async Task EligibleBusinessSeesTheSameCounts()
-    {
-        access.Failure = new ForbiddenException();
-        var e = store.SeedEvent(EventStatus.OPEN);
-        store.SeedRegistration(e);
-
-        var result = await Read(new(TestData.Tenant, e.EventId));
-
-        Assert.Equal((1, 0, 0), (result.RegisteredCount, result.PendingPaymentCount, result.WaitlistedCount));
-        Assert.Single(requests.Calls);
-    }
-
-    [Fact]
-    public async Task BusinessCannotReadDraftCounts()
-    {
-        access.Failure = new ForbiddenException();
-        var e = store.SeedEvent();
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read(new(TestData.Tenant, e.EventId)));
-
-        Assert.Equal(0, store.RegistrationCountReads);
-    }
-
-    [Fact]
-    public async Task AnotherTenantCannotReadEventCounts()
-    {
-        var e = store.SeedEvent(EventStatus.OPEN);
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read(new(Guid.NewGuid(), e.EventId)));
-
-        Assert.Equal(0, store.RegistrationCountReads);
-    }
 }

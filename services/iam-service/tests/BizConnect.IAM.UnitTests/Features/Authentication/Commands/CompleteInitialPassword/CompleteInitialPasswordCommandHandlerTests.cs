@@ -43,4 +43,11 @@ public sealed class CompleteInitialPasswordCommandHandlerTests
         await Expect.Failure(() => CompleteInitial("Temp1!aaaa"), "PASSWORD_UNCHANGED");
         Assert.True(_h.Accounts.Credentials[account.AccountId].MustChangePassword);
     }
+
+    [Fact]
+    public async Task WeakPasswordIsRejectedAtBoundary()
+    {
+        PendingInitial();
+        await Assert.ThrowsAnyAsync<Exception>(() => CompleteInitial("short"));
+    }
 }

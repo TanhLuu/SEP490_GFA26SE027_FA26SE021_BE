@@ -40,4 +40,11 @@ public sealed class RequestVerificationInfoCommandHandlerTests
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact]
+    public async Task MissingCaseThrowsBusinessException()
+    {
+        await Assert.ThrowsAnyAsync<BusinessException>(() =>
+            new RequestVerificationInfoCommandHandler(_w.Actions(), _w.Store).Handle(new(Guid.NewGuid(), new() { Version = 1, Reason = "Missing docs", DueDays = 7 }), default));
+    }
 }

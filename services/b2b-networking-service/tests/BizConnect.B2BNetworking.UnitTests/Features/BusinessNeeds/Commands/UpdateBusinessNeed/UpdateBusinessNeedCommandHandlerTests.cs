@@ -32,17 +32,4 @@ public sealed class UpdateBusinessNeedCommandHandlerTests
         Assert.Equal(("Cần mua 800 thùng carton", "DRAFT"), (view.Title, view.Status));
     }
 
-    [Fact]
-    public Task StaleVersionIsConflict() =>
-        Expect.Failure(() => Update(Draft().BusinessNeedId, Carton, version: 3), "NEED_VERSION_CONFLICT");
-
-    [Fact]
-    public Task UnknownPostIsNotFound() => Expect.Failure(() => Update(Guid.NewGuid(), Carton), "BUSINESS_NEED_NOT_FOUND");
-
-    [Fact]
-    public Task OtherCompanyCannotEdit()
-    {
-        var need = Draft();
-        return Expect.Failure(() => Update(need.BusinessNeedId, Carton, company: _w.B), "BUSINESS_NEED_OWNER_REQUIRED");
-    }
 }

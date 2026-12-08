@@ -29,12 +29,4 @@ public sealed class ReadInsightSnapshotQueryHandlerTests
         var end = start.AddDays(1);
         await Assert.ThrowsAsync<ArgumentException>(() => Handle(TestData.TenantId, start.AddHours(1), end));
     }
-
-    [Fact]
-    public async Task MissingTenantThrows()
-    {
-        var start = BizConnect.Time.VietnamTime.DayStart(TestData.Now);
-        var end = start.AddDays(1);
-        await Assert.ThrowsAsync<ArgumentException>(() => Handle(null, start, end));
-    }
 }

@@ -35,4 +35,11 @@ public sealed class PaymentSynchronizeKnownCommandHandlerTests
         Assert.Equal(TestData.T0, intent.UpdatedAt);
         Assert.Equal(PaymentIntentStatus.PENDING, intent.Status);
     }
+
+    [Fact]
+    public async Task UnknownIntentIsNotFound()
+    {
+        await Expect.Failure(() => Synchronize(Guid.NewGuid()), "PAYMENT_INTENT_NOT_FOUND");
+        Assert.Empty(_w.Ledger.Transactions);
+    }
 }

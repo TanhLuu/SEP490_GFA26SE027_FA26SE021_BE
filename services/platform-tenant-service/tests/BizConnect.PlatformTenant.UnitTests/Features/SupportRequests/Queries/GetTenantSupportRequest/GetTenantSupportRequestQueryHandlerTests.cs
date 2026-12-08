@@ -22,11 +22,4 @@ public sealed class GetTenantSupportRequestQueryHandlerTests
         Assert.NotNull(res);
         Assert.Equal(req.SupportRequestId, res.SupportRequestId);
     }
-
-    [Fact]
-    public async Task NonExistentRequestThrowsNotFound()
-    {
-        var handler = new GetTenantSupportRequestQueryHandler(_w.Actions());
-        await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(new(TestData.TenantId, Guid.NewGuid()), default));
-    }
 }

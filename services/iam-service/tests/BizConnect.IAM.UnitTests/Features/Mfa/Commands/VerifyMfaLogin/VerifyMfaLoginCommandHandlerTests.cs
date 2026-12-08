@@ -18,4 +18,20 @@ public sealed class VerifyMfaLoginCommandHandlerTests
         Assert.EndsWith("-otp", pair.AccessToken);
         Assert.Equal(FixedClock.T0, _f.Session.MfaVerifiedAt);
     }
+
+    [Fact]
+    public Task WrongCodeIsRejected()
+    {
+        _f.ActiveFactor();
+        _f.ChallengeIssued();
+        return Assert.ThrowsAnyAsync<Exception>(() => _f.VerifyLogin("000000"));
+    }
+
+    [Fact]
+    public Task BlankCodeIsRejected()
+    {
+        _f.ActiveFactor();
+        _f.ChallengeIssued();
+        return Assert.ThrowsAnyAsync<Exception>(() => _f.VerifyLogin("   "));
+    }
 }

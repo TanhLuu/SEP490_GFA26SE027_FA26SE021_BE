@@ -27,3 +27,11 @@ class TestExplainCommandHandler:
         with pytest.raises(ExecutionError) as error:
             await handlers.ExplainCommandHandler(database(), Settings()).handle(ExplainCommand(SimpleNamespace()))
         assert error.value.code == ErrorCode.EXPLANATION_INVALID_RESPONSE
+
+    async def test_empty_explanation_content_is_returned(self, stub_service):
+        stub_service(handlers, "create_recommendation_explanation_service", "explain",
+                     result=SimpleNamespace(content=""))
+
+        result = await handlers.ExplainCommandHandler(database(), Settings()).handle(ExplainCommand(SimpleNamespace()))
+
+        assert result.content == ""

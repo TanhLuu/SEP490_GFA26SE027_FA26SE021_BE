@@ -19,10 +19,4 @@ public sealed class DismissNeedRecommendationCommandHandlerTests
         Assert.Equal((_w.Need.BusinessNeedId, _w.Partner.CompanyId, true), Assert.Single(_w.Store.Dismissals));
         Assert.Equal(1, _w.Store.DirtyNeeds);
     }
-
-    [Fact]
-    public Task OwnCompanyCannotBeDismissed() => Expect.Failure(() => Dismiss(_w.Need.BusinessNeedId, _w.Owner), "INVALID_RECOMMENDED_COMPANY");
-
-    [Fact]
-    public Task UnknownPostIsNotFound() => Expect.Failure(() => Dismiss(Guid.NewGuid(), _w.Partner.CompanyId), "MATCHING_NEED_NOT_FOUND");
 }

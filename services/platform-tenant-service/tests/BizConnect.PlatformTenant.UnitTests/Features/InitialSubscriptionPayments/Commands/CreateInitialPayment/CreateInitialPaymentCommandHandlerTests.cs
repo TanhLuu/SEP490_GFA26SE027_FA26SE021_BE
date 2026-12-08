@@ -27,4 +27,18 @@ public sealed class CreateInitialPaymentCommandHandlerTests
         Assert.Equal(("CREATE_PAYMENT", TestData.TenantId), (call.Operation, call.Tenant));
         Assert.Equal(_store.Tenant!.Subscriptions[0].SubscriptionId, call.Subscription);
     }
+
+    [Fact]
+    public async Task UnauthorizedActorThrows()
+    {
+        _actor.AccountId = Guid.NewGuid();
+        await Assert.ThrowsAnyAsync<Exception>(() => Create());
+    }
+
+    [Fact]
+    public async Task EmptyRegistrationIdBoundaryThrows()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            new CreateInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(Guid.Empty, Guid.NewGuid()), default));
+    }
 }

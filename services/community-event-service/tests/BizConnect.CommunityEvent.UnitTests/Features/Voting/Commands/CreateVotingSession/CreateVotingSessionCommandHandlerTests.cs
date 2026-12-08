@@ -30,4 +30,15 @@ public sealed class CreateVotingSessionCommandHandlerTests
         Assert.Single(store.Sessions);
         Assert.Equal(1, store.Saves);
     }
+
+    [Fact]
+    public Task MissingPermissionIsForbidden()
+    {
+        access.Failure = new ForbiddenException();
+        return Assert.ThrowsAsync<ForbiddenException>(() => Create(new(TestData.Tenant, VotingData.Request())));
+    }
+
+    [Fact]
+    public Task BlankTitleIsRejectedAtBoundary() =>
+        Assert.ThrowsAnyAsync<Exception>(() => Create(new(TestData.Tenant, VotingData.Request() with { Title = "   " })));
 }

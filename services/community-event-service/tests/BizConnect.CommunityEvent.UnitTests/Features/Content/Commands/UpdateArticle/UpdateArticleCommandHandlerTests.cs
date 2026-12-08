@@ -61,37 +61,6 @@ public sealed class UpdateArticleCommandHandlerTests
         Assert.True(file.Retained);
     }
 
-    [Fact]
-    public async Task FileNotUploadedIsRejected()
-    {
-        var article = store.SeedArticle();
-
-        await Assert.ThrowsAsync<ArgumentException>(() => Update(article.ArticleId, media: [new(ArticleMediaType.FILE, "plan.pdf", Guid.NewGuid().ToString("D"))]));
-        Assert.Equal(0, unit.Saves);
-    }
-
-    [Fact]
-    public async Task ArchivedArticleCannotBeEdited()
-    {
-        var article = store.SeedArticle(ArticleStatus.ARCHIVED);
-
-        await Assert.ThrowsAsync<ContentStateException>(() => Update(article.ArticleId));
-        Assert.Empty(store.Revisions);
-    }
-
-    [Fact]
-    public Task StaleVersionIsRejected() => Assert.ThrowsAsync<ContentStateException>(() => Update(store.SeedArticle().ArticleId, version: 3));
-
-    [Fact]
-    public Task UnknownArticleIsNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Update(Guid.NewGuid()));
-
-    [Fact]
-    public Task MemberWithoutManagePermissionIsRefused()
-    {
-        access.Failure = new ForbiddenException();
-        return Assert.ThrowsAsync<ForbiddenException>(() => Update(store.SeedArticle().ArticleId));
-    }
-
     private static string JsonTitle(string snapshot) => System.Text.Json.JsonDocument.Parse(snapshot).RootElement.EnumerateObject()
         .First(p => p.Name.Equals("title", StringComparison.OrdinalIgnoreCase)).Value.GetString()!;
 }

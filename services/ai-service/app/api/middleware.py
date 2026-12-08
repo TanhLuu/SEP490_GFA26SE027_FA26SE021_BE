@@ -8,7 +8,7 @@ from app.api.errors import safe_error
 from app.core.errors import BoundaryError
 from app.api.dependencies.service_auth import bearer, require_service_call
 from app.auth.service_jwt import AuthError
-from app.documents.upload import UPLOAD_PATH, MULTIPART_OVERHEAD_BYTES
+from app.documents.upload import UPLOAD_PATHS, MULTIPART_OVERHEAD_BYTES
 
 
 class InternalBodyLimitMiddleware:
@@ -28,7 +28,7 @@ class InternalBodyLimitMiddleware:
         async def reject(code, status):
             await safe_error(Request(scope), code, status)(scope, receive, no_store)
 
-        is_upload = path == UPLOAD_PATH and scope.get("method") == "POST"
+        is_upload = path in UPLOAD_PATHS and scope.get("method") == "POST"
         is_candidate_projection = path == "/internal/ai/match-candidates" and scope.get("method") == "PUT"
         # Authenticate upload before receiving body or allocating parser/spool
         # resources. JSON endpoints preserve the previous outer byte limit.

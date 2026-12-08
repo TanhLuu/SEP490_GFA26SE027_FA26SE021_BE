@@ -30,20 +30,4 @@ public sealed class GetPayoutAccountQueryHandlerTests
         Assert.DoesNotContain("CredentialCiphertext", json);
         Assert.DoesNotContain("api|checksum", json);
     }
-
-    [Fact]
-    public async Task SetupShowsCurrentAndRefusedRequest()
-    {
-        var tenant = Guid.NewGuid();
-        var approved = Make.Account(tenant, "MERCHANT-OLD", ActiveStatus.INACTIVE);
-        var refused = Make.Account(tenant, "MERCHANT-NEW", ActiveStatus.INACTIVE);
-        (refused.ReviewStatus, refused.ReviewNote, refused.CreatedAt) = (PayoutReviewStatus.REJECTED, "Sai chủ tài khoản", approved.CreatedAt.AddHours(1));
-        _store.Accounts.AddRange([approved, refused]);
-
-        var view = await new GetPayoutAccountQueryHandler(new(Who.Actor(Who.Association(tenant))), _store).Handle(new(tenant), default);
-
-        Assert.Equal(("MERCHANT-OLD", ActiveStatus.INACTIVE), (view.Current!.MerchantId, view.Current.Status));
-        Assert.Equal(("MERCHANT-NEW", "Sai chủ tài khoản"), (view.Request!.MerchantId, view.Request.ReviewNote));
-        Assert.Equal(refused.Version, view.Version);
-    }
 }

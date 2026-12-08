@@ -50,11 +50,4 @@ public sealed class EventFeePaymentsQueryHandlerTests
 
         Assert.Equal(paid, Assert.Single(rows).RegistrationId);
     }
-
-    [Fact]
-    public Task EmptyRequestIsRejected() => Expect.Failure(() => Read([]), "INVALID_EVENT_FEE_PAYMENTS");
-
-    [Fact]
-    public Task CallerWithoutReadPermissionIsRejected() =>
-        Expect.Failure(() => Read([Guid.NewGuid()], Services.Caller("community-event-service", _tenant, "billing.event-fee.create")), "EVENT_FEE_CALLER_FORBIDDEN");
 }

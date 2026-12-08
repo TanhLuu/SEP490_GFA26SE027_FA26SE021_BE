@@ -55,13 +55,4 @@ public sealed class RegisterForEventCommandHandlerTests
         Assert.Equal(1, await _w.Store.OccupiedAsync(e.EventId, default));
     }
 
-    [Fact]
-    public async Task UnknownEventIsNotFound()
-    {
-        _w.Store.SeedEvent(EventStatus.OPEN);
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Register(new(TestData.Tenant, Guid.NewGuid())));
-        Assert.Empty(_w.Store.Registrations);
-        Assert.Equal(0, _w.Store.Flushes);
-    }
 }

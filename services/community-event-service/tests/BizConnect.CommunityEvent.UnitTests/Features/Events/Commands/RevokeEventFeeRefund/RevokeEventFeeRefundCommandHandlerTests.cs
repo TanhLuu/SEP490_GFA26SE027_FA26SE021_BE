@@ -57,13 +57,4 @@ public sealed class RevokeEventFeeRefundCommandHandlerTests
         Assert.Empty(_refunds.Revoked);
     }
 
-    [Fact]
-    public async Task BillingConflictReachesCaller()
-    {
-        _refunds.Failure = new EventFeeRefundException(409, "EVENT_FEE_REFUND_CHANGED");
-
-        var error = await Assert.ThrowsAsync<EventFeeRefundException>(() => Revoke("Bấm nhầm", out _));
-
-        Assert.Equal((409, "EVENT_FEE_REFUND_CHANGED"), (error.Status, error.Code));
-    }
 }

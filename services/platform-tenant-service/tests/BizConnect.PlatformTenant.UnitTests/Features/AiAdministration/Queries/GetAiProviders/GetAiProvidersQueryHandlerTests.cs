@@ -18,11 +18,4 @@ public sealed class GetAiProvidersQueryHandlerTests
     {
         var res = await new GetAiProvidersQueryHandler(Actions()).Handle(new("corr"), default); Assert.Same(_ai.Result, res); Assert.Equal(AiAdminOperation.Providers, _ai.Calls[0].Operation);
     }
-
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        _actor.IsSuperAdmin = false;
-        await Assert.ThrowsAsync<ForbiddenException>(() => new GetAiProvidersQueryHandler(Actions()).Handle(new("corr"), default));
-    }
 }

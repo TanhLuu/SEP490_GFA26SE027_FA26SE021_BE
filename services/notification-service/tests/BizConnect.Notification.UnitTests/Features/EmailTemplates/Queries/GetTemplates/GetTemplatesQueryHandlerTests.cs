@@ -23,7 +23,4 @@ public sealed class GetTemplatesQueryHandlerTests
         Assert.Equal(2, templates.Single(t => t.NotificationTemplateId == reset.NotificationTemplateId).Versions.Length);
         Assert.Empty(templates.Single(t => t.NotificationTemplateId == verify.NotificationTemplateId).Versions);
     }
-
-    [Fact]
-    public async Task NoTemplateGivesEmptyList() => Assert.Empty(await new GetTemplatesQueryHandler(_store).Handle(new GetTemplatesQuery(), default));
 }

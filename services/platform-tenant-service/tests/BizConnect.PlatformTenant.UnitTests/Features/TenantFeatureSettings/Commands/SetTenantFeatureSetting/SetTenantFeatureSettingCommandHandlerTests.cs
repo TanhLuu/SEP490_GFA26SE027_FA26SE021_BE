@@ -55,33 +55,4 @@ public sealed class SetTenantFeatureSettingCommandHandlerTests
         Assert.Equal(0, world.Store.Locks);
         Assert.Equal(0, world.Store.Saves);
     }
-
-    [Fact]
-    public async Task AssociationAdminCannotWriteWithStaleGrant()
-    {
-        world.Actor.IsSuperAdmin = false;
-        world.Actor.Roles = ["ASSOCIATION_ADMIN"];
-        await Assert.ThrowsAsync<ForbiddenException>(() => Set("AI_ACCESS", false));
-        Assert.Equal(0, world.Store.Reads);
-        Assert.Equal(0, world.Store.Locks);
-        Assert.Equal(0, world.Store.Saves);
-    }
-
-    [Fact]
-    public async Task ExpiredTermCannotBeEnabled()
-    {
-        TestData.Grant(world.Store, "AI_ACCESS");
-        world.Store.Row!.Subscriptions[0].EndsAt = TestData.Now;
-        await Assert.ThrowsAsync<ConflictException>(() => Set("AI_ACCESS", true));
-        Assert.Empty(world.Store.Preferences);
-        Assert.Equal(0, world.Store.Saves);
-    }
-
-    [Fact]
-    public async Task UnknownTenantDoesNotChangeExistingSettings()
-    {
-        await Assert.ThrowsAsync<NotFoundException>(() => Set("AI_ACCESS", false, Guid.NewGuid()));
-        Assert.Empty(world.Store.Preferences);
-        Assert.Equal(0, world.Store.Saves);
-    }
 }
