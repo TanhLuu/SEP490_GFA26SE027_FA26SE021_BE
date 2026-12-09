@@ -10,7 +10,6 @@ from app.features.assistant.assistant_grounding import body
 from app.features.assistant.document_evidence import EvidenceQuote,json_object,source_quote,DocumentAnswerValidator
 from app.features.assistant.document_read_budget import fits
 from app.features.assistant.long_document_evidence import explicit_package_deadline
-from app.features.execution.output_validation import evidence_numbers
 from app.features.execution.schemas import ExecutionRequest,Message
 from app.prompts.registry import PromptContract
 
@@ -108,24 +107,6 @@ def review_messages(question,quotes,resolved_question=None):
     if resolved_question and resolved_question!=question:payload['resolved_question']=resolved_question
     return (Message(role='system',content=REVIEW_PROMPT.instruction),
         Message(role='user',content=json.dumps(payload,ensure_ascii=False)))
-
-
-def verify_overview(draft, quotes, boundaries, validator):
-    """Retain source-backed boundary facts in an explicitly requested overview."""
-    proof = [{'source': index, 'quote': quote.quote} for index, quote in enumerate(quotes, 1)]
-    required = [row for row, quote in zip(proof, quotes) if quote in boundaries]
-    if draft:
-        sections = json.loads(draft)['sections']
-        if all(any(row['source'] in section['sources']
-                   and evidence_numbers(row['quote']) <= evidence_numbers(section['text'])
-                   for section in sections) for row in required):
-            try:
-                proved_draft(draft, proof, quotes, validator.maximum, validator.question,
-                             validator.language, validator.max_sections)
-                return draft, False
-            except ExecutionError:
-                pass
-    return validator.validate(json.dumps(extracted_sections(required), ensure_ascii=False)), True
 
 
 async def review_evidence(execution,command,question,quotes,window,*,resolved_question=None):

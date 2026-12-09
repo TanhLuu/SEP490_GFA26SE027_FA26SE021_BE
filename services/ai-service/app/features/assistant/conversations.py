@@ -321,7 +321,7 @@ class ConversationService:
             # the user's current selection.
             allowed = tuple(request.association_document_ids or ())
             document_ids = tuple(identity for identity in (request.document_selection_ids or allowed) if identity in allowed)
-        elif request.document_selection_ids and (summary or plan.operation=='COMPARE') and not plan.document_indices:
+        elif request.document_selection_ids and not plan.document_indices:
             document_ids=tuple(request.document_selection_ids)
         elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
             document_ids=previous_documents or None

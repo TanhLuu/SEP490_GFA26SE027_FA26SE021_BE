@@ -45,7 +45,7 @@ _STYLES = {
 }
 
 
-def synthesis_contract(settings,document_count=1,*,per_document=False):
+def synthesis_contract(settings,document_count=1,*,per_document=False,summary=False):
     name = getattr(settings, 'assistant_answer_style', 'STANDARD')
     if name not in _STYLES:
         raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
@@ -59,6 +59,10 @@ def synthesis_contract(settings,document_count=1,*,per_document=False):
             'If a requested detail is absent, state what is missing instead of filling it from another topic. '
             'Source coverage takes priority over the preferred paragraph count.')
     version = 'document-synthesis-v5-' + name.lower()
+    if summary:
+        version = 'document-summary-v1-' + name.lower()
+        instruction += (' Summarize the main points across all supplied parts, including later sections. '
+            'Group related points and cite each source you use. Keep key exceptions and differences.')
     if per_document:
         maximum = 1
         version = 'document-source-v1'

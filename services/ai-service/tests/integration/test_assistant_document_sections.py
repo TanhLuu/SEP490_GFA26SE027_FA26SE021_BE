@@ -22,6 +22,44 @@ POLICY = (
 NO_EVIDENCE = "Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc."
 
 
+@pytest.mark.parametrize('citation_limit', [16, 2])
+async def test_overview_reads_all_articles_and_labels_any_synthesis_limit(ai_host, citation_limit):
+    facts = (
+        'Doanh nghiệp nộp hồ sơ và xác nhận chấp hành quy chế hội viên.',
+        'Mỗi doanh nghiệp được cử tối đa hai người tham dự chương trình.',
+        'Gói hội viên kéo dài sáu tháng kể từ ngày hồ sơ được duyệt.',
+        'Doanh nghiệp gửi đề nghị gia hạn trước khi gói hết hiệu lực.',
+        'Hội viên được đăng nhu cầu giao thương trong phạm vi hiệp hội.',
+        'Hiệp hội thông báo bằng văn bản khi tạm ngừng tư cách hội viên.',
+        'Ban Hội viên tiếp nhận các đề nghị hỗ trợ qua văn phòng hiệp hội.',
+    )
+    intro = 'DỮ LIỆU MẪU BIZCONNECT — EVAL-01. Đây là tài liệu minh họa dùng trong buổi hướng dẫn.'
+    policy = intro + '\n\n' + '\n\n'.join(f'Điều {number}. Quy định\n{fact}'
+        for number, fact in enumerate(facts, 1))
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(tenant, policy, title='Quy chế hội viên')
+    ai_host.settings.document_read_max_citations = citation_limit
+    ai_host.models.answer_outputs = [{'sections': []}]
+    question = 'Tóm tắt nội dung chính của tài liệu giúp tôi.'
+    response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
+        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
+        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
+    })
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    coverage = answer['read_coverage']
+    assert coverage['chunks_read'] == coverage['chunks_available'] == 8
+    assert coverage['partial'] == (citation_limit == 2)
+    if citation_limit == 2:
+        assert answer['content'].startswith('Đã đọc đủ các đoạn')
+        assert len(answer['citations']) == 2
+        assert facts[-1] in answer['content']
+    else:
+        assert 'Đây là tài liệu minh họa' in answer['content']
+        assert all(fact in answer['content'] for fact in facts)
+        assert len(answer['citations']) == 8
+
+
 def available(sources, facts, key):
     return [{key: fact, 'source': source['source']}
             for fact in facts for source in sources if fact in source['quote']]

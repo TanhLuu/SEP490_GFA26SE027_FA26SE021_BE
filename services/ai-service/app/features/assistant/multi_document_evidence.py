@@ -144,17 +144,39 @@ async def review_documents(execution,command,question,quotes,window,max_calls,*,
     return ReviewedDocuments(tuple(found),partial,len(limited),tuple(read_hits.values()))
 
 
-async def paraphrase_by_document(quotes, validator, synthesize):
+def quote_groups(quotes):
     groups = {}
     for index, quote in enumerate(quotes, 1):
         groups.setdefault(document_key(quote), []).append(index)
+    return tuple(groups.values())
+
+
+def summary_excerpt(text):
+    if is_vietnamese_prose(text):
+        return text
+    # Display the policy paragraph after a labeled document reference.
+    heading = re.match(r'^[^.!?\n—]+\s+—\s+[A-Z][A-Z0-9]*[-/]\d[\w/-]*\.\s+', text)
+    if heading:
+        excerpt = text[heading.end():].strip()
+        if len(excerpt) >= 24 and is_vietnamese_prose(excerpt):
+            return excerpt
+    return text
+
+
+async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False, display=None):
+    groups = quote_groups(quotes)
+    if summary:
+        groups = round_robin([[group[start:start + 4] for start in range(0, len(group), 4)]
+                              for group in groups])
     rows, used = [], set()
-    for indices in list(groups.values())[:validator.max_sections]:
+    for indices in groups[:validator.max_sections]:
         scoped = tuple(quotes[index - 1] for index in indices)
-        if all(is_vietnamese_prose(body(quote.quote)) for quote in scoped):
+        texts = ([display[index - 1] for index in indices] if display is not None
+                 else [body(quote.quote) for quote in scoped])
+        if all(is_vietnamese_prose(text) for text in texts):
             indices = indices[:4]
-            text = 'Theo tài liệu: ' + '; '.join(
-                '“' + ' '.join(body(quotes[index - 1].quote).split()) + '”' for index in indices)
+            separator = '\n' if summary else '; '
+            text = 'Theo tài liệu: ' + separator.join('“' + ' '.join(text.split()) + '”' for text in texts[:4])
             section = {'text': text, 'sources': indices}
         else:
             try:
@@ -179,11 +201,14 @@ async def paraphrase_by_document(quotes, validator, synthesize):
     return answer, True, len(used) < len(quotes)
 
 
-async def finish_multi_answer(draft,quotes,validator,*,synthesize,reviewed=False,separate_sources=False):
+async def finish_multi_answer(draft,quotes,validator,*,synthesize,reviewed=False,separate_sources=False,summary=False):
     """An omitted source or unsafe merge falls back to separately labelled source extracts."""
     proofs=[{'source':index,'quote':quote.quote} for index,quote in enumerate(quotes,1)]
     required={document_key(quote) for quote in quotes}
-    requires_paraphrase = any(not is_vietnamese_prose(body(quote.quote)) for quote in quotes)
+    display = [body(quote.quote) for quote in quotes]
+    if summary:
+        display = [summary_excerpt(text) for text in display]
+    requires_paraphrase = any(not is_vietnamese_prose(text) for text in display)
     if draft is not None and not json.loads(draft)['sections']:
         if not reviewed:
             # Raw retrieved chunks alone cannot establish relevance.
@@ -195,6 +220,8 @@ async def finish_multi_answer(draft,quotes,validator,*,synthesize,reviewed=False
             cited_per_section = [{document_key(quotes[index-1]) for index in row['sources']} for row in sections]
             indices={index for row in sections for index in row['sources']}
             cited = set().union(*cited_per_section)
+            if summary and indices != set(range(1, len(quotes) + 1)):
+                raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
             if requires_paraphrase:
                 # Verbatim proofs have already been selected independently by
                 # the reader. A comparison needs separately verifiable claims.
@@ -208,24 +235,45 @@ async def finish_multi_answer(draft,quotes,validator,*,synthesize,reviewed=False
         except ExecutionError:
             pass
     if requires_paraphrase:
-        return await paraphrase_by_document(quotes, validator, synthesize)
+        return await paraphrase_by_document(quotes, validator, synthesize, summary=summary, display=display)
+    content, incomplete = _render_source_extracts(quotes, validator, display, summary=summary)
+    return content, True, incomplete
+
+
+def complete_extractive_summary(quotes, validator):
+    """Return an overview only when the validated text retains every excerpt."""
+    display = [summary_excerpt(body(quote.quote)) for quote in quotes]
+    if any(not is_vietnamese_prose(text) for text in display):
+        return None
+    try:
+        content, incomplete = _render_source_extracts(quotes, validator, display, summary=True)
+    except ExecutionError as error:
+        if error.code != ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE:
+            raise
+        return None
+    return None if incomplete else content
+
+
+def _render_source_extracts(quotes, validator, display, *, summary):
     # Labels are server-formatted source metadata, never model-generated authority.
     # Include only those exact titles in this formatter's validation evidence.
     titles=[' '.join((getattr(q.hit,'title',None) or '').split())[:200] for q in quotes]
     titles=[title if title and is_vietnamese_prose(title) else '' for title in titles]
     labelled=replace(validator,quotes=tuple(EvidenceQuote(q.hit,q.quote+'\n'+title) for q,title in zip(quotes,titles)))
-    groups={}
-    for index,quote in enumerate(quotes,1):groups.setdefault(document_key(quote),[]).append(index)
+    groups = quote_groups(quotes)
+    section_keys = {index: (group[0], position // 4 if summary else 0)
+                    for group in groups for position, index in enumerate(group)}
     accepted={};used=set()
-    for index in round_robin(list(groups.values())):
-        key=document_key(quotes[index-1]);proposal={k:list(v) for k,v in accepted.items()}
+    for index in round_robin(groups):
+        key=section_keys[index];proposal={k:list(v) for k,v in accepted.items()}
         proposal.setdefault(key,[]).append(index)
         if len(proposal[key])>4:continue
         rows=[]
         for indices in proposal.values():
             title = titles[indices[0] - 1]
             lead = f'Theo tài liệu “{title}”: ' if title else 'Theo tài liệu: '
-            text=lead+'; '.join('“'+' '.join(body(quotes[i-1].quote).split())+'”' for i in indices)
+            separator = '\n' if summary else '; '
+            text=lead+separator.join('“'+' '.join(display[i-1].split())+'”' for i in indices)
             rows.append({'text':text,'sources':indices})
         try:
             content=labelled.validate(json.dumps({'sections':rows},ensure_ascii=False))
@@ -233,4 +281,4 @@ async def finish_multi_answer(draft,quotes,validator,*,synthesize,reviewed=False
             continue
         accepted=proposal;used.add(index)
     if not accepted:raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
-    return content,True,len(used)<len(quotes)
+    return content, len(used) < len(quotes)
