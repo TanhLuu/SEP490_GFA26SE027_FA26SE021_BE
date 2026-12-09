@@ -5,7 +5,10 @@ import pytest
 
 from app.core.errors import ExecutionError
 from app.features.assistant.document_evidence import DocumentAnswerValidator, EvidenceQuote
-from app.features.assistant.multi_document_evidence import complete_extractive_summary, literal_part_quote, part_question
+from app.features.assistant.multi_document_evidence import (
+    complete_extractive_summary, literal_part_quote, part_question, summary_point,
+)
+from app.features.knowledge.temporal_evidence import complete_calendar_sentences
 
 
 @pytest.mark.parametrize(('question', 'expected'), [
@@ -48,3 +51,16 @@ def test_complete_extract_requires_room_and_vietnamese_prose(maximum, second):
     validator = DocumentAnswerValidator(quotes, maximum, 'Tóm tắt nội dung tài liệu.', 'vi')
 
     assert complete_extractive_summary(quotes, validator) is None
+
+
+def test_compact_summary_keeps_amounts_and_refund_cutoff():
+    essential = ('Phí tham dự là 350.000 đồng mỗi người. '
+                 'Nếu hủy từ ngày 20/12/2026 thì không được hoàn phí.')
+    detail = 'Văn phòng lưu biên bản trong hồ sơ của ban tổ chức.'
+    assert summary_point(f'{essential} {detail}') == essential
+
+
+def test_calendar_completion_preserves_the_summary_list():
+    answer = '- Nộp hồ sơ trước ngày 20/12/2026.\n- Hội phí là 350.000 đồng.'
+    source = 'Nộp hồ sơ trước 17:00 ngày 20/12/2026.'
+    assert complete_calendar_sentences(answer, source) == f'- {source}\n- Hội phí là 350.000 đồng.'

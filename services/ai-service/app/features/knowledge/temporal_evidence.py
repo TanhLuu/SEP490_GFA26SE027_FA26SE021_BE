@@ -99,13 +99,20 @@ def complete_calendar_sentences(answer, evidence):
     """
     source = list(dict.fromkeys(s.strip() for s in re.split(r'(?<=[.!?;])\s+|\n+', evidence)
                                if DATE.search(s) and TIME.search(s) and len(s) <= 700))
-    result = []
-    for sentence in re.split(r'(?<=[.!?;])\s+', answer):
-        dates = {canonical_date(m.group()) for m in DATE.finditer(sentence)}
-        if dates and not TIME.search(sentence):
-            matches = [s for s in source if dates <= {canonical_date(m.group()) for m in DATE.finditer(s)}]
-            if len(matches) == 1:
-                sentence = matches[0]
-        if sentence not in result:
-            result.append(sentence)
-    return ' '.join(result)
+    result, seen = [], set()
+    list_prefix = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+')
+    for line in answer.split('\n'):
+        completed = []
+        for sentence in re.split(r'(?<=[.!?;])[ \t]+', line):
+            dates = {canonical_date(m.group()) for m in DATE.finditer(sentence)}
+            if dates and not TIME.search(sentence):
+                matches = [s for s in source if dates <= {canonical_date(m.group()) for m in DATE.finditer(s)}]
+                if len(matches) == 1:
+                    prefix = list_prefix.match(sentence)
+                    sentence = prefix.group() + list_prefix.sub('', matches[0]) if prefix else matches[0]
+            if sentence not in seen:
+                completed.append(sentence)
+                seen.add(sentence)
+        if completed:
+            result.append(' '.join(completed))
+    return '\n'.join(result)

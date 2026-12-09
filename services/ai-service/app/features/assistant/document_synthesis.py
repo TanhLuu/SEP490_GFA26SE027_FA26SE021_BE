@@ -44,12 +44,24 @@ _STYLES = {
         'counts or steps. Use fewer paragraphs when there is less relevant information.'),
 }
 
+_SUMMARY_STYLES = {
+    'CONCISE': 'Use brief points that state the main rule and its essential qualifications.',
+    'STANDARD': 'Use short points with the important figures, conditions and supporting facts.',
+    'DETAILED': 'Summarize each major part with its relevant details, scope, conditions and exceptions.',
+}
+
 
 def synthesis_contract(settings,document_count=1,*,per_document=False,summary=False):
     name = getattr(settings, 'assistant_answer_style', 'STANDARD')
     if name not in _STYLES:
         raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
     maximum, instruction = _STYLES[name]
+    version = 'document-synthesis-v5-' + name.lower()
+    if summary:
+        version = 'document-summary-v3-' + name.lower()
+        instruction = ('Summarize the main points across all supplied parts, including later sections, '
+            'and cite their sources. Preserve key figures, conditions, exceptions and differences. '
+            'Avoid repeated background and document metadata. ' + _SUMMARY_STYLES[name])
     if document_count>1:
         maximum=max(maximum,document_count)
         instruction+=(' Cover every relevant supplied document, with separate source attribution. '
@@ -58,11 +70,6 @@ def synthesis_contract(settings,document_count=1,*,per_document=False,summary=Fa
             'Do not choose a winner from a larger source version or upload order: those do not prove precedence. '
             'If a requested detail is absent, state what is missing instead of filling it from another topic. '
             'Source coverage takes priority over the preferred paragraph count.')
-    version = 'document-synthesis-v5-' + name.lower()
-    if summary:
-        version = 'document-summary-v1-' + name.lower()
-        instruction += (' Summarize the main points across all supplied parts, including later sections. '
-            'Group related points and cite each source you use. Keep key exceptions and differences.')
     if per_document:
         maximum = 1
         version = 'document-source-v1'
@@ -70,6 +77,9 @@ def synthesis_contract(settings,document_count=1,*,per_document=False,summary=Fa
             'Viết một đoạn. Giữ đúng số tiền, đơn vị, năm, đối tượng và điều kiện. '
             'Trợ lý sẽ gắn nguồn. Không thêm nhãn số nguồn, số tài liệu hoặc số phiên bản vào đoạn trả lời. '
             'Các đoạn nguồn trong lượt này thuộc cùng một tài liệu. Không suy diễn về các tài liệu khác.')
+        if summary:
+            version = 'document-source-summary-v1-' + name.lower()
+            instruction += ' ' + _SUMMARY_STYLES[name]
     prompt = PromptContract('assistant.understanding', version,
         _GROUNDING + '\nAnswer style: ' + name + '. ' + instruction)
     schema = {'type': 'object', 'properties': {'sections': {'type': 'array', 'maxItems': maximum,

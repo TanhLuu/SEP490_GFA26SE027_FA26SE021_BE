@@ -46,6 +46,7 @@ from app.features.assistant.assistant_topic import citation_records, public_cita
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.document_reading import verify_hits
 from app.features.assistant.document_sections import SectionClarification, section_request
+from app.features.assistant.policy_evidence import current_event_question
 
 
 def lock_key(identity):
@@ -298,6 +299,9 @@ class ConversationService:
             plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED', None, None)
         elif overview is not None:
             plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
+        elif current_event_question(message):
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='ALL')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif courtesy:
             # No planner execution exists; the reply below records the turn's own execution.
             plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED',None,None)
