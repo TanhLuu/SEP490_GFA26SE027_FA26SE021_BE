@@ -1,4 +1,5 @@
 """Long-document evidence retrieval against isolated PostgreSQL, without real models."""
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -14,7 +15,7 @@ from tests.integration.test_assistant_long_live import long_text
 pytestmark=pytest.mark.integration
 
 
-async def test_overview_samples_the_tail_and_middle_instead_of_only_the_first_chunks(ai_host):
+async def test_overview_loads_every_chunk_in_order(ai_host):
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant,long_text({80:'The final annual membership fee is 7400000 VND.'}),title='Long policy')
     question='Summarize all selected documents.'
@@ -22,14 +23,50 @@ async def test_overview_samples_the_tail_and_middle_instead_of_only_the_first_ch
         retrieval_query=question,source_types=('ASSOCIATION_DOCUMENT',),association_document_ids=(document,),
         messages=({'role':'user','content':question},))
     grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
-        retriever=SimpleNamespace(retrieve=AsyncMock(side_effect=AssertionError('An overview should use structural sampling'))))
+        retriever=SimpleNamespace(retrieve=AsyncMock(side_effect=AssertionError('An overview reads original chunks'))))
     with tenant_scope(tenant):
         evidence=await collect_document_evidence(grounded,command,[question],True,'SUMMARIZE_DOCUMENT',question)
     hits=evidence.hits
-    assert evidence.overview and evidence.total==80 and len(hits)==40
-    assert {hit.chunk_index for hit in hits[:2]}=={0,79}
-    assert any(25<=hit.chunk_index<=55 for hit in hits)
+    assert evidence.overview and evidence.total == 80
+    assert [hit.chunk_index for hit in hits] == list(range(80))
     assert any('7400000' in hit.content for hit in hits)
+
+
+async def test_long_overview_sends_all_selected_chunks_to_the_reader(ai_host):
+    tenant = await ai_host.tenant()
+    first = 'Hồ sơ gia nhập gồm đơn đăng ký và giấy chứng nhận đăng ký doanh nghiệp.'
+    final = 'Chương trình kết nối kết thúc vào ngày 28/12/2026 tại hội trường chính.'
+    documents = [
+        await ai_host.document(tenant, long_text({50: first}, sections=50), title='Quy chế hội viên', index=False),
+        await ai_host.document(tenant, long_text({51: final}, sections=51), title='Quy chế sự kiện', index=False),
+    ]
+    question = 'Tóm tắt nội dung chính của tất cả tài liệu đã chọn.'
+    response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
+        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
+        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': documents,
+        'document_selection_ids': documents,
+    })
+    assert response.status_code == 200, response.text
+    result = response.json()
+    observed = set()
+    for call in ai_host.models.calls:
+        properties = call.get('response_format', {}).get('json_schema', {}).get('schema', {}).get('properties', {})
+        assert 'sections' not in properties, 'Complete extractive evidence should be reused'
+        if set(properties) == {'passages'}:
+            assert set(properties['passages']['items']['properties']) == {'source'}
+            payload = json.loads(call['messages'][-1]['content'])
+            observed.update(source['content'].splitlines()[0] for source in payload['sources'] if 'content' in source)
+    expected = {
+        f'[{title} › Điều {number}. Quy trình vận hành]'
+        for title, count in (('Quy chế hội viên', 50), ('Quy chế sự kiện', 51))
+        for number in range(1, count + 1)
+    }
+    assert expected <= observed
+    assert result['read_coverage']['chunks_read'] == result['read_coverage']['chunks_available'] == 101
+    assert result['read_coverage']['documents_read'] == 2
+    assert not result['read_coverage']['partial']
+    assert first in result['content'] and final in result['content']
+    assert {citation['external_document_id'] for citation in result['citations']} == set(documents)
 
 
 async def test_focused_comparison_finds_late_facts_and_preserves_each_document(ai_host):
@@ -55,7 +92,7 @@ async def test_focused_comparison_finds_late_facts_and_preserves_each_document(a
     body=response.json()
     assert '4000000' in body['content'] and '2000000' in body['content']
     assert {row['external_document_id'] for row in body['citations']}=={a,b}
-    assert body['read_coverage']['partial'] and body['read_coverage']['chunks_available']==160
+    assert body['read_coverage']['chunks_read'] == body['read_coverage']['chunks_available'] == 160
     assert '99000000' not in str(ai_host.models.calls)
 
 

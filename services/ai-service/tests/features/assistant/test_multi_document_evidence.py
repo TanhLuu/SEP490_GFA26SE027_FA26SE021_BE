@@ -5,7 +5,7 @@ import pytest
 
 from app.core.errors import ExecutionError
 from app.features.assistant.document_evidence import DocumentAnswerValidator, EvidenceQuote
-from app.features.assistant.multi_document_evidence import literal_part_quote, part_question
+from app.features.assistant.multi_document_evidence import complete_extractive_summary, literal_part_quote, part_question
 
 
 @pytest.mark.parametrize(('question', 'expected'), [
@@ -33,3 +33,18 @@ def test_document_reader_rejects_a_draft_that_only_repeats_the_question():
 
     with pytest.raises(ExecutionError):
         validator.validate(draft)
+
+
+@pytest.mark.parametrize(('maximum', 'second'), [
+    (120, 'Doanh nghiệp nộp đơn gia hạn trước ngày kết thúc kỳ hiện tại.'),
+    (400, 'Annual membership dues are payable by bank transfer.'),
+])
+def test_complete_extract_requires_room_and_vietnamese_prose(maximum, second):
+    hit = SimpleNamespace(document_id=1, title='Quy chế hội viên')
+    quotes = (
+        EvidenceQuote(hit, 'Hội phí thường niên là 2.000.000 đồng.'),
+        EvidenceQuote(hit, second),
+    )
+    validator = DocumentAnswerValidator(quotes, maximum, 'Tóm tắt nội dung tài liệu.', 'vi')
+
+    assert complete_extractive_summary(quotes, validator) is None

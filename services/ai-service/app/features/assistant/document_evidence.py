@@ -10,12 +10,13 @@ from app.features.execution.output_validation import (
 from app.features.execution.schemas import ContextCitation
 
 
-def quote_selection_schema(source_count):
+def quote_selection_schema(source_count, *, source_only=False):
+    properties = {'source': {'type': 'integer', 'minimum': 1, 'maximum': source_count}}
+    if not source_only:
+        properties['quote'] = {'type': 'string', 'minLength': 24, 'maxLength': 1200}
     return {'type': 'object', 'properties': {'passages': {'type': 'array', 'maxItems': 2,
-        'items': {'type': 'object', 'properties': {
-            'source': {'type': 'integer', 'minimum': 1, 'maximum': source_count},
-            'quote': {'type': 'string', 'minLength': 24, 'maxLength': 1200}},
-            'required': ['source', 'quote'], 'additionalProperties': False}}},
+        'items': {'type': 'object', 'properties': properties, 'required': list(properties),
+                  'additionalProperties': False}}},
         'required': ['passages'], 'additionalProperties': False}
 
 
@@ -60,10 +61,13 @@ class EvidenceQuote:
 @dataclass(frozen=True)
 class QuoteSelectionValidator:
     passages: tuple
+    source_only: bool = False
     failure_code = ErrorCode.ASSISTANT_INVALID_RESPONSE
 
     @property
     def repair_instruction(self):
+        if self.source_only:
+            return 'Return only JSON {"passages":[{"source":1}]} with supplied source numbers.'
         return 'Return only JSON {"passages":[{"source":1,"quote":"exact source text"}]}; use only supplied sources.'
 
     def validate(self, value):
@@ -71,12 +75,14 @@ class QuoteSelectionValidator:
         rows = data.get('passages')
         if set(data) != {'passages'} or not isinstance(rows, list) or len(rows) > 2:
             reject_output(self.failure_code,'DOCUMENT_JSON_SHAPE')
+        fields = {'source'} if self.source_only else {'source', 'quote'}
         result = []
         for row in rows:
-            if (not isinstance(row, dict) or set(row) != {'source', 'quote'}
+            if (not isinstance(row, dict) or set(row) != fields
                     or type(row['source']) is not int or not 1 <= row['source'] <= len(self.passages)):
                 reject_output(self.failure_code,'DOCUMENT_SECTION_OR_QUOTE')
-            quote = source_quote(row['quote'], self.passages[row['source']-1].text)
+            text = self.passages[row['source']-1].text
+            quote = text if self.source_only else source_quote(row['quote'], text)
             result.append(dict(source=row['source'], quote=quote))
         return json.dumps({'passages': result}, ensure_ascii=False)
 

@@ -102,8 +102,14 @@ class ModelHttp:
                 content = content(sources)
         elif "passages" in properties:
             sources=json.loads(body['messages'][-1]['content'])['sources']
-            content=self.read_outputs.pop(0) if self.read_outputs else {'passages':[
-                {'source':i,'quote':source.get('content',source.get('quote'))[:1200]} for i,source in enumerate(sources[:2],1)]}
+            with_quote = "quote" in properties["passages"]["items"]["properties"]
+            rows = []
+            for i, source in enumerate(sources[:2], 1):
+                row = {"source": i}
+                if with_quote:
+                    row["quote"] = source.get("content", source.get("quote"))[:1200]
+                rows.append(row)
+            content = self.read_outputs.pop(0) if self.read_outputs else {"passages": rows}
         else:
             raise AssertionError(f"Unexpected model contract: {sorted(properties)}")
         return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": content if isinstance(content,str) else json.dumps(content)}, "finish_reason": "stop"}]})

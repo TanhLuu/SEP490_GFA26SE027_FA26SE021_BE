@@ -43,7 +43,7 @@ async def test_live_finds_and_compares_late_policies_in_two_long_documents(live_
     assert set(sources)=={a,b},body['content']
     assert any('2025' in normalized(text) and '4000000' in normalized(text) for text in sources[a]['supports'])
     assert any('2026' in normalized(text) and '2000000' in normalized(text) for text in sources[b]['supports'])
-    assert body['read_coverage']['partial']
+    assert body['read_coverage']['chunks_read'] == body['read_coverage']['chunks_available'] == 160
 
 
 async def test_live_joins_distant_facts_from_three_long_documents(live_host):
@@ -71,7 +71,7 @@ async def test_live_overview_reaches_the_end_of_a_long_document(live_host):
     body=await ask(live_host,tenant,[document],[document],'Tóm tắt nội dung chính của tất cả tài liệu đã chọn.')
     text=normalized(body['content'])
     assert '2000000' in text and 'không được hoàn phí' in text,text
-    assert body['read_coverage']['partial']
+    assert body['read_coverage']['chunks_read'] == body['read_coverage']['chunks_available'] == 80
     assert {row['external_document_id'] for row in body['citations']}=={document}
 
 
