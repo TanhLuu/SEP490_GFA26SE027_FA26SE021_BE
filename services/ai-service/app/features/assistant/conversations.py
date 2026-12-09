@@ -35,10 +35,13 @@ from app.features.assistant.intent_router import SCOPE_REVIEW_PROMPT, SCOPE_REVI
 from app.features.assistant.document_operations import (OPERATION_PROMPT, OPERATION_VALIDATOR,
     SOCIAL_PROMPT, SOCIAL_VALIDATOR, operation_messages)
 from app.features.assistant.assistant_reply import reply_prompt
+from app.features.assistant.assistant_query_translation import english_search_hint
+from app.features.assistant.assistant_scope import document_choices, scope_response
 from app.features.assistant.assistant_social import social_act
 from app.features.assistant.assistant_documents import (planning_documents,
     selected_documents, explicit_document_choice, reference_documents,all_documents_requested,overview_plan)
-from app.features.assistant.assistant_language import answer_language, language_instruction, generation_question, retrieval_queries
+from app.features.assistant.assistant_language import language_instruction, generation_question, retrieval_queries
+from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.document_reading import verify_hits
@@ -279,11 +282,20 @@ class ConversationService:
         # Keep bounded, source-backed discourse state for polite requests and
         # follow-ups. Fresh retrieval remains the only factual evidence.
         command,state=await planning_documents(grounded,request,command,state)
+        context = json.loads(state)['state']
+        documents = context.get('documents', [])
+        explicit_choice = explicit_document_choice(state, documents)
+        used_reference = bool(context.get('grounded_reference')) and needs_previous_context(message)
+        previous_documents = reference_documents(state, documents) if used_reference else ()
+        expired_reference = (used_reference and bool(context['grounded_reference'].get('document_ids'))
+            and not previous_documents and not explicit_choice and not all_documents_requested(message))
         # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
         # ("lô", "rồi") as out-of-scope. While the assistant awaits an answer, "rồi"/"ok" may answer it.
         courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
         overview = overview_plan(state, request.document_selection_ids)
-        if overview is not None:
+        if expired_reference:
+            plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif overview is not None:
             plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
         elif courtesy:
             # No planner execution exists; the reply below records the turn's own execution.
@@ -292,11 +304,8 @@ class ConversationService:
             plan,planning=await self._understand(request,command,state,grounded,fingerprint)
         # A second planner must not overwrite the latest speech act with an old
         # topic. Reference state is already bounded and supplied to this planner.
-        used_reference=bool(json.loads(state)['state'].get('grounded_reference')) and needs_previous_context(message)
-        documents=json.loads(state)['state'].get('documents',[])
         document_ids=selected_documents(plan,documents)
         summary=plan.operation=='SUMMARIZE_DOCUMENT'
-        explicit_choice=explicit_document_choice(state,documents)
         if plan.document_scope == 'ALL' or (plan.queries and all_documents_requested(message)):
             # The catalog is presentation-bounded; ALL still means the full
             # Company's current allowlist, never only the visible first titles.
@@ -306,20 +315,15 @@ class ConversationService:
         elif request.document_selection_ids and (summary or plan.operation=='COMPARE') and not plan.document_indices:
             document_ids=tuple(request.document_selection_ids)
         elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
-            document_ids=reference_documents(state,documents) or None
+            document_ids=previous_documents or None
         elif summary and len(documents)>1 and not plan.document_indices and plan.document_scope != 'ALL':
             # A valid model ordinal alone does not prove the user selected a
             # document. Ask instead of silently choosing among several sources.
             document_ids=None
-        expired_reference=(used_reference and document_ids is None and bool(
-            json.loads(state)['state'].get('grounded_reference',{}).get('document_ids')))
         if (summary and document_ids is None and documents) or expired_reference:
-            choices='\n'.join(f"{d['index']}. {d['title']}" for d in documents)
+            choices=document_choices(documents)
             text=('Tài liệu của lượt trước không còn trong các nguồn được phép đọc. Bạn muốn chọn tài liệu nào?\n'
                 if expired_reference else 'Bạn muốn tóm tắt tài liệu nào? Vui lòng chọn tên tài liệu:\n')+choices
-            if answer_language(message)=='en':
-                text=('The previous document is no longer available to read. Which document would you like to choose?\n'
-                    if expired_reference else 'Which document would you like summarized? Please choose a title:\n')+choices
             result=await self.reuse(request,subject,message,reply_prompt('ASK_CLARIFICATION',None),fingerprint,
                 CachedAnswer(text,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
             if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
@@ -329,7 +333,6 @@ class ConversationService:
         if plan.mode != 'SEARCH_ASSOCIATION_DOCUMENTS':
             key = None
         if not plan.queries:
-            from app.features.assistant.assistant_scope import scope_response
             clarification_docs=([d for d in documents if d['document_id'] in explicit_choice]
                                 if explicit_choice else documents)
             fixed=scope_response(message,plan.mode,plan.social_act,documents=clarification_docs)
@@ -364,10 +367,15 @@ class ConversationService:
                        if not evidence_numbers(raw) <= evidence_numbers(query)]
                 queries.append(_clip(query+(' '+ ' '.join(extra) if extra else ''),2048))
             queries=retrieval_queries(queries,message)
-            if not summary and any(request.association_document_ids or ()):
-                queries,translation_usage=await self._translate_queries(request,queries,grounded)
-                planning=turn_metadata(planning,translation_usage,history_count)
-            answer,source_hits=await read_documents(grounded,command,queries,message,summary,operation=plan.operation)
+            search_hint = None
+            if plan.operation == 'COMPARE' and command.association_document_ids:
+                search_hint = await english_search_hint(grounded.execution, command, queries[-1])
+                if search_hint and search_hint not in queries:
+                    queries.append(search_hint)
+            topic_question = context.get('topic_hint') if previous_documents else None
+            answer,source_hits=await read_documents(
+                grounded, command, queries, message, summary, operation=plan.operation,
+                topic_question=topic_question, search_hint=search_hint)
         except ExecutionError as error:
             if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
                 logging.getLogger(__name__).warning('assistant_turn_failed stage=documents code=%s execution=%s',
@@ -375,7 +383,8 @@ class ConversationService:
                 raise
             # Persist the approved no-evidence reply so retries do not charge for
             # understanding again or leave the conversation unaware of this turn.
-            text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(request.no_evidence_message)
+            notice = request.no_evidence_message if is_vietnamese_prose(request.no_evidence_message) else 'Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc.'
+            text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(notice)
             result = await self.reuse(request, subject, message, prompt, fingerprint,
                 CachedAnswer(text, (), None, 0), expected_count=count, resolution_kind='NO_EVIDENCE')
             if result is None:
@@ -393,34 +402,19 @@ class ConversationService:
                     source_backed=source_backed_answer(answer.content,source_hits),question=message))
         return replace(turn_metadata(result,answer.usage,history_count),read_coverage=answer.coverage)
 
-    async def _translate_queries(self,request,queries,grounded):
-        if any(answer_language(query)=='en' for query in queries):return queries,ExecutionResult(None,'SUCCEEDED',None,None)
-        from app.features.assistant.assistant_query_translation import TRANSLATION_PROMPT,TRANSLATION_SCHEMA,TranslationValidator,translation_messages
-        from app.features.execution.schemas import ExecutionRequest
-        original=queries[-1]
-        command=ExecutionRequest(tenant_id=request.tenant_id,capability=PLANNING_CAPABILITY,
-            correlation_id=request.correlation_id,
-            requested_max_output_tokens=min(256,self.settings.planning_output_tokens),messages=translation_messages(original))
-        try:
-            usage=await grounded.execution.execute(command,prompt=TRANSLATION_PROMPT,response_schema=TRANSLATION_SCHEMA,
-                validator=TranslationValidator(original),repair_invalid_output=False)
-        except ExecutionError as error:
-            if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED}:raise
-            logging.getLogger(__name__).warning('assistant_translation_skipped code=%s',error.code.value)
-            return queries,ExecutionResult(error.execution_id,'FAILED',None,None,output_repaired=True)
-        translated=json.loads(usage.content)['query']
-        # Keep the literal question and its constraints; translation is only a third search hint.
-        return list(dict.fromkeys((*queries,translated)))[:3],usage
-
     async def _understand(self, request, command, state, grounded, fingerprint):
-        from app.features.assistant.intent_router import unresolved_detail_request,explicit_personal_lookup
+        from app.features.assistant.intent_router import document_aspect_follow_up, explicit_personal_lookup, unresolved_detail_request
+        from app.features.assistant.policy_evidence import policy_question
         if explicit_personal_lookup(request.user_message):
             return TurnPlan('OUT_OF_SCOPE'),ExecutionResult(None,'SUCCEEDED',None,None)
         if unresolved_detail_request(state):
             return TurnPlan('ASK_CLARIFICATION'),ExecutionResult(None,'SUCCEEDED',None,None)
         route=operation=None
         try:
-            route,routing=await decide(grounded.execution,command,ROUTING_PROMPT,ROUTING_VALIDATOR,routing_messages(state))
+            if document_aspect_follow_up(state) or policy_question(request.user_message):
+                route, routing = 'DOCUMENTS', ExecutionResult(None, 'SUCCEEDED', None, None)
+            else:
+                route,routing=await decide(grounded.execution,command,ROUTING_PROMPT,ROUTING_VALIDATOR,routing_messages(state))
             if route in {'CLARIFY','ACCOUNT'}:
                 route,review=await decide(grounded.execution,command,SCOPE_REVIEW_PROMPT,
                     SCOPE_REVIEW_VALIDATOR,scope_review_messages(state))

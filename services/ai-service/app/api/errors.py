@@ -30,7 +30,8 @@ def domain_status(code: ErrorCode):
         return 409
     if code.value.endswith("CONFLICT") or code == ErrorCode.ADVISORY_IN_PROGRESS:
         return 409
-    if code == ErrorCode.QUESTION_TOO_LONG:
+    if code in {ErrorCode.QUESTION_TOO_LONG, ErrorCode.ASSISTANT_VIETNAMESE_REQUIRED,
+                ErrorCode.ASSISTANT_SENSITIVE_REQUEST}:
         return 422
     if code.value.endswith("TOO_LARGE"):
         return 413

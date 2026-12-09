@@ -6,6 +6,8 @@ from app.features.advisory.schemas import AssistantRequest
 from app.features.execution.advisory_support import normalized_text, validate_request
 from app.features.execution.schemas import ExecutionResult
 from app.core.errors import ErrorCode, ExecutionError
+from app.core.vietnamese_policy import is_vietnamese_prose
+from app.features.assistant.intent_router import explicit_sensitive_lookup
 from app.features.execution.grounded_execution import GroundedExecutionService, create_grounded_execution_service
 from app.features.entitlement.service import require_entitlement
 from app.providers.base import DeltaSink
@@ -36,6 +38,10 @@ class GroundedAssistantService:
                     on_delta=hold_delta if on_delta is not None else None)
         except TimeoutError:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
+        # Apply the current language policy to replays too; old saved answers
+        # must not bypass it just because no new model execution was needed.
+        if result.status == "SUCCEEDED" and result.content and not is_vietnamese_prose(result.content):
+            raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
         if on_delta is not None and result.status == "SUCCEEDED" and result.content and not result.duplicate:
             await on_delta(result.content)
         return result
@@ -46,6 +52,10 @@ class GroundedAssistantService:
         if len(request.user_message) > self.settings.assistant_max_input_chars:
             raise ExecutionError(ErrorCode.QUESTION_TOO_LONG, max_question_chars=self.settings.assistant_max_input_chars)
         message = normalized_text(request.user_message, self.settings.assistant_max_input_chars, self.settings, ErrorCode.ASSISTANT_INVALID_INPUT)
+        if explicit_sensitive_lookup(request.user_message):
+            raise ExecutionError(ErrorCode.ASSISTANT_SENSITIVE_REQUEST)
+        if not is_vietnamese_prose(message):
+            raise ExecutionError(ErrorCode.ASSISTANT_VIETNAMESE_REQUIRED)
         document_type = self.settings.association_document_source_type
         if (not document_type or set(request.source_types or ()) != {document_type}
                 or request.association_document_ids is None):
@@ -74,7 +84,8 @@ class GroundedAssistantService:
         async with database.sessions() as session:
             await require_entitlement(session, request.tenant_id)
         # Owning Company supplies this approved DB policy; no fabricated execution or token charge.
-        return ExecutionResult(None, "SUCCEEDED", None, None, content=request.no_evidence_message,
+        notice = request.no_evidence_message if is_vietnamese_prose(request.no_evidence_message or '') else 'Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc.'
+        return ExecutionResult(None, "SUCCEEDED", None, None, content=notice,
             retrieved_chunk_count=0, no_evidence=True)
 
 

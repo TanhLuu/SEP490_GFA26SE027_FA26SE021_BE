@@ -30,7 +30,7 @@ async def test_actual_file_upload_indexes_and_answers_with_original_document_cit
         mime = "application/msword"
         quote = "Hội phí gia nhập lần đầu là 2.000.000 đồng cho một năm."
     else:
-        quote = ANSWER
+        quote = "The annual membership fee is 2000000 VND." if kind == "txt" else ANSWER
         mime = "text/plain"
         data = quote.encode("utf-8-sig")
         if kind == "docx":
@@ -44,7 +44,8 @@ async def test_actual_file_upload_indexes_and_answers_with_original_document_cit
     assert result["detected_file_type"] == kind.upper() and result["page_count"] >= 1
     text, counts = await stored(ai_host, tenant, result["document_id"])
     assert quote in text and counts[0] == 1 and counts[1] == counts[2] > 0
-    ai_host.models.answer_outputs = [{"sections": [{"text": quote, "sources": [1]}]}]
+    answer = ANSWER if kind == "txt" else quote
+    ai_host.models.answer_outputs = [{"sections": [{"text": answer, "sources": [1]}]}] * 2
     ai_host.models.review_outputs = [
         {"verdict": "SUPPORTED", "passages": [{"source": 1, "quote": quote}]}
     ]
@@ -55,18 +56,19 @@ async def test_actual_file_upload_indexes_and_answers_with_original_document_cit
             "tenant_id": str(tenant),
             "user_message": "Hội phí gia nhập lần đầu là bao nhiêu?"
             if kind == "doc"
-            else "What is the annual membership fee?",
+            else "Hội phí hằng năm là bao nhiêu?",
             "retrieval_query": "Hội phí gia nhập lần đầu là bao nhiêu?"
             if kind == "doc"
-            else "What is the annual membership fee?",
+            else "Hội phí hằng năm là bao nhiêu?",
             "source_types": ["ASSOCIATION_DOCUMENT"],
             "association_document_ids": [identity],
         },
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert quote in body["content"] and not body["no_evidence"]
+    assert answer in body["content"] and not body["no_evidence"]
     assert {row["external_document_id"] for row in body["citations"]} == {identity}
+    assert quote in body["citations"][0]["excerpt"]
 
 
 async def test_multirow_table_upload_retains_company_year_and_price_together_in_stored_chunks(
@@ -119,10 +121,14 @@ async def test_upload_retries_do_not_duplicate_chunks_and_new_version_supersedes
         version="2",
     )
     assert changed.status_code == 200, changed.text
+    ai_host.models.answer_outputs = [{"sections": [
+        {"text": "Hội phí hằng năm là 3000000 VND.", "sources": [1]}
+    ]}] * 2
     response = await ai_host.ask(tenant, [identity])
     assert response.status_code == 200, response.text
     assert response.json()["citations"][0]["source_version"] == "2"
     assert "2000000" not in response.json()["content"]
+    assert "3000000" in response.json()["content"]
 
 
 @pytest.mark.parametrize(

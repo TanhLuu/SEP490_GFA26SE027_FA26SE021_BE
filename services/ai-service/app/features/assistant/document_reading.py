@@ -1,6 +1,7 @@
 """Bounded document reading through ordinary tenant/allowlist/version filters."""
 from dataclasses import dataclass
 import json
+import re
 
 from sqlalchemy import func, select,case
 from app.core.errors import ErrorCode, ExecutionError
@@ -66,7 +67,9 @@ async def query_hits(grounded,request,queries,question,maximum):
     # Fuse all query rankings fairly. Concatenating them lets the first rewritten
     # query exhaust the chunk budget before the literal question is considered.
     ordered=fuse_query_hits(bundles,3*maximum)
-    return rank_passages(ordered,question,len(ordered))
+    rankings = [rank_passages(ordered, query, len(ordered))
+                for query in dict.fromkeys((question, *queries))]
+    return tuple({hit.chunk_id: hit for hit in round_robin(rankings)}.values())
 
 
 def overview_request(question):
@@ -75,7 +78,10 @@ def overview_request(question):
         'đã đang được chọn giúp tôi bạn hãy cho biết của này những trong từ và một số điểm quan trọng '
         'summary summarize summarise overview main points contents all selected documents document '
         'the these this please give me an of from in important key'))
-    return not (set(words(question))-generic)
+    # Presentation wording must not turn a generic overview into a new topic.
+    normalized = ' '.join(words(question))
+    normalized = re.sub(r'\b(?:bang|sang) tieng viet\b', '', normalized)
+    return not (set(normalized.split())-generic)
 
 
 async def spread_overview(database,base,maximum):

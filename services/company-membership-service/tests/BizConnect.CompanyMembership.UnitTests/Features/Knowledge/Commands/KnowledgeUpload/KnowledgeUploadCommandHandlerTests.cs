@@ -55,7 +55,7 @@ public sealed class KnowledgeUploadCommandHandlerTests
     [Fact]
     public async Task AiFailureMarksRetainedFileAsFailed()
     {
-        Client().Failure = new BusinessException(503, "AI_DOCUMENT_SYNC_UNAVAILABLE");
+        Client().UploadFailure = new BusinessException(503, "AI_DOCUMENT_SYNC_UNAVAILABLE");
 
         var error = await Assert.ThrowsAsync<BusinessException>(() => Upload());
 
@@ -73,6 +73,42 @@ public sealed class KnowledgeUploadCommandHandlerTests
 
         await Expect.Failure(() => Upload(id: row.DocumentId, version: 1), "CONCURRENCY_CONFLICT");
         Assert.Equal(Content, _w.Store.Rows<AssociationKnowledgeDocument>().Single().OriginalFileContent);
+        Assert.Empty(Client().Uploads);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact]
+    public async Task UnreadableNewDocumentIsRejectedBeforeAnyDocumentIsSavedOrIndexed()
+    {
+        Client().Failure = new BusinessException(422, "AI_DOCUMENT_INVALID_ENCODING");
+        await Expect.Failure(() => Upload(), "AI_DOCUMENT_INVALID_ENCODING");
+        Assert.Empty(_w.Store.Rows<AssociationKnowledgeDocument>());
+        Assert.Empty(Client().Uploads);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact]
+    public async Task UnreadableReplacementDoesNotOverwriteTheActiveOriginalOrVersion()
+    {
+        var row = Seed();
+        Client().Failure = new BusinessException(422, "AI_DOCUMENT_INVALID_ENCODING");
+        await Expect.Failure(() => Upload(id: row.DocumentId, version: row.Version), "AI_DOCUMENT_INVALID_ENCODING");
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, row.Status);
+        Assert.Equal(2, row.Version);
+        Assert.Equal(Content, row.OriginalFileContent);
+        Assert.Empty(Client().Uploads);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact]
+    public async Task UnavailablePreviewCannotOverwriteAnActiveDocument()
+    {
+        var row = Seed();
+        Client().Failure = new BusinessException(503, "AI_DOCUMENT_SYNC_UNAVAILABLE");
+        await Expect.Failure(() => Upload(id: row.DocumentId, version: row.Version), "AI_DOCUMENT_SYNC_UNAVAILABLE");
+        Assert.Equal(KnowledgeDocumentStatus.ACTIVE, row.Status);
+        Assert.Equal(2, row.Version);
+        Assert.Equal(Content, row.OriginalFileContent);
         Assert.Empty(Client().Uploads);
         Assert.Equal(0, _w.Store.Saves);
     }

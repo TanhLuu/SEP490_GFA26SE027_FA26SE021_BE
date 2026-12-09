@@ -39,6 +39,11 @@ public sealed class KnowledgeUploadCommandHandler(AssociationKnowledgeActions ac
 
         Rules.Require(original.Length == bytes, 400, "KNOWLEDGE_DOCUMENT_INVALID");
         var originalContent = original.ToArray();
+        // A file that cannot be extracted must not overwrite the current original or version.
+        {
+            using var preview = new MemoryStream(originalContent, writable: false);
+            await client.PreviewAsync(tenant, document ?? Guid.NewGuid(), 1, title, filename, preview, ct);
+        }
         var pending = await store.SerializedAsync(tenant, async () =>
         {
             var row = document is { } id ? await store.FindAsync<AssociationKnowledgeDocument>(x => x.TenantId == tenant && x.DocumentId == id, ct) ?? throw new BusinessException(404, "KNOWLEDGE_DOCUMENT_NOT_FOUND") : new AssociationKnowledgeDocument
