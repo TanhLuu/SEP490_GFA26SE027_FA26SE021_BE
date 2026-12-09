@@ -5,6 +5,7 @@
 #   so that key can run nothing else; the requested action arrives in SSH_ORIGINAL_COMMAND.
 #   By hand:  bash deploy/vps/remote-deploy.sh update
 #             bash deploy/vps/remote-deploy.sh restart iam-service,notification-service
+#             bash deploy/vps/remote-deploy.sh apk <mobile-commit-sha>
 #             bash deploy/vps/remote-deploy.sh status
 #
 # update  : the same run as the 10-minute cron (deploy/deploy.sh update: git pull, pull images,
@@ -12,6 +13,8 @@
 # restart : recreate the listed backend services even when their image did not change.
 #           gateway/web slots are refused: use update (blue/green) or deploy.sh rollback.
 # status  : active slots, pinned slot images and container health.
+# apk     : deploy only the APK image for the specified Mobile commit. While another
+#           deploy owns the lock, accept success only if it already serves that APK.
 # Waits (up to 15 minutes) for a running cron update instead of skipping. Prints no secrets.
 set -euo pipefail
 
@@ -55,6 +58,46 @@ cmd_restart() {
     log "restart complete"
 }
 
+apk_matches() {
+    local expected=$1 container revision
+    container=$(compose ps -q apk) || return 1
+    [ -n "$container" ] || return 1
+    revision=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$container") || return 1
+    [ "$revision" = "$expected" ] || return 1
+    docker exec "$container" wget -T 10 -q --spider http://127.0.0.1/download/BizConnect.apk
+}
+
+cmd_apk() {
+    local revision=${1:-} deadline=$((SECONDS + LOCK_WAIT))
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || die "apk requires a full lowercase Mobile commit SHA"
+    if apk_matches "$revision"; then
+        log "APK $revision is already available"
+        return
+    fi
+    exec 9>"$LOCK_FILE"
+    until flock -w 5 9; do
+        # The backend/Web updater also updates apk. Do not wait for all its
+        # remaining pulls and slot switches once it has deployed our exact APK.
+        if apk_matches "$revision"; then
+            log "APK $revision became available during another deploy"
+            return
+        fi
+        [ "$SECONDS" -lt "$deadline" ] || die "another deploy still holds the lock; requested APK is not available"
+    done
+    if apk_matches "$revision"; then
+        log "APK $revision is already available"
+        return
+    fi
+    log "pulling APK image for $revision"
+    BIZCONNECT_IMAGE_TAG="sha-$revision" timeout --kill-after=15 180 \
+        docker compose --project-directory "$REPO_DIR" pull -q apk || die "APK image pull failed"
+    BIZCONNECT_IMAGE_TAG="sha-$revision" timeout --kill-after=15 120 \
+        docker compose --project-directory "$REPO_DIR" up -d --pull never --no-deps --wait --wait-timeout 60 apk \
+        || die "APK container did not start"
+    apk_matches "$revision" || die "requested APK revision is not available over HTTP"
+    log "APK $revision update complete"
+}
+
 cmd_status() {
     BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh status
     echo "running=$(compose ps --status running -q | wc -l)"
@@ -63,12 +106,17 @@ cmd_status() {
     if [ -n "$bad" ]; then printf 'problem: %s\n' "$bad"; else echo "problems=none"; fi
 }
 
-request=${SSH_ORIGINAL_COMMAND:-$*}
-read -r action argument extra <<< "$request" || true
-[ -z "${extra:-}" ] || die "unexpected arguments"
-case ${action:-} in
-    update)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_update ;;
-    restart) cmd_restart "${argument:-}" ;;
-    status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
-    *) die "allowed commands: 'update', 'restart <service[,service...]>' or 'status'" ;;
-esac
+main() {
+    local request=${SSH_ORIGINAL_COMMAND:-$*} action argument extra
+    read -r action argument extra <<< "$request" || true
+    [ -z "${extra:-}" ] || die "unexpected arguments"
+    case ${action:-} in
+        update)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_update ;;
+        restart) cmd_restart "${argument:-}" ;;
+        apk) cmd_apk "${argument:-}" ;;
+        status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
+        *) die "allowed commands: 'update', 'restart <service[,service...]>', 'apk <mobile-commit-sha>' or 'status'" ;;
+    esac
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi
