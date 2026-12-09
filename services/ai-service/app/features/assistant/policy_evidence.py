@@ -18,6 +18,16 @@ _ACTUAL_LOOKUP = re.compile(r'\b(?:tai khoan|hoa don|giao dich|goi dang dung|da 
 _COMPARISON_OR_SUMMARY = re.compile(r'\b(?:so sanh|doi chieu|tom tat|tong hop)\b')
 _PRIVATE_FIELDS = re.compile(r'\b(?:mat khau|ma otp|ma totp|api key|access token|so cccd|khoa rieng)\b')
 _PACKAGE_SCOPE = re.compile(r'\b(?:goi|hang(?! (?:nam|thang|quy|tuan|ngay)\b))\b')
+_EVENT_TIME = r'(?:dang co|hien co|dang dien ra|dang mo(?: dang ky)?|sap dien ra)'
+_CURRENT_EVENT = re.compile(
+    rf'(?:(?:danh sach )?su kien {_EVENT_TIME}(?: la gi| la su kien nao| nao)?'
+    rf'|(?:hien(?: tai)?|bay gio) co (?:nhung )?su kien (?:gi|nao)'
+    rf'|(?:co )?su kien (?:gi|nao) {_EVENT_TIME}(?: khong)?)'
+    r'(?: cua hiep hoi| tren he thong| trong tai lieu)?')
+_EVENT_NAME = re.compile(
+    r'\b(chương trình|sự kiện)(?:\s*[:：]\s*|\s+)(?:[“"]([^”"\n]+)[”"]|([^.!?;,:()<>“”"\n]+))', re.I)
+_EVENT_CLAUSE = re.compile(
+    r'\s+(?:sẽ|đang|đã|được|diễn ra|diễn biến|bắt đầu|kết thúc|tại|vào|từ ngày|dành cho|do)\b', re.I)
 
 
 def has_private_fields(text):
@@ -61,6 +71,25 @@ def _policy_sentences(hit):
         normalized = ' '.join(words(sentence))
         if 24 <= len(sentence) <= 700 and not _PRIVATE_FIELDS.search(normalized):
             yield sentence, normalized
+
+
+def current_event_question(question):
+    return bool(_CURRENT_EVENT.fullmatch(' '.join(words(question))))
+
+
+def document_event_mentions(hits):
+    """Name events from approved text without inferring their current status."""
+    matches = {}
+    for hit in hits:
+        for sentence, _ in _policy_sentences(hit):
+            for match in _EVENT_NAME.finditer(sentence):
+                kind, quoted, unquoted = match.groups()
+                name = (quoted or _EVENT_CLAUSE.split(unquoted, maxsplit=1)[0]).strip()
+                key = words(name)
+                if not key or (not quoted and not name[0].isupper()) or key in {('mau',), ('minh', 'hoa')}:
+                    continue
+                matches.setdefault(key, (EvidenceQuote(hit, sentence), f'Tài liệu nhắc đến {kind.casefold()} “{name}”.'))
+    return tuple(matches.values())
 
 
 def _table_fee(hits, question):

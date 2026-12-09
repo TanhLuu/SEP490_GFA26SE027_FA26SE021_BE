@@ -15,6 +15,7 @@ from app.features.assistant.assistant_grounding import rank_passages
 from app.features.assistant.assistant_grounding import words
 from app.features.assistant.document_sections import (
     has_contact_evidence, headings, match_sections, mentions_number, numbered_outline_covers, section_request)
+from app.features.assistant.policy_evidence import current_event_question
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,7 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         if scoped is not None:
             return DocumentEvidence(scoped, len(scoped), whole_section=not lookup.contact)
     hits = await document_hits(database, base)
-    if overview or not hits:
+    if overview or not hits or current_event_question(question):
         return DocumentEvidence(hits, len(hits), overview=overview)
     if lookup and lookup.numbered:
         # Legacy plain text lacks an outline. Search its entire authorized scope
