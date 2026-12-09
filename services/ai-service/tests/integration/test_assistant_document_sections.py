@@ -1,0 +1,231 @@
+"""Section boundaries through the actual assistant API and Word/text upload."""
+import json
+from pathlib import Path
+
+from docx import Document
+import pytest
+
+from tests.documents.files import docx_bytes
+from tests.integration.file_pipeline import upload
+
+pytestmark = pytest.mark.integration
+MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+SUPPORT = "Ban Hội viên là đầu mối liên hệ cho câu hỏi về quy chế hội viên."
+SUSPENSION = "Tạm ngừng tư cách hội viên và khóa tài khoản là hai việc riêng."
+HOURS = "Ban Hội viên tiếp nhận đề nghị hỗ trợ vào buổi sáng các ngày làm việc."
+FEE = "Hội phí thường niên của gói hội viên mẫu là 2000000 VND."
+POLICY = (
+    f"Chương III. Nghĩa vụ\nĐiều 6. Tạm ngừng\n{SUSPENSION}\n"
+    f"Chương IV. Liên hệ\nĐiều 7. Hỗ trợ\n{SUPPORT}\nĐiều 8. Thời gian\n{HOURS}\n"
+    f"Chương V. Tài chính\nĐiều 9. Hội phí\n{FEE}"
+)
+NO_EVIDENCE = "Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc."
+
+
+def available(sources, facts, key):
+    return [{key: fact, 'source': source['source']}
+            for fact in facts for source in sources if fact in source['quote']]
+
+
+async def ask(host, tenant, documents, question, *, facts=(), operation='ANSWER',
+              selected=None, conversation=None, rewrite=None, indices=()):
+    host.models.query_outputs = [
+        {'query': rewrite or question, 'subject': question, 'document_indices': list(indices)}]
+    host.models.operation_outputs = [{'operation': operation}]
+    host.models.answer_outputs = [lambda sources: {'sections': [
+        {'text': item['text'], 'sources': [item['source']]}
+        for item in available(sources, facts, 'text')
+    ]}] * 2
+    host.models.review_outputs = [lambda sources: {
+        'verdict': 'EXTRACT' if available(sources, facts, 'quote') else 'NO_EVIDENCE',
+        'passages': available(sources, facts, 'quote')[:2],
+    }]
+    request = {
+        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
+        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': documents,
+        'no_evidence_message': NO_EVIDENCE,
+    }
+    if selected is not None:
+        request['document_selection_ids'] = selected
+    if conversation is not None:
+        request.update(conversation_id=conversation, external_actor_id='section-test')
+    return await host.client.post('/internal/ai/assistant/answer', headers=host.headers(tenant), json=request)
+
+
+def answer_sources(host):
+    return [
+        source
+        for call in host.models.calls if isinstance(call.get('messages'), list)
+        for message in call['messages'] if message['role'] == 'user' and isinstance(message['content'], str)
+        for source in message_sources(message['content'])
+    ]
+
+
+def message_sources(content):
+    if not content.startswith('{'):
+        return ()
+    payload = json.loads(content)
+    return payload.get('sources', ()) if isinstance(payload, dict) else ()
+
+
+@pytest.mark.parametrize('question, operation', [
+    ('Tóm tắt phần Hỗ trợ trong tài liệu này.', 'SUMMARIZE_DOCUMENT'),
+    ('Cho tôi biết nội dung phần Hỗ trợ.', 'ANSWER'),
+    ('Hỏi hỗ trợ thì liên hệ ai?', 'ANSWER'),
+    ('Còn phần Hỗ trợ thì sao?', 'ANSWER'),
+    ('Phan ho tro trong tai lieu neu gi?', 'ANSWER'),
+    ('Điều 7', 'ANSWER'),
+])
+async def test_named_section_phrasings_exclude_adjacent_articles(ai_host, question, operation):
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
+    response = await ask(ai_host, tenant, [document], question, facts=(SUPPORT, SUSPENSION, HOURS, FEE), operation=operation)
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    assert SUPPORT in answer['content']
+    assert all(fact not in answer['content'] for fact in (SUSPENSION, HOURS, FEE))
+    assert len(answer['citations']) == 1
+    assert answer['read_coverage']['chunks_available'] == 1
+
+
+@pytest.mark.parametrize('question', ['Điều 99 trong tài liệu nêu gì?', 'Điều 7 và Điều 99 nêu gì?'])
+async def test_missing_article_does_not_use_nearby_articles(ai_host, question):
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
+    response = await ask(ai_host, tenant, [document], question, facts=(SUPPORT, SUSPENSION, HOURS, FEE))
+    assert response.status_code == 200, response.text
+    assert response.json()['no_evidence'] is True
+    assert response.json()['citations'] == []
+    assert not answer_sources(ai_host)
+
+
+async def test_two_numbered_articles_do_not_admit_a_third(ai_host):
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
+    response = await ask(ai_host, tenant, [document], 'Điều 6 và 7 nêu gì?', facts=(SUSPENSION, SUPPORT, HOURS, FEE))
+    assert response.status_code == 200, response.text
+    content = response.json()['content']
+    assert SUSPENSION in content and SUPPORT in content
+    assert HOURS not in content and FEE not in content
+    assert len(response.json()['citations']) == 2
+
+
+async def test_dotted_article_number_does_not_match_its_parent_number(ai_host):
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(
+        tenant, f'Điều 7.1. Hỗ trợ\n{SUPPORT}\nĐiều 7.2. Thời gian\n{HOURS}', title='Quy chế mẫu',
+    )
+    missing = await ask(ai_host, tenant, [document], 'Điều 7 trong file nêu gì?', facts=(SUPPORT, HOURS))
+    assert missing.status_code == 200 and missing.json()['no_evidence'], missing.text
+    reply = await ask(ai_host, tenant, [document], 'Điều 7.1 trong file nêu gì?', facts=(SUPPORT, HOURS))
+    assert reply.status_code == 200, reply.text
+    assert SUPPORT in reply.json()['content'] and HOURS not in reply.json()['content']
+
+
+async def test_article_lookup_with_all_documents_does_not_depend_on_top_k_headings(ai_host):
+    tenant = await ai_host.tenant()
+    policy = await ai_host.document(tenant, POLICY, title='Quy chế chính')
+    other = [await ai_host.document(tenant, f'Điều 6. Tạm ngừng\n{SUSPENSION}', title=f'Phụ lục {i}')
+             for i in range(1, 6)]
+    reply = await ask(ai_host, tenant, [*other, policy], 'Điều 7 trong các tài liệu nêu gì?',
+        facts=(SUPPORT, SUSPENSION), indices=[1])
+    assert reply.status_code == 200, reply.text
+    assert SUPPORT in reply.json()['content'] and SUSPENSION not in reply.json()['content']
+    assert {item['external_document_id'] for item in reply.json()['citations']} == {policy}
+
+
+async def test_duplicate_heading_asks_and_the_number_resolves_the_next_turn(ai_host):
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(
+        tenant, POLICY + f'\nChương VI. Bổ sung\nĐiều 10. Hỗ trợ\n{HOURS}', title='Quy chế mẫu',
+    )
+    conversation = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
+        json={'tenant_id': str(tenant), 'external_actor_id': 'section-test'})
+    assert conversation.status_code == 200, conversation.text
+    identity = conversation.json()['conversation_id']
+    ambiguous = await ask(ai_host, tenant, [document], 'Phần Hỗ trợ nêu gì?', conversation=identity)
+    assert ambiguous.status_code == 200, ambiguous.text
+    assert 'Có nhiều mục phù hợp' in ambiguous.json()['content'] and not ambiguous.json()['citations']
+    specific = await ask(ai_host, tenant, [document], 'Điều 7', facts=(SUPPORT, HOURS), conversation=identity)
+    assert specific.status_code == 200, specific.text
+    assert SUPPORT in specific.json()['content'] and HOURS not in specific.json()['content']
+
+
+async def test_multi_document_scoping_keeps_selected_sections_separate(ai_host):
+    tenant = await ai_host.tenant()
+    other_support = 'Ban Thư ký phụ trách tiếp nhận các đề nghị hỗ trợ qua kênh trực tuyến.'
+    hidden_support = 'Ban Đối ngoại tiếp nhận yêu cầu của các hội viên trong tài liệu nội bộ.'
+    first = await ai_host.document(tenant, POLICY, title='Quy chế số Một')
+    second = await ai_host.document(tenant,
+        f'Điều 7. Hỗ trợ\n{other_support}\nĐiều 8. Hội phí\n{FEE}', title='Quy chế số Hai')
+    hidden = await ai_host.document(tenant, f'Điều 7. Hỗ trợ\n{hidden_support}', title='Quy chế số Ba')
+    reply = await ask(ai_host, tenant, [first, second, hidden], 'So sánh Điều 7 trong hai tài liệu',
+        selected=[first, second], facts=(SUPPORT, other_support, FEE, hidden_support), operation='COMPARE', indices=[1])
+    assert reply.status_code == 200, reply.text
+    body = reply.json()
+    assert SUPPORT in body['content'] and other_support in body['content']
+    assert {item['external_document_id'] for item in body['citations']} == {first, second}
+    assert all(text not in body['content'] for text in (SUSPENSION, FEE, hidden_support))
+    assert hidden_support not in json.dumps(answer_sources(ai_host), ensure_ascii=False)
+    singular = await ask(ai_host, tenant, [first, second], 'Phần Hỗ trợ trong tài liệu này nêu gì?',
+        selected=[first, second], facts=(SUPPORT, other_support))
+    assert singular.status_code == 200, singular.text
+    assert 'Có nhiều mục phù hợp' in singular.json()['content'] and not singular.json()['citations']
+
+
+async def test_current_document_selection_overrides_the_previous_topics_rewrite(ai_host):
+    tenant = await ai_host.tenant()
+    other_support = 'Văn phòng Hiệp hội tiếp nhận các câu hỏi hỗ trợ của doanh nghiệp.'
+    first = await ai_host.document(tenant, POLICY, title='Quy chế số Một')
+    second = await ai_host.document(tenant, f'Điều 7. Hỗ trợ\n{other_support}', title='Quy chế số Hai')
+    conversation = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
+        json={'tenant_id': str(tenant), 'external_actor_id': 'section-test'})
+    assert conversation.status_code == 200, conversation.text
+    identity = conversation.json()['conversation_id']
+    initial = await ask(ai_host, tenant, [first, second], 'Điều 6 nói gì?', selected=[first],
+        conversation=identity, facts=(SUSPENSION, SUPPORT))
+    assert initial.status_code == 200 and SUSPENSION in initial.json()['content']
+    follow_up = await ask(ai_host, tenant, [first, second], 'Còn phần Hỗ trợ thì sao?', selected=[second],
+        conversation=identity, rewrite='Điều 6. Tạm ngừng nói gì?', indices=[1], facts=(other_support, SUSPENSION))
+    assert follow_up.status_code == 200, follow_up.text
+    assert other_support in follow_up.json()['content'] and SUSPENSION not in follow_up.json()['content']
+    assert {item['external_document_id'] for item in follow_up.json()['citations']} == {second}
+
+
+@pytest.mark.parametrize('kind', ['txt', 'docx'])
+async def test_uploaded_heading_limits_scope_in_text_and_native_word_headings(ai_host, kind):
+    tenant = await ai_host.tenant()
+    mime = 'text/plain'
+    data = POLICY.encode('utf-8')
+    if kind == 'docx':
+        mime = MIME_DOCX
+        word = Document()
+        word.add_heading('Tạm ngừng', level=1)
+        word.add_paragraph(SUSPENSION)
+        word.add_heading('Hỗ trợ', level=1)
+        word.add_paragraph(SUPPORT)
+        word.add_heading('Thời gian', level=2)
+        word.add_paragraph(HOURS)
+        data = docx_bytes(word)
+    uploaded, document = await upload(ai_host, tenant, data, 'policy.' + kind, mime, title='Quy chế thử nghiệm')
+    assert uploaded.status_code == 200, uploaded.text
+    response = await ask(ai_host, tenant, [document], 'Tóm tắt phần Hỗ trợ',
+        facts=(SUPPORT, HOURS, SUSPENSION), operation='SUMMARIZE_SECTION')
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert SUPPORT in body['content'] and SUSPENSION not in body['content']
+    assert (HOURS in body['content']) == (kind == 'docx')
+    assert all(item['external_document_id'] == document for item in body['citations'])
+
+
+async def test_headingless_legacy_doc_does_not_answer_unmentioned_article(ai_host):
+    tenant = await ai_host.tenant()
+    fixture = Path(__file__).parents[1] / 'fixtures/documents/membership-policy.doc'
+    uploaded, document = await upload(ai_host, tenant, fixture.read_bytes(), 'policy.doc', 'application/msword')
+    assert uploaded.status_code == 200, uploaded.text
+    response = await ask(ai_host, tenant, [document], 'Điều 99 nói gì?',
+        facts=('Hội phí gia nhập lần đầu là 2.000.000 đồng cho một năm.',))
+    assert response.status_code == 200, response.text
+    assert response.json()['no_evidence'] is True
+    assert not response.json()['citations']
+    assert not answer_sources(ai_host)

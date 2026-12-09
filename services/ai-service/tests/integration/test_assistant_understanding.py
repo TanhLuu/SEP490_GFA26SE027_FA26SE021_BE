@@ -91,6 +91,43 @@ async def test_exhausted_synthesis_repair_can_publish_a_verified_source_extract(
     assert ANSWER in response.json()['content'] and response.json()['citations']
 
 
+@pytest.mark.parametrize('question', ['Phần hỗ trợ trong tài liệu nêu gì', 'Điều 7 quy định gì?'])
+async def test_named_support_section_does_not_quote_the_adjacent_suspension_clause(ai_host, question):
+    tenant = await ai_host.tenant()
+    support = (
+        'Đầu mối xử lý câu hỏi quy chế là Ban Hội viên mẫu. Địa chỉ minh họa là hoivien@demo.invalid. '
+        'Địa chỉ này chỉ phục vụ kiểm thử, không gửi thư thật.'
+    )
+    suspension = (
+        'Tạm ngừng tư cách hội viên và khóa tài khoản là hai việc riêng. '
+        'Tài liệu không xác nhận trạng thái thực tế của một doanh nghiệp cụ thể.'
+    )
+    document = await ai_host.document(tenant,
+        f'Chương III. Quyền và nghĩa vụ\nĐiều 6. Tạm ngừng\n{suspension}\n\n'
+        f'Chương IV. Liên hệ\nĐiều 7. Hỗ trợ\n{support}', title='D1')
+    ai_host.models.query_outputs = [{'query': question, 'subject': 'hỗ trợ', 'document_indices': []}]
+    ai_host.models.answer_outputs = ['not json', 'still not json']
+    # A reviewer can select an authentic but off-topic quote when both articles are provided.
+    ai_host.models.review_outputs = [lambda sources: {
+        'verdict': 'EXTRACT',
+        'passages': [
+            {'source': source['source'], 'quote': quote}
+            for quote in (support, suspension)
+            for source in sources if quote in source['quote']
+        ],
+    }]
+    response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
+        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
+        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
+    })
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert support in body['content']
+    assert 'Tạm ngừng tư cách hội viên' not in body['content']
+    assert len(body['citations']) == 1
+    assert not body['read_coverage']['partial']
+
+
 async def test_no_evidence_review_discards_even_a_well_formed_draft(ai_host):
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant)

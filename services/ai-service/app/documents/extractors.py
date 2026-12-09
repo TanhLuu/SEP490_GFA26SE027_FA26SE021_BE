@@ -154,6 +154,14 @@ def extract_docx(data: bytes, settings: Settings) -> tuple[str, int | None]:
                                          settings.context_max_document_chars).replace('\n', ' / ')
                 yield from table_lines(block, cell_text)
             else:
-                yield lists.prefix(block) + notes.text(block, render_note)
+                text = lists.prefix(block) + notes.text(block, render_note)
+                style = block.style
+                heading = re.fullmatch(r'Heading([1-9])', style.style_id or '') if not depth and style else None
+                if heading and text.strip() and '\n' not in text and len(text) <= 300:
+                    # Preserve a real Word outline heading for the structured
+                    # chunker, including headings without a printed number.
+                    yield '#' * int(heading[1]) + ' ' + text
+                else:
+                    yield text
 
     return bounded_parts(text_blocks(document), settings.context_max_document_chars), None
