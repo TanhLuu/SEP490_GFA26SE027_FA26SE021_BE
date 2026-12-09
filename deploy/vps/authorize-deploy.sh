@@ -55,7 +55,7 @@ cat <<EOF
 
 ==============================================================================
  Đã cấp quyền. Khóa này chỉ chạy được deploy/vps/remote-deploy.sh trên server
- (update / restart / status), không mở được shell.
+ (update / restart / apk / status), không mở được shell.
  Vào GitHub > repo (BE, và Web/Mobile nếu muốn tự triển khai) > Settings >
  Secrets and variables > Actions và tạo:
 ==============================================================================

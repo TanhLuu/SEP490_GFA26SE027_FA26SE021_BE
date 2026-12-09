@@ -22,6 +22,7 @@ jobs:
           bash -n deploy/deploy.sh
           for script in deploy/vps/*.sh deploy/fcm/*.sh; do bash -n "$script"; done
           python3 -m unittest discover -s deploy -p 'test_deploy.py' -v
+          python3 -m unittest discover -s deploy/vps -p 'test_remote_deploy.py' -v
           # Parse workflow YAML in a dedicated temporary environment.
           python3 -m venv "$RUNNER_TEMP/ci-venv"
           "$RUNNER_TEMP/ci-venv/bin/pip" install -q 'pyyaml>=6,<7'
