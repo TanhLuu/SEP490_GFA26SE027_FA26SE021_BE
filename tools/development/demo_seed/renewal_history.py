@@ -1,8 +1,7 @@
-"""Past membership terms and the engagement observations made before each one ended, so the member
-non-renewal model can be trained from "real" (non-demo) data.
+"""Simulated paid terms and engagement observations for the renewal demo.
 
 What it writes, directly in the databases (the APIs cannot create terms dated in the past):
-  * Company-Membership: for each ACTIVE member of a sharing association, a chain of monthly PAID terms
+  * Company-Membership: for each eligible ACTIVE demo member, a chain of monthly PAID terms
     on the association's monthly package before the member's current term. A term is renewed when the
     next one starts at its end; it is not renewed when the member came back only 40-100 days later.
     Membership.starts_at moves back to the first term.
@@ -10,17 +9,18 @@ What it writes, directly in the databases (the APIs cannot create terms dated in
     activity counts that make renewal more likely for active, growing members, plus noise.
 It first removes the older "DEMO_ASSOCIATION_TRAINING" observations, which carry no renewal outcome.
 
-Idempotent: identifiers are derived from the member and the term, and existing rows are left alone.
-Associations that have not chosen are switched to sharing their data for training (an AA choice on the
-association's analytics page; the seed makes it for every demo association).
+Identifiers are derived from the member and the term. The demo markers keep simulated observations
+out of OBSERVED training. The seed respects choices that associations already made about sharing.
 
-  python renewal_history.py          seed
-  python renewal_history.py check    counts only
+  python renewal_history.py                    seed
+  python renewal_history.py check              counts only
+  python renewal_history.py mark-demo          preview tags for existing generated observations
+  python renewal_history.py mark-demo --apply  apply those tags
 """
+import argparse
 import asyncio
 import math
 import random
-import sys
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -30,7 +30,11 @@ NS = uuid.UUID("6b1f7c55-3d8e-4f0b-9f2a-8e5d2c1a9b70")
 SEED = 20261118
 TERM_DAYS = 30
 OLDEST_START = date(2025, 12, 1)
-DEMO_DATASET = "DEMO_ASSOCIATION_TRAINING_20261118"
+LEGACY_DEMO_DATASET = "DEMO_ASSOCIATION_TRAINING_20261118"
+DEMO_FEATURES = {"demoHistory": True, "demoDataset": "DEMO_RENEWAL_HISTORY_20261118"}
+UNTAGGED_OBSERVATION = "features_json->>'demoHistory' IS DISTINCT FROM 'true' AND features_json->>'demoDataset' IS NULL"
+LEGACY_OBSERVATION = """features_json->>'demoDataset'=$1
+    OR (features_json->>'demoHistory'='true' AND features_json->>'demoDataset' IS NULL)"""
 CODES = ("EVENTS_ATTENDED", "COMMUNITY_PARTICIPATIONS", "B2B_POSTS_PUBLISHED", "B2B_CONNECTIONS_MADE")
 WEIGHTS = {"EVENTS_ATTENDED": 0.8, "COMMUNITY_PARTICIPATIONS": 1.2, "B2B_POSTS_PUBLISHED": 1.0, "B2B_CONNECTIONS_MADE": 0.9}
 LABELS = {"EVENTS_ATTENDED": "sự kiện đã tham dự", "COMMUNITY_PARTICIPATIONS": "lượt tham gia cộng đồng",
@@ -90,13 +94,48 @@ def reasons(previous, current, days, risk):
     return out
 
 
-async def sharing_tenants(ins, cm):
+async def seed_tenants(ins, cm):
     schemas = await cm.fetch(
         "select distinct table_schema from information_schema.tables where table_name='Membership' and table_schema like 't\\_%'")
-    for tenant in (uuid.UUID(r["table_schema"][2:]) for r in schemas):
-        await ins.execute("""insert into engagement_tenant_settings(tenant_id, share_for_training, threshold, updated_at, updated_by_account_id, version)
-            values($1, true, null, now(), null, 1) on conflict (tenant_id) do nothing""", tenant)
-    return [r["tenant_id"] for r in await ins.fetch("select tenant_id from engagement_tenant_settings where share_for_training")]
+    opted_out = {r["tenant_id"] for r in await ins.fetch(
+        "select tenant_id from engagement_tenant_settings where not share_for_training")}
+    return [tenant for tenant in (uuid.UUID(row["table_schema"][2:]) for row in schemas) if tenant not in opted_out]
+
+
+async def mark_demo_observations(ins, *, apply=False):
+    """Identify generated rows by the original deterministic flag ID."""
+    async with ins.transaction(readonly=not apply):
+        observations = await ins.fetch(f"""select flag_id, membership_id, period_date
+            from member_engagement_flags where {UNTAGGED_OBSERVATION}""")
+        identifiers = [row["flag_id"] for row in observations
+                       if row["flag_id"] == uid("flag", row["membership_id"], row["period_date"].isoformat())]
+        if not apply or not identifiers:
+            return len(identifiers)
+        return await ins.fetchval(f"""with marked as (
+            update member_engagement_flags set features_json = features_json || $2::jsonb
+            where flag_id = any($1::uuid[]) and {UNTAGGED_OBSERVATION}
+            returning flag_id
+        ) select count(*) from marked""", identifiers, DEMO_FEATURES)
+
+
+async def mark_existing(apply):
+    ins = await db.connect("insights_audit_db")
+    try:
+        count = await mark_demo_observations(ins, apply=apply)
+        print(f"Quan sát demo {'đã gắn nhãn' if apply else 'cần gắn nhãn'}: {count}")
+    finally:
+        await ins.close()
+
+
+async def remove_legacy_observations(ins):
+    async with ins.transaction():
+        gone = await ins.fetch(f"""delete from member_engagement_flags
+            where {LEGACY_OBSERVATION} returning evaluation_id""", LEGACY_DEMO_DATASET)
+        # Runs that only held the removed demo observations go with them.
+        await ins.execute("""delete from engagement_evaluations e where e.evaluation_id = any($1::uuid[]) and not exists
+            (select 1 from member_engagement_flags f where f.evaluation_id=e.evaluation_id)""",
+            list({row["evaluation_id"] for row in gone}))
+        return len(gone)
 
 
 async def preflight(cm, ins):
@@ -129,11 +168,11 @@ async def preflight(cm, ins):
     if shared:
         print(f"  bỏ qua {shared} hội viên nằm ở schema dùng chung (public); bước này chỉ seed hiệp hội có schema riêng")
     print(f"  hội viên đang hoạt động có kỳ đã thanh toán: {members}; đã có lịch sử: {seeded}; chưa có: {members - seeded}")
+    print("  quan sát demo cần gắn nhãn:", await mark_demo_observations(ins))
     print("  quan sát demo cũ sẽ xóa:", await ins.fetchval(
-        "select count(*) from member_engagement_flags where features_json->>'demoHistory'='true' or features_json->>'demoDataset'=$1",
-        DEMO_DATASET))
+        f"select count(*) from member_engagement_flags where {LEGACY_OBSERVATION}", LEGACY_DEMO_DATASET))
     if members - seeded < 40 and seeded == 0:
-        print("  CẢNH BÁO: quá ít hội viên; có thể không đủ 30 doanh nghiệp để huấn luyện")
+        print("  Ít hội viên đủ điều kiện tạo lịch sử demo")
     return True
 
 
@@ -145,17 +184,12 @@ async def seed(check_only=False):
     try:
         if not await preflight(cm, ins) or check_only:
             return
-        async with ins.transaction():
-            gone = await ins.fetch("""delete from member_engagement_flags
-                where features_json->>'demoHistory'='true' or features_json->>'demoDataset'=$1 returning evaluation_id""", DEMO_DATASET)
-            removed = len(gone)
-            # Runs that only held the removed demo observations go with them.
-            await ins.execute("""delete from engagement_evaluations e where e.evaluation_id = any($1::uuid[]) and not exists
-                (select 1 from member_engagement_flags f where f.evaluation_id=e.evaluation_id)""",
-                list({r["evaluation_id"] for r in gone}))
-        print(f"  đã xóa {removed} quan sát demo cũ")
+        marked = await mark_demo_observations(ins, apply=True)
+        print(f"  đã gắn nhãn {marked} quan sát lịch sử demo")
+        removed = await remove_legacy_observations(ins)
+        print(f"  đã xóa {removed} quan sát demo cũ không có kỳ gia hạn để đối soát")
 
-        tenants = await sharing_tenants(ins, cm)
+        tenants = await seed_tenants(ins, cm)
         terms_added = flags_added = members = 0
         stats = {0: 0, 1: 0}
         for tenant in sorted(tenants, key=str):
@@ -221,7 +255,8 @@ async def seed(check_only=False):
                         stats[int(lapsed)] += 1
                     evaluations.setdefault(period, []).append(dict(
                         flag=uid("flag", member, period.isoformat()), company=company, member=member, risk=risk,
-                        features={"activities": [{"code": c, "current": current[c], "previous": previous[c]} for c in CODES],
+                        features={**DEMO_FEATURES,
+                                  "activities": [{"code": c, "current": current[c], "previous": previous[c]} for c in CODES],
                                   "daysToTermEnd": days, "previousTotal": sum(v for v in previous.values() if v is not None),
                                   "alreadyRenewed": False},
                         reasons=reasons(previous, current, days, risk)))
@@ -255,4 +290,13 @@ def run():
 
 
 if __name__ == "__main__":
-    asyncio.run(seed(check_only=sys.argv[1:] == ["check"]))
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", nargs="?", default="seed", choices=("seed", "check", "mark-demo"))
+    parser.add_argument("--apply", action="store_true", help="Apply the tags when running mark-demo")
+    args = parser.parse_args()
+    if args.apply and args.command != "mark-demo":
+        parser.error("--apply is only used with mark-demo")
+    if args.command == "mark-demo":
+        asyncio.run(mark_existing(args.apply))
+    else:
+        asyncio.run(seed(check_only=args.command == "check"))

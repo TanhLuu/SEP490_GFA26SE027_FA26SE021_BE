@@ -56,6 +56,25 @@ class TestClassifyCommandHandler:
 
         assert (result.members[0].classification, result.model.applied_threshold) == ("NEEDS_ATTENTION", 0.05)
 
+    async def test_forest_scores_before_rounding_and_reasons_come_from_regression(self, monkeypatch, trained):
+        row = active_model(monkeypatch, trained)
+        row.threshold = 0.5
+        row.selected_algorithm = "random_forest"
+        row.random_forest = {"kind": "random_forest", "model": {"trees": [{"left": [-1], "probability": [0.49996]}]}}
+        row.logistic_regression = {"kind": "logistic_regression", "model": {
+            "intercept": 5, "coefficients": [-1, -2, 0, 0, 0, 0],
+            "mean": [0, 4, 0, 0, 0, 0], "scale": [1] * 6,
+        }}
+        signals = member(events_attended=3, community_participations=None)
+
+        below = (await classify(signals)).members[0]
+        assert (below.classification, below.probability) == ("NORMAL", 0.5)
+        assert [(reason.feature, reason.effect) for reason in below.reasons] == [("events_attended", "LOWERS")]
+
+        at_threshold = (await classify(signals, threshold=0.49996)).members[0]
+        assert (at_threshold.classification, at_threshold.probability) == ("NEEDS_ATTENTION", 0.5)
+        assert at_threshold.reasons == []
+
     async def test_without_active_model_nothing_is_classified(self, monkeypatch):
         async def none(_):
             return None

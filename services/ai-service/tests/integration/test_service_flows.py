@@ -97,10 +97,55 @@ async def test_supported_training_source_persists_real_trained_model(ai_host, so
     assert model["source"] == source and model["synthetic"] == (source == "SYNTHETIC")
     assert model["training_rows"] >= 100 and model["created_by_account_id"] == actor
     assert model["selected_algorithm"] in {"logistic_regression", "random_forest"}
+    if source == "SYNTHETIC":
+        assert model["parameters"]["synthetic_cohort_version"] == 2
+        assert model["training_rows"] == 600
+    else:
+        assert "synthetic_cohort_version" not in model["parameters"]
     assert await model_count(ai_host) == 1 and not ai_host.models.calls
     async with ai_host.database.sessions() as session:
         row = await session.get(AiEngagementModel, model["id"])
         assert row.logistic_regression and row.random_forest and row.metrics
+
+
+async def test_activated_model_classifies_activity_and_missing_signals_without_provider(ai_host):
+    tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS", embedding=False)
+    subjects = [str(uuid4()) for _ in range(3)]
+    body = {"tenant_id": str(tenant), "threshold": 0.5, "members": [
+        {"subject_id": subjects[0], "events_attended": 12, "community_participations": 8,
+         "b2b_posts_published": 10, "b2b_connections_made": 6, "previous_total": 8, "days_to_term_end": 360},
+        {"subject_id": subjects[1], "events_attended": 0, "community_participations": 0,
+         "b2b_posts_published": 0, "b2b_connections_made": 0, "previous_total": 17, "days_to_term_end": 6},
+        {"subject_id": subjects[2], "events_attended": None, "community_participations": None,
+         "b2b_posts_published": None, "b2b_connections_made": None, "previous_total": 0, "days_to_term_end": 6},
+    ]}
+
+    async def classify():
+        return await ai_host.client.post("/internal/ai/engagement/classify", json=body,
+            headers=ai_host.headers(subject="insights-audit-service", tenant=str(tenant), scope="ai.engagement.classify"))
+
+    unavailable = await classify()
+    assert unavailable.status_code == 503, unavailable.text
+    assert unavailable.json()["code"] == "AI_ENGAGEMENT_MODEL_UNAVAILABLE"
+
+    trained = await ai_host.client.post("/internal/ai/admin/engagement-models/train",
+        json={"source": "SYNTHETIC", "activate": True, "actor_account_id": str(uuid4()),
+              "parameters": {"companies": 200, "observations_per_company": 3, "rf_trees": 10, "seed": 7}},
+        headers=ai_host.headers(subject="platform-tenant-service"))
+    assert trained.status_code == 200, trained.text
+    assert trained.json()["is_active"]
+
+    response = await classify()
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["model"]["model_version"] == trained.json()["model_version"]
+    assert result["model"]["synthetic"] and result["model"]["applied_threshold"] == 0.5
+    assert [item["subject_id"] for item in result["members"]] == subjects
+    active, quiet, missing = result["members"]
+    assert active["classification"] == "NORMAL" and active["probability"] < 0.5
+    assert quiet["classification"] == "NEEDS_ATTENTION" and quiet["probability"] >= 0.5
+    assert (missing["classification"], missing["probability"], missing["reasons"]) == ("INSUFFICIENT_DATA", None, [])
+    assert not ai_host.models.calls
 
 
 @pytest.mark.parametrize("source", ["SYNTHETIC", "OBSERVED"])

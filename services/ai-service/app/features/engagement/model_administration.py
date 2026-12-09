@@ -12,7 +12,7 @@ from app.db.session import Database
 from app.features.engagement import renewal_registry
 from app.features.engagement.renewal_dataset import read_csv_text
 from app.features.engagement.renewal_training import TrainingParameters, train
-from app.features.engagement.synthetic_cohort import generate
+from app.features.engagement.synthetic_cohort import SYNTHETIC_COHORT_VERSION, generate
 
 
 class ParametersBody(BaseModel):
@@ -85,7 +85,8 @@ def _train(body: TrainBody):
     rows = generate(p.companies, p.observations_per_company, seed=p.seed) if body.source == "SYNTHETIC" else read_csv_text(body.csv)
     result = train(rows, synthetic=body.source == "SYNTHETIC", parameters=parameters, temporal=body.source == "OBSERVED")
     if body.source == "SYNTHETIC":
-        result.parameters.update(companies=p.companies, observations_per_company=p.observations_per_company)
+        result.parameters.update(companies=p.companies, observations_per_company=p.observations_per_company,
+                                 synthetic_cohort_version=SYNTHETIC_COHORT_VERSION)
     return result
 
 
