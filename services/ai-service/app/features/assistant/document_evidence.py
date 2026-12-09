@@ -4,6 +4,7 @@ import json
 import re
 
 from app.core.errors import ErrorCode, ExecutionError
+from app.features.assistant.assistant_grounding import words
 from app.features.execution.output_validation import (
     AssistantOutputValidator, EvidenceBoundOutputValidator, strict_object, reject_output)
 from app.features.execution.schemas import ContextCitation
@@ -112,6 +113,11 @@ class DocumentAnswerValidator:
             evidence = '\n'.join(self.quotes[i-1].quote for i in indices)
             text = EvidenceBoundOutputValidator(AssistantOutputValidator(self.maximum, allow_english=True),
                 len(indices), evidence, complete_dates=True, user_text=self.question).validate(section['text'].strip())
+            if text.endswith('?'):
+                repeated = ' '.join(words(text))
+                requested = ' '.join(words(self.question))
+                if repeated and f' {repeated} ' in f' {requested} ':
+                    reject_output(self.failure_code, 'DOCUMENT_REPEATED_QUESTION')
             # Email identities must come from this paragraph's own quoted evidence.
             emails = re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', text)
             if any(email.casefold() not in evidence.casefold() for email in emails):

@@ -27,8 +27,8 @@ from app.main import create_app
 from app.models import AiModel, AiProvider
 from app.providers import openai_compatible
 
-QUESTION = "What is the annual membership fee?"
-ANSWER = "The annual membership fee is 2000000 VND."
+QUESTION = "Hội phí hằng năm là bao nhiêu?"
+ANSWER = "Hội phí hằng năm là 2000000 VND."
 
 
 def pytest_configure(config):
@@ -67,6 +67,7 @@ class ModelHttp:
         self.calls = []
         self.routing_outputs = []
         self.query_outputs = []
+        self.translation_outputs = []
         self.answer_outputs = []
         self.review_outputs = []
         self.operation_outputs = []
@@ -83,10 +84,15 @@ class ModelHttp:
             content = self.routing_outputs.pop(0) if self.routing_outputs else {"route": "DOCUMENTS"}
         elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
+        elif set(properties) == {"query"}:
+            original = json.loads(body["messages"][-1]["content"])["search_question"]
+            content = self.translation_outputs.pop(0) if self.translation_outputs else {"query": original}
         elif "query" in properties:
-            content = self.query_outputs.pop(0) if self.query_outputs else {"query": QUESTION, "subject": "membership fee", "document_indices": []}
+            content = self.query_outputs.pop(0) if self.query_outputs else {"query": QUESTION, "subject": "hội phí", "document_indices": []}
         elif "sections" in properties:
             content = self.answer_outputs.pop(0) if self.answer_outputs else {"sections": [{"text": ANSWER, "sources": [1]}]}
+            if callable(content):
+                content = content(json.loads(body["messages"][-1]["content"])["sources"])
         elif "verdict" in properties:
             sources=json.loads(body['messages'][-1]['content'])['sources']
             content = self.review_outputs.pop(0) if self.review_outputs else {

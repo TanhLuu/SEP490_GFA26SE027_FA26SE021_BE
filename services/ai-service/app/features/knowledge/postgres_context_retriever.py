@@ -23,9 +23,9 @@ def lexical_expression(query: str) -> str:
     # English labels in tables need word matches as well as adjacent phrases:
     # a translated query can say "lead group member" while a cell says Leader.
     # Prefixes are built solely from tokenized letters, never user tsquery code.
-    from app.features.assistant.assistant_language import answer_language
+    from app.features.assistant.assistant_language import query_language
     english=[]
-    if answer_language(query)=='en':
+    if query_language(query)=='en':
         stop={'what','which','where','when','does','have','this','that','with','from','into','please','according','there','their'}
         english=list(dict.fromkeys(word+':*' for word in words if re.fullmatch(r'[a-z]{4,}',word) and word not in stop))
     return " | ".join([*phrases, *numbers, *english])

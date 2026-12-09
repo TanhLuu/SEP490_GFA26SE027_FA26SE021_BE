@@ -2,11 +2,15 @@
 import json
 import re
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.core.errors import ErrorCode,ExecutionError
-from app.features.assistant.document_evidence import json_object,source_quote,DocumentAnswerValidator
+from app.core.vietnamese_policy import is_vietnamese_prose
+from app.features.assistant.assistant_grounding import body
+from app.features.assistant.document_evidence import EvidenceQuote,json_object,source_quote,DocumentAnswerValidator
 from app.features.assistant.document_read_budget import fits
+from app.features.assistant.long_document_evidence import explicit_package_deadline
+from app.features.execution.output_validation import evidence_numbers
 from app.features.execution.schemas import ExecutionRequest,Message
 from app.prompts.registry import PromptContract
 
@@ -56,8 +60,8 @@ class AnswerReviewValidator:
         return json.dumps({'verdict':data['verdict'],'passages':clean},ensure_ascii=False)
 
 
-def extracted_sections(passages,language):
-    lead='According to the document: ' if language=='en' else 'Theo tài liệu: '
+def extracted_sections(passages):
+    lead='Theo tài liệu: '
     # Quotes are explicitly marked so original-language source text is not mistaken
     # for an unsupported explanation or a translation invented by the model.
     return {'sections':[{'text':lead+'“'+' '.join(row['quote'].split())+'”','sources':[row['source']]}
@@ -66,7 +70,6 @@ def extracted_sections(passages,language):
 
 def proved_draft(draft,passages,quotes,maximum,question,language,max_sections):
     """Rebind each paragraph to the narrow proof, not every fact in a large chunk."""
-    from app.features.assistant.document_evidence import EvidenceQuote
     proof=tuple(EvidenceQuote(quotes[row['source']-1].hit,row['quote']) for row in passages)
     sections=[]
     candidate=json.loads(draft)['sections']
@@ -107,6 +110,24 @@ def review_messages(question,quotes,resolved_question=None):
         Message(role='user',content=json.dumps(payload,ensure_ascii=False)))
 
 
+def verify_overview(draft, quotes, boundaries, validator):
+    """Retain source-backed boundary facts in an explicitly requested overview."""
+    proof = [{'source': index, 'quote': quote.quote} for index, quote in enumerate(quotes, 1)]
+    required = [row for row, quote in zip(proof, quotes) if quote in boundaries]
+    if draft:
+        sections = json.loads(draft)['sections']
+        if all(any(row['source'] in section['sources']
+                   and evidence_numbers(row['quote']) <= evidence_numbers(section['text'])
+                   for section in sections) for row in required):
+            try:
+                proved_draft(draft, proof, quotes, validator.maximum, validator.question,
+                             validator.language, validator.max_sections)
+                return draft, False
+            except ExecutionError:
+                pass
+    return validator.validate(json.dumps(extracted_sections(required), ensure_ascii=False)), True
+
+
 async def review_evidence(execution,command,question,quotes,window,*,resolved_question=None):
     messages=review_messages(question,quotes,resolved_question)
     if not fits(messages,window,768):
@@ -121,13 +142,29 @@ async def review_evidence(execution,command,question,quotes,window,*,resolved_qu
     return review
 
 
-async def verify_answer(execution,command,question,quotes,draft,validator,window,*,resolved_question=None):
+async def verify_answer(execution,command,question,quotes,draft,validator,window,*,synthesize,resolved_question=None,
+                        topic_question=None):
     review=await review_evidence(execution,command,question,quotes,window,resolved_question=resolved_question)
-    if review['verdict']=='NO_EVIDENCE':raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    if review['verdict'] == 'NO_EVIDENCE':
+        proof = explicit_package_deadline(question, topic_question, quotes) if topic_question else None
+        if proof is None:
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+        sections = extracted_sections([{'source': 1, 'quote': body(proof.quote)}])
+        return validator.validate(json.dumps(sections, ensure_ascii=False)), quotes, True
     if review['verdict']=='SUPPORTED' and draft is not None:
         try:
-            proved_draft(draft,review['passages'],quotes,validator.maximum,question,validator.language,validator.max_sections)
-            return draft,False
+            proved_draft(draft,review['passages'],quotes,validator.maximum,validator.question,validator.language,validator.max_sections)
+            return draft,quotes,False
         except ExecutionError:
             pass
-    return validator.validate(json.dumps(extracted_sections(review['passages'],validator.language),ensure_ascii=False)),True
+    passages = review['passages']
+    display_passages = [dict(row, quote=body(row['quote'])) for row in passages]
+    if all(is_vietnamese_prose(row['quote']) for row in display_passages):
+        return validator.validate(json.dumps(extracted_sections(display_passages), ensure_ascii=False)), quotes, True
+    # Literal foreign prose belongs in citations. Generate only from the narrowed,
+    # independently selected passages and run the same evidence and output checks.
+    proof = tuple(EvidenceQuote(quotes[row['source'] - 1].hit, row['quote']) for row in passages)
+    translated = await synthesize(replace(validator, quotes=proof), repair_invalid_output=False)
+    if not json.loads(translated.content)['sections']:
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    return translated.content, proof, True

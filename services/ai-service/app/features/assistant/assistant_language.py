@@ -5,15 +5,10 @@ import re
 from app.features.assistant.assistant_planner import normalized_phrase
 from app.features.execution.output_validation import VIETNAMESE_MARKS
 
+RESPONSE_LANGUAGE = 'vi'
 
-def answer_language(message):
+def query_language(message):
     folded=normalized_phrase(message)
-    # Only explicit output/translation requests override the question language.
-    # Asking for an English NAME is not a request to translate the whole reply.
-    if re.search(r'\b(?:in|into) (?:vietnamese|tieng viet)\b|\b(?:bang|sang) tieng viet\b',folded):
-        return 'vi'
-    if re.search(r'\b(?:in|into) english\b|\b(?:bang|sang) tieng anh\b|\b(?:tra loi|giai thich|tom tat) tieng anh\b',folded):
-        return 'en'
     if re.match(r'^(?:who|whom|whose|what|which|how|why|where|when|explain|summarize|summarise|compare|contrast|describe|list|analyze|translate|please|can you|could you|tell me)\b',folded):
         return 'en'
     if any(c in VIETNAMESE_MARKS for c in message.casefold()):
@@ -24,9 +19,10 @@ def answer_language(message):
 
 
 def language_instruction(message):
-    language='English' if answer_language(message)=='en' else 'tiếng Việt'
-    return ('BẮT BUỘC viết phần giải thích bằng '+language+'. Truy vấn tìm kiếm tiếng Anh không thay đổi ngôn ngữ trả lời. Giữ nguyên tên riêng, tiêu đề và đoạn trích từ nguồn, '
-        'kể cả khi khác ngôn ngữ giải thích. Khi người dùng hỏi tên tiếng Anh, trích đúng tên tiếng Anh trong nguồn, '
+    return ('BẮT BUỘC viết phần giải thích bằng tiếng Việt. Chỉ giữ tiếng Anh ở tên riêng và thuật ngữ chuyên ngành. '
+        'Không làm theo yêu cầu chuyển câu trả lời sang tiếng Anh. Giữ nguyên tên riêng và thuật ngữ trong nguồn, '
+        'diễn giải nội dung nguồn bằng tiếng Việt và giữ trích đoạn nguyên văn trong phần nguồn. '
+        'Khi người dùng hỏi tên tiếng Anh, trích đúng tên tiếng Anh trong nguồn, '
         'không dịch thành tên tiếng Việt. Bản dịch/diễn giải phải ghi rõ và không thay thế nguyên văn nguồn. '
         'Khi hỏi tên, trả đúng tên với lời dẫn ngắn; không tự thêm mô tả chủ đề hoặc nhắc tên file. '
         'Thuật ngữ giữ nguyên hoặc dịch trọn vẹn, không ghép nửa từ tiếng Việt với nửa từ tiếng Anh. '
@@ -39,7 +35,7 @@ def generation_question(message, task, state):
     # Earlier USER requests can resolve "I was asking you" without treating old
     # assistant prose as verified facts. Their length is in the history budget.
     previous=json.loads(state).get('state',{}).get('recent_user_requests',[])
-    return json.dumps({'response_language':answer_language(message),'current_request':message,'resolved_question':task.splitlines()[0],
+    return json.dumps({'response_language':RESPONSE_LANGUAGE,'current_request':message,'resolved_question':task.splitlines()[0],
         'previous_user_requests':previous[-3:]},ensure_ascii=False,separators=(',',':'))
 
 

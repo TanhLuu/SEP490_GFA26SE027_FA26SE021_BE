@@ -125,7 +125,9 @@ def grounded_reference(history, budget):
             allowance=cap-len(json.dumps(value,ensure_ascii=False))
             cited_limit=max(len(title)+1 if title else 0,allowance//2)
             reply_limit=allowance-cited_limit
-            if reply_limit<64:return None
+            minimum_reply = min(64, len(assistant.content.strip()))
+            if not minimum_reply or reply_limit < minimum_reply:
+                return None
             cited='\n'.join(sources)
             # The identity comes from persisted citation metadata, not from
             # whether the latest generated sentence repeats the program name.
@@ -138,7 +140,7 @@ def grounded_reference(history, budget):
             # the identity and at least a short source-backed reference.
             overflow=len(json.dumps(value,ensure_ascii=False))-cap
             if overflow>0:value['reply']=_clip(value['reply'],max(0,len(value['reply'])-overflow))
-            return value if len(value['reply'])>=64 and len(json.dumps(value,ensure_ascii=False))<=cap else None
+            return value if len(value['reply']) >= minimum_reply and len(json.dumps(value, ensure_ascii=False)) <= cap else None
     return None
 
 
@@ -166,14 +168,22 @@ def active_history_users(history,selected,source):
 
 
 def planning_command(request, message, settings, history):
+    from app.features.assistant.assistant_dialogue import dialogue_route
     from app.features.assistant.assistant_planner import planner_payload
     from app.features.assistant.planner_contract import planner_prefix
     from app.features.assistant.assistant_policy import document_history
-    from app.features.assistant.assistant_evidence import needs_previous_context
+    from app.features.assistant.assistant_evidence import is_subjectless_aspect, needs_previous_context
     history = document_history(history)
     # A self-contained new question cannot inherit an old topic, clarification or quoted answer.
     if not needs_previous_context(message):
         history = ()
+    elif is_subjectless_aspect(message):
+        # The latest standalone question anchors the topic even when its turn
+        # had no evidence, or when several topics share a single document.
+        for index, user in enumerate(history[1::2]):
+            if not needs_previous_context(user.content) and dialogue_route(user.content) == 'QUESTION':
+                history = history[:2 * (index + 1)]
+                break
     # Reserve for the larger prefix first; add its examples only when an
     # actual grounded referent survived the history allowance.
     overhead = sum(len(m.content) for m in planner_prefix(reference=True))
@@ -183,7 +193,7 @@ def planning_command(request, message, settings, history):
     # paired dialogue view. A zero SA budget disables both representations.
     selected = compact_history(history, budget // 2)
     users = [m.content for m in selected if m.role == 'user']
-    pending = selected[-1].content if selected and history and getattr(history[0],'turn_kind','').startswith('documents-dialogue-clarify-v1') and '?' in selected[-1].content else None
+    pending = selected[-1].content if selected and history and getattr(history[0],'turn_kind','').startswith('documents-dialogue-clarify-') and '?' in selected[-1].content else None
     hint = None
     for i in range(0, len(selected), 2):
         assistant, user = history[i:i+2]
@@ -203,9 +213,11 @@ def planning_command(request, message, settings, history):
         data=json.loads(state);data['state']['last_answer_source']=source
         scoped=active_history_users(history,selected,source)
         data['state']['recent_user_requests']=scoped
-        data['state']['topic_hint']=scoped[-1] if scoped else None
+        data['state']['topic_hint'] = next((user for user in reversed(scoped)
+            if not needs_previous_context(user)), scoped[-1] if scoped else None)
         state=json.dumps(data,ensure_ascii=False,separators=(',',':'))
-    if selected and json.loads(state)['state'].get('last_answer_source')=='DOCUMENTS':
+    if (selected and needs_previous_context(message, same_subject_only=True)
+            and json.loads(state)['state'].get('last_answer_source') == 'DOCUMENTS'):
         data = json.loads(state)
         # Sharing the same SA history allowance prevents a second unbounded
         # memory channel. With history disabled no reference is created.

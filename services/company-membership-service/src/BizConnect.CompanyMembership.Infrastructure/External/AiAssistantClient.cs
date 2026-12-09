@@ -97,7 +97,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 if (answer.ReadCoverage is { } coverage && (coverage.DocumentsSelected < 0 || coverage.DocumentsRead < 0
                     || coverage.DocumentsRead > coverage.DocumentsSelected || coverage.ChunksRead < 0
                     || coverage.ChunksRead > 100 || coverage.ChunksAvailable < coverage.ChunksRead
-                    || coverage.ReadCalls is < 1 or > 24))
+                    || coverage.ReadCalls is < 0 or > 24))
                     throw InvalidAnswer("READ_COVERAGE");
                 // Re-read after the long model call: revocation must also stop publication.
                 documents = await knowledgeStore.KnowledgeDocumentsAsync(tenant, ct);
@@ -228,6 +228,8 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
 
                         if (code is "AI_RATE_LIMITED" or "AI_BUSY")
                             throw new BusinessException(429, code);
+                        if (code is "AI_ASSISTANT_VIETNAMESE_REQUIRED" or "AI_ASSISTANT_SENSITIVE_REQUEST")
+                            throw new BusinessException(422, code);
                         if (code == "AI_OUTPUT_TRUNCATED")
                             throw new BusinessException(503, code);
                         if (code is "AI_PROVIDER_TIMEOUT" or "AI_PROVIDER_UNAVAILABLE" or "AI_PROVIDER_DISABLED"

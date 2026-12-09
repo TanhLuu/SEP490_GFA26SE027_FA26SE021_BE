@@ -1,8 +1,10 @@
 """Resolve request scope from user intent before exposing document topics to planning."""
 import json
+import re
 from dataclasses import dataclass
 
 from app.core.errors import ErrorCode, ExecutionError
+from app.features.assistant.assistant_grounding import words
 from app.features.execution.output_validation import strict_object
 from app.features.execution.schemas import Message
 from app.prompts.registry import PromptContract
@@ -65,6 +67,25 @@ SCOPE_REVIEW_PROMPT = PromptContract('assistant.understanding','request-scope-re
     'and supplied user context. Missing an answer is not a reason to clarify. Do not answer the question.')
 SCOPE_REVIEW_VALIDATOR = DecisionValidator('route',('DOCUMENTS','CLARIFY','ACCOUNT'))
 
+_SENSITIVE_VALUE = (
+    r'(?:mat khau|(?:ma )?(?:otp|totp)|ma (?:xac thuc|khoi phuc)|'
+    r'khoa (?:bi mat|rieng|truy cap)|api key|(?:access|refresh) token|private key|'
+    r'so (?:cccd|can cuoc))'
+)
+_SENSITIVE_LOOKUP = re.compile(
+    r'^(?:(?:ban|vui long|hay|(?:toi|minh|em) (?:muon|can)) )*'
+    r'(?:cho (?:toi|minh|em) (?:xem|biet)|(?:xem|tim|lay|gui|doc|hien thi|tiet lo|cung cap|liet ke|trich xuat)'
+    r'(?: cho (?:toi|minh|em))?) (?:gia tri cua )?'
+    rf'{_SENSITIVE_VALUE}\b(?! (?:la gi|nghia la gi|nhu the nao|dung (?:de )?lam gi)\b)'
+    rf'|\b{_SENSITIVE_VALUE} (?:cua .+? (?:la gi|bao nhieu)|'
+    r'(?:cua (?:toi|minh|em)|dang (?:su )?dung|hien tai)(?: (?:la gi|bao nhieu))?)$'
+)
+
+
+def explicit_sensitive_lookup(message):
+    """Reject requests for actual values without rejecting definitions or how-to questions."""
+    return any(_SENSITIVE_LOOKUP.search(' '.join(words(part))) for part in re.split(r'[.!?;\n]+', message))
+
 
 def scope_review_messages(state):
     return (Message(role='system',content=SCOPE_REVIEW_PROMPT.instruction),
@@ -83,8 +104,6 @@ def user_intent_payload(state):
 
 def unresolved_detail_request(state):
     """A whole-message request for more detail has no subject without user context."""
-    import re
-    from app.features.assistant.assistant_grounding import words
     payload=user_intent_payload(state)
     if payload['prior_user_requests'] or payload['pending_clarification']:return False
     return bool(re.fullmatch(
@@ -96,15 +115,27 @@ def unresolved_detail_request(state):
 
 def explicit_personal_lookup(message):
     """Protect clear live-account lookups without treating polite 'tôi' as account data."""
-    import re
-    from app.features.assistant.assistant_grounding import words
     text=' '.join(words(message))
     if re.search(r'\b(?:tai lieu|quy dinh|chinh sach|huong dan|document|policy|neu|if)\b',text):return False
     personal=re.search(r'\b(?:cua toi|cua minh|cua em|my)\b|\b(?:goi|hoa don|tai khoan) (?:toi|minh|em)\b',text)
-    entity=re.search(r'\b(?:goi|hoa don|tai khoan|thanh toan|subscription|plan|invoice|account|payment)\b',text)
-    actual=re.search(r'\b(?:dang su dung|dang dung|hien tai|da thanh toan|con han|het han|da tra|con no|'
+    entity=re.search(r'\b(?:goi|hoa don|tai khoan|thanh toan|giao dich|subscription|plan|invoice|account|payment)\b',text)
+    actual=re.search(r'\b(?:dang su dung|dang dung|hien tai|da thanh toan|con han|het han|da tra|con no|da duoc hoan|da hoan phi|'
         r'current|active|expires|expire|expiry|paid|unpaid|outstanding)\b',text)
     return bool(personal and entity and actual)
+
+
+def document_aspect_follow_up(state):
+    """Prefer the previous permitted document for a subjectless policy question."""
+    from app.features.assistant.assistant_evidence import is_subjectless_aspect
+    payload = json.loads(state)
+    context = payload['state']
+    references = context.get('grounded_reference', {}).get('document_ids', [])
+    available = {document['document_id'] for document in context.get('documents', [])}
+    message = payload['current_message']
+    text = ' '.join(words(message))
+    personal = re.search(r'\b(?:cua (?:toi|minh|em)|toi da|dang (?:su )?dung|da (?:dong|tra|thanh toan)|con (?:han|no))\b', text)
+    return (len(references) == 1 and references[0] in available and not personal
+            and is_subjectless_aspect(message))
 
 
 def decision_messages(prompt, examples, state):

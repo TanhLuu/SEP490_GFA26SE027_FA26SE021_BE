@@ -36,9 +36,16 @@ async def test_focused_comparison_finds_late_facts_and_preserves_each_document(a
     a=await ai_host.document(tenant,long_text({77:'The annual membership fee for 2025 is 4000000 VND.'}),title='Policy 2025')
     b=await ai_host.document(tenant,long_text({79:'The annual membership fee for 2026 is 2000000 VND.'}),title='Policy 2026')
     hidden=await ai_host.document(tenant,long_text({77:'The annual membership fee is 99000000 VND.'}),title='Unselected policy')
-    question='Compare annual membership fees in 2025 and 2026 across all selected documents.'
+    question='So sánh hội phí hằng năm trong các tài liệu năm 2025 và 2026.'
     ai_host.models.operation_outputs=[{'operation':'COMPARE'}]
-    ai_host.models.query_outputs=[{'query':question,'subject':'annual membership fees','document_indices':[]}]
+    ai_host.models.query_outputs=[{'query':question,'subject':'hội phí hằng năm','document_indices':[]}]
+    ai_host.models.translation_outputs = [
+        {'query': 'Compare annual membership fees in 2025 and 2026 across all selected documents.'}
+    ]
+    ai_host.models.answer_outputs=[lambda sources: {'sections': [
+        {'text': f'Hội phí hằng năm là {amount} VND.', 'sources': [source['source']]}
+        for source in sources for amount in ('4000000', '2000000') if amount in source['quote']
+    ]}]
     ai_host.models.calls.clear()
     response=await ai_host.client.post('/internal/ai/assistant/answer',headers=ai_host.headers(tenant),json={
         'tenant_id':str(tenant),'user_message':question,'retrieval_query':question,

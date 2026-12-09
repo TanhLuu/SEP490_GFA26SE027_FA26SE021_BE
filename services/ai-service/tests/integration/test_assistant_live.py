@@ -85,7 +85,6 @@ async def conversation(host,tenant):
     ('Ai phụ trách chương trình Cầu nối xanh?',('nguyễn thị lan',),('trần văn minh',)),
     ('Ai là trưởng ban tài chính?',('trần văn minh',),('nguyễn thị lan',)),
     ('Hiệp hội của chúng ta làm về gì?',('kết nối doanh nghiệp','bền vững'),()),
-    ('What documents are required to join?',('đăng ký doanh nghiệp','đơn gia nhập'),()),
     ('Tóm tắt nội dung chính của tài liệu giúp tôi.',('gia nhập','gia hạn'),()),
 ])
 async def test_live_answer_relevance(live_host,question,required,forbidden):
@@ -93,12 +92,7 @@ async def test_live_answer_relevance(live_host,question,required,forbidden):
     document=await live_host.document(tenant,POLICY,title='Quy định gia nhập và hội phí')
     body=await ask(live_host,tenant,[document],question)
     text=normalized(body['content'])
-    # English questions may be answered in English or by an explicitly marked original quote.
-    if question.startswith('What documents'):
-        assert ('đăng ký doanh nghiệp' in text or 'registration' in text)
-        assert ('đơn gia nhập' in text or 'application' in text)
-    else:
-        for value in required:assert value in text,text
+    for value in required:assert value in text,text
     for value in forbidden:assert value not in text,text
     if question.startswith('Hủy trước') and 'không được hoàn phí' in text:
         # A complete literal policy may also explain the opposite (late) case.
@@ -106,6 +100,41 @@ async def test_live_answer_relevance(live_host,question,required,forbidden):
         assert 'từ ngày 20/12/2026' in text or 'sau ngày 20/12/2026' in text,text
     assert body['citations'] and not body['no_evidence']
     assert {row['external_document_id'] for row in body['citations']}=={document}
+
+
+async def test_live_english_sentence_is_rejected_by_current_policy(live_host):
+    tenant = await live_host.tenant()
+    document = await live_host.document(tenant, POLICY)
+    question = 'What documents are required to join?'
+    response = await live_host.client.post('/internal/ai/assistant/answer', headers=live_host.headers(tenant), json={
+        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
+        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
+    })
+    assert (response.status_code, response.json()['code']) == (422, 'AI_ASSISTANT_VIETNAMESE_REQUIRED')
+
+
+async def test_live_other_refund_date_preserves_the_literal_cutoff(live_host):
+    tenant = await live_host.tenant()
+    document = await live_host.document(tenant,
+        'Chỉ hoàn phí nếu gửi yêu cầu hủy trước ngày 15/03/2027. '
+        'Hủy từ ngày 15/03/2027 trở đi không được hoàn phí.', title='Điều kiện hoàn phí')
+
+    answer = await ask(live_host, tenant, [document], 'Nếu hủy sau ngày 15/03/2027 thì có lấy lại phí không?')
+
+    assert 'Hủy từ ngày 15/03/2027 trở đi không được hoàn phí.' in answer['content']
+    assert {row['external_document_id'] for row in answer['citations']} == {document}
+
+
+async def test_live_vietnamese_question_keeps_the_named_english_program(live_host):
+    tenant = await live_host.tenant()
+    expected = 'Người phụ trách chương trình Summit là bà Lê Minh Anh.'
+    document = await live_host.document(tenant,
+        f'{expected}\nTrưởng ban tài chính là ông Trần Đức Anh.', title='Điều phối chương trình')
+
+    answer = await ask(live_host, tenant, [document], 'Ai phụ trách chương trình Summit?')
+
+    assert expected in answer['content'] and 'Trần Đức Anh' not in answer['content']
+    assert [(row['external_document_id'], row['excerpt']) for row in answer['citations']] == [(document, expected)]
 
 
 async def test_live_absent_topic_never_invents_an_answer(live_host):

@@ -78,6 +78,8 @@ internal static class CompanyAiTransport
                 "AI_ENTITLEMENT_EXPIRED",
                 "AI_ENTITLEMENT_DENIED",
                 "AI_QUESTION_TOO_LONG",
+                "AI_ASSISTANT_VIETNAMESE_REQUIRED",
+                "AI_ASSISTANT_SENSITIVE_REQUEST",
                 "AI_BUSY",
                 "AI_RATE_LIMITED",
                 "AI_USAGE_POLICY_NOT_CONFIGURED",

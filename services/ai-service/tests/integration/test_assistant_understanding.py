@@ -35,7 +35,7 @@ async def test_exhausted_routing_repair_returns_technical_error_without_a_fake_c
         async with ai_host.database.sessions() as session:
             assert await session.scalar(select(func.count()).select_from(AiConversationMessage))==0
             assert await session.scalar(select(func.count()).select_from(AiExecution).where(
-                AiExecution.prompt_version=='documents-dialogue-clarify-v1'))==0
+                AiExecution.prompt_version.like('documents-dialogue-clarify-%')))==0
 
 
 async def test_failed_rewrite_searches_the_original_question_without_widening_document_access(ai_host):
@@ -59,22 +59,22 @@ async def test_wrong_entity_is_replaced_with_original_evidence_before_publicatio
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant)
     ai_host.models.answer_outputs=[{'sections':[{
-        'text':'The exclusive tropical travel package costs 2000000 VND.','sources':[1]}]}]
+        'text':'Gói du lịch trọn gói giá 2000000 VND.','sources':[1]}]}]
     response=await ai_host.ask(tenant,[document])
     assert response.status_code==200,response.text
     body=response.json()
-    assert 'travel' not in body['content'] and ANSWER in body['content']
+    assert 'du lịch' not in body['content'] and ANSWER in body['content']
     assert body['citations'][0]['external_document_id']==document
     reviews=[call for call in ai_host.models.calls if 'verdict' in call.get(
         'response_format',{}).get('json_schema',{}).get('schema',{}).get('properties',{})]
-    assert len(reviews)==1 and 'travel' not in json.dumps(reviews[0])
+    assert len(reviews)==1 and 'du lịch' not in json.dumps(reviews[0], ensure_ascii=False)
 
 
 async def test_wrong_fee_cannot_reuse_another_amount_in_the_same_passage(ai_host):
     tenant=await ai_host.tenant()
-    document=await ai_host.document(tenant,ANSWER+' Renewal costs 1200000 VND.')
+    document=await ai_host.document(tenant,ANSWER+' Phí gia hạn là 1200000 VND.')
     ai_host.models.answer_outputs=[{'sections':[{
-        'text':'The annual membership fee is 1200000 VND.','sources':[1]}]}]
+        'text':'Hội phí hằng năm là 1200000 VND.','sources':[1]}]}]
     response=await ai_host.ask(tenant,[document])
     assert response.status_code==200,response.text
     body=response.json()

@@ -65,7 +65,8 @@ async def test_signed_tenant_cannot_be_replaced_by_the_request_body(ai_host):
 async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_provider_call(ai_host):
     # Current product allowance counts engagement analyses, not chat questions.
     tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS", analyses=1, embedding=False)
-    await ai_host.document(tenant, index=False, source_type="ENGAGEMENT_GUIDANCE")
+    await ai_host.document(tenant, text="The annual membership fee is 2000000 VND.",
+                           index=False, source_type="ENGAGEMENT_GUIDANCE")
     now = utc_now()
     with tenant_scope(tenant):
         async with ai_host.database.sessions.begin() as session:

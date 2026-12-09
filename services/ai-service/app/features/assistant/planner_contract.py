@@ -14,7 +14,8 @@ PLAN_PROMPT = PromptContract('assistant.understanding', 'documents-query-v5',
     'Do not classify intent, change the operation or answer. Return only query, subject and document_indices. '
     'Use the current request and prior USER requests to resolve a follow-up. A quoted document reference can '
     'resolve an actual referring expression, but cannot create a subject missing from all user requests. '
-    'query is one standalone question in the original language, at most 700 characters. A separate step handles translation. '
+    'query is one standalone question in the original language, at most 700 characters. '
+    'Keep source names and technical terms verbatim to help match documents across languages. '
     'Restore missing Vietnamese accents in query when the input is unaccented Vietnamese; do not change its meaning. '
     'subject must be copied from a user request or an explicitly identified document title and occur in query. '
     'Never invent names or numbers. Preserve negation, exceptions, dates, units and the requested person/role. '
@@ -79,13 +80,27 @@ def planning_prompt(state):
 
 
 def verbatim_query_plan(state, operation):
-    """A validated document request can search its own words if rewriting fails; never guess a follow-up."""
+    """Fall back to the user's words and a known document topic when available."""
     from app.features.assistant.assistant_evidence import needs_previous_context
     from app.features.assistant.assistant_planner import TurnPlan
+    from app.features.assistant.intent_router import document_aspect_follow_up
     from app.features.execution.output_validation import SearchQueryValidator
-    message=json.loads(state)['current_message']
-    if needs_previous_context(message):return None
-    try:query=SearchQueryValidator(700).validate(message)
+    payload = json.loads(state)
+    message = payload['current_message']
+    query = message
+    if needs_previous_context(message):
+        if not document_aspect_follow_up(state):
+            return None
+        context = payload['state']
+        previous = next((request for request in reversed(context.get('recent_user_requests', []))
+                         if not needs_previous_context(request)), None)
+        topic = previous or context['grounded_reference'].get('topic')
+        if not topic:
+            return None
+        # Keep the current aspect first. Past user words only resolve what it
+        # refers to. Retrieval still reads the current permitted document.
+        query = f'{message} Chủ đề của câu trước: {topic}'
+    try:query=SearchQueryValidator(700).validate(query)
     except ExecutionError:return None
     return TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS',(query,),subject=query,operation=operation)
 

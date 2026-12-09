@@ -53,10 +53,14 @@ async def test_live_complementary_rules_fees_and_activation_are_joined_without_i
     assert {row['external_document_id'] for row in body['citations']}==set(documents)
 
 
-async def test_live_conflicting_amounts_remain_attributed_to_both_policies(live_host):
+@pytest.mark.parametrize('second_policy', [
+    'Hội phí thường niên năm 2026 là 3.000.000 đồng.',
+    'The annual membership fee for 2026 is 3,000,000 VND.',
+])
+async def test_live_conflicting_amounts_remain_attributed_to_both_policies(live_host, second_policy):
     tenant=await live_host.tenant()
     a=await live_host.document(tenant,'Hội phí thường niên năm 2026 là 2.000.000 đồng.',title='Quy chế hội phí')
-    b=await live_host.document(tenant,'Hội phí thường niên năm 2026 là 3.000.000 đồng.',title='Hướng dẫn hội phí')
+    b=await live_host.document(tenant,second_policy,title='Hướng dẫn hội phí')
     body=await ask(live_host,tenant,[a,b],[a,b],
         'So sánh hội phí thường niên năm 2026 trong tất cả tài liệu đã chọn. Nếu khác nhau, nêu rõ theo từng nguồn.')
     text=normalized(body['content'])
@@ -65,6 +69,10 @@ async def test_live_conflicting_amounts_remain_attributed_to_both_policies(live_
     assert set(sources)=={a,b}
     assert any('2000000' in normalized(value) for value in sources[a]['supports'])
     assert any('3000000' in normalized(value) for value in sources[b]['supports'])
+    assert all('3000000' not in normalized(value) for value in sources[a]['supports'])
+    assert all('2000000' not in normalized(value) for value in sources[b]['supports'])
+    assert second_policy in sources[b]['excerpt']
+    assert 'The annual membership fee' not in body['content']
 
 
 async def test_live_duplicate_facts_keep_both_sources_without_adding_other_charges(live_host):
