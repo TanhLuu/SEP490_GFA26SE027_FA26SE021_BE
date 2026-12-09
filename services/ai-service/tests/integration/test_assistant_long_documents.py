@@ -24,8 +24,9 @@ async def test_overview_samples_the_tail_and_middle_instead_of_only_the_first_ch
     grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
         retriever=SimpleNamespace(retrieve=AsyncMock(side_effect=AssertionError('An overview should use structural sampling'))))
     with tenant_scope(tenant):
-        hits,total,overview=await collect_document_evidence(grounded,command,[question],True,'SUMMARIZE_DOCUMENT',question)
-    assert overview and total==80 and len(hits)==40
+        evidence=await collect_document_evidence(grounded,command,[question],True,'SUMMARIZE_DOCUMENT',question)
+    hits=evidence.hits
+    assert evidence.overview and evidence.total==80 and len(hits)==40
     assert {hit.chunk_index for hit in hits[:2]}=={0,79}
     assert any(25<=hit.chunk_index<=55 for hit in hits)
     assert any('7400000' in hit.content for hit in hits)
@@ -77,6 +78,7 @@ async def test_adjacent_exception_is_retrieved_with_the_same_active_tenant_filte
             stored.title,76,chunk.content,chunk.content_sha256,.5)
         grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
             retriever=SimpleNamespace(retrieve=AsyncMock(return_value=(anchor,))))
-        hits,_,_=await collect_document_evidence(grounded,command,[question],False,'ANSWER',question)
+        evidence=await collect_document_evidence(grounded,command,[question],False,'ANSWER',question)
+    hits=evidence.hits
     assert any('Exception:' in hit.content and 'not refunded' in hit.content for hit in hits)
     assert {hit.external_document_id for hit in hits}=={document}

@@ -45,6 +45,7 @@ from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.document_reading import verify_hits
+from app.features.assistant.document_sections import SectionClarification, section_request
 
 
 def lock_key(identity):
@@ -305,6 +306,9 @@ class ConversationService:
         # A second planner must not overwrite the latest speech act with an old
         # topic. Reference state is already bounded and supplied to this planner.
         document_ids=selected_documents(plan,documents)
+        section_lookup = section_request(message) if plan.queries else None
+        if section_lookup and plan.operation == 'SUMMARIZE_DOCUMENT':
+            plan = replace(plan, operation='SUMMARIZE_SECTION')
         summary=plan.operation=='SUMMARIZE_DOCUMENT'
         if plan.document_scope == 'ALL' or (plan.queries and all_documents_requested(message)):
             # The catalog is presentation-bounded; ALL still means the full
@@ -312,6 +316,11 @@ class ConversationService:
             document_ids=tuple(request.association_document_ids or ())
         elif explicit_choice:
             document_ids=explicit_choice
+        elif section_lookup and (request.document_selection_ids or not used_reference):
+            # A planner's ordinal must not hide another plausible section in
+            # the user's current selection.
+            allowed = tuple(request.association_document_ids or ())
+            document_ids = tuple(identity for identity in (request.document_selection_ids or allowed) if identity in allowed)
         elif request.document_selection_ids and (summary or plan.operation=='COMPARE') and not plan.document_indices:
             document_ids=tuple(request.document_selection_ids)
         elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
@@ -376,6 +385,12 @@ class ConversationService:
             answer,source_hits=await read_documents(
                 grounded, command, queries, message, summary, operation=plan.operation,
                 topic_question=topic_question, search_hint=search_hint)
+        except SectionClarification as error:
+            result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
+                CachedAnswer(error.message, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')
+            if result is None:
+                raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
+            return replace(turn_metadata(result, planning, history_count), citations=(), retrieved_chunk_count=0)
         except ExecutionError as error:
             if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
                 logging.getLogger(__name__).warning('assistant_turn_failed stage=documents code=%s execution=%s',

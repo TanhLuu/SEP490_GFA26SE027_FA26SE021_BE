@@ -56,11 +56,6 @@ class HybridContextRetriever(PostgresContextRetriever):
             embeddings = create_embedding_service(self.database, self.settings)
             cache = QueryEmbeddingCache(self.settings)
 
-            async def lexical():
-                async with self.database.sessions() as session:
-                    return (await session.execute(self.statement(request, match_only=association_only,
-                        limit=self.settings.rag_candidate_pool_size))).mappings().all()
-
             async def embed_query():
                 # Distributed embedding cache validates the current model policy before reuse.
                 # The older local cache remains only for deployments with Redis disabled.
@@ -77,15 +72,18 @@ class HybridContextRetriever(PostgresContextRetriever):
                         AiContextChunk.id).order_by(None).limit(1))).mappings().all()
                 return await embed_query() if usable else None
 
+            lexical = self.lexical_candidates(
+                request, match_only=association_only, limit=self.settings.rag_candidate_pool_size,
+            )
             if association_only:
                 # Keyword search runs alongside the (filtered) query embedding, saving a round trip.
-                candidates, embedded = await asyncio.gather(lexical(), embed_if_usable(), return_exceptions=True)
+                candidates, embedded = await asyncio.gather(lexical, embed_if_usable(), return_exceptions=True)
                 if isinstance(candidates, BaseException):
                     raise candidates
                 if embedded is None:
                     return ()
             else:
-                candidates, embedded = await lexical(), None
+                candidates, embedded = await lexical, None
                 if not candidates:
                     return ()
             try:

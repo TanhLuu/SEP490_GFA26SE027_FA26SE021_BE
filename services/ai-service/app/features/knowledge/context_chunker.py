@@ -39,8 +39,13 @@ def normalize_content(content: str, settings: Settings) -> str:
 
 _NAMED_HEADING = re.compile(r"^(phần|chương|mục|điều)\s+([0-9]+[a-zđ]?|[ivxlcdm]+)\b", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^(?:(\d+(?:\.\d+){0,3})|([IVXLCDM]+))[.)]\s+\S")
+_MARKDOWN_HEADING = re.compile(r"^(#{1,9}) (\S.*)$")
 _NAMED_LEVELS = {"phần": 0, "chương": 1, "mục": 2, "điều": 3}
 _PATH_LABEL_CHARS = 90
+
+
+def outline_label(text: str | None) -> str:
+    return " ".join((text or "").split())[:_PATH_LABEL_CHARS]
 
 
 def _heading_level(line: str) -> int | None:
@@ -87,17 +92,20 @@ def _pieces(paragraph: str, budget: int) -> list[str]:
 def structured_sections(normalized: str, title: str | None) -> list[tuple[str, list[str]]]:
     """The document as (chunk prefix, body lines) per Phần/Chương/Mục/Điều section; the prefix names the document and
     its section path, e.g. "[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]" and a newline."""
-    name = " ".join((title or "").split())[:_PATH_LABEL_CHARS]
+    name = outline_label(title)
     sections, path, body = [], [], []
     for raw in normalized.split("\n"):
         line = " ".join(raw.split())
         if not line:
             continue
-        level = _heading_level(line)
+        marked = _MARKDOWN_HEADING.fullmatch(line)
+        if marked:
+            line = marked[2]
+        level = _heading_level(line) if not marked or _NAMED_HEADING.match(line) else len(marked[1]) - 1
         if level is None:
             body.append(line)
             continue
-        if path and not body and not _NAMED_HEADING.match(line) and _NAMED_HEADING.fullmatch(path[-1][1]):
+        if not marked and path and not body and not _NAMED_HEADING.match(line) and _NAMED_HEADING.fullmatch(path[-1][1]):
             # "Chương I" followed by its caption line ("QUY ĐỊNH CHUNG") is one heading.
             path[-1] = (path[-1][0], f"{path[-1][1]}. {line}"[:_PATH_LABEL_CHARS])
             continue

@@ -78,9 +78,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     answer_prompt, answer_schema, max_sections = synthesis_contract(settings)
     await report_progress('SEARCHING')
     try:
-        hits,total,overview=await collect_document_evidence(grounded,command,queries,summary,operation,question)
+        evidence=await collect_document_evidence(grounded,command,queries,summary,operation,question)
     except SQLAlchemyError:
         raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None
+    hits,total,overview=evidence.hits,evidence.total,evidence.overview
     if not hits:
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     multi=len({hit.document_id for hit in hits})>1
@@ -125,11 +126,11 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
             # An exact match still needs to pass the ordinary output policy.
             pass
     window=await context_window(execution,command,settings)
-    whole_scope=multi and (summary or operation=='COMPARE') and total==len(hits)
+    whole_scope=total==len(hits) and (evidence.whole_section or (multi and (summary or operation=='COMPARE')))
     direct=(proof if literal else direct_evidence(hits,question,queries,command,settings,window,summary,operation,
         prompt=answer_prompt,complete_scope=whole_scope,topic_question=topic_question))
     focused_direct=False
-    if not direct and not overview:
+    if not direct and not overview and not evidence.whole_section:
         focus=focused_quotes(hits,question,queries)
         if (focus and {q.hit.document_id for q in focus}=={hit.document_id for hit in hits}
                 and len(focus)<=settings.document_read_max_citations

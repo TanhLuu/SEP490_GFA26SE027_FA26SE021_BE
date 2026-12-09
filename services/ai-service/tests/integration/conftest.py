@@ -98,6 +98,8 @@ class ModelHttp:
             content = self.review_outputs.pop(0) if self.review_outputs else {
                 "verdict":"SUPPORTED","passages":[{"source":1,
                     "quote":ANSWER if ANSWER in sources[0]['quote'] else sources[0]['quote'][:700]}]}
+            if callable(content):
+                content = content(sources)
         elif "passages" in properties:
             sources=json.loads(body['messages'][-1]['content'])['sources']
             content=self.read_outputs.pop(0) if self.read_outputs else {'passages':[

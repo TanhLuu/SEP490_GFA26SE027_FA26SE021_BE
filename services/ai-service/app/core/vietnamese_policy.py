@@ -25,7 +25,7 @@ TERMS = (
     'CI/CD', 'CI', 'CD', 'UI', 'UX', 'PDF', 'TXT', 'DOC', 'DOCX', 'UTF-8',
     'backend', 'frontend', 'server', 'client', 'database', 'cache', 'token',
     'prompt', 'model', 'dataset', 'outbox', 'inbox', 'schema', 'tenant',
-    'email', 'e-mail', 'website', 'web', 'mobile', 'online', 'offline',
+    'email', 'e-mail', 'file', 'website', 'web', 'mobile', 'online', 'offline',
     'internet', 'wifi', 'wi-fi', 'marketing', 'logistics', 'fintech', 'blockchain',
     'startup', 'workshop', 'webinar', 'networking', 'check-in', 'checkin',
     'BizConnect', 'PayOS', 'VietQR', 'OpenAI', 'ChatGPT', 'Claude', 'Ollama',

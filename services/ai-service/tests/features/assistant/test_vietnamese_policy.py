@@ -21,6 +21,7 @@ from app.core.vietnamese_policy import is_vietnamese_prose
     'Công ty ACME tham gia hội thảo tại TP.HCM.',
     'Chương II: Quyền và nghĩa vụ của hội viên.\na) Nộp hồ sơ.\nb) Đóng hội phí.',
     'Hội viên thực hiện theo điểm b khoản 2 của điều lệ.',
+    'Điều 7.1 trong file nêu gì?',
     'PGS. TS. Nguyễn Văn An hỗ trợ DNNVV chuyển đổi CNTT, TMĐT, v.v.',
 ])
 def test_accepts_vietnamese_with_names_and_explicit_terms(text):
@@ -30,6 +31,7 @@ def test_accepts_vietnamese_with_names_and_explicit_terms(text):
 @pytest.mark.parametrize('text', [
     'The annual membership fee is 2000000 VND.',
     'Please summarize this document.',
+    'What does article 7 of this file say?',
     'Tài liệu này rất quan trọng. Please read the instructions carefully.',
     'Nội dung: The Annual Membership Fee Is Required.',
     'Nội dung: THE ANNUAL MEMBERSHIP FEE IS REQUIRED.',
