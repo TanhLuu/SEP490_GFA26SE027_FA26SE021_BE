@@ -52,13 +52,20 @@ class TrainingResult:
     parameters: dict = field(default_factory=dict)
 
 
-def _split(groups, seed, dates=None):
+def _split(groups, seed, dates=None, *, synthetic_labels=None):
     import numpy as np
     unique = np.array(sorted(set(groups)))
-    np.random.default_rng(seed).shuffle(unique)
+    rng = np.random.default_rng(seed)
     a, b = int(len(unique) * TRAIN_SHARE), int(len(unique) * (TRAIN_SHARE + VALIDATION_SHARE))
-    parts = [set(unique[:a]), set(unique[a:b]), set(unique[b:])]
-    indices = [[i for i, key in enumerate(groups) if key in part] for part in parts]
+    # A small simulated cohort can leave a holdout with only one outcome. Redraw the
+    # company partition using label coverage before fitting or measuring any model.
+    attempts = 16 if synthetic_labels is not None else 1
+    for _ in range(attempts):
+        rng.shuffle(unique)
+        parts = [set(unique[:a]), set(unique[a:b]), set(unique[b:])]
+        indices = [[i for i, key in enumerate(groups) if key in part] for part in parts]
+        if synthetic_labels is None or all({synthetic_labels[i] for i in part} == {0, 1} for part in indices):
+            break
     if dates is not None:
         if any(day is None for day in dates):
             raise ValueError("Observed rows need observation dates.")
@@ -145,7 +152,7 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
     X = np.asarray([s[1] for s in samples], dtype=float)
     y = np.asarray(labels, dtype=int)
     train_i, validation_i, test_i = _split([s[0] for s in samples], parameters.seed,
-        [s[3] for s in samples] if temporal else None)
+        [s[3] for s in samples] if temporal else None, synthetic_labels=labels if synthetic and not temporal else None)
     used = train_i + validation_i + test_i
     positive_used = int(y[used].sum())
     if (len(used) < MIN_ROWS or len({samples[i][0] for i in used}) < MIN_COMPANIES

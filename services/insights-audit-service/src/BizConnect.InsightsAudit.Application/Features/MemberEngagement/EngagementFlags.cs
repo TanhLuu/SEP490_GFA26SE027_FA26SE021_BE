@@ -29,8 +29,8 @@ public interface IEngagementFlagStore
     Task<IReadOnlyDictionary<Guid, MemberEngagementFlag>> LatestAsync(Guid tenant, CancellationToken ct);
     Task<MemberEngagementFlag?> LatestForAsync(Guid tenant, Guid company, CancellationToken ct);
     Task<EngagementEvaluation?> LastEvaluationAsync(Guid tenant, CancellationToken ct);
-    /// <summary>Stores the run; a rerun on the same Vietnam day replaces that day's evaluation and flags.</summary>
-    Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, CancellationToken ct);
+    /// <summary>Replaces the day's evaluation and preserves existing flags for members skipped in the rerun.</summary>
+    Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, IReadOnlySet<Guid> skipped, CancellationToken ct);
     Task MarkAlertedAsync(IReadOnlyList<Guid> flagIds, DateTimeOffset at, CancellationToken ct);
     Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct);
 }

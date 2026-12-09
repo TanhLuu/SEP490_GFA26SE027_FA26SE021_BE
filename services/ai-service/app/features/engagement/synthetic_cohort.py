@@ -1,21 +1,22 @@
-"""Synthetic (simulated) renewal cohort for demonstration and tests, never presented as observed data.
+"""Simulate engagement snapshots and eventual renewal decisions for the training demo.
 
-Each simulated company has a hidden involvement level z ~ N(0, 1). For every observation it is offered each activity
-with a fixed probability (otherwise "not applicable"); counts are Poisson draws whose rate grows with z; the previous
-thirty days are drawn the same way with a random drift; the term ends 0-365 days later. The non-renewal label is a
-Bernoulli draw whose log-odds fall with z and with current activity, rise when activity dropped, and rise for members
-close to their term end with little activity. The models must recover this relationship from the observed columns
-only (z is hidden), so their scores measure learning from noisy behaviour, not a copy of the generating formula.
+Each company keeps its interests and preferences across simulated membership terms. Engagement counts are sampled
+from the available opportunities in two observation windows. Renewal decisions are sampled from latent engagement,
+perceived value and budget pressure. A company that lapses has a gap in membership coverage before its next term.
 """
+import calendar
 import math
 import random
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from app.features.engagement.renewal_features import ACTIVITY_FEATURES, MemberObservation
 
-OFFERED = {"events_attended": 0.9, "community_participations": 0.85, "b2b_posts_published": 0.8, "b2b_connections_made": 0.8}
-BASE_RATE = {"events_attended": 0.8, "community_participations": 1.0, "b2b_posts_published": 0.5, "b2b_connections_made": 0.4}
+SYNTHETIC_COHORT_VERSION = 2
+FIRST_SIMULATED_YEAR = date(2024, 1, 1)
+WINDOW_OPPORTUNITIES = (8, 12, 18, 20)
+OFFER_CHANCE = (0.45, 0.45, 0.36, 0.32)
+PARTICIPATION_BIAS = (-0.8, -0.5, -1.6, -1.4)
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,14 +27,27 @@ class LabeledObservation:
     observed_on: date | None = None
 
 
-def _poisson(rng: random.Random, rate: float) -> int:
-    # Knuth's method; rates here stay small (< 20).
-    limit, k, p = math.exp(-rate), 0, 1.0
-    while True:
-        p *= rng.random()
-        if p <= limit:
-            return k
-        k += 1
+def _probability(log_odds: float) -> float:
+    return 1 / (1 + math.exp(-log_odds))
+
+
+def _activity_window(rng: random.Random, covered_days: int, engagement: float, primary: int,
+                     channel_interest: tuple[float, ...]) -> dict[str, int | None]:
+    counts = {}
+    for index, name in enumerate(ACTIVITY_FEATURES):
+        # The cohort represents members with at least one opportunity while enrolled.
+        guaranteed = int(index == primary and covered_days > 0)
+        offered = guaranteed + rng.binomialvariate(
+            WINDOW_OPPORTUNITIES[index] - guaranteed, OFFER_CHANCE[index] * covered_days / 30)
+        participation = _probability(engagement + PARTICIPATION_BIAS[index] + channel_interest[index])
+        counts[name] = rng.binomialvariate(offered, participation) if offered else None
+    return counts
+
+
+def _end_of_term(start: date, months: int) -> date:
+    year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
+    month += 1
+    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))
 
 
 def generate(companies: int = 400, observations_per_company: int = 5, seed: int = 20261108) -> list[LabeledObservation]:
@@ -42,20 +56,35 @@ def generate(companies: int = 400, observations_per_company: int = 5, seed: int 
     rng = random.Random(seed)
     rows = []
     for company in range(companies):
-        z = rng.gauss(0, 1)
+        perceived_value = rng.gauss(0, 1)
+        baseline_engagement = rng.gauss(0.65 * perceived_value, 0.75)
+        engagement = baseline_engagement
+        primary = rng.randrange(len(ACTIVITY_FEATURES))
+        channel_interest = tuple(rng.gauss(0, 0.5) for _ in ACTIVITY_FEATURES)
+        months = 12 if rng.random() < 0.65 else 1
+        term_start = FIRST_SIMULATED_YEAR + timedelta(days=rng.randrange(365))
+        coverage_start = term_start
         for _ in range(observations_per_company):
-            drift = rng.gauss(0, 0.6)
-            current, previous_total = {}, 0
-            for name in ACTIVITY_FEATURES:
-                rate = BASE_RATE[name] * math.exp(0.9 * z)
-                previous_total += _poisson(rng, rate * math.exp(drift))
-                current[name] = _poisson(rng, rate) if rng.random() < OFFERED[name] else None
-            days = rng.randint(0, 365)
-            total = sum(v for v in current.values() if v)
-            dropped = math.log1p(previous_total) - math.log1p(total)
-            near_and_quiet = 1.0 if days <= 45 and total <= 1 else 0.0
-            log_odds = -1.3 - 1.1 * z - 0.35 * math.log1p(total) + 0.8 * dropped + 1.2 * near_and_quiet
-            label = 1 if rng.random() < 1 / (1 + math.exp(-log_odds)) else 0
-            rows.append(LabeledObservation(f"synthetic-{company:05d}", MemberObservation(previous_total=previous_total,
-                days_to_term_end=days, **current), label))
+            term_end = _end_of_term(term_start, months)
+            duration = (term_end - term_start).days
+            # Most observations are taken near expiry, with other points in the term represented too.
+            latest = min(duration - 1, 45) if rng.random() < 0.8 else duration - 1
+            days = rng.randint(0, latest)
+            observed_on = term_end - timedelta(days=days)
+            covered_days = (observed_on - coverage_start).days
+            previous = _activity_window(rng, min(30, max(0, covered_days - 30)), engagement, primary, channel_interest)
+            trend = rng.gauss(0.25 * (baseline_engagement - engagement), 0.55)
+            engagement += trend
+            current = _activity_window(rng, min(30, covered_days), engagement, primary, channel_interest)
+
+            budget_pressure = rng.gauss(0, 0.85)
+            log_odds = -1.1 - 1.45 * engagement - 0.45 * perceived_value - 0.55 * trend + budget_pressure
+            non_renewal = int(rng.random() < _probability(log_odds))
+            observation = MemberObservation(previous_total=sum(value or 0 for value in previous.values()),
+                                            days_to_term_end=days, **current)
+            rows.append(LabeledObservation(f"synthetic-{company:05d}", observation, non_renewal, observed_on))
+            term_start = term_end
+            if non_renewal:
+                term_start += timedelta(days=rng.randint(31, 120))
+                coverage_start = term_start
     return rows

@@ -77,10 +77,10 @@ public sealed class FakeFlagStore : IEngagementFlagStore
         Task.FromResult(Flags.Where(f => f.TenantId == tenant && f.CompanyId == company).OrderByDescending(f => f.PeriodDate).FirstOrDefault());
     public Task<EngagementEvaluation?> LastEvaluationAsync(Guid tenant, CancellationToken ct) =>
         Task.FromResult(Evaluations.Where(e => e.TenantId == tenant).OrderByDescending(e => e.PeriodDate).FirstOrDefault());
-    public Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, CancellationToken ct)
+    public Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, IReadOnlySet<Guid> skipped, CancellationToken ct)
     {
         Evaluations.RemoveAll(e => e.TenantId == evaluation.TenantId && e.PeriodDate == evaluation.PeriodDate);
-        Flags.RemoveAll(f => f.TenantId == evaluation.TenantId && f.PeriodDate == evaluation.PeriodDate);
+        Flags.RemoveAll(f => f.TenantId == evaluation.TenantId && f.PeriodDate == evaluation.PeriodDate && !skipped.Contains(f.CompanyId));
         Evaluations.Add(evaluation);
         Flags.AddRange(flags);
         return Task.CompletedTask;

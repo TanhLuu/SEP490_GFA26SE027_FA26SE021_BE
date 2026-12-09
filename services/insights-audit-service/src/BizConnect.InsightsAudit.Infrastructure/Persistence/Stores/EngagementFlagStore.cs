@@ -18,14 +18,19 @@ public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagement
     public Task<EngagementEvaluation?> LastEvaluationAsync(Guid tenant, CancellationToken ct) =>
         db.EngagementEvaluations.AsNoTracking().Where(x => x.TenantId == tenant).OrderByDescending(x => x.PeriodDate).FirstOrDefaultAsync(ct);
 
-    public async Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, CancellationToken ct)
+    public async Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, IReadOnlySet<Guid> skipped, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Serialize runs of one association; a rerun the same day replaces that day's evaluation (flags cascade).
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))", ["engagement-evaluation:" + evaluation.TenantId], ct);
-        await db.EngagementEvaluations.Where(x => x.TenantId == evaluation.TenantId && x.PeriodDate == evaluation.PeriodDate).ExecuteDeleteAsync(ct);
+        var day = db.EngagementEvaluations.Where(x => x.TenantId == evaluation.TenantId && x.PeriodDate == evaluation.PeriodDate);
+        MemberEngagementFlag[] retained = skipped.Count == 0 ? [] : await db.MemberEngagementFlags.AsNoTracking()
+            .Where(x => x.TenantId == evaluation.TenantId && x.PeriodDate == evaluation.PeriodDate && skipped.Contains(x.CompanyId))
+            .ToArrayAsync(ct);
+        foreach (var flag in retained) flag.EvaluationId = evaluation.EvaluationId;
+        await day.ExecuteDeleteAsync(ct);
         db.EngagementEvaluations.Add(evaluation);
-        db.MemberEngagementFlags.AddRange(flags);
+        db.MemberEngagementFlags.AddRange(flags.Concat(retained));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

@@ -71,7 +71,8 @@ Các bước dưới đây trong thực tế cần một hệ thống bên ngoà
 - **Kết quả "PayOS đã thu tiền":** hóa đơn PAID, giao dịch, biên lai và sự kiện `billing.invoice.status_changed.v1`. Mã đơn có chữ cái nên worker đối soát không hỏi PayOS. Phần kích hoạt gói phía sau vẫn do code thật xử lý.
 - **Chép tài khoản nhận tiền** của hiệp hội 1 sang 29 hiệp hội còn lại, mã hóa lại bằng công cụ `rewrap`.
 - **Lùi kỳ hội viên** của 4 doanh nghiệp để tạo trường hợp "sắp hết hạn".
-- **Lịch sử gia hạn** (`renewal_history`): các kỳ gói tháng đã qua (từ 01/12/2025) của mọi hội viên đang hoạt động, mỗi kỳ có một lần phân loại 18–29 ngày trước khi hết hạn; kỳ "không gia hạn" là kỳ mà hội viên chỉ quay lại sau 40–100 ngày. Hoạt động càng ít và càng giảm thì càng dễ không gia hạn (có nhiễu). Nhờ đó nguồn "Dữ liệu thật" ở trang Phân loại hội viên có đủ kết quả để huấn luyện. Bước này xóa bộ quan sát demo cũ `DEMO_ASSOCIATION_TRAINING_20261118` (không có kết quả gia hạn) và bật "chia sẻ dữ liệu để huấn luyện" cho các hiệp hội demo chưa chọn. Chạy lại an toàn: hội viên đã có lịch sử được bỏ qua.
+- **Lịch sử gia hạn mô phỏng** (`renewal_history`) tạo các kỳ gói tháng đã qua và quan sát hoạt động trước khi hết hạn. Mỗi quan sát có cờ demo để nguồn huấn luyện `OBSERVED` loại ra. Bước này tôn trọng lựa chọn chia sẻ dữ liệu của hiệp hội và gắn lại nhãn cho các quan sát do phiên bản cũ sinh.
+- Trên DB đã seed, chạy `python renewal_history.py mark-demo` để đếm các quan sát cũ cần gắn nhãn. Sau khi kiểm tra số lượng, dùng `python renewal_history.py mark-demo --apply` trên đúng DB demo để cập nhật nhãn. Lệnh này nhận diện các dòng do script sinh bằng ID xác định và chỉ cập nhật trường mô phỏng trong JSON.
 
 ## Sửa dữ liệu của bộ seed cũ
 
