@@ -184,6 +184,7 @@ Schema `SurveyDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 400 | `SURVEY_CLOSES_AT_REQUIRED` | Khảo sát bắt buộc có thời điểm đóng (hạn trả lời hội viên nhìn thấy). |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -812,6 +813,7 @@ Schema `SurveyDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 400 | `SURVEY_CLOSES_AT_REQUIRED` | Khảo sát bắt buộc có thời điểm đóng (hạn trả lời hội viên nhìn thấy). |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -921,6 +923,8 @@ Action: `Open`.
 
 Thực hiện thao tác `Open` của `SurveysController`. Luồng được xử lý bởi `OpenSurveyCommand`.
 
+Bản nháp phải có thời điểm đóng (`SURVEY_CLOSES_AT_REQUIRED`) và thời điểm đóng chưa qua (`COMMUNITY_TIME_EXPIRED`; giao diện gắn nhãn "Đã quá thời gian – cần sửa lại thời gian"). Một ngày trước khi đóng, doanh nghiệp thuộc đối tượng chưa trả lời nhận nhắc nhở (`SURVEY_UPDATED`) nếu khảo sát mở hơn một ngày.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1024,6 +1028,8 @@ Schema `SurveyDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 400 | `SURVEY_CLOSES_AT_REQUIRED` | Bản nháp chưa có thời điểm đóng. |
+| 400 | `COMMUNITY_TIME_EXPIRED` | Đã quá thời gian – cần sửa lại thời gian trước khi mở. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1235,6 +1241,7 @@ Schema `SurveyDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 409 | `SURVEY_NOT_STARTED` | Khảo sát chưa đến giờ mở (`SCHEDULED`): chỉ hủy được, không đóng được. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1329,6 +1336,8 @@ Action: `Cancel`.
 
 Thực hiện thao tác `Cancel` của `SurveysController`. Luồng được xử lý bởi `CancelSurveyCommand`.
 
+Hủy bản nháp không cần lý do. Hủy khảo sát đang mở (kể cả chưa đến giờ mở) phải có lý do, lưu ở `cancellationReason`; nếu khảo sát đã đến giờ mở, hội viên thuộc đối tượng nhận thông báo `SURVEY_UPDATED` kèm lý do.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1338,7 +1347,7 @@ Thực hiện thao tác `Cancel` của `SurveysController`. Luồng được x�
 | URL service (Compose Development) | `http://localhost:5401/api/tenants/{tenantId}/surveys/{surveyId}/cancel` |
 | URL Gateway | `http://localhost:5001/community-event/api/tenants/{tenantId}/surveys/{surveyId}/cancel` |
 | Xác thực / permission | Công khai theo metadata ASP.NET. |
-| Content-Type request | Không có body JSON |
+| Content-Type request | application/json (tùy chọn) |
 | HTTP thành công | 200 |
 | Response | JSON / DTO |
 
@@ -1360,7 +1369,16 @@ Accept: application/json
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/surveys/{surveyId:guid}/cancel` |
 | `surveyId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/surveys/{surveyId:guid}/cancel` |
 
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+Body `request` — `LifecycleReasonRequest` (tùy chọn, có thể bỏ trống body):
+```json
+{
+  "reason": "Trùng khảo sát khác"
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `reason` | Lý do; gửi kèm thông báo cho người liên quan | `string` | Bắt buộc khi khảo sát đang mở | Tối đa 500 ký tự, không chứa ký tự điều khiển | `"Trùng khảo sát khác"` |
 
 ### Response sample
 
@@ -1432,6 +1450,7 @@ Schema `SurveyDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 400 | `COMMUNITY_TEXT_INVALID` | Thiếu lý do khi hủy khảo sát đang mở, hoặc lý do quá 500 ký tự. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

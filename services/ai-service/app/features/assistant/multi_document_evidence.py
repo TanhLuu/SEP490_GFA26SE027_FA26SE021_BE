@@ -121,18 +121,22 @@ async def review_documents(execution,command,question,quotes,window,max_calls,*,
             review=json.loads(usage.content)
         except ExecutionError as error:
             if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED}:raise
-            # Keep other verified sources, but never silently call this a complete review.
-            partial=True;failure=error;continue
+            # A failed reader is not proof that the original document has no answer.
+            # Recover only short, question-matched original passages; keep the incomplete-review flag.
+            partial=True;failure=error;review={'passages': []}
         excerpts = []
         for row in review['passages']:
             original=batch[row['source']-1]
             excerpts.append(EvidenceQuote(original.hit, row['quote']))
         if not excerpts:
-            recovered = literal_part_quote(batch, question)
-            if recovered is None and search_hint:
-                recovered = literal_part_quote(batch, search_hint)
-            if recovered is not None:
-                excerpts.append(recovered)
+            # The reader batches two passages. A relevant short clause must not disappear just because
+            # an unrelated neighbouring passage shared its batch or the small model returned an empty list.
+            for original in batch:
+                recovered = literal_part_quote((original,), question)
+                if recovered is None and search_hint:
+                    recovered = literal_part_quote((original,), search_hint)
+                if recovered is not None:
+                    excerpts.append(recovered)
         for excerpt in excerpts:
             key=(excerpt.hit.chunk_id,excerpt.quote)
             if key not in seen:
@@ -167,16 +171,13 @@ _SUMMARY_CONDITION = re.compile(
     r'\b(?:neu|tru khi|ngoai le|ngoai tru|chi khi|chi ap dung|chi danh cho|chi doi voi|'
     r'ke tu|tinh tu|khong duoc|khong ap dung|khong bao gom|khong phu thuoc|'
     r'sau khi|truoc khi|trong truong hop|voi dieu kien|tuy nhien|nguoc lai)\b')
-_SUMMARY_KEY_FIGURE = re.compile(
-    r'\b(?:muc phi|hoi phi|phi tham du|chi phi|dong|vnd|usd|toi da|toi thieu|gioi han|thoi han|'
-    r'han nop|han dang ky|han chot|bat dau|ket thuc|tu ngay|den ngay|dien ra)\b')
 
 
-def summary_point(text, answer_style='STANDARD'):
+def summary_point(text):
     """Extract the main statement and keep explicit amounts and qualifications."""
     flattened = ' '.join(text.split())
     # Tables and enumerations depend on their labels and neighbouring entries.
-    if answer_style == 'DETAILED' or ' | ' in text or re.search(r'(?m)^\s*(?:[-•]|\d+[.)])\s+', text):
+    if ' | ' in text or re.search(r'(?m)^\s*(?:[-•]|\d+[.)])\s+', text):
         return flattened
     sentences = re.split(r'(?<=[.!?])\s+', flattened)
     kept = [sentences[0]]
@@ -184,23 +185,21 @@ def summary_point(text, answer_style='STANDARD'):
         normalized = ' '.join(words(sentence))
         if normalized.startswith('mui gio '):
             continue
-        keep_figure = (sentence.endswith(('.', '!', '?')) and re.search(r'\d', sentence)
-                       and (answer_style != 'CONCISE' or _SUMMARY_KEY_FIGURE.search(normalized)))
+        keep_figure = (sentence.endswith(('.', '!', '?')) and re.search(r'\d', sentence))
         if _SUMMARY_CONDITION.search(normalized) or keep_figure:
             kept.append(sentence)
     return ' '.join(kept)
 
 
-def _extract_text(title, texts, *, summary, answer_style):
+def _extract_text(title, texts, *, summary):
     lead = f'Theo tài liệu “{title}”' if title else 'Theo tài liệu'
     if summary:
-        points = '\n'.join(f'- {summary_point(text, answer_style)}' for text in texts)
+        points = '\n'.join(f'- {summary_point(text)}' for text in texts)
         return points if title is None else lead + '\n' + points
     return lead + ': ' + '; '.join('“' + ' '.join(text.split()) + '”' for text in texts)
 
 
-async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False, display=None,
-                                 answer_style='STANDARD'):
+async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False, display=None):
     groups = quote_groups(quotes)
     if summary:
         groups = round_robin([[group[start:start + 4] for start in range(0, len(group), 4)]
@@ -212,7 +211,7 @@ async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False
                  else [body(quote.quote) for quote in scoped])
         if all(is_vietnamese_prose(text) for text in texts):
             indices = indices[:4]
-            text = _extract_text('', texts[:4], summary=summary, answer_style=answer_style)
+            text = _extract_text('', texts[:4], summary=summary)
             section = {'text': text, 'sources': indices}
         else:
             try:
@@ -238,7 +237,7 @@ async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False
 
 
 async def finish_multi_answer(draft, quotes, validator, *, synthesize, reviewed=False, separate_sources=False,
-                              summary=False, answer_style='STANDARD'):
+                              summary=False):
     """An omitted source or unsafe merge falls back to separately labelled source extracts."""
     proofs=[{'source':index,'quote':quote.quote} for index,quote in enumerate(quotes,1)]
     required={document_key(quote) for quote in quotes}
@@ -268,29 +267,28 @@ async def finish_multi_answer(draft, quotes, validator, *, synthesize, reviewed=
             if indices!=set(range(1,len(quotes)+1)):raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
             if not required<=cited:raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
             proved_draft(draft,proofs,quotes,validator.maximum,validator.question,validator.language,validator.max_sections)
-            if summary and answer_style != 'DETAILED':
+            if summary:
                 draft_length = sum(len(section['text']) for section in sections)
-                if draft_length > sum(len(summary_point(text, answer_style)) for text in display):
-                    compact = complete_extractive_summary(quotes, validator, answer_style=answer_style)
+                if draft_length > sum(len(summary_point(text)) for text in display):
+                    compact = complete_extractive_summary(quotes, validator)
                     if compact and sum(len(section['text']) for section in json.loads(compact)['sections']) < draft_length:
                         return compact, True, False
             return draft,False,False
         except ExecutionError:
             pass
     if requires_paraphrase:
-        return await paraphrase_by_document(quotes, validator, synthesize, summary=summary, display=display,
-                                            answer_style=answer_style)
-    content, incomplete = _render_source_extracts(quotes, validator, display, summary=summary, answer_style=answer_style)
+        return await paraphrase_by_document(quotes, validator, synthesize, summary=summary, display=display)
+    content, incomplete = _render_source_extracts(quotes, validator, display, summary=summary)
     return content, True, incomplete
 
 
-def complete_extractive_summary(quotes, validator, *, answer_style='STANDARD'):
+def complete_extractive_summary(quotes, validator):
     """Return an overview only when the validated text retains every excerpt."""
     display = [summary_excerpt(body(quote.quote)) for quote in quotes]
     if any(not is_vietnamese_prose(text) for text in display):
         return None
     try:
-        content, incomplete = _render_source_extracts(quotes, validator, display, summary=True, answer_style=answer_style)
+        content, incomplete = _render_source_extracts(quotes, validator, display, summary=True)
     except ExecutionError as error:
         if error.code != ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE:
             raise
@@ -298,7 +296,7 @@ def complete_extractive_summary(quotes, validator, *, answer_style='STANDARD'):
     return None if incomplete else content
 
 
-def _render_source_extracts(quotes, validator, display, *, summary, answer_style):
+def _render_source_extracts(quotes, validator, display, *, summary):
     # Labels are server-formatted source metadata, never model-generated authority.
     # Include only those exact titles in this formatter's validation evidence.
     titles=[' '.join((getattr(q.hit,'title',None) or '').split())[:200] for q in quotes]
@@ -317,7 +315,7 @@ def _render_source_extracts(quotes, validator, display, *, summary, answer_style
             title = titles[indices[0] - 1]
             if summary and part and (group_key, 0) in proposal:
                 title = None
-            text = _extract_text(title, (display[i - 1] for i in indices), summary=summary, answer_style=answer_style)
+            text = _extract_text(title, (display[i - 1] for i in indices), summary=summary)
             rows.append({'text':text,'sources':indices})
         try:
             content=labelled.validate(json.dumps({'sections':rows},ensure_ascii=False))

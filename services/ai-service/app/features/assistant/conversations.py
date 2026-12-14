@@ -26,7 +26,7 @@ from app.features.assistant.assistant_evidence import output_token_limit, indepe
 from app.features.assistant.assistant_dialogue import has_accents
 from app.features.entitlement.service import require_entitlement
 from app.db.tenant_lock import lock_tenant
-from app.features.assistant.assistant_turn import (PLANNING_CAPABILITY, _clip,
+from app.features.assistant.assistant_turn import (_clip,
     turn_metadata, planning_command)
 from app.features.assistant.assistant_planner import parse_plan, TurnPlan, planner_payload
 from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA, QueryPlanValidator, verbatim_query_plan

@@ -26,6 +26,7 @@ public sealed class AssociationVerificationDocumentConfiguration : IEntityTypeCo
         b.Property(x => x.Size).HasColumnName("size");
         b.Property(x => x.UploadedByAccountId).HasColumnName("uploaded_by_account_id");
         b.Property(x => x.UploadedAt).HasColumnName("uploaded_at").HasColumnType("timestamp with time zone");
+        b.Property(x => x.RemovedAt).HasColumnName("removed_at").HasColumnType("timestamp with time zone");
         b.HasOne<AssociationVerification>().WithMany().HasForeignKey(x => x.VerificationId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.VerificationId, x.UploadedAt });
     }

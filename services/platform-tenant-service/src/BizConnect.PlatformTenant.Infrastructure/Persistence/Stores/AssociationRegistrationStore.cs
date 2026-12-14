@@ -21,14 +21,15 @@ public sealed class AssociationRegistrationStore(PlatformTenantDbContext dbConte
             {
                 registration.AssociationRegistrationId,
                 tenant.TenantId,
-                TenantStatus = tenant.Status
+                TenantStatus = tenant.Status,
+                tenant.TaxId
             }
 
         ).ToArrayAsync(ct);
         var tenantIds = rows.Select(row => row.TenantId).ToArray();
         var subscriptions = await db.TenantSubscriptions.AsNoTracking().Where(subscription => tenantIds.Contains(subscription.TenantId) && subscription.Operation == SubscriptionOperation.INITIAL).Select(subscription => new { subscription.TenantId, subscription.SubscriptionId, subscription.CreatedAt, subscription.Status }).ToArrayAsync(ct);
         var initialStatuses = subscriptions.GroupBy(subscription => subscription.TenantId).ToDictionary(group => group.Key, group => (TenantSubscriptionStatus? )group.OrderByDescending(subscription => subscription.CreatedAt).ThenBy(subscription => subscription.SubscriptionId).First().Status);
-        return rows.ToDictionary(row => row.AssociationRegistrationId, row => new AssociationActivationResponse(row.TenantId, row.TenantStatus, initialStatuses.GetValueOrDefault(row.TenantId)));
+        return rows.ToDictionary(row => row.AssociationRegistrationId, row => new AssociationActivationResponse(row.TenantId, row.TenantStatus, initialStatuses.GetValueOrDefault(row.TenantId), row.TaxId));
     }
 
     public Task<AssociationRegistration?> GetOwnedDetailsAsync(Guid registrationId, Guid accountId, CancellationToken cancellationToken) => DetailsQuery(tracking: false).SingleOrDefaultAsync(registration => registration.AssociationRegistrationId == registrationId && registration.SubmittedByAccountId == accountId, cancellationToken);

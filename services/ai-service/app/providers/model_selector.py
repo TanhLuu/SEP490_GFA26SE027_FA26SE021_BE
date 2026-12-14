@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy import select
+from app.models.runtime import AiRuntimeModels
 
 from app.db.session import Database
 from app.models import AiModel, AiProvider
@@ -14,28 +15,23 @@ from app.core.errors import ErrorCode, ExecutionError
 
 
 class ModelRepository(Protocol):
-    async def model(self, model_id: UUID) -> AiModel | None: ...
-    async def provider(self, provider_id: UUID) -> AiProvider | None: ...
-    async def policy_model(self, provider_code: str, model_code: str): ...
+    async def runtime_models(self): ...
+    async def configured_models(self, kind: str): ...
 
 
 class PostgresModelRepository:
     def __init__(self, database: Database):
         self.database = database
 
-    async def model(self, model_id: UUID) -> AiModel | None:
+    async def runtime_models(self):
         async with self.database.sessions() as session:
-            return await session.get(AiModel, model_id)
+            return await runtime_models(session)
 
-    async def provider(self, provider_id: UUID) -> AiProvider | None:
+    async def configured_models(self, kind: str):
         async with self.database.sessions() as session:
-            return await session.get(AiProvider, provider_id)
-
-    async def policy_model(self, provider_code: str, model_code: str):
-        async with self.database.sessions() as session:
-            row = (await session.execute(select(AiModel, AiProvider).join(AiProvider, AiModel.provider_id == AiProvider.id).where(
-                AiProvider.code == provider_code, AiModel.code == model_code))).first()
-            return row if row else (None, None)
+            return (await session.execute(select(AiModel, AiProvider).join(AiProvider, AiModel.provider_id == AiProvider.id).where(
+                AiModel.model_kind == kind, AiModel.is_enabled.is_(True), AiProvider.is_enabled.is_(True))
+                .order_by(AiProvider.code, AiModel.code))).all()
 
 
 @dataclass(frozen=True)
@@ -50,6 +46,7 @@ class SelectedModel:
     model_kind: str = "CHAT"
     temperature: float | None = None
     context_window: int | None = None
+    server_slots: int | None = None  # physical capacity configured on the provider, used by model admission
 
 
 def embedding_identity(selection: SelectedModel) -> str:
@@ -74,26 +71,59 @@ def validate_base_url(value: str | None) -> str:
 
 
 class ModelSelector:
-    def __init__(self, repository: ModelRepository):
-        self.repository = repository
+    def __init__(self, repository: ModelRepository, settings=None):
+        self.repository, self.settings = repository, settings
 
-    async def select(self, request: ExecutionRequest, *, ai_models: list[dict] | None = None,
-                     excluded: set[tuple[str, str]] | None = None) -> SelectedModel:
-        if ai_models is not None:
-            for entry in ai_models:
-                if (entry["provider_code"], entry["model_code"]) in (excluded or set()):
-                    continue
-                model, provider = await self.repository.policy_model(entry["provider_code"], entry["model_code"])
-                kind = "EMBEDDING" if getattr(request, "capability", None) == "embedding.generate" else "CHAT"
-                if model is None or provider is None or not model.is_enabled or model.model_kind != kind or not provider.is_enabled:
-                    continue
-                try:
-                    base_url = validate_base_url(provider.base_url)
-                except ExecutionError:
-                    continue
-                limits = [v for v in (model.max_output_tokens, request.requested_max_output_tokens) if v is not None]
-                return SelectedModel(provider.id, model.id, model.provider_model_name, base_url,
-                                     min(limits) if limits else None, provider.code, model.code,
-                                     model_kind=kind, context_window=getattr(model, "context_window", None))
-            raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
+    async def select(self, request: ExecutionRequest) -> SelectedModel:
+        # Packages authorize a capability and its allowance, never a physical server/model.
+        kind = 'EMBEDDING' if request.capability == 'embedding.generate' else 'CHAT'
+        references = getattr(self.settings, 'runtime_selection_override', None)
+        if references is None:
+            reader = getattr(self.repository, 'runtime_models', None)
+            references = await reader() if reader else None
+        model, provider = choose_model(await self.repository.configured_models(kind), kind, self.settings, references)
+        base_url = validate_base_url(provider.base_url)
+        limits = [v for v in (model.max_output_tokens, request.requested_max_output_tokens) if v is not None]
+        maximum = getattr(self.settings, 'model_context_window_max', 8192)
+        return SelectedModel(provider.id, model.id, model.provider_model_name, base_url,
+                             min(limits) if limits else None, provider.code, model.code,
+                             model_kind=kind, context_window=min(model.context_window or maximum, maximum),
+                             server_slots=getattr(provider, 'max_concurrency', None) or 1)
+
+
+async def runtime_models(session):
+    """The shared SA selection lives in the model-pair table, never in purchased packages."""
+    row = await session.get(AiRuntimeModels, 1)
+    if row is None:
+        return None
+    result = {}
+    for kind, identity in (('chat', row.chat_model_id), ('embedding', row.embedding_model_id)):
+        pair = (await session.execute(select(AiModel.code, AiProvider.code).join(AiProvider,
+            AiProvider.id == AiModel.provider_id).where(AiModel.id == identity))).one()
+        result[kind] = {'model_code': pair[0], 'provider_code': pair[1]}
+    return result
+
+
+def choose_model(catalog, kind, settings, references=None):
+    import re
+    prefix = 'runtime_embedding' if kind == 'EMBEDDING' else 'runtime_chat'
+    provider_code = getattr(settings, prefix + '_provider', None)
+    model_code = getattr(settings, prefix + '_model', None)
+    if references is not None:
+        try:
+            if set(references) != {'chat', 'embedding'}:
+                raise ValueError
+            selected = references['embedding' if kind == 'EMBEDDING' else 'chat']
+            if set(selected) != {'provider_code', 'model_code'} or any(
+                    not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._:-]{1,64}', value)
+                    for value in selected.values()):
+                raise ValueError
+            provider_code, model_code = selected['provider_code'], selected['model_code']
+        except (KeyError, TypeError, ValueError):
+            raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED) from None
+    candidates = [(model, provider) for model, provider in catalog
+        if model.model_kind == kind and model.is_enabled and provider.is_enabled
+        and (not provider_code or provider.code == provider_code) and (not model_code or model.code == model_code)]
+    if len(candidates) != 1:
         raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
+    return candidates[0]

@@ -11,6 +11,6 @@ public sealed class GetVerificationCaseQueryHandler(CompanyVerificationActions a
         var caseId = request.CaseId;
         await actor.SuperAdminAsync(ct);
         var item = await store.FindAsync<CompanyVerificationCase>(x => x.CaseId == caseId, ct) ?? throw new BusinessException(404, "VERIFICATION_CASE_NOT_FOUND");
-        return await actions.ViewAsync(item, await actions.CompanyAsync(item.CompanyId, ct), ct);
+        return await actions.ViewAsync(item, await actions.CompanyAsync(item.CompanyId, ct), ct, includeRemoved: true);
     }
 }

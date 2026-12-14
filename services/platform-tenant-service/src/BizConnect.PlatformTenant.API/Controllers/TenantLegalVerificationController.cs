@@ -46,10 +46,10 @@ public sealed class TenantLegalVerificationController(IMediator mediator) : Cont
     }
 
     [HttpPost("submit")]
-    public async Task<AssociationLegalView> Submit(Guid tenantId, AssociationVerificationVersion input, CancellationToken ct)
+    public async Task<AssociationLegalView> Submit(Guid tenantId, AssociationLegalSubmission input, CancellationToken ct)
     {
         await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
-        return await mediator.Send(new SubmitAssociationLegalCommand(tenantId, input.Version), ct);
+        return await mediator.Send(new SubmitAssociationLegalCommand(tenantId, input.Version, input.TaxId), ct);
     }
 
     [ProtectedDocumentPages]

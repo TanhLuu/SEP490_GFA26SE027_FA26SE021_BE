@@ -47,5 +47,5 @@ def fit_messages(messages, selection):
                 if content: rows[index] = Message(role='user', content=content)
                 else: rows[index] = Message(role='user', content='Không có đoạn tài liệu trong giới hạn ngữ cảnh.')
     if size() > available:
-        raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
+        raise ExecutionError(ErrorCode.CONFIGURATION_INVALID)
     return tuple(rows)

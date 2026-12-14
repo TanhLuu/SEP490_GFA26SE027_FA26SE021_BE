@@ -1,9 +1,9 @@
 from app.features.admin_configuration.commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from app.features.admin_configuration.queries import GetTenantUsageQuery, GetTenantsUsageQuery, AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
+from app.features.admin_configuration.queries import GetTenantUsageQuery, GetTenantsUsageQuery, AvailableModelsQuery, ListModelsQuery, ListProvidersQuery
 from app.features.admin_configuration.handlers import (
     GetTenantUsageQueryHandler, GetTenantsUsageQueryHandler, AvailableModelsQueryHandler,
     ListModelsQueryHandler, ListProvidersQueryHandler, PutModelCommandHandler, PutProviderCommandHandler,
-    GetStatisticsQueryHandler, TestConnectionCommandHandler,
+    TestConnectionCommandHandler,
     DeleteModelCommandHandler, DeleteProviderCommandHandler,
 )
 from typing import Annotated
@@ -14,9 +14,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies.service_auth import ServiceCall, require_admin_subject, require_service_call
-from app.features.admin_configuration.schemas import ModelBody, ProviderBody, ModelConnectionBody
-from app.features.entitlement.usage_policy_schemas import UsagePolicyChange
-from app.features.entitlement.usage_policy import UsagePolicyService
+from app.features.admin_configuration.schemas import ModelBody, ProviderBody, ModelConnectionBody, RuntimeSelectionBody
 from app.features.engagement.commands import ActivateEngagementModelCommand, DeleteEngagementModelCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
 from app.features.engagement.handlers import (ActivateEngagementModelCommandHandler, ListEngagementModelsQueryHandler, SetEngagementThresholdCommandHandler,
     TrainEngagementModelCommandHandler, DeleteEngagementModelCommandHandler)
@@ -37,14 +35,20 @@ ProviderQuery = Annotated[str, Query(min_length=1, max_length=64, pattern=r"^[A-
 TenantIds = Annotated[list[UUID], Query(min_length=1, max_length=100)]
 
 
-@router.get('/usage-policy')
-async def usage_policy(request: Request, call: Call):
-    return response(call, await UsagePolicyService(request.app.state.database, request.app.state.settings).get())
 
 
-@router.put('/usage-policy')
-async def update_usage_policy(body: UsagePolicyChange, request: Request, call: Call):
-    return response(call, await UsagePolicyService(request.app.state.database, request.app.state.settings).change(body))
+@router.get('/runtime')
+async def runtime(request: Request, call: Call):
+    from app.features.admin_configuration.runtime import runtime_status
+    return response(call, await runtime_status(request.app.state.database, request.app.state.settings))
+
+
+@router.put('/runtime')
+async def update_runtime(body: RuntimeSelectionBody, request: Request, call: Call):
+    from app.features.admin_configuration.runtime import change_runtime
+    return response(call, await change_runtime(request.app.state.database, request.app.state.settings, body))
+
+
 
 
 
@@ -96,11 +100,6 @@ async def test_model(model_code: CodePath, body: ModelConnectionBody, request: R
 async def model(model_code: CodePath, body: ModelBody, request: Request, call: Call):
     return response(call, await PutModelCommandHandler(request.app.state.database, request.app.state.settings).handle(PutModelCommand(model_code, body)))
 
-
-
-@router.get("/statistics")
-async def statistics(request: Request, call: Call):
-    return response(call, await GetStatisticsQueryHandler(request.app.state.database, request.app.state.settings).handle(GetStatisticsQuery()))
 
 
 @router.get('/tenants/usage')

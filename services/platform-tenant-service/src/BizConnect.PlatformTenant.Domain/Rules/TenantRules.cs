@@ -42,6 +42,13 @@ public static class TenantRules
         target.UpdatedAt = changedAt.ToUniversalTime();
         target.Version++;
     }
+    /// <summary>Applies a tax ID the platform approved on a change request (already normalized and checked).</summary>
+    public static void ChangeTaxId(this Tenant target, string taxId, DateTimeOffset changedAt)
+    {
+        target.TaxId = taxId;
+        target.UpdatedAt = changedAt.ToUniversalTime();
+        target.Version++;
+    }
     /// <summary>The association has finished provisioning and is currently active.</summary>
     public static bool CanManageSubdomain(this Tenant target) => target.Status == TenantStatus.ACTIVE && target.ProvisionedAt is not null && target.ActivatedAt is not null;
     /// <summary>Assigns or clears a normalized portal label after activation.</summary>

@@ -14,7 +14,7 @@ public sealed class GetTenantQueryHandler(ITenantStore repository, TimeProvider 
         Guid tenantId = message.TenantId;
         var result = await repository.GetDetailsAsync(tenantId, cancellationToken) ?? throw new NotFoundException($"Tenant '{tenantId}' was not found.");
         var tenant = result.Tenant;
-        return new TenantDetailResponse(tenant.TenantId, tenant.TenantCode, tenant.LegalName, tenant.Status, tenant.ProvisionedAt, tenant.ActivatedAt, tenant.ClosedAt, tenant.CreatedAt, tenant.UpdatedAt, tenant.Version, tenant.Profile is null ? null : MapProfile(tenant.Profile), tenant.Branding is null ? null : MapBranding(tenant.Branding), MapCurrentSubscription(tenant), result.SourceRegistrationId, tenant.StatusHistory.OrderBy(history => history.ChangedAt).Select(MapHistory).ToArray());
+        return new TenantDetailResponse(tenant.TenantId, tenant.TenantCode, tenant.LegalName, tenant.Status, tenant.ProvisionedAt, tenant.ActivatedAt, tenant.ClosedAt, tenant.CreatedAt, tenant.UpdatedAt, tenant.Version, tenant.Profile is null ? null : MapProfile(tenant.Profile), tenant.Branding is null ? null : MapBranding(tenant.Branding), MapCurrentSubscription(tenant), result.SourceRegistrationId, tenant.StatusHistory.OrderBy(history => history.ChangedAt).Select(MapHistory).ToArray(), tenant.TaxId);
     }
 
     private TenantSubscriptionResponse? MapCurrentSubscription(Tenant tenant)

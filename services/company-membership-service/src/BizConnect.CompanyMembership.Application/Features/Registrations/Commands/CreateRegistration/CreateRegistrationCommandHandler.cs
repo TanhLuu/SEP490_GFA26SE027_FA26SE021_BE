@@ -23,6 +23,7 @@ public sealed class CreateRegistrationCommandHandler(RegistrationActions actions
             Rules.Require(await queries.CountAsync<BusinessRegistration>(x => x.ApplicantAccountId == actor.AccountId, ct) == 0, 409, "REGISTRATION_ALREADY_EXISTS");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
+            CompanyProfileRules.RequireIssuableTaxId(taxId);
             Rules.Require(!await registrationStore.TaxIdInUseAsync(taxId, null, ct), 409, "COMPANY_TAX_ID_IN_USE");
             var now = clock.GetUtcNow();
             var company = new Company

@@ -2,6 +2,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipBilling;
 using BizConnect.CompanyMembership.Application.Features.Companies;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Domain.Rules;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 
@@ -60,6 +61,7 @@ public sealed class CompanySuspensionActions(BillingInvoiceStatusHandlerActions 
         {
             var company = await LoadAsync(companyId, input, ct);
             await this.CompanyRestoreLoadedAsync(company, reason, ct);
+            await ReleaseVerificationSuspensionsAsync(companyId, restored: true, ct);
             await store.SaveAsync(ct);
             return company;
         }, ct);
@@ -73,8 +75,33 @@ public sealed class CompanySuspensionActions(BillingInvoiceStatusHandlerActions 
         {
             var company = await LoadAsync(companyId, input, ct);
             await this.CompanySuspendLoadedAsync(company, reason, default);
+            await ReleaseVerificationSuspensionsAsync(companyId, restored: false, ct);
             await store.SaveAsync(ct);
             return company;
         }, ct);
+    }
+
+    // Only an explicit SA status decision takes ownership away from verification workflows. A restoration also gives an
+    // overdue request a fresh deadline: otherwise the next enforcement pass would suspend the company again at once.
+    private async Task ReleaseVerificationSuspensionsAsync(Guid companyId, bool restored, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var cases = await store.ListAsync<CompanyVerificationCase>(x => x.CompanyId == companyId && (x.SuspendedByCase ||
+            restored && x.Status == VerificationCaseStatus.AWAITING_OWNER && x.DueAt != null && x.DueAt <= now), ct);
+        foreach (var found in cases)
+        {
+            // ListAsync returns snapshots. Load the tracked case before changing persisted fields.
+            var item = await store.FindAsync<CompanyVerificationCase>(x => x.CaseId == found.CaseId && x.CompanyId == companyId, ct);
+            if (item is null)
+                continue;
+            var overdue = restored && item.Status == VerificationCaseStatus.AWAITING_OWNER && item.DueAt is { } due && due <= now;
+            if (!item.SuspendedByCase && !overdue)
+                continue;
+            item.SuspendedByCase = false;
+            if (overdue)
+                item.DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays);
+            item.UpdatedAt = now;
+            store.Touch(item);
+        }
     }
 }

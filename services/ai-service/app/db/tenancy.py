@@ -43,10 +43,6 @@ def quote(schema: str) -> str:
     return f'"{schema}"'
 
 
-def current_tenant() -> UUID | None:
-    return _scope.get()
-
-
 def enter(tenant) -> contextvars.Token:
     """Sets the scope for the rest of the current task (request dependency); returns the token to reset it."""
     return _scope.set(UUID(str(tenant)) if tenant is not None else None)

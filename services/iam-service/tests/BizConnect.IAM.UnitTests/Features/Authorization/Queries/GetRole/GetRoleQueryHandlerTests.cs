@@ -12,9 +12,18 @@ public sealed class GetRoleQueryHandlerTests
     [Fact]
     public async Task OpensRole()
     {
-        var role = await new GetRoleQueryHandler(_w.Roles()).Handle(new(Editor), default);
+        var role = await new GetRoleQueryHandler(_w.H.Rbac, _w.Roles(), _w.H.Clock).Handle(new(Editor), default);
 
         Assert.Equal("CONTENT_EDITOR", role.Code);
         Assert.Equal("CUSTOM", role.RoleType);
+    }
+
+    [Fact]
+    public async Task CountsTheStaffHoldingTheRole()
+    {
+        await _w.CreateStaff("a@hiephoi.vn");
+        await _w.CreateStaff("b@hiephoi.vn");
+
+        Assert.Equal(2, (await new GetRoleQueryHandler(_w.H.Rbac, _w.Roles(), _w.H.Clock).Handle(new(Editor), default)).ActiveHolders);
     }
 }

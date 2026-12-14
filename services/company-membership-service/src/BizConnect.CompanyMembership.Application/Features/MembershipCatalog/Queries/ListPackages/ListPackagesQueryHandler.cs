@@ -4,13 +4,15 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
 using BizConnect.CompanyMembership.Application.Features.Memberships;
+using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Queries.ListPackages;
-public sealed class ListPackagesQueryHandler(MembershipCatalogActions actions, IBusinessActor actor, IMembershipStore memberships) : IRequestHandler<ListPackagesQuery, MembershipPage<MembershipPackageView>>
+public sealed class ListPackagesQueryHandler(MembershipCatalogActions actions, IBusinessActor actor, IMembershipStore memberships, IPlatformMembershipQuota? platformQuota = null) : IRequestHandler<ListPackagesQuery, MembershipPage<MembershipPackageView>>
 {
     public async Task<MembershipPage<MembershipPackageView>> Handle(ListPackagesQuery request, CancellationToken cancellationToken)
     {
         var r = await HandleCoreAsync(request, cancellationToken);
-        return new(r.Items.Select(MembershipPackageView.From).ToArray(), r.Page, r.PageSize, r.Total);
+        var ceiling = await MembershipPackageView.QuestionCeilingAsync(platformQuota, request.TenantId, cancellationToken);
+        return new(r.Items.Select(x => MembershipPackageView.From(x, ceiling)).ToArray(), r.Page, r.PageSize, r.Total);
     }
 
     private async Task<MembershipPage<MembershipPackage>> HandleCoreAsync(ListPackagesQuery request, CancellationToken cancellationToken)

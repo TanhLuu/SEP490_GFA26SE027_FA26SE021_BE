@@ -3,10 +3,10 @@ sequenceDiagram
     participant P0 as Client
     participant P1 as AdminPlatformCatalogController
     participant P2 as CreatePlanCommandHandler
-    participant P3 as AiAdministrationClient
+    participant P3 as PlatformCatalogActions
     P0->>P1: POST CreatePlan
-    P1->>P2: ValidateAiModelsAsync
-    P2->>P3: SendAsync
+    P1->>P2: Handle
+    P2->>P3: SavePlanConfigurationAsync
     P3-->>P2: Trả kết quả / lỗi
     P2-->>P1: Trả kết quả / lỗi
     P1-->>P0: HTTP 201

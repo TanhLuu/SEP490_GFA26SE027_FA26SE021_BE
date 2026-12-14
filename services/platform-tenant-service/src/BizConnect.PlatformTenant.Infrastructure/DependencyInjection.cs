@@ -60,7 +60,6 @@ public static class DependencyInjection
         services.AddScoped<IFeatureCatalogStore>((provider) => provider.GetRequiredService<PlatformCatalogStore>());
         services.AddScoped<IQuotaCatalogStore>((provider) => provider.GetRequiredService<PlatformCatalogStore>());
         services.AddScoped<ICatalogWriteStore>((provider) => provider.GetRequiredService<PlatformCatalogStore>());
-        services.AddScoped<BizConnect.PlatformTenant.Application.Features.AiAdministration.IAiAdministrationDeletionGuard, AiAdministrationDeletionGuard>();
         services.AddScoped<IAssociationRegistrationStore, AssociationRegistrationStore>();
         services.AddScoped<IManagedTenantStore, ManagedTenantStore>();
         services.AddScoped<IAdministratorProvisioning, AdministratorProvisioning>();

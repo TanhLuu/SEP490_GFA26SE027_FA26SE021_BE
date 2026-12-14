@@ -22,7 +22,7 @@ public sealed class LoginCommandHandler(IAccountLifecycleStore accounts, IAuthen
     public async Task<LoginResult> Handle(LoginCommand command, CancellationToken ct)
     {
         var (request, ip) = (command.Request, command.IpAddress);
-        if (request.Password is null || request.Password.Length > passwordOptions.MaximumLength) throw SessionActions.InvalidLogin();
+        if (request.Password is null || request.Password.Length > PasswordPolicyOptions.InputMaximumLength) throw SessionActions.InvalidLogin();
         string email;
         try { email = AccountValidation.Email(request.Email); }
         catch (IamException) { dummy.Verify(request.Password); throw SessionActions.InvalidLogin(); }

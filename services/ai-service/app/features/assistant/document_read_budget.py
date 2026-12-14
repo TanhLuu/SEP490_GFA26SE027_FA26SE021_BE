@@ -14,20 +14,12 @@ def input_cost(messages):
 
 async def context_window(execution, command, settings):
     async with execution.database.sessions() as session:
-        entitlement = await require_entitlement(session, command.tenant_id)
-    excluded, windows = set(), []
-    for _ in range(settings.usage_max_failovers + 1):
-        try:
-            model = await execution.selector.select(command, ai_models=entitlement.ai_models, excluded=excluded)
-        except ExecutionError as error:
-            if error.code == ErrorCode.MODEL_NOT_CONFIGURED and windows:
-                break
-            raise
-        if not model.context_window or model.context_window < 2048:
-            raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-        windows.append(model.context_window)
-        excluded.add((model.provider_code, model.model_code))
-    return min(windows)
+        await require_entitlement(session, command.tenant_id)
+    model = await execution.selector.select(command)
+    if not model.context_window or model.context_window < 2048:
+        raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
+    return model.context_window
+
 
 
 def fits(messages, window, output_tokens):

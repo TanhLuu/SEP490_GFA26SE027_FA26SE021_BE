@@ -23,12 +23,17 @@ public sealed class DeleteAssociationLegalDocumentCommandHandler(IAssociationVer
                 throw Stale();
             if (!current.IsEditable())
                 throw Rule("LEGAL_VERIFICATION_NOT_EDITABLE");
-            var document = await files.FindAsync(documentId, current.VerificationId, null, true, ct) ?? throw new NotFoundException("Document was not found.");
-            // Files the platform has already reviewed stay with the dossier.
+            var document = await files.FindAsync(documentId, current.VerificationId, null, true, ct);
+            if (document is null || document.RemovedAt is not null)
+                throw new NotFoundException("Document was not found.");
+            // A file the platform already reviewed leaves the current dossier but stays as evidence of that round.
             if (current.SubmittedAt is { } submitted && document.UploadedAt <= submitted)
-                throw Rule("LEGAL_DOCUMENT_ALREADY_SUBMITTED");
-            writer.RemoveDocument(document);
-            removed = document;
+                document.RemovedAt = now;
+            else
+            {
+                writer.RemoveDocument(document);
+                removed = document;
+            }
             Touch(current, now);
         }, ct);
         if (removed is not null)

@@ -1,7 +1,16 @@
 # AdminAiController
 
+## Cấu hình dùng chung (12/12/2026)
+
+SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../AI-MODEL-RUNTIME.md).
+
+GET runtime trả configured, configuration_source, code, version, chat, embedding, default_provider_base_url (Platform chuyển camelCase). PUT runtime nhận chat/embedding gồm provider_code/model_code, expected_version và embedding_reindex_confirmed. Backend probe trước khi lưu; version cũ trả 409, model không hợp lệ hoặc không kết nối được trả 422. Đổi embedding cần xác nhận tạo vector mới trong nền. Cặp dùng chung không thể tắt/xóa/thay danh tính khi đang chọn.
+
+Cặp model lưu trong ai_runtime_models. Các giá trị cách trả lời, độ dài, cache và tần suất B2B do máy chủ quản lý; không có API chính sách sử dụng hoặc ngân sách chỉ xem.
+
+
 Platform-Tenant — nền tảng và hiệp hội.
-Super Admin quản lý provider, model, chính sách và dữ liệu vận hành AI.
+Super Admin xem tình trạng AI dùng chung, kiểm tra kết nối, thống kê và quản lý model phân loại LR/RF. Cấu hình model sinh văn bản do triển khai quản lý.
 
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
@@ -9,12 +18,9 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 
 | # | Method | Route | Action | Tài liệu |
 | --- | --- | --- | --- | --- |
-| 1 | `GET` | `/api/admin/platform/ai/usage-policy` | `UsagePolicy` | [Chi tiết](#1-get-apiadminplatformaiusage-policy) |
-| 2 | `PUT` | `/api/admin/platform/ai/usage-policy` | `UpdateUsagePolicy` | [Chi tiết](#2-put-apiadminplatformaiusage-policy) |
 | 3 | `GET` | `/api/admin/platform/ai/providers/{code}/available-models` | `AvailableModels` | [Chi tiết](#3-get-apiadminplatformaiproviderscodeavailable-models) |
 | 4 | `DELETE` | `/api/admin/platform/ai/providers/{code}` | `DeleteProvider` | [Chi tiết](#4-delete-apiadminplatformaiproviderscode) |
 | 5 | `DELETE` | `/api/admin/platform/ai/models/{code}` | `DeleteModel` | [Chi tiết](#5-delete-apiadminplatformaimodelscode) |
-| 6 | `GET` | `/api/admin/platform/ai/statistics` | `Statistics` | [Chi tiết](#6-get-apiadminplatformaistatistics) |
 | 7 | `GET` | `/api/admin/platform/ai/providers` | `Providers` | [Chi tiết](#7-get-apiadminplatformaiproviders) |
 | 8 | `PUT` | `/api/admin/platform/ai/providers/{code}` | `Provider` | [Chi tiết](#8-put-apiadminplatformaiproviderscode) |
 | 9 | `POST` | `/api/admin/platform/ai/providers/{code}/test` | `TestProvider` | [Chi tiết](#9-post-apiadminplatformaiproviderscodetest) |
@@ -28,463 +34,9 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 17 | `DELETE` | `/api/admin/platform/ai/engagement-models/{id}` | `DeleteEngagementModel` | [Chi tiết](#17-delete-apiadminplatformaiengagement-modelsid) |
 | 18 | `PUT` | `/api/admin/platform/ai/engagement-models/{id}/threshold` | `EngagementModelThreshold` | [Chi tiết](#18-put-apiadminplatformaiengagement-modelsidthreshold) |
 
-## 1. GET /api/admin/platform/ai/usage-policy
+## Trạng thái runtime dùng chung
 
-Action: `UsagePolicy`.
-
-### Overview
-
-Đọc/tra cứu thao tác `UsagePolicy` của `AdminAiController`. Luồng được xử lý bởi `GetAiUsagePolicyQuery`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `GET` |
-| Route tại service | `/api/admin/platform/ai/usage-policy` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/usage-policy` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/usage-policy` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | Không có body JSON |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-GET /api/admin/platform/ai/usage-policy HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-```
-
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
-
-### Response sample
-
-Schema `AiUsagePolicyResponse` (ví dụ):
-```json
-{
-  "configuration": {
-    "answerStyle": "Ví dụ",
-    "questionMaxChars": 1,
-    "cacheEnabled": false,
-    "cacheSeconds": 1,
-    "maxFailovers": 1,
-    "matchingRequestsPerCompanyMinute": 1,
-    "modelMaxConcurrency": 1
-  },
-  "limitRule": null,
-  "source": null,
-  "serverLimits": {
-    "chatOutputTokens": 1,
-    "summaryOutputTokens": 1,
-    "matchingOutputTokens": 1,
-    "engagementOutputTokens": 1,
-    "planningOutputTokens": 1,
-    "clarificationOutputTokens": 1,
-    "contextMaxChars": 1,
-    "historyMaxChars": 1,
-    "documentReadMaxCalls": null,
-    "documentReadMaxChunks": null,
-    "documentReadOutputTokens": null,
-    "documentReadMaxCitations": null,
-    "documentWorkflowTimeoutSeconds": null
-  }
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `configuration` | Trường `Configuration` của `AiUsagePolicyResponse` | `AiUsageConfiguration` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
-| `configuration.answerStyle` | Trường `AnswerStyle` của `AiUsagePolicyResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `configuration.questionMaxChars` | Trường `QuestionMaxChars` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.cacheEnabled` | Trường `CacheEnabled` của `AiUsagePolicyResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `configuration.cacheSeconds` | Trường `CacheSeconds` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.maxFailovers` | Trường `MaxFailovers` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.matchingRequestsPerCompanyMinute` | Trường `MatchingRequestsPerCompanyMinute` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.modelMaxConcurrency` | Trường `ModelMaxConcurrency` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `limitRule` | Trường `LimitRule` của `AiUsagePolicyResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `source` | Trường `Source` của `AiUsagePolicyResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `serverLimits` | Trường `ServerLimits` của `AiUsagePolicyResponse` | `AiServerLimits` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
-| `serverLimits.chatOutputTokens` | Trường `ChatOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.summaryOutputTokens` | Trường `SummaryOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.matchingOutputTokens` | Trường `MatchingOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.engagementOutputTokens` | Trường `EngagementOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.planningOutputTokens` | Trường `PlanningOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.clarificationOutputTokens` | Trường `ClarificationOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.contextMaxChars` | Trường `ContextMaxChars` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.historyMaxChars` | Trường `HistoryMaxChars` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.documentReadMaxCalls` | Trường `DocumentReadMaxCalls` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentReadMaxChunks` | Trường `DocumentReadMaxChunks` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentReadOutputTokens` | Trường `DocumentReadOutputTokens` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentReadMaxCitations` | Trường `DocumentReadMaxCitations` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentWorkflowTimeoutSeconds` | Trường `DocumentWorkflowTimeoutSeconds` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/usage-policy",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-UsagePolicy-383065558622-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.UsagePolicy"]
-    N2 --> N3
-    N4["GetAiUsagePolicyQueryHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-UsagePolicy-383065558622-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `UsagePolicy` |
-| GetAiUsagePolicyQueryHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as GetAiUsagePolicyQueryHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: GET UsagePolicy
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
-
-## 2. PUT /api/admin/platform/ai/usage-policy
-
-Action: `UpdateUsagePolicy`.
-
-### Overview
-
-Cập nhật thao tác `UpdateUsagePolicy` của `AdminAiController`. Luồng được xử lý bởi `UpdateAiUsagePolicyCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `PUT` |
-| Route tại service | `/api/admin/platform/ai/usage-policy` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/usage-policy` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/usage-policy` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-PUT /api/admin/platform/ai/usage-policy HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-Content-Type: application/json
-```
-
-Body `body` — `AiUsagePolicyRequest`:
-```json
-{
-  "configuration": {
-    "answerStyle": "Ví dụ",
-    "questionMaxChars": 1,
-    "cacheEnabled": false,
-    "cacheSeconds": 1,
-    "maxFailovers": 1,
-    "matchingRequestsPerCompanyMinute": 1,
-    "modelMaxConcurrency": 1
-  }
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `configuration` | Trường `Configuration` của `AiUsagePolicyRequest` | `AiUsageConfiguration` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
-| `configuration.answerStyle` | Trường `AnswerStyle` của `AiUsagePolicyRequest` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `configuration.questionMaxChars` | Trường `QuestionMaxChars` của `AiUsagePolicyRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.cacheEnabled` | Trường `CacheEnabled` của `AiUsagePolicyRequest` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `configuration.cacheSeconds` | Trường `CacheSeconds` của `AiUsagePolicyRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.maxFailovers` | Trường `MaxFailovers` của `AiUsagePolicyRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.matchingRequestsPerCompanyMinute` | Trường `MatchingRequestsPerCompanyMinute` của `AiUsagePolicyRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.modelMaxConcurrency` | Trường `ModelMaxConcurrency` của `AiUsagePolicyRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-
-### Response sample
-
-Schema `AiUsagePolicyResponse` (ví dụ):
-```json
-{
-  "configuration": {
-    "answerStyle": "Ví dụ",
-    "questionMaxChars": 1,
-    "cacheEnabled": false,
-    "cacheSeconds": 1,
-    "maxFailovers": 1,
-    "matchingRequestsPerCompanyMinute": 1,
-    "modelMaxConcurrency": 1
-  },
-  "limitRule": null,
-  "source": null,
-  "serverLimits": {
-    "chatOutputTokens": 1,
-    "summaryOutputTokens": 1,
-    "matchingOutputTokens": 1,
-    "engagementOutputTokens": 1,
-    "planningOutputTokens": 1,
-    "clarificationOutputTokens": 1,
-    "contextMaxChars": 1,
-    "historyMaxChars": 1,
-    "documentReadMaxCalls": null,
-    "documentReadMaxChunks": null,
-    "documentReadOutputTokens": null,
-    "documentReadMaxCitations": null,
-    "documentWorkflowTimeoutSeconds": null
-  }
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `configuration` | Trường `Configuration` của `AiUsagePolicyResponse` | `AiUsageConfiguration` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
-| `configuration.answerStyle` | Trường `AnswerStyle` của `AiUsagePolicyResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `configuration.questionMaxChars` | Trường `QuestionMaxChars` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.cacheEnabled` | Trường `CacheEnabled` của `AiUsagePolicyResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `configuration.cacheSeconds` | Trường `CacheSeconds` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.maxFailovers` | Trường `MaxFailovers` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.matchingRequestsPerCompanyMinute` | Trường `MatchingRequestsPerCompanyMinute` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.modelMaxConcurrency` | Trường `ModelMaxConcurrency` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `limitRule` | Trường `LimitRule` của `AiUsagePolicyResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `source` | Trường `Source` của `AiUsagePolicyResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `serverLimits` | Trường `ServerLimits` của `AiUsagePolicyResponse` | `AiServerLimits` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
-| `serverLimits.chatOutputTokens` | Trường `ChatOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.summaryOutputTokens` | Trường `SummaryOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.matchingOutputTokens` | Trường `MatchingOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.engagementOutputTokens` | Trường `EngagementOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.planningOutputTokens` | Trường `PlanningOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.clarificationOutputTokens` | Trường `ClarificationOutputTokens` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.contextMaxChars` | Trường `ContextMaxChars` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.historyMaxChars` | Trường `HistoryMaxChars` của `AiUsagePolicyResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `serverLimits.documentReadMaxCalls` | Trường `DocumentReadMaxCalls` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentReadMaxChunks` | Trường `DocumentReadMaxChunks` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentReadOutputTokens` | Trường `DocumentReadOutputTokens` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentReadMaxCitations` | Trường `DocumentReadMaxCitations` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `serverLimits.documentWorkflowTimeoutSeconds` | Trường `DocumentWorkflowTimeoutSeconds` của `AiUsagePolicyResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/usage-policy",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-UpdateUsagePolicy-c72d55f94e7a-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.UpdateUsagePolicy"]
-    N2 --> N3
-    N4["UpdateAiUsagePolicyCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-UpdateUsagePolicy-c72d55f94e7a-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `UpdateUsagePolicy` |
-| UpdateAiUsagePolicyCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as UpdateAiUsagePolicyCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: PUT UpdateUsagePolicy
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
+GET `/api/admin/platform/ai/runtime` (Gateway thêm `/platform-tenant`), chỉ Super Admin. Trả HTTP 200 với `{configured,configurationSource:"DEPLOYMENT",code,chat,embedding}`; model gồm `{providerCode,modelCode,displayName}` hoặc null. Không trả URL/secret. Cấu hình thiếu hoặc không xác định duy nhất model thì configured=false; không tự chọn model khác. Đây là kiểm tra metadata, không gọi inference. SA chọn cặp dùng chung qua PUT runtime, có expectedVersion và xác nhận khi đổi embedding.
 
 ## 3. GET /api/admin/platform/ai/providers/{code}/available-models
 
@@ -551,7 +103,6 @@ Schema `AiAvailableModelsResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -560,7 +111,7 @@ Schema `AiAvailableModelsResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -669,534 +220,13 @@ sequenceDiagram
 
 ## 4. DELETE /api/admin/platform/ai/providers/{code}
 
-Action: `DeleteProvider`.
 
-### Overview
-
-Xóa/thu hồi thao tác `DeleteProvider` của `AdminAiController`. Luồng được xử lý bởi `DeleteAiProviderCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `DELETE` |
-| Route tại service | `/api/admin/platform/ai/providers/{code}` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/providers/{code}` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/providers/{code}` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | Không có body JSON |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-DELETE /api/admin/platform/ai/providers/EXAMPLE HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `code` | route | `string` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/providers/{code}` |
-
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
-
-### Response sample
-
-Schema `AiDeletionResponse` (ví dụ):
-```json
-{
-  "deleted": false
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `deleted` | Trường `Deleted` của `AiDeletionResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/providers/{code}",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-DeleteProvider-ed53944174b2-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.DeleteProvider"]
-    N2 --> N3
-    N4["DeleteAiProviderCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-DeleteProvider-ed53944174b2-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `DeleteProvider` |
-| DeleteAiProviderCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as DeleteAiProviderCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: DELETE DeleteProvider
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 5. DELETE /api/admin/platform/ai/models/{code}
 
-Action: `DeleteModel`.
 
-### Overview
-
-Xóa/thu hồi thao tác `DeleteModel` của `AdminAiController`. Luồng được xử lý bởi `DeleteAiModelCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `DELETE` |
-| Route tại service | `/api/admin/platform/ai/models/{code}` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/models/{code}` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/models/{code}` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | Không có body JSON |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-DELETE /api/admin/platform/ai/models/EXAMPLE?providerCode=EXAMPLE HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `code` | route | `string` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/models/{code}` |
-| `providerCode` | query | `string` | Theo kiểu dữ liệu | Xem Validation |
-
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
-
-### Response sample
-
-Schema `AiDeletionResponse` (ví dụ):
-```json
-{
-  "deleted": false
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `deleted` | Trường `Deleted` của `AiDeletionResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/models/{code}",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-DeleteModel-fa5376b06257-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.DeleteModel"]
-    N2 --> N3
-    N4["DeleteAiModelCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-DeleteModel-fa5376b06257-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `DeleteModel` |
-| DeleteAiModelCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as DeleteAiModelCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: DELETE DeleteModel
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
-
-## 6. GET /api/admin/platform/ai/statistics
-
-Action: `Statistics`.
-
-### Overview
-
-Đọc/tra cứu thao tác `Statistics` của `AdminAiController`. Luồng được xử lý bởi `GetAiStatisticsQuery`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `GET` |
-| Route tại service | `/api/admin/platform/ai/statistics` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/statistics` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/statistics` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | Không có body JSON |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-GET /api/admin/platform/ai/statistics HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-```
-
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
-
-### Response sample
-
-Schema `AiStatistics` (ví dụ):
-```json
-{
-  "models": [
-    {
-      "providerCode": "EXAMPLE",
-      "modelCode": "EXAMPLE",
-      "displayName": "Ví dụ",
-      "requests": 1,
-      "succeeded": 1,
-      "failed": 1
-    }
-  ]
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `models` | Trường `Models` của `AiStatistics` | `array<AiModelUsage>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
-| `models[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `models[].modelCode` | Trường `ModelCode` của `AiStatistics` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `models[].displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `models[].requests` | Trường `Requests` của `AiStatistics` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `models[].succeeded` | Trường `Succeeded` của `AiStatistics` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `models[].failed` | Trường `Failed` của `AiStatistics` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/statistics",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-Statistics-ee652acd926b-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.Statistics"]
-    N2 --> N3
-    N4["GetAiStatisticsQueryHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-Statistics-ee652acd926b-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `Statistics` |
-| GetAiStatisticsQueryHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as GetAiStatisticsQueryHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: GET Statistics
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 7. GET /api/admin/platform/ai/providers
 
@@ -1241,6 +271,7 @@ Schema `array<AiProviderResponse>` (ví dụ):
     "displayName": "Ví dụ",
     "baseUrl": "https://example.com",
     "isEnabled": true,
+    "maxConcurrency": 2,
     "createdAt": "2026-11-22T09:00:00+07:00",
     "updatedAt": "2026-11-22T09:00:00+07:00"
   }
@@ -1254,6 +285,7 @@ Schema `array<AiProviderResponse>` (ví dụ):
 | `[].displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `[].baseUrl` | Địa chỉ máy chủ | `string` | Không nullable theo kiểu | Xem Validation | `"https://example.com"` |
 | `[].isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
+| `[].maxConcurrency` | Số yêu cầu máy chủ model chạy cùng lúc | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
 | `[].createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
@@ -1264,7 +296,6 @@ Schema `array<AiProviderResponse>` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -1273,7 +304,7 @@ Schema `array<AiProviderResponse>` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1382,203 +413,8 @@ sequenceDiagram
 
 ## 8. PUT /api/admin/platform/ai/providers/{code}
 
-Action: `Provider`.
 
-### Overview
-
-Cập nhật thao tác `Provider` của `AdminAiController`. Luồng được xử lý bởi `UpdateAiProviderCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `PUT` |
-| Route tại service | `/api/admin/platform/ai/providers/{code}` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/providers/{code}` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/providers/{code}` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-PUT /api/admin/platform/ai/providers/EXAMPLE HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-Content-Type: application/json
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `code` | route | `string` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/providers/{code}` |
-
-Body `body` — `AiProviderRequest`:
-```json
-{
-  "displayName": "Ví dụ",
-  "baseUrl": "https://example.com",
-  "isEnabled": true
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `baseUrl` | Địa chỉ máy chủ | `string` | Không nullable theo kiểu | Xem Validation | `"https://example.com"` |
-| `isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-
-### Response sample
-
-Schema `AiProviderResponse` (ví dụ):
-```json
-{
-  "id": "11111111-1111-4111-8111-111111111111",
-  "code": "EXAMPLE",
-  "displayName": "Ví dụ",
-  "baseUrl": "https://example.com",
-  "isEnabled": true,
-  "createdAt": "2026-11-22T09:00:00+07:00",
-  "updatedAt": "2026-11-22T09:00:00+07:00"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | Trường `Id` của `AiProviderResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `baseUrl` | Địa chỉ máy chủ | `string` | Không nullable theo kiểu | Xem Validation | `"https://example.com"` |
-| `isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/providers/{code}",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-Provider-1307ed51c1fd-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.Provider"]
-    N2 --> N3
-    N4["UpdateAiProviderCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-Provider-1307ed51c1fd-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `Provider` |
-| UpdateAiProviderCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as UpdateAiProviderCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: PUT Provider
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 9. POST /api/admin/platform/ai/providers/{code}/test
 
@@ -1649,7 +485,6 @@ Schema `AiConnectionResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -1658,7 +493,7 @@ Schema `AiConnectionResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1845,7 +680,6 @@ Schema `AiConnectionResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -1854,7 +688,7 @@ Schema `AiConnectionResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2035,7 +869,6 @@ Schema `array<AiModelResponse>` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -2044,7 +877,7 @@ Schema `array<AiModelResponse>` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2153,219 +986,8 @@ sequenceDiagram
 
 ## 12. PUT /api/admin/platform/ai/models/{code}
 
-Action: `Model`.
 
-### Overview
-
-Cập nhật thao tác `Model` của `AdminAiController`. Luồng được xử lý bởi `UpdateAiModelCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `PUT` |
-| Route tại service | `/api/admin/platform/ai/models/{code}` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/models/{code}` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/models/{code}` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-PUT /api/admin/platform/ai/models/EXAMPLE HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-Content-Type: application/json
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `code` | route | `string` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/models/{code}` |
-
-Body `body` — `AiModelRequest`:
-```json
-{
-  "providerCode": "EXAMPLE",
-  "displayName": "Ví dụ",
-  "providerModelName": "Ví dụ",
-  "modelKind": "Ví dụ",
-  "contextWindow": null,
-  "maxOutputTokens": null,
-  "isEnabled": true
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `providerModelName` | Tên model trên máy chủ model | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `modelKind` | Trường `ModelKind` của `AiModelRequest` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `contextWindow` | Trường `ContextWindow` của `AiModelRequest` | `integer` | Cho phép null | Xem Validation | `null` |
-| `maxOutputTokens` | Trường `MaxOutputTokens` của `AiModelRequest` | `integer` | Cho phép null | Xem Validation | `null` |
-| `isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-
-### Response sample
-
-Schema `AiModelResponse` (ví dụ):
-```json
-{
-  "id": "11111111-1111-4111-8111-111111111111",
-  "providerId": "11111111-1111-4111-8111-111111111111",
-  "code": "EXAMPLE",
-  "displayName": "Ví dụ",
-  "providerModelName": "Ví dụ",
-  "modelKind": "Ví dụ",
-  "contextWindow": null,
-  "maxOutputTokens": null,
-  "isEnabled": true,
-  "createdAt": "2026-11-22T09:00:00+07:00",
-  "updatedAt": "2026-11-22T09:00:00+07:00"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | Trường `Id` của `AiModelResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `providerId` | Trường `ProviderId` của `AiModelResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `providerModelName` | Tên model trên máy chủ model | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `modelKind` | Trường `ModelKind` của `AiModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `contextWindow` | Trường `ContextWindow` của `AiModelResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `maxOutputTokens` | Trường `MaxOutputTokens` của `AiModelResponse` | `integer` | Cho phép null | Xem Validation | `null` |
-| `isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/models/{code}",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-Model-9dfc02dc76db-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.Model"]
-    N2 --> N3
-    N4["UpdateAiModelCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-Model-9dfc02dc76db-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `Model` |
-| UpdateAiModelCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as UpdateAiModelCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: PUT Model
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 13. GET /api/admin/platform/ai/tenant-usage
 
@@ -2418,9 +1040,7 @@ Schema `AiTenantUsagePage` (ví dụ):
       "status": "ACTIVE",
       "chatQuestionsUsed": null,
       "analysesUsed": 1,
-      "analysesLimit": null,
-      "succeeded": 1,
-      "failed": 1
+      "analysesLimit": null
     }
   ],
   "page": 1,
@@ -2442,8 +1062,6 @@ Schema `AiTenantUsagePage` (ví dụ):
 | `items[].chatQuestionsUsed` | Trường `ChatQuestionsUsed` của `AiTenantUsagePage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `items[].analysesUsed` | Trường `AnalysesUsed` của `AiTenantUsagePage` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].analysesLimit` | Trường `AnalysesLimit` của `AiTenantUsagePage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
-| `items[].succeeded` | Trường `Succeeded` của `AiTenantUsagePage` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `items[].failed` | Trường `Failed` của `AiTenantUsagePage` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `totalCount` | Tổng số phần tử | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -2662,7 +1280,6 @@ Schema `array<AiEngagementModelResponse>` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -2671,7 +1288,7 @@ Schema `array<AiEngagementModelResponse>` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2919,7 +1536,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -2928,7 +1544,7 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -3143,7 +1759,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -3152,7 +1767,7 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -3316,7 +1931,6 @@ Schema `AiDeletionResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -3325,7 +1939,7 @@ Schema `AiDeletionResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -3551,7 +2165,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid AI usage policy request. |
 | 400 | `ApplicationValidationException` | Invalid classifier training request. |
 | 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
@@ -3560,7 +2173,7 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

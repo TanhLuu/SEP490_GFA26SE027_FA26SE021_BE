@@ -1,0 +1,15 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminCompaniesController
+    participant P2 as LookupTaxRegistryQueryHandler
+    participant P3 as VietQrTaxRegistry
+    participant P4 as VietQR API
+    P0->>P1: GET TaxRegistry
+    P1->>P2: Handle
+    P2->>P3: FindAsync
+    P3->>P4: GET v2/business (nếu chưa lưu đệm)
+    P4-->>P3: Kết quả tra cứu
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

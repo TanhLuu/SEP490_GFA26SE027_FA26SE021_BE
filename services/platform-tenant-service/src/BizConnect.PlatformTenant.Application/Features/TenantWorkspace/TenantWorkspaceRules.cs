@@ -6,7 +6,7 @@ namespace BizConnect.PlatformTenant.Application.Features.TenantWorkspace;
 public static class TenantWorkspaceRules
 {
     internal static TenantProfileResponse MapProfile(TenantProfile profile) => new(profile.DisplayName, profile.ShortName, profile.Description, profile.ContactEmail, profile.ContactPhone, profile.AddressText, profile.UpdatedAt, // Loaded with its tenant, so the subdomain comes from the same row.
- profile.Tenant?.Subdomain, profile.Tenant?.LegalName);
+ profile.Tenant?.Subdomain, profile.Tenant?.LegalName, profile.Tenant?.TaxId);
     internal static void ValidateColor(string? value, string name)
     {
         if (string.IsNullOrWhiteSpace(value))

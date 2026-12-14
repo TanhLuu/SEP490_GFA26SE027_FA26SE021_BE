@@ -7,7 +7,7 @@ URL service trong Compose Development: `http://localhost:5301`. Prefix Gateway: 
 | Controller | Endpoint | Tài liệu |
 | --- | --- | --- |
 | `AdminBusinessRegistrationsController` | 6 | [Markdown](AdminBusinessRegistrationsController.md) |
-| `AdminCompaniesController` | 5 | [Markdown](AdminCompaniesController.md) |
+| `AdminCompaniesController` | 6 | [Markdown](AdminCompaniesController.md) |
 | `AdminVerificationController` | 7 | [Markdown](AdminVerificationController.md) |
 | `AiAssistantController` | 5 | [Markdown](AiAssistantController.md) |
 | `AssociationCompanyLookupController` | 1 | [Markdown](AssociationCompanyLookupController.md) |
@@ -31,7 +31,7 @@ URL service trong Compose Development: `http://localhost:5301`. Prefix Gateway: 
 | `InternalMembershipAllowancesController` | 3 | [Markdown](InternalMembershipAllowancesController.md) |
 | `InternalTenantUsageController` | 1 | [Markdown](InternalTenantUsageController.md) |
 | `MembershipAllowancesController` | 4 | [Markdown](MembershipAllowancesController.md) |
-| `MembershipApplicationsController` | 3 | [Markdown](MembershipApplicationsController.md) |
+| `MembershipApplicationsController` | 2 | [Markdown](MembershipApplicationsController.md) |
 | `MembershipPackagePurchasesController` | 8 | [Markdown](MembershipPackagePurchasesController.md) |
 | `MembershipPackagesController` | 6 | [Markdown](MembershipPackagesController.md) |
 | `MembershipPromotionsController` | 5 | [Markdown](MembershipPromotionsController.md) |

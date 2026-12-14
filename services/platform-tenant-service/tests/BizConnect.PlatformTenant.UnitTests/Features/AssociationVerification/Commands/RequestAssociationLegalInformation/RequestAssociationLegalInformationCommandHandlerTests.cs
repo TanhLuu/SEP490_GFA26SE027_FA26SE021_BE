@@ -5,6 +5,7 @@ using BizConnect.PlatformTenant.Domain.Enums;
 using LegalCase = BizConnect.PlatformTenant.Domain.Entities.AssociationVerification;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.RequestAssociationLegalInformation;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.EnforceAssociationDocuments;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.RequestAssociationLegalInformation;
 
@@ -27,6 +28,34 @@ public sealed class RequestAssociationLegalInformationCommandHandlerTests
         Assert.Equal(AssociationVerificationStatus.NEED_MORE_INFO, Assert.Single(_w.Store.History).ToStatus);
         Assert.Equal(AssociationVerificationRules.NoticeEvent, Assert.Single(_w.Store.Outbox).EventType);
         Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Theory]
+    [InlineData(null, 14)]
+    [InlineData(-1, 14)]
+    [InlineData(3, 14)]
+    [InlineData(30, 14)]
+    public async Task ReturnedReverificationGetsFourteenDaysFromTheReturn(int? dueInDays, int expectedDays)
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
+        row.DueAt = dueInDays is { } days ? TestData.Now.AddDays(days) : null;
+        row.Severity = AssociationVerificationSeverity.SUSPEND;
+
+        var result = await Request(row);
+
+        Assert.Equal(TestData.Now.AddDays(expectedDays), result.Current!.Verification.DueAt);
+        Assert.False(result.Current.Overdue);
+        Assert.False(EnforceAssociationDocumentsCommandHandler.Overdue(row, TestData.Now));
+    }
+
+    [Fact]
+    public async Task ReturningInitialDossierDoesNotCreateAReverificationDeadline()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var result = await Request(_w.Store.Seed(AssociationVerificationStatus.SUBMITTED));
+
+        Assert.Null(result.Current!.Verification.DueAt);
     }
 
     [Fact]

@@ -18,4 +18,6 @@ public sealed class AssociationVerificationDocument
     public int Size { get; set; }
     [System.Text.Json.Serialization.JsonIgnore] public Guid UploadedByAccountId { get; set; }
     public DateTimeOffset UploadedAt { get; set; }
+    /// <summary>Set when the association removes a file the platform already reviewed; the file stays as evidence of that round.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
 }

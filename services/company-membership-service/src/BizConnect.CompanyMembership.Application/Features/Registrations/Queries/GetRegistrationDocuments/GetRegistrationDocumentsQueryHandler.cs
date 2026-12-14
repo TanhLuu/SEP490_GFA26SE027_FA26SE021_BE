@@ -12,6 +12,6 @@ public sealed class GetRegistrationDocumentsQueryHandler(RegistrationActions act
         var admin = request.Admin;
         var ct = cancellationToken;
         await actions.LoadAsync(id, admin, ct);
-        return await RegistrationDocumentViews.ReadAsync(store, id, ct);
+        return await RegistrationDocumentViews.ReadAsync(store, id, ct, includeHistory: admin);
     }
 }

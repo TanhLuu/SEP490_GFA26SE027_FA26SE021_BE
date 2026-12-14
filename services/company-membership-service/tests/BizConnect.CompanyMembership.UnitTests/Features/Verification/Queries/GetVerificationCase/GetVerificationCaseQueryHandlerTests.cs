@@ -20,4 +20,17 @@ public sealed class GetVerificationCaseQueryHandlerTests
         Assert.Single(result.UploadableDocuments);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Fact]
+    public async Task ThePlatformAlsoSeesReviewedFilesTheOwnerRemoved()
+    {
+        var row = _w.Seed();
+        var removed = _w.Store.Seed(new Domain.Entities.CompanyVerificationDocument { DocumentId = Guid.NewGuid(), CaseId = row.CaseId, DocumentType = "ESTABLISHMENT", FileName = "old.png", ContentType = "image/png", ObjectKey = "k", ChecksumSha256 = new string('a', 64), UploadedAt = TestData.Now.AddDays(-1), RemovedAt = TestData.Now });
+
+        var platform = await new GetVerificationCaseQueryHandler(_w.Actions(), _w.Store, _w.Actor).Handle(new(row.CaseId), default);
+        var owner = await new Application.Features.Verification.Queries.GetMyVerificationCase.GetMyVerificationCaseQueryHandler(_w.Actions(), _w.Actor).Handle(new(TestData.CompanyId, row.CaseId), default);
+
+        Assert.Equal(removed.RemovedAt, Assert.Single(platform.Documents).RemovedAt);
+        Assert.Empty(owner.Documents);
+    }
 }

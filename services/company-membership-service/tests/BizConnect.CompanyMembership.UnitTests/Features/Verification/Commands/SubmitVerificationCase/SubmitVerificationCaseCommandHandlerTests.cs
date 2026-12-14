@@ -27,6 +27,16 @@ public sealed class SubmitVerificationCaseCommandHandlerTests
     }
 
     [Fact]
+    public async Task ARemovedFileNoLongerCoversItsRequestedType()
+    {
+        var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
+        _w.Store.Seed(new CompanyVerificationDocument { DocumentId = Guid.NewGuid(), CaseId = row.CaseId, DocumentType = "ESTABLISHMENT", FileName = "decision.png", ContentType = "image/png", ObjectKey = "k", ChecksumSha256 = new string('a', 64), UploadedAt = TestData.Now.AddDays(-1), RemovedAt = TestData.Now });
+
+        await Expect.Failure(() => Submit(row), "REQUESTED_DOCUMENTS_MISSING");
+        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, row.Status);
+    }
+
+    [Fact]
     public async Task NonDraftCaseCannotBeSubmitted()
     {
         var k = _w.Seed(VerificationCaseStatus.APPROVED);

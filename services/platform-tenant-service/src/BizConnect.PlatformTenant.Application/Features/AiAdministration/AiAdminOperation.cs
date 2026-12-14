@@ -1,7 +1,7 @@
 namespace BizConnect.PlatformTenant.Application.Features.AiAdministration;
 public enum AiAdminOperation
 {
-    Statistics,
+    Runtime, PutRuntime,
     TestProvider,
     TestModel,
     Providers,
@@ -13,8 +13,6 @@ public enum AiAdminOperation
     DeleteProvider,
     DeleteModel,
     AvailableModels,
-    UsagePolicy,
-    PutUsagePolicy,
     EngagementModels,
     TrainEngagementModel,
     ActivateEngagementModel,

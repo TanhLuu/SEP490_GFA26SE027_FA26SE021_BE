@@ -20,7 +20,7 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandler(IEventRegistrati
             // Late payment is retained for reconciliation, never revives a cancelled registration/event.
             if (registration.BillingInvoiceId != notice.BillingInvoiceId)
                 throw new ConflictException();
-            if (registration.Status != EventRegistrationStatus.CANCELLED && e.Status != EventStatus.CANCELLED)
+            if (registration.Status != EventRegistrationStatus.CANCELLED && e.Status != EventStatus.CANCELLING && e.Status != EventStatus.CANCELLED)
                 EventRegistrationRules.ConfirmVerifiedPayment(registration, e, notice.BillingInvoiceId!.Value, await registrationStore.OccupiedAsync(e.EventId, ct));
         }, ct);
     }

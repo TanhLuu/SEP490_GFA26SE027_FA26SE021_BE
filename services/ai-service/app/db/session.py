@@ -12,6 +12,7 @@ class Database:
         self.schemas = TenantSchemas()
         self.redis_cache = None
         self.provider_capacity = None  # Shared by factories; never one gate per HTTP request.
+        self.assistant_capacity = None  # Bounded turns; waiting requests never open conversation/cache locks.
         # Engine construction is lazy: it does not open a connection.
         self.engine = create_async_engine(
             connection_string, pool_pre_ping=True,

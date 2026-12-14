@@ -24,16 +24,16 @@ class TestGetTenantsUsageQueryHandler:
     async def test_counts_add_up_across_association_schemas(self):
         tenant = uuid4()
 
-        rows = await read([tenant], [[(tenant, 4, 1, 2)], [(tenant, 3, 0, 1)]], [entitlement(tenant, analyses=10)])
+        rows = await read([tenant], [[(tenant, 2)], [(tenant, 1)]], [entitlement(tenant, analyses=10)])
 
-        assert (rows[tenant]["succeeded"], rows[tenant]["failed"], rows[tenant]["analyses_used"], rows[tenant]["analyses_limit"]) == (7, 1, 3, 10)
+        assert (rows[tenant]["analyses_used"], rows[tenant]["analyses_limit"]) == (3, 10)
 
     async def test_association_without_activity_reports_zero(self):
         quiet = uuid4()
 
         rows = await read([quiet], [[]], [entitlement(quiet, analyses=5)])
 
-        assert (rows[quiet]["succeeded"], rows[quiet]["failed"], rows[quiet]["analyses_used"]) == (0, 0, 0)
+        assert rows[quiet]["analyses_used"] == 0
 
     async def test_limit_is_unknown_while_plan_limits_are_not_configured(self):
         unconfigured, not_entitled = uuid4(), uuid4()

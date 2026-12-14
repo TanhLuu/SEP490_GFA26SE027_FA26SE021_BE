@@ -14,6 +14,7 @@ public sealed class ReadEngagementRenewalOutcomesQueryHandler(IEngagementRenewal
         {
             var term = candidate.Term;
             var renewed = data.PaidTerms.Any(next => next.Status == PackageSubscriptionStatus.PAID
+                && next.StartsAt < (next.ReplacedAt ?? next.EndsAt)
                 && next.MembershipId == term.MembershipId && next.SubscriptionId != term.SubscriptionId
                 && next.StartsAt >= term.EndsAt && next.StartsAt <= term.EndsAt!.Value.AddDays(30) && next.EndsAt > term.EndsAt);
             return new EngagementRenewalOutcome(request.TenantId, candidate.CompanyId, term.MembershipId, term.SubscriptionId,

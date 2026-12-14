@@ -10,7 +10,7 @@ public sealed class MembershipInvitation
     public Guid CompanyId { get; set; }
     public Guid InvitedByAccountId { get; set; }
     public MembershipInvitationStatus Status { get; set; }
-    public DateTimeOffset? ExpiresAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
     public Guid? RespondedByAccountId { get; set; }
     public DateTimeOffset? RespondedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

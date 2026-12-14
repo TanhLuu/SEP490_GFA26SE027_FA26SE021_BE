@@ -23,6 +23,23 @@ public sealed class ReinstateStaffRequest
     public ScopeType TargetScopeType { get; init; }
     public Guid TargetScopeId { get; init; }
 }
+/// <summary>Moves a Staff member to another role of the association in one step.</summary>
+public sealed class ChangeStaffRoleRequest
+{
+    public Guid AssignmentId { get; init; }
+    public Guid RoleId { get; init; }
+    public ScopeType TargetScopeType { get; init; }
+    public Guid TargetScopeId { get; init; }
+    /// <summary>Version of the current role assignment.</summary>
+    public long? Version { get; init; }
+}
+/// <summary>Corrects the e-mail of a Staff account that has never been used.</summary>
+public sealed class UpdateStaffEmailRequest
+{
+    public string Email { get; init; } = "";
+    public ScopeType TargetScopeType { get; init; }
+    public Guid TargetScopeId { get; init; }
+}
 /// <summary>EmailSent=false: the account exists but the temporary password was not accepted for delivery; reissue it.</summary>
 public sealed record StaffAccountResult(Guid AccountId, Guid AssignmentId, bool EmailSent);
 /// <summary>One Staff member as their association sees them. AwaitingFirstPassword: still on the emailed temporary password.

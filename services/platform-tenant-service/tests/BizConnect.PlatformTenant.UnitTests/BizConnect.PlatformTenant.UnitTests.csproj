@@ -29,11 +29,8 @@
     <Folder Include="Features\AiAdministration\Commands\TrainEngagementModel\" />
     <Folder Include="Features\AiAdministration\Commands\UpdateAiModel\" />
     <Folder Include="Features\AiAdministration\Commands\UpdateAiProvider\" />
-    <Folder Include="Features\AiAdministration\Commands\UpdateAiUsagePolicy\" />
     <Folder Include="Features\AiAdministration\Queries\GetAiModels\" />
     <Folder Include="Features\AiAdministration\Queries\GetAiProviders\" />
-    <Folder Include="Features\AiAdministration\Queries\GetAiStatistics\" />
-    <Folder Include="Features\AiAdministration\Queries\GetAiUsagePolicy\" />
     <Folder Include="Features\AiAdministration\Queries\GetAvailableAiModels\" />
     <Folder Include="Features\AiAdministration\Queries\GetEngagementModels\" />
     <Folder Include="Features\AiEntitlements\" />

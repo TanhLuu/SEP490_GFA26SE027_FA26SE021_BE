@@ -22,7 +22,7 @@ using BizConnect.CommunityEvent.Domain.Surveys;
 namespace BizConnect.CommunityEvent.Infrastructure.External;
 public sealed class SurveyAudienceDirectory(IHttpClientFactory clients, CommunityPrivateClient tokens, IConfiguration config, IHostEnvironment environment) : ISurveyAudienceDirectory, ISurveyAudiencePageReader
 {
-    public async Task<SurveyMemberPage> PageAsync(Survey survey, int page, CancellationToken ct)
+    public async Task<SurveyMemberPage> PageAsync(Survey survey, int page, Guid? after, CancellationToken ct)
     {
         if (page is < 1 or > 10000)
             throw new ExternalDependencyUnavailableException();
@@ -32,7 +32,7 @@ public sealed class SurveyAudienceDirectory(IHttpClientFactory clients, Communit
             throw new ExternalDependencyUnavailableException();
         var filter = string.Concat(packages.Select(id => $"&packageIds={id:D}"));
         var endpoint = CommunityHttp.Endpoint(config, environment, "CompanyMembership");
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/community/tenants/{survey.TenantId:D}/member-owner-accounts?page={page}{filter}"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/community/tenants/{survey.TenantId:D}/member-owner-accounts?page={page}{filter}{MemberOwnerCursor.Query(after)}"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.CreateMachineToken(survey.TenantId, "company-membership-service"));
         try
         {
@@ -42,7 +42,7 @@ public sealed class SurveyAudienceDirectory(IHttpClientFactory clients, Communit
                 throw new ExternalDependencyUnavailableException();
             var companies = Ids(data.GetProperty("companyIds"));
             var accounts = Ids(data.GetProperty("accountIds"));
-            return new(companies, accounts, data.GetProperty("hasMore").GetBoolean());
+            return new(companies, accounts, data.GetProperty("hasMore").GetBoolean(), MemberOwnerCursor.Next(data));
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
         {
@@ -67,13 +67,15 @@ public sealed class SurveyAudienceDirectory(IHttpClientFactory clients, Communit
     public async Task<IReadOnlyList<Guid>> CompaniesAsync(Survey survey, CancellationToken ct)
     {
         var ids = new HashSet<Guid>();
+        Guid? after = null;
         // Bound one results request; unavailable denominator does not hide historical answers.
         for (var page = 1; page <= 100; page++)
         {
-            var result = await PageAsync(survey, page, ct);
+            var result = await PageAsync(survey, page, after, ct);
             ids.UnionWith(result.CompanyIds);
             if (!result.HasMore)
                 return ids.ToArray();
+            after = result.NextAfter;
         }
 
         throw new ExternalDependencyUnavailableException();

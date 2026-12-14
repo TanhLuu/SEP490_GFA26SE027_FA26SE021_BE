@@ -262,7 +262,8 @@ Schema `AssociationRegistrationResponse` (ví dụ):
   "activation": {
     "tenantId": "11111111-1111-4111-8111-111111111111",
     "tenantStatus": "ACTIVE",
-    "initialSubscriptionStatus": null
+    "initialSubscriptionStatus": null,
+    "taxId": "0101248141"
   }
 }
 ```
@@ -305,6 +306,7 @@ Schema `AssociationRegistrationResponse` (ví dụ):
 | `activation.tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `activation.tenantStatus` | Trường `TenantStatus` của `AssociationRegistrationResponse` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` | `"ACTIVE"` |
 | `activation.initialSubscriptionStatus` | Trường `InitialSubscriptionStatus` của `AssociationRegistrationResponse` | `enum (string)` | Cho phép null | Giá trị: `PENDING_PAYMENT`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, `CANCELLED`, `EXPIRED` | `null` |
+| `activation.taxId` | Mã số thuế của hiệp hội do Super Admin nhập khi tạo (chỉ đọc) | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 
 ### Validation
 

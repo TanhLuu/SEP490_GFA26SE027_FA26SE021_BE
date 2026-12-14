@@ -98,7 +98,8 @@ def create(i):
                 ver = ((view.get("current") or {}).get("verification") or {}).get("version")
                 data = {"documentType": item["code"], **({"version": str(ver)} if ver else {})}
                 view = c.call("POST", base + "/legal-verification/documents", data=data, files={"file": (item["code"].lower() + ".png", content, "image/png")})
-            c.post(base + "/legal-verification/submit", {"version": view["current"]["verification"]["version"]})
+            c.post(base + "/legal-verification/submit", {"version": view["current"]["verification"]["version"],
+                                                       "taxId": D.ASSOCIATION_TAX_IDS[i - 1]})  # the AA declares its own tax ID
         lv = a.get(f"{PT}/admin/tenants/{rec['tenantId']}/legal-verification")["current"]["verification"]
         a.post(f"{PT}/admin/association-verifications/{lv['verificationId']}/approve", {"version": lv["version"], "reason": "Hồ sơ pháp lý đầy đủ, hợp lệ."})
     # platform plan (monthly for every fifth association), payment result recorded, provisioning by the platform

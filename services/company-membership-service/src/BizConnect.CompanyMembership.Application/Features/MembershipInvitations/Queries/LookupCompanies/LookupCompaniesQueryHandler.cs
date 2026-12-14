@@ -49,7 +49,7 @@ public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusine
         var now = clock.GetUtcNow();
         // Shown next to each suggestion so the administrator does not invite a member or re-invite while one is open.
         var members = (await store.ListAsync<Membership>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && (x.Status == MembershipStatus.ACTIVE || x.Status == MembershipStatus.PENDING_FEE || x.Status == MembershipStatus.SUSPENDED), ct)).Select(x => x.CompanyId).ToHashSet();
-        var invited = (await store.ListAsync<MembershipInvitation>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && x.Status == MembershipInvitationStatus.PENDING && (x.ExpiresAt == null || x.ExpiresAt > now), ct)).Select(x => x.CompanyId).ToHashSet();
+        var invited = (await store.ListAsync<MembershipInvitation>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt > now, ct)).Select(x => x.CompanyId).ToHashSet();
         return new(items.Select(x => x with { Relationship = members.Contains(x.CompanyId) ? "MEMBER" : invited.Contains(x.CompanyId) ? "INVITED" : null }).ToArray(), page, pageSize, ordered.Length);
     }
 }

@@ -14,6 +14,8 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 3 | `POST` | `/api/staff-accounts/{accountId}/reinstate` | `Reinstate` | [Chi tiết](#3-post-apistaff-accountsaccountidreinstate) |
 | 4 | `GET` | `/api/staff-accounts/{accountId}` | `Get` | [Chi tiết](#4-get-apistaff-accountsaccountid) |
 | 5 | `POST` | `/api/staff-accounts/{accountId}/temporary-password` | `Reissue` | [Chi tiết](#5-post-apistaff-accountsaccountidtemporary-password) |
+| 6 | `PUT` | `/api/staff-accounts/{accountId}/role` | `ChangeRole` | [Chi tiết](#6-put-apistaff-accountsaccountidrole) |
+| 7 | `PUT` | `/api/staff-accounts/{accountId}/email` | `UpdateEmail` | [Chi tiết](#7-put-apistaff-accountsaccountidemail) |
 
 ## 1. POST /api/staff-accounts
 
@@ -104,8 +106,8 @@ Schema `StaffAccountResult` (ví dụ):
 | 400 | `PASSWORD_REQUIRES_LOWERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_NON_ALPHANUMERIC` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_UPPERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_LONG` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_SHORT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 400 | `PASSWORD_TOO_LONG` | Mật khẩu mới dài hơn 16 ký tự (quy tắc 8–16 ký tự). |
+| 400 | `PASSWORD_TOO_SHORT` | Mật khẩu mới ngắn hơn 8 ký tự (quy tắc 8–16 ký tự). |
 | 400 | `STAFF_ROLE_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `STAFF_ROLE_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -113,6 +115,7 @@ Schema `StaffAccountResult` (ví dụ):
 | 403 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `PERMISSION_NOT_ASSIGNABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 404 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `STAFF_ROLE_EMPTY` | Vai trò chưa có quyền. Hãy thêm quyền hoặc chọn vai trò khác. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email đã được đăng ký. |
 | 409 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -533,6 +536,7 @@ Schema `AssignmentView` (ví dụ):
 | 404 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 404 | `STAFF_ACCOUNT_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
 | 404 | `STAFF_ACCOUNT_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
+| 409 | `STAFF_ROLE_EMPTY` | Vai trò chưa có quyền. Hãy thêm quyền hoặc chọn vai trò khác. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `ROLE_ALREADY_ASSIGNED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -950,8 +954,8 @@ Schema `StaffAccountResult` (ví dụ):
 | 400 | `PASSWORD_REQUIRES_LOWERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_NON_ALPHANUMERIC` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_UPPERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_LONG` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_SHORT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 400 | `PASSWORD_TOO_LONG` | Mật khẩu mới dài hơn 16 ký tự (quy tắc 8–16 ký tự). |
+| 400 | `PASSWORD_TOO_SHORT` | Mật khẩu mới ngắn hơn 8 ký tự (quy tắc 8–16 ký tự). |
 | 400 | `STAFF_ROLE_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `STAFF_ROLE_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1057,6 +1061,306 @@ sequenceDiagram
     P4-->>P3: Trả kết quả / lỗi
     P3-->>P2: Trả kết quả / lỗi
     P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200
+```
+
+</details>
+
+## 6. PUT /api/staff-accounts/{accountId}/role
+
+Action: `ChangeRole`.
+
+### Overview
+
+Đổi vai trò của nhân sự đang hoạt động sang một vai trò CUSTOM khác của hiệp hội trong một giao dịch. Vai trò mới được kiểm tra như một lần cấp mới (AA, MFA, quyền được ủy) trước khi thay đổi; bản gán cũ chuyển `REVOKED` với lý do "Đổi sang vai trò …" đúng thời điểm bản gán mới bắt đầu. Lỗi ở bất kỳ bước nào thì giữ nguyên vai trò cũ. Luồng được xử lý bởi `ChangeStaffRoleCommand`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `PUT` |
+| Route tại service | `/api/staff-accounts/{accountId:guid}/role` |
+| URL service (Compose Development) | `http://localhost:5101/api/staff-accounts/{accountId}/role` |
+| URL Gateway | `http://localhost:5001/iam/api/staff-accounts/{accountId}/role` |
+| Xác thực / permission | Yêu cầu xác thực; AA của hiệp hội với `iam.role_assignments.manage` và MFA |
+| Content-Type request | application/json |
+| HTTP thành công | 200 |
+| Response | JSON / DTO |
+
+Giới hạn request được khai báo: 16384 bytes.
+
+### Request sample
+
+```http
+PUT /api/staff-accounts/11111111-1111-4111-8111-111111111111/role HTTP/1.1
+Host: localhost:5101
+Accept: application/json
+Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
+Content-Type: application/json
+```
+
+| Field | Vị trí | Data type | Default/null | Ràng buộc |
+| --- | --- | --- | --- | --- |
+| `accountId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/staff-accounts/{accountId:guid}/role` |
+
+Body `request` — `ChangeStaffRoleRequest`:
+```json
+{
+  "assignmentId": "33333333-3333-4333-8333-333333333333",
+  "roleId": "22222222-2222-4222-8222-222222222222",
+  "targetScopeType": "TENANT",
+  "targetScopeId": "11111111-1111-4111-8111-111111111111",
+  "version": 0
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `assignmentId` | Mã phân công đang xem | `string (GUID)` | Bắt buộc | Khớp phân công hiện tại | `"33333333-3333-4333-8333-333333333333"` |
+| `roleId` | Vai trò mới | `string (GUID)` | Bắt buộc | Vai trò CUSTOM đang hoạt động của hiệp hội, khác vai trò hiện tại | `"22222222-2222-4222-8222-222222222222"` |
+| `targetScopeType` | Loại phạm vi | `enum (string)` | Bắt buộc | Chỉ `TENANT` | `"TENANT"` |
+| `targetScopeId` | ID hiệp hội | `string (GUID)` | Bắt buộc | Hiệp hội của AA | `"11111111-1111-4111-8111-111111111111"` |
+| `version` | Phiên bản bản gán hiện tại | `integer (int64)` | Bắt buộc | Khớp phiên bản đang lưu | `0` |
+
+### Response sample
+
+Schema `AssignmentView` (bản gán mới, ví dụ):
+```json
+{
+  "assignmentId": "33333333-3333-4333-8333-333333333333",
+  "accountId": "11111111-1111-4111-8111-111111111111",
+  "roleId": "22222222-2222-4222-8222-222222222222",
+  "targetScopeType": "TENANT",
+  "targetScopeId": "11111111-1111-4111-8111-111111111111",
+  "status": "ACTIVE",
+  "effectiveFrom": "2026-12-13T08:00:00+00:00",
+  "expiresAt": null,
+  "revokedAt": null,
+  "revokedByAccountId": null,
+  "revokeReason": null,
+  "grantSourceType": "MANUAL",
+  "version": 0,
+  "accountName": "Nguyễn Thị Lan",
+  "roleName": "Nhân sự sự kiện"
+}
+```
+
+### Validation
+
+| Status code | Code / loại | Description |
+| --- | --- | --- |
+| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
+| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
+| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
+| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
+| 400 | `INVALID_ASSIGNMENT_SCOPE` | Phạm vi không phải một hiệp hội hợp lệ. |
+| 400 | `STAFF_ROLE_INVALID` | Vai trò không phải vai trò CUSTOM đang hoạt động của hiệp hội. |
+| 401 | `UNAUTHORIZED` | Chưa đăng nhập hoặc phiên không hợp lệ. |
+| 403 | `FORBIDDEN` / `MFA_REQUIRED` | Người gọi không phải AA của hiệp hội, thiếu quyền `iam.role_assignments.manage` hoặc chưa xác thực MFA. |
+| 403 | `PERMISSION_NOT_ASSIGNABLE` | Vai trò chứa quyền không được ủy cho nhân sự. |
+| 404 | `STAFF_ACCOUNT_NOT_FOUND` | Không có nhân sự đang hoạt động trong hiệp hội (tài khoản khác hiệp hội, AA, hoặc đã bị thu hồi). |
+| 400 | `VERSION_REQUIRED` | Thiếu `version`. |
+| 400 | `ACCOUNT_NOT_ELIGIBLE` | Tài khoản nhân sự đang bị khóa hoặc ngừng hoạt động. |
+| 409 | `STAFF_ROLE_EMPTY` | Vai trò chưa có quyền. Hãy thêm quyền hoặc chọn vai trò khác. |
+| 409 | `STAFF_ROLE_UNCHANGED` | Nhân sự đang giữ đúng vai trò được chọn. |
+| 409 | `CONCURRENCY_CONFLICT` | Bản gán đã thay đổi từ khi tải trang. |
+| 409 | `ROLE_ALREADY_ASSIGNED` | Tài khoản vẫn còn một vai trò hiệu lực khác (không xảy ra khi bản gán cũ đã kết thúc trong cùng giao dịch). |
+
+### Activity Diagram
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+flowchart TD
+    Start(("Start"))
+    N1["Xác thực, model binding"]
+    N2["StaffDelegationValidator: AA, MFA, vai trò mới được ủy"]
+    N3["Tìm bản gán đang hiệu lực trong hiệp hội (vai trò CUSTOM)"]
+    N4["Kiểm tra assignmentId và version, vai trò khác vai trò cũ, tài khoản ACTIVE"]
+    N5["Kết thúc bản gán cũ, flush, tạo bản gán mới cùng thời điểm"]
+    N6["Ghi sự kiện RoleAssignmentRevoked + RoleAssignmentGranted, commit"]
+    N7["Trả HTTP 200"]
+    Failure["Rollback: giữ vai trò cũ, trả lỗi theo Validation"]
+    Start --> N1 --> N2 --> N3 --> N4 --> N5 --> N6 --> N7
+    N2 -->|Lỗi| Failure
+    N3 -->|Không tìm thấy| Failure
+    N4 -->|Không thỏa| Failure
+```
+
+</details>
+
+### Sequence Diagram
+
+| Thành phần | Method |
+| --- | --- |
+| StaffAccountsController | `ChangeRole` |
+| ChangeStaffRoleCommandHandler | `Handle` |
+| StaffDelegationValidator | `ValidateAsync` |
+| AuthorizationStore | `ActiveAssignmentAsync`, `AssignmentAsync`, `FlushAsync`, `Add` |
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as StaffAccountsController
+    participant P2 as ChangeStaffRoleCommandHandler
+    participant P3 as StaffDelegationValidator
+    participant P4 as AuthorizationStore
+    participant P5 as PostgreSQL
+    P0->>P1: PUT ChangeRole
+    P1->>P2: Handle
+    P2->>P3: ValidateAsync (vai trò mới)
+    P2->>P4: ActiveAssignmentAsync / AssignmentAsync
+    P2->>P4: FlushAsync (kết thúc bản gán cũ)
+    P2->>P4: Add (bản gán mới)
+    P4->>P5: Commit trong một giao dịch
+    P2-->>P1: AssignmentView
+    P1-->>P0: HTTP 200
+```
+
+</details>
+
+## 7. PUT /api/staff-accounts/{accountId}/email
+
+Action: `UpdateEmail`.
+
+### Overview
+
+Sửa email của nhân sự khi tài khoản còn dùng mật khẩu tạm lần đầu. Mật khẩu tạm cũ, phiên đăng nhập và security stamp được thay mới; mật khẩu tạm mới được gửi tới email mới sau khi commit. Luồng được xử lý bởi `UpdateStaffEmailCommand`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `PUT` |
+| Route tại service | `/api/staff-accounts/{accountId:guid}/email` |
+| URL service (Compose Development) | `http://localhost:5101/api/staff-accounts/{accountId}/email` |
+| URL Gateway | `http://localhost:5001/iam/api/staff-accounts/{accountId}/email` |
+| Xác thực / permission | Yêu cầu xác thực; AA của hiệp hội với `iam.role_assignments.manage` và MFA |
+| Content-Type request | application/json |
+| HTTP thành công | 200 |
+| Response | JSON / DTO |
+
+Giới hạn request được khai báo: 16384 bytes.
+
+### Request sample
+
+```http
+PUT /api/staff-accounts/11111111-1111-4111-8111-111111111111/email HTTP/1.1
+Host: localhost:5101
+Accept: application/json
+Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
+Content-Type: application/json
+```
+
+| Field | Vị trí | Data type | Default/null | Ràng buộc |
+| --- | --- | --- | --- | --- |
+| `accountId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/staff-accounts/{accountId:guid}/email` |
+
+Body `request` — `UpdateStaffEmailRequest`:
+```json
+{
+  "email": "lan@hiephoi.vn",
+  "targetScopeType": "TENANT",
+  "targetScopeId": "11111111-1111-4111-8111-111111111111"
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `email` | Email mới | `string` | Bắt buộc | Email hợp lệ, tối đa 320 ký tự, chưa có tài khoản | `"lan@hiephoi.vn"` |
+| `targetScopeType` | Loại phạm vi | `enum (string)` | Bắt buộc | Chỉ `TENANT` | `"TENANT"` |
+| `targetScopeId` | ID hiệp hội | `string (GUID)` | Bắt buộc | Hiệp hội của AA | `"11111111-1111-4111-8111-111111111111"` |
+
+### Response sample
+
+Schema `StaffAccountResult` (ví dụ):
+```json
+{
+  "accountId": "11111111-1111-4111-8111-111111111111",
+  "assignmentId": "11111111-1111-4111-8111-111111111111",
+  "emailSent": true
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `accountId` | ID tài khoản | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `assignmentId` | Bản gán hiện tại | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `emailSent` | Mật khẩu tạm mới đã được nhà cung cấp email nhận gửi | `boolean` | Không nullable theo kiểu | `false`: email đã đổi, dùng "Gửi lại mật khẩu tạm" | `true` |
+
+### Validation
+
+| Status code | Code / loại | Description |
+| --- | --- | --- |
+| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
+| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
+| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
+| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
+| 400 | `INVALID_ASSIGNMENT_SCOPE` | Phạm vi không phải một hiệp hội hợp lệ. |
+| 400 | `STAFF_ROLE_INVALID` | Vai trò không phải vai trò CUSTOM đang hoạt động của hiệp hội. |
+| 401 | `UNAUTHORIZED` | Chưa đăng nhập hoặc phiên không hợp lệ. |
+| 403 | `FORBIDDEN` / `MFA_REQUIRED` | Người gọi không phải AA của hiệp hội, thiếu quyền `iam.role_assignments.manage` hoặc chưa xác thực MFA. |
+| 403 | `PERMISSION_NOT_ASSIGNABLE` | Vai trò chứa quyền không được ủy cho nhân sự. |
+| 404 | `STAFF_ACCOUNT_NOT_FOUND` | Không có nhân sự đang hoạt động trong hiệp hội (tài khoản khác hiệp hội, AA, hoặc đã bị thu hồi). |
+| 400 | `INVALID_EMAIL` | Email không hợp lệ. |
+| 409 | `STAFF_ALREADY_ACTIVATED` | Nhân sự đã tự đặt mật khẩu; AA không đổi email được nữa. |
+| 409 | `STAFF_EMAIL_UNCHANGED` | Email mới trùng email hiện tại. |
+| 409 | `EMAIL_ALREADY_REGISTERED` | Email mới đã có tài khoản BizConnect. |
+
+### Activity Diagram
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+flowchart TD
+    Start(("Start"))
+    N1["Kiểm tra email, tạo mật khẩu tạm mới"]
+    N2["Bản gán đang hiệu lực trong hiệp hội + StaffDelegationValidator"]
+    N3["Khóa tài khoản; còn MustChangePassword?"]
+    N4["Email khác email cũ và chưa có tài khoản"]
+    N5["Đổi email, thay mật khẩu tạm, tăng CredentialVersion, đổi SecurityStamp, thu hồi phiên"]
+    N6["Commit, gửi mật khẩu tạm tới email mới"]
+    N7["Trả HTTP 200"]
+    Failure["Rollback, trả lỗi theo Validation"]
+    Start --> N1 --> N2 --> N3 --> N4 --> N5 --> N6 --> N7
+    N2 -->|Không đạt| Failure
+    N3 -->|Đã kích hoạt| Failure
+    N4 -->|Trùng| Failure
+```
+
+</details>
+
+### Sequence Diagram
+
+| Thành phần | Method |
+| --- | --- |
+| StaffAccountsController | `UpdateEmail` |
+| UpdateStaffEmailCommandHandler | `Handle` |
+| StaffDelegationValidator | `ValidateAsync` |
+| AccountLifecycleStore | `LockAccountAsync`, `FindByEmailAsync`, `RevokeSessionsAsync` |
+| StaffActions | `DeliverAsync` |
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as StaffAccountsController
+    participant P2 as UpdateStaffEmailCommandHandler
+    participant P3 as StaffDelegationValidator
+    participant P4 as AccountLifecycleStore
+    participant P5 as StaffActions
+    P0->>P1: PUT UpdateEmail
+    P1->>P2: Handle
+    P2->>P3: ValidateAsync
+    P2->>P4: LockAccountAsync / FindByEmailAsync
+    P2->>P4: Lưu email, mật khẩu tạm mới, thu hồi phiên
+    P2->>P5: DeliverAsync (sau commit)
+    P2-->>P1: StaffAccountResult
     P1-->>P0: HTTP 200
 ```
 

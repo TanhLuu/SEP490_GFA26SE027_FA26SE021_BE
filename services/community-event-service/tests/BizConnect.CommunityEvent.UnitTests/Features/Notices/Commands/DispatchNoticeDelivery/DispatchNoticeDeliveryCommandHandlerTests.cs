@@ -41,6 +41,20 @@ public sealed class DispatchNoticeDeliveryCommandHandlerTests
     }
 
     [Fact]
+    public async Task NextPageStartsAfterTheLastCompanyReached()
+    {
+        var notice = store.Seed(NoticeData.Notice());
+        var last = Guid.NewGuid();
+        audience.Pages.Add(new([NoticeData.Owner(1)], true, last));
+        Step(notice, 1);
+
+        await Dispatch();
+
+        var next = JsonDocument.Parse(Assert.Single(unit.Messages).Payload).RootElement;
+        Assert.Equal((2, last, (Guid?)null), (next.GetProperty("page").GetInt32(), next.GetProperty("after").GetGuid(), audience.RequestedAfter.Single()));
+    }
+
+    [Fact]
     public async Task NotificationFailureRetriesWithoutFreezing()
     {
         var notice = store.Seed(NoticeData.Notice());

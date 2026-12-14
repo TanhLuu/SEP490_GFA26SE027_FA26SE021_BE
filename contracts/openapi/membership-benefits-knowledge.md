@@ -82,13 +82,10 @@ bằng tin nhắn mơ hồ. Tác vụ và nguồn được kiểm tra riêng; th
 trong truy vấn được gắn lại đúng catalog hiện hành. Nguồn hết quyền/phiên bản vẫn
 phải qua kiểm tra thông thường. DTO public và endpoint giữ nguyên.
 
-`answerStyle` của chính sách SA được áp dụng vào prompt tổng hợp cuối, JSON schema và
-validator: `CONCISE` ưu tiên trả lời trực tiếp (tối đa 2 đoạn), `STANDARD` đủ ý (tối đa
-4 đoạn), `DETAILED` giải thích các ý/điều kiện có căn cứ (tối đa 6 đoạn). Đây là giới
-hạn tối đa, không phải số đoạn bắt buộc; câu hỏi một dữ kiện vẫn có thể trả lời một câu.
-Giới hạn token của máy chủ/model và quyền đọc vẫn giữ nguyên. Thay đổi áp dụng cho
-câu hỏi mới; không viết lại lịch sử. Khóa cache phân biệt chính sách/cách trả lời và
-phiên bản xử lý, nên câu hỏi mới không dùng câu trả lời lưu từ trước bản sửa cách trả lời.
+Câu trả lời dùng một kiểu cố định của máy chủ (`STANDARD`): đủ ý, chỉ theo tài liệu, có
+nguồn, tối đa 4 đoạn. Đây là giới hạn tối đa, không phải số đoạn bắt buộc; câu hỏi một dữ
+kiện vẫn có thể trả lời một câu. Giới hạn token của máy chủ/model và quyền đọc vẫn giữ
+nguyên. Khóa cache phân biệt cấu hình máy chủ và phiên bản xử lý.
 
 - API public Create/Answer/Stream/Deactivate và DTO response giữ nguyên; Mobile chỉ BUSINESS_OWNER. AA quản lý tài liệu/policy trên Web. Client không gửi ticket hoặc dữ liệu công cụ.
 - Company→AI chỉ gửi source type tài liệu hiệp hội cùng association_document_ids ACTIVE của đúng tenant. Cả API hội thoại và stateless từ chối nguồn khác hoặc thiếu allowlist. Danh sách rỗng không cấp quyền tìm toàn bộ kho.

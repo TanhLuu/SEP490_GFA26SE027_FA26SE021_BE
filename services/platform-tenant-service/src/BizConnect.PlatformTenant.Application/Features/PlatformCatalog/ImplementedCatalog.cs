@@ -7,9 +7,6 @@ public static class ImplementedCatalog
 {
     public const string AiQuestionsPerMemberMonth = "AI_QUESTIONS_PER_MEMBER_MONTH";
     public const string AiAnalysesPerMonth = "AI_ANALYSES_PER_MONTH";
-    public const string AiConcurrentRequests = "AI_CONCURRENT_REQUESTS";
-    public const string AiReservedSlots = "AI_RESERVED_SLOTS";
-    public const string AiPriorityWeight = "AI_PRIORITY_WEIGHT";
     public const string ActiveMembers = "ACTIVE_MEMBERS";
     public const string EventsPerMonth = "EVENTS_PER_MONTH";
     public const string MembershipActivation = "MEMBERSHIP_ACTIVATION";
@@ -21,7 +18,6 @@ public static class ImplementedCatalog
         return new(catalog.Features, catalog.Quotas, [new(BillingPeriod.MONTHLY, "Theo tháng"), new(BillingPeriod.YEARLY, "Theo năm")]);
     }
 
-    public static bool RequiresAiModels(IEnumerable<string> codes, IEnumerable<(string Code, decimal Limit)> limits) => Definition.Features.Any(f => f.RequiresAiModels && codes.Contains(f.Code) && (!Definition.Quotas.Any(q => q.FeatureCode == f.Code && q.Required) || Definition.Quotas.Where(q => q.FeatureCode == f.Code && q.Required).Any(q => limits.Any(l => l.Code == q.Code && l.Limit > 0))));
     public static void ValidateConfiguration(PlanConfigurationRequest configuration, DateTimeOffset now)
     {
         if (configuration.Features is null || configuration.Features.Any(f => f is null || f.Quotas is null || f.Quotas.Any(q => q is null)))
@@ -61,14 +57,5 @@ public static class ImplementedCatalog
     {
         if (code.StartsWith("AI_", StringComparison.Ordinal) && (value < 0 || value != decimal.Truncate(value) || value > 9007199254740991m))
             throw new ApplicationValidationException("Lượt AI phải là số nguyên không âm trong phạm vi hỗ trợ.");
-        // Model admission bounds, the same as the AI service accepts (app/schemas/entitlement.py).
-        var(low, high, message) = code switch
-        {
-            AiConcurrentRequests => (1m, 16m, "Yêu cầu AI chạy cùng lúc phải từ 1 đến 16."),
-            AiReservedSlots => (0m, 16m, "Suất AI giữ riêng phải từ 0 đến 16."),
-            AiPriorityWeight => (1m, 10m, "Trọng số ưu tiên AI phải từ 1 đến 10."),
-            _ => (0m, decimal.MaxValue, "")};
-        if (value < low || value > high)
-            throw new ApplicationValidationException(message, "PLAN_AI_CAPACITY_OUT_OF_RANGE");
     }
 }

@@ -47,6 +47,9 @@ public sealed class DocumentTypeSaveCommandHandler(DocumentTypeCatalogActions ac
             Rules.Require(!required || forBusiness, 400, "DOCUMENT_TYPE_REQUIRED_AUDIENCE_MISMATCH");
             Rules.Require(!requiredForAssociation || forAssociation, 400, "DOCUMENT_TYPE_REQUIRED_AUDIENCE_MISMATCH");
             Rules.Require(!(await store.ListAsync<RegistrationDocumentType>(x => x.DocumentTypeId != item.DocumentTypeId && x.Name.ToLower() == name.ToLower(), ct)).Any(), 409, "DOCUMENT_TYPE_NAME_EXISTS");
+            // Stopping a type, or hiding it from businesses, would leave a company unable to answer a request for it.
+            if (id is not null && item.Status == ActiveStatus.ACTIVE && item.ForBusiness && (input.Status != ActiveStatus.ACTIVE || !forBusiness))
+                Rules.Require(await DocumentTypeCatalogActions.OpenRequestsAsync(store, item.Code, ct) == 0, 409, "DOCUMENT_TYPE_REQUESTED");
             if (id is null)
             {
                 item.Code = "DOC_" + item.DocumentTypeId.ToString("N").ToUpperInvariant();

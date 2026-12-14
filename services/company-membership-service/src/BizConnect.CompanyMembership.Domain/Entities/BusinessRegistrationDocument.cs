@@ -9,5 +9,7 @@ public sealed class BusinessRegistrationDocument
     public string ObjectKey { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;
     public string ChecksumSha256 { get; set; } = string.Empty;
+    /// <summary>Removed from the current dossier but retained as evidence of a previous submission.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
     public DateTimeOffset UploadedAt { get; set; }
 }

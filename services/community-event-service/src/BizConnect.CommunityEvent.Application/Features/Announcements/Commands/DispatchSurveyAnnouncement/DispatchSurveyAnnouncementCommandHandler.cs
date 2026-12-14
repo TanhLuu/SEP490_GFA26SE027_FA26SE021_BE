@@ -32,11 +32,12 @@ public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDelive
                 var tenant = fact.GetProperty("tenantId").GetGuid();
                 var surveyId = fact.GetProperty("surveyId").GetGuid();
                 var page = fact.GetProperty("page").GetInt32();
+                var after = fact.TryGetProperty("after", out var last) && last.ValueKind == JsonValueKind.String ? last.GetGuid() : (Guid?)null;
                 var original = fact.GetProperty("originalEventId").GetGuid();
                 var survey = await objects.SurveyAsync(tenant, surveyId, ct);
                 if (survey is not null && SurveyRules.AcceptsResponses(survey, now))
                 {
-                    var recipients = await members.PageAsync(survey, page, ct);
+                    var recipients = await members.PageAsync(survey, page, after, ct);
                     if (recipients.AccountIds.Length > 0)
                         await client.NotifyAsync(BatchId(original, page), survey, recipients.AccountIds, ct);
                     if (recipients.HasMore)
@@ -44,7 +45,7 @@ public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDelive
                         if (page >= 10000)
                             throw new ExternalDependencyUnavailableException();
                         var next = BatchId(original, page + 1);
-                        outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunitySurveyOpened", 1, JsonSerializer.Serialize(new { tenantId = tenant, surveyId, page = page + 1, originalEventId = original }), clock.GetUtcNow(), "Survey", surveyId)));
+                        outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunitySurveyOpened", 1, JsonSerializer.Serialize(new { tenantId = tenant, surveyId, page = page + 1, originalEventId = original, after = recipients.NextAfter }), clock.GetUtcNow(), "Survey", surveyId)));
                     }
                 }
 

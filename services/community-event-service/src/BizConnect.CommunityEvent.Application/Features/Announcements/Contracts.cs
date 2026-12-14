@@ -23,7 +23,10 @@ public interface IAnnouncementDeliveryStore
     Task<T> WithFeeRequestAsync<T>(DateTimeOffset now, Guid? request, int maxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
     Task<Event?> LockFeeEventAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<IReadOnlyList<PendingEventFee>> PendingFeesAsync(int batch, CancellationToken ct);
-    Task<Guid[]> VotingMembersAsync(Guid session, int offset, int take, CancellationToken ct);
+    /// <summary>Eligible memberships, page by page; <paramref name="pendingOnly"/> keeps those that have not voted.</summary>
+    Task<Guid[]> VotingMembersAsync(Guid session, Guid? after, int take, CancellationToken ct, bool pendingOnly = false);
+    /// <summary>The companies among <paramref name="companies"/> that have answered the survey.</summary>
+    Task<Guid[]> SurveyRespondentsAsync(Guid survey, Guid[] companies, CancellationToken ct);
 }
 
 public sealed record PendingEventFee(Guid TenantId, Guid EventId, Guid RegistrationId, Guid AccountId, Guid CompanyId, Guid? BillingInvoiceId, DateTimeOffset RegisteredAt);
@@ -35,7 +38,8 @@ public interface IEventAnnouncementClient
 
 public interface IArticleAnnouncementClient
 {
-    Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, CancellationToken ct);
+    /// <returns>Whether another page follows, and the cursor to read it with.</returns>
+    Task<(bool HasMore, Guid? NextAfter)> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, Guid? after, CancellationToken ct);
 }
 
 public interface ISurveyAnnouncementClient

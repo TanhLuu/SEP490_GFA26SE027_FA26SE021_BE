@@ -3,6 +3,8 @@
 Platform-Tenant — nền tảng và hiệp hội.
 Nhóm API `TenantLegalVerificationController`.
 
+Hồ sơ chứa tối đa 20 tệp, 5 tệp mỗi loại, tính theo tệp đang có trong hồ sơ. Khi hồ sơ chờ hiệp hội, mọi tệp đều gỡ được, kể cả tệp đã gửi duyệt: tệp đó được đánh dấu `removedAt`, không tính vào giới hạn hay điều kiện đủ giấy tờ, và vẫn hiện trong lịch sử từng lần nộp. Khi gửi lại hồ sơ xác minh lại bị trả về, chỉ cần tệp hiện có đủ các loại được yêu cầu (tệp đã đúng giữ nguyên) và phải có ít nhất một tệp được thêm hoặc gỡ sau lúc trả; nếu không trả `LEGAL_SUPPLEMENT_REQUIRED` (409). Khi SA trả hồ sơ xác minh lại, hạn bổ sung còn ít nhất 14 ngày kể từ lúc trả; hạn cũ dài hơn được giữ nguyên.
+
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
 ## Mục lục API
@@ -178,7 +180,8 @@ Schema `AssociationLegalView` (ví dụ):
       "size": 1,
       "uploadedAt": "2026-11-22T09:00:00+07:00"
     }
-  ]
+  ],
+  "taxId": "0101248141"
 }
 ```
 
@@ -264,6 +267,7 @@ Schema `AssociationLegalView` (ví dụ):
 | `previous[].history[].changedAt` | Trường `ChangedAt` của `AssociationLegalView` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `previous[].overdue` | Trường `Overdue` của `AssociationLegalView` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `submittedDocuments` | Trường `SubmittedDocuments` của `AssociationLegalView` | `array<AssociationSubmittedDocumentView>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
+| `taxId` | Mã số thuế hiệp hội đã khai khi gửi hồ sơ pháp lý lần đầu; null khi chưa khai | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `submittedDocuments[].source` | Trường `Source` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `submittedDocuments[].sourceId` | Trường `SourceId` của `AssociationLegalView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `submittedDocuments[].sourceStatus` | Trường `SourceStatus` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
@@ -553,7 +557,8 @@ Schema `AssociationLegalView` (ví dụ):
       "size": 1,
       "uploadedAt": "2026-11-22T09:00:00+07:00"
     }
-  ]
+  ],
+  "taxId": "0101248141"
 }
 ```
 
@@ -639,6 +644,7 @@ Schema `AssociationLegalView` (ví dụ):
 | `previous[].history[].changedAt` | Trường `ChangedAt` của `AssociationLegalView` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `previous[].overdue` | Trường `Overdue` của `AssociationLegalView` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `submittedDocuments` | Trường `SubmittedDocuments` của `AssociationLegalView` | `array<AssociationSubmittedDocumentView>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
+| `taxId` | Mã số thuế hiệp hội đã khai khi gửi hồ sơ pháp lý lần đầu; null khi chưa khai | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `submittedDocuments[].source` | Trường `Source` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `submittedDocuments[].sourceId` | Trường `SourceId` của `AssociationLegalView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `submittedDocuments[].sourceStatus` | Trường `SourceStatus` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
@@ -681,6 +687,7 @@ Schema `AssociationLegalView` (ví dụ):
 | 503 | `ServiceUnavailableException` | The document catalog is unavailable. |
 | Theo middleware | `DOCUMENT_TYPE_NOT_REQUESTED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `LEGAL_DOCUMENT_LIMIT_REACHED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| Theo middleware | `DOCUMENT_TYPE_FILE_LIMIT_REACHED` | Loại giấy tờ đã đủ 5 tệp đang có trong hồ sơ. |
 | Theo middleware | `LEGAL_VERIFICATION_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
@@ -947,7 +954,8 @@ Schema `AssociationLegalView` (ví dụ):
       "size": 1,
       "uploadedAt": "2026-11-22T09:00:00+07:00"
     }
-  ]
+  ],
+  "taxId": "0101248141"
 }
 ```
 
@@ -1033,6 +1041,7 @@ Schema `AssociationLegalView` (ví dụ):
 | `previous[].history[].changedAt` | Trường `ChangedAt` của `AssociationLegalView` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `previous[].overdue` | Trường `Overdue` của `AssociationLegalView` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `submittedDocuments` | Trường `SubmittedDocuments` của `AssociationLegalView` | `array<AssociationSubmittedDocumentView>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
+| `taxId` | Mã số thuế hiệp hội đã khai khi gửi hồ sơ pháp lý lần đầu; null khi chưa khai | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `submittedDocuments[].source` | Trường `Source` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `submittedDocuments[].sourceId` | Trường `SourceId` của `AssociationLegalView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `submittedDocuments[].sourceStatus` | Trường `SourceStatus` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
@@ -1069,7 +1078,6 @@ Schema `AssociationLegalView` (ví dụ):
 | 503 | `ServiceUnavailableException` | The document catalog is unavailable. |
 | 503 | `ServiceUnavailableException` | The document catalog returned invalid data. |
 | 503 | `ServiceUnavailableException` | The document catalog is unavailable. |
-| Theo middleware | `LEGAL_DOCUMENT_ALREADY_SUBMITTED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `LEGAL_VERIFICATION_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
@@ -1169,6 +1177,8 @@ Action: `Submit`.
 
 Thực hiện thao tác `Submit` của `TenantLegalVerificationController`. Luồng được xử lý bởi `CheckAssociationLegalAccessCommand`, `SubmitAssociationLegalCommand`.
 
+Với hồ sơ pháp lý lần đầu, hiệp hội khai mã số thuế của mình trong cùng yêu cầu gửi hồ sơ; Super Admin đối chiếu mã này với dữ liệu công khai của cơ quan thuế khi duyệt.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1201,16 +1211,18 @@ Content-Type: application/json
 | --- | --- | --- | --- | --- |
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/legal-verification/submit` |
 
-Body `input` — `AssociationVerificationVersion`:
+Body `input` — `AssociationLegalSubmission`:
 ```json
 {
-  "version": 1
+  "version": 1,
+  "taxId": "0101248141"
 }
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `version` | Trường `Version` của `AssociationVerificationVersion` | `integer (int64)` | Không nullable theo kiểu | Từ 1 đến 9.223372036854776E+18 | `1` |
+| `version` | Phiên bản hồ sơ pháp lý đang mở | `integer (int64)` | Không nullable theo kiểu | Từ 1 đến 9.223372036854776E+18 | `1` |
+| `taxId` | Mã số thuế của hiệp hội, khai cùng hồ sơ pháp lý lần đầu; bỏ trống để giữ mã đã khai | `string` | Cho phép null | Bắt buộc với hồ sơ lần đầu nếu chưa khai; 10 chữ số, hoặc 13 chữ số dạng `0123456789-001`; đúng chữ số kiểm tra; không trùng hiệp hội khác. Hồ sơ xác minh lại không đổi được mã số thuế | `"0101248141"` |
 
 ### Response sample
 
@@ -1334,7 +1346,8 @@ Schema `AssociationLegalView` (ví dụ):
       "size": 1,
       "uploadedAt": "2026-11-22T09:00:00+07:00"
     }
-  ]
+  ],
+  "taxId": "0101248141"
 }
 ```
 
@@ -1420,6 +1433,7 @@ Schema `AssociationLegalView` (ví dụ):
 | `previous[].history[].changedAt` | Trường `ChangedAt` của `AssociationLegalView` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `previous[].overdue` | Trường `Overdue` của `AssociationLegalView` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `submittedDocuments` | Trường `SubmittedDocuments` của `AssociationLegalView` | `array<AssociationSubmittedDocumentView>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
+| `taxId` | Mã số thuế hiệp hội đã khai khi gửi hồ sơ pháp lý lần đầu; null khi chưa khai | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `submittedDocuments[].source` | Trường `Source` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `submittedDocuments[].sourceId` | Trường `SourceId` của `AssociationLegalView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `submittedDocuments[].sourceStatus` | Trường `SourceStatus` của `AssociationLegalView` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
@@ -1477,6 +1491,10 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
 ```
 
 Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
+| 400 | `TENANT_TAX_ID_REQUIRED` | Hồ sơ lần đầu chưa có mã số thuế của hiệp hội. |
+| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456789-001`) hoặc sai chữ số kiểm tra. |
+| 409 | `TENANT_TAX_ID_IN_USE` | Mã số thuế đã thuộc một hiệp hội khác. |
+| 409 | `TENANT_TAX_ID_LOCKED` | Hồ sơ xác minh lại không đổi được mã số thuế; dùng yêu cầu thay đổi thông tin hiệp hội. |
 
 ### Activity Diagram
 

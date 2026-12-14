@@ -19,6 +19,8 @@ public sealed class HandleEventFeePaymentFailedCommandHandler(TimeProvider clock
         {
             if (registration.BillingInvoiceId != notice.BillingInvoiceId)
                 throw new ConflictException();
+            if (e.Status == EventStatus.CANCELLING)
+                return Task.CompletedTask;
             EventRegistrationRules.CancelFailedPayment(registration, clock.GetUtcNow());
             return Task.CompletedTask;
         }, ct);

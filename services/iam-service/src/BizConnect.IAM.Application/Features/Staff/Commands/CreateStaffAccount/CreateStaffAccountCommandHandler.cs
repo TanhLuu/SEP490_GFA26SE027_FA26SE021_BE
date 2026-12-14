@@ -22,7 +22,7 @@ public sealed class CreateStaffAccountCommandHandler(IAuthorizationStore transac
         var hash = passwords.HashPassword(password);
         var created = await transactions.TransactionAsync(async cancel =>
         {
-            var role = await delegation.ValidateAsync(staff.Actor, staff.Session, request.RoleId, target, cancel);
+            var role = await delegation.ValidateAsync(staff.Actor, staff.Session, request.RoleId, target, cancel, requirePermissions: true);
             // Never attach Staff authority to, or replace the credential of, someone who already has an account.
             if (await accounts.FindByEmailAsync(email, cancel) is not null) throw new IamException("EMAIL_ALREADY_REGISTERED", ErrorKind.Conflict);
             var creator = await accounts.FindAccountAsync(staff.Actor, cancel) ?? throw new IamException("UNAUTHORIZED", ErrorKind.Unauthorized);

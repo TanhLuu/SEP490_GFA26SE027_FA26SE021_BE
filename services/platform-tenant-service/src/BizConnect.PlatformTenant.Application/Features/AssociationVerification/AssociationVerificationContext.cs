@@ -58,19 +58,21 @@ public abstract class AssociationVerificationContext(IAssociationVerificationRea
         var now = clock.GetUtcNow();
         var cases = await reader.CasesAsync(tenantId, ct);
         var ids = cases.Select(x => x.VerificationId).ToArray();
-        var documents = await files.DocumentsAsync(ids, ct);
+        // Every file ever sent, removed ones included, so each round shows what the platform reviewed.
+        var documents = await files.DocumentsAsync(ids, ct, includeRemoved: true);
         var history = await files.HistoryAsync(ids, ct);
-        AssociationVerificationView View(LegalVerificationCase item) => new(item, documents.Where(d => d.VerificationId == item.VerificationId).Select(d => new AssociationVerificationDocumentView(d.DocumentId, d.VerificationId, d.DocumentTypeCode, d.DocumentTypeName, d.Required, d.FileName, d.ContentType, d.Size, d.UploadedAt, item.SubmittedAt is { } submitted && d.UploadedAt <= submitted)).ToArray(), history.Where(h => h.VerificationId == item.VerificationId).Select(h => new AssociationVerificationHistoryView(h.FromStatus, h.ToStatus, h.Reason, h.ChangedAt)).ToArray(), item.IsOverdue(now));
+        AssociationVerificationView View(LegalVerificationCase item) => new(item, documents.Where(d => d.VerificationId == item.VerificationId).Select(d => new AssociationVerificationDocumentView(d.DocumentId, d.VerificationId, d.DocumentTypeCode, d.DocumentTypeName, d.Required, d.FileName, d.ContentType, d.Size, d.UploadedAt, item.SubmittedAt is { } submitted && d.UploadedAt <= submitted, d.RemovedAt)).ToArray(), history.Where(h => h.VerificationId == item.VerificationId).Select(h => new AssociationVerificationHistoryView(h.FromStatus, h.ToStatus, h.Reason, h.ChangedAt)).ToArray(), item.IsOverdue(now));
         var open = cases.FirstOrDefault(x => x.IsOpen());
         var current = open ?? cases.FirstOrDefault();
-        var openDocuments = open is null ? [] : documents.Where(d => d.VerificationId == open.VerificationId).ToArray();
+        var openDocuments = open is null ? [] : documents.Where(d => d.VerificationId == open.VerificationId && d.RemovedAt == null).ToArray();
         var checklist = (open?.Kind == AssociationVerificationKind.REVERIFICATION ? open.RequestedDocumentTypes.Select(code => types.FirstOrDefault(t => t.Code == code) ?? new AssociationDocumentType(code, openDocuments.FirstOrDefault(d => d.DocumentTypeCode == code)?.DocumentTypeName ?? code, null, true)).Select(t => t with { Required = true }) : types).Select(t => new AssociationDocumentChecklistItem(t.Code, t.Name, t.Description, t.Required, openDocuments.Any(d => d.DocumentTypeCode == t.Code))).ToArray();
         var verifiedAt = cases.Where(x => x.Status == APPROVED).Max(x => x.DecidedAt);
-        // Everything the association has sent: dossier files, then evidence attached to its profile change requests.
-        var submitted = cases.SelectMany(c => documents.Where(d => d.VerificationId == c.VerificationId).Select(d => new AssociationSubmittedDocumentView(c.Kind.ToString(), c.VerificationId, c.Status.ToString(), d.DocumentId, d.DocumentTypeCode, d.DocumentTypeName, d.FileName, d.ContentType, d.Size, d.UploadedAt))).ToList();
+        // Everything the association has sent for review: dossier files, then evidence attached to its profile change
+        // requests. Files not sent yet are left out; files removed after review stay, marked as removed.
+        var submitted = cases.SelectMany(c => documents.Where(d => d.VerificationId == c.VerificationId && c.SubmittedAt is { } sent && d.UploadedAt <= sent).Select(d => new AssociationSubmittedDocumentView(c.Kind.ToString(), c.VerificationId, c.Status.ToString(), d.DocumentId, d.DocumentTypeCode, d.DocumentTypeName, d.FileName, d.ContentType, d.Size, d.UploadedAt, d.RemovedAt))).ToList();
         var changes = await files.SubmittedChangesAsync(tenantId, ct);
-        submitted.AddRange(changes.Select(x => new AssociationSubmittedDocumentView("CHANGE_REQUEST", x.Attachment.RequestId, x.Status.ToString(), x.Attachment.AttachmentId, x.Attachment.DocumentTypeCode, x.Attachment.DocumentTypeName, x.Attachment.FileName, x.Attachment.ContentType, x.Attachment.Size, x.Attachment.CreatedAt)));
-        return new(tenantId, tenant.LegalName, tenant.Status.ToString(), verifiedAt, verifiedAt is not null, current is null ? null : View(current), checklist, cases.Where(x => x != current).Select(View).ToArray(), submitted.OrderByDescending(x => x.UploadedAt).ToArray());
+        submitted.AddRange(changes.Select(x => new AssociationSubmittedDocumentView("CHANGE_REQUEST", x.Attachment.RequestId, x.Status.ToString(), x.Attachment.AttachmentId, x.Attachment.DocumentTypeCode, x.Attachment.DocumentTypeName, x.Attachment.FileName, x.Attachment.ContentType, x.Attachment.Size, x.Attachment.CreatedAt, x.Attachment.RemovedAt)));
+        return new(tenantId, tenant.LegalName, tenant.Status.ToString(), verifiedAt, verifiedAt is not null, current is null ? null : View(current), checklist, cases.Where(x => x != current).Select(View).ToArray(), submitted.OrderByDescending(x => x.UploadedAt).ToArray(), tenant.TaxId);
     }
 
     protected void History(LegalVerificationCase item, AssociationVerificationStatus? from, AssociationVerificationStatus to, string? reason, DateTimeOffset now) => writer.AddHistory(new AssociationVerificationHistory { HistoryId = Guid.NewGuid(), VerificationId = item.VerificationId, FromStatus = from, ToStatus = to, Reason = reason, ChangedByAccountId = account.AccountId, ChangedAt = now });

@@ -186,8 +186,8 @@ class MatchingService:
             async with self.database.sessions() as session:
                 try:
                     entitlement = await require_entitlement(session, prepared.request.tenant_id)
-                    embeddings = await model_manifest(session, entitlement, required_kind='EMBEDDING')
-                    chat = await model_manifest(session, entitlement) if prepared.request.subject_direction else None
+                    embeddings = await model_manifest(session, entitlement, required_kind='EMBEDDING', settings=self.settings)
+                    chat = await model_manifest(session, entitlement, settings=self.settings) if prepared.request.subject_direction else None
                     manifest = dict(embeddings=embeddings,product_verifier=chat) if embeddings is not None else None
                 except ExecutionError as error:
                     if error.code not in {ErrorCode.ENTITLEMENT_DENIED, ErrorCode.MODEL_NOT_CONFIGURED}:

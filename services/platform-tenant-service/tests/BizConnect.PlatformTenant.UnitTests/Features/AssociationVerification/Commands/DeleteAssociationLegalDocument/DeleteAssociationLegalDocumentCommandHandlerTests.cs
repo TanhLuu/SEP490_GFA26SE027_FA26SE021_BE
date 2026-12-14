@@ -30,17 +30,20 @@ public sealed class DeleteAssociationLegalDocumentCommandHandlerTests
     }
 
     [Fact]
-    public async Task RetainsPreviouslySubmittedEvidence()
+    public async Task AReviewedFileLeavesTheDossierButStaysAsEvidence()
     {
         var row = _w.Store.Seed(AssociationVerificationStatus.NEED_MORE_INFO);
 
         var file = await _w.Store.SeedDocument(row, _w.Files);
         row.SubmittedAt = file.UploadedAt;
 
-        await Assert.ThrowsAsync<ConflictException>(() => Delete(row, file));
-        Assert.Single(_w.Store.Documents);
+        var view = await Delete(row, file);
+
+        Assert.Equal(_w.Clock.GetUtcNow(), Assert.Single(_w.Store.Documents).RemovedAt);
+        Assert.NotNull(Assert.Single(view.Current!.Documents).RemovedAt);
         Assert.Empty(_w.Files.Deleted);
-        Assert.Equal(0, _w.Store.Saves);
+        // Already removed: it is no longer in the dossier to remove again.
+        await Assert.ThrowsAnyAsync<Exception>(() => Delete(row, _w.Store.Documents[0]));
     }
 
     [Fact]

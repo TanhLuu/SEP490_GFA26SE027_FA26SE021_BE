@@ -21,12 +21,12 @@ using BizConnect.CommunityEvent.Application.Features.Announcements;
 namespace BizConnect.CommunityEvent.Infrastructure.External;
 public sealed class ArticleAnnouncementClient(CommunityPrivateClient tokens, IHttpClientFactory clients, IConfiguration config, IHostEnvironment environment, NotificationBrokerPublisher? broker = null) : IArticleAnnouncementClient
 {
-    public async Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, CancellationToken ct)
+    public async Task<(bool HasMore, Guid? NextAfter)> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, Guid? after, CancellationToken ct)
     {
         var company = CommunityHttp.Endpoint(config, environment, "CompanyMembership");
         var notification = broker?.Enabled == true ? null : NotificationEndpoint();
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(company, $"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}"));
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(company, $"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}{MemberOwnerCursor.Query(after)}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.CreateMachineToken(tenant, "company-membership-service"));
             using var json = await CommunityHttp.JsonAsync(clients.CreateClient(nameof(ArticleAnnouncementClient)), request, ct, maxBytes: 524288) ?? throw new HttpRequestException();
             if (json.RootElement.GetProperty("tenantId").GetGuid() != tenant)
@@ -44,7 +44,7 @@ public sealed class ArticleAnnouncementClient(CommunityPrivateClient tokens, IHt
                 response.EnsureSuccessStatusCode();
             }
 
-            return json.RootElement.GetProperty("hasMore").GetBoolean();
+            return (json.RootElement.GetProperty("hasMore").GetBoolean(), MemberOwnerCursor.Next(json.RootElement));
         }
     }
 

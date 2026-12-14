@@ -22,7 +22,7 @@ public sealed class TenantChangeRequestStore(PlatformTenantDbContext db) : ITena
     }
 
     public Task<TenantChangeRequest?> FindAsync(Guid requestId, CancellationToken ct) => db.TenantChangeRequests.AsNoTracking().SingleOrDefaultAsync(x => x.RequestId == requestId, ct);
-    public async Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct) => (await db.TenantChangeAttachments.AsNoTracking().Where(x => x.RequestId == request.RequestId).OrderBy(x => x.CreatedAt).Select(x => new { x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt, x.DocumentTypeCode, x.DocumentTypeName }).ToArrayAsync(ct)).Select(x => new TenantChangeAttachmentInfo(x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt, request.SubmittedAt is { } submitted && x.CreatedAt <= submitted, x.DocumentTypeCode, x.DocumentTypeName)).ToArray();
+    public async Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct) => (await db.TenantChangeAttachments.AsNoTracking().Where(x => x.RequestId == request.RequestId).OrderBy(x => x.CreatedAt).Select(x => new { x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt, x.DocumentTypeCode, x.DocumentTypeName, x.RemovedAt }).ToArrayAsync(ct)).Select(x => new TenantChangeAttachmentInfo(x.AttachmentId, x.FileName, x.ContentType, x.Size, x.CreatedAt, request.SubmittedAt is { } submitted && x.CreatedAt <= submitted, x.DocumentTypeCode, x.DocumentTypeName, x.RemovedAt)).ToArray();
     public Task<TenantChangeAttachment?> AttachmentAsync(Guid requestId, Guid attachmentId, CancellationToken ct) => db.TenantChangeAttachments.AsNoTracking().SingleOrDefaultAsync(x => x.RequestId == requestId && x.AttachmentId == attachmentId, ct);
     public async Task<IReadOnlyList<TenantProfileChange>> ProfileChangesAsync(Guid tenantId, CancellationToken ct) => await db.TenantProfileChanges.AsNoTracking().Where(x => x.TenantId == tenantId).OrderByDescending(x => x.ChangedAt).ThenBy(x => x.ChangeId).Take(200).ToArrayAsync(ct);
     public async Task<IReadOnlyDictionary<Guid, string>> TenantNamesAsync(IReadOnlyCollection<Guid> tenantIds, CancellationToken ct) => await db.TenantProfiles.AsNoTracking().Where(x => tenantIds.Contains(x.TenantId)).ToDictionaryAsync(x => x.TenantId, x => x.DisplayName, ct);
@@ -72,7 +72,12 @@ public sealed class TenantChangeRequestStore(PlatformTenantDbContext db) : ITena
 
         public Task<TenantChangeRequest?> RequestAsync(Guid requestId) => db.TenantChangeRequests.SingleOrDefaultAsync(x => x.RequestId == requestId);
         public Task<bool> HasOpenRequestAsync() => db.TenantChangeRequests.AnyAsync(x => x.TenantId == tenant.TenantId && (x.Status == TenantChangeRequestStatus.AWAITING_TENANT || x.Status == TenantChangeRequestStatus.SUBMITTED));
-        public Task<int> AttachmentCountAsync(Guid requestId) => db.TenantChangeAttachments.CountAsync(x => x.RequestId == requestId);
+        public Task<int> AttachmentCountAsync(Guid requestId) => db.TenantChangeAttachments.CountAsync(x => x.RequestId == requestId && x.RemovedAt == null);
+        public Task<bool> TaxIdTakenAsync(string taxId)
+        {
+            var index = Configurations.TenantConfiguration.Index(taxId);
+            return db.Tenants.AnyAsync(x => EF.Property<string>(x, Configurations.TenantConfiguration.TaxIdIndex) == index && x.TenantId != tenant.TenantId);
+        }
         public Task<TenantChangeAttachment?> AttachmentAsync(Guid requestId, Guid attachmentId) => db.TenantChangeAttachments.SingleOrDefaultAsync(x => x.RequestId == requestId && x.AttachmentId == attachmentId);
         public void Add(object entity) => db.Add(entity);
         public void Remove(object entity) => db.Remove(entity);

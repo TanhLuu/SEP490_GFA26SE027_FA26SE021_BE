@@ -22,13 +22,6 @@ async def require_entitlement(session, tenant, now=None, *, capability=None):
     return row
 
 
-def require_selected_model(row, selection):
-    # Recheck under admission lock: a newer signed snapshot cannot be bypassed.
-    if row.ai_models is None or not any(
-            m["provider_code"] == selection.provider_code and m["model_code"] == selection.model_code for m in row.ai_models):
-        raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
-
-
 class EntitlementProjection:
     def __init__(self, database):
         self.database = database
@@ -59,10 +52,6 @@ class EntitlementProjection:
                         if any(getattr(row, key) != value for key, value in values.items()):
                             raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
                         return {"status": "REPLAY", "source_revision": row.source_revision}
-                    if (row.ai_models is not None and row.source_plan_version_id == snapshot.source_plan_version_id
-                            and row.ai_models != values["ai_models"]):
-                        # Purchased policy is immutable. A legacy sender must not erase it at a newer revision.
-                        raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
                     if (row.ai_usage_limits is not None and row.source_plan_version_id == snapshot.source_plan_version_id
                             and row.ai_usage_limits != values["ai_usage_limits"]):
                         raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)

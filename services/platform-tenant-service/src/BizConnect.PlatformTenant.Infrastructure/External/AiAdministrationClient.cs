@@ -22,8 +22,7 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED");
         var(path, type) = operation switch
         {
-            AiAdminOperation.Statistics => ("statistics", typeof(AiStatistics)),
-            AiAdminOperation.UsagePolicy or AiAdminOperation.PutUsagePolicy => ("usage-policy", typeof(AiUsagePolicyResponse)),
+            AiAdminOperation.Runtime or AiAdminOperation.PutRuntime => ("runtime", typeof(AiRuntimeStatus)),
             AiAdminOperation.TestProvider => ($"providers/{Uri.EscapeDataString(code!)}/test", typeof(AiConnectionResponse)),
             AiAdminOperation.TestModel => ($"models/{Uri.EscapeDataString(code!)}/test", typeof(AiConnectionResponse)),
             AiAdminOperation.Providers => ("providers", typeof(AiProviderResponse[])),

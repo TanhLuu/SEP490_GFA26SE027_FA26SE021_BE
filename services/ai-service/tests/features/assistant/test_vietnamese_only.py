@@ -20,8 +20,7 @@ from app.models import AiExecution
 
 
 def test_assistant_prompt_versions_fit_the_execution_column():
-    prompts = [synthesis_contract(SimpleNamespace(assistant_answer_style=style))[0]
-               for style in ('CONCISE', 'STANDARD', 'DETAILED')]
+    prompts = [synthesis_contract(Settings())[0]]
     prompts.extend(reply_prompt('ANSWER_DIRECTLY', act) for act in ('GREETING', 'ACK', 'CLOSE', 'IDENTITY', 'HELP'))
     prompts.extend(reply_prompt(mode) for mode in ('ASK_CLARIFICATION', 'OUT_OF_SCOPE'))
     limit = AiExecution.__table__.c.prompt_version.type.length
@@ -125,9 +124,7 @@ def test_security_guidance_remains_in_scope(question):
 @pytest.mark.parametrize('duplicate', [False, True])
 async def test_english_result_is_never_relayed_even_when_replayed(monkeypatch, duplicate):
     from app.features.execution.schemas import ExecutionResult
-    from app.features.entitlement import usage_policy
     runtime = Settings()
-    monkeypatch.setattr(usage_policy, 'effective_settings', AsyncMock(return_value=runtime))
     monkeypatch.setattr(GroundedAssistantService, '_answer', AsyncMock(return_value=ExecutionResult(
         None, 'SUCCEEDED', None, None, content='The membership fee is required.', duplicate=duplicate)))
     sink = AsyncMock()

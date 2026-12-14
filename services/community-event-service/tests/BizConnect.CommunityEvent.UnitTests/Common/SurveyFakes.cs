@@ -86,5 +86,6 @@ internal sealed class SurveyStore : ISurveyStore, ISurveyResultStore, ISurveyAud
                 r.Answers.Select(a => new SurveyOwnAnswerDto(a.QuestionId, a.TextValue, a.NumberValue, a.Options.Select(o => o.OptionId).ToArray())).ToArray())).ToArray(),
             rows.Length, page.Page, page.PageSize));
     }
-    public Task<SurveyMemberPage> PageAsync(Survey survey, int page, CancellationToken ct) => Task.FromResult(AudiencePage);
+    public List<Guid?> AudienceAfters { get; } = [];
+    public Task<SurveyMemberPage> PageAsync(Survey survey, int page, Guid? after, CancellationToken ct) { AudienceAfters.Add(after); return Task.FromResult(AudiencePage); }
 }

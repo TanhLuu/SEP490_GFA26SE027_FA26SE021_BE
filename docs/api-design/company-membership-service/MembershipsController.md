@@ -658,6 +658,8 @@ Action: `PackageHistory`.
 
 Đọc/tra cứu thao tác `PackageHistory` của `MembershipsController`. Luồng được xử lý bởi `MemberPackageHistoryQuery`.
 
+Mỗi kỳ có thêm `replacedAt`: thời điểm kỳ kết thúc sớm (đổi gói, rời hội hoặc bị chấm dứt). Trang chấm dứt hội viên dùng để báo AA phần đã trả sẽ mất (BR79, MSG137).
+
 ### API Specification
 
 | Thuộc tính | Giá trị |

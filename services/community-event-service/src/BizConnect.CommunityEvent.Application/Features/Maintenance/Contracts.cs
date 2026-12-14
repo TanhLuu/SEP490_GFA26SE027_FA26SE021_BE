@@ -16,11 +16,18 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.HandleEvent
 
 namespace BizConnect.CommunityEvent.Application.Features.Maintenance;
 public sealed record CommunityObjectRef(Guid TenantId, Guid Id);
+/// <summary>An event, voting session or survey due for its one-day reminder. <paramref name="At"/> is the event start or the close.</summary>
+public sealed record CommunityReminder(string ObjectType, Guid TenantId, Guid Id, string Title, DateTimeOffset At, string? Place = null);
 public interface ICommunityMaintenanceStore
 {
     Task<IReadOnlyList<CommunityObjectRef>> DueVotingAsync(DateTimeOffset now, CancellationToken ct);
     Task<IReadOnlyList<CommunityObjectRef>> DueEventsAsync(DateTimeOffset now, CancellationToken ct);
     Task<int> SetSurveyStatusesBeforeAsync(SurveyStatus expected, SurveyStatus target, DateTimeOffset cutoff, CancellationToken ct);
+    Task<IReadOnlyList<CommunityReminder>> DueRemindersAsync(DateTimeOffset now, CancellationToken ct);
+    /// <summary>Accounts holding a seat (confirmed or awaiting payment) at the event.</summary>
+    Task<Guid[]> EventRegistrantAccountsAsync(Guid eventId, CancellationToken ct);
+    /// <summary>Marks the reminder sent and stores its notice together; false when another sweep already sent it.</summary>
+    Task<bool> RecordReminderAsync(CommunityReminder reminder, OutboxMessage? notice, DateTimeOffset now, CancellationToken ct);
 }
 
 public interface ICommunityMaintenanceRunner

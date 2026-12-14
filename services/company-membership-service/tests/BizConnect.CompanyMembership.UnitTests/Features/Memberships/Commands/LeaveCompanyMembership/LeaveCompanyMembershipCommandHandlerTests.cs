@@ -46,6 +46,8 @@ public sealed class LeaveCompanyMembershipCommandHandlerTests
 
         Assert.Equal(MembershipStatus.CANCELLED, result.Status);
         Assert.Equal("LEFT", Assert.Single(_w.Store.Rows<MembershipHistory>()).EventType);
+        Assert.Equal(TestData.Now, paid.ReplacedAt);
+        Assert.Equal(PackageSubscriptionStatus.PAID, paid.Status);
         Assert.Equal(end, _w.Store.Rows<MembershipPackageSubscription>().Single().EndsAt);
         Assert.Single(_w.Store.Rows<OutboxMessage>());
     }

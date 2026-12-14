@@ -41,6 +41,8 @@ public static class SurveyRules
         InputValidation.Text(description, 10000, "description", multiline: true);
         ArgumentNullException.ThrowIfNull(audiences);
         ArgumentNullException.ThrowIfNull(questions);
+        // Every survey ends at a known time, which members see as the answer deadline.
+        InputValidation.Require(closesAt is not null, "SURVEY_CLOSES_AT_REQUIRED", "closesAt");
         if (audiences.Count > 200 || questions.Count > 100 || opensAt >= closesAt)
             throw new ArgumentException("Invalid survey configuration.");
         var nextAudiences = audiences.Select(x => SurveyAudienceRules.Create(entity.SurveyId, x)).ToArray();
@@ -62,7 +64,9 @@ public static class SurveyRules
     {
         if (entity.Status != SurveyStatus.DRAFT)
             throw new SurveyStateException();
-        if (entity._audiences.Count == 0 || entity._questions.Count == 0 || entity.ClosesAt <= now || entity._questions.Any(q => q.QuestionType is SurveyQuestionType.SINGLE_CHOICE or SurveyQuestionType.MULTIPLE_CHOICE && (q.Options.Count < 2 || q.Options.Select(o => o.OptionText).Distinct(StringComparer.Ordinal).Count() < 2)))
+        InputValidation.Require(entity.ClosesAt is not null, "SURVEY_CLOSES_AT_REQUIRED", "closesAt");
+        InputValidation.Require(entity.ClosesAt > now, "COMMUNITY_TIME_EXPIRED", "closesAt");
+        if (entity._audiences.Count == 0 || entity._questions.Count == 0 || entity._questions.Any(q => q.QuestionType is SurveyQuestionType.SINGLE_CHOICE or SurveyQuestionType.MULTIPLE_CHOICE && (q.Options.Count < 2 || q.Options.Select(o => o.OptionText).Distinct(StringComparer.Ordinal).Count() < 2)))
             throw new ArgumentException("Survey is not ready to open.");
         entity.OpensAt ??= now.ToUniversalTime();
         entity.Status = SurveyStatus.OPEN;
@@ -72,15 +76,20 @@ public static class SurveyRules
     {
         if (entity.Status != SurveyStatus.OPEN)
             throw new SurveyStateException();
+        // Before its opening time nobody could answer yet: such a survey is cancelled, not closed.
+        if (entity.OpensAt > now)
+            throw new SurveyStateException("SURVEY_NOT_STARTED");
         entity.Status = SurveyStatus.CLOSED;
         if (entity.ClosesAt is null || entity.ClosesAt > now)
             entity.ClosesAt = now.ToUniversalTime();
     }
 
-    public static void Cancel(Survey entity)
+    /// <summary>An open survey needs a reason to cancel; its audience is told.</summary>
+    public static void Cancel(Survey entity, string? reason = null)
     {
         if (entity.Status is not (SurveyStatus.DRAFT or SurveyStatus.OPEN))
             throw new SurveyStateException();
+        entity.CancellationReason = InputValidation.Text(reason, 500, "reason", required: entity.Status == SurveyStatus.OPEN, multiline: true);
         entity.Status = SurveyStatus.CANCELLED;
     }
 

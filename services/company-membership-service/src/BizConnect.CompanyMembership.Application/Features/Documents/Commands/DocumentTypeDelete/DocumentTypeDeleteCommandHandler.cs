@@ -19,6 +19,7 @@ public sealed class DocumentTypeDeleteCommandHandler(DocumentTypeCatalogActions 
             Rules.Version(item.Version, input.Version);
             Rules.Require(!item.IsRequired && !item.RequiredForAssociation, 409, "REQUIRED_DOCUMENT_TYPE_PROTECTED");
             Rules.Require(await queries.CountAsync<BusinessRegistrationDocument>(x => x.DocumentType == item.Code, ct) == 0, 409, "DOCUMENT_TYPE_IN_USE");
+            Rules.Require(await DocumentTypeCatalogActions.OpenRequestsAsync(store, item.Code, ct) == 0, 409, "DOCUMENT_TYPE_REQUESTED");
             store.Remove(item);
             await store.SaveAsync(ct);
             return true;

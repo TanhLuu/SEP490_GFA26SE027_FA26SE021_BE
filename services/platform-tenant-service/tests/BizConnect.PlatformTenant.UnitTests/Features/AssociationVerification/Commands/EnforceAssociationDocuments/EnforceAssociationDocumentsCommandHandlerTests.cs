@@ -75,8 +75,35 @@ public sealed class EnforceAssociationDocumentsCommandHandlerTests
     }
 
     [Fact]
+    public async Task WaitingReminderForARequiredTypeBecomesEnforcedWithoutAnImmediateSuspension()
+    {
+        var row = OverdueRequest(AssociationVerificationSeverity.NOTICE);
+
+        var result = await Enforce();
+
+        Assert.Equal(AssociationDocumentEnforcement.Requested, result);
+        Assert.Equal((AssociationVerificationSeverity.SUSPEND, TestData.Now.AddDays(14)), (row.Severity, row.DueAt!.Value));
+        Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
+    }
+
+    [Fact]
+    public async Task TypeNoLongerOfferedLeavesARequestTheSuperAdminOpened()
+    {
+        var row = OverdueRequest(AssociationVerificationSeverity.SUSPEND);
+        row.Reason = "Nộp lại điều lệ";
+        row.RequestedDocumentTypes = ["CHARTER"];
+
+        var result = await Enforce();
+
+        Assert.Equal(AssociationDocumentEnforcement.Withdrawn, result);
+        Assert.Equal(AssociationVerificationStatus.CANCELLED, row.Status);
+        Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
+    }
+
+    [Fact]
     public async Task OverdueNoticeDoesNotSuspend()
     {
+        _requirements.Types[0] = new("ESTABLISHMENT", "Establishment decision", null, false);
         OverdueRequest(AssociationVerificationSeverity.NOTICE);
 
         var result = await Enforce();

@@ -3,6 +3,7 @@ using MediatR;
 using static BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules;
 
 using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus;
+using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
@@ -13,12 +14,14 @@ public sealed class RequestAssociationLegalInformationCommandHandler(IAssociatio
     {
         var verificationId = request.verificationId;
         var input = request.input;
-        return DecideAsync(verificationId, input, (current, _, _) =>
+        return DecideAsync(verificationId, input, (current, _, now) =>
         {
             if (current.Status != SUBMITTED)
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
             current.Status = NEED_MORE_INFO;
             current.DecisionReason = Required(input.Reason);
+            if (current.Kind == AssociationVerificationKind.REVERIFICATION)
+                current.DueAt = now.AddDays(DefaultDueDays);
         }, ct);
     }
 }

@@ -48,7 +48,31 @@ public sealed class RoleActions(IAuthorizationStore store, IAccountLifecycleStor
         }
     }
     public static Scope Owner(OwnerScopeType type, Guid? id) => new(type switch { OwnerScopeType.PLATFORM => ScopeType.PLATFORM, OwnerScopeType.TENANT => ScopeType.TENANT, OwnerScopeType.COMPANY => ScopeType.COMPANY, _ => (ScopeType)(-1) }, id);
-    public static string Name(string? value) => string.IsNullOrWhiteSpace(value) || value.Trim().Length > 150 ? throw new IamException("INVALID_ROLE_NAME") : value.Trim();
+    /// <summary>Trimmed, with repeated spaces collapsed, so "Nhân sự  sự kiện" and "Nhân sự sự kiện" are one name.</summary>
+    public static string Name(string? value)
+    {
+        var name = string.Join(' ', (value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return name.Length is 0 or > 150 ? throw new IamException("INVALID_ROLE_NAME") : name;
+    }
+    /// <summary>Role names are unique within their association (case-insensitive); other associations may reuse them.</summary>
+    public async Task RequireUniqueNameAsync(Role role, string name, CancellationToken ct)
+    {
+        if (await store.RoleNameTakenAsync(name, role.OwnerScopeType, role.OwnerScopeId, role.RoleId, ct))
+            throw new IamException("ROLE_NAME_ALREADY_EXISTS", ErrorKind.Conflict);
+    }
+    /// <summary>The checks of a permission replacement: at most 100 distinct catalog codes the caller may delegate.</summary>
+    public async Task<string[]> PermissionCodesAsync(IReadOnlyList<string>? requested, Role role, CancellationToken ct)
+    {
+        if (requested is null || requested.Count > 100 || requested.Any(string.IsNullOrWhiteSpace)) throw new IamException("INVALID_PERMISSIONS");
+        var codes = requested.Select(x => x.Trim()).Distinct(StringComparer.Ordinal).ToArray();
+        if (codes.Length != requested.Count) throw new IamException("DUPLICATE_PERMISSION_CODE");
+        var permissions = (await store.PermissionsAsync(ct)).Where(p => codes.Contains(p.Code)).ToArray();
+        if (permissions.Length != codes.Length) throw new IamException("INVALID_PERMISSIONS");
+        await ValidateDelegationAsync(permissions, ScopeRules.Owner(role), ct);
+        foreach (var target in await store.AssignedScopesAsync(role.RoleId, ct))
+            if (permissions.Any(p => !p.AllowedScopes.Contains(target))) throw new IamException("PERMISSION_SCOPE_MISMATCH");
+        return codes;
+    }
     public static string? Description(string? value) => value?.Length > 2000 ? throw new IamException("INVALID_ROLE_DESCRIPTION") : value?.Trim();
     public static string? Reason(string? value) => value?.Length > 500 || value?.Any(char.IsControl) == true ? throw new IamException("INVALID_REVOKE_REASON") : value?.Trim();
     internal static AccountRoleAssignment NewAssignment(Guid account, Guid role, Scope scope, DateTimeOffset? effective, DateTimeOffset? expires, RoleGrantSourceType source, Guid? sourceId, DateTimeOffset now)

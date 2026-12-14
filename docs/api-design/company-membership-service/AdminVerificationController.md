@@ -412,6 +412,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -539,6 +540,8 @@ Action: `Review`.
 
 Mục đích: // "action" is a reserved route value in ASP.NET Core; the decision segment uses its own name.
 
+**Từ chối (`reject`):** nếu hồ sơ là xác minh lại ở mức `SUSPEND`, doanh nghiệp đang hoạt động bị tạm đình chỉ ngay và trong cùng giao dịch hệ thống mở một yêu cầu mới cho cùng giấy tờ (hạn 14 ngày) nắm quyền gỡ tạm đình chỉ (BR76). Ở mức `NOTICE` hồ sơ chỉ đóng lại. Tạm đình chỉ do SA tự đặt không bị yêu cầu mới nhận lại.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -581,7 +584,6 @@ Body `input` — `VerificationDecisionInput`:
 ```json
 {
   "reason": null,
-  "suspend": false,
   "version": null
 }
 ```
@@ -589,7 +591,6 @@ Body `input` — `VerificationDecisionInput`:
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `VerificationDecisionInput` | `string` | Cho phép null | Tối đa 2000 ký tự/phần tử | `null` |
-| `suspend` | Trường `Suspend` của `VerificationDecisionInput`. Rejecting a reverification of an active company may also suspend it. | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `version` | Trường `Version` của `VerificationDecisionInput` | `integer (int64)` | Bắt buộc | Bắt buộc; Từ 0 đến 9.223372036854776E+18 | `null` |
 
 ### Response sample
@@ -726,6 +727,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -905,6 +907,8 @@ Action: `MoreInfo`.
 
 Thực hiện thao tác `MoreInfo` của `AdminVerificationController`. Luồng được xử lý bởi `RequestVerificationInfoCommand`.
 
+**Hạn nộp:** hồ sơ xác minh lại được trả về luôn có hạn mới 14 ngày tính từ lúc trả (BR65); request không còn trường `dueDays`.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -948,8 +952,7 @@ Body `input` — `VerificationMoreInfoInput`:
   "reason": "Ví dụ",
   "documentTypes": [
     "Ví dụ"
-  ],
-  "dueDays": null,
+  ]
   "version": null
 }
 ```
@@ -958,7 +961,6 @@ Body `input` — `VerificationMoreInfoInput`:
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `VerificationMoreInfoInput` | `string` | Bắt buộc | Bắt buộc; Tối đa 2000 ký tự/phần tử; Tối thiểu 5 ký tự | `"Ví dụ"` |
 | `documentTypes` | Trường `DocumentTypes` của `VerificationMoreInfoInput`. Reverification only: replaces the requested document types and restarts the due date. | `array<string>` | Cho phép null | Tối đa 10 ký tự/phần tử | `["Ví dụ"]` |
-| `dueDays` | Trường `DueDays` của `VerificationMoreInfoInput` | `integer` | Cho phép null | Từ 1 đến 90 | `null` |
 | `version` | Trường `Version` của `VerificationMoreInfoInput` | `integer (int64)` | Bắt buộc | Bắt buộc; Từ 0 đến 9.223372036854776E+18 | `null` |
 
 ### Response sample
@@ -1095,6 +1097,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -1106,7 +1109,6 @@ Schema `VerificationCaseView` (ví dụ):
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `INVALID_REQUEST` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `VERIFICATION_DOCUMENT_TYPES_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `VERIFICATION_DUE_DAYS_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `VERSION_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1479,7 +1481,7 @@ Body `input` — `ReverificationInput`:
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `ReverificationInput` | `string` | Bắt buộc | Bắt buộc; Tối đa 2000 ký tự/phần tử; Tối thiểu 10 ký tự | `"Ví dụ"` |
 | `documentTypes` | Trường `DocumentTypes` của `ReverificationInput` | `array<string>` | Bắt buộc | Bắt buộc; Tối thiểu 1 ký tự/phần tử; Tối đa 10 ký tự/phần tử | `["Ví dụ"]` |
-| `dueDays` | Trường `DueDays` của `ReverificationInput` | `integer` | Không nullable theo kiểu | Từ 1 đến 90 | `1` |
+| `dueDays` | Trường `DueDays` của `ReverificationInput` | `integer` | Không nullable theo kiểu | Từ 1 đến 14; có loại giấy tờ bắt buộc thì luôn mức `SUSPEND`; mở yêu cầu không tự tạm đình chỉ | `1` |
 | `severity` | Trường `Severity` của `ReverificationInput` | `enum (string)` | Bắt buộc | Giá trị: `NOTICE`, `SUSPEND`; Bắt buộc | `null` |
 
 ### Response sample
@@ -1616,6 +1618,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 

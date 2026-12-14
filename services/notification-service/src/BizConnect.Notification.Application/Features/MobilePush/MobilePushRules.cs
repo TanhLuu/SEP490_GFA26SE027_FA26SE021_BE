@@ -30,8 +30,8 @@ public static class MobilePushRules
         "B2B_CONNECTION_UPDATED" or "B2B_INTRODUCTION" => PushChannels.Connections,
         "B2B_MEETING_UPDATED" => PushChannels.Meetings,
         { } code when code.StartsWith("MEMBERSHIP_", StringComparison.Ordinal) => PushChannels.Membership,
-        "EVENT_PUBLISHED" or "EVENT_REGISTRATION_UPDATED" or "VOTING_OPENED" or "VOTING_RESULTS_PUBLISHED"
-            or "SURVEY_OPENED" or "ARTICLE_PUBLISHED" or "ASSOCIATION_NOTICE" => PushChannels.Community,
+        "EVENT_PUBLISHED" or "EVENT_REGISTRATION_UPDATED" or "VOTING_OPENED" or "VOTING_RESULTS_PUBLISHED" or "VOTING_UPDATED"
+            or "SURVEY_OPENED" or "SURVEY_UPDATED" or "ARTICLE_PUBLISHED" or "ASSOCIATION_NOTICE" => PushChannels.Community,
         _ => PushChannels.General,
     };
 

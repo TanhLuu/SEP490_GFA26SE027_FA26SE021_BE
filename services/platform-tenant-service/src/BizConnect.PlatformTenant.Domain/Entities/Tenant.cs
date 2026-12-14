@@ -8,6 +8,8 @@ public sealed class Tenant
     public Guid TenantId { get; set; }
     public string TenantCode { get; set; } = string.Empty;
     public string LegalName { get; set; } = string.Empty;
+    /// <summary>Tax ID: 10 digits, or 0123456789-001 for a dependent unit. Empty for associations created before it was collected.</summary>
+    public string? TaxId { get; set; }
     public TenantStatus Status { get; set; }
     public DateTimeOffset? ProvisionedAt { get; set; }
     public DateTimeOffset? ActivatedAt { get; set; }

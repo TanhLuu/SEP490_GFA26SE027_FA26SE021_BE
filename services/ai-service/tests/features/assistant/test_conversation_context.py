@@ -11,7 +11,7 @@ from app.features.assistant.assistant_turn import planning_command
 from app.features.assistant.intent_router import document_aspect_follow_up
 from app.features.assistant.document_evidence import EvidenceQuote
 from app.features.assistant.long_document_evidence import explicit_package_deadline, named_package_quotes
-from app.features.entitlement.usage_policy import apply_configuration, configuration
+from app.features.execution.runtime_settings import pin_settings
 
 
 @pytest.mark.parametrize(('message', 'use_history', 'same_subject'), [
@@ -45,7 +45,7 @@ def plan_state(question, history):
     request = AssistantRequest(tenant_id=uuid4(), correlation_id='history-test',
         user_message=question, retrieval_query=question,
         source_types=['ASSOCIATION_DOCUMENT'], association_document_ids=[])
-    settings = apply_configuration(Settings(), configuration(None))
+    settings = pin_settings(Settings())
     _, _, _, state = planning_command(request, question, settings, history)
     return json.loads(state)['state']
 
@@ -59,6 +59,19 @@ def test_short_sourced_reply_retains_a_document_reference():
 
     assert state['recent_user_requests'] == [previous]
     assert state['grounded_reference']['document_ids'] == [document]
+
+
+def test_only_three_recent_turns_can_help_resolve_a_follow_up():
+    history = tuple(row for index in range(5) for row in prior_turn(
+        f'Vậy điều kiện thứ {index} là gì?', 'Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.'))
+    question = 'Vậy cần nộp những gì?'
+    request = AssistantRequest(tenant_id=uuid4(), correlation_id='bounded-history',
+        user_message=question, retrieval_query=question,
+        source_types=['ASSOCIATION_DOCUMENT'], association_document_ids=[])
+    _, count, selected, state = planning_command(request, question, pin_settings(Settings()), history)
+    assert count <= 6 and sum(len(message.content) for message in selected) <= 2000
+    assert 'điều kiện thứ 3' not in state and 'điều kiện thứ 4' not in state
+    assert len(history) == 10  # The stored conversation is never pruned by prompt compaction.
 
 
 def test_new_subject_can_inherit_question_aspect_without_the_old_document():

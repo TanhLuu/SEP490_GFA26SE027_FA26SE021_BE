@@ -99,8 +99,8 @@ Schema `RegisteredAccount` (ví dụ):
 | 400 | `PASSWORD_REQUIRES_LOWERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_NON_ALPHANUMERIC` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_UPPERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_LONG` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_SHORT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 400 | `PASSWORD_TOO_LONG` | Mật khẩu mới dài hơn 16 ký tự (quy tắc 8–16 ký tự). |
+| 400 | `PASSWORD_TOO_SHORT` | Mật khẩu mới ngắn hơn 8 ký tự (quy tắc 8–16 ký tự). |
 | 409 | `ACCOUNT_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email đã được đăng ký. |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email đã được đăng ký. |
@@ -725,8 +725,8 @@ Không có body JSON.
 | 400 | `PASSWORD_REQUIRES_LOWERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_NON_ALPHANUMERIC` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_UPPERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_LONG` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_SHORT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 400 | `PASSWORD_TOO_LONG` | Mật khẩu mới dài hơn 16 ký tự (quy tắc 8–16 ký tự). |
+| 400 | `PASSWORD_TOO_SHORT` | Mật khẩu mới ngắn hơn 8 ký tự (quy tắc 8–16 ký tự). |
 | 409 | `ACCOUNT_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email đã được đăng ký. |
 

@@ -1,6 +1,4 @@
 import asyncio
-import time
-from collections import OrderedDict
 
 from sqlalchemy import Float, cast, func, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,36 +12,6 @@ from app.features.knowledge.postgres_context_retriever import PostgresContextRet
 from app.features.knowledge.retrieval_ranking import fuse_hits
 from app.features.assistant.assistant_grounding import rank_passages
 from app.features.knowledge.context_embeddings import ContextEmbeddings
-from app.features.execution.feature_scope import current_feature
-
-
-class QueryEmbeddingCache:
-    """Recent query vectors per tenant, so a repeated query skips the embedding call.
-
-    The vector keeps the model id and identity it was made with; search only compares it with chunk vectors of that
-    same model, so a model change can never mix vector spaces. The chat call that follows still checks entitlement."""
-    _entries: "OrderedDict[tuple, tuple[float, tuple]]" = OrderedDict()
-
-    def __init__(self, settings):
-        self.seconds = settings.query_embedding_cache_seconds
-        self.limit = settings.query_embedding_cache_max_entries
-
-    def get(self, tenant, query):
-        entry = self._entries.get((tenant, current_feature(), query)) if self.seconds else None
-        if entry is None:
-            return None
-        if entry[0] <= time.monotonic():
-            self._entries.pop((tenant, current_feature(), query), None)
-            return None
-        return entry[1]
-
-    def put(self, tenant, query, model, identity, vector):
-        if not self.seconds:
-            return
-        self._entries[(tenant, current_feature(), query)] = (time.monotonic() + self.seconds, (model, identity, [vector]))
-        self._entries.move_to_end((tenant, current_feature(), query))
-        while len(self._entries) > self.limit:
-            self._entries.popitem(last=False)
 
 
 class HybridContextRetriever(PostgresContextRetriever):
@@ -54,15 +22,11 @@ class HybridContextRetriever(PostgresContextRetriever):
         try:
             association_only = bool(request.source_types) and set(request.source_types) == {self.settings.association_document_source_type}
             embeddings = create_embedding_service(self.database, self.settings)
-            cache = QueryEmbeddingCache(self.settings)
 
             async def embed_query():
-                # Distributed embedding cache validates the current model policy before reuse.
-                # The older local cache remains only for deployments with Redis disabled.
-                distributed = getattr(self.database, 'redis_cache', None)
-                cached = None if distributed is not None and distributed.enabled else cache.get(request.tenant_id, request.query)
-                return cached if cached is not None else await embeddings.embed_with_model(
-                    request.tenant_id, [request.query], with_identity=True)
+                # EmbeddingService validates the current model identity and entitlement before Redis reuse.
+                # Never reuse the former process-local tenant/query cache after SA changes the embedding model.
+                return await embeddings.embed_with_model(request.tenant_id, [request.query], with_identity=True)
 
             async def embed_if_usable():
                 # Same filters as the search itself: this tenant, allowed documents, active, not expired.
@@ -108,8 +72,6 @@ class HybridContextRetriever(PostgresContextRetriever):
                     query = [batch[0]]
                     await ContextEmbeddings(self.database, self.settings).store(model, identity,
                         [row["chunk_id"] for row in missing], batch[1:])
-            if getattr(self.database, 'redis_cache', None) is None or not self.database.redis_cache.enabled:
-                cache.put(request.tenant_id, request.query, model, identity, query[0])
             # pgvector cosine distance is a scalar, not another vector. Declare
             # its SQL type so arithmetic/threshold binds do not use vector encoding.
             distance = AiContextEmbedding.embedding.op("<=>", return_type=Float())(cast(query[0], ContextVectorType()))

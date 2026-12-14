@@ -24,14 +24,14 @@ public sealed class GetAiTenantUsageQueryHandlerTests
         _ai.Results[AiAdminOperation.TenantsUsage] = new AiTenantsUsage(TestData.Now, TestData.Now.AddMonths(1), rows);
 
     [Fact]
-    public async Task EachAssociationShowsItsQuestionsAnalysesAndRequests()
+    public async Task EachAssociationShowsItsQuestionsAndAnalyses()
     {
-        AiReports(new AiTenantMonthUsage(TestData.TenantId, 4, 20, 30, 2));
+        AiReports(new AiTenantMonthUsage(TestData.TenantId, 4, 20));
 
         var page = await Read();
 
         var row = Assert.Single(page.Items);
-        Assert.Equal((7L, 4L, 20L, 30L, 2L), (row.ChatQuestionsUsed!.Value, row.AnalysesUsed, row.AnalysesLimit!.Value, row.Succeeded, row.Failed));
+        Assert.Equal((7L, 4L, 20L), (row.ChatQuestionsUsed!.Value, row.AnalysesUsed, row.AnalysesLimit!.Value));
         Assert.Equal("Hoa Binh Association", row.LegalName);
     }
 
@@ -54,7 +54,7 @@ public sealed class GetAiTenantUsageQueryHandlerTests
 
         var row = Assert.Single((await Read()).Items);
 
-        Assert.Equal((0L, 0L, 0L), (row.AnalysesUsed, row.Succeeded, row.Failed));
+        Assert.Equal(0L, row.AnalysesUsed);
         Assert.Null(row.AnalysesLimit);
     }
 

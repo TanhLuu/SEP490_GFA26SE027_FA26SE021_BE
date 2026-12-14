@@ -1,4 +1,6 @@
-# AiInternalService — gRPC
+# AiInternalService
+
+Cập nhật 12/12/2026: gói không còn chọn model (trường 10 `ai_models_json` và trường phản hồi 3 `model_policy_applied` đã gỡ, đánh dấu reserved). Hạn mức gói chỉ còn `analyses_per_month`. — gRPC
 
 Hai phương thức đồng bộ nội bộ dạng unary. Dữ liệu protobuf đi trên HTTP/2; các JSON dưới đây minh họa cách biểu diễn protobuf JSON.
 
@@ -51,8 +53,7 @@ x-correlation-id: ai-sync-001
   "sourcePlanVersionId": "33333333-3333-4333-8333-333333333333",
   "sourceRevision": "1",
   "sourceEvaluatedAt": "2026-11-22T02:00:00Z",
-  "aiModelsJson": "[{\"provider_code\": \"ollama\", \"model_code\": \"qwen2.5:3b\"}, {\"provider_code\": \"ollama\", \"model_code\": \"nomic-embed-text\"}]",
-  "aiUsageLimitsJson": "{\"analyses_per_month\": 20, \"max_concurrent_requests\": 2, \"reserved_slots\": 0, \"priority_weight\": 1}"
+  "aiUsageLimitsJson": "{\"analyses_per_month\": 20}"
 }
 ```
 
@@ -69,38 +70,19 @@ Protobuf field dùng snake_case; protobuf JSON dùng tên camelCase như ví d�
 | `source_plan_version_id` | `sourcePlanVersionId` | `string` | ID phiên bản gói nguồn |
 | `source_revision` | `sourceRevision` | `int64` | Revision quyền do Platform phát hành |
 | `source_evaluated_at` | `sourceEvaluatedAt` | `string` | Thời điểm Platform đánh giá quyền |
-| `ai_models_json` | `aiModelsJson` | `string; optional có presence` | Chuỗi JSON chứa danh sách model được gói cho phép |
 | `ai_usage_limits_json` | `aiUsageLimitsJson` | `string; optional có presence` | Chuỗi JSON chứa hạn mức theo gói |
 
-ai_models_json/ai_usage_limits_json là **chuỗi chứa JSON**, không phải object protobuf. Không gửi hai trường optional này nghĩa là không yêu cầu cập nhật phần chính sách tương ứng. Presence được trả lại qua model_policy_applied/usage_limits_applied.
-
-Nội dung của ai_models_json:
-
-```json
-[
-  {
-    "provider_code": "ollama",
-    "model_code": "qwen2.5:3b"
-  },
-  {
-    "provider_code": "ollama",
-    "model_code": "nomic-embed-text"
-  }
-]
-```
+ai_usage_limits_json là **chuỗi chứa JSON**, không phải object protobuf. Không gửi trường optional này nghĩa là gói không có hạn mức AI giải thích. Presence được trả lại qua usage_limits_applied.
 
 Nội dung của ai_usage_limits_json:
 
 ```json
 {
-  "analyses_per_month": 20,
-  "max_concurrent_requests": 2,
-  "reserved_slots": 0,
-  "priority_weight": 1
+  "analyses_per_month": 20
 }
 ```
 
-Danh sách tối đa 8 model, không lặp cặp provider_code/model_code. analyses_per_month: 0–9007199254740991; max_concurrent_requests: 1–16; reserved_slots: 0–16; priority_weight: 1–10. Các giới hạn được đối chiếu chính sách/capacity khi sử dụng.
+analyses_per_month: 0–9007199254740991; khóa khác bị từ chối. Model dùng chung do SA chọn trong ai_runtime_models, không đi kèm quyền của gói.
 
 ### Response sample
 
@@ -108,7 +90,6 @@ Danh sách tối đa 8 model, không lặp cặp provider_code/model_code. analy
 {
   "success": true,
   "message": "Entitlements synchronized successfully",
-  "modelPolicyApplied": true,
   "usageLimitsApplied": true
 }
 ```
@@ -117,7 +98,6 @@ Danh sách tối đa 8 model, không lặp cặp provider_code/model_code. analy
 | --- | --- | --- | --- |
 | `success` | `success` | `bool` | Kết quả thao tác |
 | `message` | `message` | `string` | Thông báo |
-| `model_policy_applied` | `modelPolicyApplied` | `bool` | Đã áp dụng danh sách model của request |
 | `usage_limits_applied` | `usageLimitsApplied` | `bool` | Đã áp dụng hạn mức của request |
 
 ### Validation

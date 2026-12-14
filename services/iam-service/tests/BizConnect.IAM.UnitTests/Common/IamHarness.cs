@@ -28,8 +28,8 @@ public sealed class IamHarness
     public readonly FakeStaffSender StaffSender = new();
     public readonly FakeLastAdmin LastAdmin = new();
     public readonly PasswordPolicy Policy = new(new PasswordPolicyOptions
-        { MinimumLength = 8, MaximumLength = 128, RequireUppercase = true, RequireLowercase = true, RequireDigit = true, RequireNonAlphanumeric = true });
-    public readonly PasswordPolicyOptions PasswordOptions = new() { MinimumLength = 8, MaximumLength = 128 };
+        { MinimumLength = 8, MaximumLength = 16, RequireUppercase = true, RequireLowercase = true, RequireDigit = true, RequireNonAlphanumeric = true });
+    public readonly PasswordPolicyOptions PasswordOptions = new() { MinimumLength = 8, MaximumLength = 16 };
     public readonly AccountActionTokenOptions TokenOptions = new();
     public readonly TotpOptions Totp = new();
     public readonly SessionOptions Sessions = new();

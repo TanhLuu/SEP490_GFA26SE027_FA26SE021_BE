@@ -13,11 +13,12 @@ public sealed class CancelVotingSessionCommandHandlerTests
     private readonly VotingBoundary boundary = new();
     private readonly TestUnit unit = new();
     private readonly TestAccess access = new();
+    private readonly TestClock clock = new();
     private readonly TestRequests requests = new();
     public CancelVotingSessionCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingDto> Cancel(CancelVotingSessionCommand request, CancellationToken ct = default) =>
-        new CancelVotingSessionCommandHandler(access, boundary, unit, store).Handle(request, ct);
+        new CancelVotingSessionCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
     [Fact]
     public async Task PersistsLifecycleChange()
@@ -29,6 +30,21 @@ public sealed class CancelVotingSessionCommandHandlerTests
 
         Assert.Equal(VotingSessionStatus.CANCELLED, result.Status);
         Assert.Equal(1, store.Saves);
+    }
+
+    [Fact]
+    public async Task AnOpenSessionNeedsAReasonAndVotersAreTold()
+    {
+        var s = VotingData.Session(VotingSessionStatus.OPEN);
+        store.Seed(s);
+
+        await Assert.ThrowsAsync<InputValidationException>(() => Cancel(new(TestData.Tenant, s.VotingSessionId)));
+        var result = await Cancel(new(TestData.Tenant, s.VotingSessionId, "Sai nội dung phương án"));
+
+        Assert.Equal((VotingSessionStatus.CANCELLED, "Sai nội dung phương án"), (result.Status, result.CancellationReason));
+        var notice = Assert.Single(unit.Messages).Payload;
+        Assert.Contains("VOTING_UPDATED", notice);
+        Assert.Contains(System.Text.Json.JsonSerializer.Serialize("Sai nội dung phương án").Trim('"'), notice);
     }
 
     [Fact]

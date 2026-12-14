@@ -1,14 +1,13 @@
-"""What a cached AI answer depends on: the tenant's usable context and the package's model policy.
+"""What a cached AI answer depends on: usable tenant context, business rights and the shared models.
 
 A cached answer is reused only while every input it was built from is unchanged, so any document, chunk, source,
-model or package-policy change produces a different fingerprint. Only identities, versions and hashes are read.
+model or business-policy change produces a different fingerprint. Only identities, versions and hashes are read.
 """
-from sqlalchemy import and_, or_, select, func, literal
+from sqlalchemy import or_, select, func, literal
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from app.db.base import utc_now
 from app.models import AiContextChunk, AiContextDocument, AiContextSource, AiModel, AiProvider
-from app.core.errors import ErrorCode, ExecutionError
 
 MAX_MANIFEST_CHUNKS = 4096
 
@@ -17,25 +16,21 @@ def as_text(rows):
     return [{key: str(value) if value is not None else None for key, value in row.items()} for row in rows]
 
 
-async def model_manifest(session, entitlement, *, required_kind='CHAT'):
-    """Chat models the package may use, with everything that changes their behaviour; None when unpinned."""
-    # Legacy/unconfigured model selection has no stable package model policy to cache against.
-    if not entitlement.ai_models:
-        return None
-    candidates = [and_(AiProvider.code == entry['provider_code'], AiModel.code == entry['model_code'])
-                  for entry in entitlement.ai_models]
-    models = (await session.execute(select(AiProvider.code.label('provider'), AiModel.code.label('model'),
-        AiProvider.updated_at.label('provider_updated'), AiModel.updated_at.label('model_updated'),
-        AiProvider.is_enabled.label('provider_enabled'), AiModel.is_enabled.label('model_enabled'),
-        AiProvider.base_url,
-        AiModel.model_kind, AiModel.provider_model_name, AiModel.context_window, AiModel.max_output_tokens)
-        .join(AiProvider, AiModel.provider_id == AiProvider.id).where(or_(*candidates))
-        .order_by(AiProvider.code, AiModel.code))).mappings().all()
-    if not any(row['provider_enabled'] and row['model_enabled'] and row['model_kind'] == required_kind for row in models):
-        raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED)
+async def model_manifest(session, entitlement, *, required_kind='CHAT', settings=None):
+    """Fingerprint the shared selected model and the tenant's purchased business rights."""
+    from app.core.config import Settings
+    settings = settings or Settings()
+    from app.providers.model_selector import choose_model, runtime_models
+    rows = (await session.execute(select(AiModel, AiProvider)
+        .join(AiProvider, AiModel.provider_id == AiProvider.id).where(AiModel.model_kind == required_kind))).all()
+    model, provider = choose_model(rows, required_kind, settings, await runtime_models(session))
+    models = [dict(provider=provider.code, model=model.code, provider_updated=provider.updated_at,
+        model_updated=model.updated_at, provider_enabled=provider.is_enabled, model_enabled=model.is_enabled,
+        base_url=provider.base_url, model_kind=model.model_kind, provider_model_name=model.provider_model_name,
+        context_window=model.context_window, max_output_tokens=model.max_output_tokens)]
     from app.features.execution.feature_scope import current_feature
     return dict(feature=current_feature(), models=as_text(models), policy=dict(subscription=str(entitlement.source_subscription_id),
-        plan=str(entitlement.source_plan_version_id), models=entitlement.ai_models, limits=entitlement.ai_usage_limits))
+        plan=str(entitlement.source_plan_version_id), limits=entitlement.ai_usage_limits))
 
 
 async def context_manifest(session, tenant_id, source_types, external_source_ids, *, excluded_source_type=None, document_level=False):

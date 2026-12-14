@@ -11,6 +11,8 @@ public sealed class MembershipApplication : IVersionedEntity
     public MembershipApplicationStatus Status { get; set; }
     public Guid SubmittedByAccountId { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
+    /// <summary>Review deadline: the end of the 30th day after sending, in Vietnam time.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
     public Guid? ReviewedByAccountId { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
     public string? DecisionReason { get; set; }

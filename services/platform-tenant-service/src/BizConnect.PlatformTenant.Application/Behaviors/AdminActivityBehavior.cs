@@ -5,8 +5,8 @@ using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.D
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.SetEngagementModelThreshold;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TrainEngagementModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiModel;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiRuntime;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiProvider;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiUsagePolicy;
 using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.CreateFeature;
 using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.CreatePlan;
@@ -37,9 +37,9 @@ public static class AdminActivityRules
             ? new("PlatformFeature_DELETED", "PlatformFeature", c.Id) : new("PlatformQuota_DELETED", "PlatformQuota", c.Id),
         UpdateAiProviderCommand => new("AiProvider_UPDATED", "AiProvider", null),
         DeleteAiProviderCommand => new("AiProvider_DELETED", "AiProvider", null),
+        UpdateAiRuntimeCommand => new("AiRuntime_UPDATED", "AiRuntime", null),
         UpdateAiModelCommand => new("AiModel_UPDATED", "AiModel", null),
         DeleteAiModelCommand => new("AiModel_DELETED", "AiModel", null),
-        UpdateAiUsagePolicyCommand => new("AiUsagePolicy_UPDATED", "AiUsagePolicy", null),
         ActivateEngagementModelCommand c => new("EngagementModel_ACTIVATED", "EngagementModel", c.ModelId),
         SetEngagementModelThresholdCommand c => new("EngagementModel_THRESHOLD_CHANGED", "EngagementModel", c.ModelId),
         TrainEngagementModelCommand => new("EngagementModel_TRAINED", "EngagementModel", null),

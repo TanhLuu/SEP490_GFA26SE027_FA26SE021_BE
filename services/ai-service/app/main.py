@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import asyncio
+from asyncpg import PostgresError
 import anyio
 
 from fastapi import FastAPI, Request
@@ -24,6 +25,7 @@ from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
 from app.features.execution.execution_recovery import ExecutionRecovery
 from app.features.execution.maintenance import maintenance_loop
+from app.features.knowledge.embedding_reconciliation import reconciliation_loop
 from app.features.assistant.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
 from app.core.cache.redis_cache import RedisCache
@@ -46,6 +48,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.local_models = LocalModelReadiness(database, settings, logger)
         model_task = (asyncio.create_task(application.state.local_models.run(), name='local-model-warmup')
                       if settings.local_model_warmup_enabled else None)
+        embedding_task = (asyncio.create_task(reconciliation_loop(database, settings, logger), name='embedding-reconciliation')
+                          if settings.embedding_reconcile_enabled and database.sessions else None)
         application.state.maintenance_task = None
         cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
         try:
@@ -67,6 +71,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.info("service_started")
             yield
         finally:
+            if embedding_task is not None:
+                embedding_task.cancel()
+                try:
+                    await embedding_task
+                except asyncio.CancelledError:
+                    pass
             if model_task is not None:
                 model_task.cancel()
                 try:
@@ -146,6 +156,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.exception_handler(RequestValidationError)
     async def invalid_body(request: Request, exception: RequestValidationError) -> JSONResponse:
         return safe_error(request, "AI_INVALID_REQUEST", 422)
+
+    @application.exception_handler(PostgresError)
+    async def database_unavailable(request: Request, exception: PostgresError) -> JSONResponse:
+        logger.warning('database_unavailable')
+        return safe_error(request, 'AI_PERSISTENCE_UNAVAILABLE', 503)
 
     @application.exception_handler(Exception)
     async def unexpected_error(request: Request, exception: Exception) -> JSONResponse:

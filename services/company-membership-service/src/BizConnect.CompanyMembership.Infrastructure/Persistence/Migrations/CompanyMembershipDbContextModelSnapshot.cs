@@ -294,6 +294,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("registration_id");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("removed_at");
+
                     b.Property<DateTimeOffset>("UploadedAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("uploaded_at");
@@ -751,6 +755,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(500)")
                         .HasColumnName("object_key");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("removed_at");
+
                     b.Property<DateTimeOffset>("UploadedAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("uploaded_at");
@@ -1140,6 +1148,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("decision_reason");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
                     b.Property<Guid?>("InvitationId")
                         .HasColumnType("uuid")
                         .HasColumnName("invitation_id");
@@ -1192,7 +1204,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')");
+                            t.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'EXPIRED')");
                         });
                 });
 
@@ -1268,7 +1280,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamptz")
                         .HasColumnName("created_at");
 
-                    b.Property<DateTimeOffset?>("ExpiresAt")
+                    b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("expires_at");
 

@@ -21,6 +21,73 @@ using Xunit;
 namespace BizConnect.CommunityEvent.IntegrationTests.Features.Community;
 public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
+    [Fact]
+    public async Task ShortWindowsDoNotBlockLongerSurveyAndVotingReminders()
+    {
+        var tenant = await TenantAsync();
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        var now = Factory.Clock.GetUtcNow();
+        for (var i = 0; i <= 50; i++)
+        {
+            var opens = i == 50 ? now.AddDays(-2) : now.AddHours(-1);
+            var closes = now.AddMinutes(i + 1);
+            db.Surveys.Add(new()
+            {
+                SurveyId = Guid.NewGuid(), TenantId = tenant, CreatedByAccountId = Guid.NewGuid(), CreatedAt = opens,
+                Title = $"Survey {i}", OpensAt = opens, ClosesAt = closes, Status = SurveyStatus.OPEN
+            });
+            db.VotingSessions.Add(new()
+            {
+                VotingSessionId = Guid.NewGuid(), TenantId = tenant, CreatedByAccountId = Guid.NewGuid(), CreatedAt = opens,
+                Title = $"Vote {i}", OpensAt = opens, ClosesAt = closes, EligibilitySnapshottedAt = opens,
+                Status = VotingSessionStatus.OPEN, ResultVisibility = VotingResultVisibility.INTERNAL_ONLY, DecisionRule = "NONE"
+            });
+        }
+        await db.SaveChangesAsync();
+        var store = new Infrastructure.Persistence.Stores.CommunityMaintenanceStore(db);
+        var due = await store.DueRemindersAsync(now, default);
+        Assert.Equal(new[] { "Survey 50", "Vote 50" }, due.Select(x => x.Title).Order());
+    }
+
+    [Fact]
+    public async Task PaidCancellationRemainsDiscoverableInANewScope()
+    {
+        var tenant = await TenantAsync();
+        var item = await SeedEventAsync(tenant, paid: true);
+        Authenticate(tenant);
+        using var data = TenantData.ForTenant(tenant);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+            db.EventRegistrations.Add(new EventRegistration
+            {
+                RegistrationId = Guid.NewGuid(), EventId = item.EventId, AccountId = Factory.Iam.Account,
+                CompanyId = Factory.Iam.Company, MembershipId = Factory.Iam.Membership,
+                Status = EventRegistrationStatus.CONFIRMED, RegisteredAt = Factory.Clock.GetUtcNow()
+            });
+            await db.SaveChangesAsync();
+        }
+        Factory.External.CancellationUnavailable = true;
+        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{item.EventId}/cancel",
+            new { version = item.Version, reason = "Venue unavailable" });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (var check = Factory.Services.CreateScope())
+        {
+            var db = check.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+            Assert.Equal(EventStatus.CANCELLING, (await db.Events.SingleAsync()).Status);
+            Assert.Equal(EventRegistrationStatus.CONFIRMED, (await db.EventRegistrations.SingleAsync()).Status);
+        }
+        Factory.External.CancellationUnavailable = false;
+        using var worker = Factory.Services.CreateScope();
+        await worker.ServiceProvider.GetRequiredService<ISender>().Send(new AdvanceCommunityLifecycleCommand());
+        using var other = Factory.Services.CreateScope();
+        var persisted = other.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        Assert.Equal(EventStatus.CANCELLED, (await persisted.Events.SingleAsync()).Status);
+        Assert.Equal(EventRegistrationStatus.CANCELLED, (await persisted.EventRegistrations.SingleAsync()).Status);
+    }
+
     [Theory]
     [InlineData(false, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
     [InlineData(true, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
@@ -62,7 +129,9 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         }
         else
         {
-            using var closed = await Client.PostAsync($"{route}/close", null);
+            using var unexplained = await Client.PostAsync($"{route}/close", null);
+            Assert.Equal(HttpStatusCode.BadRequest, unexplained.StatusCode);
+            using var closed = await Client.PostAsJsonAsync($"{route}/close", new { reason = "Đã đủ số phiếu" });
             Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
         }
 
@@ -71,8 +140,19 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         await db.Entry(session).ReloadAsync();
         Assert.Equal(VotingSessionStatus.CLOSED, session.Status);
         Assert.Equal(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)), session.ClosedAt);
-        var notices = await db.OutboxMessages.Where(m => m.AggregateId == session.VotingSessionId).ToListAsync();
+        // Closing early also tells voters why (VOTING_UPDATED); only the result notice is checked here.
+        var notices = (await db.OutboxMessages.Where(m => m.AggregateId == session.VotingSessionId).ToListAsync()).Where(m => !m.Payload.Contains("VOTING_UPDATED")).ToList();
         Authenticate(tenant, owner: true);
+        var history = await Client.GetFromJsonAsync<JsonElement>($"/api/tenants/{tenant}/voting-sessions/available?view=closed");
+        var summary = Assert.Single(history.GetProperty("items").EnumerateArray());
+        var participation = await Client.GetFromJsonAsync<JsonElement>($"{route}/participation");
+        foreach (var response in new[] { summary, participation })
+        {
+            Assert.Equal(session.VotingSessionId, response.GetProperty("votingSessionId").GetGuid());
+            Assert.Equal(session.ClosesAt, response.GetProperty("closesAt").GetDateTimeOffset());
+            Assert.Equal(session.ClosedAt, response.GetProperty("closedAt").GetDateTimeOffset());
+        }
+        Assert.Equal(visibility.ToString(), participation.GetProperty("resultVisibility").GetString());
         using var results = await Client.GetAsync($"{route}/published-results");
         if (visibility == VotingResultVisibility.INTERNAL_ONLY)
         {

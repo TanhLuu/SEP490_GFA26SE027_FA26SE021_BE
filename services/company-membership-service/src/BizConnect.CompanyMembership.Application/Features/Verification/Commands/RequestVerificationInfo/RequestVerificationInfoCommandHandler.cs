@@ -13,7 +13,6 @@ public sealed class RequestVerificationInfoCommandHandler(CompanyVerificationAct
         var caseId = request.CaseId;
         var input = request.Input;
         var reason = CompanyVerificationActions.Text(input.Reason, 5, 2000, "VERIFICATION_REASON_REQUIRED");
-        Rules.Require(input.DueDays is null or (>= 1 and <= 90), 400, "VERIFICATION_DUE_DAYS_INVALID");
         return await actions.DecideAsync(caseId, input.Version, async (item, _, now) =>
         {
             Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
@@ -23,8 +22,13 @@ public sealed class RequestVerificationInfoCommandHandler(CompanyVerificationAct
             if (item.Kind == VerificationCaseKind.REVERIFICATION)
             {
                 if (types is not null)
+                {
                     item.RequestedDocumentTypes = types;
-                item.DueAt = now.AddDays(input.DueDays ?? CompanyVerificationRules.DefaultDueDays);
+                    if (await actions.MandatoryAsync(types, ct))
+                        item.Severity = VerificationSeverity.SUSPEND;
+                }
+                // A returned request always gets 14 days, for companies as for associations.
+                item.DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays);
             }
 
             store.Add(MembershipNotifications.Verification(item, "MORE_INFO", now));

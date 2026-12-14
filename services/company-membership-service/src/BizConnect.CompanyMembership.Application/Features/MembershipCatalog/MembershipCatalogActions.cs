@@ -30,7 +30,8 @@ public sealed class MembershipCatalogActions(MembershipPromotionActions membersh
         package.MaxOpenBusinessNeeds = version.MaxOpenBusinessNeeds;
     }
 
-    public async Task HydrateAsync(IReadOnlyList<MembershipPackage> packages, CancellationToken ct)
+    /// <param name="membershipId">The viewing member, so a promotion it already used is not offered again.</param>
+    public async Task HydrateAsync(IReadOnlyList<MembershipPackage> packages, CancellationToken ct, Guid? membershipId = null)
     {
         var ids = packages.Where(x => x.CurrentVersionId != null).Select(x => x.CurrentVersionId!.Value).ToArray();
         if (ids.Length == 0)
@@ -39,6 +40,6 @@ public sealed class MembershipCatalogActions(MembershipPromotionActions membersh
         foreach (var package in packages)
             if (versions.SingleOrDefault(x => x.PackageVersionId == package.CurrentVersionId)is { } version)
                 ApplyAllowances(package, version);
-        await membershipPromotionActions.PromotionHydrateAsync(packages, ct);
+        await membershipPromotionActions.PromotionHydrateAsync(packages, ct, membershipId);
     }
 }

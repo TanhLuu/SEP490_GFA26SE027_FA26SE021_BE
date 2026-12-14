@@ -48,7 +48,11 @@ internal sealed class AnnouncementStore : IAnnouncementDeliveryStore, IAnnouncem
     public Task<T> WithFeeRequestAsync<T>(DateTimeOffset now, Guid? request, int maxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => Work("EventFeeInvoiceRequested", now, work, maxAttempts, request);
     public Task<Event?> LockFeeEventAsync(Guid tenant, Guid id, CancellationToken ct) => Events.FindAsync(tenant, id, ct);
     public Task<IReadOnlyList<PendingEventFee>> PendingFeesAsync(int batch, CancellationToken ct) => Task.FromResult<IReadOnlyList<PendingEventFee>>(Fees.Take(batch).ToArray());
-    public Task<Guid[]> VotingMembersAsync(Guid session, int offset, int take, CancellationToken ct) => Task.FromResult(Members.Skip(offset).Take(take).ToArray());
+    public Task<Guid[]> VotingMembersAsync(Guid session, Guid? after, int take, CancellationToken ct, bool pendingOnly = false) => Task.FromResult(Members.Order().Where(m => (after == null || m.CompareTo(after.Value) > 0) && (!pendingOnly || !Voted.Contains(m))).Take(take).ToArray());
+    /// <summary>Memberships that have voted, and companies that have answered.</summary>
+    public HashSet<Guid> Voted { get; } = [];
+    public HashSet<Guid> Answered { get; } = [];
+    public Task<Guid[]> SurveyRespondentsAsync(Guid survey, Guid[] companies, CancellationToken ct) => Task.FromResult(companies.Where(Answered.Contains).ToArray());
     public Task<Article?> ArticleAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Articles.SingleOrDefault(a => a.TenantId == tenant && a.ArticleId == id));
     public Task<Survey?> SurveyAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Surveys.SingleOrDefault(s => s.TenantId == tenant && s.SurveyId == id));
     public Task<VotingSession?> VotingAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Voting.SingleOrDefault(s => s.TenantId == tenant && s.VotingSessionId == id));
@@ -65,7 +69,9 @@ internal sealed class AnnouncementClient : IEventAnnouncementClient, IArticleAnn
     private Task Notify(Guid id, Guid[] recipients) { if (Failure is not null) return Task.FromException(Failure); Notifications.Add((id, recipients.ToArray())); return Task.CompletedTask; }
     public Task NotifyAsync(Guid eventId, EventAnnouncements.PublishedFact fact, string title, string body, Guid[] recipients, CancellationToken ct) => Notify(eventId, recipients);
     public List<(string Title, string Body)> ArticleTexts { get; } = [];
-    public Task<bool> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, CancellationToken ct) { if (Failure is not null) return Task.FromException<bool>(Failure); ArticlePages.Add((tenant, articleId, original, page)); ArticleTexts.Add((title, body)); return Task.FromResult(MoreArticles); }
+    public Guid? NextArticleAfter { get; set; }
+    public List<Guid?> ArticleAfters { get; } = [];
+    public Task<(bool HasMore, Guid? NextAfter)> DeliverPageAsync(Guid tenant, Guid articleId, string title, string body, Guid original, int page, Guid? after, CancellationToken ct) { if (Failure is not null) return Task.FromException<(bool, Guid?)>(Failure); ArticlePages.Add((tenant, articleId, original, page)); ArticleAfters.Add(after); ArticleTexts.Add((title, body)); return Task.FromResult((MoreArticles, MoreArticles ? NextArticleAfter : null)); }
     public Task NotifyAsync(Guid eventId, Survey survey, Guid[] recipients, CancellationToken ct) => Notify(eventId, recipients);
     public Task NotifyAsync(Guid id, CommunityLifecycleNotice notice, Guid[] recipients, CancellationToken ct) => Notify(id, recipients);
     public Task SendAsync(IRequest command, CancellationToken ct) { Outcomes.Add(command); return Failure is null ? Task.CompletedTask : Task.FromException(Failure); }

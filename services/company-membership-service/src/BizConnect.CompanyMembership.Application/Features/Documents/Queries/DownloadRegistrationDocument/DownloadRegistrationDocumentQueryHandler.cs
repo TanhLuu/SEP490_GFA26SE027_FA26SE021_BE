@@ -13,7 +13,7 @@ public sealed class DownloadRegistrationDocumentQueryHandler(RegistrationActions
         var documentId = r.DocumentId;
         var admin = r.Admin;
         await actions.LoadAsync(id, admin, ct);
-        var doc = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
+        var doc = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentId == documentId && (admin || x.RemovedAt == null), ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
         return await storage.ReadAsync("registration", id, doc.ObjectKey, doc.ChecksumSha256, doc.FileName, ct);
     }
 }

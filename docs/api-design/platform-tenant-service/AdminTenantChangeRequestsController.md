@@ -66,6 +66,7 @@ Schema `array<TenantChangeRequestView>` (ví dụ):
       "status": "APPROVED",
       "reason": "Ví dụ",
       "proposedLegalName": null,
+      "proposedTaxId": null,
       "proposedDisplayName": null,
       "proposedShortName": null,
       "proposedContactEmail": null,
@@ -86,7 +87,8 @@ Schema `array<TenantChangeRequestView>` (ví dụ):
       "contactEmail": null,
       "contactPhone": null,
       "addressText": null,
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "taxId": "0101248141"
     },
     "attachments": [
       {
@@ -113,6 +115,7 @@ Schema `array<TenantChangeRequestView>` (ví dụ):
 | `[].request.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_TENANT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
 | `[].request.reason` | Trường `Reason` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `[].request.proposedLegalName` | Trường `ProposedLegalName` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
+| `[].request.proposedTaxId` | Mã số thuế đề nghị, đã chuẩn hóa (13 chữ số luôn có dấu `-`) | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số của đơn vị phụ thuộc; đúng chữ số kiểm tra | `null` |
 | `[].request.proposedDisplayName` | Trường `ProposedDisplayName` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
 | `[].request.proposedShortName` | Trường `ProposedShortName` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
 | `[].request.proposedContactEmail` | Trường `ProposedContactEmail` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
@@ -133,6 +136,7 @@ Schema `array<TenantChangeRequestView>` (ví dụ):
 | `[].current.contactPhone` | Trường `ContactPhone` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
 | `[].current.addressText` | Trường `AddressText` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
 | `[].current.status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
+| `[].current.taxId` | Mã số thuế hiện tại của hiệp hội; null với hiệp hội tạo trước khi thu thập mã số thuế | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `[].attachments` | Trường `Attachments` của `IReadOnlyList` | `array<TenantChangeAttachmentInfo>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `[].attachments[].attachmentId` | Trường `AttachmentId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `[].attachments[].fileName` | Tên file | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -292,6 +296,7 @@ Schema `TenantChangeRequestView` (ví dụ):
     "status": "APPROVED",
     "reason": "Ví dụ",
     "proposedLegalName": null,
+    "proposedTaxId": null,
     "proposedDisplayName": null,
     "proposedShortName": null,
     "proposedContactEmail": null,
@@ -312,7 +317,8 @@ Schema `TenantChangeRequestView` (ví dụ):
     "contactEmail": null,
     "contactPhone": null,
     "addressText": null,
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "taxId": "0101248141"
   },
   "attachments": [
     {
@@ -338,6 +344,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `request.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_TENANT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
 | `request.reason` | Trường `Reason` của `TenantChangeRequestView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `request.proposedLegalName` | Trường `ProposedLegalName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
+| `request.proposedTaxId` | Mã số thuế đề nghị, đã chuẩn hóa (13 chữ số luôn có dấu `-`) | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số của đơn vị phụ thuộc; đúng chữ số kiểm tra | `null` |
 | `request.proposedDisplayName` | Trường `ProposedDisplayName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedShortName` | Trường `ProposedShortName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedContactEmail` | Trường `ProposedContactEmail` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
@@ -358,6 +365,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `current.contactPhone` | Trường `ContactPhone` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.addressText` | Trường `AddressText` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
+| `current.taxId` | Mã số thuế hiện tại của hiệp hội; null với hiệp hội tạo trước khi thu thập mã số thuế | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `attachments` | Trường `Attachments` của `TenantChangeRequestView` | `array<TenantChangeAttachmentInfo>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `attachments[].attachmentId` | Trường `AttachmentId` của `TenantChangeRequestView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `attachments[].fileName` | Tên file | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -474,6 +482,8 @@ Action: `Approve`.
 
 ### Overview
 
+Khi yêu cầu có mã số thuế mới, mã được áp dụng cho hiệp hội và ghi vào lịch sử hồ sơ (trường `TAX_ID`); mã đã thuộc hiệp hội khác thì không duyệt được.
+
 Thực hiện thao tác `Approve` của `AdminTenantChangeRequestsController`. Luồng được xử lý bởi `ApproveTenantChangeRequestCommand`.
 
 ### API Specification
@@ -532,6 +542,7 @@ Schema `TenantChangeRequestView` (ví dụ):
     "status": "APPROVED",
     "reason": "Ví dụ",
     "proposedLegalName": null,
+    "proposedTaxId": null,
     "proposedDisplayName": null,
     "proposedShortName": null,
     "proposedContactEmail": null,
@@ -552,7 +563,8 @@ Schema `TenantChangeRequestView` (ví dụ):
     "contactEmail": null,
     "contactPhone": null,
     "addressText": null,
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "taxId": "0101248141"
   },
   "attachments": [
     {
@@ -578,6 +590,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `request.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_TENANT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
 | `request.reason` | Trường `Reason` của `TenantChangeRequestView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `request.proposedLegalName` | Trường `ProposedLegalName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
+| `request.proposedTaxId` | Mã số thuế đề nghị, đã chuẩn hóa (13 chữ số luôn có dấu `-`) | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số của đơn vị phụ thuộc; đúng chữ số kiểm tra | `null` |
 | `request.proposedDisplayName` | Trường `ProposedDisplayName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedShortName` | Trường `ProposedShortName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedContactEmail` | Trường `ProposedContactEmail` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
@@ -598,6 +611,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `current.contactPhone` | Trường `ContactPhone` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.addressText` | Trường `AddressText` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
+| `current.taxId` | Mã số thuế hiện tại của hiệp hội; null với hiệp hội tạo trước khi thu thập mã số thuế | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `attachments` | Trường `Attachments` của `TenantChangeRequestView` | `array<TenantChangeAttachmentInfo>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `attachments[].attachmentId` | Trường `AttachmentId` của `TenantChangeRequestView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `attachments[].fileName` | Tên file | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -651,6 +665,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
 ```
 
 Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
+| 409 | `TENANT_TAX_ID_IN_USE` | Mã số thuế đã thuộc một hiệp hội khác. |
 
 ### Activity Diagram
 
@@ -793,6 +808,7 @@ Schema `TenantChangeRequestView` (ví dụ):
     "status": "APPROVED",
     "reason": "Ví dụ",
     "proposedLegalName": null,
+    "proposedTaxId": null,
     "proposedDisplayName": null,
     "proposedShortName": null,
     "proposedContactEmail": null,
@@ -813,7 +829,8 @@ Schema `TenantChangeRequestView` (ví dụ):
     "contactEmail": null,
     "contactPhone": null,
     "addressText": null,
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "taxId": "0101248141"
   },
   "attachments": [
     {
@@ -839,6 +856,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `request.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_TENANT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
 | `request.reason` | Trường `Reason` của `TenantChangeRequestView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `request.proposedLegalName` | Trường `ProposedLegalName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
+| `request.proposedTaxId` | Mã số thuế đề nghị, đã chuẩn hóa (13 chữ số luôn có dấu `-`) | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số của đơn vị phụ thuộc; đúng chữ số kiểm tra | `null` |
 | `request.proposedDisplayName` | Trường `ProposedDisplayName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedShortName` | Trường `ProposedShortName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedContactEmail` | Trường `ProposedContactEmail` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
@@ -859,6 +877,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `current.contactPhone` | Trường `ContactPhone` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.addressText` | Trường `AddressText` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
+| `current.taxId` | Mã số thuế hiện tại của hiệp hội; null với hiệp hội tạo trước khi thu thập mã số thuế | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `attachments` | Trường `Attachments` của `TenantChangeRequestView` | `array<TenantChangeAttachmentInfo>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `attachments[].attachmentId` | Trường `AttachmentId` của `TenantChangeRequestView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `attachments[].fileName` | Tên file | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -1049,6 +1068,7 @@ Schema `TenantChangeRequestView` (ví dụ):
     "status": "APPROVED",
     "reason": "Ví dụ",
     "proposedLegalName": null,
+    "proposedTaxId": null,
     "proposedDisplayName": null,
     "proposedShortName": null,
     "proposedContactEmail": null,
@@ -1069,7 +1089,8 @@ Schema `TenantChangeRequestView` (ví dụ):
     "contactEmail": null,
     "contactPhone": null,
     "addressText": null,
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "taxId": "0101248141"
   },
   "attachments": [
     {
@@ -1095,6 +1116,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `request.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_TENANT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
 | `request.reason` | Trường `Reason` của `TenantChangeRequestView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `request.proposedLegalName` | Trường `ProposedLegalName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
+| `request.proposedTaxId` | Mã số thuế đề nghị, đã chuẩn hóa (13 chữ số luôn có dấu `-`) | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số của đơn vị phụ thuộc; đúng chữ số kiểm tra | `null` |
 | `request.proposedDisplayName` | Trường `ProposedDisplayName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedShortName` | Trường `ProposedShortName` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `request.proposedContactEmail` | Trường `ProposedContactEmail` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
@@ -1115,6 +1137,7 @@ Schema `TenantChangeRequestView` (ví dụ):
 | `current.contactPhone` | Trường `ContactPhone` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.addressText` | Trường `AddressText` của `TenantChangeRequestView` | `string` | Cho phép null | Xem Validation | `null` |
 | `current.status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
+| `current.taxId` | Mã số thuế hiện tại của hiệp hội; null với hiệp hội tạo trước khi thu thập mã số thuế | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `attachments` | Trường `Attachments` của `TenantChangeRequestView` | `array<TenantChangeAttachmentInfo>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `attachments[].attachmentId` | Trường `AttachmentId` của `TenantChangeRequestView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `attachments[].fileName` | Tên file | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |

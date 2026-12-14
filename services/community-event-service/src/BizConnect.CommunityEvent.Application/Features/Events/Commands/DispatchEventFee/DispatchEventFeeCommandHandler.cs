@@ -43,7 +43,7 @@ public sealed class DispatchEventFeeCommandHandler(IAnnouncementDeliveryStore de
         // This is the same event lock used by cancellation and registration changes. Invoice creation cannot arrive after cancellation.
         var e = await delivery.LockFeeEventAsync(fact.TenantId, fact.EventId, ct) ?? throw new ArgumentException("Unknown event.");
         var registration = await registrations.RegistrationByIdAsync(fact.EventId, fact.RegistrationId, ct);
-        if (registration is null || registration.Status != EventRegistrationStatus.PENDING_PAYMENT || e.Status is EventStatus.CANCELLED or EventStatus.COMPLETED)
+        if (registration is null || registration.Status != EventRegistrationStatus.PENDING_PAYMENT || e.Status is EventStatus.CANCELLING or EventStatus.CANCELLED or EventStatus.COMPLETED)
             return;
         var now = clock.GetUtcNow();
         var due = registration.HoldExpiresAt ?? new[]

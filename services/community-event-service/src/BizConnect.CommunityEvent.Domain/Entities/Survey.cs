@@ -13,6 +13,10 @@ public sealed class Survey
     public bool AnonymousResponse { get; set; }
     public DateTimeOffset? OpensAt { get; set; }
     public DateTimeOffset? ClosesAt { get; set; }
+    /// <summary>Why an open survey was cancelled; its audience is told.</summary>
+    public string? CancellationReason { get; set; }
+    /// <summary>When companies that had not answered were reminded, one day before the close.</summary>
+    public DateTimeOffset? ReminderSentAt { get; set; }
     public Guid CreatedByAccountId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public IReadOnlyCollection<SurveyAudience> Audiences => _audiences.AsReadOnly();

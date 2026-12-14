@@ -8,11 +8,11 @@ flowchart TD
     N1 --> N2
     N3["AdminPlatformCatalogController.CreatePlan"]
     N2 --> N3
-    N4["CreatePlanCommandHandler.ValidateAiModelsAsync"]
+    N4["CreatePlanCommandHandler.Handle"]
     N3 --> N4
     N5["Kiểm tra điều kiện nghiệp vụ"]
     N4 --> N5
-    N6["AiAdministrationClient.SendAsync"]
+    N6["PlatformCatalogActions.SavePlanConfigurationAsync"]
     N5 --> N6
     N7["Trả HTTP 201"]
     N6 --> N7

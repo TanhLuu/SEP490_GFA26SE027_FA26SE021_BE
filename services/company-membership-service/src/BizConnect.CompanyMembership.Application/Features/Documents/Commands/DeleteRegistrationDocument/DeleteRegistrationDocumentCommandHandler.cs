@@ -21,11 +21,17 @@ public sealed class DeleteRegistrationDocumentCommandHandler(RegistrationActions
             Rules.Require(BusinessRegistrationRules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
             var company = await actions.CompanyAsync(registration, ct);
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "LEGAL_IDENTITY_LOCKED");
-            var document = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
-            store.Remove(document);
-            registration.UpdatedAt = clock.GetUtcNow();
+            var document = await store.FindAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentId == documentId && x.RemovedAt == null, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
+            var lastSubmission = await DocumentEvidence.LastSubmissionAsync(store, registration, ct);
+            var now = clock.GetUtcNow();
+            if (lastSubmission is { } submitted && document.UploadedAt <= submitted)
+                document.RemovedAt = now;
+            else
+                store.Remove(document);
+            registration.UpdatedAt = now;
             store.Touch(registration);
             await store.SaveAsync(ct);
+            if (document.RemovedAt is not null) return null;
             return await queries.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.ObjectKey == document.ObjectKey, ct) == 0 ? document.ObjectKey : null;
         }, ct);
         // File removal follows the committed metadata change, so a rollback cannot break a live dossier.

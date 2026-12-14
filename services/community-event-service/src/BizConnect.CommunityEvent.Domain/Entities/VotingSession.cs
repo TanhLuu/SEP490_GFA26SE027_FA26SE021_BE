@@ -18,6 +18,12 @@ public sealed class VotingSession
     public DateTimeOffset? EligibilitySnapshottedAt { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
+    /// <summary>Why an open session was cancelled; voters are told.</summary>
+    public string? CancellationReason { get; set; }
+    /// <summary>Why the session was closed before its closing time; voters are told.</summary>
+    public string? CloseReason { get; set; }
+    /// <summary>When voters who had not voted were reminded, one day before the close.</summary>
+    public DateTimeOffset? ReminderSentAt { get; set; }
     public Guid CreatedByAccountId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public IReadOnlyCollection<VotingOption> Options => _options.AsReadOnly();

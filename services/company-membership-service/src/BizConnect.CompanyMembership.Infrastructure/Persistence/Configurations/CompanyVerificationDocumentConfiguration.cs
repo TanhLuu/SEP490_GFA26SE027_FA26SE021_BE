@@ -19,6 +19,7 @@ public sealed class CompanyVerificationDocumentConfiguration : IEntityTypeConfig
         builder.Property(entity => entity.ContentType).HasColumnName("content_type").HasColumnType("varchar(120)").IsRequired().HasMaxLength(120);
         builder.Property(entity => entity.ChecksumSha256).HasColumnName("checksum_sha256").HasColumnType("char(64)").IsRequired().HasMaxLength(64);
         builder.Property(entity => entity.UploadedAt).HasColumnName("uploaded_at").HasColumnType("timestamptz").IsRequired();
+        builder.Property(entity => entity.RemovedAt).HasColumnName("removed_at").HasColumnType("timestamptz");
         builder.HasOne<CompanyVerificationCase>().WithMany().HasForeignKey(entity => entity.CaseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => new { entity.CaseId, entity.UploadedAt });
     }

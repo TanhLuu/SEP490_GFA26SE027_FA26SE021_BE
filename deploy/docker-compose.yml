@@ -410,6 +410,14 @@ services:
       BIZCONNECT_METRICS_ENDPOINT: "${METRICS_ENDPOINT:-http://prometheus:9090/api/v1/otlp/v1/metrics}"
       BIZCONNECT_METRICS_ALLOW_DEVELOPMENT_HTTP: "true"
       AI_LOCAL_OLLAMA_URL: http://ollama:11434
+      # A model's context window cannot be set above what the model server loads.
+      AI_MODEL_CONTEXT_WINDOW_MAX: "${OLLAMA_CONTEXT_LENGTH:-8192}"
+      AI_CHAT_PROVIDER_CODE: "${AI_CHAT_PROVIDER_CODE:-}"
+      AI_CHAT_MODEL_CODE: "${AI_CHAT_MODEL_CODE:-}"
+      AI_EMBEDDING_PROVIDER_CODE: "${AI_EMBEDDING_PROVIDER_CODE:-}"
+      AI_EMBEDDING_MODEL_CODE: "${AI_EMBEDDING_MODEL_CODE:-}"
+      AI_QUESTION_MAX_CHARS: "${AI_QUESTION_MAX_CHARS:-2000}"
+      AI_ANSWER_CACHE_SECONDS: "${AI_ANSWER_CACHE_SECONDS:-86400}"
     ports:
       - "5901:8080"
       - "5900:5900"
@@ -479,6 +487,8 @@ services:
       ConnectionStrings__DefaultConnection: "postgresql+asyncpg://ai_user:${AI_DB_PASSWORD:-ai_dev_password}@postgres:5432/ai_db"
       ConnectionStrings__DatabaseAdmin: "${AI_DATABASE_ADMIN_URL:-}"
       AI_BOOTSTRAP_LOCAL_MODELS: "${AI_BOOTSTRAP_LOCAL_MODELS:-true}"
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-1}"
+      OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH:-8192}"
     volumes:
       - ./ollama/bootstrap-catalog.py:/opt/models/bootstrap-catalog.py:ro
     depends_on:

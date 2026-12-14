@@ -22,7 +22,7 @@ public sealed class ApproveApplicationCommandHandler(MembershipQuotaGuardActions
         {
             var app = await store.FindAsync<MembershipApplication>(x => x.ApplicationId == applicationId && x.TenantId == tenantId, ct) ?? throw new BusinessException(404, "APPLICATION_NOT_FOUND");
             Rules.Version(app.Version, input.Version);
-            Rules.Require(MembershipApplicationRules.Transition(app.Status, MembershipApplicationStatus.APPROVED), 409, "INVALID_APPLICATION_TRANSITION");
+            MembershipApplicationActions.RequireOpen(MembershipApplicationRules.Settle(app, clock.GetUtcNow()), MembershipApplicationStatus.APPROVED);
             var company = await store.FindAsync<Company>(x => x.CompanyId == app.CompanyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
             await ApprovedBusinessProfile.RequireAsync(store, company.CompanyId, ct);

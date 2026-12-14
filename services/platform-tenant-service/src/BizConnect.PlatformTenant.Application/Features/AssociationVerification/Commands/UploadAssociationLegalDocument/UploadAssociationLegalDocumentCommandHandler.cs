@@ -72,11 +72,16 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
 
                 if (current.Kind == AssociationVerificationKind.REVERIFICATION && !current.RequestedDocumentTypes.Contains(type.Code))
                     throw Rule("DOCUMENT_TYPE_NOT_REQUESTED");
-                if (await files.CountAsync(current.VerificationId, ct) >= MaximumDocuments)
+                // Limits count the files currently in the dossier; removing a reviewed file frees its place.
+                if (await files.CountCurrentAsync(current.VerificationId, ct) >= MaximumDocuments)
                     throw Rule("LEGAL_DOCUMENT_LIMIT_REACHED");
+                if (await files.CountCurrentAsync(current.VerificationId, ct, type.Code) >= MaximumFilesPerType)
+                    throw Rule("DOCUMENT_TYPE_FILE_LIMIT_REACHED");
                 document.VerificationId = current.VerificationId;
                 document.Required = type.Required || current.Kind == AssociationVerificationKind.REVERIFICATION;
-                document.UploadedAt = now;
+                // Keep new evidence strictly after the immutable previous round, including equal clock readings.
+                document.UploadedAt = current.SubmittedAt is { } submitted && now <= submitted
+                    ? submitted.AddTicks(10) : now;
                 stored = await storage.PutAsync(StorageKind, current.VerificationId, document.DocumentId, content, ct);
                 document.ObjectKey = stored.ObjectKey;
                 document.ChecksumSha256 = stored.ChecksumSha256;

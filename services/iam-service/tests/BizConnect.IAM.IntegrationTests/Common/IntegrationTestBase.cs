@@ -44,8 +44,10 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IAMDbContext>();
         var now = Factory.Clock.GetUtcNow();
-        var role = new Role { RoleId = Guid.NewGuid(), Code = custom ? "STAFF_" + Guid.NewGuid().ToString("N")[..8] : "ASSOCIATION_ADMIN",
-            Name = "Integration role", RoleType = custom ? RoleType.CUSTOM : RoleType.SYSTEM,
+        var code = custom ? "STAFF_" + Guid.NewGuid().ToString("N")[..8] : "ASSOCIATION_ADMIN";
+        // Custom role names are unique within an association.
+        var role = new Role { RoleId = Guid.NewGuid(), Code = code,
+            Name = "Integration role " + code, RoleType = custom ? RoleType.CUSTOM : RoleType.SYSTEM,
             OwnerScopeType = custom ? OwnerScopeType.TENANT : OwnerScopeType.PLATFORM, OwnerScopeId = custom ? tenant : null,
             Status = RoleStatus.ACTIVE, CreatedAt = now, UpdatedAt = now };
         db.Roles.Add(role);

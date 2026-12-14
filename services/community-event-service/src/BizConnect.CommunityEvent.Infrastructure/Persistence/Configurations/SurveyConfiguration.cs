@@ -23,6 +23,8 @@ public sealed class SurveyConfiguration : IEntityTypeConfiguration<Survey>
         builder.Property(x => x.AnonymousResponse).HasColumnName("anonymous_response").HasColumnType("boolean");
         builder.Property(x => x.OpensAt).HasColumnName("opens_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.ClosesAt).HasColumnName("closes_at").HasColumnType("timestamp with time zone");
+        builder.Property(x => x.CancellationReason).HasColumnName("cancellation_reason").HasMaxLength(500);
+        builder.Property(x => x.ReminderSentAt).HasColumnName("reminder_sent_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.CreatedByAccountId).HasColumnName("created_by_account_id").HasColumnType("uuid");
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         builder.ToTable("surveys", t => t.HasCheckConstraint("ck_surveys_status", "status IN ('DRAFT', 'OPEN', 'CLOSED', 'CANCELLED')"));

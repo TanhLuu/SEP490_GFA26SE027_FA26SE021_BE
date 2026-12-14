@@ -31,6 +31,25 @@ public sealed class TransitionMembershipCommandHandlerTests
             new(TestData.TenantId, row.MembershipId, MembershipStatus.CANCELLED,
                 new() { Version = row.Version, Reason = "Không còn đáp ứng điều lệ", CancelPendingPurchase = cancelPending }), default);
 
+    [Theory]
+    [InlineData(MembershipStatus.CANCELLED)]
+    [InlineData(MembershipStatus.SUSPENDED)]
+    public async Task OnlyTerminationEndsThePaidTerm(MembershipStatus target)
+    {
+        TestData.ApprovedBusiness(_w.Store);
+        var member = TestData.Member(_w.Store);
+        var paid = _w.Store.Rows<MembershipPackageSubscription>().Single();
+        var invoice = paid.BillingInvoiceId;
+
+        await new TransitionMembershipCommandHandler(Lifecycle(), _w.Actions(), _w.Store, _w.Actor).Handle(
+            new(TestData.TenantId, member.MembershipId, target,
+                new() { Version = member.Version, Reason = "Theo quyết định hiệp hội" }), default);
+
+        Assert.Equal(target == MembershipStatus.CANCELLED ? TestData.Now : (DateTimeOffset?)null, paid.ReplacedAt);
+        Assert.Equal(PackageSubscriptionStatus.PAID, paid.Status);
+        Assert.Equal(invoice, paid.BillingInvoiceId);
+    }
+
     [Fact]
     public async Task OpenPurchaseBlocksTerminationWithoutConsent()
     {

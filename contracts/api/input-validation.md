@@ -5,7 +5,7 @@ BE quyết định quyền, trạng thái và dữ liệu hợp lệ; Web/Mobile
 ## Liên hệ và nội dung
 
 - Điện thoại tài khoản và hiệp hội: tùy chọn; nếu nhập, đúng 10 chữ số ASCII và bắt đầu bằng `0`. Điện thoại doanh nghiệp tiếp tục bắt buộc theo hợp đồng hồ sơ doanh nghiệp.
-- Mã số thuế doanh nghiệp: đúng 10 chữ số ASCII. Lưu các mã/số điện thoại dạng chuỗi, giữ số 0 đầu; chỉ cắt khoảng trắng hai đầu.
+- Mã số thuế doanh nghiệp: 10 chữ số, hoặc 13 chữ số dạng `0123456789-001` cho đơn vị phụ thuộc; mã mới hoặc mã thay đổi phải đúng chữ số kiểm tra. Lưu các mã/số điện thoại dạng chuỗi, giữ số 0 đầu; chỉ cắt khoảng trắng hai đầu.
 - Email hiệp hội được kiểm tra ở BE khi tạo và cập nhật. Tên được phép có tiếng Việt/số/ký tự tên thông thường; không chứa ký tự điều khiển.
 - Mô tả hiệp hội tối đa 4.000 ký tự, địa chỉ tối đa 500. Mô tả sự kiện/biểu quyết/khảo sát tối đa 10.000; mô tả mỗi hoạt động lịch trình tối đa 2.000. Nội dung dài được xuống dòng; trường đơn dòng không nhận ký tự điều khiển.
 

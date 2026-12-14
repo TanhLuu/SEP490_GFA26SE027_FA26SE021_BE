@@ -18,13 +18,13 @@
 <text x="385" y="380" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Admin Platform Catalog Controller.Create Plan</tspan></text>
 <line x1="385" y1="327" x2="385" y2="357" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <rect x="100" y="445" width="570" height="59" rx="8" fill="#edf5fc" stroke="#7192b4"/>
-<text x="385" y="468" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Create Plan Command Handler.Validate Ai Models</tspan><tspan x="385" dy="17">Async</tspan></text>
+<text x="385" y="468" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Create Plan Command Handler.Handle</tspan><tspan x="385" dy="17"></tspan></text>
 <line x1="385" y1="415" x2="385" y2="445" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <rect x="100" y="534" width="570" height="58" rx="8" fill="#edf5fc" stroke="#7192b4"/>
 <text x="385" y="557" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Kiểm tra điều kiện nghiệp vụ</tspan></text>
 <line x1="385" y1="504" x2="385" y2="534" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <rect x="100" y="622" width="570" height="58" rx="8" fill="#edf5fc" stroke="#7192b4"/>
-<text x="385" y="645" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Ai Administration Client.Send Async</tspan></text>
+<text x="385" y="645" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Platform Catalog Actions.Save Plan Configuration Async</tspan></text>
 <line x1="385" y1="592" x2="385" y2="622" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <rect x="100" y="710" width="570" height="58" rx="8" fill="#edf5fc" stroke="#7192b4"/>
 <text x="385" y="733" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="385" dy="0">Trả HTTP 201</tspan></text>

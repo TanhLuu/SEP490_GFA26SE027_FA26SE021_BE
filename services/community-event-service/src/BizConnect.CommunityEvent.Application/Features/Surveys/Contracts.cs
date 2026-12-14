@@ -10,14 +10,14 @@ public sealed record SurveyWriteRequest(string Title, string? Description = null
 public sealed record SurveySubmitRequest(IReadOnlyList<SurveyAnswerInput> Answers);
 public sealed record SurveyOptionDto(Guid OptionId, string OptionText, int SortOrder);
 public sealed record SurveyQuestionDto(Guid QuestionId, string QuestionText, SurveyQuestionType QuestionType, bool IsRequired, int SortOrder, IReadOnlyList<SurveyOptionDto> Options);
-public sealed record SurveyDto(Guid SurveyId, Guid TenantId, string Title, string? Description, string Status, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, Guid CreatedByAccountId, DateTimeOffset CreatedAt, IReadOnlyList<SurveyAudienceInput> Audiences, IReadOnlyList<SurveyQuestionDto> Questions)
+public sealed record SurveyDto(Guid SurveyId, Guid TenantId, string Title, string? Description, string Status, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, Guid CreatedByAccountId, DateTimeOffset CreatedAt, IReadOnlyList<SurveyAudienceInput> Audiences, IReadOnlyList<SurveyQuestionDto> Questions, string? CancellationReason = null)
 {
     public static IReadOnlyList<SurveyQuestionDto> Questionnaire(Survey survey) => survey.Questions.OrderBy(q => q.SortOrder).ThenBy(q => q.QuestionId).Select(q => new SurveyQuestionDto(q.QuestionId, q.QuestionText, q.QuestionType, q.IsRequired, q.SortOrder, q.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.OptionId).Select(o => new SurveyOptionDto(o.OptionId, o.OptionText, o.SortOrder)).ToArray())).ToArray();
-    public static SurveyDto From(Survey survey, DateTimeOffset? now = null) => new(survey.SurveyId, survey.TenantId, survey.Title, survey.Description, SurveyRules.DisplayStatus(survey, now ?? DateTimeOffset.UtcNow), survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, survey.CreatedByAccountId, survey.CreatedAt, survey.Audiences.Select(a => new SurveyAudienceInput(a.AudienceType, a.AudienceId)).ToArray(), Questionnaire(survey));
+    public static SurveyDto From(Survey survey, DateTimeOffset? now = null) => new(survey.SurveyId, survey.TenantId, survey.Title, survey.Description, SurveyRules.DisplayStatus(survey, now ?? DateTimeOffset.UtcNow), survey.AnonymousResponse, survey.OpensAt, survey.ClosesAt, survey.CreatedByAccountId, survey.CreatedAt, survey.Audiences.Select(a => new SurveyAudienceInput(a.AudienceType, a.AudienceId)).ToArray(), Questionnaire(survey), survey.CancellationReason);
 }
 
 /// <summary>Status is the display status (OPEN, CLOSED, CANCELLED…). After submitting a survey that is not anonymous, Questions and MyAnswers return the company's own answers read-only; an anonymous response is never linked back to the company.</summary>
-public sealed record SurveyParticipationDto(Guid SurveyId, string Title, string? Description, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, IReadOnlyList<SurveyQuestionDto> Questions, bool AlreadySubmitted = false, string Status = "OPEN", DateTimeOffset? SubmittedAt = null, IReadOnlyList<SurveyOwnAnswerDto>? MyAnswers = null);
+public sealed record SurveyParticipationDto(Guid SurveyId, string Title, string? Description, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, IReadOnlyList<SurveyQuestionDto> Questions, bool AlreadySubmitted = false, string Status = "OPEN", DateTimeOffset? SubmittedAt = null, IReadOnlyList<SurveyOwnAnswerDto>? MyAnswers = null, string? CancellationReason = null);
 public sealed record SurveyOwnAnswerDto(Guid QuestionId, string? TextValue, decimal? NumberValue, IReadOnlyList<Guid> OptionIds);
 public sealed record SurveyOwnResponse(DateTimeOffset SubmittedAt, IReadOnlyList<SurveyOwnAnswerDto> Answers);
 public sealed record SurveySummary(Guid SurveyId, Guid TenantId, string Title, string Status, bool AnonymousResponse, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, bool AlreadySubmitted = false, int QuestionCount = 0);
@@ -60,8 +60,9 @@ public interface ISurveyResultStore
     Task<PageResult<SurveyResponseDetail>> ResponsesAsync(Guid tenantId, Guid surveyId, PageRequest page, CancellationToken ct);
 }
 
-public sealed record SurveyMemberPage(Guid[] CompanyIds, Guid[] AccountIds, bool HasMore);
+/// <param name="NextAfter">Cursor for the next page (the last company of this one).</param>
+public sealed record SurveyMemberPage(Guid[] CompanyIds, Guid[] AccountIds, bool HasMore, Guid? NextAfter = null);
 public interface ISurveyAudiencePageReader
 {
-    Task<SurveyMemberPage> PageAsync(Survey survey, int page, CancellationToken ct);
+    Task<SurveyMemberPage> PageAsync(Survey survey, int page, Guid? after, CancellationToken ct);
 }

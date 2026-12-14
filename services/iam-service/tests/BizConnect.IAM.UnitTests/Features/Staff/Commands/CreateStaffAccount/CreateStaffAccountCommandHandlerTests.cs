@@ -12,6 +12,15 @@ public sealed class CreateStaffAccountCommandHandlerTests
     private readonly AssociationWorld _w = new();
 
     [Fact]
+    public async Task EmptyRoleDoesNotCreateAnAccount()
+    {
+        var empty = _w.H.Rbac.SeedCustom(_w.Tenant, "EMPTY");
+        var before = _w.H.Accounts.Accounts.Count;
+        await Expect.Failure(() => _w.CreateStaff(role: empty.RoleId), "STAFF_ROLE_EMPTY");
+        Assert.Equal(before, _w.H.Accounts.Accounts.Count);
+    }
+
+    [Fact]
     public async Task CreatesStaffWithTemporaryPasswordAndRole()
     {
         var result = await _w.CreateStaff();
@@ -20,6 +29,7 @@ public sealed class CreateStaffAccountCommandHandlerTests
         Assert.Equal("staff@hiephoi.vn", account.Email);
         Assert.True(_w.H.Accounts.Credentials[result.AccountId].MustChangePassword);
         Assert.Equal("H:" + _w.H.StaffSender.LastPassword, _w.H.Accounts.Credentials[result.AccountId].PasswordHash);
+        Assert.Equal(16, _w.H.StaffSender.LastPassword!.Length);
         var assignment = _w.H.Rbac.Assignments.Single(a => a.AssignmentId == result.AssignmentId);
         Assert.Equal((_w.Editor.RoleId, ScopeType.TENANT, _w.Tenant), (assignment.RoleId, assignment.TargetScopeType, assignment.TargetScopeId!.Value));
         Assert.True(result.EmailSent);

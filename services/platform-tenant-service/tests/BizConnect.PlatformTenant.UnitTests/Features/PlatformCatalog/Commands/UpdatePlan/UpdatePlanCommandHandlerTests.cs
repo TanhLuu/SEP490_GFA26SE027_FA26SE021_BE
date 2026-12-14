@@ -17,7 +17,7 @@ public sealed class UpdatePlanCommandHandlerTests
     private PlatformCatalogActions Actions() => new(_store, _store, _store, _store, _tenant, _clock, new TenantOperationsActions(_tenant));
 
     private Task<PlatformPlanResponse> Update(PlanConfigurationRequest? configuration = null) =>
-        new UpdatePlanCommandHandler(_store, _store, _clock, Actions(), _ai).Handle(new(_store.Plans[0].PlanId, new("Renamed", "Description", CatalogStatus.ACTIVE, configuration)), default);
+        new UpdatePlanCommandHandler(_store, _store, _clock, Actions()).Handle(new(_store.Plans[0].PlanId, new("Renamed", "Description", CatalogStatus.ACTIVE, configuration)), default);
 
     [Fact]
     public async Task UpdatesMetadataWithoutReplacingPurchasedSnapshot()
@@ -36,7 +36,7 @@ public sealed class UpdatePlanCommandHandlerTests
     [Fact]
     public async Task NonExistentPlanThrowsNotFound()
     {
-        var handler = new UpdatePlanCommandHandler(_store, _store, _clock, Actions(), _ai);
+        var handler = new UpdatePlanCommandHandler(_store, _store, _clock, Actions());
         await Assert.ThrowsAsync<NotFoundException>(
             () => handler.Handle(new(Guid.NewGuid(), new("Renamed", "Description", CatalogStatus.ACTIVE, null)), default));
     }

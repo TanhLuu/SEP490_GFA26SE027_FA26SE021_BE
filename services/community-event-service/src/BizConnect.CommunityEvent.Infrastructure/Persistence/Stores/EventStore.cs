@@ -53,6 +53,7 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
 
     public async Task<IReadOnlyList<EventRegistration>> WaitingAsync(Guid eventId, int limit, CancellationToken ct) => await db.EventRegistrations.Where(r => r.EventId == eventId && r.Status == EventRegistrationStatus.WAITLISTED).OrderBy(r => r.RegisteredAt).ThenBy(r => r.RegistrationId).Take(limit).ToArrayAsync(ct);
     // Schedule-only edits must advance the aggregate token even with a fixed/coarse clock.
+    public Task<bool> AnyAttendanceAsync(Guid eventId, CancellationToken ct) => db.Attendances.AsNoTracking().AnyAsync(a => a.EventId == eventId, ct);
     public void MarkEventChanged(Event e) => db.Entry(e).Property(x => x.UpdatedAt).IsModified = true;
     public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => db.Events.AsNoTracking().Include(e => e.Schedule).SingleOrDefaultAsync(e => e.TenantId == tenant && e.EventId == id, ct);
     public async Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct)
@@ -61,10 +62,11 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
                     join e in db.Events on r.EventId equals e.EventId
                     where e.TenantId == tenant && e.EventId == eventId
                     select r;
-        return await query.GroupBy(r => r.EventId).Select(g => new EventRegistrationCounts(
+        var counts = await query.GroupBy(r => r.EventId).Select(g => new EventRegistrationCounts(
             g.Count(r => r.Status == EventRegistrationStatus.CONFIRMED),
             g.Count(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT),
-            g.Count(r => r.Status == EventRegistrationStatus.WAITLISTED))).SingleOrDefaultAsync(ct) ?? new(0, 0, 0);
+            g.Count(r => r.Status == EventRegistrationStatus.WAITLISTED), 0)).SingleOrDefaultAsync(ct) ?? new(0, 0, 0);
+        return counts with { AttendedCount = await db.Attendances.AsNoTracking().CountAsync(a => a.EventId == eventId, ct) };
     }
     public async Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null)
     {
@@ -80,13 +82,20 @@ public sealed class EventStore(CommunityEventDbContext db, TimeProvider clock) :
         var now = clock.GetUtcNow();
         var accountId = participant?.AccountId;
         if (view == "upcoming")
-            query = query.Where(e => e.EndsAt > now && e.Status != EventStatus.CANCELLED);
+            // A participant is not offered an event that is being cancelled; organizers still see it.
+            query = query.Where(e => e.EndsAt > now && e.Status != EventStatus.CANCELLED && (participant == null || e.Status != EventStatus.CANCELLING));
         if (participant is not null && view == "past")
             query = query.Where(e => e.EndsAt <= now || e.Status == EventStatus.CANCELLED);
+        // "My registrations" lists what is still ahead (including an event being cancelled, so the company can follow it);
+        // once an event ends it moves to "past".
         if (participant is not null && view == "registered")
-            query = query.Where(e => db.EventRegistrations.Any(r => r.EventId == e.EventId && r.AccountId == participant.AccountId && r.Status != EventRegistrationStatus.CANCELLED));
+            query = query.Where(e => e.EndsAt > now && e.Status != EventStatus.CANCELLED && db.EventRegistrations.Any(r => r.EventId == e.EventId && r.AccountId == participant.AccountId && r.Status != EventRegistrationStatus.CANCELLED));
         var total = await query.LongCountAsync(ct);
-        var items = await query.OrderBy(e => e.StartsAt).ThenBy(e => e.EventId).Skip(page.Offset).Take(page.PageSize).Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText, accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId).OrderBy(r => r.Status == EventRegistrationStatus.CANCELLED).ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).Select(r => (EventRegistrationStatus? )r.Status).FirstOrDefault(), e.Capacity, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED), e.FeeAmount, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.WAITLISTED))).ToArrayAsync(ct);
+        // Past events are read newest first; everything else soonest first.
+        var ordered = participant is not null && view == "past" ? query.OrderByDescending(e => e.StartsAt).ThenBy(e => e.EventId) : query.OrderBy(e => e.StartsAt).ThenBy(e => e.EventId);
+        var items = await ordered.Skip(page.Offset).Take(page.PageSize).Select(e => new EventSummary(e.EventId, e.Title, e.Visibility, e.Status, e.StartsAt, e.EndsAt, e.PaymentRequired, e.VenueName, e.AddressText, accountId == null ? null : db.EventRegistrations.Where(r => r.EventId == e.EventId && r.AccountId == accountId).OrderBy(r => r.Status == EventRegistrationStatus.CANCELLED).ThenByDescending(r => r.RegisteredAt).ThenByDescending(r => r.RegistrationId).Select(r => (EventRegistrationStatus? )r.Status).FirstOrDefault(), e.Capacity, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.CONFIRMED), e.FeeAmount, db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.WAITLISTED),
+            db.EventRegistrations.Count(r => r.EventId == e.EventId && r.Status == EventRegistrationStatus.PENDING_PAYMENT), e.RegistrationOpensAt, e.RegistrationClosesAt,
+            accountId == null ? null : db.Attendances.Where(a => a.EventId == e.EventId && db.EventRegistrations.Any(r => r.RegistrationId == a.RegistrationId && r.AccountId == accountId)).Select(a => (DateTimeOffset?)a.CheckedInAt).FirstOrDefault())).ToArrayAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 

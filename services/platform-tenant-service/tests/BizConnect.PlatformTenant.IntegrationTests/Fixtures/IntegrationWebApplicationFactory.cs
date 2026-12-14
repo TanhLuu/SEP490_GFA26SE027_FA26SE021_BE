@@ -83,7 +83,17 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
             services.RemoveAll<IamUserClient>();
             services.AddScoped(sp => new IamUserClient(new HttpClient(Iam), sp.GetRequiredService<IHttpContextAccessor>(), sp.GetRequiredService<IOptions<JwtOptions>>()));
             services.RemoveAll<ITenantStorageProvisioner>(); services.AddSingleton<ITenantStorageProvisioner>(Storage);
+            // The document catalog lives in Company & Membership; tests read a fixed list.
+            services.RemoveAll<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog>();
+            services.AddSingleton<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog>(new StubDocumentCatalog());
         });
     }
     protected override void Dispose(bool disposing) { base.Dispose(disposing); if (disposing) rsa.Dispose(); }
+}
+
+public sealed class StubDocumentCatalog : BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog
+{
+    public Task<IReadOnlyList<BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationDocumentType>> ListAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationDocumentType>>(
+            [new("ESTABLISHMENT", "Quyết định thành lập", null, true)]);
 }

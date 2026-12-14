@@ -34,11 +34,48 @@ public static class EventRules
             throw new EventStateException("Stale event version.");
     }
 
+    /// <summary>A draft is discarded freely; a published event is cancelled only with a reason, which registrants are told.</summary>
+    public static void Cancel(Event entity, string? reason, DateTimeOffset now)
+    {
+        var clean = InputValidation.Text(reason, 500, "reason", required: entity.Status != EventStatus.DRAFT, multiline: true);
+        Transition(entity, "cancel", now);
+        entity.CancellationReason = clean;
+    }
+
     public static void Update(Event entity, EventConfiguration c, DateTimeOffset now)
     {
-        // No approved safe post-publication structural edit policy exists yet.
+        // A published event changes through UpdatePublished, which keeps its announced terms.
         if (entity.Status != EventStatus.DRAFT)
             throw new EventStateException("Published configuration is immutable.");
+        Apply(entity, c, now);
+    }
+
+    /// <summary>Edits after publishing, until the event ends: wording, place, schedule and capacity (never below the seats
+    /// already taken); the times only before the event starts. Fee and audience stay as announced because registrations
+    /// and payments depend on them. Returns whether the time or place changed, which registrants must be told.</summary>
+    public static bool UpdatePublished(Event entity, EventConfiguration c, long occupied, DateTimeOffset now)
+    {
+        if (entity.Status is not (EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED))
+            throw new EventStateException("Published configuration is immutable.");
+        ArgumentNullException.ThrowIfNull(c);
+        if (c.PaymentRequired != entity.PaymentRequired || c.PaymentRequired && c.FeeAmount != entity.FeeAmount || c.Visibility != entity.Visibility)
+            throw new EventStateException("Fee and audience cannot change after publishing.", "EVENT_PUBLISHED_TERMS_LOCKED");
+        var timesChanged = c.StartsAt.ToUniversalTime() != entity.StartsAt || c.EndsAt.ToUniversalTime() != entity.EndsAt ||
+            c.RegistrationOpensAt?.ToUniversalTime() != entity.RegistrationOpensAt || c.RegistrationClosesAt?.ToUniversalTime() != entity.RegistrationClosesAt;
+        if (timesChanged && (now >= entity.StartsAt || c.StartsAt <= now))
+            throw new EventStateException("Times cannot change once the event has started.", "EVENT_STARTED_TIMES_LOCKED");
+        // A closed registration is not reopened by moving its window; the rest of the event can still be edited.
+        if (entity.Status == EventStatus.CLOSED && (c.RegistrationOpensAt?.ToUniversalTime() != entity.RegistrationOpensAt || c.RegistrationClosesAt?.ToUniversalTime() != entity.RegistrationClosesAt))
+            throw new EventStateException("Registration times cannot change once registration has closed.", "EVENT_REGISTRATION_TIMES_LOCKED");
+        if (c.Capacity is { } capacity && capacity < occupied)
+            throw new InputValidationException("EVENT_CAPACITY_BELOW_TAKEN", "capacity");
+        var before = (entity.StartsAt, entity.EndsAt, entity.VenueName, entity.AddressText, entity.OnlineUrl);
+        Apply(entity, c, now);
+        return before != (entity.StartsAt, entity.EndsAt, entity.VenueName, entity.AddressText, entity.OnlineUrl);
+    }
+
+    private static void Apply(Event entity, EventConfiguration c, DateTimeOffset now)
+    {
         ArgumentNullException.ThrowIfNull(c);
         InputValidation.Text(c.Title, 250, "title", required: true);
         InputValidation.Text(c.Description, 10000, "description", multiline: true);
@@ -84,13 +121,20 @@ public static class EventRules
             InputValidation.Require(!string.IsNullOrWhiteSpace(entity.VenueName) || !string.IsNullOrWhiteSpace(entity.AddressText) || !string.IsNullOrWhiteSpace(entity.OnlineUrl), "EVENT_LOCATION_REQUIRED", "venueName");
         }
 
+        // To open earlier than scheduled, the organizer moves the opening time.
+        if (entity.Status == EventStatus.PUBLISHED && operation == "open" && entity.RegistrationOpensAt > now)
+            throw new EventStateException("Registration opens at its scheduled time.", "EVENT_REGISTRATION_NOT_YET_OPEN");
         var next = (entity.Status, operation) switch
         {
             (EventStatus.DRAFT, "publish") => EventStatus.PUBLISHED,
             (EventStatus.PUBLISHED, "open")when now < entity.StartsAt && (entity.RegistrationClosesAt is null || now < entity.RegistrationClosesAt) => EventStatus.OPEN,
             (EventStatus.OPEN, "close") => EventStatus.CLOSED,
+            // A published event whose registration never opened is closed once it starts, so it can still complete.
+            (EventStatus.PUBLISHED, "close")when now >= entity.StartsAt => EventStatus.CLOSED,
             (EventStatus.CLOSED, "complete")when now >= entity.EndsAt => EventStatus.COMPLETED,
-            (EventStatus.DRAFT or EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED, "cancel") => EventStatus.CANCELLED,
+            (EventStatus.DRAFT or EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED, "cancel") => entity.PaymentRequired && entity.Status != EventStatus.DRAFT
+                ? EventStatus.CANCELLING : EventStatus.CANCELLED,
+            (EventStatus.CANCELLING, "finish-cancellation") => EventStatus.CANCELLED,
             _ => throw new EventStateException()};
         entity.Status = next;
         entity.UpdatedAt = now.ToUniversalTime();
@@ -104,7 +148,7 @@ public static class EventRules
 
     public static void EnsureCanCancelRegistration(Event entity, DateTimeOffset now)
     {
-        if (entity.Status == EventStatus.COMPLETED || (entity.Status != EventStatus.CANCELLED && now >= entity.StartsAt))
+        if (entity.Status is EventStatus.COMPLETED or EventStatus.CANCELLING || (entity.Status != EventStatus.CANCELLED && now >= entity.StartsAt))
             throw new EventStateException("Cancellation is closed.");
     }
 }

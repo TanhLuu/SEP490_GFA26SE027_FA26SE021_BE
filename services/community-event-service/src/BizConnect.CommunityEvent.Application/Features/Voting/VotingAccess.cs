@@ -24,15 +24,15 @@ internal static class VotingAccess
             throw new ForbiddenException();
     }
 
-    /// <summary>Runs a change on the locked session and records the opening or result publication it causes.</summary>
+    /// <summary>Runs a change on the locked session and records the opening (when the voter list is taken) or result publication it causes.</summary>
     public static Task<T> WithLockAsync<T>(IVotingStore repository, IOutboxStore outbox, Guid tenant, Guid id, Func<VotingSession, Task<T>> work,
         CancellationToken ct) => repository.WithLockedAsync(tenant, id, async entity =>
     {
         var session = entity ?? throw new NotFoundException();
-        var previousStatus = session.Status;
+        var previousSnapshot = session.EligibilitySnapshottedAt;
         var previousPublication = session.PublishedAt;
         var result = await work(session);
-        if (previousStatus == VotingSessionStatus.DRAFT && session.Status == VotingSessionStatus.OPEN || previousPublication is null && session.PublishedAt is not null)
+        if (previousSnapshot is null && session.EligibilitySnapshottedAt is not null || previousPublication is null && session.PublishedAt is not null)
             outbox.Append(CommunityLifecycleMessages.Voting(session, session.PublishedAt is not null, session.PublishedAt ?? session.EligibilitySnapshottedAt!.Value));
         return result;
     }, ct);

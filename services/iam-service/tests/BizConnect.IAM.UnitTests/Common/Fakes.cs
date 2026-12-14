@@ -363,9 +363,15 @@ public sealed class InMemoryAuthorizationStore : IAuthorizationStore
         => Task.FromResult(Roles.Values.FirstOrDefault(r => r.RoleType == RoleType.SYSTEM && r.Code == code));
     public Task<bool> RoleCodeExistsAsync(string code, OwnerScopeType type, Guid? id, CancellationToken ct)
         => Task.FromResult(Roles.Values.Any(r => r.Code == code && r.OwnerScopeType == type && r.OwnerScopeId == id));
+    public Task<bool> RoleNameTakenAsync(string name, OwnerScopeType type, Guid? id, Guid? exceptRoleId, CancellationToken ct)
+        => Task.FromResult(Roles.Values.Any(r => r.OwnerScopeType == type && r.OwnerScopeId == id && r.RoleId != exceptRoleId
+            && string.Join(' ', r.Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Equals(name, StringComparison.OrdinalIgnoreCase)));
+    public Task<int> ActiveHoldersAsync(Guid roleId, DateTimeOffset now, CancellationToken ct)
+        => Task.FromResult(Assignments.Count(a => a.RoleId == roleId && a.Status == RoleAssignmentStatus.ACTIVE && a.RevokedAt == null && (a.ExpiresAt == null || a.ExpiresAt > now)));
     public Task<Page<RoleView>> RolesAsync(OwnerScopeType type, Guid? id, int page, int size, CancellationToken ct)
     {
-        var items = Roles.Values.Where(r => r.OwnerScopeType == type && r.OwnerScopeId == id).Select(ScopeRules.View).ToList();
+        var items = Roles.Values.Where(r => r.OwnerScopeType == type && r.OwnerScopeId == id)
+            .Select(r => ScopeRules.View(r) with { ActiveHolders = Assignments.Count(a => a.RoleId == r.RoleId && a.Status == RoleAssignmentStatus.ACTIVE) }).ToList();
         return Task.FromResult(new Page<RoleView>(items.Skip((page - 1) * size).Take(size).ToList(), page, size, items.Count));
     }
     public Task<IReadOnlyList<PermissionView>> RolePermissionsAsync(Guid id, CancellationToken ct)

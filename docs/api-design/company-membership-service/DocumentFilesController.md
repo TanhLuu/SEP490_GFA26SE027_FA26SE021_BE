@@ -17,6 +17,8 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 6 | `GET` | `/api/membership-applications/{id}/approved-business-documents/{documentId}/download` | `ApprovedBusinessOwnerDownload` | [Chi tiết](#6-get-apimembership-applicationsidapproved-business-documentsdocumentiddownload) |
 | 7 | `GET` | `/api/association/tenants/{tenantId}/membership-applications/{id}/approved-business-documents/{documentId}/view` | `ApprovedBusinessReviewView` | [Chi tiết](#7-get-apiassociationtenantstenantidmembership-applicationsidapproved-business-documentsdocumentidview) |
 
+Hồ sơ đăng ký doanh nghiệp hiện tại gồm cả tệp giữ lại khi bổ sung, tối đa 20 tệp, 5 tệp mỗi loại và 50 MB tổng cộng. Khi được yêu cầu bổ sung, doanh nghiệp có thể gỡ tệp rồi tải bản thay thế. Tệp từng nộp được giữ cho SA đối chiếu qua danh sách và API xem tệp quản trị (`removedAt` khác null). Tệp đã gỡ không tính vào hồ sơ hiện tại hoặc điều kiện đủ giấy tờ.
+
 ## 1. POST /api/business-registrations/{id}/documents/upload
 
 Action: `RegistrationUpload`.
@@ -134,8 +136,8 @@ Schema `BusinessRegistrationDocumentView` (ví dụ):
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `DOCUMENT_BINARY_MISSING` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `DOCUMENT_CHECKSUM_MISMATCH` | Checksum của nội dung file không khớp giá trị đã lưu. |
-| 409 | `DOCUMENT_TYPE_ALREADY_UPLOADED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `DOCUMENT_TYPE_ALREADY_UPLOADED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `DOCUMENT_TYPE_FILE_LIMIT_REACHED` | Loại giấy tờ đã đủ 5 tệp đang có trong hồ sơ. |
+| 409 | `DOCUMENT_TYPE_FILE_LIMIT_REACHED` | Loại giấy tờ đã đủ 5 tệp đang có trong hồ sơ. |
 | 409 | `DOCUMENT_TYPE_NOT_ACTIVE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `INVALID_DOCUMENT_EVIDENCE` | Thông tin yêu cầu không hợp lệ. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

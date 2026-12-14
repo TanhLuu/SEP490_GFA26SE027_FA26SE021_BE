@@ -27,7 +27,8 @@ public sealed class DispatchNoticeDeliveryCommandHandler(INoticeDeliveryStore de
             var root = payload.RootElement;
             var notice = await notices.FindAsync(root.GetProperty("tenantId").GetGuid(), root.GetProperty("noticeId").GetGuid(), ct);
             if (notice is not null && message.EventType == NoticeMessages.Sent)
-                await DeliverPageAsync(notice, root.GetProperty("page").GetInt32(), now, ct);
+                await DeliverPageAsync(notice, root.GetProperty("page").GetInt32(),
+                    root.TryGetProperty("after", out var last) && last.ValueKind == JsonValueKind.String ? last.GetGuid() : null, now, ct);
             else if (notice is not null && message.EventType == NoticeMessages.Reminder)
                 await RemindAsync(notice, root.GetProperty("originalEventId").GetGuid(),
                     root.TryGetProperty("after", out var after) && after.ValueKind == JsonValueKind.String ? after.GetGuid() : null, now, ct);
@@ -45,11 +46,11 @@ public sealed class DispatchNoticeDeliveryCommandHandler(INoticeDeliveryStore de
         return true;
     }, ct);
 
-    private async Task DeliverPageAsync(AssociationNotice notice, int page, DateTimeOffset now, CancellationToken ct)
+    private async Task DeliverPageAsync(AssociationNotice notice, int page, Guid? after, DateTimeOffset now, CancellationToken ct)
     {
         if (page is < 1 or > 10000)
             throw new InvalidOperationException();
-        var found = await audience.PageAsync(notice, page, ct);
+        var found = await audience.PageAsync(notice, page, after, ct);
         if (found.Owners.Count > 0)
         {
             var (title, body) = NoticeMessages.Text(notice, reminder: false);
@@ -62,7 +63,7 @@ public sealed class DispatchNoticeDeliveryCommandHandler(INoticeDeliveryStore de
         {
             var next = BatchId($"community-notice-step:{notice.NoticeId:D}:{page + 1}");
             outbox.Append(OutboxMessageRules.CreatePending(new MessageData(next, NoticeMessages.Sent, 1,
-                JsonSerializer.Serialize(new { eventId = next, tenantId = notice.TenantId, noticeId = notice.NoticeId, page = page + 1 }), now,
+                JsonSerializer.Serialize(new { eventId = next, tenantId = notice.TenantId, noticeId = notice.NoticeId, page = page + 1, after = found.NextAfter }), now,
                 "AssociationNotice", notice.NoticeId)));
         }
         else

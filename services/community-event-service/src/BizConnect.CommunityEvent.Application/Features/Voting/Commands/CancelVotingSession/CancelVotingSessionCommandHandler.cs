@@ -7,7 +7,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Voting.Commands.CancelVotingSession;
-public sealed class CancelVotingSessionCommandHandler(ICommunityAccessAuthorizer authorizer, IVotingFeatureGate feature, IOutboxStore outbox, IVotingStore repository) : IRequestHandler<CancelVotingSessionCommand, VotingDto>
+public sealed class CancelVotingSessionCommandHandler(TimeProvider clock, ICommunityAccessAuthorizer authorizer, IVotingFeatureGate feature, IOutboxStore outbox, IVotingStore repository) : IRequestHandler<CancelVotingSessionCommand, VotingDto>
 {
     public async Task<VotingDto> Handle(CancelVotingSessionCommand message, CancellationToken ct)
     {
@@ -16,7 +16,10 @@ public sealed class CancelVotingSessionCommandHandler(ICommunityAccessAuthorizer
         await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_MANAGE, ct);
         return await VotingAccess.WithLockAsync(repository, outbox, tenant, id, s =>
         {
-            VotingSessionRules.Cancel(s);
+            var wasOpen = s.Status == VotingSessionStatus.OPEN;
+            VotingSessionRules.Cancel(s, message.Reason);
+            if (wasOpen)
+                outbox.Append(CommunityLifecycleMessages.VotingUpdate(s, $"Biểu quyết đã bị hủy. Lý do: {s.CancellationReason}", clock.GetUtcNow()));
             return Task.FromResult(VotingDto.From(s));
         }, ct);
     }

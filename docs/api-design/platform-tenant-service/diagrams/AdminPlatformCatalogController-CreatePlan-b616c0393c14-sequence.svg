@@ -14,14 +14,14 @@
 <text x="525.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="525.0" dy="0">Create Plan Command</tspan><tspan x="525.0" dy="16">Handler</tspan></text>
 <line x1="525.0" y1="122" x2="525.0" y2="670" stroke="#97aabe" stroke-dasharray="5 5"/>
 <rect x="638.0" y="60" width="154" height="62" rx="7" fill="#eaf2fb" stroke="#7192b4"/>
-<text x="715.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="715.0" dy="0">Ai Administration</tspan><tspan x="715.0" dy="16">Client</tspan></text>
+<text x="715.0" y="80" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="715.0" dy="0">Platform Catalog</tspan><tspan x="715.0" dy="16">Actions</tspan></text>
 <line x1="715.0" y1="122" x2="715.0" y2="670" stroke="#97aabe" stroke-dasharray="5 5"/>
 <line x1="145.0" y1="138" x2="335.0" y2="138" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <text x="240.0" y="112" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="240.0" dy="0">POST Create Plan</tspan></text>
 <line x1="335.0" y1="210" x2="525.0" y2="210" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
-<text x="430.0" y="184" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="430.0" dy="0">Validate Ai Models Async</tspan></text>
+<text x="430.0" y="184" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="430.0" dy="0">Handle</tspan></text>
 <line x1="525.0" y1="282" x2="715.0" y2="282" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
-<text x="620.0" y="256" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="620.0" dy="0">Send Async</tspan></text>
+<text x="620.0" y="256" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="620.0" dy="0">Save Plan Configuration Async</tspan></text>
 <line x1="715.0" y1="354" x2="525.0" y2="354" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
 <text x="620.0" y="328" text-anchor="middle" fill="#172b4d" font-size="12"><tspan x="620.0" dy="0">Trả kết quả / lỗi</tspan></text>
 <line x1="525.0" y1="426" x2="335.0" y2="426" stroke="#466582" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>

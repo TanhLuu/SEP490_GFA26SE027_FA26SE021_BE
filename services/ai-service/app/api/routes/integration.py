@@ -228,6 +228,6 @@ async def classify(body: ClassifyBody, request: Request, call: Call):
 async def assistant_limits(request: Request, call: Call):
     if call.subject != 'company-membership-service':
         raise BoundaryError('AI_AUTH_CALLER_FORBIDDEN', 403)
-    from app.features.entitlement.usage_policy import effective_settings
-    settings = await effective_settings(request.app.state.database, request.app.state.settings)
+    from app.features.execution.runtime_settings import pin_settings
+    settings = pin_settings(request.app.state.settings)
     return response(request, call, dict(max_question_chars=settings.assistant_max_input_chars))

@@ -8,7 +8,7 @@ Bộ seed tạo:
   - tài khoản nhận tiền PayOS,
   - 5 nhân sự `aaNc1`–`aaNc5` với 5 vai trò khác nhau.
 - **105 doanh nghiệp** `b1`–`b105@gmail.com`, đều có hồ sơ đã duyệt (riêng b23 để chờ SA duyệt) và bài BUY/SELL.
-- **Hội viên** cho các hiệp hội. Hiệp hội 1 và 2 có đủ các trường hợp: đơn chờ duyệt, đơn nháp, đơn đã rút, đơn bị từ chối, lời mời, chờ đóng phí, đình chỉ, đã hủy, sắp hết hạn.
+- **Hội viên** cho các hiệp hội. Hiệp hội 1 và 2 có đủ các trường hợp: đơn chờ duyệt, đơn đã rút, đơn bị từ chối, lời mời, chờ đóng phí, đình chỉ, đã hủy, sắp hết hạn.
 - **Nội dung:**
   - tin tức, thông báo, sự kiện (có vé thu phí),
   - khảo sát, biểu quyết,
@@ -95,3 +95,5 @@ Tài khoản đã tự tạo thêm một hồ sơ khác được liệt kê ở 
 - **SMTP được tắt trong suốt quá trình seed**, nên không email nào được gửi. Các địa chỉ `aaN@gmail.com`, `bN@gmail.com` là hộp thư Gmail thật của người khác: sau khi bật lại SMTP, tránh dùng chức năng gửi email tới chúng.
 - **MFA của AA:** bộ seed tạm cài MFA để thao tác thay AA, rồi gỡ ở bước `finalize`. Lần đăng nhập đầu, AA sẽ được yêu cầu tự cài MFA.
 - **File tạm:** token và khóa TOTP tạm nằm trong `%LOCALAPPDATA%\Temp\bizconnect-seed` và được xóa ở bước `finalize`.
+
+Model AI được chuẩn bị trong cấu hình triển khai. Seed catalog chỉ tạo quyền lợi và lượt sử dụng, không tạo/sửa model, provider hoặc số suất.

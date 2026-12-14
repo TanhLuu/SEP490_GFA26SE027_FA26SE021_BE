@@ -12,7 +12,7 @@ public sealed class ReverificationInput
     [Required, MinLength(1), MaxLength(10)]
     public string[] DocumentTypes { get; init; } = [];
 
-    [Range(1, 90)]
+    [Range(1, 14)]
     public int DueDays { get; init; } = CompanyVerificationRules.DefaultDueDays;
 
     [Required]

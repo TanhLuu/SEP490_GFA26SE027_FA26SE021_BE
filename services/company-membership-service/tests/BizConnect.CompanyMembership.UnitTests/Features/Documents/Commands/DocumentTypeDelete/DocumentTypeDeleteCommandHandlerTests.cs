@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.UnitTests.Common;
 using Xunit;
 using BizConnect.CompanyMembership.Application.Common;
@@ -26,5 +27,16 @@ public sealed class DocumentTypeDeleteCommandHandlerTests
         Assert.Empty(_store.Rows<RegistrationDocumentType>());
         Assert.Single(_store.Removed);
         Assert.Equal(1, _store.Saves);
+    }
+
+    [Fact]
+    public async Task TypeAnOpenRequestAsksForIsKept()
+    {
+        var row = _store.Seed(TestData.DocumentType());
+        _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION,
+            Status = VerificationCaseStatus.SUBMITTED, RequestedDocumentTypes = ["ESTABLISHMENT"], CreatedAt = TestData.Now, UpdatedAt = TestData.Now });
+
+        await Expect.Failure(() => Delete(row), "DOCUMENT_TYPE_REQUESTED");
+        Assert.Single(_store.Rows<RegistrationDocumentType>());
     }
 }

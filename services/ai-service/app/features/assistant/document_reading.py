@@ -58,18 +58,6 @@ def retrieval_request(command, top_k):
         association_document_ids=command.association_document_ids, top_k=top_k)
 
 
-async def collect_hits(grounded, command, queries, summary, *, question=None):
-    """Compatibility entry point; summaries use the same spread policy as the workflow."""
-    maximum = min(grounded.settings.document_read_max_chunks, grounded.settings.rag_max_top_k)
-    request = retrieval_request(command, maximum)
-    if summary:
-        evidence=await collect_document_evidence(grounded,command,queries,True,'SUMMARIZE_DOCUMENT',
-            question or command.retrieval_query)
-        return evidence.hits,evidence.total
-    ranked=await query_hits(grounded,request,queries,question or command.retrieval_query,maximum)
-    return diverse_hits(ranked,maximum),len(ranked)
-
-
 async def query_hits(grounded,request,queries,question,maximum):
     bundles=[]
     for query in list(dict.fromkeys(queries))[:3]:

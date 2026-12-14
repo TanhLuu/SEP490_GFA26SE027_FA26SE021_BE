@@ -46,6 +46,21 @@ public sealed class UploadTenantChangeAttachmentCommandHandlerTests
 
 
     [Fact]
+    public async Task AReturnedRequestWithFiveReviewedFilesTakesANewOneAfterRemovingOne()
+    {
+        var row = _w.Store.Seed();
+        row.SubmittedAt = TestData.Now.AddDays(-1);
+        for (var i = 0; i < 5; i++)
+            _w.Store.Files.Add(new() { AttachmentId = Guid.NewGuid(), RequestId = row.RequestId, CreatedAt = row.SubmittedAt.Value });
+
+        await Assert.ThrowsAsync<ConflictException>(() => Upload(row));
+        _w.Store.Files[0].RemovedAt = TestData.Now;
+        await Upload(row);
+
+        Assert.Equal((6, 5), (_w.Store.Files.Count, _w.Store.Files.Count(f => f.RemovedAt is null)));
+    }
+
+    [Fact]
     public async Task FileTooSmallThrowsValidationException()
     {
         var row = _w.Store.Seed();

@@ -363,6 +363,8 @@ Action: `Manual`.
 
 Thực hiện thao tác `Manual` của `CheckInController`. Luồng được xử lý bởi `ManualCheckInCommand`.
 
+Lần điểm danh thủ công đầu tiên gửi thông báo `EVENT_REGISTRATION_UPDATED` cho tài khoản của đăng ký ("Hiệp hội đã điểm danh doanh nghiệp lúc …"); điểm danh lặp lại không gửi thêm.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |

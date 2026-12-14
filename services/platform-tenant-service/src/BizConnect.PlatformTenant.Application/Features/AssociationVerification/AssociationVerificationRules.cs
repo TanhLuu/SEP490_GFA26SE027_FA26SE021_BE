@@ -6,7 +6,9 @@ public static class AssociationVerificationRules
 {
     public const string StorageKind = "tenant-legal";
     public const string NoticeEvent = "platform.association.verification.v1";
-    public const int MaximumDocuments = 20, MaximumFileBytes = 5 * 1024 * 1024;
+    public const int MaximumDocuments = 20, MaximumFilesPerType = 5, MaximumFileBytes = 5 * 1024 * 1024;
+    /// <summary>Every document request gives at most 14 days (14 for automatic requests and after a return).</summary>
+    public const int DefaultDueDays = 14, MaximumDueDays = 14;
     public static void Touch(LegalVerificationCase item, DateTimeOffset now)
     {
         item.UpdatedAt = now;

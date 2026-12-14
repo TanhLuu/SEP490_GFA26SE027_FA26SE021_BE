@@ -142,15 +142,15 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
         {
             using var request = CompanyAiTransport.Request(config, environment, clock, tenant, "assistant/limits", JsonContent.Create(new { tenant_id = tenant }));
             using var response = await client.SendAsync(request, ct);
-            await CompanyAiTransport.ErrorAsync(response, "AI_USAGE_POLICY_NOT_CONFIGURED", ct);
+            await CompanyAiTransport.ErrorAsync(response, "AI_CONFIGURATION_INVALID", ct);
             using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
             if (!body.RootElement.GetProperty("max_question_chars").TryGetInt32(out var maximum) || maximum <= 0)
-                throw new BusinessException(503, "AI_USAGE_POLICY_NOT_CONFIGURED");
+                throw new BusinessException(503, "AI_CONFIGURATION_INVALID");
             return maximum;
         }
         catch (Exception error)when (error is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException)
         {
-            throw new BusinessException(503, "AI_USAGE_POLICY_NOT_CONFIGURED");
+            throw new BusinessException(503, "AI_CONFIGURATION_INVALID");
         }
     }
 

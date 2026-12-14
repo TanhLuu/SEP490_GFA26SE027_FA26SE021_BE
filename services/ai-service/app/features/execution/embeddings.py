@@ -1,4 +1,4 @@
-"""Bounded embeddings under the model availability, load and failover policy."""
+"""Bounded embeddings with deployment selection, entitlement checks and shared admission."""
 import json
 import math
 from uuid import uuid4
@@ -40,16 +40,14 @@ class EmbeddingService:
         ticket, selected = None, None
         expected_identity = None
         if cache is not None and cache.usable and settings.query_embedding_cache_seconds > 0:
-            from app.features.entitlement.service import require_entitlement, require_selected_model
+            from app.features.entitlement.service import require_entitlement
             async with database.sessions() as session:
                 entitlement = await require_entitlement(session, tenant)
-            selected = await self.execution.selector.select(request, ai_models=entitlement.ai_models)
-            if entitlement.ai_models is not None:
-                require_selected_model(entitlement, selected)
+            selected = await self.execution.selector.select(request)
             expected_identity = embedding_identity(selected)
             from app.features.execution.feature_scope import current_feature
             ticket = await cache.ticket(tenant, 'embedding', dict(feature=current_feature(), identity=expected_identity, texts=texts,
-                policy=entitlement.ai_models, subscription=entitlement.source_subscription_id,
+                subscription=entitlement.source_subscription_id,
                 plan=entitlement.source_plan_version_id))
             cached = await cache.get(ticket)
             if isinstance(cached, list) and len(cached) == len(texts):

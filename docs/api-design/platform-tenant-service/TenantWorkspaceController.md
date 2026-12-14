@@ -68,7 +68,8 @@ Schema `TenantProfileResponse` (ví dụ):
   "addressText": null,
   "updatedAt": "2026-11-22T09:00:00+07:00",
   "subdomain": null,
-  "legalName": null
+  "legalName": null,
+  "taxId": null
 }
 ```
 
@@ -83,6 +84,7 @@ Schema `TenantProfileResponse` (ví dụ):
 | `updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `subdomain` | Trường `Subdomain` của `TenantProfileResponse` | `string` | Cho phép null | Xem Validation | `null` |
 | `legalName` | Trường `LegalName` của `TenantProfileResponse` | `string` | Cho phép null | Xem Validation | `null` |
+| `taxId` | Mã số thuế của hiệp hội (chỉ đọc; đổi qua yêu cầu thay đổi) | `string` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 
@@ -258,7 +260,8 @@ Schema `TenantProfileResponse` (ví dụ):
   "addressText": null,
   "updatedAt": "2026-11-22T09:00:00+07:00",
   "subdomain": null,
-  "legalName": null
+  "legalName": null,
+  "taxId": null
 }
 ```
 
@@ -273,6 +276,7 @@ Schema `TenantProfileResponse` (ví dụ):
 | `updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `subdomain` | Trường `Subdomain` của `TenantProfileResponse` | `string` | Cho phép null | Xem Validation | `null` |
 | `legalName` | Trường `LegalName` của `TenantProfileResponse` | `string` | Cho phép null | Xem Validation | `null` |
+| `taxId` | Mã số thuế của hiệp hội (chỉ đọc; đổi qua yêu cầu thay đổi) | `string` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 

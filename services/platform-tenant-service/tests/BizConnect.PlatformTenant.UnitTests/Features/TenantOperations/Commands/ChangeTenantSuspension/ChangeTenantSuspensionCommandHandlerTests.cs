@@ -27,6 +27,20 @@ public sealed class ChangeTenantSuspensionCommandHandlerTests
     }
 
     [Fact]
+    public async Task RestorationGivesAnOverdueRequestAFreshDeadline()
+    {
+        _store.Row = TestData.Tenant(TenantStatus.SUSPENDED);
+        var request = new BizConnect.PlatformTenant.Domain.Entities.AssociationVerification { VerificationId = Guid.NewGuid(), TenantId = TestData.TenantId, Kind = AssociationVerificationKind.REVERIFICATION,
+            Status = AssociationVerificationStatus.DRAFT, Severity = AssociationVerificationSeverity.SUSPEND, SuspendedByCase = true, DueAt = _clock.GetUtcNow().AddDays(-1), Version = 1 };
+        _store.Suspensions.Add(request);
+
+        await Change(false);
+
+        Assert.Equal((false, _clock.GetUtcNow().AddDays(14)), (request.SuspendedByCase, request.DueAt));
+        Assert.False(BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.EnforceAssociationDocuments.EnforceAssociationDocumentsCommandHandler.Overdue(request, _clock.GetUtcNow()));
+    }
+
+    [Fact]
     public async Task UnknownTenant()
     {
         _store.Row = null;

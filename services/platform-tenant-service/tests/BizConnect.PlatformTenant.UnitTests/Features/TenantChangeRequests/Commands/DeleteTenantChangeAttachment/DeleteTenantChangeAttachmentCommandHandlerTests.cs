@@ -40,6 +40,20 @@ public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
 
 
     [Fact]
+    public async Task AReviewedFileLeavesTheRequestButStaysAsEvidence()
+    {
+        var row = _w.Store.Seed();
+        var file = await File(row);
+        row.SubmittedAt = file.CreatedAt;
+
+        await Delete(row, file);
+
+        Assert.Equal(_w.Clock.GetUtcNow(), Assert.Single(_w.Store.Files).RemovedAt);
+        Assert.Empty(_files.Deleted);
+        await Assert.ThrowsAnyAsync<Exception>(() => Delete(row, _w.Store.Files[0]));
+    }
+
+    [Fact]
     public async Task StaleVersionThrowsConflict()
     {
         var row = _w.Store.Seed();

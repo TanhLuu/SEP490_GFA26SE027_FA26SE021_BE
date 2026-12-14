@@ -349,6 +349,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("object_key");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
                     b.Property<bool>("Required")
                         .HasColumnType("boolean")
                         .HasColumnName("required");
@@ -625,10 +629,6 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("plan_version_id");
-
-                    b.Property<string>("AiModelPolicyJson")
-                        .HasColumnType("text")
-                        .HasColumnName("ai_model_policy_json");
 
                     b.Property<string>("BillingPeriod")
                         .IsRequired()
@@ -1041,6 +1041,18 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(63)")
                         .HasColumnName("subdomain");
 
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("tax_id")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.tax_id");
+
+                    b.Property<string>("TaxIdIndex")
+                        .HasMaxLength(64)
+                        .HasColumnType("char(64)")
+                        .HasColumnName("tax_id_index")
+                        .IsFixedLength();
+
                     b.Property<string>("TenantCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -1066,6 +1078,11 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_tenants_subdomain")
                         .HasFilter("subdomain IS NOT NULL");
 
+                    b.HasIndex("TaxIdIndex")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tenants_tax_id_index")
+                        .HasFilter("tax_id_index IS NOT NULL");
+
                     b.HasIndex("TenantCode")
                         .IsUnique()
                         .HasDatabaseName("ux_tenants_tenant_code");
@@ -1076,6 +1093,8 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_tenants_subdomain", "subdomain IS NULL OR subdomain ~ '^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$'");
                         });
+
+                    b.HasAnnotation("BizConnect:BlindIndex:TaxIdIndex", "TaxId\nplatform.tenant.tax_id");
                 });
 
             modelBuilder.Entity("BizConnect.PlatformTenant.Domain.Entities.TenantBranding", b =>
@@ -1185,6 +1204,10 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("object_key");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
@@ -1261,6 +1284,12 @@ namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("proposed_short_name");
+
+                    b.Property<string>("ProposedTaxId")
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .HasColumnName("proposed_tax_id")
+                        .HasAnnotation("BizConnect:PersonalData", "platform.tenant.tax_id");
 
                     b.Property<string>("Reason")
                         .IsRequired()

@@ -25,14 +25,15 @@ class TestDeleteModelCommandHandler:
 
         assert session.deleted == [model]
 
-    async def test_model_in_association_package_is_kept(self):
+    async def test_model_selected_in_runtime_is_kept(self, runtime_state):
+        runtime_state.return_value = True
         session = FakeSession(provider_row(), SimpleNamespace(id=uuid4()), True)
 
         with patch("app.features.admin_configuration.service.used_anywhere", AsyncMock(return_value=False)):
             with pytest.raises(BoundaryError) as error:
                 await delete(session)
 
-        assert error.value.code == "AI_ADMIN_PACKAGE_REFERENCE"
+        assert error.value.code == "AI_RUNTIME_RESOURCE_IN_USE"
         assert session.deleted == []
 
     async def test_unknown_model_is_not_found(self):

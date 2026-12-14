@@ -3,6 +3,7 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetVerifiedCompany;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.ListVerifiedCompanies;
 using BizConnect.CompanyMembership.Application.Features.Companies.Queries.GetCompanyNames;
+using BizConnect.CompanyMembership.Application.Features.Companies.Queries.LookupTaxRegistry;
 using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,9 @@ public sealed class AdminCompaniesController(IMediator mediator) : ControllerBas
     /// <summary>Read-only, bounded name lookup; never loads company profiles or association memberships.</summary>
     [HttpGet("names")]
     public Task<IReadOnlyList<CompanyName>> Names([FromQuery] Guid[] companyIds, CancellationToken ct) => mediator.Send(new GetCompanyNamesQuery(companyIds), ct);
+    /// <summary>The tax authority's public record for a tax ID, to compare with what a company declared. Advisory only.</summary>
+    [HttpGet("tax-registry/{taxId}")]
+    public Task<TaxRegistryLookup> TaxRegistry(string taxId, CancellationToken ct) => mediator.Send(new LookupTaxRegistryQuery(taxId), ct);
     [HttpGet("{companyId:guid}")]
     public Task<AdminCompanyDetail> Get(Guid companyId, CancellationToken ct) => mediator.Send(new GetVerifiedCompanyQuery(companyId), ct);
     /// <summary>Stops the company's business activity; the owner can still sign in and read the reason.</summary>

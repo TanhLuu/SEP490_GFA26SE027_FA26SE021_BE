@@ -25,7 +25,7 @@ public sealed class WithdrawApplicationCommandHandler(MembershipApplicationActio
         {
             var application = await actions.OwnerApplicationAsync(id, ct);
             Rules.Version(application.Version, input.Version);
-            Rules.Require(MembershipApplicationRules.Transition(application.Status, MembershipApplicationStatus.WITHDRAWN), 409, "INVALID_APPLICATION_TRANSITION");
+            MembershipApplicationActions.RequireOpen(application, MembershipApplicationStatus.WITHDRAWN);
             application.Status = MembershipApplicationStatus.WITHDRAWN;
             application.ReviewedAt = clock.GetUtcNow();
             await actions.SaveAsync(application, ct);

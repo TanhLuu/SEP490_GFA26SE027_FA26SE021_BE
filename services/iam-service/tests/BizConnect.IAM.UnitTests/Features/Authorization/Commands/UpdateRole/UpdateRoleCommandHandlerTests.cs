@@ -24,5 +24,18 @@ public sealed class UpdateRoleCommandHandlerTests
     }
 
     [Fact]
+    public async Task RenamingToAnotherRolesNameIsRefused()
+    {
+        var other = H.Rbac.SeedCustom(_w.Tenant, "EVENT_STAFF");
+        other.Name = "Nhân sự sự kiện";
+
+        await Expect.Failure(() => Rename("nhân sự SỰ KIỆN"), "ROLE_NAME_ALREADY_EXISTS");
+        Assert.Equal("Bien tap noi dung", _w.Editor.Name);
+    }
+
+    [Fact]
+    public async Task KeepingItsOwnNameIsAllowed() => Assert.Equal("Bien tap noi dung", (await Rename("Bien tap noi dung")).Name);
+
+    [Fact]
     public Task BlankNameIsRejected() => Expect.Failure(() => Rename("   "), "INVALID_ROLE_NAME");
 }

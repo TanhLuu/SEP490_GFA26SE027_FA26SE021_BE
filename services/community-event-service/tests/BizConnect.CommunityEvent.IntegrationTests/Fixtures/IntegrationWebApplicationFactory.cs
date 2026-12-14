@@ -83,11 +83,13 @@ public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy
     Task<VotingMembershipIdentity?> IVotingMembershipResolver.ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) =>
         Task.FromResult<VotingMembershipIdentity?>(new(tenantId, accountId, companyId, iam.Membership));
     public Task CancelUnpaidAsync(Guid tenant, Guid operation, IReadOnlyList<Guid> registrations, CancellationToken ct) => Task.CompletedTask;
-    public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) => Task.CompletedTask;
+    public bool CancellationUnavailable { get; set; }
+    public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) =>
+        CancellationUnavailable ? Task.FromException(new TimeoutException()) : Task.CompletedTask;
     public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company,
         DateTimeOffset due, decimal amount, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(new(Guid.NewGuid(), "ISSUED"));
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(null);
-    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, CancellationToken ct) => Task.FromResult(new NoticeAudiencePage(Owners.ToArray(), false));
+    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct) => Task.FromResult(new NoticeAudiencePage(Owners.ToArray(), false));
     public Task NotifyAsync(Guid tenant, Guid notice, Guid batch, string title, string body, IReadOnlyList<Guid> accounts, CancellationToken ct)
     { NoticeCalls++; return Task.CompletedTask; }
 }

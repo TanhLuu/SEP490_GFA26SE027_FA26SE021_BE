@@ -25,6 +25,24 @@ public sealed class SetRoleActiveCommandHandlerTests
     }
 
     [Fact]
+    public async Task RoleStillHeldByStaffCannotBeStopped()
+    {
+        await _w.CreateStaff();
+
+        await Expect.Failure(() => SetActive(Editor, false), "ROLE_IN_USE");
+        Assert.Equal(BizConnect.IAM.Domain.Enums.RoleStatus.ACTIVE, _w.Editor.Status);
+    }
+
+    [Fact]
+    public async Task RoleWhoseStaffWereRevokedCanBeStopped()
+    {
+        var created = await _w.CreateStaff();
+        await _w.RevokeAssignment(created.AssignmentId);
+
+        Assert.Equal("INACTIVE", (await SetActive(Editor, false)).Status);
+    }
+
+    [Fact]
     public Task StaleVersionIsRejected() =>
         Expect.Failure(() => SetActive(Editor, false, 99), "CONCURRENCY_CONFLICT");
 }

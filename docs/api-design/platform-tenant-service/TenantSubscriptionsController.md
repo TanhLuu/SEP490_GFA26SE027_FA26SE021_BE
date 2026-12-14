@@ -944,12 +944,6 @@ Schema `SubscriptionRenewalPreviewResponse` (ví dụ):
         "unit": "Ví dụ",
         "limitValue": 1
       }
-    ],
-    "aiModels": [
-      {
-        "providerCode": "EXAMPLE",
-        "modelCode": "EXAMPLE"
-      }
     ]
   },
   "renewalConfiguration": {
@@ -976,12 +970,6 @@ Schema `SubscriptionRenewalPreviewResponse` (ví dụ):
         "name": "Ví dụ",
         "unit": "Ví dụ",
         "limitValue": 1
-      }
-    ],
-    "aiModels": [
-      {
-        "providerCode": "EXAMPLE",
-        "modelCode": "EXAMPLE"
       }
     ]
   },
@@ -1016,9 +1004,6 @@ Schema `SubscriptionRenewalPreviewResponse` (ví dụ):
 | `currentConfiguration.quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `currentConfiguration.quotas[].unit` | Trường `Unit` của `SubscriptionRenewalPreviewResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `currentConfiguration.quotas[].limitValue` | Trường `LimitValue` của `SubscriptionRenewalPreviewResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `currentConfiguration.aiModels` | Trường `AiModels` của `SubscriptionRenewalPreviewResponse` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `currentConfiguration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `currentConfiguration.aiModels[].modelCode` | Trường `ModelCode` của `SubscriptionRenewalPreviewResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `renewalConfiguration` | Trường `RenewalConfiguration` của `SubscriptionRenewalPreviewResponse` | `PlanVersionResponse` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `renewalConfiguration.planVersionId` | ID phiên bản gói | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `renewalConfiguration.planId` | Trường `PlanId` của `SubscriptionRenewalPreviewResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
@@ -1039,9 +1024,6 @@ Schema `SubscriptionRenewalPreviewResponse` (ví dụ):
 | `renewalConfiguration.quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `renewalConfiguration.quotas[].unit` | Trường `Unit` của `SubscriptionRenewalPreviewResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `renewalConfiguration.quotas[].limitValue` | Trường `LimitValue` của `SubscriptionRenewalPreviewResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `renewalConfiguration.aiModels` | Trường `AiModels` của `SubscriptionRenewalPreviewResponse` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `renewalConfiguration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `renewalConfiguration.aiModels[].modelCode` | Trường `ModelCode` của `SubscriptionRenewalPreviewResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `startsAt` | Trường `StartsAt` của `SubscriptionRenewalPreviewResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `endsAt` | Trường `EndsAt` của `SubscriptionRenewalPreviewResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `priceChanged` | Trường `PriceChanged` của `SubscriptionRenewalPreviewResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |

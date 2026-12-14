@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Commands.CloseEvent;
-public sealed class CloseEventCommandHandler(IEventStore repository, TimeProvider clock, ICommunityAccessAuthorizer authorizer, IEventMutationStore mutations, ISender sender, IOutboxStore outbox) : IRequestHandler<CloseEventCommand, EventDto>
+public sealed class CloseEventCommandHandler(IEventStore repository, IEventRegistrationStore registrationStore, TimeProvider clock, ICommunityAccessAuthorizer authorizer, IEventMutationStore mutations, ISender sender, IOutboxStore outbox) : IRequestHandler<CloseEventCommand, EventDto>
 {
     public async Task<EventDto> Handle(CloseEventCommand message, CancellationToken ct)
     {
@@ -16,23 +16,31 @@ public sealed class CloseEventCommandHandler(IEventStore repository, TimeProvide
         var id = message.Id;
         var request = message.Request;
         EventAccessRules.Manage(authorizer, tenant);
-        var e = await WithEventLockAsync(tenant, id, e =>
+        var waitlistClosed = new HashSet<Guid>();
+        var e = await WithEventLockAsync(tenant, id, async e =>
         {
             EventRules.CheckVersion(e, request.Version);
-            EventRules.Transition(e, "close", clock.GetUtcNow());
+            var now = clock.GetUtcNow();
+            EventRules.Transition(e, "close", now);
             repository.MarkEventChanged(e);
-            return Task.FromResult(e);
-        }, ct);
+            // No seat can free up once registration closes: waitlisted requests end with a notice.
+            foreach (var r in (await registrationStore.LifecycleRegistrationsAsync(id, ct)).Where(r => r.Status == EventRegistrationStatus.WAITLISTED))
+            {
+                EventRegistrationRules.CloseWaitlist(r, now);
+                waitlistClosed.Add(r.RegistrationId);
+            }
+            return e;
+        }, ct, waitlistClosed);
         return EventDto.From(e);
     }
 
-    private Task<T> WithEventLockAsync<T>(Guid tenant, Guid id, Func<Event, Task<T>> action, CancellationToken ct) => mutations.InEventLockAsync(tenant, id, async entity =>
+    private Task<T> WithEventLockAsync<T>(Guid tenant, Guid id, Func<Event, Task<T>> action, CancellationToken ct, HashSet<Guid> waitlistClosed) => mutations.InEventLockAsync(tenant, id, async entity =>
     {
         var e = entity ?? throw new BizConnect.CommunityEvent.Application.Common.NotFoundException();
         await sender.Send(new PromoteEventWaitlistCommand(e), ct);
         var result = await action(e);
         foreach (var r in mutations.ChangedRegistrations(e.EventId))
-            outbox.Append(CommunityLifecycleMessages.Registration(e, r, clock.GetUtcNow()));
+            outbox.Append(CommunityLifecycleMessages.Registration(e, r, clock.GetUtcNow(), waitlistClosed.Contains(r.RegistrationId) ? CommunityLifecycleMessages.WaitlistClosed : null));
         await mutations.FlushAsync(ct);
         await sender.Send(new PromoteEventWaitlistCommand(e), ct);
         return result;

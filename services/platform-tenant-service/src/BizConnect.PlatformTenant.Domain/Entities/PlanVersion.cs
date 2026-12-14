@@ -17,5 +17,4 @@ public sealed class PlanVersion
     public List<PlanVersionFeature> Features { get; set; } = [];
     public List<PlanVersionQuota> Quotas { get; set; } = [];
     // NULL marks a legacy purchased version; [] is an explicit policy with no models.
-    public string? AiModelPolicyJson { get; set; }
 }

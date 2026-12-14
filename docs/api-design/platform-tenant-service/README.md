@@ -1,12 +1,12 @@
 # Platform-Tenant — nền tảng và hiệp hội
 
-37 controller; 163 endpoint.
+37 controller; 162 endpoint.
 
 URL service trong Compose Development: `http://localhost:5201`. Prefix Gateway: `/platform-tenant`.
 
 | Controller | Endpoint | Tài liệu |
 | --- | --- | --- |
-| `AdminAiController` | 18 | [Markdown](AdminAiController.md) |
+| `AdminAiController` | 17 | [Markdown](AdminAiController.md) |
 | `AdminAssociationVerificationsController` | 9 | [Markdown](AdminAssociationVerificationsController.md) |
 | `AdminPlatformCatalogController` | 13 | [Markdown](AdminPlatformCatalogController.md) |
 | `AdminSubscriptionsController` | 2 | [Markdown](AdminSubscriptionsController.md) |

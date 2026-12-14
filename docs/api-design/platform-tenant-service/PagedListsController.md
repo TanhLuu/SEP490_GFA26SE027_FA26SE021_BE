@@ -81,7 +81,8 @@ Schema `PagedResponse` (ví dụ):
       "activation": {
         "tenantId": "11111111-1111-4111-8111-111111111111",
         "tenantStatus": "ACTIVE",
-        "initialSubscriptionStatus": null
+        "initialSubscriptionStatus": null,
+        "taxId": "0101248141"
       }
     }
   ],
@@ -117,6 +118,7 @@ Schema `PagedResponse` (ví dụ):
 | `items[].activation.tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].activation.tenantStatus` | Trường `TenantStatus` của `PagedResponse` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` | `"ACTIVE"` |
 | `items[].activation.initialSubscriptionStatus` | Trường `InitialSubscriptionStatus` của `PagedResponse` | `enum (string)` | Cho phép null | Giá trị: `PENDING_PAYMENT`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, `CANCELLED`, `EXPIRED` | `null` |
+| `items[].activation.taxId` | Mã số thuế của hiệp hội do Super Admin nhập khi tạo (chỉ đọc) | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `totalCount` | Tổng số phần tử | `integer` | Không nullable theo kiểu | Xem Validation | `1` |

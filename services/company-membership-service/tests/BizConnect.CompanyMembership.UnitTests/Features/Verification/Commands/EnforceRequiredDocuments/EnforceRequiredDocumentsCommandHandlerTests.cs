@@ -21,10 +21,10 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         _store.Seed(type);
     }
 
-    private CompanyVerificationCase OpenCase(Guid openedBy, DateTimeOffset due) => _store.Seed(new CompanyVerificationCase
+    private CompanyVerificationCase OpenCase(Guid openedBy, DateTimeOffset due, VerificationSeverity severity = VerificationSeverity.NOTICE) => _store.Seed(new CompanyVerificationCase
     {
         CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION, Status = VerificationCaseStatus.AWAITING_OWNER,
-        Severity = VerificationSeverity.NOTICE, Reason = "Missing", RequestedDocumentTypes = ["ESTABLISHMENT"], DueAt = due, OpenedByAccountId = openedBy,
+        Severity = severity, Reason = "Missing", RequestedDocumentTypes = ["ESTABLISHMENT"], DueAt = due, OpenedByAccountId = openedBy,
         CreatedAt = due.AddDays(-14), UpdatedAt = due.AddDays(-14)
     });
 
@@ -40,6 +40,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Equal((1, 0), (result.Requested, result.Suspended));
         Assert.Equal((VerificationCaseKind.REVERIFICATION, VerificationCaseStatus.AWAITING_OWNER, Guid.Empty), (item.Kind, item.Status, item.OpenedByAccountId));
         Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
+        Assert.Equal(VerificationSeverity.SUSPEND, item.Severity);
         Assert.Equal(TestData.Now.AddDays(14), item.DueAt);
         Assert.Equal(MembershipNotifications.VerificationUpdated, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
         Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
@@ -76,7 +77,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
     {
         TestData.ApprovedBusiness(_store);
         RequireEstablishment();
-        var item = OpenCase(Guid.Empty, TestData.Now.AddMinutes(-1));
+        var item = OpenCase(Guid.Empty, TestData.Now.AddMinutes(-1), VerificationSeverity.SUSPEND);
 
         var first = await Enforce();
         var second = await Enforce();
@@ -86,6 +87,29 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Equal((CompanyStatus.SUSPENDED, EnforceRequiredDocumentsCommandHandler.SuspensionReason, (Guid?)null), (company.Status, company.StatusReason, company.StatusChangedByAccountId));
         Assert.True(item.SuspendedByCase);
         Assert.Equal(MembershipNotifications.CompanyStatusChanged, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
+    }
+
+    [Fact]
+    public async Task OverdueEnforcedRequestOpenedByTheSuperAdminSuspends()
+    {
+        TestData.ApprovedBusiness(_store);
+        var item = OpenCase(TestData.AccountId, TestData.Now.AddMinutes(-1), VerificationSeverity.SUSPEND);
+
+        Assert.Equal(1, (await Enforce()).Suspended);
+        Assert.Equal((CompanyStatus.SUSPENDED, true), (Assert.Single(_store.Rows<Company>()).Status, item.SuspendedByCase));
+    }
+
+    [Fact]
+    public async Task WaitingReminderForAMandatoryTypeBecomesEnforcedWithoutAnImmediateSuspension()
+    {
+        TestData.ApprovedBusiness(_store);
+        RequireEstablishment();
+        var item = OpenCase(TestData.AccountId, TestData.Now.AddMinutes(-1));
+
+        var result = await Enforce();
+
+        Assert.Equal((VerificationSeverity.SUSPEND, TestData.Now.AddDays(14), 0), (item.Severity, item.DueAt, result.Suspended));
+        Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
     }
 
     [Fact]

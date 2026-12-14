@@ -17,7 +17,7 @@ public sealed class ListTenantApplicationsQueryHandlerTests
     private Task<MembershipPage<MembershipApplicationSummary>> Handle(MembershipApplicationStatus? status = null, string? search = null, int page = 1, int size = 20)
     {
         var display = new MembershipDisplayReaderActions(_store, _clock);
-        return new ListTenantApplicationsQueryHandler(display, _actor, new FakeMemberships(_store)).Handle(new(TestData.TenantId, status, search, page, size), default);
+        return new ListTenantApplicationsQueryHandler(display, _actor, new FakeMemberships(_store), _clock).Handle(new(TestData.TenantId, status, search, page, size), default);
     }
 
     [Fact]

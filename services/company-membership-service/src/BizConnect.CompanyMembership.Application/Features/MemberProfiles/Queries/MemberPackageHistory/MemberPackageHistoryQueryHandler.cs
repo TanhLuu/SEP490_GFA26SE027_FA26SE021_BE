@@ -14,6 +14,6 @@ public sealed class MemberPackageHistoryQueryHandler(MemberProfileActions action
         var terms = await store.ListAsync<MembershipPackageSubscription>(x => x.MembershipId == id, ct);
         var ids = terms.Select(x => x.PackageVersionId).Distinct().ToArray();
         var versions = await store.ListAsync<MembershipPackageVersion>(x => ids.Contains(x.PackageVersionId), ct);
-        return terms.OrderByDescending(x => x.CreatedAt).Select(x => new MemberPackageTerm(versions.Single(v => v.PackageVersionId == x.PackageVersionId).Name, x.Status, x.CreatedAt, x.StartsAt, x.EndsAt, x.BillingInvoiceId)).ToArray();
+        return terms.OrderByDescending(x => x.CreatedAt).Select(x => new MemberPackageTerm(versions.Single(v => v.PackageVersionId == x.PackageVersionId).Name, x.Status, x.CreatedAt, x.StartsAt, x.EndsAt, x.BillingInvoiceId, x.ReplacedAt)).ToArray();
     }
 }

@@ -7,7 +7,7 @@ from app.features.admin_configuration.service import AdminConfiguration
 from app.core.errors import ErrorCode, ExecutionError
 
 from .commands import DeleteModelCommand, DeleteProviderCommand, PutModelCommand, PutProviderCommand, TestConnectionCommand
-from .queries import AvailableModelsQuery, GetStatisticsQuery, ListModelsQuery, ListProvidersQuery
+from .queries import AvailableModelsQuery, ListModelsQuery, ListProvidersQuery
 
 
 def configuration_service(database: Database, settings: Settings) -> AdminConfiguration:
@@ -71,15 +71,6 @@ class TestConnectionCommandHandler:
 
     async def handle(self, command: TestConnectionCommand):
         return await self.service.test_connection(command.provider_code, command.model_code)
-
-
-class GetStatisticsQueryHandler:
-    def __init__(self, database: Database, settings: Settings):
-        configuration_service(database, settings)
-        self.service = UsageMeter(database, settings)
-
-    async def handle(self, query: GetStatisticsQuery):
-        return await self.service.statistics()
 
 
 class AvailableModelsQueryHandler:

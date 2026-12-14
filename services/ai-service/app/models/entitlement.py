@@ -13,7 +13,6 @@ class AiEntitlementProjection(Base):
     __tablename__ = "ai_entitlement_projections"
     __table_args__ = (
         CheckConstraint("ai_usage_limits IS NULL OR jsonb_typeof(ai_usage_limits) = 'object'", name="ck_ai_entitlement_projections_usage_limits"),
-        CheckConstraint("ai_models IS NULL OR (jsonb_typeof(ai_models) = 'array' AND jsonb_array_length(ai_models) <= 8)", name="ck_ai_entitlement_projections_models"),
         CheckConstraint("capability_code IN ('AI_ACCESS', 'B2B_NETWORKING', 'ADVANCED_ANALYTICS')", name="ck_ai_entitlement_projections_capability"),
         CheckConstraint("source_revision > 0", name="ck_ai_entitlement_projections_revision"),
         CheckConstraint("effective_until IS NULL OR effective_from IS NULL OR effective_until > effective_from", name="ck_ai_entitlement_projections_window"),
@@ -26,7 +25,6 @@ class AiEntitlementProjection(Base):
     effective_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     source_subscription_id: Mapped[UUID | None] = mapped_column(Uuid)
     source_plan_version_id: Mapped[UUID | None] = mapped_column(Uuid)
-    ai_models: Mapped[list[dict] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     ai_usage_limits: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     source_revision: Mapped[int] = mapped_column(BigInteger)
     source_evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

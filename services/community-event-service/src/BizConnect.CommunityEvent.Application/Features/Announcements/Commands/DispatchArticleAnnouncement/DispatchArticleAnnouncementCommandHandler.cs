@@ -32,13 +32,17 @@ public sealed class DispatchArticleAnnouncementCommandHandler(IAnnouncementDeliv
             var page = payload.RootElement.TryGetProperty("page", out var cursor) ? cursor.GetInt32() : 1;
             if (page is < 1 or > 10000)
                 throw new InvalidOperationException();
+            var after = payload.RootElement.TryGetProperty("after", out var last) && last.ValueKind == JsonValueKind.String ? last.GetGuid() : (Guid?)null;
             // An article withdrawn before delivery must not notify its readers.
-            if (article is not null && article.Status == ArticleStatus.PUBLISHED && await client.DeliverPageAsync(tenant, articleId, ArticleNoticeText.Title(article.Title), ArticleNoticeText.Body(article.Summary), original, page, ct))
+            var delivered = article is not null && article.Status == ArticleStatus.PUBLISHED
+                ? await client.DeliverPageAsync(tenant, articleId, ArticleNoticeText.Title(article.Title), ArticleNoticeText.Body(article.Summary), original, page, after, ct)
+                : (false, null);
+            if (delivered.HasMore)
             {
                 if (page == 10000)
                     throw new InvalidOperationException();
                 var next = BatchId(original, page + 1);
-                outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunityArticlePublished", 2, JsonSerializer.Serialize(new { eventId = next, originalEventId = original, tenantId = tenant, articleId, page = page + 1 }), clock.GetUtcNow(), "Article", articleId)));
+                outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunityArticlePublished", 2, JsonSerializer.Serialize(new { eventId = next, originalEventId = original, tenantId = tenant, articleId, page = page + 1, after = delivered.NextAfter }), clock.GetUtcNow(), "Article", articleId)));
             }
 
             OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());

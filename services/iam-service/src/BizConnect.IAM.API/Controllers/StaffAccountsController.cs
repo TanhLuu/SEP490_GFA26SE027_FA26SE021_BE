@@ -1,6 +1,8 @@
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Staff;
+using BizConnect.IAM.Application.Features.Staff.Commands.ChangeStaffRole;
 using BizConnect.IAM.Application.Features.Staff.Commands.ReinstateStaff;
+using BizConnect.IAM.Application.Features.Staff.Commands.UpdateStaffEmail;
 using BizConnect.IAM.Application.Features.Staff.Commands.CreateStaffAccount;
 using BizConnect.IAM.Application.Features.Staff.Commands.ReissueTemporaryPassword;
 using BizConnect.IAM.Application.Features.Staff.Queries.GetStaffAccount;
@@ -31,6 +33,14 @@ public sealed class StaffAccountsController(IMediator mediator) : ControllerBase
     [HttpGet("{accountId:guid}")]
     public Task<StaffAccountDetail> Get(Guid accountId, [FromQuery] StaffScopeRequest scope, CancellationToken ct)
         => mediator.Send(new GetStaffAccountQuery(accountId, scope), ct);
+    /// <summary>Moves the Staff member to another role; the old one ends as the new one starts.</summary>
+    [HttpPut("{accountId:guid}/role")]
+    public Task<AssignmentView> ChangeRole(Guid accountId, ChangeStaffRoleRequest request, CancellationToken ct)
+        => mediator.Send(new ChangeStaffRoleCommand(accountId, request), ct);
+    /// <summary>Corrects the e-mail before the first sign-in and sends a new temporary password to it.</summary>
+    [HttpPut("{accountId:guid}/email")]
+    public Task<StaffAccountResult> UpdateEmail(Guid accountId, UpdateStaffEmailRequest request, CancellationToken ct)
+        => mediator.Send(new UpdateStaffEmailCommand(accountId, request), ct);
     [HttpPost("{accountId:guid}/temporary-password")]
     public Task<StaffAccountResult> Reissue(Guid accountId, StaffScopeRequest request, CancellationToken ct)
         => mediator.Send(new ReissueTemporaryPasswordCommand(accountId, request), ct);

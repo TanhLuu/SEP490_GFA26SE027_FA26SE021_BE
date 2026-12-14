@@ -39,6 +39,8 @@ public sealed class FakeTenantStore : ITenantOperationsReader, ITenantOperations
     public Task<PlanVersionQuota[]> PlanQuotasAsync(Guid version, CancellationToken ct) => Task.FromResult(Row!.Subscriptions.SelectMany(s => s.PlanVersion.Quotas).Where(q => q.PlanVersionId == version).ToArray());
     public Task<Guid?> OwnerAsync(Guid id, CancellationToken ct) => Task.FromResult(Owner);
     public Task<AssociationVerification[]> OwnedSuspensionsAsync(Guid id, CancellationToken ct) => Task.FromResult(Suspensions.Where(s => s.TenantId == id && s.SuspendedByCase).ToArray());
+    public Task<AssociationVerification[]> OpenRequestsAsync(Guid id, CancellationToken ct) => Task.FromResult(Suspensions.Where(s => s.TenantId == id && s.Kind == AssociationVerificationKind.REVERIFICATION
+        && s.Status is AssociationVerificationStatus.DRAFT or AssociationVerificationStatus.NEED_MORE_INFO).ToArray());
     public Task<T> InSnapshotAsync<T>(Func<Task<T>> work, CancellationToken ct) => work();
     public async Task<T> InLockAsync<T>(Guid id, Func<Tenant?, Task<T>> work, CancellationToken ct)
     {

@@ -30,6 +30,7 @@ public sealed class FakeAiEntitlements : IAiEntitlementStore, IAiEntitlementSett
     public Task<PlanVersionQuota[]> PlanQuotasAsync(Guid version, CancellationToken ct) => QuotasAsync(version, ct);
     public Task<Guid?> OwnerAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Tenants[tenant].Owner);
     public Task<AssociationVerification[]> OwnedSuspensionsAsync(Guid tenant, CancellationToken ct) => Tenants[tenant].OwnedSuspensionsAsync(tenant, ct);
+    public Task<AssociationVerification[]> OpenRequestsAsync(Guid tenant, CancellationToken ct) => Tenants[tenant].OpenRequestsAsync(tenant, ct);
     public Task SendAsync(AiEntitlementSnapshot snapshot, CancellationToken ct)
     {
         Attempts.Add(snapshot);

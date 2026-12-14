@@ -30,4 +30,15 @@ public sealed class CloseSurveyCommandHandlerTests
         Assert.Equal(SurveyStatus.CLOSED, store.Surveys[0].Status);
         Assert.Equal(1, store.Saves);
     }
+
+    [Fact]
+    public async Task ASurveyThatHasNotStartedIsCancelledNotClosed()
+    {
+        var s = store.SeedSurvey(SurveyStatus.OPEN);
+        (s.OpensAt, s.ClosesAt) = (clock.Now.AddHours(1), clock.Now.AddDays(2));
+
+        var failure = await Assert.ThrowsAsync<SurveyStateException>(() => Close(new(TestData.Tenant, s.SurveyId)));
+
+        Assert.Equal(("SURVEY_NOT_STARTED", SurveyStatus.OPEN), (failure.Code, store.Surveys[0].Status));
+    }
 }

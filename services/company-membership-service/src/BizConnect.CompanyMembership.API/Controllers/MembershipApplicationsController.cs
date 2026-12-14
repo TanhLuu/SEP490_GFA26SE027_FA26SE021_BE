@@ -1,7 +1,6 @@
 using BizConnect.CompanyMembership.Application.Features.Applications.Commands.ApproveApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Commands.CreateApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Commands.RejectApplication;
-using BizConnect.CompanyMembership.Application.Features.Applications.Commands.SubmitApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Commands.WithdrawApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.GetApplication;
 using BizConnect.CompanyMembership.Application.Features.Applications.Queries.GetTenantApplication;
@@ -49,8 +48,6 @@ public sealed class MembershipApplicationsController(IMediator mediator) : Contr
 {
     [HttpGet]
     public Task<MembershipApplicationView> Get(Guid applicationId, CancellationToken ct) => mediator.Send(new GetApplicationQuery(applicationId), ct);
-    [HttpPost("submit")]
-    public Task<MembershipApplicationView> Submit(Guid applicationId, VersionCommand input, CancellationToken ct) => mediator.Send(new SubmitApplicationCommand(applicationId, input), ct);
     [HttpPost("withdraw")]
     public Task<MembershipApplicationView> Withdraw(Guid applicationId, VersionCommand input, CancellationToken ct) => mediator.Send(new WithdrawApplicationCommand(applicationId, input), ct);
 }

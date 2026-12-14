@@ -25,6 +25,9 @@ public sealed class MembershipLifecycleActions(ICompanyDataStore store, IBusines
     public async Task<Membership> ApplyAsync(Membership member, MembershipStatus target, string action, string? reason, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
+        if (target == MembershipStatus.CANCELLED)
+            await EndPaidTermsAsync(member.MembershipId, now, ct);
+
         var from = member.Status;
         member.Status = target;
         member.UpdatedAt = now;
@@ -33,6 +36,20 @@ public sealed class MembershipLifecycleActions(ICompanyDataStore store, IBusines
         store.Add(MembershipBillingRules.Fact(member, MembershipNotifications.StatusChanged, new { member.MembershipId, member.TenantId, member.CompanyId, action, reason, status = target.ToString() }, now));
         await store.SaveAsync(ct);
         return member;
+    }
+
+    private async Task EndPaidTermsAsync(Guid membershipId, DateTimeOffset now, CancellationToken ct)
+    {
+        var terms = await store.ListAsync<MembershipPackageSubscription>(x =>
+            x.MembershipId == membershipId && x.Status == PackageSubscriptionStatus.PAID &&
+            x.ReplacedAt == null && x.EndsAt > now, ct);
+        foreach (var term in terms)
+        {
+            var current = await memberships.LockPackageSubscriptionAsync(term.SubscriptionId, ct)
+                ?? throw new BusinessException(409, "PACKAGE_TERM_CHANGED");
+            // A prepaid term ends at its start, leaving no usable time. Keep the original paid dates.
+            current.ReplacedAt = current.StartsAt > now ? current.StartsAt : now;
+        }
     }
 
     /// <summary>Formerly the internal request MembershipLeaveCommand.</summary>

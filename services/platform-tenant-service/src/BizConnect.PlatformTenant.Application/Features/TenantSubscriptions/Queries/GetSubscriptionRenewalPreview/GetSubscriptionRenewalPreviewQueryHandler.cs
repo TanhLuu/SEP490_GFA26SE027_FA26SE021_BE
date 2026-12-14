@@ -24,7 +24,7 @@ public sealed class GetSubscriptionRenewalPreviewQueryHandler(ISubscriptionReadS
             var startsAt = current.EndsAt > now ? current.EndsAt : now;
             var previous = MapRenewalVersion(original);
             var renewal = MapRenewalVersion(target);
-            var benefitsChanged = !previous.Features.Select(f => f.Code).SequenceEqual(renewal.Features.Select(f => f.Code)) || !previous.Quotas.Select(q => (q.Code, q.LimitValue)).SequenceEqual(renewal.Quotas.Select(q => (q.Code, q.LimitValue))) || !(original.AiModels() ?? []).OrderBy(m => m.ProviderCode).ThenBy(m => m.ModelCode).SequenceEqual((target.AiModels() ?? []).OrderBy(m => m.ProviderCode).ThenBy(m => m.ModelCode));
+            var benefitsChanged = !previous.Features.Select(f => f.Code).SequenceEqual(renewal.Features.Select(f => f.Code)) || !previous.Quotas.Select(q => (q.Code, q.LimitValue)).SequenceEqual(renewal.Quotas.Select(q => (q.Code, q.LimitValue)));
             var result = new SubscriptionRenewalPreviewResponse(current.SubscriptionId, target.Plan.Name, previous, renewal, startsAt, TenantSubscriptionRules.CalculateEndsAt(startsAt, target.BillingPeriod), original.PriceAmount != target.PriceAmount, benefitsChanged);
             return result;
         }, ct, isolation: IsolationLevel.RepeatableRead);

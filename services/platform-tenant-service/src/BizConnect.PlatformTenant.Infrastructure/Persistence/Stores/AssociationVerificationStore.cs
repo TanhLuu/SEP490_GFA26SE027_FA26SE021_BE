@@ -22,20 +22,27 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
     public Task<LegalVerificationCase[]> CasesAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AsNoTracking().Where(x => x.TenantId == tenantId).OrderByDescending(x => x.CreatedAt).Take(20).ToArrayAsync(ct);
     public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.Where(x => x.TenantId == tenantId && x.Status == APPROVED).MaxAsync(x => (DateTimeOffset? )x.DecidedAt, ct);
     public Task<bool> ApprovedAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AnyAsync(x => x.TenantId == tenantId && x.Status == APPROVED, ct);
-    public Task<int> CountAsync(Guid verificationId, CancellationToken ct) => db.AssociationVerificationDocuments.CountAsync(x => x.VerificationId == verificationId, ct);
+    public Task<bool> TaxIdTakenAsync(string taxId, Guid exceptTenantId, CancellationToken ct)
+    {
+        var index = TenantConfiguration.Index(taxId);
+        return db.Tenants.AnyAsync(x => EF.Property<string>(x, TenantConfiguration.TaxIdIndex) == index && x.TenantId != exceptTenantId, ct);
+    }
+    public Task<int> CountCurrentAsync(Guid verificationId, CancellationToken ct, string? documentType = null) =>
+        db.AssociationVerificationDocuments.CountAsync(x => x.VerificationId == verificationId && x.RemovedAt == null &&
+            (documentType == null || x.DocumentTypeCode == documentType), ct);
     public Task<AssociationVerificationDocument?> FindAsync(Guid documentId, Guid? verificationId, Guid? tenantId, bool tracking, CancellationToken ct)
     {
         var source = tracking ? db.AssociationVerificationDocuments : db.AssociationVerificationDocuments.AsNoTracking();
         return source.SingleOrDefaultAsync(d => d.DocumentId == documentId && (verificationId == null || d.VerificationId == verificationId) && (tenantId == null || db.AssociationVerifications.Any(v => v.VerificationId == d.VerificationId && v.TenantId == tenantId)), ct);
     }
 
-    public Task<AssociationVerificationDocument[]> DocumentsAsync(Guid[] cases, CancellationToken ct) => db.AssociationVerificationDocuments.AsNoTracking().Where(x => cases.Contains(x.VerificationId)).OrderBy(x => x.UploadedAt).ToArrayAsync(ct);
+    public Task<AssociationVerificationDocument[]> DocumentsAsync(Guid[] cases, CancellationToken ct, bool includeRemoved = false) => db.AssociationVerificationDocuments.AsNoTracking().Where(x => cases.Contains(x.VerificationId) && (includeRemoved || x.RemovedAt == null)).OrderBy(x => x.UploadedAt).ToArrayAsync(ct);
     public Task<AssociationVerificationHistory[]> HistoryAsync(Guid[] cases, CancellationToken ct) => db.AssociationVerificationHistory.AsNoTracking().Where(x => cases.Contains(x.VerificationId)).OrderBy(x => x.ChangedAt).ToArrayAsync(ct);
     public async Task<AssociationChangeFile[]> SubmittedChangesAsync(Guid tenantId, CancellationToken ct)
     {
         var changes = await (
             from a in db.TenantChangeAttachments.AsNoTracking()join r in db.TenantChangeRequests.AsNoTracking()on a.RequestId equals r.RequestId
-            where r.TenantId == tenantId
+            where r.TenantId == tenantId && r.SubmittedAt != null && a.CreatedAt <= r.SubmittedAt
             orderby a.CreatedAt descending
             select new
             {
@@ -61,7 +68,8 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
 
         ).Take(200).ToArrayAsync(ct);
         var ids = rows.Select(x => x.v.VerificationId).ToArray();
-        var counts = await db.AssociationVerificationDocuments.AsNoTracking().Where(x => ids.Contains(x.VerificationId)).GroupBy(x => x.VerificationId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        // Files currently in each dossier; files removed after review are history only.
+        var counts = await db.AssociationVerificationDocuments.AsNoTracking().Where(x => ids.Contains(x.VerificationId) && x.RemovedAt == null).GroupBy(x => x.VerificationId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         return rows.Select(x => new AssociationVerificationQueueRow(x.v, x.LegalName, x.Status, counts.GetValueOrDefault(x.v.VerificationId))).ToArray();
     }
 
@@ -88,6 +96,9 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
     }
 
     public void AddCase(LegalVerificationCase item) => db.AssociationVerifications.Add(item);
+    public Task FlushAsync(CancellationToken ct) => db.Database.CurrentTransaction is null
+        ? throw new InvalidOperationException("A legal dossier lock is required before flushing.")
+        : db.SaveChangesAsync(ct);
     public void AddDocument(AssociationVerificationDocument item) => db.AssociationVerificationDocuments.Add(item);
     public void RemoveDocument(AssociationVerificationDocument item) => db.AssociationVerificationDocuments.Remove(item);
     public void AddHistory(AssociationVerificationHistory item) => db.AssociationVerificationHistory.Add(item);

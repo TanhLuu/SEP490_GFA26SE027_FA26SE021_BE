@@ -5,22 +5,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 
-class PlanModelReference(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
-    provider_code: str = Field(pattern=r"^[A-Za-z0-9._:-]{1,64}$")
-    model_code: str = Field(pattern=r"^[A-Za-z0-9._:-]{1,64}$")
-
-
 class PackageUsageLimits(BaseModel):
     """Purchased per-association limits. Absent fields keep the platform defaults, and are never stored as nulls
     (see EntitlementProjection.ingest), so packages bought before a field existed keep an identical snapshot."""
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     analyses_per_month: int | None = Field(default=None, ge=0, le=9007199254740991, strict=True)
-    # Model admission (app/providers/capacity.py): requests of this association running at once on one model
-    # server, slots kept free for it alone, and its share of the remaining slots relative to other associations.
-    max_concurrent_requests: int | None = Field(default=None, ge=1, le=16, strict=True)
-    reserved_slots: int | None = Field(default=None, ge=0, le=16, strict=True)
-    priority_weight: int | None = Field(default=None, ge=1, le=10, strict=True)
+
 
 
 class EntitlementSnapshot(BaseModel):
@@ -33,7 +23,6 @@ class EntitlementSnapshot(BaseModel):
     source_subscription_id: UUID | None = None
     source_plan_version_id: UUID | None = None
     source_revision: int = Field(gt=0, le=9223372036854775807, strict=True)
-    ai_models: list[PlanModelReference] | None = Field(default=None, max_length=8)
     ai_usage_limits: PackageUsageLimits | None = None
     source_evaluated_at: datetime
 
@@ -61,6 +50,4 @@ class EntitlementSnapshot(BaseModel):
             raise ValueError("An allowance requires finite validity and source identities")
         if self.effective_until and (self.effective_until - self.source_evaluated_at).total_seconds() > 3600:
             raise ValueError("Validity exceeds integration lease")
-        if self.ai_models is not None and len({(m.provider_code, m.model_code) for m in self.ai_models}) != len(self.ai_models):
-            raise ValueError("Duplicate model reference")
         return self

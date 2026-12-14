@@ -33,6 +33,9 @@ internal sealed class EventStore : IEventStore, IEventMutationStore, IEventRegis
     public void MarkEventChanged(Event entity) => changed.Add(entity);
     public Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Events.SingleOrDefault(e => e.TenantId == tenant && e.EventId == id));
     public int RegistrationCountReads { get; private set; }
+    /// <summary>Check-ins recorded per event.</summary>
+    public Dictionary<Guid, int> Attendance { get; } = [];
+    public Task<bool> AnyAttendanceAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Attendance.GetValueOrDefault(eventId) > 0);
     public Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct)
     {
         RegistrationCountReads++;
@@ -40,7 +43,8 @@ internal sealed class EventStore : IEventStore, IEventMutationStore, IEventRegis
         return Task.FromResult(new EventRegistrationCounts(
             rows.Count(r => r.Status == EventRegistrationStatus.CONFIRMED),
             rows.Count(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT),
-            rows.Count(r => r.Status == EventRegistrationStatus.WAITLISTED)));
+            rows.Count(r => r.Status == EventRegistrationStatus.WAITLISTED),
+            Attendance.GetValueOrDefault(eventId)));
     }
     public Task<long> CountCreatedAsync(Guid tenant, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) => Task.FromResult(Events.LongCount(e => e.TenantId == tenant && e.CreatedAt >= from && e.CreatedAt < until));
     public async Task<T> InTenantLockAsync<T>(Guid tenant, Func<CancellationToken, Task<T>> work, CancellationToken ct) { TenantLocks++; return await work(ct); }
@@ -114,5 +118,6 @@ internal sealed class EventBoundary : IEventParticipantBoundary, IEventQuotaPoli
 internal sealed class ParticipantDirectory : IParticipantDirectory
 {
     public List<ParticipantName> Names { get; } = [new(TestData.Membership, TestData.Company, "Business", TestData.Account, "Owner")];
+    public Task<IReadOnlyList<Guid>> AssociationAdminsAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([TestData.Account]);
     public Task<IReadOnlyList<ParticipantName>> ReadAsync(Guid tenant, Guid[] memberships, Guid[] companies, CancellationToken ct) => Task.FromResult<IReadOnlyList<ParticipantName>>(Names.ToArray());
 }

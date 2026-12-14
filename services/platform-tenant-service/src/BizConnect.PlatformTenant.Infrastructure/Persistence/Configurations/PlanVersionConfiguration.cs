@@ -17,7 +17,6 @@ public sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVers
         builder.Property(version => version.EffectiveFrom).HasColumnName("effective_from").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(version => version.EffectiveTo).HasColumnName("effective_to").HasColumnType("timestamp with time zone");
         builder.Property(version => version.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
-        builder.Property(version => version.AiModelPolicyJson).HasColumnName("ai_model_policy_json").HasColumnType("text");
         builder.HasIndex(version => new { version.PlanId, version.VersionNo }).IsUnique().HasDatabaseName("ux_plan_versions_plan_id_version_no");
         builder.HasMany(version => version.Features).WithOne(feature => feature.PlanVersion).HasForeignKey(feature => feature.PlanVersionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(version => version.Quotas).WithOne(quota => quota.PlanVersion).HasForeignKey(quota => quota.PlanVersionId).OnDelete(DeleteBehavior.Restrict);

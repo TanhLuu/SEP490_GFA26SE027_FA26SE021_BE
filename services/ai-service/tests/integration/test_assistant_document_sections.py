@@ -5,8 +5,6 @@ from pathlib import Path
 from docx import Document
 import pytest
 
-from app.features.entitlement.usage_policy_schemas import DEFAULT_USAGE_CONFIGURATION
-from app.models.usage_policy import AiUsagePolicy
 from tests.documents.files import docx_bytes
 from tests.integration.file_pipeline import upload
 
@@ -66,7 +64,7 @@ async def test_overview_reads_all_articles_and_labels_any_synthesis_limit(ai_hos
         assert answer['content'].count('Theo tài liệu') == 1
 
 
-async def test_summary_uses_saved_answer_style_in_draft_and_fallback(ai_host):
+async def test_summary_preserves_figures_and_conditions_with_the_fixed_complete_style(ai_host):
     tenant = await ai_host.tenant()
     fee = 'Phí tham dự là 350.000 đồng mỗi người.'
     cutoff = 'Nếu hủy từ ngày 20/12/2026 thì không được hoàn phí.'
@@ -75,30 +73,18 @@ async def test_summary_uses_saved_answer_style_in_draft_and_fallback(ai_host):
     document = await ai_host.document(tenant, f'Điều 1. Phí tham dự\n{fee} {cutoff} {previous} {detail}',
                                       title='Quy chế tham dự')
     question = 'Tóm tắt nội dung chính của tài liệu giúp tôi.'
-    answers = {}
-    for style in ('CONCISE', 'STANDARD', 'DETAILED'):
-        config = DEFAULT_USAGE_CONFIGURATION.model_copy(update={'answer_style': style})
-        async with ai_host.database.sessions.begin() as session:
-            await session.merge(AiUsagePolicy(id=1, configuration=config.model_dump()))
-        ai_host.models.calls.clear()
-        ai_host.models.answer_outputs = [{'sections': []}]
-        response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
-            'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
-            'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
-        })
-        assert response.status_code == 200, response.text
-        answer = response.json()
-        assert {citation['external_document_id'] for citation in answer['citations']} == {document}
-        assert not answer['read_coverage']['partial']
-        assert any(f'Answer style: {style}' in message['content']
-                   for call in ai_host.models.calls for message in call.get('messages', ())
-                   if message['role'] == 'system')
-        answers[style] = answer['content']
-
-    assert all(fee in answer and cutoff in answer for answer in answers.values())
-    assert previous not in answers['CONCISE'] and previous in answers['STANDARD']
-    assert detail not in answers['STANDARD'] and detail in answers['DETAILED']
-    assert len(answers['CONCISE']) < len(answers['STANDARD']) < len(answers['DETAILED'])
+    ai_host.models.answer_outputs = [{'sections': []}]
+    response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
+        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
+        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
+    })
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    assert {citation['external_document_id'] for citation in answer['citations']} == {document}
+    assert not answer['read_coverage']['partial']
+    assert all(fact in answer['content'] for fact in (fee, cutoff, previous))
+    assert any('Answer style: STANDARD' in message['content'] for call in ai_host.models.calls
+               for message in call.get('messages', ()) if message['role'] == 'system')
 
 
 async def test_current_event_question_names_the_program_from_the_selected_document(ai_host):

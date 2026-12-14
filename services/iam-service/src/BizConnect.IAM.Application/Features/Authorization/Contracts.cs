@@ -10,8 +10,9 @@ public sealed record EffectivePermissions(ScopeType ScopeType, Guid? ScopeId, IR
     IReadOnlyList<string> Permissions, bool MfaVerified);
 public sealed record PermissionView(string Code, string Name, string? Description, string ServiceName,
     bool IsCustomAssignable, IReadOnlyList<ScopeType> AllowedScopes, string Status);
+/// <summary>ActiveHolders: accounts currently holding the role (filled by the role list and the role detail).</summary>
 public sealed record RoleView(Guid RoleId, string Code, string Name, string? Description, string RoleType,
-    OwnerScopeType OwnerScopeType, Guid? OwnerScopeId, string Status, long Version);
+    OwnerScopeType OwnerScopeType, Guid? OwnerScopeId, string Status, long Version, int? ActiveHolders = null);
 public sealed record AssignmentView(Guid AssignmentId, Guid AccountId, Guid RoleId, ScopeType TargetScopeType,
     Guid? TargetScopeId, string Status, DateTimeOffset EffectiveFrom, DateTimeOffset? ExpiresAt,
     DateTimeOffset? RevokedAt, Guid? RevokedByAccountId, string? RevokeReason, string GrantSourceType, long Version,
@@ -25,6 +26,8 @@ public sealed class CreateRoleRequest
     public string? Description { get; init; }
     public OwnerScopeType OwnerScopeType { get; init; }
     public Guid? OwnerScopeId { get; init; }
+    /// <summary>Permissions granted in the same transaction, so a failed grant never leaves an empty role behind.</summary>
+    public List<string>? PermissionCodes { get; init; }
 }
 public class VersionRequest { public long? Version { get; init; } }
 public sealed class UpdateRoleRequest : VersionRequest

@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Rules;
 using MediatR;
 
 using BizConnect.CompanyMembership.Application.Common;
@@ -24,7 +25,7 @@ public sealed class CreateInvitationCommandHandler(MembershipInvitationActions a
             var existing = await store.FindAsync<MembershipInvitation>(x => x.InvitationId == invitationId, ct);
             if (existing is not null)
             {
-                Rules.Require(existing.TenantId == tenantId && existing.CompanyId == input.CompanyId && existing.InvitedByAccountId == actor.AccountId && existing.ExpiresAt == input.ExpiresAt?.ToUniversalTime(), 409, "INVITATION_REQUEST_ID_CONFLICT");
+                Rules.Require(existing.TenantId == tenantId && existing.CompanyId == input.CompanyId && existing.InvitedByAccountId == actor.AccountId && (input.ExpiresAt is null || existing.ExpiresAt == input.ExpiresAt.Value.ToUniversalTime()), 409, "INVITATION_REQUEST_ID_CONFLICT");
                 return actions.View(existing);
             }
 
@@ -33,13 +34,16 @@ public sealed class CreateInvitationCommandHandler(MembershipInvitationActions a
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
             Rules.Require((await owners.LookupAsync(tenantId, [company.CompanyId], ct)).Count > 0, 409, "BUSINESS_OWNER_REQUIRED");
             var now = clock.GetUtcNow();
-            Rules.Require(input.ExpiresAt is null || input.ExpiresAt > now, 400, "INVALID_INVITATION_EXPIRY");
+            var latest = MembershipInvitationRules.LatestDeadline(now);
+            var expiresAt = input.ExpiresAt?.ToUniversalTime() ?? latest;
+            Rules.Require(expiresAt > now, 400, "INVALID_INVITATION_EXPIRY");
+            Rules.Require(expiresAt <= latest, 400, "INVITATION_EXPIRY_TOO_LONG");
             var invitation = new MembershipInvitation
             {
                 InvitationId = invitationId,
                 TenantId = tenantId,
                 CompanyId = input.CompanyId,
-                ExpiresAt = input.ExpiresAt?.ToUniversalTime(),
+                ExpiresAt = expiresAt,
                 InvitedByAccountId = actor.AccountId,
                 Status = MembershipInvitationStatus.PENDING,
                 CreatedAt = now

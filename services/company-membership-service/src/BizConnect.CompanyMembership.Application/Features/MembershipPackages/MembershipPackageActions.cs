@@ -38,7 +38,7 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
         if (operation == MembershipPackageOperation.PURCHASE)
             Rules.Require(!effective, 409, "USE_RENEWAL_OR_CHANGE_PLAN");
         else if (operation == MembershipPackageOperation.RENEW)
-            Rules.Require(reference is not null && reference.SubscriptionId == expectedSubscriptionId && reference.PackageVersionId != Guid.Empty && offer.PackageId == (await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == reference.PackageVersionId, ct))?.PackageId, 409, "RENEWAL_PREVIEW_CHANGED");
+            Rules.Require(member.Status != MembershipStatus.PENDING_FEE && reference is not null && reference.SubscriptionId == expectedSubscriptionId && reference.PackageVersionId != Guid.Empty && offer.PackageId == (await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == reference.PackageVersionId, ct))?.PackageId, 409, "RENEWAL_PREVIEW_CHANGED");
         else
             Rules.Require(effective && member.Status == MembershipStatus.ACTIVE && reference!.PackageVersionId != offer.PackageVersionId, 409, "PACKAGE_CHANGE_NOT_ALLOWED");
     }
@@ -90,7 +90,7 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
             // A prepaid next term occupies the next slot. It must start before
             // another purchase can be queued, regardless of the target package.
             var evaluatedAt = clock.GetUtcNow();
-            Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.Status == PackageSubscriptionStatus.PAID && x.StartsAt > evaluatedAt, ct)is null, 409, "SCHEDULED_PACKAGE_PURCHASE_EXISTS");
+            Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.Status == PackageSubscriptionStatus.PAID && x.ReplacedAt == null && x.StartsAt > evaluatedAt, ct)is null, 409, "SCHEDULED_PACKAGE_PURCHASE_EXISTS");
             if (member.Status == MembershipStatus.EXPIRED)
                 await membershipQuotaGuardActions.QuotaEnsureAvailableAsync(member.TenantId, ct);
             // Persist and send identical PostgreSQL microsecond precision for invoice correlation.
@@ -98,7 +98,7 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
             var now = new DateTimeOffset(clockNow.UtcTicks - clockNow.UtcTicks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
             var kind = PurchaseKinds.Of(member, offer.PackageId);
             // The promotion running at this moment is frozen on the purchase; its later end or edit never reprices it.
-            var promotion = await membershipPromotionActions.PromotionApplicableAsync(member.TenantId, offer.PackageId, kind, now, ct);
+            var promotion = await membershipPromotionActions.PromotionApplicableAsync(member.TenantId, offer.PackageId, kind, now, ct, member.MembershipId);
             var discount = promotion is null ? 0m : MembershipPackagePromotionRules.Discount(promotion, offer.Price);
             var payable = offer.Price - discount;
             Rules.Require(payable == decimal.Truncate(payable) && payable is >= 1000 and <= 50_000_000, 422, "PACKAGE_PAYMENT_AMOUNT_UNSUPPORTED");

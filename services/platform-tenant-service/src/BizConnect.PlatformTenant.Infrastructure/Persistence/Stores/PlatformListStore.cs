@@ -71,13 +71,30 @@ public sealed class PlatformListStore(PlatformTenantDbContext db) : IPlatformLis
             };
         if (!string.IsNullOrEmpty(term))
         {
-            var lowered = term.ToLowerInvariant();
-            query = query.Where(x => x.DisplayName.ToLower().Contains(lowered) || (x.ShortName != null && x.ShortName.ToLower().Contains(lowered)));
+            var matches = MatchingAssociationIds(term);
+            query = query.Where(x => matches.Contains(x.TenantId));
         }
 
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(x => x.DisplayName).ThenBy(x => x.TenantId).Skip((page - 1) * pageSize).Take(pageSize).Select(x => new AssociationDirectoryItemResponse(x.TenantId, x.DisplayName, x.ShortName, x.LegalVerifiedAt)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
+    }
+
+    // PostgreSQL NFD separates Vietnamese accents from the base letters. Đ/đ need explicit mapping.
+    // Use the same key on both sides and keep filtering in SQL before counting and paging.
+    private IQueryable<Guid> MatchingAssociationIds(string term)
+    {
+        const string marks = "Đđ\u0300\u0301\u0302\u0303\u0306\u0309\u031b\u0323";
+        const string spaces = "[[:space:]\u00a0\u200b\u202f]+";
+        return db.Database.SqlQuery<Guid>($"""
+            SELECT p.tenant_id AS "Value"
+            FROM tenant_profiles p JOIN tenants t ON t.tenant_id = p.tenant_id
+            CROSS JOIN (SELECT lower(translate(normalize(regexp_replace({term}, {spaces}, '', 'g'), NFD), {marks}, 'dd')) AS needle) q
+            WHERE q.needle <> '' AND EXISTS (
+                SELECT 1 FROM (VALUES (p.display_name), (p.short_name), (t.subdomain)) AS names(name)
+                WHERE strpos(lower(translate(normalize(regexp_replace(names.name, {spaces}, '', 'g'), NFD), {marks}, 'dd')), q.needle) > 0
+            )
+            """);
     }
 
     public async Task<AssociationColorsResponse?> GetAssociationColorsAsync(Guid tenantId, CancellationToken ct)

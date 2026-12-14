@@ -21,16 +21,47 @@ using BizConnect.CommunityEvent.Application.Features.Events.Commands.PromoteEven
 namespace BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceEventLifecycle;
 public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, IEventRegistrationStore registrations, IEventBillingClient billing, IEventMutationStore mutations, IOutboxStore outbox, ISender sender, TimeProvider clock) : IRequestHandler<AdvanceEventLifecycleCommand, bool>
 {
-    public Task<bool> Handle(AdvanceEventLifecycleCommand command, CancellationToken ct) => WithEventLockAsync(command.TenantId, command.EventId, async e =>
+    public Task<bool> Handle(AdvanceEventLifecycleCommand command, CancellationToken ct) => WithEventLockAsync(command.TenantId, command.EventId, async (e, waitlistClosed) =>
     {
         var now = command.Now;
+        if (e.Status == EventStatus.CANCELLING)
+        {
+            var entries = await registrations.LifecycleRegistrationsAsync(e.EventId, ct);
+            // The event lock also serializes invoice creation. Billing keeps paid invoices and accepts retries by event ID.
+            foreach (var batch in entries.Select(r => r.RegistrationId).Chunk(1000))
+                await billing.CancelEventFeesAsync(e.TenantId, e.EventId, batch, ct);
+            var completedAt = clock.GetUtcNow();
+            EventRules.Transition(e, "finish-cancellation", completedAt);
+            foreach (var registration in entries.Where(r => r.Status != EventRegistrationStatus.CANCELLED))
+                EventRegistrationRules.Cancel(registration, e, completedAt);
+            repository.MarkEventChanged(e);
+            return true;
+        }
+        if (e.Status == EventStatus.CANCELLED)
+            return false;
+
+        // Registration opens by itself at the time the organizer scheduled.
+        if (e.Status == EventStatus.PUBLISHED && e.RegistrationOpensAt <= now && now < e.StartsAt && (e.RegistrationClosesAt is null || now < e.RegistrationClosesAt))
+        {
+            EventRules.Transition(e, "open", now);
+            repository.MarkEventChanged(e);
+        }
+
+        // A published event that never opened registration closes when it starts, so it completes like any other.
+        if (e.Status == EventStatus.PUBLISHED && now >= e.StartsAt)
+        {
+            EventRules.Transition(e, "close", now);
+            repository.MarkEventChanged(e);
+        }
+
         if (e.Status == EventStatus.OPEN && (now >= e.StartsAt || e.RegistrationClosesAt <= now))
         {
             EventRules.Transition(e, "close", now);
             repository.MarkEventChanged(e);
         }
 
-        foreach (var r in (await registrations.LifecycleRegistrationsAsync(e.EventId, ct)).Where(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+        var lifecycle = await registrations.LifecycleRegistrationsAsync(e.EventId, ct);
+        foreach (var r in lifecycle.Where(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
         {
             try
             {
@@ -52,15 +83,32 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
             }
         }
 
+        // Once registration has closed no seat can free up for the waitlist: those requests end, with a notice.
+        if (e.Status is EventStatus.CLOSED or EventStatus.COMPLETED)
+            foreach (var r in lifecycle.Where(r => r.Status == EventRegistrationStatus.WAITLISTED))
+            {
+                EventRegistrationRules.CloseWaitlist(r, now);
+                waitlistClosed.Add(r.RegistrationId);
+            }
+
+        // An event ends by itself at its end time, under the same rule as the organizer's "complete": no payment may
+        // still be pending (a hold the provider is still processing waits for the next run).
+        if (e.Status == EventStatus.CLOSED && now >= e.EndsAt && lifecycle.All(r => r.Status != EventRegistrationStatus.PENDING_PAYMENT))
+        {
+            EventRules.Transition(e, "complete", now);
+            repository.MarkEventChanged(e);
+        }
+
         return true;
     }, ct);
-    private Task<T> WithEventLockAsync<T>(Guid tenant, Guid id, Func<Event, Task<T>> action, CancellationToken ct) => mutations.InEventLockAsync(tenant, id, async entity =>
+    private Task<T> WithEventLockAsync<T>(Guid tenant, Guid id, Func<Event, HashSet<Guid>, Task<T>> action, CancellationToken ct) => mutations.InEventLockAsync(tenant, id, async entity =>
     {
         var e = entity ?? throw new BizConnect.CommunityEvent.Application.Common.NotFoundException();
         await sender.Send(new PromoteEventWaitlistCommand(e), ct);
-        var result = await action(e);
+        var waitlistClosed = new HashSet<Guid>();
+        var result = await action(e, waitlistClosed);
         foreach (var r in mutations.ChangedRegistrations(e.EventId))
-            outbox.Append(CommunityLifecycleMessages.Registration(e, r, clock.GetUtcNow()));
+            outbox.Append(CommunityLifecycleMessages.Registration(e, r, clock.GetUtcNow(), waitlistClosed.Contains(r.RegistrationId) ? CommunityLifecycleMessages.WaitlistClosed : null));
         await mutations.FlushAsync(ct);
         await sender.Send(new PromoteEventWaitlistCommand(e), ct);
         return result;

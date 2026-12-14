@@ -10,7 +10,8 @@ namespace BizConnect.IAM.Application.Features.Staff;
 public sealed class StaffDelegationValidator(IAuthorizationStore store, IScopedAuthorizationService authorization,
     ScopeRules rules, TimeProvider clock)
 {
-    public async Task<Role> ValidateAsync(Guid actor, Guid sessionId, Guid roleId, Scope target, CancellationToken ct)
+    public async Task<Role> ValidateAsync(Guid actor, Guid sessionId, Guid roleId, Scope target, CancellationToken ct,
+        bool requirePermissions = false)
     {
         if (target.Type != ScopeType.TENANT || target.Id is null || target.Id == Guid.Empty)
             throw new IamException("INVALID_ASSIGNMENT_SCOPE");
@@ -22,7 +23,10 @@ public sealed class StaffDelegationValidator(IAuthorizationStore store, IScopedA
         if (!await rules.CompatibleAsync(role, target, ct)) throw new IamException("INVALID_ASSIGNMENT_SCOPE");
         var owner = ScopeRules.Owner(role);
         await RequireAsync(actor, sessionId, "iam.role_assignments.manage", owner, ct);
-        foreach (var permission in await store.RolePermissionsAsync(roleId, ct))
+        var permissions = await store.RolePermissionsAsync(roleId, ct);
+        if (requirePermissions && permissions.Count == 0)
+            throw new IamException("STAFF_ROLE_EMPTY", ErrorKind.Conflict);
+        foreach (var permission in permissions)
         {
             if (permission.Status != "ACTIVE" || !ScopeRules.CustomDelegable(permission) || !permission.AllowedScopes.Contains(owner.Type) || !permission.AllowedScopes.Contains(target.Type))
                 throw new IamException("PERMISSION_NOT_ASSIGNABLE", ErrorKind.Forbidden);

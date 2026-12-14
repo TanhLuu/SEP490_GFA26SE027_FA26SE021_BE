@@ -9,7 +9,7 @@ public sealed class MembershipApplicationConfiguration : IEntityTypeConfiguratio
     {
         builder.ToTable("MembershipApplication", table =>
         {
-            table.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')");
+            table.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'EXPIRED')");
         });
         builder.HasKey(entity => entity.ApplicationId);
         builder.Property(entity => entity.ApplicationId).HasColumnName("application_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
@@ -19,6 +19,7 @@ public sealed class MembershipApplicationConfiguration : IEntityTypeConfiguratio
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(30)").HasConversion<string>().IsRequired().HasMaxLength(30);
         builder.Property(entity => entity.SubmittedByAccountId).HasColumnName("submitted_by_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.SubmittedAt).HasColumnName("submitted_at").HasColumnType("timestamptz");
+        builder.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
         builder.Property(entity => entity.ReviewedByAccountId).HasColumnName("reviewed_by_account_id").HasColumnType("uuid");
         builder.Property(entity => entity.ReviewedAt).HasColumnName("reviewed_at").HasColumnType("timestamptz");
         builder.Property(entity => entity.DecisionReason).HasColumnName("decision_reason").HasColumnType("text");

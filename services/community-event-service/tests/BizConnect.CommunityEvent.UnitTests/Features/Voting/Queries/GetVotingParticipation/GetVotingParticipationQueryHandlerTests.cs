@@ -27,5 +27,28 @@ public sealed class GetVotingParticipationQueryHandlerTests
         Assert.True(result.Eligible);
         Assert.False(result.HasVoted);
         Assert.Equal(2, result.Options.Count);
+        Assert.Equal(VotingResultVisibility.PUBLISHED_AFTER_CLOSE, result.ResultVisibility);
+        Assert.Null(result.PublishedAt);
+        Assert.Null(result.ClosedAt);
+    }
+
+    [Theory]
+    [InlineData(VotingResultVisibility.INTERNAL_ONLY, false)]
+    [InlineData(VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
+    [InlineData(VotingResultVisibility.PUBLISHED_AFTER_CLOSE, true)]
+    public async Task ReturnsPublicationStateForClosedSession(VotingResultVisibility visibility, bool published)
+    {
+        var session = VotingData.Session(VotingSessionStatus.CLOSED);
+        session.ResultVisibility = visibility;
+        session.PublishedAt = published ? TestData.Now : null;
+        store.Seed(session);
+
+        var result = await Read(new(TestData.Tenant, session.VotingSessionId));
+
+        Assert.Equal(visibility, result.ResultVisibility);
+        Assert.Equal(session.PublishedAt, result.PublishedAt);
+        Assert.Equal(TestData.Now, result.ClosedAt);
+        Assert.Equal(TestData.Now.AddHours(1), result.ClosesAt);
+        Assert.False(result.HasVoted);
     }
 }

@@ -30,6 +30,64 @@ public sealed class RejectAssociationLegalCommandHandlerTests
     }
 
     [Fact]
+    public async Task RejectingAReminderOnlyClosesIt()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
+        row.Severity = AssociationVerificationSeverity.NOTICE;
+
+        await Reject(row);
+
+        Assert.Equal(AssociationVerificationStatus.REJECTED, Assert.Single(_w.Store.Cases).Status);
+        Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
+    }
+
+    [Fact]
+    public async Task RejectingAnEnforcedRequestSuspendsAndOpensOneRemediationRequest()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
+        row.Severity = AssociationVerificationSeverity.SUSPEND;
+
+        var result = await Reject(row);
+
+        var next = Assert.Single(_w.Store.Cases, x => x.Status == AssociationVerificationStatus.DRAFT);
+        Assert.Equal(AssociationVerificationStatus.REJECTED, row.Status);
+        Assert.Equal((AssociationVerificationSeverity.SUSPEND, true, TestData.Now.AddDays(14)), (next.Severity, next.SuspendedByCase, next.DueAt!.Value));
+        Assert.Equal(["ESTABLISHMENT"], next.RequestedDocumentTypes);
+        Assert.Equal(TenantStatus.SUSPENDED, _w.Store.Tenant.Status);
+        Assert.Equal(next.VerificationId, result.Current!.Verification.VerificationId);
+    }
+
+    [Fact]
+    public async Task AReasonAtTheLimitIsKeptWhole()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
+        row.Severity = AssociationVerificationSeverity.SUSPEND;
+        var reason = new string('r', 1000);
+
+        await new RejectAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog)
+            .Handle(new(row.VerificationId, new() { Version = row.Version, Reason = reason }), default);
+
+        var next = Assert.Single(_w.Store.Cases, x => x.Status == AssociationVerificationStatus.DRAFT);
+        Assert.Equal(reason, Assert.Single(_w.Store.History, x => x.VerificationId == next.VerificationId).Reason);
+    }
+
+    [Fact]
+    public async Task RejectingNeverTakesOverAManualSuspension()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
+        row.Severity = AssociationVerificationSeverity.SUSPEND;
+        _w.Store.Tenant.Status = TenantStatus.SUSPENDED;
+
+        await Reject(row);
+
+        Assert.False(Assert.Single(_w.Store.Cases, x => x.Status == AssociationVerificationStatus.DRAFT).SuspendedByCase);
+    }
+
+    [Fact]
     public async Task NonSuperAdminThrowsForbidden()
     {
         var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);

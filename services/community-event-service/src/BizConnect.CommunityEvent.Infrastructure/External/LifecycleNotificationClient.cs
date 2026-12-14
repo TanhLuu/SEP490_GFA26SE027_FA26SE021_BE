@@ -23,10 +23,12 @@ public sealed class LifecycleNotificationClient(IHttpClientFactory clients, ICon
 {
     public async Task NotifyAsync(Guid id, CommunityLifecycleNotice notice, Guid[] recipients, CancellationToken ct)
     {
-        var title = notice.TopicCode switch
+        var title = notice.Heading ?? notice.TopicCode switch
         {
             "VOTING_OPENED" => "Mời tham gia biểu quyết",
             "VOTING_RESULTS_PUBLISHED" => "Đã công bố kết quả biểu quyết",
+            "VOTING_UPDATED" => "Cập nhật biểu quyết",
+            "SURVEY_UPDATED" => "Cập nhật khảo sát",
             _ => "Đăng ký sự kiện đã được cập nhật"
         };
         if (broker is not null && await broker.TryPublishAsync(id, notice.TenantId, "IN_APP", new { eventId = id, notice.TopicCode, notice.TenantId, title, body = notice.Title, notice.ObjectType, notice.ObjectId, recipientAccountIds = recipients }, ct))

@@ -1,14 +1,39 @@
 import json
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
-from app.core.errors import ExecutionError
+from app.core.errors import ErrorCode, ExecutionError
 from app.features.assistant.document_evidence import DocumentAnswerValidator, EvidenceQuote
 from app.features.assistant.multi_document_evidence import (
-    complete_extractive_summary, literal_part_quote, part_question, summary_point,
+    complete_extractive_summary, literal_part_quote, part_question, review_documents, summary_point,
 )
 from app.features.knowledge.temporal_evidence import complete_calendar_sentences
+from app.features.execution.schemas import ExecutionRequest, Message
+
+
+@pytest.mark.parametrize('failure', [None, ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED])
+async def test_review_keeps_an_exact_answer_when_its_two_passage_batch_is_skipped(failure):
+    document = uuid4()
+    text = 'Hội phí gia nhập lần đầu là 2.000.000 đồng cho một năm.'
+    noise = 'Văn phòng lưu biên bản và kiểm tra danh mục định kỳ.'
+    quotes = tuple(EvidenceQuote(SimpleNamespace(document_id=document, chunk_id=uuid4(), content=value), value)
+                   for value in (text, noise))
+    execution = SimpleNamespace(execute=AsyncMock(
+        return_value=SimpleNamespace(content='{"passages": []}'),
+        side_effect=ExecutionError(failure) if failure else None))
+    request = ExecutionRequest(tenant_id=uuid4(), capability='assistant.understanding', correlation_id='review',
+        messages=(Message(role='user', content='Hội phí gia nhập bao nhiêu?'),))
+
+    result = await review_documents(execution, request,
+        'Hồ sơ gia nhập cần giấy tờ gì, hội phí gia nhập bao nhiêu và khi nào có hiệu lực?',
+        quotes, 8192, None)
+
+    assert tuple(q.quote for q in result.quotes) == (text,)
+    assert result.partial is (failure is not None)
+    assert result.calls == 1 and execution.execute.await_count == 1
 
 
 @pytest.mark.parametrize(('question', 'expected'), [

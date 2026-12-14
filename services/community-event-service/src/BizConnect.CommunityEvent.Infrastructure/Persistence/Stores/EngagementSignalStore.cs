@@ -29,7 +29,7 @@ public sealed class EngagementSignalStore(CommunityEventDbContext db) : IEngagem
             join session in db.VotingSessions on eligibility.VotingSessionId equals session.VotingSessionId
             where session.TenantId == tenant && eligibility.MembershipId == r.MembershipId && p.HasVoted && p.VotedAt >= start && p.VotedAt < end
             select session.VotingSessionId).Distinct().CountAsync(ct);
-        var eventOpportunities = await db.Events.AsNoTracking().Where(EngagementOpportunities.Events(periods)).CountAsync(e => e.TenantId == tenant && e.Status != EventStatus.DRAFT && e.Status != EventStatus.CANCELLED, ct);
+        var eventOpportunities = await db.Events.AsNoTracking().Where(EngagementOpportunities.Events(periods)).CountAsync(e => e.TenantId == tenant && e.Status != EventStatus.DRAFT && e.Status != EventStatus.CANCELLING && e.Status != EventStatus.CANCELLED, ct);
         var surveyOpportunities = await db.Surveys.AsNoTracking().Where(EngagementOpportunities.Surveys(periods)).CountAsync(s => s.TenantId == tenant && !s.AnonymousResponse && (s.Status == SurveyStatus.OPEN || s.Status == SurveyStatus.CLOSED), ct);
         var votingOpportunities = await db.VotingSessions.AsNoTracking().Where(EngagementOpportunities.Votes(periods)).CountAsync(s => s.TenantId == tenant && s.Status != VotingSessionStatus.DRAFT && s.Status != VotingSessionStatus.CANCELLED && db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == r.MembershipId), ct);
         await tx.CommitAsync(ct);

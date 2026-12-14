@@ -11,13 +11,12 @@ namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification
 /// <summary>
 /// An active association must hold, in its approved legal dossiers, every document type the platform requires now,
 /// including associations created before a type became required. One missing a type gets a reverification request
-/// with <see cref="DueDays"/> days to send it; a reverification that may suspend and is still unanswered at its
+/// with <see cref="DefaultDueDays"/> days to send it; a reverification that may suspend and is still unanswered at its
 /// deadline suspends the association until the platform approves the documents. A type the Super Admin stops requiring
 /// leaves the request the platform raised by itself; one left with nothing to send closes and lifts its suspension.
 /// </summary>
 public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, IAssociationDocumentRequirements requirements, TimeProvider clock) : IRequestHandler<EnforceAssociationDocumentsCommand, AssociationDocumentEnforcement>
 {
-    public const int DueDays = 14;
     public const string RequestReason = "Bổ sung giấy tờ bắt buộc của nền tảng còn thiếu trong hồ sơ pháp lý của hiệp hội.";
     public const string SuspensionReason = "Quá hạn bổ sung hồ sơ pháp lý theo yêu cầu của nền tảng.";
     public const string WithdrawReason = "Nền tảng không còn bắt buộc giấy tờ đã yêu cầu.";
@@ -29,13 +28,16 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
         if (status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
             return AssociationDocumentEnforcement.None;
         var open = await reader.OpenAsync(tenantId, false, ct);
-        // A type the Super Admin no longer requires leaves the request the platform raised by itself, even while the
-        // association is suspended for it.
-        if (open is not null && RaisedByPlatform(open) && Extendable(open))
+        // A type the Super Admin no longer requires leaves the request the platform raised by itself; a type no longer
+        // offered to associations leaves any waiting request, since nobody could send it. Both apply while suspended.
+        if (open is not null && Extendable(open))
         {
-            var stillRequired = (await requirements.ListAsync(tenantId, ct)).Where(x => x.Required).Select(x => x.Code).ToArray();
-            if (open.RequestedDocumentTypes.Any(code => !stillRequired.Contains(code, StringComparer.Ordinal)))
-                return await WithdrawAsync(tenantId, open.VerificationId, stillRequired, ct) ? AssociationDocumentEnforcement.Withdrawn : AssociationDocumentEnforcement.None;
+            var catalog = await requirements.ListAsync(tenantId, ct);
+            var keep = (RaisedByPlatform(open) ? catalog.Where(x => x.Required) : catalog).Select(x => x.Code).ToArray();
+            if (open.RequestedDocumentTypes.Any(code => !keep.Contains(code, StringComparer.Ordinal)))
+                return await WithdrawAsync(tenantId, open.VerificationId, keep, ct) ? AssociationDocumentEnforcement.Withdrawn : AssociationDocumentEnforcement.None;
+            if (open.Severity != AssociationVerificationSeverity.SUSPEND && open.RequestedDocumentTypes.Any(code => catalog.Any(x => x.Required && x.Code == code)))
+                return await EscalateAsync(tenantId, open.VerificationId, ct) ? AssociationDocumentEnforcement.Requested : AssociationDocumentEnforcement.None;
         }
 
         if (status != TenantStatus.ACTIVE)
@@ -66,7 +68,7 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
 
     /// <summary>
     /// Adds newly required types to the waiting request, so the association is asked again instead of only after it
-    /// closes, and gives it at least <see cref="DueDays"/> days for them.
+    /// closes, and gives it at least <see cref="DefaultDueDays"/> days for them.
     /// </summary>
     public static bool Extend(LegalVerificationCase item, IReadOnlyList<string> missing, DateTimeOffset now)
     {
@@ -76,7 +78,9 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
         if (added.Length == 0)
             return false;
         item.RequestedDocumentTypes = [.. item.RequestedDocumentTypes, .. added];
-        var due = now.AddDays(DueDays);
+        // Required documents are always enforced, whoever opened the request.
+        item.Severity = AssociationVerificationSeverity.SUSPEND;
+        var due = now.AddDays(DefaultDueDays);
         if (!item.SuspendedByCase && (item.DueAt is null || item.DueAt < due))
             item.DueAt = due;
         Touch(item, now);
@@ -118,7 +122,7 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
                 Status = DRAFT,
                 RequestedDocumentTypes = missing,
                 Reason = RequestReason,
-                DueAt = now.AddDays(DueDays),
+                DueAt = now.AddDays(DefaultDueDays),
                 Severity = AssociationVerificationSeverity.SUSPEND,
                 CreatedAt = now,
                 UpdatedAt = now,
@@ -135,10 +139,33 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     /// <summary>A request opened by this check rather than by the Super Admin.</summary>
     public static bool RaisedByPlatform(LegalVerificationCase item) => item.Kind == AssociationVerificationKind.REVERIFICATION && item.Reason == RequestReason;
 
-    /// <summary>Drops the types no longer required; with none left the request closes and its suspension is lifted.</summary>
+    /// <summary>
+    /// Raises a waiting reminder that asks for a required type to an enforced request, keeping its deadline and history;
+    /// one already past its deadline gets <see cref="DefaultDueDays"/> days so it is not suspended the moment it is raised.
+    /// </summary>
+    private async Task<bool> EscalateAsync(Guid tenantId, Guid verificationId, CancellationToken ct)
+    {
+        var raised = false;
+        await writer.InLockAsync(tenantId, async tenant =>
+        {
+            var now = clock.GetUtcNow();
+            var item = await reader.CaseAsync(verificationId, true, ct);
+            if (tenant is null || item is null || !Extendable(item) || item.Severity == AssociationVerificationSeverity.SUSPEND)
+                return;
+            item.Severity = AssociationVerificationSeverity.SUSPEND;
+            if (item.DueAt is not { } due || due <= now)
+                item.DueAt = now.AddDays(DefaultDueDays);
+            Touch(item, now);
+            writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), NoticeEvent, "LegalVerificationCase", item.VerificationId, 1, JsonSerializer.Serialize(new { tenantId, verificationId = item.VerificationId, status = item.Status.ToString(), kind = item.Kind.ToString(), side = "AA" }), now));
+            raised = true;
+        }, ct);
+        return raised;
+    }
+
+    /// <summary>Drops the requested types not in <paramref name="required"/>; with none left the request closes and its suspension is lifted.</summary>
     public static bool Withdraw(LegalVerificationCase item, Tenant tenant, IReadOnlyList<string> required, DateTimeOffset now)
     {
-        if (!RaisedByPlatform(item) || !Extendable(item))
+        if (!Extendable(item))
             return false;
         var keep = item.RequestedDocumentTypes.Where(code => required.Contains(code, StringComparer.Ordinal)).ToArray();
         if (keep.Length == item.RequestedDocumentTypes.Length)

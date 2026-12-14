@@ -494,7 +494,7 @@ Job danh mục chỉ đăng ký khi danh mục AI trống:
 - Provider URL: `http://ollama:11434/v1`.
 - Hai model enabled như bảng trên.
 
-Nếu danh mục đã tồn tại, vào quản trị AI kiểm tra URL provider. `localhost` trong AI container trỏ tới AI container; dùng tên `ollama` để gọi service Ollama trong cùng mạng Docker.
+Nếu danh mục đã tồn tại, bên vận hành kiểm tra URL/code theo [AI-MODEL-RUNTIME.md](../docs/AI-MODEL-RUNTIME.md). SA chỉ xem trạng thái và kiểm tra kết nối. `localhost` trong AI container trỏ tới AI container; dùng tên `ollama` để gọi service Ollama trong cùng mạng Docker.
 
 Có thể thử riêng model chat:
 
@@ -524,14 +524,14 @@ Mật khẩu tạm cần 10–128 ký tự, có chữ hoa, chữ thường, ch�
 
 Operator trả thông báo tạo tài khoản hoặc tài khoản đã tồn tại. Tài khoản hiện có được giữ lại. Lần đăng nhập đầu cần đổi mật khẩu và hoàn tất MFA. Operator này cần đầy đủ cấu hình IAM như service; nếu thiếu khóa, xử lý cấu hình trước khi thử lại.
 
-### 7.3 Hoàn tất cấu hình AI trên giao diện
+### 7.3 Hoàn tất quyền AI và kiểm tra trên giao diện
 
 Sau khi Web được triển khai/chạy và trỏ đúng Gateway:
 
 1. Đăng nhập bằng Super Admin.
 2. Mở quản trị AI, kiểm tra provider/model và thử kết nối tới Ollama.
-3. Mở chính sách AI, điền các trường hợp lệ trên form và lưu lần đầu. Chưa lưu có thể gặp `AI_USAGE_POLICY_NOT_CONFIGURED`.
-4. Trong gói nền tảng, bật quyền AI, chọn các model cần dùng và cấu hình hạn mức.
+3. Xem Tình trạng AI và kiểm tra kết nối. Cấu hình kỹ thuật do triển khai cung cấp, không có form chính sách SA.
+4. Trong gói nền tảng, bật quyền AI và cấu hình lượt hỏi/lượt phân tích, không chọn model hay số suất.
 5. Gán/đăng ký gói nền tảng có hiệu lực cho hiệp hội.
 6. Cấu hình gói hội viên và quyền/hạn mức tương ứng; tài khoản doanh nghiệp cần đủ điều kiện sử dụng.
 7. Với hỏi đáp tài liệu, tải tài liệu đúng hiệp hội và chờ xử lý/indexing.
@@ -795,8 +795,8 @@ Thay `TEN_SERVICE` bằng service gặp lỗi.
 | JWT / PersonalData / MFA configuration invalid | Cấp cấu hình runtime và các khóa cố định theo mục 2.2 |
 | AI_AUTH_CONFIGURATION_INVALID | Kiểm tra public trust, issuer/audience/subjects và đường dẫn key bên trong AI container |
 | Job tải model Exited khác 0 | Xem log ai-models-init, kiểm tra Internet/dung lượng; chạy lại up sau khi xử lý |
-| Model có trong Ollama nhưng AI chưa dùng được | Kiểm tra provider URL, chính sách, model gán cho gói và entitlement |
-| AI_USAGE_POLICY_NOT_CONFIGURED | Super Admin lưu chính sách AI lần đầu |
+| Model có trong Ollama nhưng AI chưa dùng được | Kiểm tra provider URL, cặp model dùng chung của SA và entitlement |
+| AI_MODEL_NOT_CONFIGURED | Bên vận hành chọn đúng một CHAT và một EMBEDDING; xem AI-MODEL-RUNTIME.md |
 | Grafana không nhận mật khẩu trong file | Kiểm tra có volume/database cũ với mật khẩu tài khoản đã tồn tại |
 | Grafana file password không đọc được | Kiểm tra quyền đọc UID 472 hoặc override path; giữ mật khẩu cũ khi có dữ liệu |
 | Dashboard chưa có dữ liệu | Chọn thời gian, phát request thực tế; k6 cần có lần chạy và testid đúng |

@@ -56,6 +56,10 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
 
     public async Task<Company> CompanyAsync(Guid companyId, CancellationToken ct) => await store.FindAsync<Company>(x => x.CompanyId == companyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
     public Task<CompanyVerificationCase?> OpenCaseAsync(Guid companyId, VerificationCaseKind kind, CancellationToken ct) => store.FindAsync<CompanyVerificationCase>(x => x.CompanyId == companyId && x.Kind == kind && (x.Status == VerificationCaseStatus.AWAITING_OWNER || x.Status == VerificationCaseStatus.SUBMITTED), ct);
+    /// <summary>True when one of the codes is a document type every company must hold: such a request is always enforced.</summary>
+    public async Task<bool> MandatoryAsync(string[] codes, CancellationToken ct) =>
+        (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.IsRequired && x.ForBusiness && codes.Contains(x.Code), ct)).Count > 0;
+
     public async Task<string[]> DocumentTypesAsync(string[]? codes, CancellationToken ct)
     {
         Rules.Require(codes is { Length: >= 1 and <= 10 } && codes.All(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 80) && codes.Distinct(StringComparer.Ordinal).Count() == codes.Length, 400, "VERIFICATION_DOCUMENT_TYPES_INVALID");
@@ -78,7 +82,10 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
         Rules.Require(HasProposal(item), 400, "CHANGE_REQUEST_EMPTY");
         ValidateMerged(item, company);
         if (item.ProposedTaxId is not null)
+        {
+            CompanyProfileRules.RequireIssuableTaxId(item.ProposedTaxId);
             Rules.Require(!await registrationStore.TaxIdInUseAsync(item.ProposedTaxId, company.CompanyId, ct), 409, "COMPANY_TAX_ID_IN_USE");
+        }
     }
 
     public void ValidateMerged(CompanyVerificationCase item, Company company)
@@ -137,17 +144,18 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
         store.Touch(company);
     }
 
-    public async Task<VerificationCaseView> ViewAsync(CompanyVerificationCase item, Company company, CancellationToken ct)
+    /// <param name="includeRemoved">Platform view: also the reviewed files the owner removed, as evidence of earlier rounds.</param>
+    public async Task<VerificationCaseView> ViewAsync(CompanyVerificationCase item, Company company, CancellationToken ct, bool includeRemoved = false)
     {
-        var documents = await store.ListAsync<CompanyVerificationDocument>(x => x.CaseId == item.CaseId, ct);
+        var documents = await store.ListAsync<CompanyVerificationDocument>(x => x.CaseId == item.CaseId && (includeRemoved || x.RemovedAt == null), ct);
         var codes = documents.Select(x => x.DocumentType).Concat(item.RequestedDocumentTypes).Distinct().ToArray();
         var catalog = await store.ListAsync<RegistrationDocumentType>(x => codes.Contains(x.Code) || x.Status == ActiveStatus.ACTIVE, ct);
         var names = catalog.ToDictionary(x => x.Code, x => x.Name);
-        // A reverification accepts the requested types; a change request accepts any active type.
-        var uploadable = catalog.Where(x => x.Status == ActiveStatus.ACTIVE && x.ForBusiness && (item.Kind == VerificationCaseKind.CHANGE_REQUEST || item.RequestedDocumentTypes.Contains(x.Code)) && !documents.Any(d => d.DocumentType == x.Code && (item.SubmittedAt == null || d.UploadedAt > item.SubmittedAt))).OrderBy(x => x.Name).Select(x => new DocumentTypeRequirement(x.Code, x.Name)).ToArray();
+        // A reverification accepts the requested types; a change request accepts any active type, each up to its file limit.
+        var uploadable = catalog.Where(x => x.Status == ActiveStatus.ACTIVE && x.ForBusiness && (item.Kind == VerificationCaseKind.CHANGE_REQUEST || item.RequestedDocumentTypes.Contains(x.Code)) && documents.Count(d => d.DocumentType == x.Code && d.RemovedAt == null) < DocumentEvidence.MaximumFilesPerType).OrderBy(x => x.Name).Select(x => new DocumentTypeRequirement(x.Code, x.Name, x.Description)).ToArray();
         var history = (await store.ListAsync<CompanyVerificationHistory>(x => x.CaseId == item.CaseId, ct)).OrderBy(x => x.ChangedAt).ThenBy(x => x.HistoryId).ToArray();
         var current = new VerifiedValues(company.LegalName, company.TaxId, company.DisplayName, company.Email, company.Phone, company.Address, company.FoundedDate, company.Status);
-        return new(item, current, CompanyVerificationRules.Overdue(item, clock.GetUtcNow()), documents.OrderBy(x => x.UploadedAt).ThenBy(x => x.DocumentId).Select(x => new VerificationDocumentView(x.DocumentId, x.DocumentType, names.GetValueOrDefault(x.DocumentType, x.DocumentType), x.FileName, x.ContentType, x.UploadedAt, item.SubmittedAt is { } submitted && x.UploadedAt <= submitted)).ToArray(), history, item.RequestedDocumentTypes.Select(code => new DocumentTypeRequirement(code, names.GetValueOrDefault(code, code))).ToArray(), CompanyVerificationRules.IsOpen(item.Status) ? uploadable : []);
+        return new(item, current, CompanyVerificationRules.Overdue(item, clock.GetUtcNow()), documents.OrderBy(x => x.UploadedAt).ThenBy(x => x.DocumentId).Select(x => new VerificationDocumentView(x.DocumentId, x.DocumentType, names.GetValueOrDefault(x.DocumentType, x.DocumentType), x.FileName, x.ContentType, x.UploadedAt, item.SubmittedAt is { } submitted && x.UploadedAt <= submitted, x.RemovedAt)).ToArray(), history, item.RequestedDocumentTypes.Select(code => new DocumentTypeRequirement(code, names.GetValueOrDefault(code, code))).ToArray(), CompanyVerificationRules.IsOpen(item.Status) ? uploadable : []);
     }
 
     public void Move(CompanyVerificationCase item, VerificationCaseStatus target, string? reason, DateTimeOffset now)
@@ -195,16 +203,50 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
     }
 
     /// <summary>Formerly the internal request VerificationRejectCommand.</summary>
+    /// <remarks>Rejecting an enforced reverification suspends an active company and, in the same transaction, opens one
+    /// new request for the same documents (14 days) that owns the suspension, so approving it restores the company.
+    /// A reminder-level request only closes. A suspension the Super Admin set by hand is never taken over.</remarks>
     public Task<VerificationCaseView> VerificationRejectAsync(Guid caseId, VerificationDecisionInput input, CancellationToken ct){
         return DecideAsync(caseId, input.Version, async (item, company, now) =>
         {
             Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
             var reason = CompanyVerificationActions.Text(input.Reason, 5, 2000, "VERIFICATION_REASON_REQUIRED");
-            if (item.Kind == VerificationCaseKind.REVERIFICATION && input.Suspend && company.Status == CompanyStatus.ACTIVE)
+            var enforced = item.Kind == VerificationCaseKind.REVERIFICATION && item.Severity == VerificationSeverity.SUSPEND;
+            var owns = enforced && item.SuspendedByCase;
+            if (enforced && company.Status == CompanyStatus.ACTIVE)
+            {
                 await companySuspensionActions.CompanySuspendLoadedAsync(company, CompanyVerificationActions.Clip("Hồ sơ xác minh lại không được chấp nhận: " + reason), default);
+                owns = true;
+            }
+
+            item.SuspendedByCase = false;
             Move(item, VerificationCaseStatus.REJECTED, reason, now);
             item.DecisionReason = reason;
             store.Add(MembershipNotifications.Verification(item, "REJECTED", now));
+            if (!enforced)
+                return;
+            // The closed case leaves the one-open-request slot before the remediation request takes it.
+            await store.SaveAsync(ct);
+            var next = new CompanyVerificationCase
+            {
+                CaseId = Guid.NewGuid(),
+                CompanyId = item.CompanyId,
+                Kind = VerificationCaseKind.REVERIFICATION,
+                Status = VerificationCaseStatus.AWAITING_OWNER,
+                Severity = VerificationSeverity.SUSPEND,
+                Reason = item.Reason,
+                RequestedDocumentTypes = item.RequestedDocumentTypes,
+                DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays),
+                DecisionReason = reason,
+                // Keeps the origin, so a platform-raised request still follows the mandatory-type rules.
+                OpenedByAccountId = item.OpenedByAccountId,
+                SuspendedByCase = owns,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            store.Add(next);
+            AddHistory(next, null, VerificationCaseStatus.AWAITING_OWNER, reason, now);
+            store.Add(MembershipNotifications.Verification(next, "REQUESTED", now));
         }, ct);
     }
 

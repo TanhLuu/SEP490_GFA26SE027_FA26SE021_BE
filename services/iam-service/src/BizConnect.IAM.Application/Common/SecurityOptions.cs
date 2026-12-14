@@ -3,8 +3,12 @@ namespace BizConnect.IAM.Application.Common;
 /// <summary>Bounded password input policy validated at startup; password text is never trimmed or normalized.</summary>
 public sealed class PasswordPolicyOptions
 {
-    public int MinimumLength { get; set; } = 10;
-    public int MaximumLength { get; set; } = 128;
+    /// <summary>Longest password accepted when one is checked (sign-in, current password). Larger than the policy
+    /// maximum so passwords set before a tighter policy, and temporary passwords already sent, still verify.</summary>
+    public const int InputMaximumLength = 128;
+
+    public int MinimumLength { get; set; } = 8;
+    public int MaximumLength { get; set; } = 16;
     public bool RequireUppercase { get; set; } = true;
     public bool RequireLowercase { get; set; } = true;
     public bool RequireDigit { get; set; } = true;

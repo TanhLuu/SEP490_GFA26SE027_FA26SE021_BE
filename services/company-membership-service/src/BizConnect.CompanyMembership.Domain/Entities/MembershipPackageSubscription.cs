@@ -14,7 +14,7 @@ public sealed class MembershipPackageSubscription
     public DateTimeOffset? EndsAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public MembershipPackageOperation Operation { get; set; } = MembershipPackageOperation.PURCHASE;
-    /// <summary>Early end accepted by the buyer; the original paid dates and invoice remain unchanged.</summary>
+    /// <summary>Effective end on plan change or departure; the original paid dates and invoice remain unchanged.</summary>
     public DateTimeOffset? ReplacedAt { get; set; }
     /// <summary>NEW_PURCHASE or RENEWAL; null on purchases made before promotions existed.</summary>
     public PackagePurchaseKind? PurchaseKind { get; set; }

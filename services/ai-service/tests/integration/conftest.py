@@ -129,22 +129,19 @@ class AiTestHost:
         token = jwt.encode(payload, self.key, algorithm="RS256", headers={"kid": "integration-key", "typ": "JWT"})
         return {"Authorization": f"Bearer {token}", "X-Correlation-Id": str(uuid4()), "Idempotency-Key": str(uuid4())}
 
-    async def tenant(self, *, capability="AI_ACCESS", analyses=10, embedding=True):
+    async def tenant(self, *, capability="AI_ACCESS", analyses=10):
         tenant = uuid4()
         await TenantSchemaProvisioner(self.settings.connection_string.get_secret_value(), self.database.schemas).ensure(tenant)
-        await self.entitle(tenant, capability=capability, analyses=analyses, embedding=embedding)
+        await self.entitle(tenant, capability=capability, analyses=analyses)
         return tenant
 
-    async def entitle(self, tenant, *, capability="AI_ACCESS", analyses=10, embedding=True):
+    async def entitle(self, tenant, *, capability="AI_ACCESS", analyses=10):
         from datetime import timedelta
         now = utc_now()
-        refs = [{"provider_code": "integration", "model_code": "chat"}]
-        if embedding:
-            refs.append({"provider_code": "integration", "model_code": "embedding"})
         await EntitlementProjection(self.database).ingest(EntitlementSnapshot(tenant_id=tenant, capability_code=capability,
             is_entitled=True, effective_from=now-timedelta(minutes=1), effective_until=now+timedelta(minutes=30),
             source_subscription_id=uuid4(), source_plan_version_id=uuid4(), source_revision=1, source_evaluated_at=now,
-            ai_models=refs, ai_usage_limits={"analyses_per_month": analyses}))
+            ai_usage_limits={"analyses_per_month": analyses}))
 
     async def document(self, tenant, text=ANSWER, *, external_id=None, title="Membership fee policy", index=True, source_type="ASSOCIATION_DOCUMENT", source_version="1"):
         identity = str(external_id or uuid4())
@@ -189,7 +186,7 @@ async def ai_host(postgres, tmp_path, monkeypatch):
         AI_ADMIN_SERVICE_SUBJECTS="platform-tenant-service", AI_PLATFORM_ENTITLEMENT_KEY_ID="integration-key",
         AI_COMPANY_CONTEXT_KEY_ID="integration-key", AI_INSIGHTS_ENGAGEMENT_KEY_ID="integration-key",
         AI_CONTEXT_WRITER_SERVICE_SUBJECTS="company-membership-service", AI_ASSOCIATION_DOCUMENT_SOURCE_TYPE="ASSOCIATION_DOCUMENT",
-        AI_REDIS_CACHE_ENABLED=False, AI_LOCAL_MODEL_WARMUP_ENABLED=False, AI_MAINTENANCE_ENABLED=False, AI_GRPC_ENABLED=False)
+        AI_EMBEDDING_RECONCILE_ENABLED=False, AI_REDIS_CACHE_ENABLED=False, AI_LOCAL_MODEL_WARMUP_ENABLED=False, AI_MAINTENANCE_ENABLED=False, AI_GRPC_ENABLED=False)
     models = ModelHttp()
     original = openai_compatible.OpenAiCompatibleTransport.__init__
 
@@ -201,7 +198,8 @@ async def ai_host(postgres, tmp_path, monkeypatch):
     try:
         async with app.router.lifespan_context(app):
             async with app.state.database.sessions.begin() as session:
-                provider = AiProvider(code="integration", display_name="Integration", base_url="https://models.integration.test/v1", is_enabled=True)
+                provider = AiProvider(code="integration", display_name="Integration", base_url="https://models.integration.test/v1", is_enabled=True,
+                                      max_concurrency=2)
                 session.add(provider); await session.flush()
                 for code, kind in [("chat", "CHAT"), ("embedding", "EMBEDDING")]:
                     session.add(AiModel(provider_id=provider.id, code=code, display_name=code, provider_model_name=code,

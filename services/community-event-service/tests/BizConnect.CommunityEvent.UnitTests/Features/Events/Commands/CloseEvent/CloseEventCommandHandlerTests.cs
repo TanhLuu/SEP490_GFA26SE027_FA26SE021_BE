@@ -12,7 +12,7 @@ public sealed class CloseEventCommandHandlerTests
     private readonly EventsWorld _w = new();
 
     private Task<EventDto> Close(CloseEventCommand request, CancellationToken ct = default) =>
-        new CloseEventCommandHandler(_w.Store, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
+        new CloseEventCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
     [Fact]
     public async Task PersistsValidTransition()
@@ -24,6 +24,18 @@ public sealed class CloseEventCommandHandlerTests
         Assert.Equal(EventStatus.CLOSED, result.Status);
         Assert.Equal(2, result.Version);
         Assert.Equal(1, _w.Store.Flushes);
+    }
+
+    [Fact]
+    public async Task ClosingRegistrationEndsTheWaitlistWithANotice()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN);
+        var waiting = _w.Store.SeedRegistration(e, occupied: 2);
+
+        await Close(new(TestData.Tenant, e.EventId, new(1)));
+
+        Assert.Equal(EventRegistrationStatus.CANCELLED, waiting.Status);
+        Assert.Contains(System.Text.Json.JsonSerializer.Serialize(BizConnect.CommunityEvent.Application.IntegrationEvents.CommunityLifecycleMessages.WaitlistClosed).Trim('"'), Assert.Single(_w.Unit.Messages).Payload);
     }
 
     [Fact]

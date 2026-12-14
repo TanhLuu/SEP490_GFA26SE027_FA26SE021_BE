@@ -8,6 +8,4 @@ public sealed class VerificationDecisionInput : VersionCommand
 {
     [StringLength(2000)]
     public string? Reason { get; init; }
-    /// <summary>Rejecting a reverification of an active company may also suspend it.</summary>
-    public bool Suspend { get; init; }
 }

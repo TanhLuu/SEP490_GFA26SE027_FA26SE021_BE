@@ -22,4 +22,7 @@
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\account_service.proto" GrpcServices="Client" Link="Protos\account_service.proto" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\BizConnect.BillingPayment.Application\FeatureImports.cs" Link="FeatureImports.cs" />
+  </ItemGroup>
 </Project>

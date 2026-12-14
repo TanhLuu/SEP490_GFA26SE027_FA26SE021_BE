@@ -24,10 +24,16 @@ Prefix `/api/tenants/{tenantId}/surveys`:
 
 Tỷ lệ tham gia tính trên doanh nghiệp đủ điều kiện **hiện tại**, không phải danh sách đóng băng lúc mở. Nếu Company tạm không truy cập được hoặc vượt giới hạn 10.000 doanh nghiệp, các trường đủ điều kiện/tỷ lệ là null, phản hồi cũ vẫn đọc được. Phản hồi ẩn danh cũ không thể dựng lại doanh nghiệp đã tham gia.
 
-Khi mở thực tế, outbox `CommunitySurveyOpened` gửi topic `SURVEY_OPENED` cho chủ doanh nghiệp đúng đối tượng. Chạy lại không tạo thông báo trùng. Link chứa tenantId. Thông báo trong ứng dụng dùng SignalR và polling dự phòng, không dùng FCM. Khảo sát này chưa gửi email hoặc nhắc hạn tự động.
+Khi mở thực tế, outbox `CommunitySurveyOpened` gửi topic `SURVEY_OPENED` cho chủ doanh nghiệp đúng đối tượng. Chạy lại không tạo thông báo trùng. Link chứa tenantId. Thông báo trong ứng dụng dùng SignalR và polling dự phòng. Khảo sát không gửi email; nhắc hạn tự động xem mục 13/12/2026.
 
 Migration `HardenSurveyParticipation`: thêm survey_participations, thu hẹp constraint đối tượng, backfill từ phản hồi không ẩn danh và trigger bảo vệ RATING. Migration dừng nếu còn đối tượng COMPANY, khảo sát ẩn danh OPEN đã có phản hồi, hoặc điểm cũ không hợp lệ; không tự mở rộng đối tượng hoặc sửa nội dung phản hồi cũ.
 
+
+## Hạn đóng, lý do hủy và nhắc hạn (13/12/2026)
+
+- `closesAt` bắt buộc khi tạo/sửa bản nháp và khi mở (400 `SURVEY_CLOSES_AT_REQUIRED`); khảo sát cũ đang mở không bị ảnh hưởng. Bản nháp quá `closesAt` không mở được (400 `COMMUNITY_TIME_EXPIRED`); Web gắn nhãn "Đã quá thời gian – cần sửa lại thời gian". Mobile hiển thị hạn trả lời.
+- `POST /{id}/cancel` nhận body tùy chọn `{reason}`; khảo sát đang mở bắt buộc có lý do (`cancellationReason` trong `SurveyDto` và `SurveyParticipationDto`). Nếu đã đến giờ mở, đối tượng khảo sát nhận topic mới `SURVEY_UPDATED` ("Cập nhật khảo sát") kèm lý do.
+- Một ngày trước `closesAt`, chủ doanh nghiệp thuộc đối tượng chưa trả lời nhận "Nhắc trả lời khảo sát" (`SURVEY_UPDATED`) nếu khảo sát mở hơn một ngày; mỗi khảo sát nhắc một lần (`surveys.reminder_sent_at`).
 
 ## Business: bộ lọc hoạt động (17/10/2026)
 

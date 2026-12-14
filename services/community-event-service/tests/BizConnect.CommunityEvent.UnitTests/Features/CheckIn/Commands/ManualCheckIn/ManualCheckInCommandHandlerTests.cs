@@ -39,6 +39,24 @@ public sealed class ManualCheckInCommandHandlerTests
         Assert.Equal(TestData.Account, q.Staff);
         Assert.Equal(1, events.Flushes);
         Assert.Single(access.Calls);
+        // The company did not scan the code itself, so it is told it was checked in.
+        var notice = Assert.Single(unit.Messages);
+        var sent = System.Text.Json.JsonSerializer.Deserialize<BizConnect.CommunityEvent.Application.IntegrationEvents.CommunityLifecycleNotice>(notice.Payload)!;
+        Assert.Equal(("EVENT_REGISTRATION_UPDATED", r.AccountId), (sent.TopicCode, Assert.Single(sent.AccountIds)));
+        Assert.Contains("Hiệp hội đã điểm danh doanh nghiệp", sent.Title);
+    }
+
+    [Fact]
+    public async Task ARepeatedCheckInSendsNoSecondNotice()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        var r = events.SeedRegistration(e);
+        clock.Now = e.StartsAt;
+        requests.Returns(new CheckInReceipt(true, TestData.Now.AddHours(2), true));
+
+        await Execute(new(TestData.Tenant, e.EventId, r.RegistrationId));
+
+        Assert.Empty(unit.Messages);
     }
 
     [Fact]

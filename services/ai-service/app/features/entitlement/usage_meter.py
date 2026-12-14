@@ -3,7 +3,7 @@ from datetime import timedelta, timezone
 from sqlalchemy import func, select
 from app.db.base import utc_now
 from app.db.tenancy import across_associations
-from app.models import AiExecution, AiModel, AiProvider
+from app.models import AiExecution
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.entitlement.package_policy import usage_limits
 
@@ -61,23 +61,17 @@ class UsageMeter:
             used = await session.scalar(select(func.count()).select_from(AiExecution).where(
                 *analysis_filters(tenant), AiExecution.status == 'SUCCEEDED')) or 0
             start, end = month_window()
-            counts = (await session.execute(select(
-                func.count().filter(AiExecution.status == 'SUCCEEDED'),
-                func.count().filter(AiExecution.status.in_(('FAILED', 'CANCELLED'))))
-                .where(AiExecution.tenant_id == tenant, AiExecution.started_at >= start, AiExecution.started_at < end))).one()
         return dict(tenant_id=tenant, period_start=start, period_end=end, analyses_used=used,
-            analyses_limit=maximum, analyses_remaining=max(0, maximum-used), succeeded=counts[0], failed=counts[1])
+            analyses_limit=maximum, analyses_remaining=max(0, maximum-used))
 
     async def tenants_usage(self, tenants):
-        """This month's analyses, limit and request outcomes of several associations (Super Admin statistics table)."""
+        """This month's analyses and limit of several associations (Super Admin statistics table)."""
         from app.models.entitlement import AiEntitlementProjection
         ids = list(dict.fromkeys(tenants))
         start, end = month_window()
 
         async def read(session):
             return (await session.execute(select(AiExecution.tenant_id,
-                func.count().filter(AiExecution.status == 'SUCCEEDED'),
-                func.count().filter(AiExecution.status.in_(('FAILED', 'CANCELLED'))),
                 func.count().filter(AiExecution.status == 'SUCCEEDED', AiExecution.capability == 'engagement.analysis',
                                     AiExecution.resolution_kind == 'PROVIDER'))
                 .where(AiExecution.tenant_id.in_(ids), AiExecution.started_at >= start, AiExecution.started_at < end)
@@ -86,34 +80,11 @@ class UsageMeter:
             scopes = await across_associations(session, lambda: read(session))
             entitlements = {row.tenant_id: row for row in (await session.scalars(select(AiEntitlementProjection).where(
                 AiEntitlementProjection.tenant_id.in_(ids), AiEntitlementProjection.capability_code == "ADVANCED_ANALYTICS"))).all()}
-        totals = {tenant: [0, 0, 0] for tenant in ids}
+        totals = dict.fromkeys(ids, 0)
         for rows in scopes:
-            for tenant, succeeded, failed, analyses in rows:
+            for tenant, analyses in rows:
                 if tenant in totals:
-                    counts = totals[tenant]
-                    counts[0] += succeeded; counts[1] += failed; counts[2] += analyses
+                    totals[tenant] += analyses
         return dict(period_start=start, period_end=end, tenants=[
-            dict(tenant_id=tenant, analyses_used=analyses, analyses_limit=analysis_limit(entitlements.get(tenant)),
-                 succeeded=succeeded, failed=failed) for tenant, (succeeded, failed, analyses) in totals.items()])
-
-    async def statistics(self):
-        async def read(session):
-            rows = (await session.execute(select(AiModel.id.label('model_id'), AiProvider.code.label('provider_code'),
-                AiModel.code.label('model_code'), AiModel.display_name.label('display_name'), func.count(AiExecution.id).label('requests'),
-                func.count().filter(AiExecution.status == 'SUCCEEDED').label('succeeded'),
-                func.count().filter(AiExecution.status.in_(('FAILED','CANCELLED'))).label('failed'))
-                .select_from(AiModel).join(AiProvider).outerjoin(AiExecution, AiExecution.model_id == AiModel.id)
-                .group_by(AiModel.id, AiProvider.code))).mappings().all()
-            return [dict(row) for row in rows]
-        async with self.database.sessions() as session:
-            scopes = await across_associations(session, lambda: read(session))
-        models = {}
-        for rows in scopes:
-            for row in rows:
-                key = row['model_id']
-                if key not in models:
-                    models[key] = row
-                else:
-                    for name in ('requests', 'succeeded', 'failed'):
-                        models[key][name] += row[name]
-        return dict(models=list(models.values()))
+            dict(tenant_id=tenant, analyses_used=analyses, analyses_limit=analysis_limit(entitlements.get(tenant)))
+            for tenant, analyses in totals.items()])

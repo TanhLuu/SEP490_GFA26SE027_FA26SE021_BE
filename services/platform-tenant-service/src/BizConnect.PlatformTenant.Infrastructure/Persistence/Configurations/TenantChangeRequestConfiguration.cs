@@ -17,6 +17,7 @@ public sealed class TenantChangeRequestConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30).IsRequired();
         b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(2000).IsRequired();
         b.Property(x => x.ProposedLegalName).HasColumnName("proposed_legal_name").HasMaxLength(255);
+        b.Property(x => x.ProposedTaxId).HasColumnName("proposed_tax_id").HasColumnType("varchar(256)").HasMaxLength(256).IsPersonalData(TenantConfiguration.TaxIdPurpose);
         b.Property(x => x.ProposedDisplayName).HasColumnName("proposed_display_name").HasMaxLength(255);
         b.Property(x => x.ProposedShortName).HasColumnName("proposed_short_name").HasMaxLength(100);
         // Proposed contacts are encrypted with the same purposes as the profile's own columns.

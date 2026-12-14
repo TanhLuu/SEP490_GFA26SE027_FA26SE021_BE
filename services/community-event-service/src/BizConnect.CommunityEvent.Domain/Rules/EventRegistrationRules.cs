@@ -57,6 +57,15 @@ public static class EventRegistrationRules
         entity.CancelledAt = now.ToUniversalTime();
     }
 
+    /// <summary>Registration has closed: a waitlisted company can no longer get a seat, so its request ends.</summary>
+    public static void CloseWaitlist(EventRegistration entity, DateTimeOffset now)
+    {
+        if (entity.Status != EventRegistrationStatus.WAITLISTED)
+            throw new EventStateException();
+        entity.Status = EventRegistrationStatus.CANCELLED;
+        entity.CancelledAt = now.ToUniversalTime();
+    }
+
     public static void RecordInvoice(EventRegistration entity, Guid invoice)
     {
         if (invoice == Guid.Empty)
@@ -87,7 +96,7 @@ public static class EventRegistrationRules
             throw new EventStateException("Invoice reference mismatch.");
         if (entity.Status == EventRegistrationStatus.CONFIRMED)
             return;
-        if (entity.Status != EventRegistrationStatus.PENDING_PAYMENT || e.Status is EventStatus.CANCELLED or EventStatus.COMPLETED)
+        if (entity.Status != EventRegistrationStatus.PENDING_PAYMENT || e.Status is EventStatus.CANCELLING or EventStatus.CANCELLED or EventStatus.COMPLETED)
             throw new EventStateException();
         // PENDING_PAYMENT already reserves a seat. Confirmation cannot acquire another.
         if (e.Capacity is not null && occupied > e.Capacity)

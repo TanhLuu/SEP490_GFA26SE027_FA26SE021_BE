@@ -21,8 +21,9 @@ public sealed class SubmitTenantChangeRequestCommandHandler(ITenantChangeRequest
             var request = await OwnedAsync(unit, tenantId, requestId, input.Version);
             Require(request.Status == AWAITING_TENANT, "INVALID_CHANGE_REQUEST_TRANSITION");
             Require(HasProposal(request), "CHANGE_REQUEST_EMPTY");
-            // A legal name change needs evidence (the association's establishment decision or equivalent).
-            Require(request.ProposedLegalName is null || await unit.AttachmentCountAsync(requestId) > 0, "LEGAL_CHANGE_DOCUMENT_REQUIRED");
+            // A legal name or tax ID change needs evidence (the association's establishment decision or equivalent).
+            Require(request.ProposedLegalName is null && request.ProposedTaxId is null || await unit.AttachmentCountAsync(requestId) > 0, "LEGAL_CHANGE_DOCUMENT_REQUIRED");
+            await RequireFreeTaxIdAsync(request, unit);
             request.Status = SUBMITTED;
             request.SubmittedAt = clock.GetUtcNow();
             Touch(request);

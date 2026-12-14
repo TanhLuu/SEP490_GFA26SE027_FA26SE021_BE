@@ -75,7 +75,7 @@ class LangChainOpenAiTransport:
         kinds = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessage}
         chat = [kinds.get(message.role, HumanMessage)(content=message.content) for message in messages]
         try:
-            async with self.capacity.hold(provider_key(selection)), asyncio.timeout(self.timeout):
+            async with self.capacity.hold(provider_key(selection), selection.server_slots), asyncio.timeout(self.timeout):
                 if on_delta is not None and response_schema is None:
                     result, size = None, 0
                     async for piece in llm.astream(chat):
@@ -90,11 +90,15 @@ class LangChainOpenAiTransport:
                     result = await llm.ainvoke(chat)
         except ExecutionError:
             raise
-        except (openai.APITimeoutError, TimeoutError):
+        except (openai.APITimeoutError, TimeoutError) as error:
             logging.getLogger(__name__).warning('ai_provider_timeout stage=CHAT_DEADLINE operation=chat')
-            raise ExecutionError(ErrorCode.TIMEOUT) from None
-        except openai.APIConnectionError:
-            raise ExecutionError(ErrorCode.UNAVAILABLE) from None
+            import httpx
+            raise ExecutionError(ErrorCode.TIMEOUT,
+                provider_retryable=isinstance(error.__cause__, (httpx.ConnectTimeout, httpx.PoolTimeout))) from None
+        except openai.APIConnectionError as error:
+            import httpx
+            raise ExecutionError(ErrorCode.UNAVAILABLE,
+                provider_retryable=isinstance(error.__cause__, httpx.ConnectError)) from None
         except openai.APIStatusError as error:
             status = error.status_code
             raise ExecutionError(ErrorCode.REJECTED, provider_retryable=status in {408, 429} or status >= 500) from None

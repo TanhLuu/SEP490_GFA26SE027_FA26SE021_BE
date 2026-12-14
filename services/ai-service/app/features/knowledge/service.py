@@ -157,7 +157,7 @@ class ContextIngestionService:
                     session.add(AiContextDocument(source_id=source.id, external_document_id=external_document_id,
                         source_version=PURGED_VERSION, title=None, content_sha256=sha256(b"").hexdigest(), is_active=False))
                 source.updated_at = utc_now()
-                from app.models.usage_policy import AiSharedAnswer
+                from app.models.shared_answer import AiSharedAnswer
                 await session.execute(delete(AiSharedAnswer).where(AiSharedAnswer.tenant_id == tenant_id))
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None

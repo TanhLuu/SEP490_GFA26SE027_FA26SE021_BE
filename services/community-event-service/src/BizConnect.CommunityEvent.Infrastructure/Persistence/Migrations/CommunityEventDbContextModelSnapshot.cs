@@ -455,6 +455,11 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("address_text");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancellation_reason");
+
                     b.Property<int?>("Capacity")
                         .HasColumnType("integer")
                         .HasColumnName("capacity");
@@ -496,6 +501,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RegistrationOpensAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registration_opens_at");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
 
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
@@ -550,7 +559,7 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_events_capacity", "capacity IS NULL OR capacity > 0");
 
-                            t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED')");
+                            t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED','CANCELLING')");
 
                             t.HasCheckConstraint("ck_events_time", "starts_at < ends_at AND (registration_opens_at IS NULL OR registration_opens_at < starts_at) AND (registration_closes_at IS NULL OR registration_closes_at <= starts_at) AND (registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_opens_at < registration_closes_at)");
 
@@ -866,6 +875,11 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("anonymous_response");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancellation_reason");
+
                     b.Property<DateTimeOffset?>("ClosesAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closes_at");
@@ -885,6 +899,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("OpensAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opens_at");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1227,6 +1245,16 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("voting_session_id");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("close_reason");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
@@ -1269,6 +1297,10 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
 
                     b.Property<string>("ResultVisibility")
                         .IsRequired()

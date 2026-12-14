@@ -6,8 +6,9 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Verification;
 using BizConnect.CompanyMembership.Application.IntegrationEvents;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Commands.OpenReverification;
-public sealed class OpenReverificationCommandHandler(CompanySuspensionActions companySuspensionActions, CompanyVerificationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<OpenReverificationCommand, VerificationCaseView>
+public sealed class OpenReverificationCommandHandler(CompanyVerificationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock) : IRequestHandler<OpenReverificationCommand, VerificationCaseView>
 {
     public async Task<VerificationCaseView> Handle(OpenReverificationCommand request, CancellationToken ct)
     {
@@ -16,8 +17,10 @@ public sealed class OpenReverificationCommandHandler(CompanySuspensionActions co
         await actor.SuperAdminAsync(ct);
         var reason = CompanyVerificationActions.Text(input.Reason, 10, 2000, "VERIFICATION_REASON_REQUIRED");
         Rules.Require(input.Severity is not null && Enum.IsDefined(input.Severity.Value), 400, "VERIFICATION_SEVERITY_REQUIRED");
-        Rules.Require(input.DueDays is >= 1 and <= 90, 400, "VERIFICATION_DUE_DAYS_INVALID");
+        Rules.Require(input.DueDays is >= 1 and <= CompanyVerificationRules.MaximumDueDays, 400, "VERIFICATION_DUE_DAYS_INVALID");
         var types = await actions.DocumentTypesAsync(input.DocumentTypes, ct);
+        // A request for a document every company must hold cannot be a mere reminder.
+        var severity = await actions.MandatoryAsync(types, ct) ? VerificationSeverity.SUSPEND : input.Severity;
         return await store.SerializedAsync(companyId, async () =>
         {
             var company = await store.FindAsync<Company>(x => x.CompanyId == companyId && x.VerifiedAt != null, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
@@ -30,7 +33,7 @@ public sealed class OpenReverificationCommandHandler(CompanySuspensionActions co
                 CompanyId = companyId,
                 Kind = VerificationCaseKind.REVERIFICATION,
                 Status = VerificationCaseStatus.AWAITING_OWNER,
-                Severity = input.Severity,
+                Severity = severity,
                 Reason = reason,
                 RequestedDocumentTypes = types,
                 DueAt = now.AddDays(input.DueDays),
@@ -39,13 +42,8 @@ public sealed class OpenReverificationCommandHandler(CompanySuspensionActions co
                 CreatedAt = now,
                 UpdatedAt = now
             };
-            // A company already suspended for another reason keeps that suspension; this case does not own it.
-            if (input.Severity == VerificationSeverity.SUSPEND && company.Status == CompanyStatus.ACTIVE)
-            {
-                await companySuspensionActions.CompanySuspendLoadedAsync(company, CompanyVerificationActions.Clip("Yêu cầu xác minh lại: " + reason), default);
-                item.SuspendedByCase = true;
-            }
-
+            // An enforced request suspends only when it is overdue (or its dossier is rejected); to suspend at once the
+            // Super Admin uses the company's suspend action.
             store.Add(item);
             actions.AddHistory(item, null, VerificationCaseStatus.AWAITING_OWNER, reason, now);
             store.Add(MembershipNotifications.Verification(item, "REQUESTED", now));

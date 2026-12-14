@@ -12,7 +12,7 @@ import json
 from sqlalchemy.exc import SQLAlchemyError
 from app.core.errors import ErrorCode, ExecutionError
 from app.prompts.registry import PromptContract
-from app.features.execution.schemas import DocumentReadCoverage, ExecutionRequest, ExecutionResult, Message
+from app.features.execution.schemas import DocumentReadCoverage, ExecutionRequest, ExecutionResult
 from app.features.assistant.assistant_language import RESPONSE_LANGUAGE
 from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.assistant_progress import report_progress
@@ -135,7 +135,6 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     document_count = len({hit.document_id for hit in hits})
     multi = document_count > 1
     summarizing = summary or operation == 'SUMMARIZE_SECTION'
-    answer_style = getattr(settings, 'assistant_answer_style', 'STANDARD')
     full_overview = summarizing and (overview or evidence.whole_section)
     answer_prompt, answer_schema, max_sections = synthesis_contract(settings, document_count, summary=summarizing)
     language=RESPONSE_LANGUAGE
@@ -315,11 +314,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
 
     material = tuple(chosen)
     complete_summary = None
-    if (source_only and not fallback and not partial and len(material) < len(read_ids)
-            and answer_style == 'STANDARD'):
+    if (source_only and not fallback and not partial and len(material) < len(read_ids)):
         # Reading has already reduced duplicate clauses to a complete set of
         # original evidence. Reuse it if every excerpt fits the answer.
-        complete_summary = complete_extractive_summary(material, validator, answer_style=answer_style)
+        complete_summary = complete_extractive_summary(material, validator)
     if literal and material == proof:
         usage = ExecutionResult(None, 'SUCCEEDED', None, None)
         verified, extracted = literal, False
@@ -340,7 +338,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         if multi or summarizing:
             verified,extracted,incomplete=await finish_multi_answer(
                 proposed, material, validator, synthesize=synthesize, separate_sources=operation=='COMPARE',
-                reviewed=bool(full_overview or review_calls or batches), summary=summarizing, answer_style=answer_style)
+                reviewed=bool(full_overview or review_calls or batches), summary=summarizing)
             partial=partial or incomplete
         else:
             verified, material, extracted = await verify_answer(execution, command, question, material,

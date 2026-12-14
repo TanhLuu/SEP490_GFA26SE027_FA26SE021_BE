@@ -97,12 +97,6 @@ class GroundedExecutionService:
             instruction += ('\nNgày hiện tại tại Việt Nam (UTC+7): ' + association_today() +
                 '. Dùng mốc này để hiểu sắp tới/đã qua; không gọi chương trình đã qua là sắp tới. '
                 'Không tự gia hạn mốc trong tài liệu hoặc xác nhận còn chỗ. Không cần nhắc lại ngày hiện tại trong câu trả lời.')
-        if compact and getattr(self.settings, 'assistant_answer_style', 'STANDARD') != 'STANDARD':
-            style = getattr(self.settings, 'assistant_answer_style', 'STANDARD')
-            guidance = {'CONCISE': 'Trả lời ngắn gọn, đi thẳng vào câu hỏi.',
-                'STANDARD': 'Trả lời đủ ý, tránh nhắc lại hoặc mở đầu dài.',
-                'DETAILED': 'Giải thích rõ từng ý có căn cứ trong tài liệu.'}[style]
-            instruction += '\n' + guidance + ' Ưu tiên trả lời trọn ý trong giới hạn; không viết dở câu.'
         try:
             # Trusted instructions and untrusted data are separate role messages.
             # This structural boundary is not a claim of complete injection defense.

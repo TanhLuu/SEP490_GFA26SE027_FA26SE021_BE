@@ -41,6 +41,19 @@ public sealed class ChangeTenantSuspensionCommandHandler(ITenantOperationsReader
                 dossier.Version++;
             }
 
+            // A restoration gives an overdue request a fresh deadline; otherwise the next enforcement pass would suspend
+            // the association again at once.
+            if (!suspend)
+                foreach (var open in await reader.OpenRequestsAsync(tenantId, ct))
+                {
+                    if (open.DueAt is not { } due || due > now)
+                        continue;
+                    open.DueAt = now.AddDays(BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules.DefaultDueDays);
+                    open.UpdatedAt = now;
+                    if (!dossiers.Contains(open))
+                        open.Version++;
+                }
+
             // A temporary suspension preserves IAM grants; only the separate closing flow may revoke them.
             var history = tenant.StatusHistory.Last();
             writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenantId, 1, JsonSerializer.Serialize(new { tenantId, status = tenant.Status.ToString(), reason = history.Reason }), now));

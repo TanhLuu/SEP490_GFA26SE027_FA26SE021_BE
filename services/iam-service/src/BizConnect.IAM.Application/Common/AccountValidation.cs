@@ -47,7 +47,7 @@ public sealed class PasswordPolicy(PasswordPolicyOptions options)
 
     public void ValidateVerificationInput(string? password)
     {
-        if (password is null || password.Length > options.MaximumLength)
+        if (password is null || password.Length > PasswordPolicyOptions.InputMaximumLength)
             throw new IamException("CURRENT_PASSWORD_INVALID");
     }
 }

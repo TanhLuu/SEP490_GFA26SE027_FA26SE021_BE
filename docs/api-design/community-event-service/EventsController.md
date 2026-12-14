@@ -652,6 +652,8 @@ Action: `Get`.
 
 Đọc/tra cứu thao tác `Get` của `EventsController`. Luồng được xử lý bởi `GetEventQuery`.
 
+Với doanh nghiệp, `onlineUrl` chỉ được trả khi đăng ký của doanh nghiệp đã xác nhận (`CONFIRMED`); nếu sự kiện có đường dẫn trực tuyến mà chưa đủ điều kiện thì `onlineUrl = null` và `onlineUrlHidden = true`. Ban tổ chức luôn thấy đường dẫn.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -877,6 +879,8 @@ Action: `Update`.
 
 Cập nhật thao tác `Update` của `EventsController`. Luồng được xử lý bởi `UpdateEventCommand`.
 
+Bản nháp sửa được mọi cấu hình. Sau khi công bố (`PUBLISHED`, `OPEN`, `CLOSED`), sự kiện vẫn sửa được nội dung, địa điểm, lịch trình và sức chứa (không thấp hơn số chỗ đã có người giữ) cho đến khi kết thúc; thời gian chỉ sửa được trước giờ bắt đầu; phí và đối tượng tham gia giữ như đã công bố. Khi đổi thời gian hoặc địa điểm, mọi doanh nghiệp đang giữ chỗ hoặc trong danh sách chờ nhận thông báo `EVENT_REGISTRATION_UPDATED`.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1038,6 +1042,10 @@ Schema `EventDto` (ví dụ):
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
+| 409 | `EVENT_PUBLISHED_TERMS_LOCKED` | Sự kiện đã công bố: không đổi phí hoặc đối tượng tham gia. |
+| 409 | `EVENT_STARTED_TIMES_LOCKED` | Sự kiện đã bắt đầu: không đổi thời gian. |
+| 409 | `EVENT_REGISTRATION_TIMES_LOCKED` | Đăng ký đã đóng (`CLOSED`): không đổi giờ mở/đóng đăng ký; các thông tin khác vẫn sửa được. |
+| 400 | `EVENT_CAPACITY_BELOW_TAKEN` | Sức chứa thấp hơn số chỗ đã có người giữ. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1148,6 +1156,8 @@ Action: `Publish`.
 ### Overview
 
 Thực hiện thao tác `Publish` của `EventsController`. Luồng được xử lý bởi `PublishEventCommand`.
+
+Bản nháp có giờ bắt đầu đã qua không công bố được (`EVENT_TIME_INVALID`); giao diện gắn nhãn "Đã quá thời gian – cần sửa lại thời gian" và ẩn nút Công bố cho đến khi sửa thời gian. Sau khi công bố, đăng ký tự mở lúc `registrationOpensAt` (nếu có); sự kiện chưa mở đăng ký tự chuyển `CLOSED` khi bắt đầu và `COMPLETED` khi kết thúc.
 
 ### API Specification
 
@@ -1491,6 +1501,7 @@ Schema `EventDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 409 | `EVENT_REGISTRATION_NOT_YET_OPEN` | Đăng ký có hẹn giờ mở mà chưa đến giờ: chỉ mở tay khi không hẹn giờ hoặc đã đến giờ; muốn mở sớm thì sửa giờ mở đăng ký. |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1596,6 +1607,8 @@ Action: `Close`.
 ### Overview
 
 Thực hiện thao tác `Close` của `EventsController`. Luồng được xử lý bởi `CloseEventCommand`.
+
+Khi đóng đăng ký (thủ công hoặc tự động lúc bắt đầu/hạn đăng ký), các đăng ký trong danh sách chờ kết thúc (`CANCELLED`) và doanh nghiệp nhận thông báo đã hết chỗ.
 
 ### API Specification
 
@@ -1820,7 +1833,7 @@ Action: `Cancel`.
 
 Thực hiện thao tác `Cancel` của `EventsController`. Luồng được xử lý bởi `CancelEventCommand`.
 
-Hiệp hội hủy được sự kiện ở trạng thái `DRAFT`, `PUBLISHED`, `OPEN` hoặc `CLOSED`, kể cả khi đã có người thanh toán phí. Với sự kiện có phí: hóa đơn chưa thanh toán bị hủy (đóng link PayOS); khoản phí đã thanh toán đã vào tài khoản của hiệp hội và giữ nguyên, BizConnect không hoàn tiền. Mọi đăng ký bị hủy và người đăng ký nhận thông báo.
+Hiệp hội hủy được sự kiện ở trạng thái `DRAFT`, `PUBLISHED`, `OPEN` hoặc `CLOSED`, kể cả khi đã có người thanh toán phí. Với sự kiện có phí: mọi điều kiện hủy (trạng thái, lý do) được kiểm tra trước, sau đó hóa đơn chưa thanh toán mới bị hủy (đóng link PayOS) — lần hủy lỗi không làm thay đổi gì và gọi lại an toàn vì Billing bỏ qua yêu cầu hủy lặp lại của cùng sự kiện; khoản phí đã thanh toán đã vào tài khoản của hiệp hội và giữ nguyên, BizConnect không hoàn tiền. Sự kiện đã công bố phải có lý do hủy (`reason`); lý do được lưu (`cancellationReason`) và gửi kèm thông báo cho người đăng ký. Bản nháp hủy không cần lý do. Sau giờ bắt đầu, sự kiện đã có người điểm danh không hủy được (`EVENT_ALREADY_HELD`) mà chỉ kết thúc. Mọi đăng ký bị hủy và người đăng ký nhận thông báo.
 
 ### API Specification
 
@@ -1856,16 +1869,18 @@ Content-Type: application/json
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/events/{eventId:guid}/cancel` |
 | `eventId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/events/{eventId:guid}/cancel` |
 
-Body `request` — `EventVersionRequest`:
+Body `request` — `EventCancelRequest`:
 ```json
 {
-  "version": 1
+  "version": 1,
+  "reason": "Diễn giả vắng mặt"
 }
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `version` | Trường `Version` của `EventVersionRequest` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `version` | Trường `Version` của `EventCancelRequest` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `reason` | Lý do hủy, gửi kèm thông báo cho người đăng ký | `string` | Bắt buộc khi sự kiện đã công bố | Tối đa 500 ký tự | `"Diễn giả vắng mặt"` |
 
 ### Response sample
 
@@ -1901,7 +1916,8 @@ Schema `EventDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "feeAmount": null
+  "feeAmount": null,
+  "cancellationReason": "Diễn giả vắng mặt"
 }
 ```
 
@@ -1934,12 +1950,15 @@ Schema `EventDto` (ví dụ):
 | `schedule[].endsAt` | Trường `EndsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `schedule[].sortOrder` | Trường `SortOrder` của `EventDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `feeAmount` | Trường `FeeAmount` của `EventDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `cancellationReason` | Lý do hủy sự kiện | `string` | Cho phép null | Tối đa 500 ký tự | `"Diễn giả vắng mặt"` |
 
 ### Validation
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
+| 400 | `COMMUNITY_TEXT_INVALID` | Thiếu lý do khi hủy sự kiện đã công bố, hoặc lý do quá 500 ký tự. |
+| 409 | `EVENT_ALREADY_HELD` | Sự kiện đã bắt đầu và có người điểm danh: không hủy được. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2284,6 +2303,8 @@ Action: `Available`.
 
 Đọc/tra cứu thao tác `Available` của `EventsController`. Luồng được xử lý bởi `GetAvailableEventsQuery`.
 
+Danh sách sự kiện cho doanh nghiệp. `view`: `upcoming` = chưa kết thúc, bỏ sự kiện đã hủy hoặc đang hủy (`CANCELLING`); `registered` = sự kiện doanh nghiệp đang đăng ký (chưa hủy) và chưa kết thúc, gồm cả sự kiện đang hủy để theo dõi; `past` = đã kết thúc hoặc đã hủy. `upcoming` và `registered` xếp gần nhất lên đầu, `past` xếp mới nhất lên đầu. Mỗi dòng kèm trạng thái đăng ký và giờ điểm danh của chính doanh nghiệp, số chỗ đã xác nhận, đang giữ chờ thanh toán, danh sách chờ và giờ mở/đóng đăng ký để ứng dụng tự tính tình trạng (sắp mở, đang nhận, hết chỗ, đã đóng, đang diễn ra...).
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -2334,7 +2355,11 @@ Schema `PageResult` (ví dụ):
       "capacity": null,
       "registeredCount": 1,
       "feeAmount": null,
-      "waitlistedCount": 1
+      "waitlistedCount": 1,
+      "pendingPaymentCount": 0,
+      "registrationOpensAt": null,
+      "registrationClosesAt": null,
+      "checkedInAt": null
     }
   ],
   "totalCount": 1,
@@ -2349,7 +2374,7 @@ Schema `PageResult` (ví dụ):
 | `items[].eventId` | ID sự kiện | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].title` | Trường `Title` của `PageResult` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].visibility` | Trường `Visibility` của `PageResult` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PUBLIC`, `MEMBERS_ONLY` | `"PUBLIC"` |
-| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `PUBLISHED`, `OPEN`, `CLOSED`, `CANCELLED`, `COMPLETED` | `"PUBLISHED"` |
+| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `PUBLISHED`, `OPEN`, `CLOSED`, `CANCELLING`, `CANCELLED`, `COMPLETED` | `"PUBLISHED"` |
 | `items[].startsAt` | Trường `StartsAt` của `PageResult` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].endsAt` | Trường `EndsAt` của `PageResult` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].paymentRequired` | Trường `PaymentRequired` của `PageResult` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
@@ -2360,6 +2385,10 @@ Schema `PageResult` (ví dụ):
 | `items[].registeredCount` | Trường `RegisteredCount` của `PageResult` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].feeAmount` | Trường `FeeAmount` của `PageResult` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
 | `items[].waitlistedCount` | Trường `WaitlistedCount` của `PageResult` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].pendingPaymentCount` | Số chỗ đang giữ chờ thanh toán (cũng tính là đã chiếm) | `integer` | Không nullable theo kiểu | Xem Validation | `0` |
+| `items[].registrationOpensAt` | Giờ mở đăng ký đã hẹn | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].registrationClosesAt` | Hạn đăng ký | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].checkedInAt` | Giờ doanh nghiệp được điểm danh (chỉ có ở góc nhìn doanh nghiệp) | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `totalCount` | Tổng số phần tử | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |

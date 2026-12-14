@@ -74,7 +74,11 @@ public sealed class VotingStore(CommunityEventDbContext db) : IVotingStore, IVot
             query = query.Where(s => s.Status == VotingSessionStatus.CLOSED || s.Status == VotingSessionStatus.CANCELLED || s.Status == VotingSessionStatus.OPEN && s.ClosesAt <= now);
         var total = await query.LongCountAsync(ct);
         var ordered = view == "pending" ? query.OrderBy(s => s.ClosesAt).ThenByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId) : query.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.VotingSessionId);
-        var items = await ordered.Skip(page.Offset).Take(page.PageSize).Select(s => new VotingSummary(s.VotingSessionId, s.Title, s.Status, s.OpensAt, s.ClosesAt, membershipId != null && db.VoteEligibilities.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId && db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && p.HasVoted)))).ToListAsync(ct);
+        var items = await ordered.Skip(page.Offset).Take(page.PageSize).Select(session => new VotingSummary(
+            session.VotingSessionId, session.Title, session.Status, session.OpensAt, session.ClosesAt,
+            membershipId != null && db.VoteEligibilities.Any(eligibility => eligibility.VotingSessionId == session.VotingSessionId && eligibility.MembershipId == membershipId &&
+                db.VoteParticipations.Any(participation => participation.VoteEligibilityId == eligibility.VoteEligibilityId && participation.HasVoted)),
+            session.ClosedAt)).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 

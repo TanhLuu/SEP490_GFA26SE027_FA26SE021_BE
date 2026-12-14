@@ -1,6 +1,7 @@
 using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests;
 public static class TenantChangeRequestRules
@@ -21,6 +22,9 @@ public static class TenantChangeRequestRules
         request.Reason = Text(input.Reason, 10, 2000, "CHANGE_REQUEST_REASON_REQUIRED");
         var profile = unit.Profile;
         request.ProposedLegalName = Differs(Guarded(input.LegalName, 255, "LegalName"), unit.Tenant.LegalName);
+        request.ProposedTaxId = Differs(string.IsNullOrWhiteSpace(input.TaxId) ? null : TenantTaxIdRules.Normalize(input.TaxId), unit.Tenant.TaxId);
+        if (request.ProposedTaxId is not null)
+            TenantTaxIdRules.Issuable(request.ProposedTaxId);
         request.ProposedDisplayName = Differs(ProfileValidation.Text(Blank(input.DisplayName), 255, "DisplayName"), profile.DisplayName);
         request.ProposedShortName = Differs(ProfileValidation.Text(Blank(input.ShortName), 100, "ShortName"), profile.ShortName);
         request.ProposedContactEmail = Differs(ProfileValidation.Email(Blank(input.ContactEmail)), profile.ContactEmail);
@@ -44,7 +48,14 @@ public static class TenantChangeRequestRules
             throw new ApplicationValidationException("Only PDF, PNG and JPEG files are accepted.", "ATTACHMENT_INVALID");
     }
 
-    internal static bool HasProposal(TenantChangeRequest r) => r.ProposedLegalName is not null || r.ProposedDisplayName is not null || r.ProposedShortName is not null || r.ProposedContactEmail is not null || r.ProposedContactPhone is not null || r.ProposedAddressText is not null;
+    /// <summary>A proposed tax ID must not belong to another association (checked again when the platform approves).</summary>
+    internal static async Task RequireFreeTaxIdAsync(TenantChangeRequest request, ITenantChangeUnit unit)
+    {
+        if (request.ProposedTaxId is { } taxId && await unit.TaxIdTakenAsync(taxId))
+            throw new ConflictException("The tax ID belongs to another association.", "TENANT_TAX_ID_IN_USE");
+    }
+
+    internal static bool HasProposal(TenantChangeRequest r) => r.ProposedLegalName is not null || r.ProposedTaxId is not null || r.ProposedDisplayName is not null || r.ProposedShortName is not null || r.ProposedContactEmail is not null || r.ProposedContactPhone is not null || r.ProposedAddressText is not null;
     internal static void CheckVersion(TenantChangeRequest request, long version)
     {
         if (request.Version != version)

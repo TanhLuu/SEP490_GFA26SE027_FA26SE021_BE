@@ -13,6 +13,7 @@ public sealed record MembershipApplicationSummary([property: JsonIgnore] Members
     public MembershipApplicationStatus Status => Record.Status;
     public Guid SubmittedByAccountId => Record.SubmittedByAccountId;
     public DateTimeOffset? SubmittedAt => Record.SubmittedAt;
+    public DateTimeOffset? ExpiresAt => Record.ExpiresAt;
     public Guid? ReviewedByAccountId => Record.ReviewedByAccountId;
     public DateTimeOffset? ReviewedAt => Record.ReviewedAt;
     public string? DecisionReason => Record.DecisionReason;

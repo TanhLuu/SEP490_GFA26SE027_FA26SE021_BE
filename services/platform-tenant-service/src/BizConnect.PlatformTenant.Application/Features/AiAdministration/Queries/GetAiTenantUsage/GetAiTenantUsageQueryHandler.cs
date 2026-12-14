@@ -52,9 +52,9 @@ public sealed class GetAiTenantUsageQueryHandler(ICurrentAccount account, ITenan
             for (var i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                var figure = figures.GetValueOrDefault(item.TenantId) ?? new AiTenantMonthUsage(item.TenantId, 0, null, 0, 0);
+                var figure = figures.GetValueOrDefault(item.TenantId) ?? new AiTenantMonthUsage(item.TenantId, 0, null);
                 rows.Add(new(item.TenantId, item.TenantCode, item.LegalName, item.Status, questions[i],
-                    figure.AnalysesUsed, figure.AnalysesLimit, figure.Succeeded, figure.Failed));
+                    figure.AnalysesUsed, figure.AnalysesLimit));
             }
         }
         logger?.LogInformation("AI tenant usage page built in {Elapsed} ms (associations {Listed} ms, {Count} rows)", watch.ElapsedMilliseconds, listed, items.Count);

@@ -26,15 +26,79 @@ public sealed class UploadVerificationDocumentCommandHandlerTests
         new UploadVerificationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store).Handle(new(TestData.CompanyId, caseId, version, docType, fileName, "image/png", new MemoryStream(FakeDocuments.Png)), default);
 
     [Fact]
-    public async Task DuplicateTypeInSameRoundIsRejected()
+    public async Task FifthFileOfATypeInTheSameRoundIsAccepted()
     {
         var row = _w.Seed();
+        for (var i = 0; i < 4; i++)
+            await Evidence(row);
 
-        await Evidence(row);
+        await Upload(row);
 
-        await Expect.Failure(() => Upload(row), "DOCUMENT_TYPE_ALREADY_UPLOADED");
-        Assert.Single(_w.Store.Rows<CompanyVerificationDocument>());
-        Assert.Single(_w.Files.Objects);
+        Assert.Equal(5, _w.Store.Rows<CompanyVerificationDocument>().Count(x => x.DocumentType == "ESTABLISHMENT"));
+        Assert.Empty(_w.Files.Deleted);
+    }
+
+    [Fact]
+    public async Task SixthFileOfATypeInTheSameRoundIsRejected()
+    {
+        var row = _w.Seed();
+        for (var i = 0; i < 5; i++)
+            await Evidence(row);
+
+        await Expect.Failure(() => Upload(row), "DOCUMENT_TYPE_FILE_LIMIT_REACHED");
+        Assert.Equal(5, _w.Store.Rows<CompanyVerificationDocument>().Count());
+        Assert.Equal(5, _w.Files.Objects.Count);
+        Assert.Single(_w.Files.Deleted);
+    }
+
+    [Fact]
+    public async Task SubmittedFilesStillInTheDossierCountAndRemovedOnesFreeTheirPlace()
+    {
+        var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
+        row.SubmittedAt = TestData.Now;
+        var kept = new List<CompanyVerificationDocument>();
+        for (var i = 0; i < 20; i++)
+        {
+            var file = await Evidence(row);
+            file.DocumentType = $"OTHER_{i}";
+            kept.Add(file);
+        }
+
+        await Expect.Failure(() => Upload(row), "DOCUMENT_LIMIT_REACHED");
+        // The failed attempt rolled the store back, so mark the stored row.
+        _w.Store.Rows<CompanyVerificationDocument>().Single(x => x.DocumentId == kept[0].DocumentId).RemovedAt = TestData.Now.AddMinutes(1);
+        var uploaded = await Upload(row);
+
+        // The removed file stays as evidence of the reviewed round; only current files count.
+        Assert.Equal((21, 20), (_w.Store.Rows<CompanyVerificationDocument>().Count(), _w.Store.Rows<CompanyVerificationDocument>().Count(x => x.RemovedAt == null)));
+        Assert.True(uploaded.UploadedAt > row.SubmittedAt);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TwentyDocumentsInTheCurrentRoundStillBlockAnotherType(bool hasHistory)
+    {
+        var row = _w.Seed();
+        if (hasHistory)
+        {
+            row.SubmittedAt = TestData.Now.AddDays(-1);
+            for (var i = 0; i < 20; i++)
+            {
+                var old = await Evidence(row);
+                old.UploadedAt = row.SubmittedAt.Value;
+                old.RemovedAt = TestData.Now;
+            }
+        }
+        for (var i = 0; i < 20; i++)
+        {
+            var current = await Evidence(row);
+            current.DocumentType = $"OTHER_{i}";
+        }
+
+        await Expect.Failure(() => Upload(row), "DOCUMENT_LIMIT_REACHED");
+
+        Assert.Equal(hasHistory ? 40 : 20, _w.Store.Rows<CompanyVerificationDocument>().Count());
         Assert.Single(_w.Files.Deleted);
     }
 

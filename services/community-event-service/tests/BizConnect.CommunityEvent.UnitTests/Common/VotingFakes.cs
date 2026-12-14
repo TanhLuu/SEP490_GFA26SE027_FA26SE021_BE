@@ -57,7 +57,7 @@ internal sealed class VotingStore : IVotingStore, IVotingBallotStore, IVotingRes
     {
         LastMembership = membershipId;
         var rows = Sessions.Where(s => s.TenantId == tenantId && (status is null || s.Status.ToString() == status) && (membershipId is null || Eligibility.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId))).ToArray();
-        return Task.FromResult(new PageResult<VotingSummary>(rows.Skip(page.Offset).Take(page.PageSize).Select(s => new VotingSummary(s.VotingSessionId, s.Title, s.Status, s.OpensAt, s.ClosesAt)).ToArray(), rows.Length, page.Page, page.PageSize));
+        return Task.FromResult(new PageResult<VotingSummary>(rows.Skip(page.Offset).Take(page.PageSize).Select(session => new VotingSummary(session.VotingSessionId, session.Title, session.Status, session.OpensAt, session.ClosesAt, ClosedAt: session.ClosedAt)).ToArray(), rows.Length, page.Page, page.PageSize));
     }
     public Task<PageResult<VotingParticipant>> ParticipantsAsync(Guid tenant, Guid sessionId, PageRequest page, bool? hasVoted, CancellationToken ct)
     {

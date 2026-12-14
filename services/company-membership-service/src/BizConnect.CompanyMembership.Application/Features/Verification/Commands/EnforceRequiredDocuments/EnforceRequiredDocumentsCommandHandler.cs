@@ -43,9 +43,14 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
             }
         }
 
+        if (required.Length > 0)
+            foreach (var waiting in await store.ListAsync<CompanyVerificationCase>(x => x.Kind == VerificationCaseKind.REVERIFICATION && x.Status == VerificationCaseStatus.AWAITING_OWNER && x.Severity != VerificationSeverity.SUSPEND, ct))
+                if (waiting.RequestedDocumentTypes.Any(code => required.Contains(code, StringComparer.Ordinal)))
+                    await EscalateAsync(waiting.CaseId, waiting.CompanyId, required, ct);
+
         var suspended = 0;
         var now = clock.GetUtcNow();
-        foreach (var overdue in await store.ListAsync<CompanyVerificationCase>(x => x.Kind == VerificationCaseKind.REVERIFICATION && x.OpenedByAccountId == Guid.Empty && x.Status == VerificationCaseStatus.AWAITING_OWNER && !x.SuspendedByCase && x.DueAt != null && x.DueAt <= now, ct))
+        foreach (var overdue in await store.ListAsync<CompanyVerificationCase>(x => x.Kind == VerificationCaseKind.REVERIFICATION && x.Severity == VerificationSeverity.SUSPEND && x.Status == VerificationCaseStatus.AWAITING_OWNER && !x.SuspendedByCase && x.DueAt != null && x.DueAt <= now, ct))
         {
             if (await SuspendAsync(overdue.CaseId, overdue.CompanyId, ct))
                 suspended++;
@@ -60,11 +65,11 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         var registrations = await store.ListAsync<BusinessRegistration>(x => x.Status == BusinessRegistrationStatus.APPROVED, ct);
         var registrationIds = registrations.Select(x => x.RegistrationId).ToArray();
         var owners = registrations.ToDictionary(x => x.RegistrationId, x => x.CompanyId);
-        var registrationDocuments = await store.ListAsync<BusinessRegistrationDocument>(x => registrationIds.Contains(x.RegistrationId), ct);
+        var registrationDocuments = await store.ListAsync<BusinessRegistrationDocument>(x => registrationIds.Contains(x.RegistrationId) && x.RemovedAt == null, ct);
         var cases = await store.ListAsync<CompanyVerificationCase>(x => x.Status == VerificationCaseStatus.APPROVED, ct);
         var caseIds = cases.Select(x => x.CaseId).ToArray();
         var caseOwners = cases.ToDictionary(x => x.CaseId, x => x.CompanyId);
-        var caseDocuments = await store.ListAsync<CompanyVerificationDocument>(x => caseIds.Contains(x.CaseId), ct);
+        var caseDocuments = await store.ListAsync<CompanyVerificationDocument>(x => caseIds.Contains(x.CaseId) && x.RemovedAt == null, ct);
         return registrationDocuments.Select(x => (Company: owners[x.RegistrationId], Type: x.DocumentType))
             .Concat(caseDocuments.Select(x => (Company: caseOwners[x.CaseId], Type: x.DocumentType)))
             .ToLookup(x => x.Company, x => x.Type);
@@ -91,7 +96,7 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
             CompanyId = companyId,
             Kind = VerificationCaseKind.REVERIFICATION,
             Status = VerificationCaseStatus.AWAITING_OWNER,
-            Severity = VerificationSeverity.NOTICE,
+            Severity = VerificationSeverity.SUSPEND,
             Reason = RequestReason,
             RequestedDocumentTypes = missing.Take(MaximumRequested).ToArray(),
             DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays),
@@ -124,6 +129,8 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         if (added.Length == 0)
             return false;
         open.RequestedDocumentTypes = [.. open.RequestedDocumentTypes, .. added];
+        // Mandatory documents are always enforced, whoever opened the request.
+        open.Severity = VerificationSeverity.SUSPEND;
         var due = now.AddDays(CompanyVerificationRules.DefaultDueDays);
         if (!open.SuspendedByCase && (open.DueAt is null || open.DueAt < due))
             open.DueAt = due;
@@ -182,6 +189,28 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         return true;
     }, ct);
 
+    /// <summary>
+    /// Raises a waiting reminder that asks for a mandatory type to an enforced request, keeping its deadline and history;
+    /// one already past its deadline gets <see cref="CompanyVerificationRules.DefaultDueDays"/> days so it is not suspended
+    /// the moment it is raised.
+    /// </summary>
+    private Task<bool> EscalateAsync(Guid caseId, Guid companyId, string[] required, CancellationToken ct) => store.SerializedAsync(companyId, async () =>
+    {
+        var item = await store.FindAsync<CompanyVerificationCase>(x => x.CaseId == caseId, ct);
+        if (item is null || item.Status != VerificationCaseStatus.AWAITING_OWNER || item.Severity == VerificationSeverity.SUSPEND ||
+            !item.RequestedDocumentTypes.Any(code => required.Contains(code, StringComparer.Ordinal)))
+            return false;
+        var now = clock.GetUtcNow();
+        item.Severity = VerificationSeverity.SUSPEND;
+        if (item.DueAt is not { } due || due <= now)
+            item.DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays);
+        item.UpdatedAt = now;
+        store.Touch(item);
+        store.Add(MembershipNotifications.Verification(item, "REQUESTED", now));
+        await store.SaveAsync(ct);
+        return true;
+    }, ct);
+
     private Task<bool> SuspendAsync(Guid caseId, Guid companyId, CancellationToken ct) => store.SerializedAsync(companyId, async () =>
     {
         var now = clock.GetUtcNow();
@@ -189,7 +218,7 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         var company = await store.FindAsync<Company>(x => x.CompanyId == companyId, ct);
         // Only a still unanswered request suspends, and only a company that is active now; a suspension for
         // another reason is left alone, so approving these documents never lifts it.
-        if (item is null || company is null || !CompanyVerificationRules.Overdue(item, now) || item.SuspendedByCase || company.Status != CompanyStatus.ACTIVE)
+        if (item is null || company is null || item.Severity != VerificationSeverity.SUSPEND || !CompanyVerificationRules.Overdue(item, now) || item.SuspendedByCase || company.Status != CompanyStatus.ACTIVE)
             return false;
         company.Status = CompanyStatus.SUSPENDED;
         company.StatusReason = SuspensionReason;

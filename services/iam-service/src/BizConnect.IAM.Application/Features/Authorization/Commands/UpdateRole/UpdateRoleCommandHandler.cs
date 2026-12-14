@@ -11,7 +11,10 @@ public sealed class UpdateRoleCommandHandler(IAuthorizationStore store, RoleActi
         var (id, request) = (command.RoleId, command.Request);
         var role = await roles.RequireRoleAsync(id, "iam.roles.manage", cancel);
         ScopeRules.Version(role.Version, request.Version);
-        role.Name = RoleActions.Name(request.Name); role.Description = RoleActions.Description(request.Description); store.Touch(role, clock.GetUtcNow());
+        var (name, description) = (RoleActions.Name(request.Name), RoleActions.Description(request.Description));
+        await roles.RequireUniqueNameAsync(role, name, cancel);
+        role.Name = name; role.Description = description;
+        store.Touch(role, clock.GetUtcNow());
         roles.Event("CustomRoleUpdated", "Role", id, new { RoleId = id, ActorId = roles.Actor, role.OwnerScopeType, role.OwnerScopeId });
         return ScopeRules.View(role) with { Version = role.Version + 1 };
     }, ct);

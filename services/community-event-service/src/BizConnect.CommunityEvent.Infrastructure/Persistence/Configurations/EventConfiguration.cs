@@ -22,13 +22,14 @@ public sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         b.Property(e => e.VenueName).HasMaxLength(200);
         b.Property(e => e.AddressText).HasColumnType("text");
         b.Property(e => e.OnlineUrl).HasMaxLength(1000);
+        b.Property(e => e.CancellationReason).HasMaxLength(500);
         b.Property(e => e.Version).IsConcurrencyToken();
         b.HasMany(e => e.Schedule).WithOne().HasForeignKey(i => i.EventId).OnDelete(DeleteBehavior.Cascade);
         b.Navigation(e => e.Schedule).HasField("_schedule").UsePropertyAccessMode(PropertyAccessMode.Field);
         b.HasIndex(e => new { e.TenantId, e.Status, e.StartsAt }).HasDatabaseName("ix_events_tenant_status_starts_at");
         b.ToTable("events", t =>
         {
-            t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED')");
+            t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED','CANCELLING')");
             t.HasCheckConstraint("ck_events_visibility", "visibility IN ('MEMBERS_ONLY','PUBLIC')");
             t.HasCheckConstraint("ck_events_capacity", "capacity IS NULL OR capacity > 0");
             t.HasCheckConstraint("ck_events_time", "starts_at < ends_at AND (registration_opens_at IS NULL OR registration_opens_at < starts_at) AND (registration_closes_at IS NULL OR registration_closes_at <= starts_at) AND (registration_opens_at IS NULL OR registration_closes_at IS NULL OR registration_opens_at < registration_closes_at)");

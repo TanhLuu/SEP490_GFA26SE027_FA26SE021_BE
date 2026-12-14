@@ -76,7 +76,7 @@ public sealed class RegistrationActions(ICompanyDataStore store, IBusinessActor 
             Rules.Require(BusinessRegistrationRules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
             Rules.Require(!string.IsNullOrWhiteSpace(input.FileName) && input.FileName.Length <= 255 && !input.FileName.Any(char.IsControl), 400, "INVALID_DOCUMENT_METADATA");
             await DocumentTypeCatalogActions.RequireActiveAsync(store, input.DocumentType, ct);
-            Rules.Require(await queries.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentType == input.DocumentType, ct) == 0, 409, "DOCUMENT_TYPE_ALREADY_UPLOADED");
+            Rules.Require(await queries.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentType == input.DocumentType && x.RemovedAt == null, ct) < DocumentEvidence.MaximumFilesPerType, 409, "DOCUMENT_TYPE_FILE_LIMIT_REACHED");
             var file = await storage.ReadAsync("registration", id, input.ObjectKey, input.ChecksumSha256, input.FileName, ct);
             await DocumentEvidence.EnsureUploadLimitAsync(store, storage, id, file, ct);
             var document = new BusinessRegistrationDocument

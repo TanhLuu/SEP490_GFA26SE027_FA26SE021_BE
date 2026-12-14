@@ -40,7 +40,7 @@ public sealed class SurveysController(ISender sender) : ControllerBase
     [HttpPost("{surveyId:guid}/close")]
     public Task<SurveyDto> Close(Guid tenantId, Guid surveyId, CancellationToken ct) => sender.Send(new CloseSurveyCommand(tenantId, surveyId), ct);
     [HttpPost("{surveyId:guid}/cancel")]
-    public Task<SurveyDto> Cancel(Guid tenantId, Guid surveyId, CancellationToken ct) => sender.Send(new CancelSurveyCommand(tenantId, surveyId), ct);
+    public Task<SurveyDto> Cancel(Guid tenantId, Guid surveyId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] Application.Common.LifecycleReasonRequest? request, CancellationToken ct) => sender.Send(new CancelSurveyCommand(tenantId, surveyId, request?.Reason), ct);
     [HttpGet("{surveyId:guid}/results")]
     public Task<SurveyResults> Results(Guid tenantId, Guid surveyId, CancellationToken ct) => sender.Send(new GetSurveyResultsQuery(tenantId, surveyId), ct);
     [HttpGet("{surveyId:guid}/questions/{questionId:guid}/text-answers")]

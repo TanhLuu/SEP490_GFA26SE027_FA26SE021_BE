@@ -79,13 +79,28 @@ public static class VotingSessionRules
         InputValidation.Require(entity._options.Select(o => o.OptionText.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == entity._options.Count, "VOTING_OPTIONS_DUPLICATE", "options");
     }
 
-    public static IReadOnlyList<VoteEligibility> Open(VotingSession entity, IEnumerable<Guid> memberships, DateTimeOffset now)
+    /// <summary>Opening locks the configuration. The voter list is taken at the start time: right away when the session has
+    /// already started, otherwise by the lifecycle sweep at <see cref="VotingSession.OpensAt"/> (memberships are then ignored).</summary>
+    public static IReadOnlyList<VoteEligibility> Open(VotingSession entity, IEnumerable<Guid>? memberships, DateTimeOffset now)
     {
         VotingSessionRules.EnsureCanOpen(entity);
-        if (now >= entity.ClosesAt)
-            throw new VotingStateException("Voting window has ended.");
-        var snapshot = memberships.Distinct().Select(id => VoteEligibilityRules.Create(entity.VotingSessionId, id, now)).ToArray();
+        // A draft past its closing time needs new times before it can open.
+        InputValidation.Require(now < entity.ClosesAt, "COMMUNITY_TIME_EXPIRED", "closesAt");
         entity.Status = VotingSessionStatus.OPEN;
+        // Without a resolved list (opened ahead of the start) the sweep takes it at the start time.
+        return memberships is not null && SnapshotDue(entity, now) ? Snapshot(entity, memberships, now) : [];
+    }
+
+    /// <summary>An open session that has reached its start time and has no voter list yet.</summary>
+    public static bool SnapshotDue(VotingSession entity, DateTimeOffset now) =>
+        entity.Status == VotingSessionStatus.OPEN && entity.EligibilitySnapshottedAt is null && now >= entity.OpensAt && now < entity.ClosesAt;
+
+    /// <summary>Takes the voter list once, at the start time: every company with a valid membership at that moment.</summary>
+    public static IReadOnlyList<VoteEligibility> Snapshot(VotingSession entity, IEnumerable<Guid> memberships, DateTimeOffset now)
+    {
+        if (!SnapshotDue(entity, now))
+            throw new VotingStateException("The voter list has already been taken or the session has not started.");
+        var snapshot = memberships.Distinct().Select(id => VoteEligibilityRules.Create(entity.VotingSessionId, id, now)).ToArray();
         entity.EligibilitySnapshottedAt = now.ToUniversalTime();
         return snapshot;
     }
@@ -94,16 +109,48 @@ public static class VotingSessionRules
     {
         if (entity.Status != VotingSessionStatus.OPEN)
             throw new VotingStateException("Only OPEN sessions may close.");
+        if (entity.EligibilitySnapshottedAt is null)
+            throw new VotingStateException("No voter list was taken.", "VOTING_ELIGIBILITY_NOT_READY");
         entity.Status = VotingSessionStatus.CLOSED;
         entity.ClosedAt = now.ToUniversalTime();
         if (entity.ResultVisibility == VotingResultVisibility.PUBLISHED_AFTER_CLOSE)
             Publish(entity, now);
     }
 
-    public static void Cancel(VotingSession entity)
+    /// <summary>The organizer ends voting before its closing time: a reason is required and voters are told.</summary>
+    public static void CloseEarly(VotingSession entity, string? reason, DateTimeOffset now)
+    {
+        if (entity.Status != VotingSessionStatus.OPEN)
+            throw new VotingStateException("Only OPEN sessions may close.");
+        // Before the start nobody can vote yet: such a session is cancelled, not closed.
+        if (now < entity.OpensAt)
+            throw new VotingStateException("Voting has not started.");
+        if (now < entity.ClosesAt)
+            entity.CloseReason = InputValidation.Text(reason, 500, "reason", required: true, multiline: true);
+        Close(entity, now);
+    }
+
+    public const string MissedStartReason = "Hệ thống chưa chốt được danh sách cử tri trước giờ đóng nên phiên biểu quyết được hủy tự động; không có kết quả.";
+
+    /// <summary>An open session that reached its closing time without a voter list: nobody could vote, so it has no result.</summary>
+    public static bool MissedStart(VotingSession entity, DateTimeOffset now) =>
+        entity.Status == VotingSessionStatus.OPEN && entity.EligibilitySnapshottedAt is null && now >= entity.ClosesAt;
+
+    /// <summary>Cancels a session that missed its start (see <see cref="MissedStart"/>) with the system reason.</summary>
+    public static void CancelMissedStart(VotingSession entity, DateTimeOffset now)
+    {
+        if (!MissedStart(entity, now))
+            throw new VotingStateException("The session took its voter list or is not open.");
+        entity.CancellationReason = MissedStartReason;
+        entity.Status = VotingSessionStatus.CANCELLED;
+    }
+
+    /// <summary>An open session needs a reason to cancel. Ballots already cast stay on record; results are never published.</summary>
+    public static void Cancel(VotingSession entity, string? reason = null)
     {
         if (entity.Status is not (VotingSessionStatus.DRAFT or VotingSessionStatus.OPEN))
             throw new VotingStateException("Session cannot be cancelled.");
+        entity.CancellationReason = InputValidation.Text(reason, 500, "reason", required: entity.Status == VotingSessionStatus.OPEN, multiline: true);
         entity.Status = VotingSessionStatus.CANCELLED;
     }
 

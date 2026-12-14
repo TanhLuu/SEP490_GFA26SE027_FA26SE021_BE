@@ -27,6 +27,16 @@ public sealed class WithdrawApplicationCommandHandlerTests
     }
 
     [Fact]
+    public async Task RequestPastItsReviewDeadlineCannotBeWithdrawn()
+    {
+        var row = _w.Seed();
+        row.ExpiresAt = TestData.Now.AddSeconds(-1);
+
+        await Expect.Failure(() => Withdraw(row), "APPLICATION_EXPIRED", 409);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact]
     public async Task DecidedApplicationCannotBeWithdrawn()
     {
         var row = _w.Seed(MembershipApplicationStatus.APPROVED);

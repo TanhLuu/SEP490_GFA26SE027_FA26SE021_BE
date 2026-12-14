@@ -1,6 +1,15 @@
 # AdminRouter
 
-Quản trị provider, catalog model, chính sách sử dụng và model phân loại.
+## Cấu hình dùng chung (12/12/2026)
+
+SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../AI-MODEL-RUNTIME.md).
+
+GET runtime trả configured, configuration_source, code, version, chat, embedding, default_provider_base_url (Platform chuyển camelCase). PUT runtime nhận chat/embedding gồm provider_code/model_code, expected_version và embedding_reindex_confirmed. Backend probe trước khi lưu; version cũ trả 409, model không hợp lệ hoặc không kết nối được trả 422. Đổi embedding cần xác nhận tạo vector mới trong nền. Cặp dùng chung không thể tắt/xóa/thay danh tính khi đang chọn.
+
+Cặp model lưu trong ai_runtime_models. Các giá trị cách trả lời, độ dài, cache và tần suất B2B do máy chủ quản lý; không có API chính sách sử dụng hoặc ngân sách chỉ xem.
+
+
+API nội bộ dành cho vận hành catalog và model phân loại. SA không sửa provider/model qua Platform. GET `/internal/ai/admin/runtime` trả cặp model dùng chung, source DEPLOYMENT và trạng thái cấu hình; không thực hiện inference. Chính sách sử dụng chỉ đọc từ triển khai.
 
 JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc; không phải kết quả chạy API. Thay bằng dữ liệu thực tế đã được service sở hữu kiểm tra.
 
@@ -10,8 +19,6 @@ JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc
 
 | # | Method | Route | Chức năng |
 | --- | --- | --- | --- |
-| 1 | `GET` | `/internal/ai/admin/usage-policy` | [Đọc chính sách sử dụng](#api-1) |
-| 2 | `PUT` | `/internal/ai/admin/usage-policy` | [Cập nhật chính sách sử dụng](#api-2) |
 | 3 | `DELETE` | `/internal/ai/admin/providers/{provider_code}` | [Xóa provider](#api-3) |
 | 4 | `DELETE` | `/internal/ai/admin/models/{model_code}` | [Xóa model](#api-4) |
 | 5 | `GET` | `/internal/ai/admin/providers` | [Danh sách provider](#api-5) |
@@ -21,7 +28,6 @@ JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc
 | 9 | `GET` | `/internal/ai/admin/providers/{provider_code}/available-models` | [Các model provider có sẵn](#api-9) |
 | 10 | `POST` | `/internal/ai/admin/models/{model_code}/test` | [Kiểm tra model tại provider](#api-10) |
 | 11 | `PUT` | `/internal/ai/admin/models/{model_code}` | [Tạo hoặc cập nhật model](#api-11) |
-| 12 | `GET` | `/internal/ai/admin/statistics` | [Thống kê thực thi theo model](#api-12) |
 | 13 | `GET` | `/internal/ai/admin/tenants/usage` | [Thống kê sử dụng nhiều hiệp hội](#api-13) |
 | 14 | `GET` | `/internal/ai/admin/tenants/{tenant_id}/usage` | [Hạn mức và sử dụng của một hiệp hội](#api-14) |
 | 15 | `GET` | `/internal/ai/admin/engagement-models` | [Lịch sử model phân loại](#api-15) |
@@ -31,313 +37,6 @@ JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc
 | 19 | `DELETE` | `/internal/ai/admin/engagement-models/{model_id}` | [Xóa model phân loại chưa dùng](#api-19) |
 
 <a id="api-1"></a>
-
-## 1. GET /internal/ai/admin/usage-policy
-
-### Overview
-
-Đọc cấu hình đang áp dụng; nếu chưa lưu dùng chính sách mặc định.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `GET` |
-| Route tại service | `/internal/ai/admin/usage-policy` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/usage-policy` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/usage-policy` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | Không có body |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-GET /internal/ai/admin/usage-policy HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-```
-
-Không có body.
-
-### Response sample
-
-```json
-{
-  "configuration": {
-    "answer_style": "STANDARD",
-    "question_max_chars": 2000,
-    "cache_enabled": true,
-    "cache_seconds": 604800,
-    "max_failovers": 1,
-    "matching_requests_per_company_minute": 10,
-    "model_max_concurrency": 2
-  },
-  "server_limits": {
-    "chat_output_tokens": 384,
-    "summary_output_tokens": 768,
-    "matching_output_tokens": 512,
-    "engagement_output_tokens": 512,
-    "planning_output_tokens": 384,
-    "clarification_output_tokens": 128,
-    "context_max_chars": 12000,
-    "history_max_chars": 3000,
-    "document_read_max_calls": 8,
-    "document_read_max_chunks": 40,
-    "document_read_output_tokens": 768,
-    "document_read_max_citations": 16,
-    "document_workflow_timeout_seconds": 180
-  },
-  "limit_rule": "MIN_FUNCTION_MODEL",
-  "source": "DEFAULT"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `configuration` | Chính sách sử dụng hiện tại | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `configuration.answer_style` | Độ chi tiết của lời đáp | `string` | Bắt buộc | CONCISE, STANDARD, DETAILED | `"STANDARD"` |
-| `configuration.question_max_chars` | Độ dài tối đa câu hỏi | `integer` | Bắt buộc | ≥ 50; ≤ 8000 | `2000` |
-| `configuration.cache_enabled` | Bật cache câu trả lời | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `configuration.cache_seconds` | Thời gian lưu cache, giây | `integer` | Bắt buộc | ≥ 60; ≤ 2592000 | `604800` |
-| `configuration.max_failovers` | Số lần chuyển sang model khác tối đa | `integer` | Bắt buộc | ≥ 0; ≤ 5 | `1` |
-| `configuration.matching_requests_per_company_minute` | Giới hạn lượt gợi ý cho mỗi doanh nghiệp mỗi phút | `integer` | Bắt buộc | ≥ 1; ≤ 600 | `10` |
-| `configuration.model_max_concurrency` | Số yêu cầu đồng thời trên model | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
-| `server_limits` | Giới hạn kỹ thuật chỉ đọc do máy chủ cấu hình | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `server_limits.chat_output_tokens` | Giá trị chat output tokens | `integer` | Bắt buộc | Xem Validation | `384` |
-| `server_limits.summary_output_tokens` | Giá trị summary output tokens | `integer` | Bắt buộc | Xem Validation | `768` |
-| `server_limits.matching_output_tokens` | Giá trị matching output tokens | `integer` | Bắt buộc | Xem Validation | `512` |
-| `server_limits.engagement_output_tokens` | Giá trị engagement output tokens | `integer` | Bắt buộc | Xem Validation | `512` |
-| `server_limits.planning_output_tokens` | Giá trị planning output tokens | `integer` | Bắt buộc | Xem Validation | `384` |
-| `server_limits.clarification_output_tokens` | Giá trị clarification output tokens | `integer` | Bắt buộc | Xem Validation | `128` |
-| `server_limits.context_max_chars` | Giá trị context max chars | `integer` | Bắt buộc | Xem Validation | `12000` |
-| `server_limits.history_max_chars` | Giá trị history max chars | `integer` | Bắt buộc | Xem Validation | `3000` |
-| `server_limits.document_read_max_calls` | Giá trị document read max calls | `integer` | Bắt buộc | Xem Validation | `8` |
-| `server_limits.document_read_max_chunks` | Giá trị document read max chunks | `integer` | Bắt buộc | Xem Validation | `40` |
-| `server_limits.document_read_output_tokens` | Giá trị document read output tokens | `integer` | Bắt buộc | Xem Validation | `768` |
-| `server_limits.document_read_max_citations` | Giá trị document read max citations | `integer` | Bắt buộc | Xem Validation | `16` |
-| `server_limits.document_workflow_timeout_seconds` | Giá trị document workflow timeout seconds | `integer` | Bắt buộc | Xem Validation | `180` |
-| `limit_rule` | Quy tắc lấy giới hạn giữa chức năng và model | `string` | Bắt buộc | Xem Validation | `"MIN_FUNCTION_MODEL"` |
-| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"DEFAULT"` |
-
-### Validation
-
-Chỉ configuration được gửi khi cập nhật. server_limits do môi trường máy chủ quy định và chỉ đọc; source=DEFAULT khi chưa có chính sách, ADMIN_POLICY khi đã lưu. Những trường kỹ thuật cũ được bỏ qua để tương thích client cũ.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-| 503 | `AI_PERSISTENCE_UNAVAILABLE` | Chưa thể truy cập dữ liệu AI. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-usage-policy-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-usage-policy-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-usage-policy-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-usage-policy-sequence.mmd)
-
-<a id="api-2"></a>
-
-## 2. PUT /internal/ai/admin/usage-policy
-
-### Overview
-
-Lưu các lựa chọn nghiệp vụ sau khi kiểm tra model đang bật chịu được giới hạn đầu vào/đầu ra của máy chủ.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `PUT` |
-| Route tại service | `/internal/ai/admin/usage-policy` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/usage-policy` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/usage-policy` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Giới hạn body HTTP mặc định 262144 byte (256 KiB). `Content-Type: application/json` vẫn bắt buộc ở thao tác không có body. ID correlation/idempotency nằm ở header, không thêm vào DTO.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-PUT /internal/ai/admin/usage-policy HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-Content-Type: application/json
-```
-
-```json
-{
-  "configuration": {
-    "answer_style": "STANDARD",
-    "question_max_chars": 2000,
-    "cache_enabled": true,
-    "cache_seconds": 604800,
-    "max_failovers": 1,
-    "matching_requests_per_company_minute": 10,
-    "model_max_concurrency": 2
-  }
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `configuration` | Chính sách sử dụng hiện tại | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `configuration.answer_style` | Độ chi tiết của lời đáp | `string` | Bắt buộc | CONCISE, STANDARD, DETAILED | `"STANDARD"` |
-| `configuration.question_max_chars` | Độ dài tối đa câu hỏi | `integer` | Bắt buộc | ≥ 50; ≤ 8000 | `2000` |
-| `configuration.cache_enabled` | Bật cache câu trả lời | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `configuration.cache_seconds` | Thời gian lưu cache, giây | `integer` | Bắt buộc | ≥ 60; ≤ 2592000 | `604800` |
-| `configuration.max_failovers` | Số lần chuyển sang model khác tối đa | `integer` | Bắt buộc | ≥ 0; ≤ 5 | `1` |
-| `configuration.matching_requests_per_company_minute` | Giới hạn lượt gợi ý cho mỗi doanh nghiệp mỗi phút | `integer` | Bắt buộc | ≥ 1; ≤ 600 | `10` |
-| `configuration.model_max_concurrency` | Số yêu cầu đồng thời trên model | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
-
-### Response sample
-
-```json
-{
-  "configuration": {
-    "answer_style": "STANDARD",
-    "question_max_chars": 2000,
-    "cache_enabled": true,
-    "cache_seconds": 604800,
-    "max_failovers": 1,
-    "matching_requests_per_company_minute": 10,
-    "model_max_concurrency": 2
-  },
-  "server_limits": {
-    "chat_output_tokens": 384,
-    "summary_output_tokens": 768,
-    "matching_output_tokens": 512,
-    "engagement_output_tokens": 512,
-    "planning_output_tokens": 384,
-    "clarification_output_tokens": 128,
-    "context_max_chars": 12000,
-    "history_max_chars": 3000,
-    "document_read_max_calls": 8,
-    "document_read_max_chunks": 40,
-    "document_read_output_tokens": 768,
-    "document_read_max_citations": 16,
-    "document_workflow_timeout_seconds": 180
-  },
-  "limit_rule": "MIN_FUNCTION_MODEL",
-  "source": "ADMIN_POLICY"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `configuration` | Chính sách sử dụng hiện tại | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `configuration.answer_style` | Độ chi tiết của lời đáp | `string` | Bắt buộc | CONCISE, STANDARD, DETAILED | `"STANDARD"` |
-| `configuration.question_max_chars` | Độ dài tối đa câu hỏi | `integer` | Bắt buộc | ≥ 50; ≤ 8000 | `2000` |
-| `configuration.cache_enabled` | Bật cache câu trả lời | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `configuration.cache_seconds` | Thời gian lưu cache, giây | `integer` | Bắt buộc | ≥ 60; ≤ 2592000 | `604800` |
-| `configuration.max_failovers` | Số lần chuyển sang model khác tối đa | `integer` | Bắt buộc | ≥ 0; ≤ 5 | `1` |
-| `configuration.matching_requests_per_company_minute` | Giới hạn lượt gợi ý cho mỗi doanh nghiệp mỗi phút | `integer` | Bắt buộc | ≥ 1; ≤ 600 | `10` |
-| `configuration.model_max_concurrency` | Số yêu cầu đồng thời trên model | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
-| `server_limits` | Giới hạn kỹ thuật chỉ đọc do máy chủ cấu hình | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `server_limits.chat_output_tokens` | Giá trị chat output tokens | `integer` | Bắt buộc | Xem Validation | `384` |
-| `server_limits.summary_output_tokens` | Giá trị summary output tokens | `integer` | Bắt buộc | Xem Validation | `768` |
-| `server_limits.matching_output_tokens` | Giá trị matching output tokens | `integer` | Bắt buộc | Xem Validation | `512` |
-| `server_limits.engagement_output_tokens` | Giá trị engagement output tokens | `integer` | Bắt buộc | Xem Validation | `512` |
-| `server_limits.planning_output_tokens` | Giá trị planning output tokens | `integer` | Bắt buộc | Xem Validation | `384` |
-| `server_limits.clarification_output_tokens` | Giá trị clarification output tokens | `integer` | Bắt buộc | Xem Validation | `128` |
-| `server_limits.context_max_chars` | Giá trị context max chars | `integer` | Bắt buộc | Xem Validation | `12000` |
-| `server_limits.history_max_chars` | Giá trị history max chars | `integer` | Bắt buộc | Xem Validation | `3000` |
-| `server_limits.document_read_max_calls` | Giá trị document read max calls | `integer` | Bắt buộc | Xem Validation | `8` |
-| `server_limits.document_read_max_chunks` | Giá trị document read max chunks | `integer` | Bắt buộc | Xem Validation | `40` |
-| `server_limits.document_read_output_tokens` | Giá trị document read output tokens | `integer` | Bắt buộc | Xem Validation | `768` |
-| `server_limits.document_read_max_citations` | Giá trị document read max citations | `integer` | Bắt buộc | Xem Validation | `16` |
-| `server_limits.document_workflow_timeout_seconds` | Giá trị document workflow timeout seconds | `integer` | Bắt buộc | Xem Validation | `180` |
-| `limit_rule` | Quy tắc lấy giới hạn giữa chức năng và model | `string` | Bắt buộc | Xem Validation | `"MIN_FUNCTION_MODEL"` |
-| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"ADMIN_POLICY"` |
-
-### Validation
-
-Chỉ configuration được gửi khi cập nhật. server_limits do môi trường máy chủ quy định và chỉ đọc; source=DEFAULT khi chưa có chính sách, ADMIN_POLICY khi đã lưu. Những trường kỹ thuật cũ được bỏ qua để tương thích client cũ.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
-| 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 422 | `AI_MODEL_NOT_CONFIGURED` | Chưa cấu hình model phù hợp. |
-| 422 | `AI_USAGE_POLICY_INPUT_EXCEEDS_MODEL` | Câu hỏi và đầu ra vượt cửa sổ ngữ cảnh model. |
-| 422 | `AI_USAGE_POLICY_OUTPUT_EXCEEDS_MODEL` | Giới hạn đầu ra máy chủ lớn hơn mức model hỗ trợ. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-| 503 | `AI_PERSISTENCE_UNAVAILABLE` | Chưa thể truy cập dữ liệu AI. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-update-usage-policy-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-update-usage-policy-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-update-usage-policy-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-update-usage-policy-sequence.mmd)
-
-<a id="api-3"></a>
 
 ## 3. DELETE /internal/ai/admin/providers/{provider_code}
 
@@ -408,7 +107,7 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 404 | `AI_ADMIN_PROVIDER_NOT_FOUND` | Không có provider với mã này. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Tài nguyên đang được gói quyền tham chiếu. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên còn lịch sử hoặc dữ liệu tham chiếu; không thể xóa. |
 | 409 | `AI_ADMIN_PROVIDER_HAS_MODELS` | Provider vẫn còn model; phải xử lý model trước. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên đã có lịch sử sử dụng hoặc tham chiếu đồng thời. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
@@ -513,7 +212,7 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 404 | `AI_ADMIN_MODEL_NOT_FOUND` | Không có model trong provider đã chọn. |
 | 404 | `AI_ADMIN_PROVIDER_NOT_FOUND` | Không có provider với mã này. |
-| 409 | `AI_ADMIN_PACKAGE_REFERENCE` | Tài nguyên đang được gói quyền tham chiếu. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên còn lịch sử hoặc dữ liệu tham chiếu; không thể xóa. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên đã có lịch sử sử dụng hoặc tham chiếu đồng thời. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
 | 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
@@ -592,6 +291,7 @@ Không có body.
     "display_name": "Ollama local",
     "base_url": "http://ollama:11434/v1",
     "is_enabled": true,
+    "max_concurrency": 2,
     "created_at": "2026-11-22T02:00:00Z",
     "updated_at": "2026-11-22T02:00:00Z"
   }
@@ -605,6 +305,7 @@ Không có body.
 | `[].display_name` | Tên hiển thị | `string` | Bắt buộc | Xem Validation | `"Ollama local"` |
 | `[].base_url` | Địa chỉ API provider | `string` | Bắt buộc | Xem Validation | `"http://ollama:11434/v1"` |
 | `[].is_enabled` | Giá trị is enabled | `boolean` | Bắt buộc | Xem Validation | `true` |
+| `[].max_concurrency` | Số yêu cầu máy chủ model chạy cùng lúc | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
 | `[].created_at` | Thời điểm tạo | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 | `[].updated_at` | Thời điểm cập nhật | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
@@ -689,7 +390,8 @@ Content-Type: application/json
 {
   "display_name": "Ollama local",
   "base_url": "http://ollama:11434/v1",
-  "is_enabled": true
+  "is_enabled": true,
+  "max_concurrency": 2
 }
 ```
 
@@ -698,6 +400,7 @@ Content-Type: application/json
 | `display_name` | Tên hiển thị | `string` | Bắt buộc | Ký tự ≥ 1; Ký tự ≤ 128 | `"Ollama local"` |
 | `base_url` | Địa chỉ API provider | `string` | Bắt buộc | Ký tự ≥ 1; Ký tự ≤ 512 | `"http://ollama:11434/v1"` |
 | `is_enabled` | Giá trị is enabled | `boolean` | Bắt buộc | Xem Validation | `true` |
+| `max_concurrency` | Số yêu cầu máy chủ model chạy cùng lúc (bằng OLLAMA_NUM_PARALLEL); nhà cung cấp cùng địa chỉ dùng chung | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
 | Tham số | Nơi gửi | Kiểu | Bắt buộc | Ràng buộc |
 | --- | --- | --- | --- | --- |
 | `provider_code` | path | `string` | Có | Ký tự ≥ 1; Ký tự ≤ 64; Pattern `^[A-Za-z0-9._:-]+$` |
@@ -711,6 +414,7 @@ Content-Type: application/json
   "display_name": "Ollama local",
   "base_url": "http://ollama:11434/v1",
   "is_enabled": true,
+  "max_concurrency": 2,
   "created_at": "2026-11-22T02:00:00Z",
   "updated_at": "2026-11-22T02:00:00Z"
 }
@@ -723,6 +427,7 @@ Content-Type: application/json
 | `display_name` | Tên hiển thị | `string` | Bắt buộc | Xem Validation | `"Ollama local"` |
 | `base_url` | Địa chỉ API provider | `string` | Bắt buộc | Xem Validation | `"http://ollama:11434/v1"` |
 | `is_enabled` | Giá trị is enabled | `boolean` | Bắt buộc | Xem Validation | `true` |
+| `max_concurrency` | Số yêu cầu máy chủ model chạy cùng lúc (bằng OLLAMA_NUM_PARALLEL); nhà cung cấp cùng địa chỉ dùng chung | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
 | `created_at` | Thời điểm tạo | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 | `updated_at` | Thời điểm cập nhật | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
@@ -741,6 +446,7 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 409 | `AI_ADMIN_CONFIGURATION_CONFLICT` | Cấu hình bị xung đột hoặc thay đổi đồng thời. |
+| 409 | `AI_RUNTIME_RESOURCE_IN_USE` | Nhà cung cấp đang được chọn trong cấu hình dùng chung. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
 | 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
 | 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
@@ -1336,6 +1042,8 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 404 | `AI_ADMIN_PROVIDER_NOT_FOUND` | Không có provider với mã này. |
 | 409 | `AI_ADMIN_CONFIGURATION_CONFLICT` | Cấu hình bị xung đột hoặc thay đổi đồng thời. |
+| 409 | `AI_RUNTIME_RESOURCE_IN_USE` | Mô hình đang được chọn trong cấu hình dùng chung. |
+| 400 | `AI_ADMIN_CONTEXT_WINDOW_EXCEEDS_SERVER` | `context_window` vượt `AI_MODEL_CONTEXT_WINDOW_MAX` (OLLAMA_CONTEXT_LENGTH, mặc định 8192); để trống thì nhận mức này. |
 | 409 | `AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT` | Model đã dùng không thể đổi tên provider-model hoặc loại model. |
 | 409 | `AI_ADMIN_MODEL_KIND_ALREADY_CONFIGURED` | Cặp tên model tại provider và loại đã có mã khác. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
@@ -1368,113 +1076,6 @@ Ví dụ body lỗi HTTP 401:
 [Mermaid](diagrams/AdminRouter-model-sequence.mmd)
 
 <a id="api-12"></a>
-
-## 12. GET /internal/ai/admin/statistics
-
-### Overview
-
-Tổng hợp số yêu cầu thành công/thất bại từ các schema hiệp hội theo model. API không gọi provider.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `GET` |
-| Route tại service | `/internal/ai/admin/statistics` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/statistics` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/statistics` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | Không có body |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-GET /internal/ai/admin/statistics HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-```
-
-Không có body.
-
-### Response sample
-
-```json
-{
-  "models": [
-    {
-      "model_id": "33333333-3333-4333-8333-333333333333",
-      "provider_code": "ollama",
-      "model_code": "qwen2.5:3b",
-      "display_name": "Qwen 2.5 3B",
-      "requests": 12,
-      "succeeded": 10,
-      "failed": 2
-    }
-  ]
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `models` | Các model hoặc thống kê theo model | `array<object>` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `models[].model_id` | Giá trị model id | `string (uuid)` | Bắt buộc | Xem Validation | `"33333333-3333-4333-8333-333333333333"` |
-| `models[].provider_code` | Mã provider | `string` | Bắt buộc | Xem Validation | `"ollama"` |
-| `models[].model_code` | Mã model trong provider | `string` | Bắt buộc | Xem Validation | `"qwen2.5:3b"` |
-| `models[].display_name` | Tên hiển thị | `string` | Bắt buộc | Xem Validation | `"Qwen 2.5 3B"` |
-| `models[].requests` | Số yêu cầu | `integer` | Bắt buộc | Xem Validation | `12` |
-| `models[].succeeded` | Số thực thi thành công | `integer` | Bắt buộc | Xem Validation | `10` |
-| `models[].failed` | Số thực thi thất bại/hủy | `integer` | Bắt buộc | Xem Validation | `2` |
-
-### Validation
-
-Thống kê này theo dữ liệu hiện có; không có bộ lọc tháng trong endpoint.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-| 503 | `AI_PERSISTENCE_UNAVAILABLE` | Chưa thể truy cập dữ liệu AI. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-statistics-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-statistics-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-statistics-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-statistics-sequence.mmd)
-
-<a id="api-13"></a>
 
 ## 13. GET /internal/ai/admin/tenants/usage
 
@@ -1526,9 +1127,7 @@ Không có body.
     {
       "tenant_id": "11111111-1111-4111-8111-111111111111",
       "analyses_used": 3,
-      "analyses_limit": 20,
-      "succeeded": 5,
-      "failed": 1
+      "analyses_limit": 20
     }
   ]
 }
@@ -1542,8 +1141,6 @@ Không có body.
 | `tenants[].tenant_id` | ID hiệp hội; đối chiếu tenant đã xác thực | `string (uuid)` | Bắt buộc | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `tenants[].analyses_used` | Lượt phân tích thành công qua provider trong tháng | `integer` | Bắt buộc | Xem Validation | `3` |
 | `tenants[].analyses_limit` | Hạn mức theo gói, có thể null khi đọc nhiều tenant | `integer` | Bắt buộc | Xem Validation | `20` |
-| `tenants[].succeeded` | Số thực thi thành công | `integer` | Bắt buộc | Xem Validation | `5` |
-| `tenants[].failed` | Số thực thi thất bại/hủy | `integer` | Bắt buộc | Xem Validation | `1` |
 
 ### Validation
 
@@ -1635,9 +1232,7 @@ Không có body.
   "period_end": "2026-11-30T17:00:00Z",
   "analyses_used": 3,
   "analyses_limit": 20,
-  "analyses_remaining": 17,
-  "succeeded": 5,
-  "failed": 1
+  "analyses_remaining": 17
 }
 ```
 
@@ -1649,12 +1244,10 @@ Không có body.
 | `analyses_used` | Lượt phân tích thành công qua provider trong tháng | `integer` | Bắt buộc | Xem Validation | `3` |
 | `analyses_limit` | Hạn mức theo gói, có thể null khi đọc nhiều tenant | `integer` | Bắt buộc | Xem Validation | `20` |
 | `analyses_remaining` | Số lượt phân tích còn lại | `integer` | Bắt buộc | Xem Validation | `17` |
-| `succeeded` | Số thực thi thành công | `integer` | Bắt buộc | Xem Validation | `5` |
-| `failed` | Số thực thi thất bại/hủy | `integer` | Bắt buộc | Xem Validation | `1` |
 
 ### Validation
 
-analyses_used chỉ tính engagement.analysis SUCCEEDED có resolution PROVIDER. succeeded/failed đếm các khả năng trong tháng. Hạn mức chưa cấu hình trả lỗi.
+analyses_used chỉ tính engagement.analysis SUCCEEDED có resolution PROVIDER. Hạn mức chưa cấu hình trả lỗi.
 
 Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
 

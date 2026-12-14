@@ -58,7 +58,10 @@ Body `request` — `CreateRoleRequest`:
   "name": "Ví dụ",
   "description": null,
   "ownerScopeType": "PLATFORM",
-  "ownerScopeId": null
+  "ownerScopeId": null,
+  "permissionCodes": [
+    "COMMUNITY_EVENT_MANAGE"
+  ]
 }
 ```
 
@@ -69,6 +72,7 @@ Body `request` — `CreateRoleRequest`:
 | `description` | Mô tả | `string` | Cho phép null | Xem Validation | `null` |
 | `ownerScopeType` | Trường `OwnerScopeType` của `CreateRoleRequest` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PLATFORM`, `TENANT`, `COMPANY` | `"PLATFORM"` |
 | `ownerScopeId` | Trường `OwnerScopeId` của `CreateRoleRequest` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
+| `permissionCodes` | Quyền cấp cho vai trò ngay khi tạo, trong cùng giao dịch | `array<string>` | Cho phép null | Tối đa 100 mã khác nhau, mỗi mã người gọi phải được ủy quyền; cần `iam.role_permissions.manage` | `["COMMUNITY_EVENT_MANAGE"]` |
 
 ### Response sample
 
@@ -98,6 +102,7 @@ Schema `RoleView` (ví dụ):
 | `ownerScopeId` | Trường `OwnerScopeId` của `RoleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `version` | Trường `Version` của `RoleView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 
 ### Validation
 
@@ -117,6 +122,9 @@ Schema `RoleView` (ví dụ):
 | 409 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `ROLE_CODE_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `ROLE_CODE_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `ROLE_NAME_ALREADY_EXISTS` | Hiệp hội đã có vai trò cùng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa). |
+| 400 | `INVALID_PERMISSIONS` | `permissionCodes` quá 100 mã, có mã rỗng hoặc mã không có trong danh mục. |
+| 400 | `DUPLICATE_PERMISSION_CODE` | `permissionCodes` có mã lặp. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -291,6 +299,7 @@ Schema `Page` (ví dụ):
 | `items[].ownerScopeId` | Trường `OwnerScopeId` của `Page` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `items[].version` | Trường `Version` của `Page` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 | `pageNumber` | Trường `PageNumber` của `Page` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `total` | Trường `Total` của `Page` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -469,6 +478,7 @@ Schema `RoleView` (ví dụ):
 | `ownerScopeId` | Trường `OwnerScopeId` của `RoleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `version` | Trường `Version` của `RoleView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 
 ### Validation
 
@@ -658,6 +668,7 @@ Schema `RoleView` (ví dụ):
 | `ownerScopeId` | Trường `OwnerScopeId` của `RoleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `version` | Trường `Version` của `RoleView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 
 ### Validation
 
@@ -670,6 +681,7 @@ Schema `RoleView` (ví dụ):
 | 400 | `INVALID_ASSIGNMENT_SCOPE` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_ROLE_DESCRIPTION` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_ROLE_NAME` | Thông tin yêu cầu không hợp lệ. |
+| 409 | `ROLE_NAME_ALREADY_EXISTS` | Hiệp hội đã có vai trò khác cùng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa). |
 | 400 | `VERSION_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `SYSTEM_ROLE_IMMUTABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 404 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -850,6 +862,7 @@ Schema `RoleView` (ví dụ):
 | `ownerScopeId` | Trường `OwnerScopeId` của `RoleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `version` | Trường `Version` của `RoleView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 
 ### Validation
 
@@ -869,6 +882,7 @@ Schema `RoleView` (ví dụ):
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `ROLE_IN_USE` | Vai trò còn nhân sự đang giữ; đổi vai trò cho họ trước khi ngừng sử dụng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -1042,6 +1056,7 @@ Schema `RoleView` (ví dụ):
 | `ownerScopeId` | Trường `OwnerScopeId` của `RoleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `version` | Trường `Version` của `RoleView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 
 ### Validation
 
@@ -1413,6 +1428,7 @@ Schema `RoleView` (ví dụ):
 | `ownerScopeId` | Trường `OwnerScopeId` của `RoleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `version` | Trường `Version` của `RoleView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `activeHolders` | Số tài khoản đang giữ vai trò (danh sách và chi tiết vai trò) | `integer` | Cho phép null | Xem Validation | `2` |
 
 ### Validation
 

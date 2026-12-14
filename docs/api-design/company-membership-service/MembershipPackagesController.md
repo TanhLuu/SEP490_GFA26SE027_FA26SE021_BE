@@ -81,6 +81,7 @@ Schema `MembershipPage` (ví dụ):
       "currentVersion": 1,
       "currentVersionId": null,
       "aiQuestionsPerMonth": null,
+      "effectiveAiQuestionsPerMonth": 100,
       "connectionRequestsPerMonth": null,
       "meetingRequestsPerMonth": null,
       "maxOpenBusinessNeeds": null,
@@ -119,6 +120,7 @@ Schema `MembershipPage` (ví dụ):
 | `items[].currentVersion` | Trường `CurrentVersion` của `MembershipPage` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].currentVersionId` | Trường `CurrentVersionId` của `MembershipPage` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].aiQuestionsPerMonth` | Trường `AiQuestionsPerMonth` của `MembershipPage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
+| `items[].effectiveAiQuestionsPerMonth` | Số câu hỏi AI hội viên thực nhận: min(giá trị gói, hạn mức gói nền tảng của hiệp hội); giá trị gói để trống thì bằng hạn mức nền tảng; null khi không đọc được Platform | `integer (int64)` | Cho phép null | Xem Validation | `100` |
 | `items[].connectionRequestsPerMonth` | Trường `ConnectionRequestsPerMonth` của `MembershipPage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `items[].meetingRequestsPerMonth` | Trường `MeetingRequestsPerMonth` của `MembershipPage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `items[].maxOpenBusinessNeeds` | Trường `MaxOpenBusinessNeeds` của `MembershipPage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
@@ -325,6 +327,7 @@ Schema `MembershipPackageView` (ví dụ):
   "currentVersion": 1,
   "currentVersionId": null,
   "aiQuestionsPerMonth": null,
+  "effectiveAiQuestionsPerMonth": 100,
   "connectionRequestsPerMonth": null,
   "meetingRequestsPerMonth": null,
   "maxOpenBusinessNeeds": null,
@@ -357,6 +360,7 @@ Schema `MembershipPackageView` (ví dụ):
 | `currentVersion` | Trường `CurrentVersion` của `MembershipPackageView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `currentVersionId` | Trường `CurrentVersionId` của `MembershipPackageView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `aiQuestionsPerMonth` | Trường `AiQuestionsPerMonth` của `MembershipPackageView` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
+| `effectiveAiQuestionsPerMonth` | Số câu hỏi AI hội viên thực nhận: min(giá trị gói, hạn mức gói nền tảng của hiệp hội); giá trị gói để trống thì bằng hạn mức nền tảng; null khi không đọc được Platform | `integer (int64)` | Cho phép null | Xem Validation | `100` |
 | `connectionRequestsPerMonth` | Trường `ConnectionRequestsPerMonth` của `MembershipPackageView` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `meetingRequestsPerMonth` | Trường `MeetingRequestsPerMonth` của `MembershipPackageView` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `maxOpenBusinessNeeds` | Trường `MaxOpenBusinessNeeds` của `MembershipPackageView` | `integer (int64)` | Cho phép null | Xem Validation | `null` |

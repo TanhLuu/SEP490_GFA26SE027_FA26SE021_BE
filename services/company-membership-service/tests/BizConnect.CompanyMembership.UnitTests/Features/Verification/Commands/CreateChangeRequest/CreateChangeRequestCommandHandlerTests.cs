@@ -50,5 +50,23 @@ public sealed class CreateChangeRequestCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Theory]
+    [InlineData("0101248141", null)]
+    [InlineData("0101248141-002", null)]
+    [InlineData("0101248142", "COMPANY_TAX_ID_INVALID")]
+    public async Task ProposedTaxIdMustBeIssuable(string tax, string? error)
+    {
+        TestData.ApprovedBusiness(_w.Store);
+        var input = new ChangeRequestInput { Reason = "Update trading identity", TaxId = tax };
+
+        if (error is null)
+            Assert.Equal(tax, (await Propose(input)).Case.ProposedTaxId);
+        else
+        {
+            await Expect.Failure(() => Propose(input), error, 400);
+            Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
+        }
+    }
+
 
 }

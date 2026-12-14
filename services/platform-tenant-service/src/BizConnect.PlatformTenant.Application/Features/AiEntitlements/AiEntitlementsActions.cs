@@ -3,7 +3,6 @@ using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Domain.ValueObjects;
 
 namespace BizConnect.PlatformTenant.Application.Features.AiEntitlements;
 public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlementSettings settings, TimeProvider clock, IAiEntitlementClient client, TenantOperationsActions tenantOperationsActions)
@@ -26,7 +25,6 @@ public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlem
             await store.FenceDefinitionsAsync(tenantId, capabilityCode, ct);
             var at = clock.GetUtcNow();
             var current = CurrentSubscriptionResolver.Resolve(subscriptions, at);
-            IReadOnlyList<PlanAiModel>? aiModels = null;
             PackageAiUsageLimits? aiUsageLimits = null;
             var entitled = false;
             var until = at.AddSeconds(lease);
@@ -37,28 +35,17 @@ public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlem
                 if (current.EndsAt is { } end && end < until)
                     until = end;
                 var versions = await store.LockedVersionsAsync(current.PlanVersionId, ct);
-                aiModels = versions.Single().AiModels();
-                // Purchased PlanVersion limits only; tenant operational configuration
-                // cannot grant a different AI model or usage allowance.
+                // Purchased business limits only; operational settings cannot grant more usage.
                 var quotas = await store.QuotasAsync(current.PlanVersionId, ct);
                 long? Limit(string code) => quotas.SingleOrDefault(q => q.Quota.Code == code)?.LimitValue is { } limit ? checked((long)limit) : null;
-                // Model admission share (AI service capacity): the same purchased values for chat and analysis.
-                int? Capacity(string code) => Limit(code)is { } value ? checked((int)value) : null;
-                var capacity = new PackageAiUsageLimits(null, Capacity("AI_CONCURRENT_REQUESTS"), Capacity("AI_RESERVED_SLOTS"), Capacity("AI_PRIORITY_WEIGHT"));
                 if (capabilityCode == "ADVANCED_ANALYTICS")
                 {
-                    aiUsageLimits = Limit("AI_ANALYSES_PER_MONTH")is { } analyses ? capacity with
-                    {
-                        AnalysesPerMonth = analyses
-                    }
-
-                    : null;
+                    aiUsageLimits = Limit("AI_ANALYSES_PER_MONTH") is { } analyses
+                        ? new PackageAiUsageLimits(analyses) : null;
                     if (aiUsageLimits is null)
                         entitled = false;
                 }
 
-                if (capabilityCode == "AI_ACCESS" && !capacity.IsEmpty)
-                    aiUsageLimits = capacity;
                 if (capabilityCode == "AI_ACCESS" && Limit("AI_QUESTIONS_PER_MEMBER_MONTH")is null or 0)
                     entitled = false;
                 // B2B matching has no monthly allowance; its own operational capability grants access.
@@ -70,7 +57,7 @@ public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlem
                 if (term.StartsAt is { } start && start > at && start < until)
                     until = start;
             var revision = await store.NextRevisionAsync(ct);
-            var snapshot = new AiEntitlementSnapshot(tenantId, capabilityCode, entitled, at, until, current?.SubscriptionId, current?.PlanVersionId, revision, at, aiModels, aiUsageLimits);
+            var snapshot = new AiEntitlementSnapshot(tenantId, capabilityCode, entitled, at, until, current?.SubscriptionId, current?.PlanVersionId, revision, at, aiUsageLimits);
             return snapshot;
         }, ct);
     }

@@ -50,8 +50,6 @@ class OpenAiCompatibleTransport:
                  *, http_transport: httpx.AsyncBaseTransport | None = None):
         self.timeout = settings.provider_timeout_seconds
         self.capacity = capacity or ProviderCapacity()
-        if getattr(settings, 'usage_policy_fingerprint', None) is not None:
-            self.capacity.configure(settings.model_max_concurrency)
         self.http_transport = http_transport
         self.reasoning_effort = getattr(settings, "provider_reasoning_effort", "none")
         # HTTP-core DEBUG transcripts can include untrusted response headers.
@@ -81,7 +79,7 @@ class OpenAiCompatibleTransport:
             # Bound the whole operation as well as HTTPX's per-I/O timeouts.
             # TLS verification stays enabled. No redirects, proxy inheritance,
             # automatic retry, protocol/header/body logging or plaintext cache.
-            async with self.capacity.hold(provider_key(selection)), asyncio.timeout(self.timeout):
+            async with self.capacity.hold(provider_key(selection), selection.server_slots), asyncio.timeout(self.timeout):
                 async with _client(self.timeout, self.http_transport) as client:
                     if on_delta is not None and not embedding and response_schema is None:
                         streamed = await self._stream_chat(client, selection, payload, on_delta)
@@ -102,9 +100,10 @@ class OpenAiCompatibleTransport:
                 httpx.WriteTimeout: 'WRITE', httpx.PoolTimeout: 'POOL'}.get(type(error), 'DEADLINE')
             logging.getLogger(__name__).warning('ai_provider_timeout stage=%s operation=%s',
                 stage, 'embedding' if embedding else 'chat')
-            raise ExecutionError(ErrorCode.TIMEOUT) from None
-        except httpx.RequestError:
-            raise ExecutionError(ErrorCode.UNAVAILABLE) from None
+            raise ExecutionError(ErrorCode.TIMEOUT,
+                provider_retryable=isinstance(error, (httpx.ConnectTimeout, httpx.PoolTimeout))) from None
+        except httpx.RequestError as error:
+            raise ExecutionError(ErrorCode.UNAVAILABLE, provider_retryable=isinstance(error, httpx.ConnectError)) from None
 
     async def _stream_chat(self, client, selection: SelectedModel, payload: dict,
                            on_delta: DeltaSink) -> ProviderCompletion | None:

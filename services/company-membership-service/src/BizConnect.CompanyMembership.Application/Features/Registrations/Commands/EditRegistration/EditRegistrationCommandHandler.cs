@@ -24,6 +24,8 @@ public sealed class EditRegistrationCommandHandler(RegistrationActions actions, 
             Rules.Require(company.Status == CompanyStatus.PENDING_VERIFICATION, 409, "LEGAL_IDENTITY_LOCKED");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
+            if (taxId != company.TaxId)
+                CompanyProfileRules.RequireIssuableTaxId(taxId);
             Rules.Require(!await registrationStore.TaxIdInUseAsync(taxId, company.CompanyId, ct), 409, "COMPANY_TAX_ID_IN_USE");
             // A no-op save must not qualify as a correction after a review decision.
             var industryChanged = await actions.ApplyIndustriesAsync(company.CompanyId, input.IndustryIds, ct);

@@ -8,7 +8,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Commands.UpdateEvent;
-public sealed class UpdateEventCommandHandler(IEventStore repository, TimeProvider clock, ICommunityAccessAuthorizer authorizer, IEventMutationStore mutations, ISender sender, IOutboxStore outbox) : IRequestHandler<UpdateEventCommand, EventDto>
+public sealed class UpdateEventCommandHandler(IEventStore repository, IEventRegistrationStore registrationStore, TimeProvider clock, ICommunityAccessAuthorizer authorizer, IEventMutationStore mutations, ISender sender, IOutboxStore outbox) : IRequestHandler<UpdateEventCommand, EventDto>
 {
     public async Task<EventDto> Handle(UpdateEventCommand message, CancellationToken ct)
     {
@@ -16,12 +16,24 @@ public sealed class UpdateEventCommandHandler(IEventStore repository, TimeProvid
         var id = message.Id;
         var request = message.Request;
         EventAccessRules.Manage(authorizer, tenant);
-        var e = await WithEventLockAsync(tenant, id, e =>
+        var e = await WithEventLockAsync(tenant, id, async e =>
         {
             EventRules.CheckVersion(e, request.Version);
-            EventRules.Update(e, request.Configuration, clock.GetUtcNow());
+            var now = clock.GetUtcNow();
+            if (e.Status == EventStatus.DRAFT)
+                EventRules.Update(e, request.Configuration, now);
+            else if (EventRules.UpdatePublished(e, request.Configuration, await registrationStore.OccupiedAsync(id, ct), now))
+            {
+                // Everyone still holding or waiting for a seat learns the new time or place.
+                var accounts = (await registrationStore.LifecycleRegistrationsAsync(id, ct))
+                    .Where(r => r.Status is EventRegistrationStatus.CONFIRMED or EventRegistrationStatus.PENDING_PAYMENT or EventRegistrationStatus.WAITLISTED)
+                    .Select(r => r.AccountId).Distinct().ToArray();
+                if (accounts.Length > 0)
+                    outbox.Append(CommunityLifecycleMessages.EventChanged(e, accounts, now));
+            }
+
             repository.MarkEventChanged(e);
-            return Task.FromResult(e);
+            return e;
         }, ct);
         return EventDto.From(e);
     }

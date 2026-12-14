@@ -22,6 +22,7 @@ public sealed class TenantChangeAttachmentConfiguration : IEntityTypeConfigurati
         b.Property(x => x.ChecksumSha256).HasColumnName("checksum_sha256").HasMaxLength(64).IsRequired();
         b.Property(x => x.Size).HasColumnName("size");
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
+        b.Property(x => x.RemovedAt).HasColumnName("removed_at").HasColumnType("timestamp with time zone");
         b.HasOne<TenantChangeRequest>().WithMany().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.RequestId, x.CreatedAt });
     }

@@ -35,12 +35,30 @@ public sealed class MembershipPromotionActions(ICompanyDataStore store, IBusines
     }
 
     /// <summary>Formerly the internal request PromotionApplicableQuery.</summary>
-    public async Task<MembershipPackagePromotion?> PromotionApplicableAsync(Guid tenantId, Guid packageId, PackagePurchaseKind kind, DateTimeOffset now, CancellationToken ct){
+    /// <param name="membershipId">The buyer. Only use before the latest departure disqualifies a returning member.</param>
+    public async Task<MembershipPackagePromotion?> PromotionApplicableAsync(Guid tenantId, Guid packageId, PackagePurchaseKind kind, DateTimeOffset now, CancellationToken ct, Guid? membershipId = null){
         var candidates = await store.ListAsync<MembershipPackagePromotion>(x => x.TenantId == tenantId && x.PackageId == packageId && x.EndedAt == null && x.StartsAt <= now && now < x.EndsAt, ct);
         foreach (var promotion in candidates.Where(x => MembershipPackagePromotionRules.AppliesTo(x, kind)))
-            if (promotion.RedemptionLimit is not { } limit || await RedemptionsAsync(promotion.PromotionId, ct) < limit)
+            if ((promotion.RedemptionLimit is not { } limit || await RedemptionsAsync(promotion.PromotionId, ct) < limit) && !await UsedByAsync(promotion.PromotionId, membershipId, ct))
                 return promotion;
         return null;
+    }
+
+    /// <summary>Only non-void purchases before the latest departure count as prior membership use.</summary>
+    public async Task<bool> UsedByAsync(Guid promotionId, Guid? membershipId, CancellationToken ct)
+    {
+        if (membershipId is not { } id)
+            return false;
+
+        var departures = await store.ListAsync<MembershipHistory>(
+            x => x.MembershipId == id && x.ToStatus == MembershipStatus.CANCELLED, ct);
+        if (departures.Count == 0)
+            return false;
+
+        var lastDeparture = departures.Max(x => x.OccurredAt);
+        return await queries.CountAsync<MembershipPackageSubscription>(x =>
+            x.MembershipId == id && x.PromotionId == promotionId &&
+            x.Status != PackageSubscriptionStatus.VOID && x.CreatedAt < lastDeparture, ct) > 0;
     }
 
     /// <summary>Formerly the internal request PromotionCreateCommand.</summary>
@@ -79,7 +97,8 @@ public sealed class MembershipPromotionActions(ICompanyDataStore store, IBusines
     }
 
     /// <summary>Formerly the internal request PromotionHydrateCommand.</summary>
-    public async Task PromotionHydrateAsync(IReadOnlyList<MembershipPackage> packages, CancellationToken ct){
+    /// <param name="membershipId">The viewing member. Hide promotions redeemed before the latest departure.</param>
+    public async Task PromotionHydrateAsync(IReadOnlyList<MembershipPackage> packages, CancellationToken ct, Guid? membershipId = null){
         if (packages.Count == 0)
             return;
         var now = clock.GetUtcNow();
@@ -96,7 +115,7 @@ public sealed class MembershipPromotionActions(ICompanyDataStore store, IBusines
 
             var used = await RedemptionsAsync(promotion.PromotionId, ct);
             var remaining = promotion.RedemptionLimit is { } limit ? Math.Max(limit - used, 0) : (int? )null;
-            if (remaining == 0)
+            if (remaining == 0 || await UsedByAsync(promotion.PromotionId, membershipId, ct))
             {
                 package.Promotion = null;
                 continue;

@@ -41,4 +41,30 @@ public sealed class CreateTenantChangeRequestCommandHandlerTests
         Assert.Single(_w.Store.Requests);
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    [Theory]
+    [InlineData("0101248141001", "0101248141-001", null)]
+    [InlineData("0101248142", null, "TENANT_TAX_ID_INVALID")]
+    public async Task ProposedTaxIdMustBeIssuable(string taxId, string? stored, string? error)
+    {
+        if (error is null)
+            Assert.Equal(stored, (await Create(new("Tax registration updated", TaxId: taxId))).Request.ProposedTaxId);
+        else
+        {
+            var failure = await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(new("Tax registration updated", TaxId: taxId)));
+            Assert.Equal(error, failure.Code);
+            Assert.Empty(_w.Store.Requests);
+        }
+    }
+
+    [Fact]
+    public async Task ProposedTaxIdHeldByAnotherAssociationIsRefused()
+    {
+        _w.Store.TakenTaxIds.Add("0101248141");
+
+        var failure = await Assert.ThrowsAsync<ConflictException>(() => Create(new("Tax registration updated", TaxId: "0101248141")));
+
+        Assert.Equal("TENANT_TAX_ID_IN_USE", failure.Code);
+        Assert.Empty(_w.Store.Requests);
+    }
 }

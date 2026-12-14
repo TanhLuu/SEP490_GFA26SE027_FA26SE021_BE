@@ -13,16 +13,16 @@ public sealed class RequestVerificationInfoCommandHandlerTests
     private readonly VerificationWorld _w = new();
 
     private Task<VerificationCaseView> Request(CompanyVerificationCase row) =>
-        new RequestVerificationInfoCommandHandler(_w.Actions(), _w.Store).Handle(new(row.CaseId, new() { Version = row.Version, Reason = "Please provide a newer certificate", DueDays = 7 }), default);
+        new RequestVerificationInfoCommandHandler(_w.Actions(), _w.Store).Handle(new(row.CaseId, new() { Version = row.Version, Reason = "Please provide a newer certificate" }), default);
 
     [Fact]
-    public async Task ReturnsReverificationAndRestartsDeadline()
+    public async Task ReturnedReverificationGetsFourteenDays()
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
 
         var result = await Request(row);
 
-        Assert.Equal((VerificationCaseStatus.AWAITING_OWNER, TestData.Now.AddDays(7)), (result.Case.Status, result.Case.DueAt));
+        Assert.Equal((VerificationCaseStatus.AWAITING_OWNER, TestData.Now.AddDays(14)), (result.Case.Status, result.Case.DueAt));
         Assert.Equal("Please provide a newer certificate", result.Case.DecisionReason);
         Assert.Single(_w.Store.Rows<OutboxMessage>());
         Assert.Equal(1, _w.Store.Saves);
@@ -45,6 +45,6 @@ public sealed class RequestVerificationInfoCommandHandlerTests
     public async Task MissingCaseThrowsBusinessException()
     {
         await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            new RequestVerificationInfoCommandHandler(_w.Actions(), _w.Store).Handle(new(Guid.NewGuid(), new() { Version = 1, Reason = "Missing docs", DueDays = 7 }), default));
+            new RequestVerificationInfoCommandHandler(_w.Actions(), _w.Store).Handle(new(Guid.NewGuid(), new() { Version = 1, Reason = "Missing docs" }), default));
     }
 }

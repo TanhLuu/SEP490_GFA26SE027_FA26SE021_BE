@@ -87,7 +87,7 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         if (status == MembershipInvitationStatus.EXPIRED)
             query = query.Where(x => x.Status == MembershipInvitationStatus.EXPIRED || x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt <= now);
         else if (status == MembershipInvitationStatus.PENDING)
-            query = query.Where(x => x.Status == MembershipInvitationStatus.PENDING && (x.ExpiresAt == null || x.ExpiresAt > now));
+            query = query.Where(x => x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt > now);
         else if (status is not null)
             query = query.Where(x => x.Status == status);
         var total = await query.CountAsync(ct);
@@ -105,11 +105,16 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         return new(await query.OrderBy(x => x.Code).ThenBy(x => x.PackageId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
 
-    public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct) => scope.InTenant(tenantId, () => ApplicationsCoreAsync(tenantId, status, search, page, pageSize, ct));
-    private async Task<MembershipPage<MembershipApplication>> ApplicationsCoreAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
+    public Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, DateTimeOffset now, CancellationToken ct) => scope.InTenant(tenantId, () => ApplicationsCoreAsync(tenantId, status, search, page, pageSize, now, ct));
+    private async Task<MembershipPage<MembershipApplication>> ApplicationsCoreAsync(Guid tenantId, MembershipApplicationStatus? status, string? search, int page, int pageSize, DateTimeOffset now, CancellationToken ct)
     {
         var query = db.MembershipApplications.AsNoTracking().Where(x => x.TenantId == tenantId);
-        if (status is not null)
+        // A waiting request past its review deadline reads as EXPIRED.
+        if (status == MembershipApplicationStatus.SUBMITTED)
+            query = query.Where(x => x.Status == MembershipApplicationStatus.SUBMITTED && (x.ExpiresAt == null || x.ExpiresAt > now));
+        else if (status == MembershipApplicationStatus.EXPIRED)
+            query = query.Where(x => x.Status == MembershipApplicationStatus.EXPIRED || x.Status == MembershipApplicationStatus.SUBMITTED && x.ExpiresAt <= now);
+        else if (status is not null)
             query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(search))
         {

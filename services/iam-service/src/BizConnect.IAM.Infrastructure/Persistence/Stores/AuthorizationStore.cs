@@ -74,12 +74,30 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     public Task<Role?> RoleAsync(Guid id, CancellationToken ct) => db.Roles.SingleOrDefaultAsync(r => r.RoleId == id, ct);
     public Task<Role?> SystemRoleAsync(string code, CancellationToken ct) => db.Roles.SingleOrDefaultAsync(r => r.Code == code && r.RoleType == RoleType.SYSTEM && r.OwnerScopeType == OwnerScopeType.PLATFORM && r.OwnerScopeId == null, ct);
     public Task<bool> RoleCodeExistsAsync(string code, OwnerScopeType type, Guid? id, CancellationToken ct) => db.Roles.AnyAsync(r => r.Code == code && r.OwnerScopeType == type && r.OwnerScopeId == id, ct);
+    public async Task<bool> RoleNameTakenAsync(string name, OwnerScopeType type, Guid? id, Guid? exceptRoleId, CancellationToken ct)
+    {
+        // Few roles per owner: compare in memory with the same normalization as RoleActions.Name.
+        var names = await db.Roles.AsNoTracking().Where(r => r.OwnerScopeType == type && r.OwnerScopeId == id && r.RoleId != exceptRoleId)
+            .Select(r => r.Name).ToListAsync(ct);
+        var wanted = Normalize(name);
+        return names.Any(n => Normalize(n) == wanted);
+    }
+    private static string Normalize(string name) => string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+    public Task<int> ActiveHoldersAsync(Guid roleId, DateTimeOffset now, CancellationToken ct) => db.AccountRoleAssignments.AsNoTracking()
+        .CountAsync(a => a.RoleId == roleId && a.Status == RoleAssignmentStatus.ACTIVE && a.RevokedAt == null && (a.ExpiresAt == null || a.ExpiresAt > now), ct);
     public async Task<Page<RoleView>> RolesAsync(OwnerScopeType type, Guid? id, int page, int size, CancellationToken ct)
     {
         var query = db.Roles.AsNoTracking().Where(r => r.OwnerScopeType == type && r.OwnerScopeId == id);
         var count = await query.CountAsync(ct);
-        var rows = await query.OrderBy(r => r.Code).ThenBy(r => r.RoleId).Skip((page - 1) * size).Take(size).ToListAsync(ct);
-        return new(rows.Select(ScopeRules.View).ToArray(), page, size, count);
+        var now = DateTimeOffset.UtcNow;
+        var rows = await query.OrderBy(r => r.Code).ThenBy(r => r.RoleId).Skip((page - 1) * size).Take(size)
+            .Select(r => new
+            {
+                Role = r,
+                Holders = db.AccountRoleAssignments.Count(a => a.RoleId == r.RoleId && a.Status == RoleAssignmentStatus.ACTIVE &&
+                    a.RevokedAt == null && (a.ExpiresAt == null || a.ExpiresAt > now))
+            }).ToListAsync(ct);
+        return new(rows.Select(x => ScopeRules.View(x.Role) with { ActiveHolders = x.Holders }).ToArray(), page, size, count);
     }
     public async Task<IReadOnlyList<PermissionView>> RolePermissionsAsync(Guid id, CancellationToken ct)
     {

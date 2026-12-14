@@ -92,13 +92,11 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 SourceRevision = snapshot.SourceRevision,
                 SourceEvaluatedAt = snapshot.SourceEvaluatedAt.ToString("O")
             };
-            if (snapshot.AiModels is not null)
-                request.AiModelsJson = JsonSerializer.Serialize(snapshot.AiModels, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower });
             if (snapshot.AiUsageLimits is not null)
                 request.AiUsageLimitsJson = JsonSerializer.Serialize(snapshot.AiUsageLimits, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
             var response = await aiClient.SyncEntitlementsAsync(request, headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
             // The AI service acknowledges each policy it applied; a missing acknowledgement is a rejection.
-            if (!response.Success || (snapshot.AiModels is not null && !response.ModelPolicyApplied) || (snapshot.AiUsageLimits is not null && !response.UsageLimitsApplied))
+            if (!response.Success || (snapshot.AiUsageLimits is not null && !response.UsageLimitsApplied))
                 throw new InvalidOperationException("AI_SYNC_REJECTED");
             await KnowledgeAsync();
         }

@@ -31,6 +31,21 @@ public sealed class DeleteVerificationDocumentCommandHandlerTests
     }
 
     [Fact]
+    public async Task AReviewedFileLeavesTheDossierButStaysAsEvidence()
+    {
+        var row = _w.Seed(kind: Domain.Enums.VerificationCaseKind.REVERIFICATION);
+        var file = await Evidence(row);
+        row.SubmittedAt = TestData.Now;
+
+        await Delete(row, file);
+
+        Assert.Equal((_w.Clock.GetUtcNow(), file.ObjectKey), (Assert.Single(_w.Store.Rows<CompanyVerificationDocument>()).RemovedAt!.Value, file.ObjectKey));
+        Assert.Empty(_w.Files.Deleted);
+        // Already removed: it is no longer in the dossier to remove again.
+        await Assert.ThrowsAnyAsync<Exception>(() => Delete(row, file));
+    }
+
+    [Fact]
     public async Task MissingDocumentThrows()
     {
         var row = _w.Seed();

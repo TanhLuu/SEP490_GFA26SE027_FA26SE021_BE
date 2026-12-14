@@ -16,9 +16,9 @@ CM = "/company-membership/api"
 NS = uuid.UUID("0b0c6d5e-11aa-4c3d-9f00-2026111600bb")
 CODES = ["CO_BAN", "TIEU_CHUAN", "VANG", "THANG"]
 CASES = {
-    1: {"active": list(range(41, 61)), "submitted": [61, 62, 63], "draft": [64], "withdrawn": [65], "rejected": [66], "invite_pending": [67],
+    1: {"active": list(range(41, 61)), "submitted": [61, 62, 63, 64], "withdrawn": [65], "rejected": [66], "invite_pending": [67],
         "invite_accepted": [68], "pending_fee": [69, 70], "suspend": [60], "cancel": [], "expiring": [(58, 5), (59, 3)]},
-    2: {"active": list(range(1, 23)) + list(range(24, 31)) + list(range(101, 106)), "submitted": [31, 32, 33], "draft": [34], "withdrawn": [35],
+    2: {"active": list(range(1, 23)) + list(range(24, 31)) + list(range(101, 106)), "submitted": [31, 32, 33, 34], "withdrawn": [35],
         "rejected": [36], "invite_pending": [37], "invite_accepted": [38], "pending_fee": [39, 40], "suspend": [19], "cancel": [14],
         "expiring": [(28, 5), (29, 2)]},
 }
@@ -52,14 +52,12 @@ def application(c, company, T):
     return sorted(live, key=lambda a: a.get("createdAt", ""))[-1] if live else None
 
 
-def apply(n, i, submit=True):
+def apply(n, i):
+    """A join request is sent when it is created (there is no draft)."""
     c, company, T = api.Api(email(n)), cid(n), A.tenant_id(i)
     app = application(c, company, T)
-    if app is None or app["status"] in ("WITHDRAWN", "REJECTED"):
+    if app is None or app["status"] in ("WITHDRAWN", "REJECTED", "EXPIRED"):
         c.post(f"{CM}/companies/{company}/membership-applications", {"tenantId": T})
-        app = application(c, company, T)
-    if submit and app["status"] == "DRAFT":
-        c.post(f"{CM}/membership-applications/{app['applicationId']}/submit", {"version": app["version"]})
         app = application(c, company, T)
     return app
 
@@ -181,8 +179,6 @@ def cases(i):
         join(n, i, CODES[n % 4])
     for n in p["submitted"]:
         apply(n, i)
-    for n in p["draft"]:
-        apply(n, i, submit=False)
     for n in p["withdrawn"]:
         app = application(api.Api(email(n)), cid(n), A.tenant_id(i)) or apply(n, i)
         if app["status"] == "SUBMITTED":

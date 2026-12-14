@@ -276,16 +276,20 @@ PROFILES = [
 LEGAL_PREFIX = {"TNHH": "Công ty TNHH", "Cổ phần": "Công ty Cổ phần", "Hợp tác xã": "Hợp tác xã", "Công ty Luật TNHH": "Công ty Luật TNHH"}
 
 
-def _tax_ids():
-    rng, seen = random.Random(77), []
-    while len(seen) < 120:
-        t = "03" + f"{rng.randint(0, 99999999):08d}"
-        if t not in seen:
+def _tax_ids(seed=77, count=120):
+    """Tax IDs the authority could issue: the 10th digit checks the first nine (weights 31..3, 10 - sum mod 11)."""
+    rng, seen = random.Random(seed), []
+    while len(seen) < count:
+        body = "03" + f"{rng.randint(0, 9999999):07d}"
+        check = 10 - sum(w * int(d) for w, d in zip((31, 29, 23, 19, 17, 13, 7, 5, 3), body)) % 11
+        t = body + str(check)
+        if check < 10 and t not in seen:
             seen.append(t)
     return seen
 
 
 TAX_IDS = _tax_ids()
+ASSOCIATION_TAX_IDS = _tax_ids(seed=1307, count=100)  # one per association, unique among associations
 
 
 def _name(rng):

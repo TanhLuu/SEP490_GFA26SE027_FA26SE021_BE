@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvent;
-public sealed class GetEventQueryHandler(ISender sender, IEventStore repository, ICommunityAccessAuthorizer authorizer) : IRequestHandler<GetEventQuery, EventDto>
+public sealed class GetEventQueryHandler(ISender sender, IEventStore repository, ICommunityAccessAuthorizer authorizer, IEventRegistrationStore registrations) : IRequestHandler<GetEventQuery, EventDto>
 {
     public async Task<EventDto> Handle(GetEventQuery message, CancellationToken ct)
     {
@@ -19,7 +19,11 @@ public sealed class GetEventQueryHandler(ISender sender, IEventStore repository,
         if (e.Status == EventStatus.DRAFT)
             throw new NotFoundException();
         EventAccessRules.EnsureEligible(e, context);
-        return await DetailAsync(e, ct);
+        var detail = await DetailAsync(e, ct);
+        // The joining link is for attendees: a company sees it once its registration is confirmed.
+        if (detail.OnlineUrl is not null && (await registrations.RegistrationAsync(e.EventId, context.AccountId, ct))?.Status != EventRegistrationStatus.CONFIRMED)
+            detail = detail with { OnlineUrl = null, OnlineUrlHidden = true };
+        return detail;
     }
 
     private async Task<EventDto> DetailAsync(Event e, CancellationToken ct) =>

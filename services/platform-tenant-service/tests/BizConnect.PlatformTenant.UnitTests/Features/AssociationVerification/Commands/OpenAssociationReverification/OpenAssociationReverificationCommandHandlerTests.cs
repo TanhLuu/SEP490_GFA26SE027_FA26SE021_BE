@@ -15,13 +15,24 @@ public sealed class OpenAssociationReverificationCommandHandlerTests
         new OpenAssociationReverificationCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, new() { DocumentTypes = ["ESTABLISHMENT"], Reason = "Please renew legal evidence", DueDays = days }), default);
 
     [Fact]
-    public async Task RejectsDeadlineBeyondNinetyDays()
+    public async Task RejectsDeadlineBeyondFourteenDays()
     {
         _w.Actor.IsSuperAdmin = true;
 
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Open(91));
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Open(15));
         Assert.Empty(_w.Store.Cases);
         Assert.Equal(0, _w.Store.Saves);
+    }
+
+    [Fact]
+    public async Task RequiredDocumentIsAlwaysEnforced()
+    {
+        _w.Actor.IsSuperAdmin = true;
+
+        var result = await Open();
+
+        Assert.Equal(AssociationVerificationSeverity.SUSPEND, result.Current!.Verification.Severity);
+        Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
     }
 
     [Fact]

@@ -19,6 +19,7 @@ public sealed class TenantChangeRequest
     public TenantChangeRequestStatus Status { get; set; }
     public string Reason { get; set; } = "";
     public string? ProposedLegalName { get; set; }
+    public string? ProposedTaxId { get; set; }
     public string? ProposedDisplayName { get; set; }
     public string? ProposedShortName { get; set; }
     public string? ProposedContactEmail { get; set; }

@@ -17,7 +17,7 @@ public sealed class MembershipInvitationConfiguration : IEntityTypeConfiguration
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.InvitedByAccountId).HasColumnName("invited_by_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.Status).HasColumnName("status").HasColumnType("varchar(20)").HasConversion<string>().IsRequired().HasMaxLength(20);
-        builder.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
+        builder.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.RespondedByAccountId).HasColumnName("responded_by_account_id").HasColumnType("uuid");
         builder.Property(entity => entity.RespondedAt).HasColumnName("responded_at").HasColumnType("timestamptz");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();

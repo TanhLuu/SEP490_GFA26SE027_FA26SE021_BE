@@ -39,7 +39,7 @@ public sealed class FakeTenantReadStore : ITenantStore
     }
 }
 
-public sealed class FakeAiAdministration : IAiAdministrationClient, IAiAdministrationDeletionGuard, ITenantLiveUsageReader
+public sealed class FakeAiAdministration : IAiAdministrationClient, ITenantLiveUsageReader
 {
     public object Result { get; set; } = new { Accepted = true };
     public Dictionary<AiAdminOperation, object> Results { get; } = [];
@@ -53,11 +53,10 @@ public sealed class FakeAiAdministration : IAiAdministrationClient, IAiAdministr
         if (Failure is not null) throw Failure;
         return Task.FromResult(Results.GetValueOrDefault(operation, Result));
     }
-    public Task<bool> IsReferencedAsync(string provider, string? model, CancellationToken ct) => Task.FromResult(Referenced);
     /// <summary>Associations whose Company usage cannot be read.</summary>
     public HashSet<Guid> UnreadableUsage { get; } = [];
     public Task<TenantLiveUsage> ReadAsync(Guid tenant, CancellationToken ct) => UnreadableUsage.Contains(tenant)
         ? Task.FromException<TenantLiveUsage>(new AiAdministrationFailure(503, "AI_USAGE_UNAVAILABLE"))
         : Task.FromResult(new TenantLiveUsage(tenant, 3, 0, ChatQuestions, TestData.Now, TestData.Now.AddMonths(1), TestData.Now));
-    public Task<AiTenantUsage> AnalysesAsync(Guid tenant, CancellationToken ct) => Task.FromResult(new AiTenantUsage(tenant, TestData.Now, TestData.Now.AddMonths(1), 2, 10, 8, 2, 0));
+    public Task<AiTenantUsage> AnalysesAsync(Guid tenant, CancellationToken ct) => Task.FromResult(new AiTenantUsage(tenant, TestData.Now, TestData.Now.AddMonths(1), 2, 10, 8));
 }

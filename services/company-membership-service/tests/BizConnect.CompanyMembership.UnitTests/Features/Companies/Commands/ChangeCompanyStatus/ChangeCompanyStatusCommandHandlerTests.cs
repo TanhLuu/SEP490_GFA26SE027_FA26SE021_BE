@@ -52,4 +52,34 @@ public sealed class ChangeCompanyStatusCommandHandlerTests
         Assert.Equal(MembershipNotifications.CompanyStatusChanged, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
         Assert.Equal(1, _store.Saves);
     }
+
+    [Fact]
+    public async Task RestorationGivesAnOverdueRequestAFreshDeadline()
+    {
+        _store.Seed(TestData.Company(CompanyStatus.SUSPENDED));
+        var request = _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION,
+            Status = VerificationCaseStatus.AWAITING_OWNER, SuspendedByCase = true, DueAt = TestData.Now.AddDays(-1), Version = 1 });
+
+        await Change(restore: true);
+
+        var changed = _store.Rows<CompanyVerificationCase>().Single(x => x.CaseId == request.CaseId);
+        // The enforcement pass only suspends a request that is overdue and not already owning a suspension.
+        Assert.Equal((false, TestData.Now.AddDays(14)), (changed.SuspendedByCase, changed.DueAt));
+    }
+
+    [Fact]
+    public async Task ManualSuspensionReleasesOnlyThisCompanysVerificationOwnership()
+    {
+        _store.Seed(TestData.Company());
+        var owned = _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, SuspendedByCase = true, Version = 1 });
+        var other = _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = Guid.NewGuid(), SuspendedByCase = true, Version = 1 });
+
+        await Change();
+
+        var changed = _store.Rows<CompanyVerificationCase>().Single(x => x.CaseId == owned.CaseId);
+        Assert.False(changed.SuspendedByCase);
+        Assert.Equal(2, changed.Version);
+        Assert.True(other.SuspendedByCase);
+        Assert.Equal(1, other.Version);
+    }
 }

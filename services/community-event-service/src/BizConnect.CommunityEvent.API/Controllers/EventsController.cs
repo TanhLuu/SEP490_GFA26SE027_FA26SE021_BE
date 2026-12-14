@@ -52,7 +52,7 @@ public sealed class EventsController(ISender sender) : ControllerBase
     [HttpPost("{eventId:guid}/close")]
     public Task<EventDto> Close(Guid tenantId, Guid eventId, EventVersionRequest request, CancellationToken ct) => sender.Send(new CloseEventCommand(tenantId, eventId, request), ct);
     [HttpPost("{eventId:guid}/cancel")]
-    public Task<EventDto> Cancel(Guid tenantId, Guid eventId, EventVersionRequest request, CancellationToken ct) => sender.Send(new CancelEventCommand(tenantId, eventId, request), ct);
+    public Task<EventDto> Cancel(Guid tenantId, Guid eventId, EventCancelRequest request, CancellationToken ct) => sender.Send(new CancelEventCommand(tenantId, eventId, request), ct);
     [HttpPost("{eventId:guid}/complete")]
     public Task<EventDto> Complete(Guid tenantId, Guid eventId, EventVersionRequest request, CancellationToken ct) => sender.Send(new CompleteEventCommand(tenantId, eventId, request), ct);
     [HttpGet("available")]

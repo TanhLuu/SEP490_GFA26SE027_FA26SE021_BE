@@ -340,7 +340,7 @@ Action: `MemberOwners`.
 
 ### Overview
 
-Mục đích: // Notification fan-out: Business Owner accounts of ACTIVE member companies, 100 companies per page.
+Mục đích: tài khoản Business Owner của các doanh nghiệp hội viên ACTIVE, 100 doanh nghiệp mỗi trang, sắp theo `companyId`. Trang sau gửi `after` = `nextAfter` của trang trước (phân trang theo id cuối) nên doanh nghiệp vào/ra giữa chừng không làm lệch trang; không có `after` thì đọc theo vị trí `page` (tương thích tin nhắn cũ).
 
 ### API Specification
 
@@ -372,6 +372,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `packageIds` | query | `array<string (GUID)>` | Default: `null` | Xem Validation |
 | `expiringWithinDays` | query | `integer` | Default: `null` | Xem Validation |
+| `after` | query | `string (GUID)` | Default: `null` | `nextAfter` của trang trước; khác GUID rỗng |
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
@@ -394,7 +395,8 @@ Schema `MemberOwnerAccounts` (ví dụ):
       "companyId": "11111111-1111-4111-8111-111111111111",
       "accountId": "11111111-1111-4111-8111-111111111111"
     }
-  ]
+  ],
+  "nextAfter": null
 }
 ```
 
@@ -408,6 +410,7 @@ Schema `MemberOwnerAccounts` (ví dụ):
 | `owners` | Trường `Owners` của `MemberOwnerAccounts` | `array<MemberOwner>` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
 | `owners[].companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `owners[].accountId` | ID tài khoản | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `nextAfter` | Doanh nghiệp cuối của trang này, dùng làm `after` cho trang sau; `null` khi `hasMore = false` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 
@@ -418,6 +421,7 @@ Schema `MemberOwnerAccounts` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `INVALID_COMMUNITY_CRITERIA` | Thông tin yêu cầu không hợp lệ. |
+| 400 | `INVALID_PAGINATION` | `page` ngoài 1–10000 hoặc `after` là GUID rỗng. |
 | 400 | `INVALID_COMMUNITY_CRITERIA` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_COMMUNITY_TARGETS` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_OWNER_LOOKUP` | Thông tin yêu cầu không hợp lệ. |

@@ -598,7 +598,8 @@ Schema `TenantDetailResponse` (ví dụ):
     "addressText": null,
     "updatedAt": "2026-11-22T09:00:00+07:00",
     "subdomain": null,
-    "legalName": null
+    "legalName": null,
+    "taxId": null
   },
   "branding": {
     "logoObjectKey": null,
@@ -621,6 +622,7 @@ Schema `TenantDetailResponse` (ví dụ):
     "version": 1
   },
   "sourceAssociationRegistrationId": null,
+  "taxId": "0101248141",
   "statusHistory": [
     {
       "historyId": "11111111-1111-4111-8111-111111111111",
@@ -639,6 +641,7 @@ Schema `TenantDetailResponse` (ví dụ):
 | `tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `tenantCode` | Trường `TenantCode` của `TenantDetailResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `legalName` | Trường `LegalName` của `TenantDetailResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `taxId` | Mã số thuế của hiệp hội; null với hiệp hội tạo trước khi thu thập mã số thuế | `string` | Cho phép null | Xem Validation | `"0101248141"` |
 | `status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` | `"ACTIVE"` |
 | `provisionedAt` | Trường `ProvisionedAt` của `TenantDetailResponse` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `activatedAt` | Trường `ActivatedAt` của `TenantDetailResponse` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
@@ -656,6 +659,7 @@ Schema `TenantDetailResponse` (ví dụ):
 | `profile.updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `profile.subdomain` | Trường `Subdomain` của `TenantDetailResponse` | `string` | Cho phép null | Xem Validation | `null` |
 | `profile.legalName` | Trường `LegalName` của `TenantDetailResponse` | `string` | Cho phép null | Xem Validation | `null` |
+| `profile.taxId` | Mã số thuế của hiệp hội (chỉ đọc) | `string` | Cho phép null | Xem Validation | `null` |
 | `branding` | Trường `Branding` của `TenantDetailResponse` | `TenantBrandingResponse` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
 | `branding.logoObjectKey` | Trường `LogoObjectKey` của `TenantDetailResponse` | `string` | Cho phép null | Xem Validation | `null` |
 | `branding.faviconObjectKey` | Trường `FaviconObjectKey` của `TenantDetailResponse` | `string` | Cho phép null | Xem Validation | `null` |

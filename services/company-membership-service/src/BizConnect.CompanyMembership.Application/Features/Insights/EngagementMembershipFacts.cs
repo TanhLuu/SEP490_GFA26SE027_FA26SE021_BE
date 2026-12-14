@@ -7,7 +7,8 @@ public static class EngagementMembershipFacts
 {
     // Expired paid members remain visible for renewal follow-up; departed and never-approved members do not.
     public static readonly Expression<Func<Membership, bool>> AssessmentCandidate = member => member.Status == MembershipStatus.ACTIVE || member.Status == MembershipStatus.EXPIRED;
-    public static bool Overlaps(MembershipPackageSubscription term, DateTimeOffset start, DateTimeOffset end) => term.Status == PackageSubscriptionStatus.PAID && term.StartsAt < end && (term.ReplacedAt ?? term.EndsAt) > start;
+    public static bool Overlaps(MembershipPackageSubscription term, DateTimeOffset start, DateTimeOffset end) => term.Status == PackageSubscriptionStatus.PAID && term.StartsAt < end &&
+        term.StartsAt < (term.ReplacedAt ?? term.EndsAt) && (term.ReplacedAt ?? term.EndsAt) > start;
     public static bool Includes(MembershipPackageVersion version) => version.MaxOpenBusinessNeeds != 0;
     public static MembershipRenewal Renewal(IReadOnlyList<MembershipPackageSubscription> terms, DateTimeOffset now, int horizonDays)
     {

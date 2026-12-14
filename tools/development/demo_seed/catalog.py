@@ -1,4 +1,4 @@
-"""Step 1 - Super Admin catalogs: SMTP off during the seed, industries, document types, features/quotas/plans, AI models,
+"""Step 1 - Super Admin catalogs: SMTP off during the seed, industries, document types, features/quotas/plans, deployment-owned AI,
 platform receiving account."""
 import api
 import config
@@ -8,17 +8,15 @@ CM, PT = "/company-membership/api", "/platform-tenant/api"
 
 # Capabilities selected by these demo plans. System definitions are owned by each service seed.
 FEATURES = ['ADVANCED_ANALYTICS', 'AI_ACCESS', 'B2B_NETWORKING', 'EVENT_CREATION', 'MEMBERSHIP_ACTIVATION', 'REPORT_EXPORT', 'SURVEYS', 'VOTING']
-QUOTAS = ['ACTIVE_MEMBERS', 'AI_ANALYSES_PER_MONTH', 'AI_CONCURRENT_REQUESTS', 'AI_PRIORITY_WEIGHT', 'AI_QUESTIONS_PER_MEMBER_MONTH', 'AI_RESERVED_SLOTS', 'EVENTS_PER_MONTH']
+QUOTAS = ['ACTIVE_MEMBERS', 'AI_ANALYSES_PER_MONTH', 'AI_QUESTIONS_PER_MEMBER_MONTH', 'EVENTS_PER_MONTH']
 QUOTA_OF_FEATURE = {"MEMBERSHIP_ACTIVATION": ["ACTIVE_MEMBERS"], "EVENT_CREATION": ["EVENTS_PER_MONTH"], "ADVANCED_ANALYTICS": ["AI_ANALYSES_PER_MONTH"],
-                    "AI_ACCESS": ["AI_QUESTIONS_PER_MEMBER_MONTH", "AI_RESERVED_SLOTS", "AI_PRIORITY_WEIGHT", "AI_CONCURRENT_REQUESTS"]}
+                    "AI_ACCESS": ["AI_QUESTIONS_PER_MEMBER_MONTH"]}
 PLANS = [
     ("PRO_YEARLY", "Gói Chuyên nghiệp (năm)", "Gói năm cho hiệp hội: quản lý hội viên, sự kiện và điểm danh, biểu quyết, khảo sát, kết nối B2B, trợ lý AI và báo cáo nâng cao.",
-     3600000, "YEARLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_QUESTIONS_PER_MEMBER_MONTH": 100, "AI_ANALYSES_PER_MONTH": 60,
-                         "AI_RESERVED_SLOTS": 10, "AI_PRIORITY_WEIGHT": 10, "AI_CONCURRENT_REQUESTS": 10}),
+     3600000, "YEARLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_QUESTIONS_PER_MEMBER_MONTH": 100, "AI_ANALYSES_PER_MONTH": 60}),
     ("STANDARD_MONTHLY", "Gói Tiêu chuẩn (tháng)", "Gói tháng cho hiệp hội: quản lý hội viên, sự kiện, biểu quyết, khảo sát, kết nối B2B và trợ lý AI.",
      10000, "MONTHLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_QUESTIONS_PER_MEMBER_MONTH": 100, "AI_ANALYSES_PER_MONTH": 100}),
 ]
-AI_PROVIDER, AI_CHAT, AI_EMBED = "ollama-local", "qwen-chat", "nomic-embed"
 
 
 def smtp_off():
@@ -62,32 +60,12 @@ def units():
         raise RuntimeError("Missing system measurement units. Run tools/seed-system.ps1 before demo seed.")
 
 
-def ai_models():
-    a = api.sa()
-    providers = {p["code"] for p in api.items(a.get(f"{PT}/admin/platform/ai/providers"))}
-    if not providers:
-        a.put(f"{PT}/admin/platform/ai/providers/{AI_PROVIDER}", {"displayName": "Ollama nội bộ", "baseUrl": config.OLLAMA_URL, "isEnabled": True})
-        providers = {AI_PROVIDER}
-    models = api.items(a.get(f"{PT}/admin/platform/ai/models"))
-    provider = next(iter(providers))
-    if not any(m["modelKind"] == "CHAT" for m in models):
-        a.put(f"{PT}/admin/platform/ai/models/{AI_CHAT}", {"providerCode": provider, "displayName": "Qwen2.5 3B (trả lời)", "providerModelName": config.CHAT_MODEL,
-                                                           "modelKind": "CHAT", "contextWindow": 8192, "maxOutputTokens": 1024, "isEnabled": True})
-    if not any(m["modelKind"] == "EMBEDDING" for m in models):
-        a.put(f"{PT}/admin/platform/ai/models/{AI_EMBED}", {"providerCode": provider, "displayName": "Nomic Embed Text (nhúng văn bản)",
-                                                            "providerModelName": config.EMBED_MODEL, "modelKind": "EMBEDDING", "contextWindow": 8192,
-                                                            "maxOutputTokens": 1024, "isEnabled": True})
-    models = api.items(a.get(f"{PT}/admin/platform/ai/models"))
-    return [{"providerCode": next(p for p in providers), "modelCode": m["code"]} for m in models if m["isEnabled"]]
-
-
 def plans():
     a = api.sa()
     feats = {f["code"] for f in api.items(a.get(f"{PT}/admin/platform/features"))}
     quotas = {q["code"] for q in api.items(a.get(f"{PT}/admin/platform/quotas"))}
     if not set(FEATURES).issubset(feats) or not set(QUOTAS).issubset(quotas):
         raise RuntimeError("Missing system feature/quota catalog. Run tools/seed-system.ps1 before demo seed.")
-    models = ai_models()
     existing = {p["name"]: p for p in api.items(a.get(f"{PT}/admin/platform/plans"))}
     result = {}
     for code, name, desc, price, period, limits in PLANS:
@@ -96,7 +74,7 @@ def plans():
             features = [{"code": f, "quotas": [{"code": q, "limitValue": limits[q]} for q in QUOTA_OF_FEATURE.get(f, []) if q in limits]}
                         for f in FEATURES]
             plan = a.post(f"{PT}/admin/platform/plans", {"code": code, "name": name, "description": desc, "status": "ACTIVE", "configuration": {
-                "priceAmount": price, "billingPeriod": period, "effectiveFrom": None, "effectiveTo": None, "features": features, "aiModels": models}})
+                "priceAmount": price, "billingPeriod": period, "effectiveFrom": None, "effectiveTo": None, "features": features}})
         detail = a.get(f"{PT}/admin/platform/plans/{plan['planId']}")
         current = next(v for v in detail["versions"] if v.get("effectiveTo") is None)
         result[period] = current["planVersionId"]

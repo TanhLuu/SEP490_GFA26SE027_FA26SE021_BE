@@ -23,7 +23,7 @@ public sealed class FakeChangeRequests : ITenantChangeRequestStore, ITenantChang
     }
     public Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenant, TenantChangeRequestStatus? status, CancellationToken ct) => Task.FromResult<IReadOnlyList<TenantChangeRequest>>(Requests.Where(r => (tenant == null || r.TenantId == tenant) && (status == null || r.Status == status)).OrderByDescending(r => r.UpdatedAt).ThenBy(r => r.RequestId).Take(100).ToArray());
     public Task<TenantChangeRequest?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Requests.SingleOrDefault(r => r.RequestId == id));
-    public Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct) => Task.FromResult<IReadOnlyList<TenantChangeAttachmentInfo>>(Files.Where(f => f.RequestId == request.RequestId).OrderBy(f => f.CreatedAt).Select(f => new TenantChangeAttachmentInfo(f.AttachmentId, f.FileName, f.ContentType, f.Size, f.CreatedAt, request.SubmittedAt is { } at && f.CreatedAt <= at, f.DocumentTypeCode, f.DocumentTypeName)).ToArray());
+    public Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct) => Task.FromResult<IReadOnlyList<TenantChangeAttachmentInfo>>(Files.Where(f => f.RequestId == request.RequestId).OrderBy(f => f.CreatedAt).Select(f => new TenantChangeAttachmentInfo(f.AttachmentId, f.FileName, f.ContentType, f.Size, f.CreatedAt, request.SubmittedAt is { } at && f.CreatedAt <= at, f.DocumentTypeCode, f.DocumentTypeName, f.RemovedAt)).ToArray());
     public Task<TenantChangeAttachment?> AttachmentAsync(Guid request, Guid file, CancellationToken ct) => Task.FromResult(Files.SingleOrDefault(f => f.RequestId == request && f.AttachmentId == file));
     public Task<IReadOnlyList<TenantProfileChange>> ProfileChangesAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlyList<TenantProfileChange>>(Changes.Where(c => c.TenantId == tenant).OrderByDescending(c => c.ChangedAt).ThenBy(c => c.ChangeId).Take(200).ToArray());
     public Task<IReadOnlyDictionary<Guid,string>> TenantNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid,string>>(ids.Contains(Tenant.TenantId) ? new Dictionary<Guid,string> { [Tenant.TenantId] = Profile.DisplayName } : new());
@@ -47,7 +47,10 @@ public sealed class FakeChangeRequests : ITenantChangeRequestStore, ITenantChang
     }
     public Task<TenantChangeRequest?> RequestAsync(Guid id) => FindAsync(id, default);
     public Task<bool> HasOpenRequestAsync() => Task.FromResult(Requests.Any(r => r.TenantId == Tenant.TenantId && r.Status is TenantChangeRequestStatus.AWAITING_TENANT or TenantChangeRequestStatus.SUBMITTED));
-    public Task<int> AttachmentCountAsync(Guid request) => Task.FromResult(Files.Count(f => f.RequestId == request));
+    public Task<int> AttachmentCountAsync(Guid request) => Task.FromResult(Files.Count(f => f.RequestId == request && f.RemovedAt == null));
+    /// <summary>Tax IDs held by other associations.</summary>
+    public HashSet<string> TakenTaxIds { get; } = [];
+    public Task<bool> TaxIdTakenAsync(string taxId) => Task.FromResult(TakenTaxIds.Contains(taxId));
     public Task<TenantChangeAttachment?> AttachmentAsync(Guid request, Guid file) => AttachmentAsync(request, file, default);
     public void Add(object row) { switch (row) { case TenantChangeRequest r: Requests.Add(r); break; case TenantChangeAttachment f: Files.Add(f); break; case TenantProfileChange c: Changes.Add(c); break; default: throw new ArgumentException("Unexpected entity"); } }
     public void Remove(object row) { if (row is TenantChangeAttachment file) Files.Remove(file); else throw new ArgumentException("Unexpected entity"); }

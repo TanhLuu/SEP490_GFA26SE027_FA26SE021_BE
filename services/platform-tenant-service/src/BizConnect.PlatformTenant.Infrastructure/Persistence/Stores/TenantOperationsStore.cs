@@ -15,6 +15,8 @@ public sealed class TenantOperationsStore(PlatformTenantDbContext db) : ITenantO
     public Task<PlanVersionQuota[]> PlanQuotasAsync(Guid id, CancellationToken ct) => db.PlanVersionQuotas.AsNoTracking().Include(p => p.Quota).Where(p => p.PlanVersionId == id).ToArrayAsync(ct);
     public Task<Guid?> OwnerAsync(Guid id, CancellationToken ct) => db.AssociationRegistrations.Where(r => r.ApprovedTenantId == id).Select(r => (Guid? )r.SubmittedByAccountId).SingleOrDefaultAsync(ct);
     public Task<AssociationVerification[]> OwnedSuspensionsAsync(Guid id, CancellationToken ct) => db.AssociationVerifications.Where(v => v.TenantId == id && v.SuspendedByCase).ToArrayAsync(ct);
+    public Task<AssociationVerification[]> OpenRequestsAsync(Guid id, CancellationToken ct) => db.AssociationVerifications.Where(v => v.TenantId == id && v.Kind == Domain.Enums.AssociationVerificationKind.REVERIFICATION
+        && (v.Status == Domain.Enums.AssociationVerificationStatus.DRAFT || v.Status == Domain.Enums.AssociationVerificationStatus.NEED_MORE_INFO)).ToArrayAsync(ct);
     public async Task<T> InLockAsync<T>(Guid id, Func<Tenant?, Task<T>> work, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

@@ -93,8 +93,8 @@ Schema `ProvisionAdministratorResult` (ví dụ):
 | 400 | `PASSWORD_REQUIRES_LOWERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_NON_ALPHANUMERIC` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PASSWORD_REQUIRES_UPPERCASE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_LONG` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `PASSWORD_TOO_SHORT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 400 | `PASSWORD_TOO_LONG` | Mật khẩu mới dài hơn 16 ký tự (quy tắc 8–16 ký tự). |
+| 400 | `PASSWORD_TOO_SHORT` | Mật khẩu mới ngắn hơn 8 ký tự (quy tắc 8–16 ký tự). |
 | 403 | `FORBIDDEN` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `SERVICE_TENANT_SCOPE_MISMATCH` | Dữ liệu yêu cầu không khớp thông tin đang được kiểm tra. |
 | 409 | `COMMAND_INTEGRITY_VIOLATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

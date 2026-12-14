@@ -28,6 +28,27 @@ public sealed class DocumentTypeSaveCommandHandlerTests
     }
 
     [Fact]
+    public async Task TypeAnOpenRequestAsksForCannotBeStopped()
+    {
+        var row = _store.Seed(TestData.DocumentType());
+        _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION,
+            Status = VerificationCaseStatus.AWAITING_OWNER, RequestedDocumentTypes = ["ESTABLISHMENT"], CreatedAt = TestData.Now, UpdatedAt = TestData.Now });
+
+        await Expect.Failure(() => Save(row.DocumentTypeId, row.Version, status: ActiveStatus.INACTIVE), "DOCUMENT_TYPE_REQUESTED");
+        Assert.Equal(ActiveStatus.ACTIVE, _store.Rows<RegistrationDocumentType>().Single().Status);
+    }
+
+    [Fact]
+    public async Task TypeOnlyClosedRequestsAskedForCanBeStopped()
+    {
+        var row = _store.Seed(TestData.DocumentType());
+        _store.Seed(new CompanyVerificationCase { CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION,
+            Status = VerificationCaseStatus.APPROVED, RequestedDocumentTypes = ["ESTABLISHMENT"], CreatedAt = TestData.Now, UpdatedAt = TestData.Now });
+
+        Assert.Equal(ActiveStatus.INACTIVE, (await Save(row.DocumentTypeId, row.Version, status: ActiveStatus.INACTIVE)).Status);
+    }
+
+    [Fact]
     public async Task RequiredTypeCannotBeDeactivated()
     {
         var row = _store.Seed(TestData.DocumentType());

@@ -29,8 +29,8 @@ class EngagementAnalysisService:
     @scoped_feature(ANALYSIS)
     async def analyze(self, request: EngagementRequest) -> EngagementResult:
         from copy import copy
-        from app.features.entitlement.usage_policy import effective_settings
-        runtime = await effective_settings(self.database, self.settings)
+        from app.features.execution.runtime_settings import pin_settings
+        runtime = pin_settings(self.settings)
         service = copy(self)
         service.settings = runtime
         service.cache = EngagementResultCache(self.database, runtime)
@@ -84,6 +84,15 @@ class EngagementAnalysisService:
             bound = await self.cache.bind(request, cached, request_hash, prompt)
             if bound is not None:
                 return self.response(bound, True)
+        # Reject exhausted allowances before retrieval can call the embedding model.
+        # Execution admission repeats this check under the same lock before creating a running analysis.
+        from app.db.tenant_lock import lock_tenant
+        from app.features.entitlement.service import require_entitlement
+        from app.features.entitlement.usage_meter import require_analysis_capacity
+        async with self.database.sessions.begin() as session:
+            await lock_tenant(session, request.tenant_id)
+            entitlement = await require_entitlement(session, request.tenant_id)
+            await require_analysis_capacity(session, request.tenant_id, entitlement)
         augmented, grounding = await self.grounded.prepare(command, prompt=prompt)
         if cache_hash is not None and cache_hash != await self.cache.fingerprint(request, summary, prompt):
             cache_hash = None  # Context/policy changed during retrieval; do not publish a reusable cache entry.

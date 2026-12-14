@@ -24,6 +24,15 @@ public sealed class LoginCommandHandlerTests
     }
 
     [Fact]
+    public async Task APasswordLongerThanTheCurrentLimitStillSignsIn()
+    {
+        var password = "Aa1!" + new string('x', 32); // set before passwords were limited to 16 characters
+        _h.Accounts.Seed(password: password);
+
+        Assert.IsType<TokenPair>(await _h.Login(Credentials(password: password)));
+    }
+
+    [Fact]
     public async Task RevokedDeviceSignsInAgainWithPassword()
     {
         var account = _h.Accounts.Seed();

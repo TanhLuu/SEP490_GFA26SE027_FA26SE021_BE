@@ -5,6 +5,7 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackagePurchase;
+using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Commands.PackageRenew;
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPackages.Commands.PackagePurchase;
 
@@ -42,6 +43,82 @@ public sealed class PackagePurchaseCommandHandlerTests
         Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
         Assert.Single(_w.Billing.Creates);
         Assert.Equal(2, _w.Store.Saves);
+    }
+
+    private MembershipPackagePromotion Promotion(int? limit = null) =>
+        _w.Store.Seed(new MembershipPackagePromotion
+        {
+            PromotionId = Guid.NewGuid(), TenantId = TestData.TenantId, PackageId = Offer.PackageId,
+            Name = "Ưu đãi hội viên", DiscountType = PromotionDiscountType.PERCENT, DiscountValue = 10,
+            AppliesToNewPurchase = true, AppliesToRenewal = true, RedemptionLimit = limit,
+            StartsAt = TestData.Now.AddDays(-10), EndsAt = TestData.Now.AddDays(30),
+            CreatedAt = TestData.Now.AddDays(-12), UpdatedAt = TestData.Now.AddDays(-12)
+        });
+
+    private void Departure(Membership member, DateTimeOffset at, string action = "LEFT") =>
+        _w.Store.Seed(new MembershipHistory
+        {
+            HistoryId = Guid.NewGuid(), MembershipId = member.MembershipId,
+            ToStatus = MembershipStatus.CANCELLED, EventType = action, OccurredAt = at
+        });
+
+    [Theory]
+    [InlineData("LEFT")]
+    [InlineData("TERMINATED")]
+    public async Task RejoiningExcludesPromotionsUsedBeforeTheLatestDeparture(string action)
+    {
+        var member = PendingMember();
+        Promotion();
+        Departure(member, TestData.Now.AddHours(-12));
+        await Purchase(member);
+        var first = Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
+        first.Status = PackageSubscriptionStatus.PAID;
+        first.StartsAt = TestData.Now;
+        first.EndsAt = TestData.Now.AddYears(1);
+        first.ReplacedAt = TestData.Now.AddDays(1);
+        Departure(member, first.ReplacedAt.Value, action);
+        _w.Clock.Now = TestData.Now.AddDays(2);
+        member.PackageId = null;
+        member.BillingInvoiceId = null;
+
+        await Purchase(member, Guid.NewGuid());
+
+        Assert.Equal(10_000m, _w.Billing.Creates[0].DiscountAmount);
+        Assert.Null(_w.Billing.Creates[1].DiscountAmount);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(1, false)]
+    public async Task PurchaseAndRenewalShareThePromotionUntilItsLimitIsReached(int? limit, bool discounted)
+    {
+        var member = PendingMember();
+        Promotion(limit);
+        await Purchase(member);
+        var first = Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
+        first.Status = PackageSubscriptionStatus.PAID;
+        member.Status = MembershipStatus.ACTIVE;
+        member.StartsAt = first.StartsAt = TestData.Now;
+        member.EndsAt = first.EndsAt = TestData.Now.AddYears(1);
+        _w.Clock.Now = TestData.Now.AddDays(1);
+
+        await new PackageRenewCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId,
+            new(Offer.PackageVersionId, first.SubscriptionId, Guid.NewGuid())), default);
+
+        Assert.Equal(10_000m, _w.Billing.Creates[0].DiscountAmount);
+        Assert.Equal(discounted ? 10_000m : (decimal?)null, _w.Billing.Creates[1].DiscountAmount);
+    }
+
+    [Fact]
+    public async Task RejoiningStillAllowsAnUnusedPromotion()
+    {
+        var member = PendingMember();
+        Promotion();
+        Departure(member, TestData.Now.AddHours(-12));
+
+        await Purchase(member);
+
+        Assert.Equal(10_000m, Assert.Single(_w.Billing.Creates).DiscountAmount);
     }
 
     [Fact]

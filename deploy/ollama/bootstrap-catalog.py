@@ -24,20 +24,24 @@ async def bootstrap():
         async with database.sessions() as session, session.begin():
             await session.execute(text("SELECT pg_advisory_xact_lock(hashtext('bizconnect:local-ai-catalog'))"))
             if await session.scalar(select(AiProvider.id).limit(1)) is not None:
-                print("Existing AI catalog retained; configure Ollama URL in AI administration if needed")
+                print("Existing AI catalog retained; select its CHAT and EMBEDDING codes in deployment settings")
                 return
-            provider = AiProvider(code="ollama-local", display_name="Ollama", base_url="http://ollama:11434/v1", is_enabled=True)
+            # Retain catalog metadata for older operators; runtime capacity comes from deployment settings.
+            slots = int(os.environ.get("OLLAMA_NUM_PARALLEL", "1"))
+            window = int(os.environ.get("OLLAMA_CONTEXT_LENGTH", "8192"))
+            provider = AiProvider(code="ollama-local", display_name="Ollama", base_url="http://ollama:11434/v1", is_enabled=True,
+                                  max_concurrency=slots)
             session.add(provider)
             await session.flush()
             session.add_all([
                 AiModel(provider_id=provider.id, code="qwen2.5-3b", display_name="Qwen 2.5 3B",
-                        provider_model_name="qwen2.5:3b", model_kind="CHAT", context_window=8192,
+                        provider_model_name="qwen2.5:3b", model_kind="CHAT", context_window=window,
                         max_output_tokens=1024, is_enabled=True),
                 AiModel(provider_id=provider.id, code="nomic-embed-text", display_name="Nomic Embed Text",
-                        provider_model_name="nomic-embed-text", model_kind="EMBEDDING", context_window=8192,
+                        provider_model_name="nomic-embed-text", model_kind="EMBEDDING", context_window=window,
                         is_enabled=True),
             ])
-        print("Local Ollama provider and two models registered; assign models to a package in AI administration")
+        print("Shared Ollama CHAT and EMBEDDING models registered; packages only grant capabilities and usage allowances")
     finally:
         await database.close()
 

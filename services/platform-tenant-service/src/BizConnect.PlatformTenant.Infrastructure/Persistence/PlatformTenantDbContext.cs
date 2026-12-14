@@ -55,6 +55,9 @@ public sealed class PlatformTenantDbContext(DbContextOptions<PlatformTenantDbCon
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportAttachment> SupportAttachments => Set<SupportAttachment>();
 
+    // Keeps the tax ID blind index in step with the encrypted value on every save.
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) => BizConnect.Protection.PersonalData.UsePersonalDataIndexes(optionsBuilder);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

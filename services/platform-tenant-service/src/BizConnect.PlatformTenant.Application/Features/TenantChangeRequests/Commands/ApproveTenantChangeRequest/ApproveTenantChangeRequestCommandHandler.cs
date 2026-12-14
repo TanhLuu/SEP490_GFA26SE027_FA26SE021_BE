@@ -15,9 +15,10 @@ public sealed class ApproveTenantChangeRequestCommandHandler(ITenantChangeReques
     {
         Guid requestId = message.requestId;
         TenantChangeDecision input = message.input;
-        return DecideAsync(requestId, input, (request, unit, now) =>
+        return DecideAsync(requestId, input, async (request, unit, now) =>
         {
             Require(request.Status == SUBMITTED, "INVALID_CHANGE_REQUEST_TRANSITION");
+            await RequireFreeTaxIdAsync(request, unit);
             var profile = unit.Profile;
             void Record(string field, string? oldValue, string? newValue)
             {
@@ -30,6 +31,12 @@ public sealed class ApproveTenantChangeRequestCommandHandler(ITenantChangeReques
             {
                 Record("LEGAL_NAME", unit.Tenant.LegalName, legal);
                 unit.Tenant.ChangeLegalName(legal, now);
+            }
+
+            if (request.ProposedTaxId is { } taxId)
+            {
+                Record("TAX_ID", unit.Tenant.TaxId, taxId);
+                unit.Tenant.ChangeTaxId(taxId, now);
             }
 
             Record("DISPLAY_NAME", profile.DisplayName, request.ProposedDisplayName ?? profile.DisplayName);
@@ -46,7 +53,7 @@ public sealed class ApproveTenantChangeRequestCommandHandler(ITenantChangeReques
     private Guid Actor => account.AccountId ?? throw new ForbiddenException("An authenticated account is required.");
 
     // ---------- Shared ----------
-    private async Task<TenantChangeRequestView> DecideAsync(Guid requestId, TenantChangeDecision input, Action<TenantChangeRequest, ITenantChangeUnit, DateTimeOffset> decide, CancellationToken ct)
+    private async Task<TenantChangeRequestView> DecideAsync(Guid requestId, TenantChangeDecision input, Func<TenantChangeRequest, ITenantChangeUnit, DateTimeOffset, Task> decide, CancellationToken ct)
     {
         Platform();
         var located = await repository.FindAsync(requestId, ct) ?? throw new NotFoundException("Change request was not found.");
@@ -55,7 +62,7 @@ public sealed class ApproveTenantChangeRequestCommandHandler(ITenantChangeReques
             var request = await unit.RequestAsync(requestId) ?? throw new NotFoundException("Change request was not found.");
             CheckVersion(request, input.Version);
             var now = clock.GetUtcNow();
-            decide(request, unit, now);
+            await decide(request, unit, now);
             request.DecidedByAccountId = Actor;
             if (request.Status is APPROVED or REJECTED)
                 request.DecidedAt = now;

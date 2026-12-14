@@ -9,6 +9,6 @@ public static class TenantChangeReadRules
         if (tenant is null)
             throw new NotFoundException($"Tenant '{id}' was not found.");
         var p = tenant.Profile ?? throw new NotFoundException($"TenantProfile for Tenant '{id}' was not found.");
-        return new(tenant.LegalName, p.DisplayName, p.ShortName, p.ContactEmail, p.ContactPhone, p.AddressText, tenant.Status.ToString());
+        return new(tenant.LegalName, p.DisplayName, p.ShortName, p.ContactEmail, p.ContactPhone, p.AddressText, tenant.Status.ToString(), tenant.TaxId);
     }
 }

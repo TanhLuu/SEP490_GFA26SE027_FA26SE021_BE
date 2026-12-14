@@ -77,9 +77,6 @@ public sealed class PersonalDataProtector
         return Encoding.UTF8.GetString(plain);
     }
 
-    /// <summary>Stored values to rewrite: plaintext, or encrypted under a key that is no longer current (rotation).</summary>
-    public bool NeedsProtection(string? stored) => stored is not null && (!IsProtected(stored) || !stored.StartsWith(Prefix + CurrentKeyVersion + ":", StringComparison.Ordinal));
-
     public string Index(string purpose, string normalizedValue) =>
         Convert.ToHexString(HMACSHA256.HashData(indexKey, Encoding.UTF8.GetBytes(purpose + "\n" + normalizedValue))).ToLowerInvariant();
 

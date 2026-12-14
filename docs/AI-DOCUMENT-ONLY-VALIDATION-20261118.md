@@ -27,7 +27,7 @@ APK đã được đối chiếu chữ ký với bản trên Xiaomi 21061119AG r
 ## Đánh giá model thật
 
 Model hiện có: `qwen2.5:3b`, embedding `nomic-embed-text`. Không tải model mới hoặc đổi model policy của người dùng.
-60 câu tổng hợp (36 development/24 heldout), không ghi DB/quota. Xem [runner và giới hạn phép đo](../tools/development/document_chat_eval/README.md) và [toàn bộ kết quả](../tools/development/document_chat_eval/results-20261118.json).
+60 câu tổng hợp (36 development/24 heldout), không ghi DB/quota. Runner `tools/development/document_chat_eval` đã gỡ ngày 12/12/2026 (không còn khớp luồng hiện tại); kết quả gốc xem trong lịch sử git ở commit 1ac861aa. Kiểm tra độ chính xác hiện dùng `services/ai-service/tests/integration/*_live.py`.
 
 | Tín hiệu tự động | Kết quả | Diễn giải |
 |---|---|---|

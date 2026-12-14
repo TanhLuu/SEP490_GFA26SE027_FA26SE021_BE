@@ -18,4 +18,6 @@ public sealed class TenantChangeAttachment
     public string ChecksumSha256 { get; set; } = "";
     public int Size { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Set when the association removes a file the platform already reviewed; the file stays as evidence of that round.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
 }

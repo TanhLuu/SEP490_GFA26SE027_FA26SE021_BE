@@ -82,7 +82,7 @@ internal static class CompanyAiTransport
                 "AI_ASSISTANT_SENSITIVE_REQUEST",
                 "AI_BUSY",
                 "AI_RATE_LIMITED",
-                "AI_USAGE_POLICY_NOT_CONFIGURED",
+                "AI_CONFIGURATION_INVALID",
                 "AI_USAGE_LIMIT_NOT_CONFIGURED",
                 "AI_MODEL_NOT_CONFIGURED",
                 "AI_PROVIDER_TIMEOUT",

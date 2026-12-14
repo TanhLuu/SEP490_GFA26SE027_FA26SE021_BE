@@ -19,7 +19,7 @@ public sealed class SubmitVerificationCaseCommandHandler(CompanyVerificationActi
         {
             var(item, company) = await actions.LoadOwnedAsync(companyId, caseId, input.Version, ct);
             Rules.Require(item.Status == VerificationCaseStatus.AWAITING_OWNER, 409, "INVALID_VERIFICATION_TRANSITION");
-            var documents = await store.ListAsync<CompanyVerificationDocument>(x => x.CaseId == caseId, ct);
+            var documents = await store.ListAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.RemovedAt == null, ct);
             if (item.Kind == VerificationCaseKind.CHANGE_REQUEST)
             {
                 Rules.Require(CompanyVerificationActions.HasProposal(item), 400, "CHANGE_REQUEST_EMPTY");

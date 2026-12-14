@@ -27,7 +27,7 @@ public sealed class UploadRegistrationDocumentCommandHandler(RegistrationActions
         Rules.Require(BusinessRegistrationRules.Editable(registration.Status), 409, "REGISTRATION_NOT_EDITABLE");
         Rules.Require(!string.IsNullOrWhiteSpace(documentType) && documentType.Length <= 80 && !string.IsNullOrWhiteSpace(fileName) && fileName.Length <= 255, 400, "INVALID_DOCUMENT_METADATA");
         await DocumentTypeCatalogActions.RequireActiveAsync(store, documentType, ct);
-        Rules.Require(await queries.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentType == documentType, ct) == 0, 409, "DOCUMENT_TYPE_ALREADY_UPLOADED");
+        Rules.Require(await queries.CountAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.DocumentType == documentType && x.RemovedAt == null, ct) < DocumentEvidence.MaximumFilesPerType, 409, "DOCUMENT_TYPE_FILE_LIMIT_REACHED");
         var stored = await storage.PutAsync("registration", id, content, contentType, ct);
         try
         {

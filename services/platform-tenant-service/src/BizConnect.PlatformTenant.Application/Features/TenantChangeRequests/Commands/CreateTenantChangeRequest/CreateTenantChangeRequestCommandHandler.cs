@@ -31,6 +31,7 @@ public sealed class CreateTenantChangeRequestCommandHandler(ITenantChangeRequest
                 Version = 1
             };
             Propose(request, unit, input);
+            await RequireFreeTaxIdAsync(request, unit);
             unit.Add(request);
             return request;
         }, ct);

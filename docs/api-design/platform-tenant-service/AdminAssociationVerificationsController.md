@@ -748,7 +748,7 @@ Body `input` — `AssociationReverificationRequest`:
 | --- | --- | --- | --- | --- | --- |
 | `documentTypes` | Trường `DocumentTypes` của `AssociationReverificationRequest` | `array<string>` | Bắt buộc | Bắt buộc; Tối thiểu 1 ký tự/phần tử; Tối đa 10 ký tự/phần tử | `["Ví dụ"]` |
 | `reason` | Trường `Reason` của `AssociationReverificationRequest` | `string` | Bắt buộc | Bắt buộc; Tối đa 1000 ký tự/phần tử; Tối thiểu 5 ký tự | `"Ví dụ"` |
-| `dueDays` | Trường `DueDays` của `AssociationReverificationRequest` | `integer` | Không nullable theo kiểu | Từ 1 đến 90 | `1` |
+| `dueDays` | Trường `DueDays` của `AssociationReverificationRequest` | `integer` | Không nullable theo kiểu | Từ 1 đến 14; có loại giấy tờ bắt buộc thì luôn mức `SUSPEND` | `1` |
 | `severity` | Trường `Severity` của `AssociationReverificationRequest` | `enum (string)` | Không nullable theo kiểu | Giá trị: `NOTICE`, `SUSPEND` | `"NOTICE"` |
 
 ### Response sample
@@ -988,7 +988,7 @@ Schema `AssociationLegalView` (ví dụ):
 | 400 | `DomainValidationException` | Payload must contain valid JSON. |
 | 400 | `INVALID_SEVERITY` | Unknown severity. |
 | 400 | `LEGAL_DOCUMENT_TYPES_INVALID` | Choose 1 to 10 different document types. |
-| 400 | `LEGAL_DUE_DAYS_INVALID` | The deadline must be 1 to 90 days. |
+| 400 | `LEGAL_DUE_DAYS_INVALID` | The deadline must be 1 to 14 days. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated account is required. |
 | 404 | `NotFoundException` | Association was not found. |
@@ -1493,6 +1493,8 @@ Action: `Reject`.
 
 Thực hiện thao tác `Reject` của `AdminAssociationVerificationsController`. Luồng được xử lý bởi `RejectAssociationLegalCommand`.
 
+**Hậu quả:** hồ sơ xác minh lại ở mức `SUSPEND` bị từ chối thì hiệp hội đang hoạt động bị tạm đình chỉ ngay và, trong cùng khóa, hệ thống mở đúng một yêu cầu mới cho cùng giấy tờ (DRAFT, hạn 14 ngày) nắm quyền gỡ tạm đình chỉ (BR76). Mức `NOTICE` hoặc hồ sơ lần đầu chỉ đóng lại. Response trả hồ sơ pháp lý sau quyết định, với `current` là yêu cầu mới nếu có.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1880,6 +1882,8 @@ Action: `MoreInfo`.
 ### Overview
 
 Thực hiện thao tác `MoreInfo` của `AdminAssociationVerificationsController`. Luồng được xử lý bởi `RequestAssociationLegalInformationCommand`.
+
+**Hạn nộp:** hồ sơ xác minh lại được trả về có hạn mới 14 ngày tính từ lúc trả (BR65).
 
 ### API Specification
 

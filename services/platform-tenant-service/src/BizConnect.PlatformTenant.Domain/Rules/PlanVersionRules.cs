@@ -2,7 +2,6 @@
 
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
-using BizConnect.PlatformTenant.Domain.ValueObjects;
 
 namespace BizConnect.PlatformTenant.Domain.Rules;
 
@@ -41,8 +40,6 @@ public static class PlanVersionRules
         planVersion.EffectiveTo = effectiveTo;
         planVersion.CreatedAt = createdAt;
     }
-    public static IReadOnlyList<PlanAiModel>? AiModels(this PlanVersion planVersion) => planVersion.AiModelPolicyJson is null ? null
-        : System.Text.Json.JsonSerializer.Deserialize<PlanAiModel[]>(planVersion.AiModelPolicyJson)!;
     public static PlanVersion Create(
         Guid planId,
         int versionNo,
@@ -52,7 +49,7 @@ public static class PlanVersionRules
         DateTimeOffset? effectiveTo,
         DateTimeOffset createdAt,
         IEnumerable<Guid> features,
-        IEnumerable<(Guid QuotaId, decimal LimitValue)> quotas, IEnumerable<PlanAiModel>? aiModels = null)
+        IEnumerable<(Guid QuotaId, decimal LimitValue)> quotas)
     {
         Guard.NotEmpty(planId, nameof(PlanVersion.PlanId));
         if (versionNo <= 0)
@@ -103,16 +100,6 @@ public static class PlanVersionRules
             PlanVersionFeatureRules.New(version.PlanVersionId, item)));
         version.Quotas.AddRange(quotaItems.Select(item =>
             PlanVersionQuotaRules.New(version.PlanVersionId, item.QuotaId, item.LimitValue)));
-
-        if (aiModels is not null)
-        {
-            var models = aiModels.ToArray();
-            if (models.Length > 8 || models.Distinct().Count() != models.Length || models.Any(m => m is null ||
-                !System.Text.RegularExpressions.Regex.IsMatch(m.ProviderCode ?? "", "^[A-Za-z0-9._:-]{1,64}$") ||
-                !System.Text.RegularExpressions.Regex.IsMatch(m.ModelCode ?? "", "^[A-Za-z0-9._:-]{1,64}$")))
-                throw new DomainValidationException("Choose up to eight distinct AI model references.");
-            version.AiModelPolicyJson = System.Text.Json.JsonSerializer.Serialize(models);
-        }
         return version;
     }
     // Only the sale window changes. Subscription StartsAt/EndsAt and purchased benefits stay intact.

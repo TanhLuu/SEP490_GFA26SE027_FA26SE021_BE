@@ -44,7 +44,7 @@ Unit test kiểm tra hợp đồng không còn owner_tool, chặn nguồn/allowl
 
 `assistant_planner` trả operation, document_indices và document_scope (SEARCH/ALL).
 ALL dùng toàn bộ allowlist hiện tại từ Company, kể cả khi danh sách tiêu đề cấp planner bị rút gọn.
-`document_reading.collect_hits` dùng truy vấn tenant/ACTIVE/expiry/allowlist hiện hành;
+`document_reading` dùng truy vấn tenant/ACTIVE/expiry/allowlist hiện hành;
 lookup dùng hybrid retrieval/reranking, đọc toàn tài liệu lấy các chunk theo thứ tự,
 luân phiên tài liệu để một file dài không chiếm hết lượt đầu.
 

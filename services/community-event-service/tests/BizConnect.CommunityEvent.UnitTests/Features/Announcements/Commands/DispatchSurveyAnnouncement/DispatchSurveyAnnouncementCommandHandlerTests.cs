@@ -27,6 +27,20 @@ public sealed class DispatchSurveyAnnouncementCommandHandlerTests
     }
 
     [Fact]
+    public async Task NextPageStartsAfterTheLastCompanyReached()
+    {
+        var s = store.SeedSurvey(SurveyStatus.OPEN);
+        store.Messages.Add(SurveyWorkflowRules.OpenedMessage(s, TestData.Now));
+        var last = Guid.NewGuid();
+        var members = new SurveyStore { AudiencePage = new([TestData.Company], [TestData.Account], true, last) };
+
+        await new DispatchSurveyAnnouncementCommandHandler(store, store, members, client, unit, clock).Handle(new(), default);
+
+        var next = System.Text.Json.JsonDocument.Parse(Assert.Single(unit.Messages).Payload).RootElement;
+        Assert.Equal((2, last), (next.GetProperty("page").GetInt32(), next.GetProperty("after").GetGuid()));
+    }
+
+    [Fact]
     public async Task SuppressesClosedSurvey()
     {
         var s = store.SeedSurvey(SurveyStatus.CLOSED);

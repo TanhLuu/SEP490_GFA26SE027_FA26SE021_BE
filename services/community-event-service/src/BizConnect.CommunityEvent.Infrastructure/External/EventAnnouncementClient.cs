@@ -26,9 +26,10 @@ public sealed class EventAnnouncementClient(CommunityPrivateClient tokens, IHttp
         var endpoint = CommunityHttp.Endpoint(config, environment, "CompanyMembership");
         var http = clients.CreateClient(nameof(EventAnnouncementClient));
         var accounts = new List<Guid>();
+        Guid? after = null;
         for (var page = 1; page <= 100; page++)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}"));
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}{MemberOwnerCursor.Query(after)}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.CreateMachineToken(tenant, "company-membership-service"));
             request.Headers.Add("X-Correlation-Id", Guid.NewGuid().ToString("D"));
             using var json = await CommunityHttp.JsonAsync(http, request, ct, maxBytes: 524288) ?? throw new AnnouncementDeliveryException("COMPANY_MEMBER_LOOKUP_UNAVAILABLE");
@@ -38,6 +39,7 @@ public sealed class EventAnnouncementClient(CommunityPrivateClient tokens, IHttp
             accounts.AddRange(root.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()));
             if (!root.GetProperty("hasMore").GetBoolean())
                 break;
+            after = MemberOwnerCursor.Next(root);
         }
 
         return accounts.Where(x => x != Guid.Empty).Distinct().ToArray();

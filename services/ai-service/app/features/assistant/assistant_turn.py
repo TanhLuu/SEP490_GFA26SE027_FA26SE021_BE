@@ -173,7 +173,7 @@ def planning_command(request, message, settings, history):
     from app.features.assistant.planner_contract import planner_prefix
     from app.features.assistant.assistant_policy import document_history
     from app.features.assistant.assistant_evidence import is_subjectless_aspect, needs_previous_context
-    history = document_history(history)
+    history = document_history(history[:settings.conversation_history_max_messages])
     # A self-contained new question cannot inherit an old topic, clarification or quoted answer.
     if not needs_previous_context(message):
         history = ()
@@ -190,7 +190,7 @@ def planning_command(request, message, settings, history):
     budget = min(settings.assistant_history_max_chars, settings.conversation_history_max_chars,
                  max(0, settings.conversation_input_max_chars - overhead - len(message) - 512))
     # Reserve room for the explicit topic hint/pending question as well as the
-    # paired dialogue view. A zero SA budget disables both representations.
+    # paired dialogue view. A zero history budget disables both representations.
     selected = compact_history(history, budget // 2)
     users = [m.content for m in selected if m.role == 'user']
     pending = selected[-1].content if selected and history and getattr(history[0],'turn_kind','').startswith('documents-dialogue-clarify-') and '?' in selected[-1].content else None
@@ -219,7 +219,7 @@ def planning_command(request, message, settings, history):
     if (selected and needs_previous_context(message, same_subject_only=True)
             and json.loads(state)['state'].get('last_answer_source') == 'DOCUMENTS'):
         data = json.loads(state)
-        # Sharing the same SA history allowance prevents a second unbounded
+        # Sharing the same history allowance prevents a second unbounded
         # memory channel. With history disabled no reference is created.
         remaining = budget - len(json.dumps(data['state'], ensure_ascii=False))
         reference = grounded_reference(history[:len(selected)], remaining)

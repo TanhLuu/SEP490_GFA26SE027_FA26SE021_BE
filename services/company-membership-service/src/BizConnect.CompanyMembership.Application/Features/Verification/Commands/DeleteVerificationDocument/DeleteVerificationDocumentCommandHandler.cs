@@ -19,15 +19,21 @@ public sealed class DeleteVerificationDocumentCommandHandler(CompanyVerification
         {
             var(item, _) = await actions.LoadOwnedAsync(companyId, caseId, input.Version, ct);
             Rules.Require(item.Status == VerificationCaseStatus.AWAITING_OWNER, 409, "VERIFICATION_CASE_NOT_EDITABLE");
-            var document = await store.FindAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.DocumentId == documentId, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
-            // Documents already submitted for review stay as evidence of what the platform saw.
-            Rules.Require(item.SubmittedAt is null || document.UploadedAt > item.SubmittedAt, 409, "DOCUMENT_ALREADY_SUBMITTED");
-            store.Remove(document);
-            item.UpdatedAt = clock.GetUtcNow();
+            var document = await store.FindAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.DocumentId == documentId && x.RemovedAt == null, ct) ?? throw new BusinessException(404, "DOCUMENT_NOT_FOUND");
+            var now = clock.GetUtcNow();
+            // A file the platform already reviewed leaves the current dossier but stays as evidence of that round.
+            var reviewed = item.SubmittedAt is { } submitted && document.UploadedAt <= submitted;
+            if (reviewed)
+                document.RemovedAt = now;
+            else
+                store.Remove(document);
+            item.UpdatedAt = now;
             store.Touch(item);
             await store.SaveAsync(ct);
-            return document.ObjectKey;
+            return reviewed ? null : document.ObjectKey;
         }, ct);
-        await storage.DeleteAsync(CompanyVerificationActions.StorageKind, caseId, key, CancellationToken.None);
+        // File removal follows the committed metadata change, so a rollback cannot break a live dossier.
+        if (key is not null)
+            await storage.DeleteAsync(CompanyVerificationActions.StorageKind, caseId, key, CancellationToken.None);
     }
 }

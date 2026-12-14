@@ -74,7 +74,7 @@ Schema `MembershipPage` (ví dụ):
         "companyId": "11111111-1111-4111-8111-111111111111",
         "invitedByAccountId": "11111111-1111-4111-8111-111111111111",
         "status": "PENDING",
-        "expiresAt": null,
+        "expiresAt": "2027-01-11T16:59:59Z",
         "respondedByAccountId": null,
         "respondedAt": null,
         "createdAt": "2026-11-22T09:00:00+07:00"
@@ -98,7 +98,7 @@ Schema `MembershipPage` (ví dụ):
 | `items[].invitation.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].invitation.invitedByAccountId` | Trường `InvitedByAccountId` của `MembershipPage` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].invitation.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED` | `"PENDING"` |
-| `items[].invitation.expiresAt` | Trường `ExpiresAt` của `MembershipPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].invitation.expiresAt` | Trường `ExpiresAt` của `MembershipPage` | `string (ISO-8601)` | Bắt buộc trong phản hồi | Xem Validation | `"2027-01-11T16:59:59Z"` |
 | `items[].invitation.respondedByAccountId` | Trường `RespondedByAccountId` của `MembershipPage` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].invitation.respondedAt` | Trường `RespondedAt` của `MembershipPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].invitation.createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -290,7 +290,7 @@ Schema `InvitationAcceptanceView` (ví dụ):
       "companyId": "11111111-1111-4111-8111-111111111111",
       "invitedByAccountId": "11111111-1111-4111-8111-111111111111",
       "status": "PENDING",
-      "expiresAt": null,
+      "expiresAt": "2027-01-11T16:59:59Z",
       "respondedByAccountId": null,
       "respondedAt": null,
       "createdAt": "2026-11-22T09:00:00+07:00"
@@ -307,6 +307,7 @@ Schema `InvitationAcceptanceView` (ví dụ):
       "status": "APPROVED",
       "submittedByAccountId": "11111111-1111-4111-8111-111111111111",
       "submittedAt": null,
+      "expiresAt": "2027-01-12T23:59:59.999+07:00",
       "reviewedByAccountId": null,
       "reviewedAt": null,
       "decisionReason": null,
@@ -355,7 +356,7 @@ Schema `InvitationAcceptanceView` (ví dụ):
 | `invitation.invitation.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `invitation.invitation.invitedByAccountId` | Trường `InvitedByAccountId` của `InvitationAcceptanceView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `invitation.invitation.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED` | `"PENDING"` |
-| `invitation.invitation.expiresAt` | Trường `ExpiresAt` của `InvitationAcceptanceView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `invitation.invitation.expiresAt` | Trường `ExpiresAt` của `InvitationAcceptanceView` | `string (ISO-8601)` | Bắt buộc trong phản hồi | Xem Validation | `"2027-01-11T16:59:59Z"` |
 | `invitation.invitation.respondedByAccountId` | Trường `RespondedByAccountId` của `InvitationAcceptanceView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `invitation.invitation.respondedAt` | Trường `RespondedAt` của `InvitationAcceptanceView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `invitation.invitation.createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -367,9 +368,10 @@ Schema `InvitationAcceptanceView` (ví dụ):
 | `application.application.tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `application.application.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `application.application.invitationId` | Trường `InvitationId` của `InvitationAcceptanceView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
-| `application.application.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN` | `"APPROVED"` |
+| `application.application.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `EXPIRED` | `"APPROVED"` |
 | `application.application.submittedByAccountId` | Trường `SubmittedByAccountId` của `InvitationAcceptanceView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `application.application.submittedAt` | Trường `SubmittedAt` của `InvitationAcceptanceView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `application.application.expiresAt` | Hạn xét duyệt: hết ngày thứ 30 sau khi gửi (giờ Việt Nam); quá hạn mà hiệp hội chưa xét thì trạng thái đọc là `EXPIRED` | `string (ISO-8601)` | Cho phép null | Xem Validation | `"2027-01-12T23:59:59.999+07:00"` |
 | `application.application.reviewedByAccountId` | Trường `ReviewedByAccountId` của `InvitationAcceptanceView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `application.application.reviewedAt` | Trường `ReviewedAt` của `InvitationAcceptanceView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `application.application.decisionReason` | Trường `DecisionReason` của `InvitationAcceptanceView` | `string` | Cho phép null | Xem Validation | `null` |
@@ -615,7 +617,7 @@ Schema `MembershipInvitationView` (ví dụ):
     "companyId": "11111111-1111-4111-8111-111111111111",
     "invitedByAccountId": "11111111-1111-4111-8111-111111111111",
     "status": "PENDING",
-    "expiresAt": null,
+    "expiresAt": "2027-01-11T16:59:59Z",
     "respondedByAccountId": null,
     "respondedAt": null,
     "createdAt": "2026-11-22T09:00:00+07:00"
@@ -633,7 +635,7 @@ Schema `MembershipInvitationView` (ví dụ):
 | `invitation.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `invitation.invitedByAccountId` | Trường `InvitedByAccountId` của `MembershipInvitationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `invitation.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED` | `"PENDING"` |
-| `invitation.expiresAt` | Trường `ExpiresAt` của `MembershipInvitationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `invitation.expiresAt` | Trường `ExpiresAt` của `MembershipInvitationView` | `string (ISO-8601)` | Bắt buộc trong phản hồi | Xem Validation | `"2027-01-11T16:59:59Z"` |
 | `invitation.respondedByAccountId` | Trường `RespondedByAccountId` của `MembershipInvitationView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `invitation.respondedAt` | Trường `RespondedAt` của `MembershipInvitationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `invitation.createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |

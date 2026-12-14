@@ -93,11 +93,13 @@ internal sealed class NoticeAudience : INoticeAudienceDirectory, IMemberOwnerDir
 {
     public List<NoticeAudiencePage> Pages { get; } = [];
     public List<int> Requested { get; } = [];
+    public List<Guid?> RequestedAfter { get; } = [];
     public Exception? Failure { get; set; }
     public int? MemberCount { get; set; } = 40;
-    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, CancellationToken ct)
+    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct)
     {
         Requested.Add(page);
+        RequestedAfter.Add(after);
         return Failure is not null ? Task.FromException<NoticeAudiencePage>(Failure) : Task.FromResult(Pages[page - 1]);
     }
     public Task<int?> CountAsync(Guid tenant, CancellationToken ct) => Task.FromResult(MemberCount);

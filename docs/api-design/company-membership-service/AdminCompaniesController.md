@@ -14,6 +14,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 3 | `GET` | `/api/admin/companies/{companyId}` | `Get` | [Chi tiết](#3-get-apiadmincompaniescompanyid) |
 | 4 | `POST` | `/api/admin/companies/{companyId}/suspend` | `Suspend` | [Chi tiết](#4-post-apiadmincompaniescompanyidsuspend) |
 | 5 | `POST` | `/api/admin/companies/{companyId}/restore` | `Restore` | [Chi tiết](#5-post-apiadmincompaniescompanyidrestore) |
+| 6 | `GET` | `/api/admin/companies/tax-registry/{taxId}` | `TaxRegistry` | [Chi tiết](#6-get-apiadmincompaniestax-registrytaxid) |
 
 ## 1. GET /api/admin/companies
 
@@ -923,7 +924,7 @@ Action: `Restore`.
 
 ### Overview
 
-Mục đích: Resumes activity and starts packages paid during the suspension; accounts and memberships are untouched.
+Mục đích: Resumes activity and starts packages paid during the suspension; accounts and memberships are untouched. Khôi phục cũng thu hồi quyền tự khôi phục của hồ sơ xác minh, và yêu cầu bổ sung giấy tờ đang quá hạn được cấp hạn mới 14 ngày để doanh nghiệp không bị tạm ngưng lại ngay.
 
 ### API Specification
 
@@ -1183,6 +1184,170 @@ sequenceDiagram
     P6-->>P5: Trả kết quả / lỗi
     P5-->>P4: Trả kết quả / lỗi
     P4-->>P3: Trả kết quả / lỗi
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200
+```
+
+</details>
+
+## 6. GET /api/admin/companies/tax-registry/{taxId}
+
+Action: `TaxRegistry`.
+
+### Overview
+
+Super Admin tra cứu thông tin người nộp thuế mà cơ quan thuế công bố cho một mã số thuế, để đối chiếu với tên pháp lý và địa chỉ doanh nghiệp đã khai. Luồng được xử lý bởi `LookupTaxRegistryQuery`.
+
+Nguồn dữ liệu là API tra cứu doanh nghiệp công khai của VietQR (`GET https://api.vietqr.io/v2/business/{taxId}`), vốn tổng hợp từ trang thông tin của Cục Thuế; Cục Thuế không cung cấp API chính thức. Chỉ mã số thuế được gửi ra ngoài. Kết quả tìm thấy được lưu đệm 24 giờ, kết quả không tìm thấy 1 giờ. Kết quả chỉ để đối chiếu: duyệt đăng ký và yêu cầu thay đổi không phụ thuộc vào thao tác này. Mã số thuế đã lưu trước khi áp dụng chữ số kiểm tra vẫn tra cứu được (chỉ kiểm tra định dạng).
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `GET` |
+| Route tại service | `/api/admin/companies/tax-registry/{taxId}` |
+| URL service (Compose Development) | `http://localhost:5301/api/admin/companies/tax-registry/{taxId}` |
+| URL Gateway | `http://localhost:5001/company-membership/api/admin/companies/tax-registry/{taxId}` |
+| Xác thực / permission | Yêu cầu xác thực |
+| Content-Type request | Không có body JSON |
+| HTTP thành công | 200 |
+| Response | JSON / DTO |
+
+Giới hạn request được khai báo: 65536 bytes.
+
+Kiểm tra quyền truy cập:
+| Quyền/điều kiện truy cập |
+| --- |
+| `SUPER_ADMIN` |
+| `PLATFORM` |
+
+### Request sample
+
+```http
+GET /api/admin/companies/tax-registry/0101248141 HTTP/1.1
+Host: localhost:5301
+Accept: application/json
+Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
+```
+
+| Field | Vị trí | Data type | Default/null | Ràng buộc |
+| --- | --- | --- | --- | --- |
+| `taxId` | route | `string` | Default: Không khai báo | 10 chữ số, hoặc 13 chữ số của đơn vị phụ thuộc (có hoặc không có dấu `-`, ví dụ `0101248141-001`) |
+
+Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+
+### Response sample
+
+Schema `TaxRegistryLookup` (ví dụ):
+```json
+{
+  "taxId": "0101248141",
+  "found": true,
+  "record": {
+    "taxId": "0101248141",
+    "name": "CÔNG TY CỔ PHẦN FPT",
+    "internationalName": "FPT CORPORATION",
+    "shortName": "FPT CORP",
+    "address": "Số 10 phố Phạm Văn Bạch, Phường Cầu Giấy, TP Hà Nội",
+    "status": "NNT đang hoạt động",
+    "updatedAt": "2026-11-26T11:19:35+00:00"
+  }
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `taxId` | Mã số thuế đã chuẩn hóa (13 chữ số luôn có dấu `-`) | `string` | Không nullable theo kiểu | Xem Validation | `"0101248141"` |
+| `found` | Cơ quan thuế có người nộp thuế mang mã này hay không | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
+| `record` | Thông tin người nộp thuế; `null` khi không tìm thấy | `TaxRegistryRecord` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
+| `record.taxId` | Mã số thuế | `string` | Không nullable theo kiểu | Xem Validation | `"0101248141"` |
+| `record.name` | Tên người nộp thuế theo cơ quan thuế | `string` | Không nullable theo kiểu | Tối đa 1000 ký tự | `"CÔNG TY CỔ PHẦN FPT"` |
+| `record.internationalName` | Tên quốc tế | `string` | Cho phép null | Tối đa 1000 ký tự | `"FPT CORPORATION"` |
+| `record.shortName` | Tên viết tắt | `string` | Cho phép null | Tối đa 1000 ký tự | `"FPT CORP"` |
+| `record.address` | Địa chỉ đăng ký thuế | `string` | Cho phép null | Tối đa 1000 ký tự | `"Số 10 phố Phạm Văn Bạch, Phường Cầu Giấy, TP Hà Nội"` |
+| `record.status` | Tình trạng người nộp thuế | `string` | Cho phép null | Tối đa 1000 ký tự | `"NNT đang hoạt động"` |
+| `record.updatedAt` | Thời điểm nguồn đồng bộ dữ liệu từ Cục Thuế | `string (ISO-8601)` | Cho phép null | Xem Validation | `"2026-11-26T11:19:35+00:00"` |
+
+### Validation
+
+| Status code | Code / loại | Description |
+| --- | --- | --- |
+| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
+| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
+| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
+| 400 | `COMPANY_TAX_ID_INVALID` | Mã số thuế không đúng định dạng 10 hoặc 13 chữ số; không gọi ra nguồn ngoài. |
+| 403 | `IAM_ACCESS_DENIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 403 | `SYSTEM_ROLE_SCOPE_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
+| 403 | `VERIFIED_EMAIL_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
+| 503 | `TAX_REGISTRY_UNAVAILABLE` | Nguồn tra cứu không phản hồi trong 5 giây, trả lỗi hoặc dữ liệu không dùng được; kết quả lỗi không được lưu đệm. |
+| 503 | `IAM_DEPENDENCY_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
+
+### Activity Diagram
+
+![Activity Diagram](diagrams/AdminCompaniesController-TaxRegistry-5cc55222af5d-activity.svg)
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["Xác thực và kiểm tra policy"]
+    N1 --> N2
+    N3["AdminCompaniesController.TaxRegistry"]
+    N2 --> N3
+    N4["LookupTaxRegistryQueryHandler.Handle"]
+    N3 --> N4
+    N5["Kiểm tra điều kiện nghiệp vụ"]
+    N4 --> N5
+    N6["VietQrTaxRegistry.FindAsync"]
+    N5 --> N6
+    N7["Bộ nhớ đệm hoặc VietQR API (dữ liệu công khai của Cục Thuế)"]
+    N6 --> N7
+    N8["Trả HTTP 200"]
+    N7 --> N8
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N2 -->|Không đủ quyền| Failure
+    N5 -->|Không thỏa điều kiện| Failure
+    End(("End"))
+    N8 --> End
+    Failure --> End
+```
+
+</details>
+
+### Sequence Diagram
+
+![Sequence Diagram](diagrams/AdminCompaniesController-TaxRegistry-5cc55222af5d-sequence.svg)
+
+Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
+
+| Thành phần | Method |
+| --- | --- |
+| AdminCompaniesController | `TaxRegistry` |
+| LookupTaxRegistryQueryHandler | `Handle` |
+| VietQrTaxRegistry | `FindAsync` |
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as AdminCompaniesController
+    participant P2 as LookupTaxRegistryQueryHandler
+    participant P3 as VietQrTaxRegistry
+    participant P4 as VietQR API
+    P0->>P1: GET TaxRegistry
+    P1->>P2: Handle
+    P2->>P3: FindAsync
+    P3->>P4: GET v2/business (nếu chưa lưu đệm)
+    P4-->>P3: Kết quả tra cứu
     P3-->>P2: Trả kết quả / lỗi
     P2-->>P1: Trả kết quả / lỗi
     P1-->>P0: HTTP 200

@@ -71,8 +71,7 @@ Schema `ImplementedCatalogResponse` (ví dụ):
       "isCore": false,
       "required": false,
       "groupTitle": null,
-      "inputLabel": null,
-      "requiresAiModels": false
+      "inputLabel": null
     }
   ],
   "quotas": [
@@ -86,8 +85,7 @@ Schema `ImplementedCatalogResponse` (ví dụ):
       "isCore": false,
       "required": false,
       "groupTitle": null,
-      "inputLabel": null,
-      "requiresAiModels": false
+      "inputLabel": null
     }
   ],
   "billingPeriods": [
@@ -112,7 +110,6 @@ Schema `ImplementedCatalogResponse` (ví dụ):
 | `features[].required` | Trường `Required` của `ImplementedCatalogResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `features[].groupTitle` | Trường `GroupTitle` của `ImplementedCatalogResponse` | `string` | Cho phép null | Xem Validation | `null` |
 | `features[].inputLabel` | Trường `InputLabel` của `ImplementedCatalogResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `features[].requiresAiModels` | Trường `RequiresAiModels` của `ImplementedCatalogResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `quotas` | Trường `Quotas` của `ImplementedCatalogResponse` | `array<CatalogCapability>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `quotas[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -124,7 +121,6 @@ Schema `ImplementedCatalogResponse` (ví dụ):
 | `quotas[].required` | Trường `Required` của `ImplementedCatalogResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `quotas[].groupTitle` | Trường `GroupTitle` của `ImplementedCatalogResponse` | `string` | Cho phép null | Xem Validation | `null` |
 | `quotas[].inputLabel` | Trường `InputLabel` của `ImplementedCatalogResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `quotas[].requiresAiModels` | Trường `RequiresAiModels` của `ImplementedCatalogResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `billingPeriods` | Trường `BillingPeriods` của `ImplementedCatalogResponse` | `array<BillingPeriodOption>` | Không nullable theo kiểu | Xem Validation | `[{"code":"MONTHLY","name":"Ví dụ"}]` |
 | `billingPeriods[].code` | Mã | `enum (string)` | Không nullable theo kiểu | Giá trị: `MONTHLY`, `YEARLY` | `"MONTHLY"` |
 | `billingPeriods[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -267,12 +263,6 @@ Schema `PlatformPlanDetailResponse` (ví dụ):
           "unit": "Ví dụ",
           "limitValue": 1
         }
-      ],
-      "aiModels": [
-        {
-          "providerCode": "EXAMPLE",
-          "modelCode": "EXAMPLE"
-        }
       ]
     }
   ]
@@ -307,9 +297,6 @@ Schema `PlatformPlanDetailResponse` (ví dụ):
 | `versions[].quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `versions[].quotas[].unit` | Trường `Unit` của `PlatformPlanDetailResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `versions[].quotas[].limitValue` | Trường `LimitValue` của `PlatformPlanDetailResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `versions[].aiModels` | Trường `AiModels` của `PlatformPlanDetailResponse` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `versions[].aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `versions[].aiModels[].modelCode` | Trường `ModelCode` của `PlatformPlanDetailResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Validation
 
@@ -758,12 +745,6 @@ Schema `array<PlatformPlanResponse>` (ví dụ):
           "unit": "Ví dụ",
           "limitValue": 1
         }
-      ],
-      "aiModels": [
-        {
-          "providerCode": "EXAMPLE",
-          "modelCode": "EXAMPLE"
-        }
       ]
     }
   }
@@ -798,9 +779,6 @@ Schema `array<PlatformPlanResponse>` (ví dụ):
 | `[].configuration.quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `[].configuration.quotas[].unit` | Trường `Unit` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `[].configuration.quotas[].limitValue` | Trường `LimitValue` của `IReadOnlyList` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].configuration.aiModels` | Trường `AiModels` của `IReadOnlyList` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `[].configuration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `[].configuration.aiModels[].modelCode` | Trường `ModelCode` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Validation
 
@@ -948,13 +926,7 @@ Body `request` — `CreatePlatformPlanRequest`:
         ]
       }
     ],
-    "expectedPlanVersionId": null,
-    "aiModels": [
-      {
-        "providerCode": "EXAMPLE",
-        "modelCode": "EXAMPLE"
-      }
-    ]
+    "expectedPlanVersionId": null
   }
 }
 ```
@@ -976,9 +948,6 @@ Body `request` — `CreatePlatformPlanRequest`:
 | `configuration.features[].quotas[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `configuration.features[].quotas[].limitValue` | Trường `LimitValue` của `CreatePlatformPlanRequest` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `configuration.expectedPlanVersionId` | Trường `ExpectedPlanVersionId` của `CreatePlatformPlanRequest` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
-| `configuration.aiModels` | Trường `AiModels` của `CreatePlatformPlanRequest` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `configuration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `configuration.aiModels[].modelCode` | Trường `ModelCode` của `CreatePlatformPlanRequest` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Response sample
 
@@ -1016,12 +985,6 @@ Schema `PlatformPlanResponse` (ví dụ):
         "unit": "Ví dụ",
         "limitValue": 1
       }
-    ],
-    "aiModels": [
-      {
-        "providerCode": "EXAMPLE",
-        "modelCode": "EXAMPLE"
-      }
     ]
   }
 }
@@ -1055,9 +1018,6 @@ Schema `PlatformPlanResponse` (ví dụ):
 | `configuration.quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `configuration.quotas[].unit` | Trường `Unit` của `PlatformPlanResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `configuration.quotas[].limitValue` | Trường `LimitValue` của `PlatformPlanResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.aiModels` | Trường `AiModels` của `PlatformPlanResponse` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `configuration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `configuration.aiModels[].modelCode` | Trường `ModelCode` của `PlatformPlanResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Validation
 
@@ -1066,7 +1026,6 @@ Schema `PlatformPlanResponse` (ví dụ):
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `ApplicationValidationException` | Select AI models for the new package configuration. |
 | 400 | `ApplicationValidationException` | AI-enabled packages require one to eight distinct CHAT/EMBEDDING models; packages without AI must have no models. |
 | 400 | `ApplicationValidationException` | AI-enabled packages require at least one enabled CHAT model. |
@@ -1097,7 +1056,6 @@ Schema `PlatformPlanResponse` (ví dụ):
 | 400 | `DomainValidationException` | A quota can appear only once in a PlanVersion. |
 | 400 | `DomainValidationException` | Choose up to eight distinct AI model references. |
 | 400 | `DomainValidationException` | A successor must start after the existing configuration. |
-| 400 | `PLAN_AI_CAPACITY_OUT_OF_RANGE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PLAN_PRICE_OUT_OF_RANGE` | Giá gói phải là số nguyên từ 1.000 đến 50.000.000 đồng. |
 | 404 | `NotFoundException` | Platform plan was not found. |
 | 409 | `ConflictException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1105,18 +1063,6 @@ Schema `PlatformPlanResponse` (ví dụ):
 | 409 | `ConflictException` | The new configuration must start after the latest configuration, without overlap. |
 | 409 | `ConflictException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `ConflictException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
@@ -1125,8 +1071,8 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
   "status": 400,
   "title": "Validation failed",
   "instance": "/api/admin/platform/plans",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
+  "detail": "Giá gói phải là số nguyên từ 1.000 đến 50.000.000 đồng.",
+  "code": "PLAN_PRICE_OUT_OF_RANGE"
 }
 ```
 
@@ -1149,11 +1095,11 @@ flowchart TD
     N1 --> N2
     N3["AdminPlatformCatalogController.CreatePlan"]
     N2 --> N3
-    N4["CreatePlanCommandHandler.ValidateAiModelsAsync"]
+    N4["CreatePlanCommandHandler.Handle"]
     N3 --> N4
     N5["Kiểm tra điều kiện nghiệp vụ"]
     N4 --> N5
-    N6["AiAdministrationClient.SendAsync"]
+    N6["PlatformCatalogActions.SavePlanConfigurationAsync"]
     N5 --> N6
     N7["Trả HTTP 201"]
     N6 --> N7
@@ -1177,8 +1123,8 @@ Sơ đồ biểu diễn một đường gọi chính tới thành phần xử l�
 | Thành phần | Method |
 | --- | --- |
 | AdminPlatformCatalogController | `CreatePlan` |
-| CreatePlanCommandHandler | `ValidateAiModelsAsync` |
-| AiAdministrationClient | `SendAsync` |
+| CreatePlanCommandHandler | `Handle` |
+| PlatformCatalogActions | `SavePlanConfigurationAsync` |
 
 <details><summary>Nguồn Mermaid</summary>
 
@@ -1188,10 +1134,10 @@ sequenceDiagram
     participant P0 as Client
     participant P1 as AdminPlatformCatalogController
     participant P2 as CreatePlanCommandHandler
-    participant P3 as AiAdministrationClient
+    participant P3 as PlatformCatalogActions
     P0->>P1: POST CreatePlan
-    P1->>P2: ValidateAiModelsAsync
-    P2->>P3: SendAsync
+    P1->>P2: Handle
+    P2->>P3: SavePlanConfigurationAsync
     P3-->>P2: Trả kết quả / lỗi
     P2-->>P1: Trả kết quả / lỗi
     P1-->>P0: HTTP 201
@@ -1256,13 +1202,7 @@ Body `request` — `UpdatePlatformPlanRequest`:
         ]
       }
     ],
-    "expectedPlanVersionId": null,
-    "aiModels": [
-      {
-        "providerCode": "EXAMPLE",
-        "modelCode": "EXAMPLE"
-      }
-    ]
+    "expectedPlanVersionId": null
   }
 }
 ```
@@ -1283,9 +1223,6 @@ Body `request` — `UpdatePlatformPlanRequest`:
 | `configuration.features[].quotas[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `configuration.features[].quotas[].limitValue` | Trường `LimitValue` của `UpdatePlatformPlanRequest` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `configuration.expectedPlanVersionId` | Trường `ExpectedPlanVersionId` của `UpdatePlatformPlanRequest` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
-| `configuration.aiModels` | Trường `AiModels` của `UpdatePlatformPlanRequest` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `configuration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `configuration.aiModels[].modelCode` | Trường `ModelCode` của `UpdatePlatformPlanRequest` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Response sample
 
@@ -1323,12 +1260,6 @@ Schema `PlatformPlanResponse` (ví dụ):
         "unit": "Ví dụ",
         "limitValue": 1
       }
-    ],
-    "aiModels": [
-      {
-        "providerCode": "EXAMPLE",
-        "modelCode": "EXAMPLE"
-      }
     ]
   }
 }
@@ -1362,9 +1293,6 @@ Schema `PlatformPlanResponse` (ví dụ):
 | `configuration.quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `configuration.quotas[].unit` | Trường `Unit` của `PlatformPlanResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `configuration.quotas[].limitValue` | Trường `LimitValue` của `PlatformPlanResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `configuration.aiModels` | Trường `AiModels` của `PlatformPlanResponse` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `configuration.aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `configuration.aiModels[].modelCode` | Trường `ModelCode` của `PlatformPlanResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Validation
 
@@ -1374,7 +1302,6 @@ Schema `PlatformPlanResponse` (ví dụ):
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `ApplicationValidationException` | Select AI models for the new package configuration. |
 | 400 | `ApplicationValidationException` | AI-enabled packages require one to eight distinct CHAT/EMBEDDING models; packages without AI must have no models. |
 | 400 | `ApplicationValidationException` | AI-enabled packages require at least one enabled CHAT model. |
@@ -1405,25 +1332,12 @@ Schema `PlatformPlanResponse` (ví dụ):
 | 400 | `DomainValidationException` | A quota can appear only once in a PlanVersion. |
 | 400 | `DomainValidationException` | Choose up to eight distinct AI model references. |
 | 400 | `DomainValidationException` | A successor must start after the existing configuration. |
-| 400 | `PLAN_AI_CAPACITY_OUT_OF_RANGE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `PLAN_PRICE_OUT_OF_RANGE` | Giá gói phải là số nguyên từ 1.000 đến 50.000.000 đồng. |
 | 404 | `NotFoundException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 404 | `NotFoundException` | Platform plan was not found. |
 | 409 | `ConflictException` | The package configuration has changed. Reload before editing. |
 | 409 | `ConflictException` | The new configuration must start after the latest configuration, without overlap. |
 | 409 | `ConflictException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
@@ -1432,8 +1346,8 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
   "status": 400,
   "title": "Validation failed",
   "instance": "/api/admin/platform/plans/{planId}",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
+  "detail": "Giá gói phải là số nguyên từ 1.000 đến 50.000.000 đồng.",
+  "code": "PLAN_PRICE_OUT_OF_RANGE"
 }
 ```
 

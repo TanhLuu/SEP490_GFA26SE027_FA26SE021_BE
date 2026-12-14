@@ -64,7 +64,7 @@ async def test_signed_tenant_cannot_be_replaced_by_the_request_body(ai_host):
 
 async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_provider_call(ai_host):
     # Current product allowance counts engagement analyses, not chat questions.
-    tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS", analyses=1, embedding=False)
+    tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS", analyses=1)
     await ai_host.document(tenant, text="The annual membership fee is 2000000 VND.",
                            index=False, source_type="ENGAGEMENT_GUIDANCE")
     now = utc_now()
@@ -109,7 +109,7 @@ async def test_supported_training_source_persists_real_trained_model(ai_host, so
 
 
 async def test_activated_model_classifies_activity_and_missing_signals_without_provider(ai_host):
-    tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS", embedding=False)
+    tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS")
     subjects = [str(uuid4()) for _ in range(3)]
     body = {"tenant_id": str(tenant), "threshold": 0.5, "members": [
         {"subject_id": subjects[0], "events_attended": 12, "community_participations": 8,

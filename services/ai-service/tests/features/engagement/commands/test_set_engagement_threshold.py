@@ -1,7 +1,6 @@
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
 
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.engagement import handlers

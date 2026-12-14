@@ -59,7 +59,8 @@ public enum EventStatus
     OPEN,
     CLOSED,
     CANCELLED,
-    COMPLETED
+    COMPLETED,
+    CANCELLING
 }
 
 [JsonConverter(typeof(CommunityStringEnumConverter<EventRegistrationStatus>))]

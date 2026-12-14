@@ -10,11 +10,15 @@ class AiProvider(IdentityTimestamps, Base):
     __tablename__ = "ai_providers"
     __table_args__ = (
         UniqueConstraint("code", name="uq_ai_providers_code"),
+        CheckConstraint("max_concurrency BETWEEN 1 AND 16", name="ck_ai_providers_max_concurrency"),
     )
     code: Mapped[str] = mapped_column(String(64))
     display_name: Mapped[str] = mapped_column(String(128))
     base_url: Mapped[str | None] = mapped_column(String(512))
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Requests the model server runs at once: its OLLAMA_NUM_PARALLEL (or vLLM equivalent). Shared by every provider
+    # registered for the same endpoint.
+    max_concurrency: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
 
 class AiModel(IdentityTimestamps, Base):

@@ -36,9 +36,9 @@ public sealed class UploadVerificationDocumentCommandHandler(CompanyVerification
             {
                 var(item, _) = await actions.LoadOwnedAsync(companyId, caseId, version, ct);
                 Rules.Require(item.Status == VerificationCaseStatus.AWAITING_OWNER, 409, "VERIFICATION_CASE_NOT_EDITABLE");
-                // Submitted evidence stays in history; each new submission round accepts one file per type.
-                Rules.Require(await queries.CountAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.DocumentType == documentType && (item.SubmittedAt == null || x.UploadedAt > item.SubmittedAt), ct) == 0, 409, "DOCUMENT_TYPE_ALREADY_UPLOADED");
-                Rules.Require(await queries.CountAsync<CompanyVerificationDocument>(x => x.CaseId == caseId, ct) < CompanyVerificationRules.MaximumDocuments, 409, "DOCUMENT_LIMIT_REACHED");
+                // Limits count the files currently in the dossier; removing a reviewed file frees its place.
+                Rules.Require(await queries.CountAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.DocumentType == documentType && x.RemovedAt == null, ct) < DocumentEvidence.MaximumFilesPerType, 409, "DOCUMENT_TYPE_FILE_LIMIT_REACHED");
+                Rules.Require(await queries.CountAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.RemovedAt == null, ct) < CompanyVerificationRules.MaximumDocuments, 409, "DOCUMENT_LIMIT_REACHED");
                 var now = clock.GetUtcNow();
                 if (item.SubmittedAt is { } submitted && now <= submitted)
                     now = submitted.AddTicks(10);

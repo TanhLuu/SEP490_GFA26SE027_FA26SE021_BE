@@ -9,9 +9,10 @@ namespace BizConnect.CompanyMembership.UnitTests.Features.Insights.Queries.ReadE
 public sealed class ReadEngagementRenewalOutcomesQueryHandlerTests
 {
     [Theory]
-    [InlineData(0, 0)]
-    [InlineData(30, 0)]
-    public async Task RenewalUsesAPaidContinuingTermInsideTheGraceWindow(int gapDays, int expected)
+    [InlineData(0, 0, false)]
+    [InlineData(0, 1, true)]
+    [InlineData(30, 0, false)]
+    public async Task RenewalUsesAPaidContinuingTermInsideTheGraceWindow(int gapDays, int expected, bool cancelledBeforeStart)
     {
         var tenant = Guid.NewGuid(); var company = Guid.NewGuid(); var membership = Guid.NewGuid();
         var end = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
@@ -19,6 +20,8 @@ public sealed class ReadEngagementRenewalOutcomesQueryHandlerTests
             Status = PackageSubscriptionStatus.PAID, StartsAt = end.AddYears(-1), EndsAt = end };
         var next = new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = membership,
             Status = PackageSubscriptionStatus.PAID, StartsAt = end.AddDays(gapDays), EndsAt = end.AddYears(1) };
+        if (cancelledBeforeStart)
+            next.ReplacedAt = next.StartsAt;
         var page = await new ReadEngagementRenewalOutcomesQueryHandler(new Reader(new([(term, company)], [term, next], null)))
             .Handle(new(tenant, end.AddYears(-2), end.AddMonths(2)), default);
         var outcome = Assert.Single(page.Items);

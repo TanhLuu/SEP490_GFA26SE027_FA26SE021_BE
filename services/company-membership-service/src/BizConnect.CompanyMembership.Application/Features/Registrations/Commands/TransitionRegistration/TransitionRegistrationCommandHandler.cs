@@ -33,7 +33,7 @@ public sealed class TransitionRegistrationCommandHandler(RegistrationActions act
             {
                 var history = await store.ListAsync<BusinessRegistrationHistory>(x => x.RegistrationId == id, ct);
                 var returnedAt = history.Where(x => x.ToStatus == BusinessRegistrationStatus.NEED_MORE_INFO).Select(x => (DateTimeOffset? )x.ChangedAt).Max();
-                var documents = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id, ct);
+                var documents = await store.ListAsync<BusinessRegistrationDocument>(x => x.RegistrationId == id && x.RemovedAt == null, ct);
                 Rules.Require(returnedAt is { } returned && (company.UpdatedAt > returned || registration.UpdatedAt > returned || documents.Any(x => x.UploadedAt > returned)), 400, "REGISTRATION_SUPPLEMENT_REQUIRED");
             }
 

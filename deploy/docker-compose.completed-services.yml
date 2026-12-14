@@ -48,6 +48,7 @@ services:
     volumes:
       - ${BILLING_RUNTIME_SECRETS_DIR:?Select the Billing trust directory}:/run/secrets:ro
   ai-service:
+    environment: !reset {}
     build:
       context: ../services/ai-service
       dockerfile: Dockerfile

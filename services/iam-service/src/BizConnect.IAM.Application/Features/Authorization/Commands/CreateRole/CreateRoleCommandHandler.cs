@@ -6,7 +6,8 @@ using MediatR;
 
 namespace BizConnect.IAM.Application.Features.Authorization.Commands.CreateRole;
 
-/// <summary>Creates a custom role owned by one association; a missing code is generated from the name.</summary>
+/// <summary>Creates a custom role owned by one association, with its permissions in the same transaction; a missing code is
+/// generated from the name, and the name must be new in the association.</summary>
 public sealed class CreateRoleCommandHandler(IAuthorizationStore store, RoleActions roles, TimeProvider clock)
     : IRequestHandler<CreateRoleCommand, RoleView>
 {
@@ -22,8 +23,21 @@ public sealed class CreateRoleCommandHandler(IAuthorizationStore store, RoleActi
         await roles.RequireAsync("iam.roles.manage", ScopeRules.Owner(role), cancel);
         if (generated) role.Code = await roles.UniqueCodeAsync(ScopeRules.RoleCodeFromName(role.Name), role, cancel);
         if (await store.RoleCodeExistsAsync(role.Code, role.OwnerScopeType, role.OwnerScopeId, cancel)) throw new IamException("ROLE_CODE_ALREADY_EXISTS", ErrorKind.Conflict);
+        await roles.RequireUniqueNameAsync(role, role.Name, cancel);
+        var codes = request.PermissionCodes is { Count: > 0 } requested
+            ? await GrantableAsync(requested, role, cancel) : [];
         store.Add(role);
         roles.Event("CustomRoleCreated", "Role", role.RoleId, new { role.RoleId, role.Code, role.OwnerScopeType, role.OwnerScopeId, ActorId = roles.Actor });
-        return ScopeRules.View(role);
+        if (codes.Length == 0) return ScopeRules.View(role);
+        await store.ReplacePermissionsAsync(role, codes, roles.Actor, clock.GetUtcNow(), cancel);
+        roles.Event("RolePermissionsChanged", "Role", role.RoleId, new { role.RoleId, ActorId = roles.Actor, role.OwnerScopeType, role.OwnerScopeId, PermissionCodes = codes });
+        // The permission grant is a second write of the new row, which advances its version once.
+        return ScopeRules.View(role) with { Version = role.Version + 1 };
     }, ct);
+
+    private async Task<string[]> GrantableAsync(IReadOnlyList<string> requested, Role role, CancellationToken ct)
+    {
+        await roles.RequireAsync("iam.role_permissions.manage", ScopeRules.Owner(role), ct);
+        return await roles.PermissionCodesAsync(requested, role, ct);
+    }
 }

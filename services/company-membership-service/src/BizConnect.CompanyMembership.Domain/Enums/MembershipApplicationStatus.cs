@@ -4,9 +4,10 @@ namespace BizConnect.CompanyMembership.Domain.Enums;
 
 public enum MembershipApplicationStatus
 {
-    DRAFT,
     SUBMITTED,
     APPROVED,
     REJECTED,
-    WITHDRAWN
+    WITHDRAWN,
+    /// <summary>The association did not decide before the review deadline; the company may apply again.</summary>
+    EXPIRED
 }

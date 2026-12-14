@@ -25,6 +25,10 @@ public static class InAppTopics
             [EventPublished] = ("Sự kiện mới của hiệp hội", "community-event-service"),
             ["VOTING_OPENED"] = ("Mời tham gia biểu quyết", "community-event-service"),
             ["VOTING_RESULTS_PUBLISHED"] = ("Đã công bố kết quả biểu quyết", "community-event-service"),
+            // A voting session was cancelled (with the association's reason) or reminds members who have not voted yet.
+            ["VOTING_UPDATED"] = ("Cập nhật biểu quyết", "community-event-service"),
+            // A survey was cancelled (with the association's reason) or reminds members who have not answered yet.
+            ["SURVEY_UPDATED"] = ("Cập nhật khảo sát", "community-event-service"),
             ["EVENT_REGISTRATION_UPDATED"] = ("Đăng ký sự kiện đã được cập nhật", "community-event-service"),
             ["SURVEY_OPENED"] = ("Khảo sát mới của hiệp hội", "community-event-service"),
             ["ARTICLE_PUBLISHED"] = ("Tin tức mới của hiệp hội", "community-event-service"),

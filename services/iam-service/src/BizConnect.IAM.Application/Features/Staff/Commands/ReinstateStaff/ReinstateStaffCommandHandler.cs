@@ -17,7 +17,7 @@ public sealed class ReinstateStaffCommandHandler(IAuthorizationStore transaction
         {
             var (accountId, request) = (command.AccountId, command.Request);
             var target = new Scope(request.TargetScopeType, request.TargetScopeId);
-            var role = await delegation.ValidateAsync(staff.Actor, staff.Session, request.RoleId, target, cancel);
+            var role = await delegation.ValidateAsync(staff.Actor, staff.Session, request.RoleId, target, cancel, requirePermissions: true);
             if ((await transactions.AssignmentsAsync(target, accountId, null, null, 1, 1, cancel)).Total == 0)
                 throw new IamException("STAFF_ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
             var account = await accounts.LockAccountAsync(accountId, cancel) ?? throw new IamException("STAFF_ACCOUNT_NOT_FOUND", ErrorKind.NotFound);

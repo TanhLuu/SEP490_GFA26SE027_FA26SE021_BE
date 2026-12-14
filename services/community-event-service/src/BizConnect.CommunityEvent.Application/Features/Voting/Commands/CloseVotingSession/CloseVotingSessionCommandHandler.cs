@@ -16,7 +16,9 @@ public sealed class CloseVotingSessionCommandHandler(TimeProvider clock, ICommun
         await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_MANAGE, ct);
         return await VotingAccess.WithLockAsync(repository, outbox, tenant, id, s =>
         {
-            VotingSessionRules.Close(s, clock.GetUtcNow());
+            VotingSessionRules.CloseEarly(s, message.Reason, clock.GetUtcNow());
+            if (s.CloseReason is not null)
+                outbox.Append(CommunityLifecycleMessages.VotingUpdate(s, $"Biểu quyết đã kết thúc sớm. Lý do: {s.CloseReason}", clock.GetUtcNow()));
             return Task.FromResult(VotingDto.From(s));
         }, ct);
     }

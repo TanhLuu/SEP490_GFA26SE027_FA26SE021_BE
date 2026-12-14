@@ -56,7 +56,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
 | --- | --- | --- | --- | --- |
 | `companyId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/companies/{companyId:guid}/membership-applications` |
-| `status` | query | `enum (string)` | Default: `null` | Giá trị: `DRAFT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN` |
+| `status` | query | `enum (string)` | Default: `null` | Giá trị: `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `EXPIRED` |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
 
@@ -77,6 +77,7 @@ Schema `MembershipPage` (ví dụ):
       "status": "APPROVED",
       "submittedByAccountId": "11111111-1111-4111-8111-111111111111",
       "submittedAt": null,
+      "expiresAt": "2027-01-12T23:59:59.999+07:00",
       "reviewedByAccountId": null,
       "reviewedAt": null,
       "decisionReason": null,
@@ -99,9 +100,10 @@ Schema `MembershipPage` (ví dụ):
 | `items[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].invitationId` | Trường `InvitationId` của `MembershipPage` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
-| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN` | `"APPROVED"` |
+| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `EXPIRED` | `"APPROVED"` |
 | `items[].submittedByAccountId` | Trường `SubmittedByAccountId` của `MembershipPage` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].submittedAt` | Trường `SubmittedAt` của `MembershipPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].expiresAt` | Hạn xét duyệt: hết ngày thứ 30 sau khi gửi (giờ Việt Nam); quá hạn mà hiệp hội chưa xét thì trạng thái đọc là `EXPIRED` | `string (ISO-8601)` | Cho phép null | Xem Validation | `"2027-01-12T23:59:59.999+07:00"` |
 | `items[].reviewedByAccountId` | Trường `ReviewedByAccountId` của `MembershipPage` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].reviewedAt` | Trường `ReviewedAt` của `MembershipPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].decisionReason` | Trường `DecisionReason` của `MembershipPage` | `string` | Cho phép null | Xem Validation | `null` |
@@ -410,6 +412,8 @@ Action: `Options`.
 
 Đọc/tra cứu thao tác `Options` của `CompanyMembershipIntakeController`. Luồng được xử lý bởi `GetMembershipOptionsQuery`.
 
+Khuyến mãi mà doanh nghiệp đã dùng (kể cả trước khi rời hội rồi gia nhập lại) không còn được trả trong `promotion` của gói (BR80).
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -449,7 +453,7 @@ Không có body theo chữ ký action; dùng path/query/header trong bảng trê
 
 ### Response sample
 
-Schema `MembershipOptions` (ví dụ):
+Schema `MembershipOptions` (ví dụ). Mỗi gói trả thêm `effectiveAiQuestionsPerMonth`, giống API danh sách/chi tiết gói: số câu thực nhận bằng giá trị nhỏ hơn giữa hạn mức gói hội viên và gói nền tảng; null khi không đọc được Platform.
 ```json
 {
   "packages": [
@@ -490,7 +494,7 @@ Schema `MembershipOptions` (ví dụ):
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `packages` | Trường `Packages` của `MembershipOptions` | `array<MembershipPackage>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
+| `packages` | Trường `Packages` của `MembershipOptions` | `array<MembershipPackageView>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `packages[].packageId` | Trường `PackageId` của `MembershipOptions` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `packages[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `packages[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
@@ -501,6 +505,7 @@ Schema `MembershipOptions` (ví dụ):
 | `packages[].currentVersion` | Trường `CurrentVersion` của `MembershipOptions` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `packages[].currentVersionId` | Trường `CurrentVersionId` của `MembershipOptions` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `packages[].aiQuestionsPerMonth` | Trường `AiQuestionsPerMonth` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
+| `packages[].effectiveAiQuestionsPerMonth` | Số câu AI thực nhận theo hạn mức gói nền tảng; giá trị gói để trống thì dùng hạn mức nền tảng | `integer (int64)` | Null khi không đọc được Platform | Không thay đổi hạn mức đã lưu của gói | `30` |
 | `packages[].connectionRequestsPerMonth` | Trường `ConnectionRequestsPerMonth` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `packages[].meetingRequestsPerMonth` | Trường `MeetingRequestsPerMonth` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `packages[].maxOpenBusinessNeeds` | Trường `MaxOpenBusinessNeeds` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
@@ -667,6 +672,8 @@ Action: `Create`.
 
 Thực hiện thao tác `Create` của `CompanyMembershipIntakeController`. Luồng được xử lý bởi `CreateApplicationCommand`.
 
+Yêu cầu được gửi ngay khi tạo (trạng thái `SUBMITTED`, không có bản nháp). Hiệp hội có 30 ngày để xét duyệt: `expiresAt` là hết ngày thứ 30 theo giờ Việt Nam; quá hạn mà chưa được xét thì yêu cầu đọc là `EXPIRED` và doanh nghiệp có thể gửi yêu cầu mới.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -726,6 +733,7 @@ Schema `MembershipApplicationView` (ví dụ):
     "status": "APPROVED",
     "submittedByAccountId": "11111111-1111-4111-8111-111111111111",
     "submittedAt": null,
+    "expiresAt": "2027-01-12T23:59:59.999+07:00",
     "reviewedByAccountId": null,
     "reviewedAt": null,
     "decisionReason": null,
@@ -771,9 +779,10 @@ Schema `MembershipApplicationView` (ví dụ):
 | `application.tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `application.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `application.invitationId` | Trường `InvitationId` của `MembershipApplicationView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
-| `application.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN` | `"APPROVED"` |
+| `application.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `EXPIRED` | `"APPROVED"` |
 | `application.submittedByAccountId` | Trường `SubmittedByAccountId` của `MembershipApplicationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `application.submittedAt` | Trường `SubmittedAt` của `MembershipApplicationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `application.expiresAt` | Hạn xét duyệt: hết ngày thứ 30 sau khi gửi (giờ Việt Nam); quá hạn mà hiệp hội chưa xét thì trạng thái đọc là `EXPIRED` | `string (ISO-8601)` | Cho phép null | Xem Validation | `"2027-01-12T23:59:59.999+07:00"` |
 | `application.reviewedByAccountId` | Trường `ReviewedByAccountId` của `MembershipApplicationView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `application.reviewedAt` | Trường `ReviewedAt` của `MembershipApplicationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `application.decisionReason` | Trường `DecisionReason` của `MembershipApplicationView` | `string` | Cho phép null | Xem Validation | `null` |

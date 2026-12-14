@@ -20,6 +20,15 @@ public sealed class CreateSurveyCommandHandlerTests
         new CreateSurveyCommandHandler(store, actor, access, clock, membership).Handle(request, ct);
 
     [Fact]
+    public async Task ASurveyNeedsAClosingTime()
+    {
+        var error = await Assert.ThrowsAsync<BizConnect.CommunityEvent.Domain.Exceptions.InputValidationException>(() => Create(new(TestData.Tenant, SurveyData.Request() with { ClosesAt = null })));
+
+        Assert.Equal("SURVEY_CLOSES_AT_REQUIRED", error.Code);
+        Assert.Empty(store.Surveys);
+    }
+
+    [Fact]
     public async Task RejectsForeignAudience()
     {
         membership.ValidAudience = false;

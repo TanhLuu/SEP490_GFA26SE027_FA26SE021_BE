@@ -9,7 +9,7 @@ from app.features.assistant import handlers
 from app.features.assistant.commands import CreateConversationCommand
 from app.features.integration.schemas import ConversationCreateBody
 from tests.common.data import NOW
-from tests.common.fakes import database, no_database
+from tests.common.fakes import database
 
 
 def create(db, actor="account-123", expires_at=None, tenant=None):

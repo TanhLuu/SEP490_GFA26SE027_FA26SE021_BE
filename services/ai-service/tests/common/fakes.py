@@ -77,7 +77,7 @@ def no_database():
 
 def provider_row(**overrides):
     values = dict(id=uuid4(), code="ollama", display_name="Ollama", base_url="http://ollama:11434/v1", is_enabled=True,
-                  created_at=NOW, updated_at=NOW)
+                  max_concurrency=2, created_at=NOW, updated_at=NOW)
     values.update(overrides)
     return AiProvider(**values)
 
@@ -87,13 +87,6 @@ def model_body(**overrides):
                   context_window=8192, max_output_tokens=1024, is_enabled=True)
     values.update(overrides)
     return ModelBody(**values)
-
-
-def usage(**overrides):
-    values = dict(answer_style="STANDARD", question_max_chars=1000, cache_enabled=True, cache_seconds=300, max_failovers=2,
-                  matching_requests_per_company_minute=30, model_max_concurrency=1)
-    values.update(overrides)
-    return values
 
 
 def service_returning(module, name, method, result=None, error=None):

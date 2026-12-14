@@ -3,6 +3,8 @@
 Company-Membership — doanh nghiệp và hội viên.
 Nhóm API `CompanyVerificationController`.
 
+Hồ sơ chứa tối đa 20 tệp, 5 tệp mỗi loại, tính theo tệp đang có trong hồ sơ. Khi hồ sơ chờ doanh nghiệp, mọi tệp đều gỡ được, kể cả tệp đã gửi duyệt: tệp đó chỉ được đánh dấu `removedAt`, không tính vào giới hạn hay điều kiện đủ giấy tờ, và SA vẫn thấy trong màn xem hồ sơ của mình (doanh nghiệp không thấy nữa). SA chủ động tạm ngưng hoặc khôi phục doanh nghiệp sẽ thu hồi quyền tự khôi phục của các hồ sơ xác minh; duyệt hoặc rút hồ sơ cũ không mở lại một lần tạm ngưng do SA quyết định riêng.
+
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
 ## Mục lục API
@@ -199,6 +201,7 @@ Schema `array<VerificationCaseView>` (ví dụ):
 | `[].uploadableDocuments` | Trường `UploadableDocuments` của `IReadOnlyList` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `[].uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `[].uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `[].uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -496,6 +499,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -820,6 +824,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -1164,6 +1169,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -1493,6 +1499,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -1826,6 +1833,7 @@ Schema `VerificationCaseView` (ví dụ):
 | `uploadableDocuments` | Trường `UploadableDocuments` của `VerificationCaseView` | `array<DocumentTypeRequirement>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","name":"Ví dụ"}]` |
 | `uploadableDocuments[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `uploadableDocuments[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `uploadableDocuments[].description` | Hướng dẫn nộp của loại giấy tờ | `string` | Có | Tùy chọn | `"Chụp đủ 2 mặt"` |
 
 ### Validation
 
@@ -2074,7 +2082,7 @@ Schema `CompanyVerificationDocumentView` (ví dụ):
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `DOCUMENT_LIMIT_REACHED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `DOCUMENT_TYPE_ALREADY_UPLOADED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `DOCUMENT_TYPE_FILE_LIMIT_REACHED` | Loại giấy tờ đã đủ 5 tệp đang có trong hồ sơ. |
 | 409 | `DOCUMENT_TYPE_NOT_ACTIVE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `DOCUMENT_TYPE_NOT_REQUESTED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2278,7 +2286,6 @@ Không có body JSON.
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `DOCUMENT_ALREADY_SUBMITTED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `REGISTRATION_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `UNIQUE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

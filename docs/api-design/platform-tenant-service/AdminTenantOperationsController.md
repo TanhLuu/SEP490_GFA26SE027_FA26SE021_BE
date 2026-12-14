@@ -202,6 +202,8 @@ Action: `Restore`.
 
 Thực hiện thao tác `Restore` của `AdminTenantOperationsController`. Luồng được xử lý bởi `ChangeTenantSuspensionCommand`.
 
+Khôi phục hiệp hội thu hồi quyền tự khôi phục của hồ sơ pháp lý, và yêu cầu xác minh lại đang quá hạn được cấp hạn mới 14 ngày để hiệp hội không bị tạm ngưng lại ngay ở lượt quét kế tiếp.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |

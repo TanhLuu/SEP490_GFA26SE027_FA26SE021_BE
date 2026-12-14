@@ -233,12 +233,6 @@ Schema `PlatformPlanDetailResponse` (ví dụ):
           "unit": "Ví dụ",
           "limitValue": 1
         }
-      ],
-      "aiModels": [
-        {
-          "providerCode": "EXAMPLE",
-          "modelCode": "EXAMPLE"
-        }
       ]
     }
   ]
@@ -273,9 +267,6 @@ Schema `PlatformPlanDetailResponse` (ví dụ):
 | `versions[].quotas[].name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `versions[].quotas[].unit` | Trường `Unit` của `PlatformPlanDetailResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `versions[].quotas[].limitValue` | Trường `LimitValue` của `PlatformPlanDetailResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `versions[].aiModels` | Trường `AiModels` của `PlatformPlanDetailResponse` | `array<PlanAiModel>` | Cho phép null | Xem Validation | `[{"providerCode":"EXAMPLE","modelCode":"EXAMPLE"}]` |
-| `versions[].aiModels[].providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `versions[].aiModels[].modelCode` | Trường `ModelCode` của `PlatformPlanDetailResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 
 ### Validation
 

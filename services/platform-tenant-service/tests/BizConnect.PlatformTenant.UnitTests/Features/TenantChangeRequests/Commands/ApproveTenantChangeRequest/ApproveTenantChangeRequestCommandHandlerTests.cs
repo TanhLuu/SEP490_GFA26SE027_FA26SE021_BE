@@ -52,4 +52,35 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         await Assert.ThrowsAsync<ConflictException>(() => Approve(row, row.Version - 1));
     }
 
+    [Fact]
+    public async Task ApprovedTaxIdReplacesTheCurrentOneAndIsRecorded()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        _w.Store.Tenant.TaxId = "0123456789"; // collected before the check digit was verified
+        var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
+        row.ProposedDisplayName = null;
+        row.ProposedTaxId = "0101248141";
+
+        await Approve(row);
+
+        Assert.Equal("0101248141", _w.Store.Tenant.TaxId);
+        var change = Assert.Single(_w.Store.Changes);
+        Assert.Equal(("TAX_ID", "0123456789", "0101248141"), (change.Field, change.OldValue, change.NewValue));
+    }
+
+    [Fact]
+    public async Task TaxIdTakenSinceSubmissionIsNotApproved()
+    {
+        _w.Actor.IsSuperAdmin = true;
+        var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
+        row.ProposedTaxId = "0101248141";
+        _w.Store.TakenTaxIds.Add("0101248141");
+
+        await Assert.ThrowsAsync<ConflictException>(() => Approve(row));
+
+        Assert.Equal(TenantChangeRequestStatus.SUBMITTED, row.Status);
+        Assert.Null(_w.Store.Tenant.TaxId);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
 }

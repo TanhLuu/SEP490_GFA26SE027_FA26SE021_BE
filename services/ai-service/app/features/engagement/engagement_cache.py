@@ -27,7 +27,7 @@ def request_identity(request, summary, prompt, settings):
             semantic_min_score=settings.rag_semantic_min_score,
             association_document_source_type=settings.association_document_source_type),
         output_max_chars=settings.engagement_max_rationale_chars, output_max_tokens=settings.engagement_max_output_tokens,
-        policy_fingerprint=getattr(settings, 'usage_policy_fingerprint', None))
+        policy_fingerprint=getattr(settings, 'runtime_settings_fingerprint', None))
 
 
 class EngagementResultCache:
@@ -70,7 +70,7 @@ class EngagementResultCache:
         try:
             async with self.database.sessions() as session:
                 entitlement = await require_entitlement(session, request.tenant_id)
-                models = await model_manifest(session, entitlement)
+                models = await model_manifest(session, entitlement, settings=self.settings)
                 if models is None:
                     return None
                 # Engagement has no approved uploaded-document allowlist, just like its real retriever.

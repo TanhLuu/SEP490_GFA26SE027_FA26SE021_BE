@@ -679,6 +679,7 @@ Schema `RegistrationDocumentTypeView` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 409 | `DOCUMENT_TYPE_REQUESTED` | Còn yêu cầu xác minh lại của doanh nghiệp (đang chờ hoặc đang duyệt) đòi loại giấy tờ này; không ngừng dùng, bỏ "dành cho doanh nghiệp" hay xóa được (BR77). |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
@@ -877,6 +878,7 @@ Không có body JSON.
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 409 | `DOCUMENT_TYPE_REQUESTED` | Còn yêu cầu xác minh lại của doanh nghiệp (đang chờ hoặc đang duyệt) đòi loại giấy tờ này; không ngừng dùng, bỏ "dành cho doanh nghiệp" hay xóa được (BR77). |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |

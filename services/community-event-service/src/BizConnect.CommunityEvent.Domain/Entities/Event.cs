@@ -24,5 +24,9 @@ public sealed class Event
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public long Version { get; set; }
+    /// <summary>Why the association cancelled the event after publishing it; registrants are told.</summary>
+    public string? CancellationReason { get; set; }
+    /// <summary>When registrants were reminded, one day before the start.</summary>
+    public DateTimeOffset? ReminderSentAt { get; set; }
     public IReadOnlyCollection<EventScheduleItem> Schedule => _schedule.AsReadOnly();
 }

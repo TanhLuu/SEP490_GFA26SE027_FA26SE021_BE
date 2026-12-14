@@ -20,8 +20,9 @@ class GroundedAssistantService:
     async def answer(self, request: AssistantRequest, *, service_subject: str | None = None,
                      on_delta: DeltaSink | None = None) -> ExecutionResult:
         from copy import copy
-        from app.features.entitlement.usage_policy import effective_settings
-        runtime = await effective_settings(self.grounded.execution.database, self.settings)
+        from app.features.execution.runtime_settings import pin_settings
+        from app.features.assistant.admission import admit_turn
+        runtime = pin_settings(self.settings)
         grounded = copy(self.grounded)
         grounded.settings = runtime
         grounded.execution = copy(self.grounded.execution)
@@ -34,8 +35,9 @@ class GroundedAssistantService:
 
         try:
             async with asyncio.timeout(runtime.document_workflow_timeout_seconds):
-                result = await service._answer(request, service_subject=service_subject,
-                    on_delta=hold_delta if on_delta is not None else None)
+                async with admit_turn(grounded.execution.database, runtime, getattr(request, 'tenant_id', None)):
+                    result = await service._answer(request, service_subject=service_subject,
+                        on_delta=hold_delta if on_delta is not None else None)
         except TimeoutError:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         # Apply the current language policy to replays too; old saved answers

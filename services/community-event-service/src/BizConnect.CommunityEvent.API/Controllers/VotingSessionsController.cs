@@ -39,9 +39,9 @@ public sealed class VotingSessionsController(ISender sender) : ControllerBase
     [HttpPost("{sessionId:guid}/open")]
     public Task<VotingDto> Open(Guid tenantId, Guid sessionId, VotingEligibilityRequest request, CancellationToken ct) => sender.Send(new OpenVotingSessionCommand(tenantId, sessionId, request), ct);
     [HttpPost("{sessionId:guid}/close")]
-    public Task<VotingDto> Close(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new CloseVotingSessionCommand(tenantId, sessionId), ct);
+    public Task<VotingDto> Close(Guid tenantId, Guid sessionId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] Application.Common.LifecycleReasonRequest? request, CancellationToken ct) => sender.Send(new CloseVotingSessionCommand(tenantId, sessionId, request?.Reason), ct);
     [HttpPost("{sessionId:guid}/cancel")]
-    public Task<VotingDto> Cancel(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new CancelVotingSessionCommand(tenantId, sessionId), ct);
+    public Task<VotingDto> Cancel(Guid tenantId, Guid sessionId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] Application.Common.LifecycleReasonRequest? request, CancellationToken ct) => sender.Send(new CancelVotingSessionCommand(tenantId, sessionId, request?.Reason), ct);
     [HttpPost("{sessionId:guid}/publish-results")]
     public Task<VotingDto> Publish(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new PublishVotingResultsCommand(tenantId, sessionId), ct);
     [HttpGet("{sessionId:guid}/results")]

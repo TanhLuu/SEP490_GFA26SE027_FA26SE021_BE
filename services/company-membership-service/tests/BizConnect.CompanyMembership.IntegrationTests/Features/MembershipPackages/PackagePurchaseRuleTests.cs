@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
+using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.IntegrationTests.Common;
 using BizConnect.CompanyMembership.IntegrationTests.Fixtures;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
+using BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMigrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +18,92 @@ namespace BizConnect.CompanyMembership.IntegrationTests.Features.MembershipPacka
 
 public sealed class PackagePurchaseRuleTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
+    [Fact]
+    public async Task DepartureRepairPreservesPurchasesMadeAfterRejoining()
+    {
+        var tenant = Guid.NewGuid();
+        var company = Guid.NewGuid();
+        await ProvisionTenantAsync(tenant);
+        await SeedCompanyAsync(company);
+        var (package, version) = await SeedPackageAsync(tenant);
+        var member = await SeedMembershipAsync(tenant, company, package.PackageId);
+        var leftAt = DateTimeOffset.UtcNow.AddDays(-5);
+        var old = await SeedSubscriptionAsync(tenant, member.MembershipId, version.PackageVersionId,
+            PackageSubscriptionStatus.PAID, leftAt.AddDays(30));
+        var fresh = await SeedSubscriptionAsync(tenant, member.MembershipId, version.PackageVersionId,
+            PackageSubscriptionStatus.PAID, DateTimeOffset.UtcNow);
+
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
+        var prepaid = await db.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == old.SubscriptionId);
+        prepaid.CreatedAt = leftAt.AddDays(-1);
+        db.MembershipHistories.Add(new()
+        {
+            HistoryId = Guid.NewGuid(), MembershipId = member.MembershipId, OccurredAt = leftAt,
+            EventType = "LEFT", FromStatus = MembershipStatus.ACTIVE, ToStatus = MembershipStatus.CANCELLED
+        });
+        await db.SaveChangesAsync();
+
+        var repair = Assert.Single(new EndDepartedMembershipTerms().UpOperations.OfType<SqlOperation>());
+        await db.Database.ExecuteSqlRawAsync(repair.Sql);
+        await db.Entry(prepaid).ReloadAsync();
+        Assert.Equal(prepaid.StartsAt, prepaid.ReplacedAt);
+        var current = await db.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == fresh.SubscriptionId);
+        Assert.Null(current.ReplacedAt);
+    }
+
+    [Fact]
+    public async Task LeavingAndRejoiningAllowsRepurchaseDespitePaidAndPrepaidHistory()
+    {
+        var tenant = Guid.NewGuid();
+        var company = Guid.NewGuid();
+        await ProvisionTenantAsync(tenant);
+        await SeedCompanyAsync(company);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
+            db.Set<BusinessRegistration>().Add(new()
+            {
+                RegistrationId = Guid.NewGuid(), CompanyId = company, ApplicantAccountId = Guid.NewGuid(),
+                Status = BusinessRegistrationStatus.APPROVED, CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow, Version = 1
+            });
+            await db.SaveChangesAsync();
+        }
+        var (package, version) = await SeedPackageAsync(tenant);
+        var member = await SeedMembershipAsync(tenant, company, package.PackageId);
+        var start = DateTimeOffset.UtcNow.AddDays(-30);
+        foreach (var date in new[] { start, start.AddYears(1) })
+            await SeedSubscriptionAsync(tenant, member.MembershipId, version.PackageVersionId, PackageSubscriptionStatus.PAID, date);
+
+        var route = $"/api/companies/{company}/memberships/{member.MembershipId}";
+        var owner = TestIamIdentity.RegisterBusinessOwner(company);
+        AuthenticateAs(owner);
+        using var left = await Client.PostAsJsonAsync($"{route}/leave", new { member.Version });
+        Assert.True(left.IsSuccessStatusCode, await left.Content.ReadAsStringAsync());
+
+        var app = await SeedApplicationAsync(tenant, company);
+        AuthenticateAs(TestIamIdentity.RegisterAssociationAdmin(tenant));
+        using var approved = await Client.PostAsJsonAsync(
+            $"/api/association/tenants/{tenant}/membership-applications/{app.ApplicationId}/approve", new { app.Version });
+        Assert.True(approved.IsSuccessStatusCode, await approved.Content.ReadAsStringAsync());
+
+        AuthenticateAs(owner);
+        using var purchase = await Client.PostAsJsonAsync($"{route}/package-subscriptions",
+            new PackagePurchaseInput { PackageVersionId = version.PackageVersionId, ClientRequestId = Guid.NewGuid() });
+        Assert.True(purchase.IsSuccessStatusCode, await purchase.Content.ReadAsStringAsync());
+        using var data = TenantData.ForTenant(tenant);
+        using var check = Factory.Services.CreateScope();
+        var terms = await check.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>()
+            .MembershipPackageSubscriptions.Where(x => x.MembershipId == member.MembershipId).ToListAsync();
+        var history = terms.Where(x => x.Status == PackageSubscriptionStatus.PAID).OrderBy(x => x.StartsAt).ToList();
+        Assert.Equal(2, history.Count);
+        Assert.True(history[0].ReplacedAt > history[0].StartsAt && history[0].ReplacedAt < history[0].EndsAt);
+        Assert.Equal(history[1].StartsAt, history[1].ReplacedAt);
+        Assert.NotNull(Assert.Single(terms, x => x.Status == PackageSubscriptionStatus.PENDING).BillingInvoiceId);
+    }
+
     [Fact]
     public async Task PurchasePackage_WhenPendingPurchaseExists_Returns409PendingPurchaseExists()
     {

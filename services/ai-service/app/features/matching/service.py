@@ -50,9 +50,9 @@ class RecommendationService:
 
     @scoped_feature(MATCHING)
     async def recommend(self, request: MatchRequest) -> RecommendationResponse:
-        from app.features.entitlement.usage_policy import effective_settings
+        from app.features.execution.runtime_settings import pin_settings
         from app.features.matching.matching_rate import admit
-        runtime = await effective_settings(self.database, self.settings)
+        runtime = pin_settings(self.settings)
         if request.owner_company_id.int == 0:
             raise ExecutionError(ErrorCode.MATCH_INVALID_INPUT)
         await admit(self.database, request.tenant_id, request.owner_company_id, runtime.matching_requests_per_company_minute)

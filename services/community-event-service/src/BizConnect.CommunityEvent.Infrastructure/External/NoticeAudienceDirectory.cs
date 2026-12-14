@@ -17,7 +17,7 @@ public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, Communit
 {
     private const int MaxCountPages = 100;
 
-    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, CancellationToken ct)
+    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct)
     {
         // An unsupported audience must never broaden to all members.
         var filter = notice.AudienceType switch
@@ -27,7 +27,7 @@ public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, Communit
             NoticeAudienceType.EXPIRING_MEMBERS when notice.ExpiringWithinDays is { } days => $"&expiringWithinDays={days}",
             _ => throw new ExternalDependencyUnavailableException()
         };
-        return ReadAsync(notice.TenantId, page, filter, ct);
+        return ReadAsync(notice.TenantId, page, after, filter, ct);
     }
 
     public async Task<int?> CountAsync(Guid tenant, CancellationToken ct)
@@ -35,12 +35,14 @@ public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, Communit
         try
         {
             var total = 0;
+            Guid? after = null;
             for (var page = 1; page <= MaxCountPages; page++)
             {
-                var found = await ReadAsync(tenant, page, "", ct);
+                var found = await ReadAsync(tenant, page, after, "", ct);
                 total += found.Owners.Select(x => x.AccountId).Distinct().Count();
                 if (!found.HasMore)
                     return total;
+                after = found.NextAfter;
             }
             return null;
         }
@@ -50,12 +52,12 @@ public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, Communit
         }
     }
 
-    private async Task<NoticeAudiencePage> ReadAsync(Guid tenant, int page, string filter, CancellationToken ct)
+    private async Task<NoticeAudiencePage> ReadAsync(Guid tenant, int page, Guid? after, string filter, CancellationToken ct)
     {
         if (page is < 1 or > 10000)
             throw new ExternalDependencyUnavailableException();
         var endpoint = CommunityHttp.Endpoint(config, environment, "CompanyMembership");
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}{filter}"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/community/tenants/{tenant:D}/member-owner-accounts?page={page}{filter}{MemberOwnerCursor.Query(after)}"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.CreateMachineToken(tenant, "company-membership-service"));
         try
         {
@@ -70,7 +72,7 @@ public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, Communit
             var items = owners.EnumerateArray().Select(x => new NoticeOwner(x.GetProperty("companyId").GetGuid(), x.GetProperty("accountId").GetGuid())).ToArray();
             if (items.Any(x => x.CompanyId == Guid.Empty || x.AccountId == Guid.Empty))
                 throw new ExternalDependencyUnavailableException();
-            return new(items, data.GetProperty("hasMore").GetBoolean());
+            return new(items, data.GetProperty("hasMore").GetBoolean(), MemberOwnerCursor.Next(data));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

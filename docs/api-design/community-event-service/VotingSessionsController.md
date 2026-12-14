@@ -317,9 +317,10 @@ Schema `PageResult` (ví dụ):
     {
       "votingSessionId": "11111111-1111-4111-8111-111111111111",
       "title": "Ví dụ",
-      "status": "DRAFT",
+      "status": "CLOSED",
       "opensAt": "2026-11-22T09:00:00+07:00",
-      "closesAt": "2026-11-22T09:00:00+07:00",
+      "closesAt": "2026-11-22T17:00:00+07:00",
+      "closedAt": "2026-11-22T15:00:00+07:00",
       "hasVoted": false
     }
   ],
@@ -334,9 +335,10 @@ Schema `PageResult` (ví dụ):
 | `items` | Danh sách kết quả | `array<VotingSummary>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `items[].votingSessionId` | Trường `VotingSessionId` của `PageResult` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].title` | Trường `Title` của `PageResult` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED` | `"DRAFT"` |
+| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED` | `"CLOSED"` |
 | `items[].opensAt` | Trường `OpensAt` của `PageResult` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `items[].closesAt` | Trường `ClosesAt` của `PageResult` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].closesAt` | Hạn nhận phiếu theo lịch | `string (ISO-8601)` | Không nullable theo kiểu | Sau `opensAt` | `"2026-11-22T17:00:00+07:00"` |
+| `items[].closedAt` | Thời điểm máy chủ ghi nhận đóng phiên | `string (ISO-8601)` | Cho phép null | Có thể khác `closesAt` | `"2026-11-22T15:00:00+07:00"` |
 | `items[].hasVoted` | Trường `HasVoted` của `PageResult` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `totalCount` | Tổng số phần tử | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -897,6 +899,8 @@ Action: `Open`.
 
 Thực hiện thao tác `Open` của `VotingSessionsController`. Luồng được xử lý bởi `OpenVotingSessionCommand`.
 
+Mở phiên khóa cấu hình. Danh sách bỏ phiếu được chốt tại thời điểm bắt đầu (`opensAt`): nếu đã qua giờ bắt đầu thì chốt ngay, nếu chưa thì tiến trình nền chốt đúng lúc bắt đầu từ các hội viên còn hiệu lực khi đó; `eligibilitySnapshottedAt` là null cho đến lúc chốt. Thông báo mời bỏ phiếu (`VOTING_OPENED`) gửi khi chốt danh sách. Bản nháp đã quá thời điểm đóng không mở được (`COMMUNITY_TIME_EXPIRED`). Một ngày trước khi đóng, doanh nghiệp chưa bỏ phiếu nhận nhắc nhở (`VOTING_UPDATED`) nếu phiên kéo dài hơn một ngày.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -997,6 +1001,7 @@ Schema `VotingDto` (ví dụ):
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
+| 400 | `COMMUNITY_TIME_EXPIRED` | Đã quá thời gian – cần sửa lại thời gian đóng trước khi mở. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1119,7 +1124,7 @@ Action: `Close`.
 
 ### Overview
 
-Đóng phiên đang mở. Với `PUBLISHED_AFTER_CLOSE`, kết quả tổng hợp được công bố trong cùng giao dịch và `publishedAt` bằng `closedAt`. Với `INTERNAL_ONLY`, `publishedAt` là null. Worker áp dụng cùng quy tắc khi phiên hết giờ.
+Đóng phiên đang mở. Với `PUBLISHED_AFTER_CLOSE`, kết quả tổng hợp được công bố trong cùng giao dịch và `publishedAt` bằng `closedAt`. Với `INTERNAL_ONLY`, `publishedAt` là null. Worker áp dụng cùng quy tắc khi phiên hết giờ. Đóng trước `closesAt` (đóng sớm) phải có lý do: lý do lưu ở `closeReason` và gửi kèm thông báo `VOTING_UPDATED` cho hội viên đủ điều kiện. Phiên chưa đến giờ bắt đầu không đóng được, chỉ hủy.
 
 ### API Specification
 
@@ -1130,7 +1135,7 @@ Action: `Close`.
 | URL service (Compose Development) | `http://localhost:5401/api/tenants/{tenantId}/voting-sessions/{sessionId}/close` |
 | URL Gateway | `http://localhost:5001/community-event/api/tenants/{tenantId}/voting-sessions/{sessionId}/close` |
 | Xác thực / permission | Công khai theo metadata ASP.NET. |
-| Content-Type request | Không có body JSON |
+| Content-Type request | application/json (tùy chọn) |
 | HTTP thành công | 200 |
 | Response | JSON / DTO |
 
@@ -1153,7 +1158,16 @@ Accept: application/json
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/close` |
 | `sessionId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/close` |
 
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+Body `request` — `LifecycleReasonRequest` (tùy chọn, có thể bỏ trống body):
+```json
+{
+  "reason": "Đã đủ số phiếu"
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `reason` | Lý do; gửi kèm thông báo cho người liên quan | `string` | Bắt buộc khi đóng trước `closesAt` | Tối đa 500 ký tự, không chứa ký tự điều khiển | `"Đã đủ số phiếu"` |
 
 ### Response sample
 
@@ -1213,6 +1227,8 @@ Schema `VotingDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 400 | `COMMUNITY_TEXT_INVALID` | Thiếu lý do khi đóng sớm, hoặc lý do quá 500 ký tự. |
+| 409 | `VotingStateException` | Phiên chưa mở hoặc chưa đến giờ bắt đầu. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1326,6 +1342,8 @@ Action: `Cancel`.
 
 Thực hiện thao tác `Cancel` của `VotingSessionsController`. Luồng được xử lý bởi `CancelVotingSessionCommand`.
 
+Hủy bản nháp không cần lý do. Hủy phiên đang mở phải có lý do (`cancellationReason`): phiếu đã bỏ được giữ để đối chiếu nhưng kết quả không bao giờ được công bố; hội viên đủ điều kiện nhận thông báo `VOTING_UPDATED` kèm lý do.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1335,7 +1353,7 @@ Thực hiện thao tác `Cancel` của `VotingSessionsController`. Luồng đư�
 | URL service (Compose Development) | `http://localhost:5401/api/tenants/{tenantId}/voting-sessions/{sessionId}/cancel` |
 | URL Gateway | `http://localhost:5001/community-event/api/tenants/{tenantId}/voting-sessions/{sessionId}/cancel` |
 | Xác thực / permission | Công khai theo metadata ASP.NET. |
-| Content-Type request | Không có body JSON |
+| Content-Type request | application/json (tùy chọn) |
 | HTTP thành công | 200 |
 | Response | JSON / DTO |
 
@@ -1358,7 +1376,16 @@ Accept: application/json
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/cancel` |
 | `sessionId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/cancel` |
 
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+Body `request` — `LifecycleReasonRequest` (tùy chọn, có thể bỏ trống body):
+```json
+{
+  "reason": "Sai nội dung phương án"
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `reason` | Lý do; gửi kèm thông báo cho người liên quan | `string` | Bắt buộc khi phiên đang mở | Tối đa 500 ký tự, không chứa ký tự điều khiển | `"Sai nội dung phương án"` |
 
 ### Response sample
 
@@ -1418,6 +1445,7 @@ Schema `VotingDto` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
+| 400 | `COMMUNITY_TEXT_INVALID` | Thiếu lý do khi hủy phiên đang mở, hoặc lý do quá 500 ký tự. |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2149,9 +2177,10 @@ Schema `PageResult` (ví dụ):
     {
       "votingSessionId": "11111111-1111-4111-8111-111111111111",
       "title": "Ví dụ",
-      "status": "DRAFT",
+      "status": "CLOSED",
       "opensAt": "2026-11-22T09:00:00+07:00",
-      "closesAt": "2026-11-22T09:00:00+07:00",
+      "closesAt": "2026-11-22T17:00:00+07:00",
+      "closedAt": "2026-11-22T15:00:00+07:00",
       "hasVoted": false
     }
   ],
@@ -2166,9 +2195,10 @@ Schema `PageResult` (ví dụ):
 | `items` | Danh sách kết quả | `array<VotingSummary>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `items[].votingSessionId` | Trường `VotingSessionId` của `PageResult` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].title` | Trường `Title` của `PageResult` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED` | `"DRAFT"` |
+| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED` | `"CLOSED"` |
 | `items[].opensAt` | Trường `OpensAt` của `PageResult` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `items[].closesAt` | Trường `ClosesAt` của `PageResult` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].closesAt` | Hạn nhận phiếu theo lịch | `string (ISO-8601)` | Không nullable theo kiểu | Sau `opensAt` | `"2026-11-22T17:00:00+07:00"` |
+| `items[].closedAt` | Thời điểm máy chủ ghi nhận đóng phiên | `string (ISO-8601)` | Cho phép null | Có thể khác `closesAt` | `"2026-11-22T15:00:00+07:00"` |
 | `items[].hasVoted` | Trường `HasVoted` của `PageResult` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `totalCount` | Tổng số phần tử | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -2334,11 +2364,12 @@ Schema `VotingParticipationDto` (ví dụ):
 {
   "votingSessionId": "11111111-1111-4111-8111-111111111111",
   "title": "Ví dụ",
-  "status": "DRAFT",
-  "eligible": false,
+  "status": "CLOSED",
+  "eligible": true,
   "hasVoted": false,
   "opensAt": "2026-11-22T09:00:00+07:00",
-  "closesAt": "2026-11-22T09:00:00+07:00",
+  "closesAt": "2026-11-22T17:00:00+07:00",
+  "closedAt": "2026-11-22T15:00:00+07:00",
   "options": [
     {
       "votingOptionId": "11111111-1111-4111-8111-111111111111",
@@ -2349,7 +2380,11 @@ Schema `VotingParticipationDto` (ví dụ):
   "description": null,
   "decisionRule": null,
   "thresholdPercent": null,
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "cancellationReason": null,
+  "closeReason": "Đại hội kết thúc sớm.",
+  "resultVisibility": "PUBLISHED_AFTER_CLOSE",
+  "publishedAt": "2026-11-22T15:00:00+07:00"
 }
 ```
 
@@ -2357,11 +2392,12 @@ Schema `VotingParticipationDto` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `votingSessionId` | Trường `VotingSessionId` của `VotingParticipationDto` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `title` | Trường `Title` của `VotingParticipationDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED` | `"DRAFT"` |
-| `eligible` | Trường `Eligible` của `VotingParticipationDto` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
+| `status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `OPEN`, `CLOSED`, `CANCELLED` | `"CLOSED"` |
+| `eligible` | Trường `Eligible` của `VotingParticipationDto` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
 | `hasVoted` | Trường `HasVoted` của `VotingParticipationDto` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `opensAt` | Trường `OpensAt` của `VotingParticipationDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `closesAt` | Trường `ClosesAt` của `VotingParticipationDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `closesAt` | Hạn nhận phiếu theo lịch | `string (ISO-8601)` | Không nullable theo kiểu | Sau `opensAt` | `"2026-11-22T17:00:00+07:00"` |
+| `closedAt` | Thời điểm máy chủ ghi nhận đóng phiên | `string (ISO-8601)` | Cho phép null | Có thể khác `closesAt` | `"2026-11-22T15:00:00+07:00"` |
 | `options` | Trường `Options` của `VotingParticipationDto` | `array<VotingOptionDto>` | Không nullable theo kiểu | Xem Validation | `[{"votingOptionId":"11111111-1111-4111-8111-111111111111","optionText":"Ví dụ","sortOrder":1}]` |
 | `options[].votingOptionId` | Trường `VotingOptionId` của `VotingParticipationDto` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `options[].optionText` | Trường `OptionText` của `VotingParticipationDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -2370,6 +2406,10 @@ Schema `VotingParticipationDto` (ví dụ):
 | `decisionRule` | Trường `DecisionRule` của `VotingParticipationDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `thresholdPercent` | Trường `ThresholdPercent` của `VotingParticipationDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingParticipationDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `cancellationReason` | Lý do hủy phiên | `string` | Cho phép null | Phiên đã hủy | `null` |
+| `closeReason` | Lý do đóng sớm | `string` | Cho phép null | Đóng trước `closesAt` | `"Đại hội kết thúc sớm."` |
+| `resultVisibility` | Phạm vi xem kết quả | `enum (string)` | Cho phép null | `INTERNAL_ONLY` hoặc `PUBLISHED_AFTER_CLOSE` | `"PUBLISHED_AFTER_CLOSE"` |
+| `publishedAt` | Thời điểm công bố cho hội viên | `string (ISO-8601)` | Cho phép null | Để trống khi chưa công bố hoặc chỉ dùng nội bộ | `"2026-11-22T15:00:00+07:00"` |
 
 ### Validation
 

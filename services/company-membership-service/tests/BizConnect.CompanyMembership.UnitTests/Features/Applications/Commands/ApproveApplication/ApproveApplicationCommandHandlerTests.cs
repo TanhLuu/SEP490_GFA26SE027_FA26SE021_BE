@@ -17,7 +17,7 @@ public sealed class ApproveApplicationCommandHandlerTests
     private MembershipApplication Seed(MembershipApplicationStatus status=MembershipApplicationStatus.SUBMITTED)
     {
         TestData.ApprovedBusiness(_store);
-        return _store.Seed(new MembershipApplication { ApplicationId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,Status=status,SubmittedByAccountId=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-1),UpdatedAt=TestData.Now.AddDays(-1),SubmittedAt=status==MembershipApplicationStatus.SUBMITTED ? TestData.Now.AddHours(-1) : null,Version=2 });
+        return _store.Seed(new MembershipApplication { ApplicationId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,Status=status,SubmittedByAccountId=TestData.AccountId,CreatedAt=TestData.Now.AddDays(-1),UpdatedAt=TestData.Now.AddDays(-1),SubmittedAt=status==MembershipApplicationStatus.SUBMITTED ? TestData.Now.AddHours(-1) : null,ExpiresAt=status==MembershipApplicationStatus.SUBMITTED ? TestData.Now.AddDays(29) : null,Version=2 });
     }
 
     private Task<MembershipApprovalResult> Approve(MembershipApplication row) =>
@@ -58,11 +58,12 @@ public sealed class ApproveApplicationCommandHandlerTests
     }
 
     [Fact]
-    public async Task DraftCannotBeApproved()
+    public async Task RequestPastItsReviewDeadlineCannotBeApproved()
     {
-        var row = Seed(MembershipApplicationStatus.DRAFT);
+        var row = Seed();
+        row.ExpiresAt = TestData.Now.AddSeconds(-1);
 
-        await Expect.Failure(() => Approve(row), "INVALID_APPLICATION_TRANSITION");
+        await Expect.Failure(() => Approve(row), "APPLICATION_EXPIRED", 409);
         Assert.Empty(_store.Rows<Membership>());
         Assert.Equal(0, _store.Saves);
     }

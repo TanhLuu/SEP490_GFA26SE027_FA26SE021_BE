@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Domain.Rules;
 using BizConnect.CompanyMembership.UnitTests.Common;
 using Xunit;
 using BizConnect.CompanyMembership.Application.Features.Applications;
@@ -63,6 +64,34 @@ public sealed class CreateInvitationCommandHandlerTests
 
         await Expect.Failure(() => Create(), "BUSINESS_OWNER_REQUIRED");
         Assert.Empty(_w.Store.Rows<MembershipInvitation>());
+    }
+
+    [Fact]
+    public async Task WithoutADeadlineTheInvitationExpiresAtTheEndOfTheThirtiethDay()
+    {
+        Business();
+
+        var result = await CreateExpiring(null);
+
+        Assert.Equal(MembershipInvitationRules.LatestDeadline(TestData.Now), result.Invitation.ExpiresAt);
+        Assert.True(result.Invitation.ExpiresAt >= TestData.Now.AddDays(30) && result.Invitation.ExpiresAt < TestData.Now.AddDays(31));
+    }
+
+    [Theory]
+    [InlineData(30, null)]
+    [InlineData(1, null)]
+    [InlineData(31, "INVITATION_EXPIRY_TOO_LONG")]
+    public async Task TheDeadlineIsAtMostThirtyDays(int days, string? error)
+    {
+        Business();
+
+        if (error is null)
+            Assert.Equal(TestData.Now.AddDays(days), (await CreateExpiring(TestData.Now.AddDays(days))).Invitation.ExpiresAt);
+        else
+        {
+            await Expect.Failure(() => CreateExpiring(TestData.Now.AddDays(days)), error);
+            Assert.Empty(_w.Store.Rows<MembershipInvitation>());
+        }
     }
 
     [Fact]

@@ -19,10 +19,10 @@ public sealed class FakeMemberships(FakeCompanyStore store) : IMembershipStore
         return Page(rows.Where(i=>status==null || MembershipInvitationRules.EffectiveStatus(i,now)==status).OrderByDescending(i=>i.CreatedAt).ThenBy(i=>i.InvitationId.ToString("D"),StringComparer.Ordinal),page,size);
     }
     public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenant,ActiveStatus? status,int page,int size,CancellationToken ct) => Page((await store.ListAsync<MembershipPackage>(p=>p.TenantId==tenant && (status==null || p.Status==status),ct)).OrderBy(p=>p.Code).ThenBy(p=>p.PackageId.ToString("D"),StringComparer.Ordinal),page,size);
-    public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenant,MembershipApplicationStatus? status,string? search,int page,int size,CancellationToken ct)
+    public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenant,MembershipApplicationStatus? status,string? search,int page,int size,DateTimeOffset now,CancellationToken ct)
     {
         var companies=store.Rows<Company>().Where(c=>string.IsNullOrWhiteSpace(search) || c.TaxId==search.Trim() || c.LegalName.Contains(search) || c.DisplayName.Contains(search)).Select(c=>c.CompanyId).ToArray();
-        var rows=await store.ListAsync<MembershipApplication>(a=>a.TenantId==tenant && (status==null || a.Status==status) && (string.IsNullOrWhiteSpace(search) || companies.Contains(a.CompanyId)),ct);
+        var rows=await store.ListAsync<MembershipApplication>(a=>a.TenantId==tenant && (status==null || (status==MembershipApplicationStatus.SUBMITTED ? a.Status==status && !(a.ExpiresAt<=now) : status==MembershipApplicationStatus.EXPIRED ? a.Status==status || a.Status==MembershipApplicationStatus.SUBMITTED && a.ExpiresAt<=now : a.Status==status)) && (string.IsNullOrWhiteSpace(search) || companies.Contains(a.CompanyId)),ct);
         return Page(rows.OrderByDescending(a=>a.CreatedAt).ThenBy(a=>a.ApplicationId.ToString("D"),StringComparer.Ordinal),page,size);
     }
 }

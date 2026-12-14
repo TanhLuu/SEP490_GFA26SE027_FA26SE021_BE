@@ -129,7 +129,7 @@ public sealed class MfaActions(IAccountLifecycleStore accounts, IAuthenticationS
     }
     public async Task CheckPassword(Context context, string password, CancellationToken ct)
     {
-        if (password is null || password.Length > passwordOptions.MaximumLength) throw Error("CURRENT_PASSWORD_INVALID");
+        if (password is null || password.Length > PasswordPolicyOptions.InputMaximumLength) throw Error("CURRENT_PASSWORD_INVALID");
         var credential = await accounts.CredentialAsync(context.Account.AccountId, ct);
         if (credential is null || passwords.Verify(credential.PasswordHash, password) == PasswordVerification.Failed) throw Error("CURRENT_PASSWORD_INVALID");
     }

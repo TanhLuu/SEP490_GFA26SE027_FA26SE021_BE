@@ -12,6 +12,8 @@ public interface ITenantOperationsReader
     Task<PlanVersionQuota[]> PlanQuotasAsync(Guid planVersionId, CancellationToken ct);
     Task<Guid?> OwnerAsync(Guid tenantId, CancellationToken ct);
     Task<LegalVerificationCase[]> OwnedSuspensionsAsync(Guid tenantId, CancellationToken ct);
+    /// <summary>Reverification requests still waiting for the association (draft or returned).</summary>
+    Task<LegalVerificationCase[]> OpenRequestsAsync(Guid tenantId, CancellationToken ct);
 }
 
 public interface ITenantOperationsWriter

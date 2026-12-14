@@ -24,7 +24,8 @@ public sealed record MemberNoticeView(Guid NoticeId, Guid TenantId, string Title
 
 /// <summary>A member company and the owner account that receives its notices.</summary>
 public sealed record NoticeOwner(Guid CompanyId, Guid AccountId);
-public sealed record NoticeAudiencePage(IReadOnlyList<NoticeOwner> Owners, bool HasMore);
+/// <param name="NextAfter">Cursor for the next page (the last company of this one).</param>
+public sealed record NoticeAudiencePage(IReadOnlyList<NoticeOwner> Owners, bool HasMore, Guid? NextAfter = null);
 
 /// <summary>Association notices and their statistics (administration side).</summary>
 public interface INoticeStore
@@ -53,7 +54,7 @@ public interface INoticeRecipientStore
 /// <summary>Member owner accounts of the association matching a notice audience, 100 companies per page.</summary>
 public interface INoticeAudienceDirectory
 {
-    Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, CancellationToken ct);
+    Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct);
 }
 
 /// <summary>In-app (and the push it raises) for a batch of recipients; the batch id makes retries idempotent.</summary>

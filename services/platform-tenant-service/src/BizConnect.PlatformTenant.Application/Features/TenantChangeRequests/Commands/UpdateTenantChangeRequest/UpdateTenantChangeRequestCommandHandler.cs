@@ -21,6 +21,7 @@ public sealed class UpdateTenantChangeRequestCommandHandler(ITenantChangeRequest
             var request = await OwnedAsync(unit, tenantId, requestId, input.Version);
             Require(request.Status == AWAITING_TENANT, "CHANGE_REQUEST_NOT_EDITABLE");
             Propose(request, unit, input);
+            await RequireFreeTaxIdAsync(request, unit);
             Touch(request);
             return request;
         }, ct);

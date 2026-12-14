@@ -37,6 +37,21 @@ public sealed class DispatchArticleAnnouncementCommandHandlerTests
     }
 
     [Fact]
+    public async Task NextPageStartsAfterTheLastCompanyReached()
+    {
+        var a = store.SeedArticle(ArticleStatus.PUBLISHED);
+        var (last, reached) = (Guid.NewGuid(), Guid.NewGuid());
+        store.Messages.Add(AnnouncementData.Pending("CommunityArticlePublished", new { tenantId = TestData.Tenant, articleId = a.ArticleId, page = 2, after = last }, a.ArticleId));
+        (client.MoreArticles, client.NextArticleAfter) = (true, reached);
+
+        await Dispatch(new());
+
+        // Companies joining or leaving meanwhile cannot shift who the next page reaches.
+        var next = System.Text.Json.JsonDocument.Parse(Assert.Single(unit.Messages).Payload).RootElement;
+        Assert.Equal((last, 3, reached), (client.ArticleAfters.Single()!.Value, next.GetProperty("page").GetInt32(), next.GetProperty("after").GetGuid()));
+    }
+
+    [Fact]
     public async Task SuppressesWithdrawnArticle()
     {
         var a = store.SeedArticle(ArticleStatus.ARCHIVED);

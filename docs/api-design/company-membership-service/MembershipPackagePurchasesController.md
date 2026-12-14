@@ -1743,6 +1743,8 @@ Action: `Purchase`.
 
 Thực hiện thao tác `Purchase` của `MembershipPackagePurchasesController`. Luồng được xử lý bởi `PackagePurchaseCommand`.
 
+Mỗi doanh nghiệp dùng một khuyến mãi tối đa một lần: nếu hội viên đã có giao dịch (không bị hủy) dùng khuyến mãi đó thì lần mua này không được giảm giá. Doanh nghiệp gia nhập lại mua gói như mua mới (BR79, BR80).
+
 ### API Specification
 
 | Thuộc tính | Giá trị |

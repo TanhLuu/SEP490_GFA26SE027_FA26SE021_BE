@@ -16,7 +16,7 @@ public sealed class GetEventQueryHandlerTests
     public GetEventQueryHandlerTests() { requests.Returns(false); requests.Returns(boundary.Participant); }
 
     private Task<EventDto> Read(GetEventQuery request, CancellationToken ct = default) =>
-        new GetEventQueryHandler(requests, store, access).Handle(request, ct);
+        new GetEventQueryHandler(requests, store, access, store).Handle(request, ct);
 
     [Fact]
     public async Task ReturnsManagementDraft()
@@ -45,5 +45,22 @@ public sealed class GetEventQueryHandlerTests
         var result = await Read(new(TestData.Tenant, e.EventId));
 
         Assert.Equal((2, 1, 1), (result.RegisteredCount, result.PendingPaymentCount, result.WaitlistedCount));
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(EventRegistrationStatus.WAITLISTED, true)]
+    [InlineData(EventRegistrationStatus.CONFIRMED, false)]
+    public async Task TheJoiningLinkIsShownOnlyToAConfirmedRegistration(EventRegistrationStatus? status, bool hidden)
+    {
+        access.Failure = new ForbiddenException();
+        var e = store.SeedEvent(EventStatus.OPEN);
+        e.OnlineUrl = "https://meet.example.com/hoi-thao";
+        if (status is { } s)
+            store.SeedRegistration(e).Status = s;
+
+        var result = await Read(new(TestData.Tenant, e.EventId));
+
+        Assert.Equal((hidden, hidden ? null : "https://meet.example.com/hoi-thao"), (result.OnlineUrlHidden, result.OnlineUrl));
     }
 }

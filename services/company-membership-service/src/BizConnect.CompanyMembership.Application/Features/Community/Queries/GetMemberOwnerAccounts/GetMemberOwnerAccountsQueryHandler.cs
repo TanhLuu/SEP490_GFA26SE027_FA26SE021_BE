@@ -14,10 +14,13 @@ public sealed class GetMemberOwnerAccountsQueryHandler(ICommunityLookupReader re
         BizConnect.CompanyMembership.Application.Common.Rules.Require(q.ExpiringWithinDays is null or (>= 1 and <= 90), 400, "INVALID_COMMUNITY_CRITERIA");
         // One extra row tells whether another page exists.
         Rules.Require(q.TenantId != Guid.Empty, 400, "INVALID_COMMUNITY_TARGETS");
-        var companies = await reader.ActiveMemberCompaniesAsync(q.TenantId, (q.Page - 1) * CompaniesPerPage, CompaniesPerPage + 1, ct, q.PackageIds, q.ExpiringWithinDays);
+        Rules.Require(q.After != Guid.Empty, 400, "INVALID_PAGINATION");
+        // Paging after the last company sent keeps later pages steady when companies join or leave during a long fan-out.
+        var companies = await reader.ActiveMemberCompaniesAsync(q.TenantId, q.After, q.After is null ? (q.Page - 1) * CompaniesPerPage : 0, CompaniesPerPage + 1, ct, q.PackageIds, q.ExpiringWithinDays);
         var current = companies.Take(CompaniesPerPage).ToArray();
         var found = current.Length == 0 ? [] : await owners.LookupAsync(q.TenantId, current, ct);
         var pairs = found.Select(x => new MemberOwner(x.CompanyId, x.AccountId)).Distinct().ToArray();
-        return new(q.TenantId, pairs.Select(x => x.AccountId).Distinct().ToArray(), q.Page, companies.Count > CompaniesPerPage, current, pairs);
+        var hasMore = companies.Count > CompaniesPerPage;
+        return new(q.TenantId, pairs.Select(x => x.AccountId).Distinct().ToArray(), q.Page, hasMore, current, pairs, hasMore ? current[^1] : null);
     }
 }

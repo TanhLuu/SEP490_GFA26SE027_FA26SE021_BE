@@ -2,35 +2,30 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BizConnect.PlatformTenant.Application.Features.AiAdministration;
 // Providers are self-hosted model servers reached by base URL; AI validates the address.
-public sealed record AiProviderRequest([Required, StringLength(128)] string DisplayName, [Required, StringLength(512)] string BaseUrl, bool IsEnabled);
+/// <summary>MaxConcurrency: requests the model server runs at once, the same as its OLLAMA_NUM_PARALLEL.</summary>
+public sealed record AiProviderRequest([Required, StringLength(128)] string DisplayName, [Required, StringLength(512)] string BaseUrl, bool IsEnabled, [Range(1, 16)] int MaxConcurrency = 1);
 public sealed record AiModelRequest([Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode, [Required, StringLength(128)] string DisplayName, [Required, StringLength(128)] string ProviderModelName, [Required, RegularExpression("CHAT|EMBEDDING")] string ModelKind, [Range(1, int.MaxValue)] int? ContextWindow, [Range(1, int.MaxValue)] int? MaxOutputTokens, bool IsEnabled);
-public sealed record AiProviderResponse(Guid Id, string Code, string DisplayName, string BaseUrl, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+public sealed record AiProviderResponse(Guid Id, string Code, string DisplayName, string BaseUrl, bool IsEnabled, int MaxConcurrency, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public sealed record AiModelResponse(Guid Id, Guid ProviderId, string Code, string DisplayName, string ProviderModelName, string ModelKind, int? ContextWindow, int? MaxOutputTokens, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
-public sealed record AiModelUsage(string ProviderCode, string ModelCode, string DisplayName, long Requests, long Succeeded, long Failed);
-public sealed record AiTenantUsage(Guid TenantId, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, long AnalysesUsed, long AnalysesLimit, long AnalysesRemaining, long Succeeded, long Failed);
+public sealed record AiTenantUsage(Guid TenantId, DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, long AnalysesUsed, long AnalysesLimit, long AnalysesRemaining);
 // Super Admin statistics table: one page of associations with this month's AI use (Vietnam calendar month).
 public sealed record AiTenantIds(IReadOnlyList<Guid> TenantIds);
-public sealed record AiTenantMonthUsage(Guid TenantId, long AnalysesUsed, long? AnalysesLimit, long Succeeded, long Failed);
+public sealed record AiTenantMonthUsage(Guid TenantId, long AnalysesUsed, long? AnalysesLimit);
 public sealed record AiTenantsUsage(DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd, IReadOnlyList<AiTenantMonthUsage> Tenants);
 /// <summary>ChatQuestionsUsed is null when the association's member questions could not be read (Company unavailable).</summary>
 public sealed record AiTenantUsageRow(Guid TenantId, string TenantCode, string LegalName, BizConnect.PlatformTenant.Domain.Enums.TenantStatus Status,
-    long? ChatQuestionsUsed, long AnalysesUsed, long? AnalysesLimit, long Succeeded, long Failed);
+    long? ChatQuestionsUsed, long AnalysesUsed, long? AnalysesLimit);
 public sealed record AiTenantUsagePage(IReadOnlyList<AiTenantUsageRow> Items, int Page, int PageSize, int TotalCount, int TotalPages,
     DateTimeOffset PeriodStart, DateTimeOffset PeriodEnd);
 public sealed record AiModelConnectionRequest([Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode);
 public sealed record AiConnectionResponse(bool Success, string Code, string ProviderCode, string? ModelCode, bool? ModelAvailable, DateTimeOffset CheckedAt, bool? ModelKindSupported = null);
 public sealed record AiAvailableModelsResponse(bool Success, string Code, string ProviderCode, IReadOnlyList<string>? Models);
-public sealed record AiStatistics(IReadOnlyList<AiModelUsage> Models);
-// Super Admin choices with a business meaning. Generation budgets are owned by ai-service configuration.
-public sealed record AiUsageConfiguration(string AnswerStyle, int QuestionMaxChars, bool CacheEnabled, int CacheSeconds, int MaxFailovers, int MatchingRequestsPerCompanyMinute, int ModelMaxConcurrency);
-// Read-only generation budgets reported by ai-service.
-public sealed record AiServerLimits(int ChatOutputTokens, int SummaryOutputTokens, int MatchingOutputTokens,
-    int EngagementOutputTokens, int PlanningOutputTokens, int ClarificationOutputTokens, int ContextMaxChars,
-    int HistoryMaxChars, int? DocumentReadMaxCalls = null, int? DocumentReadMaxChunks = null,
-    int? DocumentReadOutputTokens = null, int? DocumentReadMaxCitations = null,
-    int? DocumentWorkflowTimeoutSeconds = null);
-public sealed record AiUsagePolicyRequest([Required] AiUsageConfiguration Configuration);
-public sealed record AiUsagePolicyResponse(AiUsageConfiguration Configuration, string? LimitRule = null, string? Source = null, AiServerLimits? ServerLimits = null);
+public sealed record AiRuntimeReference([Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ProviderCode,
+    [Required, RegularExpression("^[A-Za-z0-9._:-]{1,64}$")] string ModelCode);
+public sealed record AiRuntimeSelectionRequest([Required] AiRuntimeReference Chat, [Required] AiRuntimeReference Embedding,
+    [Required, RegularExpression("^[0-9a-f]{64}$")] string ExpectedVersion, bool EmbeddingReindexConfirmed = false);
+public sealed record AiRuntimeModel(string ProviderCode, string ModelCode, string DisplayName);
+public sealed record AiRuntimeStatus(bool Configured, string ConfigurationSource, string Code, AiRuntimeModel? Chat, AiRuntimeModel? Embedding, string Version, string? DefaultProviderBaseUrl = null);
 public sealed record AiDeletionResponse(bool Deleted);
 
 // Member non-renewal classifiers (Logistic Regression / Random Forest) trained and switched by Super Admin.
@@ -51,11 +46,6 @@ public sealed record AiEngagementModelResponse(Guid Id, string ModelVersion, str
     string SelectedAlgorithm, double Threshold, double TrainedThreshold, string ThresholdSource, IReadOnlyList<AiThresholdPoint> ThresholdCurve,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>>> Metrics,
     IReadOnlyDictionary<string, double> Parameters, int TrainingRows, int PositiveRows, Guid? CreatedByAccountId, DateTimeOffset TrainedAt);
-public interface IAiAdministrationDeletionGuard
-{
-    Task<bool> IsReferencedAsync(string providerCode, string? modelCode, CancellationToken ct);
-}
-
 public interface IAiAdministrationClient
 {
     Task<object> SendAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct);

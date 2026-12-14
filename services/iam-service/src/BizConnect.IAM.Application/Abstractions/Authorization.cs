@@ -32,6 +32,10 @@ public interface IAuthorizationStore
     Task<Role?> RoleAsync(Guid id, CancellationToken ct);
     Task<Role?> SystemRoleAsync(string code, CancellationToken ct);
     Task<bool> RoleCodeExistsAsync(string code, OwnerScopeType type, Guid? id, CancellationToken ct);
+    /// <summary>True when another role of the owner already has this name (ignoring case and repeated spaces).</summary>
+    Task<bool> RoleNameTakenAsync(string name, OwnerScopeType type, Guid? id, Guid? exceptRoleId, CancellationToken ct);
+    /// <summary>Accounts currently holding the role.</summary>
+    Task<int> ActiveHoldersAsync(Guid roleId, DateTimeOffset now, CancellationToken ct);
     Task<Page<RoleView>> RolesAsync(OwnerScopeType type, Guid? id, int page, int size, CancellationToken ct);
     Task<IReadOnlyList<PermissionView>> RolePermissionsAsync(Guid id, CancellationToken ct);
     Task ReplacePermissionsAsync(Role role, IReadOnlyList<string> codes, Guid actorId, DateTimeOffset now, CancellationToken ct);

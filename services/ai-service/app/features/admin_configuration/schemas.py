@@ -23,6 +23,8 @@ class ProviderBody(AdminBody):
     display_name: str = Field(min_length=1, max_length=128)
     base_url: str = Field(min_length=1, max_length=512, repr=False)
     is_enabled: bool = Field(strict=True)
+    # Requests the model server runs at once: set it to the server's OLLAMA_NUM_PARALLEL.
+    max_concurrency: int = Field(strict=True, ge=1, le=16)
 
 
 
@@ -46,3 +48,15 @@ class ModelBody(AdminBody):
 
 class ModelConnectionBody(AdminBody):
     provider_code: Code
+
+
+class RuntimeModelReference(AdminBody):
+    provider_code: Code
+    model_code: Code
+
+
+class RuntimeSelectionBody(AdminBody):
+    chat: RuntimeModelReference
+    embedding: RuntimeModelReference
+    expected_version: str = Field(pattern=r'^[0-9a-f]{64}$')
+    embedding_reindex_confirmed: bool = False

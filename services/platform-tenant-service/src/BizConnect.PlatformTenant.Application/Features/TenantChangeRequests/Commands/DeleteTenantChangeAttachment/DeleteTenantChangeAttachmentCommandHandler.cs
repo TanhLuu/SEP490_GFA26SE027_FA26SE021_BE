@@ -24,11 +24,17 @@ public sealed class DeleteTenantChangeAttachmentCommandHandler(ITenantChangeRequ
         {
             var request = await OwnedAsync(unit, tenantId, requestId, version);
             Require(request.Status == AWAITING_TENANT, "CHANGE_REQUEST_NOT_EDITABLE");
-            var attachment = await unit.AttachmentAsync(requestId, attachmentId) ?? throw new NotFoundException("Attachment was not found.");
-            // Evidence already submitted for review stays with the request.
-            Require(request.SubmittedAt is null || attachment.CreatedAt > request.SubmittedAt, "ATTACHMENT_ALREADY_SUBMITTED");
-            removed = attachment;
-            unit.Remove(attachment);
+            var attachment = await unit.AttachmentAsync(requestId, attachmentId);
+            if (attachment is null || attachment.RemovedAt is not null)
+                throw new NotFoundException("Attachment was not found.");
+            // A file the platform already reviewed leaves the request but stays as evidence of that round.
+            if (request.SubmittedAt is { } submitted && attachment.CreatedAt <= submitted)
+                attachment.RemovedAt = clock.GetUtcNow();
+            else
+            {
+                removed = attachment;
+                unit.Remove(attachment);
+            }
             Touch(request);
             return request;
         }, ct);

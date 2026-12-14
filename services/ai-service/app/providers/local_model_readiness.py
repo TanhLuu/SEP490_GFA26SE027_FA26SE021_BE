@@ -8,11 +8,8 @@ from urllib.parse import urlsplit
 import httpx
 from sqlalchemy import select
 
-from app.db.base import utc_now
 from app.models import AiModel, AiProvider
-from app.models.entitlement import AiEntitlementProjection
-from app.providers.model_selector import validate_base_url
-from app.core.errors import ExecutionError
+from app.providers.model_selector import choose_model, runtime_models, validate_base_url
 
 
 @dataclass(frozen=True)
@@ -29,33 +26,14 @@ def origin_key(url):
     return value.scheme, host, value.port or (443 if value.scheme == 'https' else 80)
 
 
-def primary_local_models(catalog, entitlements, origin):
-    """Follow package order, not every enabled model in the administration catalog."""
-    available = {(provider.code, model.code): (provider, model)
-                 for provider, model in catalog if provider.is_enabled and model.is_enabled}
+def primary_local_models(catalog, origin, settings, references=None):
+    """Warm the shared pair selected by SA, falling back to deployment defaults on a fresh installation."""
     selected = set()
-    now = utc_now()
-    for entitlement in entitlements:
-        if (not entitlement.is_entitled or not entitlement.effective_until or entitlement.effective_until <= now
-                or entitlement.effective_from and entitlement.effective_from > now):
-            continue
-        kinds = set()
-        for entry in entitlement.ai_models or []:
-            pair = available.get((entry.get('provider_code'), entry.get('model_code')))
-            if pair is None:
-                continue
-            provider, model = pair
-            try:
-                validate_base_url(provider.base_url)
-            except ExecutionError:
-                continue
-            if model.model_kind not in {'CHAT', 'EMBEDDING'} or model.model_kind in kinds:
-                continue
-            kinds.add(model.model_kind)
-            if (provider.base_url and origin_key(provider.base_url) == origin_key(origin)
-                    and urlsplit(provider.base_url).path.rstrip('/') in {'', '/v1'}):
-                selected.add(LocalModel(model.provider_model_name, model.model_kind))
-    # Embedding first, chat last; verify both remain resident after loading.
+    for kind in ('CHAT', 'EMBEDDING'):
+        model, provider = choose_model([(model, provider) for provider, model in catalog], kind, settings, references)
+        validate_base_url(provider.base_url)
+        if origin_key(provider.base_url) == origin_key(origin) and urlsplit(provider.base_url).path.rstrip('/') in {'', '/v1'}:
+            selected.add(LocalModel(model.provider_model_name, model.model_kind))
     return sorted(selected, key=lambda model: (model.kind != 'EMBEDDING', model.name))
 
 
@@ -86,8 +64,8 @@ class LocalModelReadiness:
         async with self.database.sessions() as session:
             catalog = (await session.execute(select(AiProvider, AiModel)
                        .join(AiModel, AiModel.provider_id == AiProvider.id))).all()
-            entitlements = (await session.scalars(select(AiEntitlementProjection))).all()
-        return primary_local_models(catalog, entitlements, self.settings.local_ollama_url)
+            references = await runtime_models(session)
+        return primary_local_models(catalog, self.settings.local_ollama_url, self.settings, references)
 
     async def _running(self, client):
         response = await client.get('/api/ps', timeout=5)

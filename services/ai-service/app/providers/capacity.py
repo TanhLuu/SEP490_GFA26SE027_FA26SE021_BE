@@ -1,30 +1,18 @@
 """Model admission per model server: requests wait their turn instead of failing at once.
 
-Slots belong to a model server (its endpoint), because every association may run on a different provider and
-model while several providers may point at the same GPU. ``model_max_concurrency`` (SA policy) is the number of
-requests one server runs at once. Development may additionally cap its local Ollama endpoint at the physical
-``OLLAMA_NUM_PARALLEL`` value; that ceiling does not change purchased quotas or other endpoints.
+Slots belong to an endpoint; its provider configuration records physical capacity. Providers pointing at the same endpoint
+share that limit. Every association has the same operational ceiling, independent of its purchased package.
+Development may additionally cap its local Ollama endpoint.
 
-What an association bought (package quotas, see ``Share``):
-
-* ``reserved_slots`` are kept free for it alone, so it never waits for another association. Reservations on one
-  server never take its last general slot: the ones that would are not honoured (highest weight first) and are
-  reported as over-reserved.
-* ``max_concurrent_requests`` bounds how many of its requests run at once, so one association sending fifty
-  requests cannot take every slot.
-* ``priority_weight`` is its share of the general slots: an association with weight 2 gets about twice the turns
-  of one with weight 1 while both are waiting.
-
-A free slot goes to waiting chat before background work, then to the association using the fewest slots for its
-weight, then to the earliest arrival. Each association therefore has its own queue inside the server's queue.
-Queues are bounded: a full queue answers AI_BUSY at once instead of letting requests pile up, and a request that
-cannot start within its wait budget fails with AI_BUSY so the caller (chat UI, job queue) can retry later.
-PostgreSQL advisory slots extend the server limit across AI worker processes.
+A free slot goes to waiting chat before background work, then to the association using the fewest slots, then to
+the earliest arrival. Each association therefore has its own queue inside the server's queue. Queues are bounded:
+a full queue answers AI_BUSY at once instead of letting requests pile up, and a request that cannot start within
+its wait budget fails with AI_BUSY so the caller (chat UI, job queue) can retry later. PostgreSQL advisory slots
+extend the server limit across AI worker processes.
 """
 import asyncio
 import contextvars
 import itertools
-import logging
 import time
 import zlib
 from urllib.parse import urlsplit
@@ -33,33 +21,16 @@ from dataclasses import dataclass, field
 from sqlalchemy import text
 from app.core.errors import ErrorCode, ExecutionError
 
-log = logging.getLogger(__name__)
 
 INTERACTIVE, BACKGROUND = 0, 1
 LOCK_CLASS = 10232601
-SLOTS_PER_PROVIDER = 64  # objid = provider hash * 64 + slot; model_max_concurrency is at most 16
-RESERVATION_REFRESH_SECONDS = 30.0
+SLOTS_PER_PROVIDER = 64  # objid = provider hash * 64 + slot; a provider runs at most 16 at once
 
 
 @dataclass(frozen=True)
 class Share:
-    """An association's purchased share of one model server."""
+    """An association's operational ceiling on one model server."""
     max_concurrent: int = 2
-    reserved: int = 0
-    weight: int = 1
-
-
-def share_from(projection, default_max_concurrent=2) -> Share:
-    """Reads the share from an entitlement projection; anything missing or invalid keeps the defaults."""
-    limits = getattr(projection, "ai_usage_limits", None) or {}
-
-    def bounded(name, low, high, default):
-        value = limits.get(name) if isinstance(limits, dict) else None
-        return value if type(value) is int and low <= value <= high else default
-
-    reserved = bounded("reserved_slots", 0, 16, 0)
-    return Share(max(bounded("max_concurrent_requests", 1, 16, default_max_concurrent), reserved, 1),
-                 reserved, bounded("priority_weight", 1, 10, 1))
 
 
 @dataclass(frozen=True)
@@ -110,8 +81,8 @@ class _Pool:
 class ProviderCapacity:
     def __init__(self, database=None, settings=None):
         self.database = database
-        self._maximum = None
         self._pools: dict[str, _Pool] = {}
+        self._slots: dict[str, int] = {}
         self._order = itertools.count()
         self.wait_seconds = {INTERACTIVE: getattr(settings, 'model_queue_wait_seconds', 30.0),
                              BACKGROUND: getattr(settings, 'model_background_wait_seconds', 60.0)}
@@ -121,26 +92,23 @@ class ProviderCapacity:
         self.local_ollama = (getattr(settings, 'local_ollama_url', None)
                              if getattr(settings, 'local_model_warmup_enabled', False) else None)
         self.local_maximum = getattr(settings, 'local_ollama_max_concurrency', 1)
-        # endpoint key -> {tenant: reserved slots}, from the current entitlements (refresh_reservations)
-        self.reservations: dict[str, dict] = {}
-        self._refreshed = 0.0
-        self.over_reserved: dict[str, int] = {}
 
-    def configure(self, maximum):
-        if type(maximum) is not int or maximum <= 0:
-            raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
-        changed = self._maximum is not None and maximum > self._maximum
-        self._maximum = maximum
-        if changed:
-            for key, pool in self._pools.items():
-                self._dispatch(key, pool)
+    def configure(self, key, slots):
+        """Records a server's slot count (its provider's max_concurrency); a raised limit starts waiters now."""
+        if type(slots) is not int or not 1 <= slots <= 16:
+            raise ExecutionError(ErrorCode.CONFIGURATION_INVALID)
+        previous = self._slots.get(key)
+        self._slots[key] = slots
+        pool = self._pools.get(key)
+        if pool is not None and previous is not None and slots > previous:
+            self._dispatch(key, pool)
 
     def waiting(self, provider=None):
         pool = self._pools.get(provider or '')
         return len(pool.waiters) if pool else 0
 
     def maximum_for(self, key):
-        maximum = self._maximum or 0
+        maximum = self._slots.get(key, 0)
         if self.local_ollama:
             try:
                 def origin(value):
@@ -157,64 +125,15 @@ class ProviderCapacity:
         pool = self._pools.get(provider or '')
         return sum(pool.by_tenant.values()) if pool else 0
 
-    def effective_reservations(self, key):
-        """Reservations honoured on one server: never its last general slot; highest weight first."""
-        wanted = self.reservations.get(key, {})
-        budget = self.maximum_for(key) - 1
-        granted, refused = {}, 0
-        for tenant, slots in sorted(wanted.items(), key=lambda item: (-item[1][1], str(item[0]))):
-            reserved = slots[0]
-            if reserved <= 0:
-                continue
-            if reserved <= budget:
-                granted[tenant] = reserved
-                budget -= reserved
-            else:
-                refused += reserved
-        if refused and self.over_reserved.get(key) != refused:
-            log.warning("model_server_over_reserved refused_slots=%d", refused)
-        self.over_reserved[key] = refused
-        return granted
-
-    async def refresh_reservations(self, database=None):
-        """Reloads which associations hold reserved slots on which model server (at most every 30 seconds)."""
-        database = database or self.database
-        if database is None or getattr(database, 'sessions', None) is None:
-            return
-        if time.monotonic() - self._refreshed < RESERVATION_REFRESH_SECONDS:
-            return
-        self._refreshed = time.monotonic()
-        from app.db.tenancy import system_scope
-        try:
-            with system_scope():
-                async with database.sessions() as session:
-                    providers = dict((await session.execute(text("SELECT code, base_url FROM ai_providers"))).all())
-                    rows = (await session.execute(text(
-                        "SELECT tenant_id, ai_models, ai_usage_limits FROM ai_entitlement_projections"
-                        " WHERE capability_code = 'AI_ACCESS' AND is_entitled AND effective_until > now()"))).all()
-        except Exception:  # Admission keeps the last known reservations; the next refresh retries.
-            self._refreshed = 0.0
-            return
-        reservations: dict[str, dict] = {}
-        for tenant, models, limits in rows:
-            share = share_from(type('P', (), {'ai_usage_limits': limits})(), self.default_share.max_concurrent)
-            if share.reserved <= 0:
-                continue
-            for key in {provider_key(type('S', (), {'base_url': providers.get(m.get('provider_code'))})())
-                        for m in (models or []) if isinstance(m, dict) and providers.get(m.get('provider_code'))}:
-                reservations.setdefault(key, {})[tenant] = (share.reserved, share.weight)
-        self.reservations = reservations
-
     @asynccontextmanager
-    async def hold(self, provider=None):
-        if self._maximum is None:
-            raise ExecutionError(ErrorCode.POLICY_NOT_CONFIGURED)
+    async def hold(self, provider=None, slots=None):
+        key = provider or ''
+        if slots is not None:
+            self.configure(key, slots)
+        if not self._slots.get(key):
+            raise ExecutionError(ErrorCode.CONFIGURATION_INVALID)
         ticket = _admission.get()
         share = ticket.share or self.default_share
-        key = provider or ''
-        if ticket.tenant is not None and share.reserved:
-            # A just-bought reservation counts before the next refresh.
-            self.reservations.setdefault(key, {})[ticket.tenant] = (share.reserved, share.weight)
         pool = self._pools.setdefault(key, _Pool())
         deadline = time.monotonic() + max(0.0, self.wait_seconds[ticket.priority])
         await self._enter(key, pool, ticket, share, deadline)
@@ -264,32 +183,19 @@ class ProviderCapacity:
         elif waiter.future.done() and not waiter.future.cancelled():
             self._leave(key, pool, waiter.tenant)
 
-    def _slot_for(self, pool, waiter, reserved, maximum=None):
-        """'reserved', 'general' or None (must keep waiting) for this waiter right now."""
-        running = pool.by_tenant.get(waiter.tenant, 0)
-        if running >= waiter.share.max_concurrent:
-            return None
-        if running < reserved.get(waiter.tenant, 0):
-            return 'reserved'
-        general = (self._maximum if maximum is None else maximum) - sum(reserved.values())
-        general_used = sum(max(0, count - reserved.get(tenant, 0)) for tenant, count in pool.by_tenant.items())
-        return 'general' if general_used < general else None
-
     def _dispatch(self, key, pool):
-        reserved = self.effective_reservations(key)
         maximum = self.maximum_for(key)
         while pool.waiters and sum(pool.by_tenant.values()) < maximum:
-            eligible = [(w, slot) for w in pool.waiters if (slot := self._slot_for(pool, w, reserved, maximum))]
+            eligible = [w for w in pool.waiters if pool.by_tenant.get(w.tenant, 0) < w.share.max_concurrent]
             if not eligible:
                 return
-            # Chat first, then the association using the fewest slots for its weight, then arrival order.
-            best, slot = min(eligible, key=lambda item: (item[0].rank[0],
-                pool.by_tenant.get(item[0].tenant, 0) / item[0].share.weight, item[0].rank[1]))
+            # Chat first, then the association using the fewest slots, then arrival order.
+            best = min(eligible, key=lambda w: (w.rank[0], pool.by_tenant.get(w.tenant, 0), w.rank[1]))
             pool.waiters.remove(best)
             pool.by_tenant[best.tenant] = pool.by_tenant.get(best.tenant, 0) + 1
             if Metrics.wait is not None:
                 Metrics.wait.record(time.monotonic() - best.queued,
-                                    {"work": "chat" if best.rank[0] == INTERACTIVE else "background", "slot": slot})
+                                    {"work": "chat" if best.rank[0] == INTERACTIVE else "background"})
             best.future.set_result(True)
 
     def _leave(self, key, pool, tenant):
@@ -327,4 +233,4 @@ def provider_key(selection):
 
 
 __all__ = ['Admission', 'BACKGROUND', 'INTERACTIVE', 'Metrics', 'ProviderCapacity', 'Share', 'admitted',
-           'provider_key', 'share_from']
+           'provider_key']

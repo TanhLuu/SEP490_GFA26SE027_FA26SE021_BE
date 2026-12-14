@@ -217,7 +217,26 @@ services:
     image: ${BIZCONNECT_REGISTRY}/bizconnect-ai:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
     entrypoint: [bash, /run/demo-config/run]
-    command: [uvicorn, "app.main:create_app", --factory, --host, 0.0.0.0, --port, "8080", --no-access-log, --no-server-header]
+    # `run` loads private bundle values first. The inner env applies these non-secret runtime choices last,
+    # even with an older demo-data image; selecting models never requires exporting the databases again.
+    command:
+      - env
+      - AI_CHAT_PROVIDER_CODE=${AI_CHAT_PROVIDER_CODE:-}
+      - AI_CHAT_MODEL_CODE=${AI_CHAT_MODEL_CODE:-}
+      - AI_EMBEDDING_PROVIDER_CODE=${AI_EMBEDDING_PROVIDER_CODE:-}
+      - AI_EMBEDDING_MODEL_CODE=${AI_EMBEDDING_MODEL_CODE:-}
+      - AI_MODEL_CONTEXT_WINDOW_MAX=${OLLAMA_CONTEXT_LENGTH:-8192}
+      - AI_QUESTION_MAX_CHARS=${AI_QUESTION_MAX_CHARS:-2000}
+      - AI_ANSWER_CACHE_SECONDS=${AI_ANSWER_CACHE_SECONDS:-86400}
+      - uvicorn
+      - app.main:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --no-access-log
+      - --no-server-header
     volumes:
       - {<<: *config, volume: {subpath: ai-service}}
 

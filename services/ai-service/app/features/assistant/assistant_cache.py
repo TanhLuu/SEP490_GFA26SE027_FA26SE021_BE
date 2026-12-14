@@ -7,7 +7,7 @@ from sqlalchemy import delete, select, func, cast, Text
 from sqlalchemy.dialects.postgresql import insert
 from app.db.base import utc_now
 from app.db.tenancy import each_scope
-from app.models.usage_policy import AiSharedAnswer
+from app.models.shared_answer import AiSharedAnswer
 from app.models import AiContextSource
 from app.features.execution.schemas import ContextCitation
 
@@ -88,7 +88,7 @@ class AssistantAnswerCache:
         same question typed without accents finds it (a question without accents is already its own folded form)."""
         form = folded_question if fold else canonical_question
         entitlement = await require_entitlement(session, request.tenant_id)
-        models = await model_manifest(session, entitlement)
+        models = await model_manifest(session, entitlement, settings=self.settings)
         if models is None:
             return None
         external_source_ids = getattr(request, "external_source_ids", None)
@@ -99,8 +99,7 @@ class AssistantAnswerCache:
             answer_revision=ANSWER_REVISION,
             as_of_date=association_today(),
             tenant=str(request.tenant_id), question=form(message),
-            policy_fingerprint=getattr(self.settings, 'usage_policy_fingerprint', None),
-            answer_style=getattr(self.settings, 'assistant_answer_style', 'STANDARD'),
+            policy_fingerprint=getattr(self.settings, 'runtime_settings_fingerprint', None),
             temperature=self.settings.assistant_temperature,
             retrieval_query=form(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,
             source_types=sorted(set(request.source_types or ())), external_source_ids=sorted(set(external_source_ids or ())),

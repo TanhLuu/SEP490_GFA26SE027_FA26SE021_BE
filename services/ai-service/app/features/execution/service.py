@@ -17,7 +17,7 @@ from app.db.base import utc_now
 from app.db.session import Database
 from app.models import AiExecution
 from app.providers.base import DeltaSink, ProviderCompletion
-from app.providers.capacity import admitted, share_from
+from app.providers.capacity import Share, admitted
 from app.prompts.registry import PromptContract
 from app.features.execution.schemas import ExecutionRequest, ExecutionResult, Message
 from app.core.errors import ErrorCode, ExecutionError
@@ -25,7 +25,7 @@ from app.features.execution.execution_grounding import ExecutionGrounding
 from app.providers.model_selector import ModelSelector, PostgresModelRepository, SelectedModel, embedding_identity
 from app.features.execution.output_validation import OutputValidator
 from app.db.tenant_lock import lock_tenant
-from app.features.entitlement.service import require_entitlement, require_selected_model
+from app.features.entitlement.service import require_entitlement
 from app.features.entitlement.usage_meter import require_analysis_capacity
 
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
@@ -114,7 +114,9 @@ def request_fingerprint(request: ExecutionRequest, selection: SelectedModel, gro
 class ExecutionService:
     def __init__(self, database: Database, selector: ModelSelector, transport, settings: Settings | None = None):
         # ``transport`` calls the self-hosted model server (OpenAiCompatibleTransport or its LangChain variant).
-        self.database, self.selector, self.transport = database, selector, transport
+        from app.providers.retry import RetryingTransport
+        self.database, self.selector = database, selector
+        self.transport = transport if isinstance(transport, RetryingTransport) else RetryingTransport(transport)
         self.settings = settings or Settings(AI_ENVIRONMENT="Test")
 
     @scoped_execution
@@ -125,21 +127,21 @@ class ExecutionService:
                       repair_invalid_output: bool = False, trim_truncated_prose: bool = False) -> ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
-        from app.features.entitlement.usage_policy import effective_settings, function_output_limit
-        runtime = await effective_settings(self.database, self.settings)
+        from app.features.execution.runtime_settings import pin_settings, function_output_limit
+        runtime = pin_settings(self.settings)
         request = request.model_copy(update={'requested_max_output_tokens': function_output_limit(
             request.capability, request.requested_max_output_tokens, runtime)})
         try:
             async with self.database.sessions() as session:
-                entitlement = await require_entitlement(session, request.tenant_id)
-            selection = await self.selector.select(request, ai_models=entitlement.ai_models)
+                await require_entitlement(session, request.tenant_id)
+            selection = await self.selector.select(request)
             if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
                 selection = replace(selection, temperature=0)
             if request.capability=='recommendation.product-fit':
                 selection=replace(selection,temperature=0)
             if request.capability in {"assistant.grounded", "assistant.understanding", "assistant.intent"}:
                 # Routing is a classification task. Keep it stable even when
-                # SA chooses a more varied style for user-facing prose.
+                # deployment selects a more varied style for user-facing prose.
                 selection = replace(selection, temperature=0 if request.capability in {
                     'assistant.understanding','assistant.intent'} else runtime.assistant_temperature)
             from app.features.execution.prompt_window import fit_messages
@@ -152,56 +154,23 @@ class ExecutionService:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
         if isinstance(claim, ExecutionResult):
             return claim
-        capacity = getattr(self.transport, 'capacity', None)
-        if capacity is not None:
-            capacity.configure(runtime.model_max_concurrency)
-            if hasattr(capacity, 'refresh_reservations'):
-                await capacity.refresh_reservations(self.database)
-        # The association's purchased share of the model server (package quotas), used by admission.
-        share = share_from(entitlement, getattr(self.settings, 'model_association_default_concurrency', 2))
+        # A common operational ceiling prevents one association from taking every server slot.
+        share = Share(getattr(self.settings, 'model_association_default_concurrency', 2))
         completion = None
-        attempted = set()
-        emitted = False
         output_repaired = False
 
-        async def relay(piece: str) -> None:
-            nonlocal emitted
-            emitted = True
-            await on_delta(piece)
         # Streaming is opt-in; adapters and test doubles without it keep their original call shape.
-        streaming = {"on_delta": relay} if on_delta is not None else {}
+        streaming = {"on_delta": on_delta} if on_delta is not None else {}
         try:
-            while True:
-                attempted.add((selection.provider_code, selection.model_code))
-                try:
-                    # Provider I/O never holds an ORM transaction. Each package
-                    # candidate is attempted once, under the same idempotency claim.
-                    with admitted(request.tenant_id, background=request.capability in BACKGROUND_CAPABILITIES, share=share):
-                        completion = await self.transport.complete(selection, request.messages,
-                                                                   response_schema=response_schema, **streaming)
-                    break
-                except ExecutionError as failure:
-                    if failure.completion is not None:
-                        completion = failure.completion
-                    # Text already shown to the caller cannot be continued by another model.
-                    if entitlement.ai_models is None or not failure.provider_retryable or emitted or len(attempted) > runtime.usage_max_failovers:
-                        raise
-                    try:
-                        next_model = await self.selector.select(request, ai_models=entitlement.ai_models, excluded=attempted)
-                    except ExecutionError as exhausted:
-                        if exhausted.code == ErrorCode.MODEL_NOT_CONFIGURED:
-                            raise failure from None
-                        raise
-                    await self._advance_attempt(claim, request, next_model)
-                    selection = replace(next_model,
-                        temperature=(0 if request.capability in {'assistant.understanding','assistant.intent'} else
-                            runtime.assistant_temperature) if request.capability in {
-                                'assistant.grounded','assistant.understanding','assistant.intent'} else None)
-                    if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
-                        selection = replace(selection, temperature=0)
-                    if request.capability=='recommendation.product-fit':
-                        selection=replace(selection,temperature=0)
-                    request = request.model_copy(update={'messages': fit_messages(request.messages, selection)})
+            # One deployment-selected model per capability; never silently switch model after a failure.
+            # Provider I/O never holds an ORM transaction.
+            try:
+                with admitted(request.tenant_id, background=request.capability in BACKGROUND_CAPABILITIES, share=share):
+                    completion = await self.transport.complete(selection, request.messages,
+                                                               response_schema=response_schema, **streaming)
+            except ExecutionError as failure:
+                completion = failure.completion
+                raise
             completion = finish_or_trim(completion, trim_truncated_prose)
             if validator is not None:
                 try:
@@ -267,7 +236,6 @@ class ExecutionService:
         async with self.database.sessions.begin() as session:
             await lock_tenant(session, request.tenant_id)
             entitlement = await require_entitlement(session, request.tenant_id)
-            require_selected_model(entitlement, selection)
             if request.capability == 'engagement.analysis':
                 # A duplicate key is admitted below without consuming another slot.
                 duplicate = await session.scalar(select(AiExecution.id).where(
@@ -308,7 +276,7 @@ class ExecutionService:
     async def _advance_attempt(self, identity, request, selection):
         async with self.database.sessions.begin() as session:
             await lock_tenant(session, request.tenant_id)
-            require_selected_model(await require_entitlement(session, request.tenant_id), selection)
+            await require_entitlement(session, request.tenant_id)
             changed = await session.scalar(update(AiExecution).where(
                 AiExecution.id == identity, AiExecution.status == "RUNNING"
             ).values(provider_id=selection.provider_id, model_id=selection.model_id, updated_at=utc_now()).returning(AiExecution.id))
@@ -352,4 +320,4 @@ def create_execution_service(database: Database, settings: Settings) -> Executio
         transport = LangChainOpenAiTransport(settings, database.provider_capacity)
     else:
         transport = OpenAiCompatibleTransport(settings, database.provider_capacity)
-    return ExecutionService(database, ModelSelector(PostgresModelRepository(database)), transport, settings)
+    return ExecutionService(database, ModelSelector(PostgresModelRepository(database), settings), transport, settings)

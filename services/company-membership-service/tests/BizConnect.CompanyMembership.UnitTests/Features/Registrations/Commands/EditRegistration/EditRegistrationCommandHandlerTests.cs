@@ -23,7 +23,7 @@ public sealed class EditRegistrationCommandHandlerTests
         {
             Version = reg.Version,
             CompanyVersion = _w.Store.Rows<Company>().Single().Version,
-            TaxId = "0101234567",
+            TaxId = "0101234565",
             LegalName = "Acme Global Co",
             DisplayName = "Acme Global",
             Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
@@ -51,4 +51,35 @@ public sealed class EditRegistrationCommandHandlerTests
 
         await Expect.Failure(() => Edit(reg, input), "REGISTRATION_NOT_EDITABLE");
     }
+
+    [Fact]
+    public async Task StoredTaxIdIsNotRecheckedWhenUnchanged()
+    {
+        var reg = _w.Seed(BusinessRegistrationStatus.DRAFT);
+        var input = Input(reg, TestData.Company().TaxId); // registered before the check digit was verified
+
+        var result = await Edit(reg, input);
+
+        Assert.Equal("Acme Global", result.Company.DisplayName);
+    }
+
+    [Fact]
+    public async Task ChangedTaxIdMustHaveAValidCheckDigit()
+    {
+        var reg = _w.Seed(BusinessRegistrationStatus.DRAFT);
+
+        await Expect.Failure(() => Edit(reg, Input(reg, "0101234567")), "COMPANY_TAX_ID_INVALID", 400);
+        Assert.Equal(TestData.Company().TaxId, _w.Store.Rows<Company>().Single().TaxId);
+        Assert.Equal(0, _w.Store.Saves);
+    }
+
+    private RegistrationInput Input(BusinessRegistration reg, string taxId) => new()
+    {
+        Version = reg.Version,
+        CompanyVersion = _w.Store.Rows<Company>().Single().Version,
+        TaxId = taxId,
+        LegalName = "Acme Global Co",
+        DisplayName = "Acme Global",
+        Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
+    };
 }

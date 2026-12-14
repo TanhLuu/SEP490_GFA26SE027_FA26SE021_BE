@@ -21,7 +21,10 @@ public sealed class ManualCheckInCommandHandler(IEventRegistrationStore registra
         return WithEventLockAsync(tenant, eventId, async e =>
         {
             var r = await registrationStore.RegistrationByIdAsync(eventId, registration, ct) ?? throw new NotFoundException();
-            return await sender.Send(new RecordAttendanceCommand(e, r, AttendanceMethod.MANUAL, actor.AccountId, clock.GetUtcNow()), ct);
+            var receipt = await sender.Send(new RecordAttendanceCommand(e, r, AttendanceMethod.MANUAL, actor.AccountId, clock.GetUtcNow()), ct);
+            if (!receipt.Duplicate)
+                outbox.Append(CommunityLifecycleMessages.CheckedIn(e, r, receipt.CheckedInAt, clock.GetUtcNow()));
+            return receipt;
         }, ct);
     }
 

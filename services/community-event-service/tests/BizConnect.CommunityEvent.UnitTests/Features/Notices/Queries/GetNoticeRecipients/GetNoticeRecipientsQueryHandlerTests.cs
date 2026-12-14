@@ -14,6 +14,7 @@ public sealed class GetNoticeRecipientsQueryHandlerTests
 
     private sealed class UnavailableNames : IParticipantDirectory
     {
+        public Task<IReadOnlyList<Guid>> AssociationAdminsAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([TestData.Account]);
         public Task<IReadOnlyList<ParticipantName>> ReadAsync(Guid tenant, Guid[] memberships, Guid[] companies, CancellationToken ct) =>
             Task.FromException<IReadOnlyList<ParticipantName>>(new ExternalDependencyUnavailableException());
     }

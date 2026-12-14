@@ -14,7 +14,7 @@ public sealed class ListCompanyApplicationsQueryHandlerTests
     private readonly TestActor _actor = new();
 
     private Task<MembershipPage<MembershipApplicationSummary>> Handle(int page = 1, int size = 20) =>
-        new ListCompanyApplicationsQueryHandler(_store, _actor).Handle(new(TestData.CompanyId, null, page, size), default);
+        new ListCompanyApplicationsQueryHandler(_store, _actor, new TestClock()).Handle(new(TestData.CompanyId, null, page, size), default);
 
     [Fact]
     public async Task ReturnsCompanyApplications()

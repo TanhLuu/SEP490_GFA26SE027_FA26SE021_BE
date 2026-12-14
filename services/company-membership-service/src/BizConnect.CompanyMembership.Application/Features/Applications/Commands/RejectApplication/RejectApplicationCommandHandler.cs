@@ -19,7 +19,7 @@ public sealed class RejectApplicationCommandHandler(MembershipApplicationActions
         {
             var application = await actions.ReviewApplicationAsync(tenantId, id, ct);
             Rules.Version(application.Version, input.Version);
-            Rules.Require(MembershipApplicationRules.Transition(application.Status, MembershipApplicationStatus.REJECTED), 409, "INVALID_APPLICATION_TRANSITION");
+            MembershipApplicationActions.RequireOpen(application, MembershipApplicationStatus.REJECTED);
             Rules.Require(!string.IsNullOrWhiteSpace(input.Reason), 400, "REASON_REQUIRED");
             application.Status = MembershipApplicationStatus.REJECTED;
             application.DecisionReason = input.Reason;

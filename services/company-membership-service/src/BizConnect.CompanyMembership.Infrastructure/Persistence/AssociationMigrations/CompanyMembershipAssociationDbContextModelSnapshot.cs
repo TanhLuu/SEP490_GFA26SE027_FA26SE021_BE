@@ -1187,6 +1187,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         .HasColumnType("timestamptz")
                         .HasColumnName("submitted_at");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
                     b.Property<Guid>("SubmittedByAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("submitted_by_account_id");
@@ -1215,7 +1219,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
 
                     b.ToTable("MembershipApplication", null, t =>
                         {
-                            t.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')");
+                            t.HasCheckConstraint("CK_MembershipApplication_status", "\"status\" IN ('SUBMITTED', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'EXPIRED')");
                         });
                 });
 
@@ -1289,7 +1293,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         .HasColumnType("timestamptz")
                         .HasColumnName("created_at");
 
-                    b.Property<DateTimeOffset?>("ExpiresAt")
+                    b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("expires_at");
 

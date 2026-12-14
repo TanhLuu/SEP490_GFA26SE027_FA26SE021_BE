@@ -71,10 +71,6 @@ class Settings(BaseSettings):
         validation_alias="AI_LOCAL_OLLAMA_MAX_CONCURRENCY")
     local_model_probe_seconds: float = Field(default=300, ge=15, le=3600,
         validation_alias="AI_LOCAL_MODEL_PROBE_SECONDS")
-    local_model_probe_seconds: float = Field(default=300, ge=15, le=3600,
-        validation_alias="AI_LOCAL_MODEL_PROBE_SECONDS")
-    local_ollama_max_concurrency: int = Field(default=1, ge=1, le=16,
-        validation_alias="AI_LOCAL_OLLAMA_MAX_CONCURRENCY")
     # How long a request may wait for a free slot of its provider before AI_BUSY (the provider timeout starts
     # after that). Background work waits longer and is retried by its job queue; keep it under the callers'
     # HTTP timeouts (Insights narrative: 180 s).
@@ -86,7 +82,23 @@ class Settings(BaseSettings):
     model_queue_max_waiting: int = Field(default=500, ge=1, le=100000, validation_alias="AI_MODEL_QUEUE_MAX_WAITING")
     model_queue_max_waiting_per_association: int = Field(default=50, ge=1, le=10000,
                                                          validation_alias="AI_MODEL_QUEUE_MAX_WAITING_PER_ASSOCIATION")
-    # Requests one association runs at once on a server when its package sets no AI_CONCURRENT_REQUESTS quota.
+    # The model servers' OLLAMA_CONTEXT_LENGTH: Ollama silently cuts a longer prompt, so a model's context window
+    # cannot be configured above it (and is this value when the Super Admin leaves it empty).
+    model_context_window_max: int = Field(default=8192, ge=512, le=1048576, validation_alias="AI_MODEL_CONTEXT_WINDOW_MAX")
+    # Deployment-owned selection. With no explicit code, exactly one enabled model of that kind is required.
+    runtime_chat_provider: str | None = Field(default=None, validation_alias="AI_CHAT_PROVIDER_CODE")
+    runtime_chat_model: str | None = Field(default=None, validation_alias="AI_CHAT_MODEL_CODE")
+    runtime_embedding_provider: str | None = Field(default=None, validation_alias="AI_EMBEDDING_PROVIDER_CODE")
+    runtime_embedding_model: str | None = Field(default=None, validation_alias="AI_EMBEDDING_MODEL_CODE")
+    runtime_selection_override: dict | None = Field(default=None, exclude=True)
+    embedding_reconcile_enabled: bool = Field(default=True, validation_alias="AI_EMBEDDING_RECONCILE_ENABLED")
+    embedding_reconcile_seconds: int = Field(default=15, ge=5, le=3600, validation_alias="AI_EMBEDDING_RECONCILE_SECONDS")
+    assistant_max_input_chars: int = Field(default=2000, ge=50, le=8000, validation_alias='AI_QUESTION_MAX_CHARS')
+    assistant_active_turns: int = Field(default=8, ge=1, le=16, validation_alias='AI_ASSISTANT_ACTIVE_TURNS')
+    assistant_cache_seconds: int = Field(default=86400, ge=0, le=2592000, validation_alias='AI_ANSWER_CACHE_SECONDS')
+    matching_requests_per_company_minute: int = Field(default=10, ge=1, le=600, validation_alias='AI_MATCHING_REQUESTS_PER_COMPANY_MINUTE')
+    runtime_settings_fingerprint: str | None = Field(default=None, exclude=True)
+    # Requests one association runs at once on one model server, so a single association cannot take every slot.
     model_association_default_concurrency: int = Field(default=2, ge=1, le=16,
                                                        validation_alias="AI_MODEL_ASSOCIATION_DEFAULT_CONCURRENCY")
     context_max_document_chars: int = Field(default=200000, ge=1, le=1000000, validation_alias="AI_CONTEXT_MAX_DOCUMENT_CHARS")
@@ -150,7 +162,7 @@ class Settings(BaseSettings):
     # Superseded B2B ranking runs (and their results) older than this are purged by maintenance; 0 keeps them.
     recommendation_purge_after_days: int = Field(default=7, ge=0, le=3650, validation_alias="AI_RECOMMENDATION_PURGE_AFTER_DAYS")
     conversation_max_messages: int = Field(default=200, ge=2, le=1000, validation_alias="AI_CONVERSATION_MAX_MESSAGES")
-    conversation_history_max_messages: int = Field(default=20, ge=0, le=60, validation_alias="AI_CONVERSATION_HISTORY_MAX_MESSAGES")
+    conversation_history_max_messages: int = Field(default=6, ge=0, le=60, validation_alias="AI_CONVERSATION_HISTORY_MAX_MESSAGES")
     conversation_input_max_chars: int = Field(default=32000, ge=1024, le=64000, validation_alias="AI_CONVERSATION_INPUT_MAX_CHARS")
     # Technical generation budgets. Owned by the server (not the Super Admin policy) because a wrong value breaks
     # the assistant: a planner budget below ~128 tokens truncates its JSON, history 0 removes conversation memory.
@@ -168,7 +180,7 @@ class Settings(BaseSettings):
         validation_alias="AI_DOCUMENT_READ_TIMEOUT_SECONDS")
     document_read_max_citations: int = Field(default=16, ge=2, le=32, validation_alias="AI_DOCUMENT_READ_MAX_CITATIONS")
     document_workflow_timeout_seconds: int = Field(default=180, ge=30, le=600, validation_alias="AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS")
-    assistant_history_max_chars: int = Field(default=3000, ge=0, le=16000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
+    assistant_history_max_chars: int = Field(default=2000, ge=0, le=16000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
     conversation_default_ttl_days: int = Field(default=30, ge=1, le=90, validation_alias="AI_CONVERSATION_DEFAULT_TTL_DAYS")
     conversation_purge_after_days: int = Field(default=0, ge=0, le=90, validation_alias="AI_CONVERSATION_PURGE_AFTER_DAYS")
     conversation_lock_timeout_seconds: float = Field(default=30, ge=0.05, le=120, allow_inf_nan=False, validation_alias="AI_CONVERSATION_LOCK_TIMEOUT_SECONDS")
