@@ -161,8 +161,8 @@ public sealed class RecommendationStore(B2BNetworkingDbContext db, IClock clock)
 
     public async Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) =>
         (await db.NeedRecommendationFeedback.AsNoTracking().Where(x => x.BusinessNeedId == need)
-            .Select(x => new { x.RecommendedCompanyId, x.FirstRecommendedAt, x.SeenAt }).ToListAsync(ct))
-        .ToDictionary(x => x.RecommendedCompanyId, x => new RecommendationFeedbackState(x.FirstRecommendedAt, x.SeenAt));
+            .Select(x => new { x.RecommendedCompanyId, x.FirstRecommendedAt, x.SeenAt, x.DismissedAt }).ToListAsync(ct))
+        .ToDictionary(x => x.RecommendedCompanyId, x => new RecommendationFeedbackState(x.FirstRecommendedAt, x.SeenAt, x.DismissedAt));
 
     public async Task<int> RecordRecommendedAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct)
     {

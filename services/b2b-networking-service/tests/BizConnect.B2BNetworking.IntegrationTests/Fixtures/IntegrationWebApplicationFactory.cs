@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Application.Features.Meetings;
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Headers;
@@ -52,8 +53,15 @@ public sealed class TestIamHandler : HttpMessageHandler
     }
 }
 
-public sealed class TestBoundaries : ICompanyAuthority, IB2BPackageAccess, IMemberBenefitBoundary, IB2BMatchingAiClient
+public sealed class TestBoundaries : ICompanyAuthority, IB2BPackageAccess, IMemberBenefitBoundary, IB2BMatchingAiClient,
+    ICompanyRepresentativeDirectory, IMeetingParticipantVerifier
 {
+    private int consumed;
+    public int Consumed => consumed;
+    private readonly Guid partner = Guid.NewGuid();
+    public Task<bool> RepresentsAsync(Guid account, Guid company, CancellationToken ct) => Task.FromResult(true);
+    public Task<IReadOnlyList<CompanyRepresentative>> GetAsync(Guid company, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CompanyRepresentative>>([new(company, partner, "Partner")]);
     public int AiCalls { get; private set; }
     public int Releases { get; private set; }
     public Task<bool> RefreshAsync(Guid company, CancellationToken ct) => Task.FromResult(true);
@@ -62,7 +70,10 @@ public sealed class TestBoundaries : ICompanyAuthority, IB2BPackageAccess, IMemb
     public Task RequireCompanyAsync(Guid company, CancellationToken ct) => Task.CompletedTask;
     public Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;
     public Task<bool> IsTenantEnabledAsync(Guid tenant, CancellationToken ct) => Task.FromResult(true);
-    public Task<MemberBenefitResult> ConsumeAsync(MemberBenefitRequest request, CancellationToken ct) => Task.FromResult(new MemberBenefitResult(true, null, 0, null, null));
+    public Task<MemberBenefitResult> ConsumeAsync(MemberBenefitRequest request, CancellationToken ct) {
+        Interlocked.Increment(ref consumed);
+        return Task.FromResult(new MemberBenefitResult(true, null, 0, null, null));
+    }
     public Task ReleaseAsync(MemberBenefitRequest request, CancellationToken ct) { Releases++; return Task.CompletedTask; }
     public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct) => Task.CompletedTask;
     public Task<AiMatchingResult> RecommendCompaniesForNeedAsync(MatchingContext context, CancellationToken ct)
@@ -99,6 +110,8 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
                 && x.ImplementationType != typeof(OwnedDatabaseStartup<B2BNetworkingDbContext>)).ToArray()) services.Remove(d);
             services.RemoveAll<IClock>(); services.AddSingleton<IClock>(Clock);
             services.RemoveAll<IamUserAuthority>(); services.AddScoped(sp => new IamUserAuthority(new HttpClient(Iam), sp.GetRequiredService<IConfiguration>()));
+            services.RemoveAll<IMeetingParticipantVerifier>(); services.AddSingleton<IMeetingParticipantVerifier>(External);
+            services.RemoveAll<ICompanyRepresentativeDirectory>(); services.AddSingleton<ICompanyRepresentativeDirectory>(External);
             services.RemoveAll<ICompanyAuthority>(); services.AddSingleton<ICompanyAuthority>(External);
             services.RemoveAll<IB2BPackageAccess>(); services.AddSingleton<IB2BPackageAccess>(External);
             services.RemoveAll<IMemberBenefitBoundary>(); services.AddSingleton<IMemberBenefitBoundary>(External);

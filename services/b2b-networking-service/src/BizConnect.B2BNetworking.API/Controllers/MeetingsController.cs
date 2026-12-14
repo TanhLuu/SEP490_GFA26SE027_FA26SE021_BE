@@ -16,7 +16,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BizConnect.B2BNetworking.API.Controllers;
 
 public sealed record CreateMeetingInput([Required, MaxLength(250)] string Title, string? Description, [Required] string MeetingType,
-    string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, Guid? TenantId = null);
+    string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, Guid? TenantId = null, Guid? ClientRequestId = null);
 public sealed record RescheduleMeetingInput([Required] long? ExpectedVersion, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 public sealed record MeetingVersionInput([Required] long? ExpectedVersion);
 [ApiController, Authorize, Route("api/companies/{companyId:guid}/b2b")]
@@ -26,13 +26,13 @@ public sealed class MeetingsController(ISender sender) : ControllerBase
     public async Task<ActionResult<MeetingView>> Create(Guid companyId, Guid connectionId, CreateMeetingInput input, CancellationToken ct)
     {
         var result = await sender.Send(new CreateMeetingCommand(companyId, connectionId, input.Title, input.Description,
-            input.MeetingType, input.LocationText, input.MeetingUrl, input.StartsAt, input.EndsAt, input.TenantId), ct);
+            input.MeetingType, input.LocationText, input.MeetingUrl, input.StartsAt, input.EndsAt, input.TenantId, input.ClientRequestId), ct);
         return StatusCode(StatusCodes.Status201Created, result);
     }
     [HttpGet("meetings")]
     public Task<PagedResult<MeetingView>> List(Guid companyId, string? status = null, DateTimeOffset? from = null,
-        DateTimeOffset? to = null, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
-        sender.Send(new GetMeetingsQuery(companyId, status, from, to, page, pageSize), ct);
+        DateTimeOffset? to = null, int page = 1, int pageSize = 20, string? view = null, CancellationToken ct = default) =>
+        sender.Send(new GetMeetingsQuery(companyId, status, from, to, page, pageSize, view), ct);
     [HttpGet("meetings/{meetingId:guid}")]
     public Task<MeetingDetailView> Get(Guid companyId, Guid meetingId, CancellationToken ct) =>
         sender.Send(new GetMeetingQuery(companyId, meetingId), ct);
@@ -40,7 +40,7 @@ public sealed class MeetingsController(ISender sender) : ControllerBase
     public Task<PagedResult<MeetingHistoryView>> History(Guid companyId, Guid meetingId, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
         sender.Send(new GetMeetingHistoryQuery(companyId, meetingId, page, pageSize), ct);
     [HttpPost("meetings/{meetingId:guid}/accept")]
-    public Task<MeetingView> Accept(Guid companyId, Guid meetingId, CancellationToken ct) => sender.Send(new AcceptMeetingCommand(companyId, meetingId), ct);
+    public Task<MeetingView> Accept(Guid companyId, Guid meetingId, MeetingVersionInput input, CancellationToken ct) => sender.Send(new AcceptMeetingCommand(companyId, meetingId, input.ExpectedVersion!.Value), ct);
     [HttpPost("meetings/{meetingId:guid}/reschedule")]
     public Task<MeetingView> Reschedule(Guid companyId, Guid meetingId, RescheduleMeetingInput input, CancellationToken ct) =>
         sender.Send(new RescheduleMeetingCommand(companyId, meetingId, input.ExpectedVersion!.Value, input.StartsAt, input.EndsAt), ct);

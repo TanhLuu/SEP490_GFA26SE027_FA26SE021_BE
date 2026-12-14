@@ -47,7 +47,7 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         "BizConnect.B2BNetworking.ConnectionBlocked.v1", "BizConnect.B2BNetworking.ConnectionUnblocked.v1", "BizConnect.B2BNetworking.BusinessIntroductionSent.v1",
         "BizConnect.B2BNetworking.BusinessIntroductionResponded.v1", "BizConnect.B2BNetworking.B2BMessageSent.v1",
         "BizConnect.B2BNetworking.MeetingProposed.v1", "BizConnect.B2BNetworking.MeetingConfirmed.v1",
-        "BizConnect.B2BNetworking.MeetingRescheduled.v1", "BizConnect.B2BNetworking.MeetingCancelled.v1",
+        "BizConnect.B2BNetworking.MeetingRescheduled.v1", "BizConnect.B2BNetworking.MeetingCancelled.v1", "BizConnect.B2BNetworking.MeetingDeclined.v1",
         "BizConnect.B2BNetworking.MeetingCompleted.v1"
     ];
 
@@ -100,7 +100,12 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         {
             var meeting = await db.Meetings.AsNoTracking().SingleAsync(x => x.MeetingId == id, ct);
             companies = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == id).Select(x => x.CompanyId).Distinct().ToArrayAsync(ct);
-            (topic, title) = ("B2B_MEETING_UPDATED", "Lịch hẹn giao thương được cập nhật");
+            (topic, title) = ("B2B_MEETING_UPDATED", message.EventType switch
+            {
+                "BizConnect.B2BNetworking.MeetingCancelled.v1" => "Lịch hẹn giao thương đã bị hủy",
+                "BizConnect.B2BNetworking.MeetingDeclined.v1" => "Lời mời lịch hẹn giao thương đã bị từ chối",
+                _ => "Lịch hẹn giao thương được cập nhật"
+            });
             objectType = "B2B_MEETING"; objectId = meeting.MeetingId;
         }
         else if (message.AggregateType == "Message")

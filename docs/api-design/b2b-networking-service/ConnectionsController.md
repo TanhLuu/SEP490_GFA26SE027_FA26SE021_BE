@@ -3,6 +3,8 @@
 B2B-Networking — kết nối doanh nghiệp.
 Nhóm API `ConnectionsController`.
 
+Danh sách và chi tiết trả `upcomingMeetingCount` (số lịch chưa bắt đầu sẽ bị hủy khi kết thúc kết nối hoặc chặn). Chi tiết trả `retryAt` theo giờ máy chủ khi cần chờ để gửi lại lời mời. Xem [quy tắc kết nối và lịch hẹn](../../../contracts/api/b2b-connections.md).
+
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
 ## Mục lục API

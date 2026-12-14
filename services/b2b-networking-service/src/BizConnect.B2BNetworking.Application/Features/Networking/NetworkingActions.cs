@@ -13,7 +13,7 @@ public sealed record NetworkingOptions(int RetryCooldownSeconds = 86400);
 /// <summary>Steps the introduction and connection use cases share: responding to an introduction, moving a connection
 /// to its next state, and the lifecycle events they publish.</summary>
 public sealed class NetworkingActions(ICurrentActor actor, IBusinessNeedStore needs, INetworkingStore repository,
-    INetworkingUnitOfWork unitOfWork, IOutboxStore outbox, IClock clock, IMessagingStore messaging)
+    INetworkingUnitOfWork unitOfWork, IOutboxStore outbox, IClock clock, IMessagingStore messaging, Meetings.MeetingActions meetings)
 {
     public Task<IntroductionView> RespondIntroductionAsync(Guid company, Guid id, bool accept, CancellationToken ct)
     {
@@ -53,7 +53,11 @@ public sealed class NetworkingActions(ICurrentActor actor, IBusinessNeedStore ne
             var target = connection.Status;
             if (target == ConnectionStatus.CONNECTED)
                 (await messaging.FindByConnectionAsync(company, id, token))?.Reopen(connection);
-            if (target is ConnectionStatus.CLOSED or ConnectionStatus.BLOCKED) await messaging.CloseByConnectionAsync(id, token);
+            if (target is ConnectionStatus.CLOSED or ConnectionStatus.BLOCKED)
+            {
+                await messaging.CloseByConnectionAsync(id, token);
+                await meetings.CancelUpcomingAsync(id, changedAt, token);
+            }
             repository.Add(ConnectionHistoryRules.Create(id, before, target, account, null, changedAt));
             await ConnectionEventAsync(connection, before == ConnectionStatus.BLOCKED ? "Unblocked" : target switch { ConnectionStatus.CONNECTED => "Connected", ConnectionStatus.DECLINED => "Declined", ConnectionStatus.BLOCKED => "Blocked", _ => "Closed" }, token);
             return ConnectionView.From(connection, company);

@@ -16,6 +16,7 @@ public sealed class RescheduleMeetingCommandHandler(IMeetingStore repository, IM
         return await uow.ExecuteAsync(async token =>
         {
             var meeting = await meetings.RequireMeetingAsync(r.CompanyId, r.MeetingId, token);
+            await meetings.RequireConnectionAsync(r.CompanyId, meeting.ConnectionId, true, token);
             var participants = await repository.ParticipantsAsync(r.MeetingId, token);
             if (!participants.Any(x => x.AccountId == account && x.CompanyId == r.CompanyId))
                 throw new RequestFailure(403, "MEETING_OWN_PARTICIPANT_REQUIRED");

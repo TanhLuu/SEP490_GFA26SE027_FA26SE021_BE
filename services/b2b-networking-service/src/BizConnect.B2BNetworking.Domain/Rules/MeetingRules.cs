@@ -51,6 +51,8 @@ public static class MeetingRules
         IReadOnlyList<MeetingParticipant> participants)
     {
         meeting.RequireVersion(expected); meeting.RequireActive();
+        if (now >= meeting.StartsAt) throw new MeetingRuleViolation("MEETING_ALREADY_STARTED", true);
+        if (start == meeting.StartsAt && end == meeting.EndsAt) throw new MeetingRuleViolation("MEETING_TIME_UNCHANGED", true);
         var proposer = participants.SingleOrDefault(x => x.MeetingId == meeting.MeetingId && x.AccountId == account)
             ?? throw new MeetingRuleViolation("MEETING_OWN_PARTICIPANT_REQUIRED");
         MeetingScheduleRules.Schedule(meeting.MeetingType, meeting.LocationText, meeting.MeetingUrl, start, end, now);
@@ -63,7 +65,7 @@ public static class MeetingRules
     public static void Complete(this Meeting meeting, long expected, DateTimeOffset now)
     {
         meeting.RequireVersion(expected); meeting.RequireActive();
-        if (meeting.Status != MeetingStatus.CONFIRMED || now < meeting.StartsAt) throw new MeetingRuleViolation("MEETING_COMPLETION_NOT_ALLOWED", true);
+        if (meeting.Status != MeetingStatus.CONFIRMED || now < meeting.EndsAt) throw new MeetingRuleViolation("MEETING_COMPLETION_NOT_ALLOWED", true);
         meeting.Status = MeetingStatus.COMPLETED; meeting.Version++;
     }
 }

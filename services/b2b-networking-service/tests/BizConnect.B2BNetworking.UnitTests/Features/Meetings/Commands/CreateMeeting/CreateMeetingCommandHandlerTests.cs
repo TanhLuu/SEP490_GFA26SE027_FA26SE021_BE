@@ -49,4 +49,22 @@ public sealed class CreateMeetingCommandHandlerTests
         Assert.Equal("MEETING_COUNTERPART_REPRESENTATIVE_REQUIRED", failure.Code);
         Assert.Empty(_w.Meetings.Meetings);
     }
+
+    [Fact]
+    public async Task RepeatedRequestReusesMeetingAndRejectsChangedPayload()
+    {
+        var connection = _w.Connection(ConnectionStatus.CONNECTED);
+        _w.Meetings.Contexts.Add(_tenant);
+        var handler = new CreateMeetingCommandHandler(_w.Meetings, _w.Work, _w.Actor, _w.Clock, _w.Benefits.Gate,
+            _w.MeetingActions(), new Representatives([new(_w.B, Guid.NewGuid(), "Partner")]));
+        var request = new CreateMeetingCommand(_w.A, connection.ConnectionId, "Meeting", null, "ONLINE", null,
+            "https://meet.com/xyz", TestData.T0.AddDays(1), TestData.T0.AddDays(1).AddHours(1), _tenant, Guid.NewGuid());
+
+        var created = await handler.Handle(request, default);
+        Assert.Equal(created.MeetingId, (await handler.Handle(request, default)).MeetingId);
+        var failure = await Assert.ThrowsAsync<RequestFailure>(() => handler.Handle(request with { Title = "Other" }, default));
+        Assert.Equal("MEETING_REQUEST_CONFLICT", failure.Code);
+        Assert.Single(_w.Meetings.Meetings);
+        Assert.Single(_w.Meetings.History);
+    }
 }

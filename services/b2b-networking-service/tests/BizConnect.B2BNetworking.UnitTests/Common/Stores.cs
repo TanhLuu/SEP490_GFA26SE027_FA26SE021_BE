@@ -1,3 +1,4 @@
+using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds;
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Queries.GetMyBusinessNeeds;
@@ -120,6 +121,7 @@ public sealed class Benefits : IMemberBenefitBoundary, IMemberBenefitReleaseQueu
 {
     public bool Allowed { get; set; } = true;
     public int Consumed { get; private set; }
+    public readonly List<MemberBenefitRequest> Released = new();
     public MemberBenefitGate Gate => new(this, this);
 
     public Task<MemberBenefitResult> ConsumeAsync(MemberBenefitRequest request, CancellationToken ct)
@@ -127,7 +129,7 @@ public sealed class Benefits : IMemberBenefitBoundary, IMemberBenefitReleaseQueu
         if (Allowed) Consumed++;
         return Task.FromResult(new MemberBenefitResult(Allowed, 10, Consumed, 10 - Consumed, null));
     }
-    public Task ReleaseAsync(MemberBenefitRequest request, CancellationToken ct) => Task.CompletedTask;
+    public Task ReleaseAsync(MemberBenefitRequest request, CancellationToken ct) { Released.Add(request); return Task.CompletedTask; }
     public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct) => Task.CompletedTask;
     public Task EnqueueAsync(MemberBenefitRequest request, CancellationToken ct) => Task.CompletedTask;
 }
@@ -182,6 +184,11 @@ public sealed class MeetingStore : IMeetingStore
     public readonly List<Guid> Contexts = new();
 
     public Task<IReadOnlyList<Guid>> TenantContextsAsync(Guid connection, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>(Contexts);
+    public Task<Meeting?> ByRequestAsync(Guid account, Guid key, CancellationToken ct) =>
+        Task.FromResult(Meetings.SingleOrDefault(m => m.CreatedByAccountId == account && m.ClientRequestId == key));
+    public Task<List<Meeting>> UpcomingAsync(Guid connection, DateTimeOffset now, CancellationToken ct) =>
+        Task.FromResult(Meetings.Where(m => m.ConnectionId == connection && m.StartsAt > now &&
+            (m.Status == MeetingStatus.PROPOSED || m.Status == MeetingStatus.CONFIRMED)).ToList());
 
     public Task<Connection?> ConnectionAsync(Guid company, Guid id, CancellationToken ct) =>
         Task.FromResult(Connections.FirstOrDefault(c => c.ConnectionId == id && (c.CompanyAId == company || c.CompanyBId == company)));
@@ -192,7 +199,7 @@ public sealed class MeetingStore : IMeetingStore
     public void Add(MeetingHistory history) => History.Add(history);
     public Task<MeetingDetailView?> DetailAsync(Guid company, Guid id, CancellationToken ct) =>
         Task.FromResult(Meetings.Where(m => m.MeetingId == id).Select(m => new MeetingDetailView(MeetingView.From(m), [])).FirstOrDefault());
-    public Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct) =>
+    public Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct, string? view = null, Guid? account = null) =>
         Task.FromResult(new PagedResult<MeetingView>([], page, size, 0));
     public Task<PagedResult<MeetingHistoryView>?> HistoryAsync(Guid company, Guid id, int page, int size, CancellationToken ct) =>
         Task.FromResult(Meetings.Any(m => m.MeetingId == id) ? new PagedResult<MeetingHistoryView>([], page, size, History.Count(h => h.MeetingId == id)) : null);

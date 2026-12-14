@@ -29,4 +29,22 @@ public sealed class BlockConnectionCommandHandlerTests
         Assert.Equal(_w.A, c.BlockedByCompanyId);
         Assert.Contains(c.ConnectionId, _w.Messaging.ClosedConnections);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyFutureMeetingsAreCancelled(bool block)
+    {
+        var c = _w.Connection(ConnectionStatus.CONNECTED);
+        var now = _w.Clock.UtcNow;
+        var meetings = new[] { 0, 1, 2 }.Select(i => MeetingRules.Create(c.ConnectionId, _w.Actor.AccountId!.Value,
+            "Meeting", null, "ONLINE", null, "https://meet.com/xyz", now.AddDays(i), now.AddDays(i).AddHours(1), now.AddDays(-1))).ToList();
+        meetings[0].Status = meetings[1].Status = MeetingStatus.CONFIRMED;
+        _w.Meetings.Meetings.AddRange(meetings);
+        if (block) await new BlockConnectionCommandHandler(_w.Actions()).Handle(new(_w.A, c.ConnectionId, 1), default);
+        else await new CloseConnectionCommandHandler(_w.Actions()).Handle(new(_w.A, c.ConnectionId, 1), default);
+        Assert.Equal(MeetingStatus.CONFIRMED, meetings[0].Status);
+        Assert.All(meetings.Skip(1), m => Assert.Equal(MeetingStatus.CANCELLED, m.Status));
+        Assert.Equal(2, _w.Meetings.History.Count);
+    }
 }

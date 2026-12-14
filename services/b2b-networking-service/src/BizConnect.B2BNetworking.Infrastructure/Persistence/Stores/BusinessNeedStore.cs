@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
-public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) : IBusinessNeedStore
+public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock, ICurrentActor actor,
+    Application.Features.Networking.NetworkingOptions options) : IBusinessNeedStore
 {
     public async Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct)
     {
@@ -79,13 +80,17 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
         DiscoverableInScopes(db, tenantId, callerCompanyId, clock.UtcNow);
 
     internal static IQueryable<BusinessNeed> DiscoverableInScopes(B2BNetworkingDbContext db, Guid? tenantId,
-        Guid callerCompanyId, DateTimeOffset now) =>
-        db.BusinessNeeds.AsNoTracking().Where(x => x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now &&
+        Guid callerCompanyId, DateTimeOffset now)
+    {
+        var blocked = db.BlockedPartners(callerCompanyId);
+        return db.BusinessNeeds.AsNoTracking().Where(x => !blocked.Contains(x.CompanyId) && x.Status == BusinessNeedStatus.ACTIVE && x.ExpiresAt > now &&
             db.Companies.Any(c => c.CompanyId == x.CompanyId && c.Status == "ACTIVE") &&
             db.Companies.Any(c => c.CompanyId == callerCompanyId && c.Status == "ACTIVE") &&
             x.Scopes.Any(s => (tenantId == null || s.TenantId == tenantId) &&
                 db.Memberships.Any(m => m.CompanyId == x.CompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE") &&
                 db.Memberships.Any(m => m.CompanyId == callerCompanyId && m.TenantId == s.TenantId && m.Status == "ACTIVE")));
+
+    }
 
     public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
         CancellationToken ct)
@@ -99,7 +104,12 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock) :
     {
         var need = await Discoverable(tenantId, callerCompanyId).Include(x => x.Scopes).Include(x => x.ProductCategory).ThenInclude(x => x!.Parent)
             .SingleOrDefaultAsync(x => x.BusinessNeedId == needId, ct);
-        return need is null ? null : BusinessNeedView.From(need, clock.UtcNow);
+        if (need is null) return null;
+        var view = BusinessNeedView.From(need, clock.UtcNow);
+        if (need.CompanyId == callerCompanyId) return view;
+        var summaries = await db.ConnectionSummariesAsync(callerCompanyId, [need.CompanyId], actor.AccountId,
+            options.RetryCooldownSeconds, clock.UtcNow, ct);
+        return view with { Connection = summaries.GetValueOrDefault(need.CompanyId) };
     }
     internal static IQueryable<BusinessNeed> CategoryFilter(IQueryable<BusinessNeed> query, Guid? categoryId) =>
         categoryId is { } id ? query.Where(x => x.ProductCategoryId == id || x.ProductCategory != null && x.ProductCategory.ParentId == id) : query;

@@ -58,11 +58,8 @@ public sealed class MatchingContextStore(B2BNetworkingDbContext db, Application.
 
     public async Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct)
     {
-        var blocked = await db.Connections.AsNoTracking().Where(c => c.Status == ConnectionStatus.BLOCKED && (c.CompanyAId == owner || c.CompanyBId == owner))
-            .Select(c => c.CompanyAId == owner ? c.CompanyBId : c.CompanyAId).ToListAsync(ct);
-        var dismissed = await db.NeedRecommendationFeedback.AsNoTracking().Where(x => x.BusinessNeedId == need && x.DismissedAt != null)
-            .Select(x => x.RecommendedCompanyId).ToListAsync(ct);
-        return blocked.Concat(dismissed).Append(owner).ToHashSet();
+        var excluded = await db.BlockedPartners(owner).ToListAsync(ct);
+        return excluded.Append(owner).ToHashSet();
     }
 
     public async Task<IReadOnlyDictionary<Guid, MatchingUnit>> UnitsAsync(CancellationToken ct) =>

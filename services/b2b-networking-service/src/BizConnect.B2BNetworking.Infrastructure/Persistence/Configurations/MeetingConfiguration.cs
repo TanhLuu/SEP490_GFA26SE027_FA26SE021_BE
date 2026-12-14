@@ -12,6 +12,8 @@ public sealed class MeetingConfiguration : IEntityTypeConfiguration<Meeting>
     {
         builder.ToTable("Meeting");
         builder.HasKey(x => x.MeetingId);
+        builder.Property(x => x.RequestHash).HasMaxLength(64);
+        builder.HasIndex(x => new { x.CreatedByAccountId, x.ClientRequestId }).IsUnique();
         builder.Property(x => x.Title).HasMaxLength(250).IsRequired();
         builder.Property(x => x.Description).HasColumnType("text");
         builder.Property(x => x.MeetingType).HasMaxLength(20).IsRequired();

@@ -68,6 +68,14 @@ public static class BusinessNeedRules
         businessNeed.CheckVersion(expectedVersion);
         if (businessNeed.Status != BusinessNeedStatus.DRAFT) throw new BusinessNeedRuleViolation("INVALID_NEED_TRANSITION");
     }
+    public static void RemoveMembershipScope(this BusinessNeed post, Guid tenant, DateTimeOffset now)
+    {
+        if (post.Status == BusinessNeedStatus.CLOSED || post.Scopes.RemoveAll(s => s.TenantId == tenant) == 0) return;
+        if (post.Scopes.Count == 0 && post.Status == BusinessNeedStatus.ACTIVE)
+            post.Status = BusinessNeedStatus.PAUSED;
+        post.Touch(now);
+    }
+
     public static void Pause(this BusinessNeed businessNeed, long expectedVersion, DateTimeOffset now)
     {
         businessNeed.CheckVersion(expectedVersion);

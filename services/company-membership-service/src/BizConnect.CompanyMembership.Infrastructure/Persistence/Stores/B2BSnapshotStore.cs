@@ -8,6 +8,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 // Read-only owner snapshot. Profile children share Company.Version; memberships retain their own versions.
 public sealed class B2BSnapshotStore(CompanyMembershipDbContext db, TenantFanOut? associations = null) : IB2BSnapshotStore
 {
+    private sealed record MemberRow(BizConnect.CompanyMembership.Domain.Entities.Membership Member, DateTimeOffset? LastCancellation);
+
     public async Task<T> ReadAsync<T>(Guid? companyId, Guid? after, int? size, Func<B2BSnapshotBatch, T> select, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(db.Database.IsNpgsql() ? IsolationLevel.RepeatableRead : IsolationLevel.Serializable, ct);
@@ -31,15 +33,18 @@ public sealed class B2BSnapshotStore(CompanyMembershipDbContext db, TenantFanOut
             where ids.Contains(link.CompanyId)orderby link.CompanyId, i.IndustryId
             select new B2BIndustryLink(link.CompanyId, new B2BIndustry(i.IndustryId, i.Name))).Take(10001).ToArrayAsync(ct);
         // A company's memberships live with each of its associations.
-        async Task<IEnumerable<BizConnect.CompanyMembership.Domain.Entities.Membership>> MembershipsAsync(CancellationToken token) => await db.Memberships.AsNoTracking()
+        async Task<IEnumerable<MemberRow>> MembershipsAsync(CancellationToken token) => await db.Memberships.AsNoTracking()
             .Where(x => ids.Contains(x.CompanyId)).OrderBy(x => x.CompanyId).ThenBy(x => x.MembershipId).Take(100001)
-            .Select(x => new BizConnect.CompanyMembership.Domain.Entities.Membership
+            .Select(x => new MemberRow(new BizConnect.CompanyMembership.Domain.Entities.Membership
             {
                 MembershipId = x.MembershipId, CompanyId = x.CompanyId, TenantId = x.TenantId,
                 PackageId = x.PackageId, Status = x.Status, Version = x.Version, UpdatedAt = x.UpdatedAt
-            }).ToArrayAsync(token);
-        var memberships = (associations is null ? [..await MembershipsAsync(ct)] : await associations.CollectAsync(MembershipsAsync, ct)).OrderBy(x => x.CompanyId.ToString("D"), StringComparer.Ordinal).ThenBy(x => x.MembershipId.ToString("D"), StringComparer.Ordinal).ToArray();
-        var result = select(new(rows, industries, memberships));
+            }, db.MembershipHistories.Where(h => h.MembershipId == x.MembershipId &&
+                h.ToStatus == BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.CANCELLED)
+                .Max(h => (DateTimeOffset?)h.OccurredAt))).ToArrayAsync(token);
+        var memberships = (associations is null ? [..await MembershipsAsync(ct)] : await associations.CollectAsync(MembershipsAsync, ct)).OrderBy(x => x.Member.CompanyId).ThenBy(x => x.Member.MembershipId).ToArray();
+        var result = select(new(rows, industries, memberships.Select(x => x.Member).ToArray(),
+            memberships.ToDictionary(x => x.Member.MembershipId, x => x.LastCancellation)));
         await tx.CommitAsync(ct);
         return result;
     }

@@ -22,7 +22,7 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
         if (recommended == Guid.Empty || recommended == company) throw new RequestFailure(400, "INVALID_RECOMMENDED_COMPANY");
         var need = await matching.NeedAsync(company, needId, ct) ?? throw new RequestFailure(404, "MATCHING_NEED_NOT_FOUND");
         await store.SetDismissedAsync(need.BusinessNeedId, recommended, dismissed, clock.UtcNow, ct);
-        // Refill the list without the dismissed partner (or with the restored one).
+        // Refresh the owner view. Personal feedback must not suppress the reciprocal match.
         await store.MarkNeedDirtyAsync(need.BusinessNeedId, clock.UtcNow, ct);
         return Unit.Value;
     }
@@ -42,6 +42,9 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
             // Do not show old high-similarity items while the durable worker recomputes them.
             return new(tenant, type, subject, Method, Explanation, "PENDING", set.GeneratedAt, true, set.LastErrorCode, []);
         }
+        // Hiding is a personal display choice. Do not remove the reciprocal match from the stored set.
+        if (feedback is not null)
+            excluded = excluded.Concat(feedback.Where(x => x.Value.DismissedAt.HasValue).Select(x => x.Key)).ToHashSet();
         var ids = set.Items.Select(x => x.CompanyId).Where(x => !excluded.Contains(x)).ToArray();
         // Current eligibility wins over the stored list: members who left, were suspended or hid their profile drop out.
         var current = ids.Length == 0 ? new Dictionary<Guid, MatchingCompany>()

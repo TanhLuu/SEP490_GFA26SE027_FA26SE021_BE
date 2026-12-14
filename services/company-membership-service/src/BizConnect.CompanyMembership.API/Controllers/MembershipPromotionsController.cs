@@ -6,6 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.MembershipPromotions;
 namespace BizConnect.CompanyMembership.API.Controllers;
 /// <summary>Package promotions managed by the association administrator.</summary>
@@ -13,8 +14,9 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class MembershipPromotionsController(IMediator mediator) : ControllerBase
 {
+    /// <summary>One page of promotions, newest start first; status CURRENT (not ended yet) or ENDED, search by name.</summary>
     [HttpGet]
-    public Task<IReadOnlyList<PromotionView>> List(Guid tenantId, CancellationToken ct, [FromQuery] Guid? packageId = null) => mediator.Send(new ListPromotionsQuery(tenantId, packageId), ct);
+    public Task<MembershipPage<PromotionView>> List(Guid tenantId, CancellationToken ct, [FromQuery] Guid? packageId = null, [FromQuery] string? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListPromotionsQuery(tenantId, packageId, status, search, page, pageSize), ct);
     [HttpPost]
     public async Task<ActionResult<PromotionView>> Create(Guid tenantId, PromotionInput input, CancellationToken ct) => StatusCode(201, await mediator.Send(new SavePromotionCommand(tenantId, null, input), ct));
     [HttpPut("{promotionId:guid}")]

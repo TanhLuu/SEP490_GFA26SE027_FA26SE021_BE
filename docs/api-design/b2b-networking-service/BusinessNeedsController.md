@@ -5,6 +5,8 @@ Nhóm API `BusinessNeedsController`.
 
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
+Khi đồng bộ việc rời hội hoặc chấm dứt tư cách, hệ thống gỡ phạm vi hiệp hội tương ứng khỏi bài chưa đóng và gửi yêu cầu trả hạn mức của bài đang hoạt động qua outbox. Bài đang hoạt động mất phạm vi cuối cùng chuyển sang PAUSED. Gia nhập lại không tự khôi phục phạm vi cũ. Việc tạm ngưng hội viên không xóa phạm vi.
+
 ## Mục lục API
 
 | # | Method | Route | Action | Tài liệu |

@@ -14,6 +14,7 @@ public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid 
     long Version, IReadOnlyList<Guid> AssociationScopeTenantIds, BusinessNeedTradeDetails? Trade = null, string? UnitName = null, DateTimeOffset? ExpiresAt = null,
     string? PackContentUnitName = null, Features.ProductCategories.ProductCategorySummary? ProductCategory = null)
 {
+    public CompanyConnectionView? Connection { get; init; }
     public static BusinessNeedView From(BusinessNeed need, DateTimeOffset? now = null) => new(need.BusinessNeedId, need.CompanyId,
         need.CreatedByAccountId, need.Title, need.Description, need.NeedType.ToString(), BusinessNeedPolicy.EffectiveStatus(need.Status, need.ExpiresAt, now ?? DateTimeOffset.UtcNow).ToString(),
         need.CreatedAt, need.UpdatedAt, need.Version,

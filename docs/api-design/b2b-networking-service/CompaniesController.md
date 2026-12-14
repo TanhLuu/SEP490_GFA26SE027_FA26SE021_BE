@@ -5,6 +5,8 @@ Nhóm API `CompaniesController`.
 
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
+Danh bạ loại quan hệ bị chặn trước khi phân trang. Khi truy cập trực tiếp hồ sơ, bên chặn thấy `BLOCKED`, bên còn lại thấy `UNAVAILABLE`. Thông tin kết nối bổ sung `version` và thời điểm sớm nhất được mời lại `retryAt` khi còn phải chờ.
+
 ## Mục lục API
 
 | # | Method | Route | Action | Tài liệu |

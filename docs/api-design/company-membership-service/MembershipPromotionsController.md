@@ -23,6 +23,8 @@ Action: `List`.
 
 Đọc/tra cứu thao tác `List` của `MembershipPromotionsController`. Luồng được xử lý bởi `ListPromotionsQuery`.
 
+Trả về một trang khuyến mãi, mới bắt đầu xếp trước. Lọc theo gói, theo trạng thái (`CURRENT`: chưa kết thúc, gồm đang áp dụng, hết lượt và sắp diễn ra; `ENDED`: đã hết hạn hoặc kết thúc sớm; bỏ trống: tất cả) và tìm theo tên. Lượt dùng chỉ được đếm cho các khuyến mãi của trang trả về.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -47,7 +49,7 @@ Kiểm tra quyền truy cập:
 ### Request sample
 
 ```http
-GET /api/association/tenants/11111111-1111-4111-8111-111111111111/membership-promotions HTTP/1.1
+GET /api/association/tenants/11111111-1111-4111-8111-111111111111/membership-promotions?status=CURRENT&page=1&pageSize=20 HTTP/1.1
 Host: localhost:5301
 Accept: application/json
 Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
@@ -57,60 +59,72 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | --- | --- | --- | --- | --- |
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/association/tenants/{tenantId:guid}/membership-promotions` |
 | `packageId` | query | `string (GUID)` | Default: `null` | Xem Validation |
+| `status` | query | `string` | Default: `null` (tất cả) | `CURRENT` hoặc `ENDED` |
+| `search` | query | `string` | Default: `null` | Tối đa 200 ký tự; tìm trong tên, không phân biệt hoa thường |
+| `page` | query | `integer` | Default: `1` | 1–100000 |
+| `pageSize` | query | `integer` | Default: `20` | 1–100 |
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
 ### Response sample
 
-Schema `array<PromotionView>` (ví dụ):
+Schema `MembershipPage<PromotionView>` (ví dụ):
 ```json
-[
-  {
-    "promotion": {
-      "promotionId": "11111111-1111-4111-8111-111111111111",
-      "tenantId": "11111111-1111-4111-8111-111111111111",
-      "packageId": "11111111-1111-4111-8111-111111111111",
-      "name": "Ví dụ",
-      "discountType": "PERCENT",
-      "discountValue": 1,
-      "maxDiscountAmount": null,
-      "appliesToNewPurchase": false,
-      "appliesToRenewal": false,
-      "startsAt": "2026-11-22T09:00:00+07:00",
-      "endsAt": "2026-11-22T09:00:00+07:00",
-      "redemptionLimit": null,
-      "endedAt": null,
-      "createdByAccountId": "11111111-1111-4111-8111-111111111111",
-      "createdAt": "2026-11-22T09:00:00+07:00",
-      "updatedAt": "2026-11-22T09:00:00+07:00"
-    },
-    "state": "ACTIVE",
-    "redemptions": 1
-  }
-]
+{
+  "items": [
+    {
+      "promotion": {
+        "promotionId": "11111111-1111-4111-8111-111111111111",
+        "tenantId": "11111111-1111-4111-8111-111111111111",
+        "packageId": "11111111-1111-4111-8111-111111111111",
+        "name": "Ví dụ",
+        "discountType": "PERCENT",
+        "discountValue": 1,
+        "maxDiscountAmount": null,
+        "appliesToNewPurchase": false,
+        "appliesToRenewal": false,
+        "startsAt": "2026-11-22T09:00:00+07:00",
+        "endsAt": "2026-11-22T09:00:00+07:00",
+        "redemptionLimit": null,
+        "endedAt": null,
+        "createdByAccountId": "11111111-1111-4111-8111-111111111111",
+        "createdAt": "2026-11-22T09:00:00+07:00",
+        "updatedAt": "2026-11-22T09:00:00+07:00"
+      },
+      "state": "RUNNING",
+      "redemptions": 1
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `[].promotion` | Trường `Promotion` của `IReadOnlyList` | `MembershipPackagePromotion` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
-| `[].promotion.promotionId` | Trường `PromotionId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].promotion.tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].promotion.packageId` | Trường `PackageId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].promotion.name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `[].promotion.discountType` | Trường `DiscountType` của `IReadOnlyList` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PERCENT`, `AMOUNT` | `"PERCENT"` |
-| `[].promotion.discountValue` | Trường `DiscountValue` của `IReadOnlyList`. Percent off (PERCENT) or money off (AMOUNT). | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].promotion.maxDiscountAmount` | Trường `MaxDiscountAmount` của `IReadOnlyList`. Optional ceiling of a PERCENT discount. | `number (decimal)` | Cho phép null | Xem Validation | `null` |
-| `[].promotion.appliesToNewPurchase` | Trường `AppliesToNewPurchase` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `[].promotion.appliesToRenewal` | Trường `AppliesToRenewal` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `[].promotion.startsAt` | Trường `StartsAt` của `IReadOnlyList` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].promotion.endsAt` | Trường `EndsAt` của `IReadOnlyList` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].promotion.redemptionLimit` | Trường `RedemptionLimit` của `IReadOnlyList`. How many purchases may use it; null means no limit. | `integer` | Cho phép null | Xem Validation | `null` |
-| `[].promotion.endedAt` | Trường `EndedAt` của `IReadOnlyList`. Set when the association stops it before EndsAt. | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `[].promotion.createdByAccountId` | Trường `CreatedByAccountId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].promotion.createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].promotion.updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].state` | Trường `State` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
-| `[].redemptions` | Trường `Redemptions` của `IReadOnlyList` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].promotion` | Trường `Promotion` của `PromotionView` | `MembershipPackagePromotion` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
+| `items[].promotion.promotionId` | Trường `PromotionId` của `PromotionView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].promotion.tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].promotion.packageId` | Trường `PackageId` của `PromotionView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].promotion.name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `items[].promotion.discountType` | Trường `DiscountType` của `PromotionView` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PERCENT`, `AMOUNT` | `"PERCENT"` |
+| `items[].promotion.discountValue` | Trường `DiscountValue` của `PromotionView`. Percent off (PERCENT) or money off (AMOUNT). | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].promotion.maxDiscountAmount` | Trường `MaxDiscountAmount` của `PromotionView`. Optional ceiling of a PERCENT discount. | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `items[].promotion.appliesToNewPurchase` | Trường `AppliesToNewPurchase` của `PromotionView` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
+| `items[].promotion.appliesToRenewal` | Trường `AppliesToRenewal` của `PromotionView` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
+| `items[].promotion.startsAt` | Trường `StartsAt` của `PromotionView` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].promotion.endsAt` | Trường `EndsAt` của `PromotionView` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].promotion.redemptionLimit` | Trường `RedemptionLimit` của `PromotionView`. How many purchases may use it; null means no limit. | `integer` | Cho phép null | Xem Validation | `null` |
+| `items[].promotion.endedAt` | Trường `EndedAt` của `PromotionView`. Set when the association stops it before EndsAt. | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].promotion.createdByAccountId` | Trường `CreatedByAccountId` của `PromotionView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].promotion.createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].promotion.updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].state` | Trạng thái tính tại thời điểm đọc | `string` | Không nullable theo kiểu | `SCHEDULED`, `RUNNING`, `FULL`, `ENDED` | `"RUNNING"` |
+| `items[].redemptions` | Trường `Redemptions` của `PromotionView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
+| `page` | Trang hiện tại | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
+| `pageSize` | Số dòng mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `20` |
+| `total` | Tổng số khuyến mãi khớp bộ lọc | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 
 ### Validation
 
@@ -121,6 +135,9 @@ Schema `array<PromotionView>` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `INVALID_TENANT_ID` | Thông tin yêu cầu không hợp lệ. |
+| 400 | `INVALID_STATUS` | `status` khác `CURRENT`/`ENDED`. |
+| 400 | `INVALID_SEARCH` | Chuỗi tìm kiếm quá 200 ký tự. |
+| 400 | `INVALID_PAGINATION` | `page` hoặc `pageSize` ngoài giới hạn. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

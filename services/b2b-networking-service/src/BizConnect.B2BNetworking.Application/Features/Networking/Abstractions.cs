@@ -33,6 +33,8 @@ public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid Com
     string? CompanyAName = null, string? CompanyBName = null,
     IReadOnlyList<IndustryView>? PartnerIndustries = null, IReadOnlyList<Guid>? TenantIds = null, string? RequestMessage = null, DateTimeOffset? LastMessageAt = null)
 {
+    public DateTimeOffset? RetryAt { get; init; }
+    public int UpcomingMeetingCount { get; init; }
     public static ConnectionView From(Connection x, Guid viewer) => ConnectionPrivacy.ForViewer(new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
         x.RequestedByCompanyId, x.Status.ToString(), x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId), viewer);
 }

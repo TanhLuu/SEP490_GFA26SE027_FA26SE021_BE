@@ -39,4 +39,49 @@ public sealed class CancelMeetingCommandHandlerTests
         Assert.Equal("CANCELLED", view.Status);
         Assert.NotEmpty(_w.Outbox.Messages);
     }
+
+    [Fact]
+    public async Task DecliningAProposalGivesTheProposerItsMeetingAllowanceBack()
+    {
+        var (meeting, _) = ProposedToB();
+        var tenant = Guid.NewGuid();
+        meeting.TenantId = tenant;
+
+        var view = await new CancelMeetingCommandHandler(_w.MeetingActions()).Handle(new CancelMeetingCommand(_w.B, meeting.MeetingId, 0), default);
+
+        Assert.Equal("CANCELLED", view.Status);
+        Assert.Equal("DECLINED", Assert.Single(_w.Meetings.History).EventType);
+        Assert.Contains("BizConnect.B2BNetworking.MeetingDeclined.v1", _w.Outbox.Types);
+        var released = Assert.Single(_w.Benefits.Released);
+        Assert.Equal((tenant, _w.A, "B2B_MEETING_REQUEST", meeting.MeetingId.ToString("N")),
+            (released.TenantId, released.CompanyId, released.BenefitCode, released.SourceReference));
+    }
+
+    [Fact]
+    public async Task CancellingAfterAcceptingKeepsTheAllowanceUsed()
+    {
+        var (meeting, invitee) = ProposedToB();
+        meeting.TenantId = Guid.NewGuid();
+        invitee.Respond(invitee.AccountId, true, TestData.T0);
+        meeting.Status = MeetingStatus.CONFIRMED;
+
+        await new CancelMeetingCommandHandler(_w.MeetingActions()).Handle(new CancelMeetingCommand(_w.B, meeting.MeetingId, 0), default);
+
+        Assert.Equal("CANCELLED", Assert.Single(_w.Meetings.History).EventType);
+        Assert.Empty(_w.Benefits.Released);
+    }
+
+    [Fact]
+    public async Task WithdrawingOwnProposalKeepsTheAllowanceUsed()
+    {
+        var proposer = _w.Actor;
+        var (meeting, _) = ProposedToB();
+        meeting.TenantId = Guid.NewGuid();
+        _w.Actor = proposer;
+
+        await new CancelMeetingCommandHandler(_w.MeetingActions()).Handle(new CancelMeetingCommand(_w.A, meeting.MeetingId, 0), default);
+
+        Assert.Equal("CANCELLED", Assert.Single(_w.Meetings.History).EventType);
+        Assert.Empty(_w.Benefits.Released);
+    }
 }

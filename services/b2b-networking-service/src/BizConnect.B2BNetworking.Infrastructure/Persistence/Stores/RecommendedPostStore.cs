@@ -1,5 +1,6 @@
 using BizConnect.B2BNetworking.Application.Features.BusinessNeeds.Queries.GetRecommendedPosts;
 using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Application.Features.Matching;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using BizConnect.B2BNetworking.Domain.Entities;
@@ -13,18 +14,23 @@ public sealed class RecommendedPostStore(B2BNetworkingDbContext db, IClock clock
 {
     public async Task<PagedResult<RecommendedPostView>> ListAsync(GetRecommendedPostsQuery query, CancellationToken ct)
     {
-        var visible = BusinessNeedStore.CategoryFilter(BusinessNeedStore.DiscoverableInScopes(db, query.TenantId, query.CompanyId, clock.UtcNow), query.ProductCategoryId);
+        var now = clock.UtcNow;
+        var visible = BusinessNeedStore.CategoryFilter(BusinessNeedStore.DiscoverableInScopes(db, query.TenantId, query.CompanyId, now), query.ProductCategoryId);
+        // The reciprocal post must still support this match, independently of the selected category.
+        var visibleEvidence = db.BusinessNeeds.Where(e => e.Status == BusinessNeedStatus.ACTIVE && e.ExpiresAt > now &&
+            (e.RequiredUntil == null || e.RequiredUntil > now) && e.Scopes.Any(s => s.TenantId == query.TenantId));
         var posts = from item in db.NeedRecommendationItems.AsNoTracking()
                     join post in visible on item.BusinessNeedId equals post.BusinessNeedId
                     join company in db.Companies.AsNoTracking() on post.CompanyId equals company.CompanyId
                     join set in db.NeedRecommendationSets.AsNoTracking()
                         on new { item.BusinessNeedId, item.TenantId } equals new { set.BusinessNeedId, set.TenantId }
                     where item.CompanyId == query.CompanyId && item.TenantId == query.TenantId && post.CompanyId != query.CompanyId &&
-                        db.Memberships.Any(m => m.CompanyId == query.CompanyId && m.TenantId == query.TenantId && m.Status == "ACTIVE") &&
-                        db.Memberships.Any(m => m.CompanyId == post.CompanyId && m.TenantId == query.TenantId && m.Status == "ACTIVE") &&
-                        !db.Connections.Any(c => c.Status == ConnectionStatus.BLOCKED &&
-                            (c.CompanyAId == post.CompanyId && c.CompanyBId == query.CompanyId || c.CompanyBId == post.CompanyId && c.CompanyAId == query.CompanyId)) &&
-                        !db.NeedRecommendationFeedback.Any(f => f.BusinessNeedId == post.BusinessNeedId && f.RecommendedCompanyId == query.CompanyId && f.DismissedAt != null)
+                        set.GeneratedAt != null && set.SubjectVersion == post.Version &&
+                        set.CandidateSetVersion != null && (set.CandidateSetVersion.StartsWith(MatchingText.RecommendationVersionPrefix) ||
+                            set.CandidateSetVersion.StartsWith(MatchingText.BasicVersionPrefix)) &&
+                        (post.RequiredUntil == null || post.RequiredUntil > now) &&
+                        visibleEvidence.Any(e => e.BusinessNeedId == item.MatchedPostId && e.Version == item.MatchedPostVersion &&
+                            e.CompanyId == query.CompanyId && e.NeedType != post.NeedType)
                     select new { Post = post, CompanyName = company.DisplayName, RecommendedAt = set.GeneratedAt };
         var total = await posts.CountAsync(ct);
         var items = await posts.OrderByDescending(x => x.RecommendedAt).ThenBy(x => x.Post.BusinessNeedId)

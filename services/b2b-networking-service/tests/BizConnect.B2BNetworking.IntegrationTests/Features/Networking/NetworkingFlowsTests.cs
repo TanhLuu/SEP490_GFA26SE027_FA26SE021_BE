@@ -152,4 +152,217 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
         var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync()); Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
         await WithDbAsync(async db => Assert.Equal(a, (await db.BusinessNeedScopes.SingleAsync()).TenantId));
     }
+
+    [Fact]
+    public async Task RejoinSnapshot_RemovesOldScopeButPreservesNewPublication()
+    {
+        var tenant = Guid.NewGuid();
+        var company = factory.Iam.Company;
+        await SeedCompanyAsync(company, tenant);
+        var old = await SeedNeedAsync(company, tenant, NeedType.SELL, "Before leaving");
+        var current = await SeedNeedAsync(company, tenant, NeedType.SELL, "After rejoining");
+        var cutoff = factory.Clock.UtcNow.AddDays(-1);
+        await WithDbAsync(async db =>
+        {
+            (await db.BusinessNeedScopes.SingleAsync(s => s.BusinessNeedId == current.BusinessNeedId)).AddedAt = factory.Clock.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        await WithDbAsync(async db =>
+        {
+            var snapshot = await db.Memberships.AsNoTracking().SingleAsync();
+            snapshot.SourceVersion += 2;
+            var store = new Infrastructure.Persistence.Stores.ProjectionStore(db, factory.Clock);
+            await store.UpsertAsync(snapshot, default, cutoff);
+            await db.SaveChangesAsync();
+        });
+        await WithDbAsync(async db =>
+        {
+            Assert.Equal(current.BusinessNeedId, (await db.BusinessNeedScopes.SingleAsync()).BusinessNeedId);
+            Assert.Equal(BusinessNeedStatus.PAUSED, (await db.BusinessNeeds.SingleAsync(x => x.BusinessNeedId == old.BusinessNeedId)).Status);
+        });
+    }
+
+    [Fact]
+    public async Task Departures_RemoveOnlyDepartedScopesAndPauseLast_WithoutRestoringOnRejoin()
+    {
+        var tenant = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var company = factory.Iam.Company;
+        await SeedCompanyAsync(company, tenant);
+        var post = await SeedNeedAsync(company, tenant, NeedType.SELL, "Coffee");
+        await WithDbAsync(async db =>
+        {
+            db.BusinessNeedScopes.Add(new BusinessNeedScope { BusinessNeedId = post.BusinessNeedId, TenantId = other, AddedAt = factory.Clock.UtcNow });
+            db.Memberships.Add(new CompanyMembershipProjection { CompanyId = company, MembershipId = Guid.NewGuid(),
+                TenantId = other, Status = "ACTIVE", SourceVersion = 1, UpdatedAt = factory.Clock.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        async Task Change(Guid id, string status, long version, int scopes, int releases)
+        {
+            await WithDbAsync(async db =>
+            {
+                var stored = await db.Memberships.AsNoTracking().SingleAsync(x => x.TenantId == id);
+                stored.Status = status;
+                stored.SourceVersion = version;
+                var store = new Infrastructure.Persistence.Stores.ProjectionStore(db, factory.Clock);
+                await store.UpsertAsync(stored, default);
+                await db.SaveChangesAsync();
+            });
+            await WithDbAsync(async db =>
+            {
+                var saved = await db.BusinessNeeds.Include(p => p.Scopes).SingleAsync();
+                Assert.Equal(scopes, saved.Scopes.Count);
+                Assert.Equal(scopes == 0 ? BusinessNeedStatus.PAUSED : BusinessNeedStatus.ACTIVE, saved.Status);
+                Assert.Equal(releases, await db.Outbox.CountAsync(x => x.EventType == MemberBenefitReleaseQueue.EventType));
+            });
+        }
+        await Change(tenant, "SUSPENDED", 2, 2, 0);
+        await Change(tenant, "CANCELLED", 3, 1, 1);
+        await Change(tenant, "CANCELLED", 3, 1, 1);
+        await Change(other, "CANCELLED", 2, 0, 2);
+        await Change(tenant, "ACTIVE", 4, 0, 2);
+    }
+
+    [Fact]
+    public async Task BlockedCompany_IsAbsentFromDirectoryAndPostsBeforePagination()
+    {
+        var tenant = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var company = factory.Iam.Company;
+        await SeedCompanyAsync(company, tenant);
+        await SeedCompanyAsync(target, tenant);
+        var need = await SeedNeedAsync(target, tenant, NeedType.SELL, "Coffee");
+        var now = factory.Clock.UtcNow;
+        var pair = ConnectionRules.Request(target, company, now.AddHours(-1));
+        await WithDbAsync(async db => { db.Connections.Add(pair); await db.SaveChangesAsync(); });
+        var root = $"/api/tenants/{tenant}/b2b";
+        var url = $"{root}/needs/{need.BusinessNeedId}";
+        var summary = (await client.GetFromJsonAsync<JsonElement>(url)).GetProperty("connection");
+        Assert.True(summary.GetProperty("isIncoming").GetBoolean());
+        Assert.Equal("PENDING", summary.GetProperty("status").GetString());
+        using var block = await client.PostAsJsonAsync($"/api/companies/{company}/b2b/connections/{pair.ConnectionId}/block",
+            new { expectedVersion = pair.Version });
+        Assert.True(block.IsSuccessStatusCode, await block.Content.ReadAsStringAsync());
+        foreach (var list in new[] { "needs", "companies" })
+            Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>($"{root}/{list}")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReciprocalMatch_IgnoresPersonalDismissalButRequiresCurrentEvidence()
+    {
+        var tenant = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var company = factory.Iam.Company;
+        await SeedCompanyAsync(company, tenant);
+        await SeedCompanyAsync(target, tenant);
+        var post = await SeedNeedAsync(target, tenant, NeedType.SELL, "Coffee seller");
+        var evidence = await SeedNeedAsync(company, tenant, NeedType.BUY, "Coffee buyer");
+        await WithDbAsync(async db =>
+        {
+            var now = factory.Clock.UtcNow;
+            var set = NeedRecommendationSetRules.Create(post.BusinessNeedId, tenant, now);
+            set.Complete(post.Version, "product1.test", null, [new(company, 0.8, 1,
+                MatchedPostId: evidence.BusinessNeedId, MatchedPostVersion: evidence.Version)], now);
+            db.NeedRecommendationSets.Add(set);
+            var feedback = NeedRecommendationFeedbackRules.Create(post.BusinessNeedId, company, now);
+            feedback.Dismiss(now);
+            db.NeedRecommendationFeedback.Add(feedback);
+            await db.SaveChangesAsync();
+        });
+        var url = $"/api/companies/{company}/b2b/recommended-posts?tenantId={tenant}";
+        async Task<int> Count() => (await client.GetFromJsonAsync<JsonElement>(url)).GetProperty("totalCount").GetInt32();
+        Assert.Equal(1, await Count());
+        await WithDbAsync(async db =>
+        {
+            var row = await db.BusinessNeeds.SingleAsync(p => p.BusinessNeedId == evidence.BusinessNeedId);
+            row.Version++;
+            row.Title = "Other product";
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(0, await Count());
+    }
+
+    [Fact]
+    public async Task ConcurrentMeetingRetriesAndConnectionClose_PersistOnce()
+    {
+        var tenant = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var company = factory.Iam.Company;
+        var now = factory.Clock.UtcNow;
+        await SeedCompanyAsync(company, tenant);
+        await SeedCompanyAsync(target, tenant);
+        var connection = ConnectionRules.Request(company, target, now.AddHours(-2));
+        connection.Transition(target, ConnectionStatus.CONNECTED, 0, now.AddHours(-1));
+        await WithDbAsync(async db =>
+        {
+            db.Connections.Add(connection);
+            db.ConnectionContexts.Add(new ConnectionContext { ConnectionContextId = Guid.NewGuid(),
+                ConnectionId = connection.ConnectionId, TenantId = tenant, SourceType = ConnectionSourceType.DIRECT, CreatedAt = now });
+            await db.SaveChangesAsync();
+        });
+        var root = $"/api/companies/{company}/b2b";
+        var path = $"{root}/connections/{connection.ConnectionId}";
+        var body = new { clientRequestId = Guid.NewGuid(), tenantId = tenant, title = "Test meeting",
+            meetingType = "ONLINE", meetingUrl = "https://meet.com/xyz", startsAt = now.AddHours(1), endsAt = now.AddHours(2) };
+        var responses = await Task.WhenAll(client.PostAsJsonAsync(path + "/meetings", body), client.PostAsJsonAsync(path + "/meetings", body));
+        foreach (var response in responses)
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, factory.External.Consumed - factory.External.Releases);
+        var page = await client.GetFromJsonAsync<JsonElement>(root + "/meetings?view=upcoming");
+        Assert.Equal("Integration company", Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("partnerName").GetString());
+        var detail = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(1, detail.GetProperty("connection").GetProperty("upcomingMeetingCount").GetInt32());
+        using var closed = await client.PostAsJsonAsync(path + "/close", new { expectedVersion = connection.Version });
+        Assert.True(closed.IsSuccessStatusCode, await closed.Content.ReadAsStringAsync());
+        var after = await client.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(0, after.GetProperty("connection").GetProperty("upcomingMeetingCount").GetInt32());
+        Assert.True(after.GetProperty("connection").GetProperty("retryAt").GetDateTimeOffset() > now);
+        await WithDbAsync(async db =>
+        {
+            Assert.Equal(MeetingStatus.CANCELLED, (await db.Meetings.SingleAsync()).Status);
+            Assert.Equal(2, await db.MeetingHistories.CountAsync());
+            Assert.Single(await db.Outbox.Where(x => x.EventType.EndsWith("MeetingCancelled.v1")).ToListAsync());
+        });
+    }
+
+    [Fact]
+    public async Task PendingInvite_RejectsStaleAcceptance_AndChecksOverlapAfterConfirmation()
+    {
+        var tenant = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var company = factory.Iam.Company;
+        var now = factory.Clock.UtcNow;
+        await SeedCompanyAsync(company, tenant);
+        await SeedCompanyAsync(target, tenant);
+        var connection = ConnectionRules.Request(company, target, now.AddHours(-2));
+        connection.Transition(target, ConnectionStatus.CONNECTED, 0, now.AddHours(-1));
+        var start = now.AddDays(1);
+        var meeting = MeetingRules.Create(connection.ConnectionId, Guid.NewGuid(), "Meeting", null, "ONLINE",
+            null, "https://meet.com/xyz", start, start.AddHours(1), now);
+        await WithDbAsync(async db =>
+        {
+            db.Connections.Add(connection);
+            db.Meetings.Add(meeting);
+            db.MeetingParticipants.Add(MeetingParticipantRules.Invite(meeting.MeetingId, target, meeting.CreatedByAccountId, now));
+            db.MeetingParticipants.Add(MeetingParticipantRules.Invite(meeting.MeetingId, company, factory.Iam.Account));
+            await db.SaveChangesAsync();
+        });
+        var path = $"/api/companies/{company}/b2b/meetings";
+        async Task<int> Count(string filter)
+        {
+            var page = await client.GetFromJsonAsync<JsonElement>(path + "?view=" + filter);
+            return page.GetProperty("totalCount").GetInt32();
+        }
+        Assert.Equal(1, await Count("pending"));
+        var accept = $"{path}/{meeting.MeetingId}/accept";
+        using var stale = await client.PostAsJsonAsync(accept, new { expectedVersion = meeting.Version + 1 });
+        await ErrorAsync(stale, HttpStatusCode.Conflict, "MEETING_VERSION_CONFLICT");
+        using var ok = await client.PostAsJsonAsync(accept, new { expectedVersion = meeting.Version });
+        Assert.True(ok.IsSuccessStatusCode, await ok.Content.ReadAsStringAsync());
+        Assert.Equal(0, await Count("pending"));
+        var to = start.UtcDateTime.AddHours(2);
+        Assert.Equal(1, await Count($"overlap&from={start.UtcDateTime.AddMinutes(30):O}&to={to:O}"));
+        Assert.Equal(0, await Count($"overlap&from={start.UtcDateTime.AddHours(1):O}&to={to:O}"));
+    }
 }

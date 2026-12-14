@@ -30,7 +30,7 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
 
         foreach (var mem in s.Memberships)
         {
-            response.Memberships.Add(new B2BMembershipItem { MembershipId = mem.MembershipId.ToString("D"), TenantId = mem.TenantId.ToString("D"), PackageId = mem.PackageId?.ToString("D") ?? "", Status = mem.Status, SourceVersion = mem.SourceVersion, UpdatedAt = mem.UpdatedAt.ToString("O") });
+            response.Memberships.Add(new B2BMembershipItem { MembershipId = mem.MembershipId.ToString("D"), TenantId = mem.TenantId.ToString("D"), PackageId = mem.PackageId?.ToString("D") ?? "", Status = mem.Status, SourceVersion = mem.SourceVersion, UpdatedAt = mem.UpdatedAt.ToString("O"), LastCancelledAt = mem.LastCancelledAt?.ToString("O") ?? "" });
         }
 
         return response;

@@ -630,6 +630,16 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ConnectionId")
                         .HasColumnType("uuid");
 
@@ -677,6 +687,9 @@ namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(0L);
 
                     b.HasKey("MeetingId");
+
+                    b.HasIndex("CreatedByAccountId", "ClientRequestId")
+                        .IsUnique();
 
                     b.HasIndex("ConnectionId");
 

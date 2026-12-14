@@ -4,4 +4,4 @@ using BizConnect.B2BNetworking.Application.Abstractions.Messaging;
 
 namespace BizConnect.B2BNetworking.Application.Features.Meetings.Commands.AcceptMeeting;
 
-public sealed record AcceptMeetingCommand(Guid CompanyId, Guid MeetingId) : ICommand<MeetingView>;
+public sealed record AcceptMeetingCommand(Guid CompanyId, Guid MeetingId, long ExpectedVersion) : ICommand<MeetingView>;

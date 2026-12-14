@@ -80,7 +80,7 @@ public interface IRecommendationStore
     Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct);
 }
 
-public sealed record RecommendationFeedbackState(DateTimeOffset FirstRecommendedAt, DateTimeOffset? SeenAt);
+public sealed record RecommendationFeedbackState(DateTimeOffset FirstRecommendedAt, DateTimeOffset? SeenAt, DateTimeOffset? DismissedAt = null);
 
 /// <summary>In-app notification that new partners were recommended for a need (no names or scores).</summary>
 public interface IRecommendationNotifier

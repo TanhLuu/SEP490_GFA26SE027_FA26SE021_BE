@@ -38,6 +38,8 @@ public sealed record MeetingView(Guid MeetingId, Guid ConnectionId, string Title
     string? LocationText, string? MeetingUrl, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Status,
     Guid CreatedByAccountId, DateTimeOffset CreatedAt, long Version)
 {
+    public string? PartnerName { get; init; }
+    public bool NeedsResponse { get; init; }
     public static MeetingView From(Meeting x) => new(x.MeetingId, x.ConnectionId, x.Title, x.Description, x.MeetingType.ToString(),
         x.LocationText, x.MeetingUrl, x.StartsAt, x.EndsAt, x.Status.ToString(), x.CreatedByAccountId, x.CreatedAt, x.Version);
 }
@@ -50,6 +52,8 @@ public interface IMeetingStore
 {
     Task<IReadOnlyList<Guid>> TenantContextsAsync(Guid connection, CancellationToken ct) =>
         Task.FromException<IReadOnlyList<Guid>>(new RequestFailure(503, "MEETING_CONTEXT_UNAVAILABLE"));
+    Task<Meeting?> ByRequestAsync(Guid account, Guid key, CancellationToken ct);
+    Task<List<Meeting>> UpcomingAsync(Guid connection, DateTimeOffset now, CancellationToken ct);
     Task<Connection?> ConnectionAsync(Guid company, Guid id, CancellationToken ct);
     Task<Meeting?> GetAsync(Guid company, Guid id, CancellationToken ct);
     Task<List<MeetingParticipant>> ParticipantsAsync(Guid id, CancellationToken ct);
@@ -57,7 +61,7 @@ public interface IMeetingStore
     void Add(MeetingParticipant participant);
     void Add(MeetingHistory history);
     Task<MeetingDetailView?> DetailAsync(Guid company, Guid id, CancellationToken ct);
-    Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct);
+    Task<PagedResult<MeetingView>> ListAsync(Guid company, string? status, DateTimeOffset? from, DateTimeOffset? to, int page, int size, CancellationToken ct, string? view = null, Guid? account = null);
     Task<PagedResult<MeetingHistoryView>?> HistoryAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
 }
 public static class MeetingExecution

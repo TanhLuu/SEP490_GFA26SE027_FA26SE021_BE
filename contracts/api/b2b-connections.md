@@ -1,14 +1,21 @@
 # Kết nối và tin nhắn B2B
 
+## Kết nối và lịch hẹn
+
+- Chi tiết kết nối trả `retryAt` nếu cần chờ trước khi mời lại. Danh sách và chi tiết trả `upcomingMeetingCount` để cảnh báo trước khi chặn hoặc kết thúc kết nối. Khi lưu, hệ thống hủy các lịch PROPOSED và CONFIRMED chưa bắt đầu, ghi lịch sử và đưa thông báo vào outbox trong cùng giao dịch.
+- Mobile gửi `tenantId` thuộc các hiệp hội của kết nối và `clientRequestId` dạng UUID khi tạo lịch. Gửi lại cùng nội dung và cùng mã trong một tài khoản trả về lịch cũ. Dùng lại mã với nội dung khác trả 409 `MEETING_REQUEST_CONFLICT`. Bản cũ thiếu mã vẫn tạo được nhưng không có bảo đảm chống trùng.
+- Danh sách hỗ trợ `view=pending` (chờ người xem xác nhận), `upcoming` (các lịch khác sắp tới hoặc đang diễn ra), `history` (lịch cũ, mới nhất trước) và `overlap` (lịch đã xác nhận giao với khoảng từ `from` đến trước `to`). Mobile chỉ cảnh báo trùng giờ. Hai lịch nối tiếp nhau được phép.
+- Đồng ý cần `expectedVersion` và kết nối đang hoạt động. Từ chối dùng thao tác hủy. Hủy và đổi giờ chỉ trước giờ bắt đầu. Chỉ người tham gia mới được ghi nhận hoàn thành từ giờ kết thúc của lịch đã xác nhận, kể cả khi sau đó kết nối kết thúc.
+
 ## Đổi thời gian lịch hẹn từ cả hai phía
 
 - Chủ doanh nghiệp là người tham gia lịch hẹn của một trong hai bên đều được đổi thời gian khi lịch còn PROPOSED hoặc CONFIRMED. Người ngoài cuộc, AA và SA không được dùng thao tác Business này.
-- API giữ nguyên `POST /api/companies/{companyId}/b2b/meetings/{meetingId}/reschedule` với `{expectedVersion, startsAt, endsAt}`. Giờ mới phải ở tương lai và bắt đầu trước kết thúc. Version cũ trả 409, không ghi đè đề xuất mới hơn.
+- API giữ nguyên `POST /api/companies/{companyId}/b2b/meetings/{meetingId}/reschedule` với `{expectedVersion, startsAt, endsAt}`. Giờ mới phải khác lịch cũ, ở tương lai và bắt đầu trước kết thúc. Hai bên phải còn kết nối. Version cũ trả 409, không ghi đè đề xuất mới hơn.
 - Sau đổi giờ, lịch trở về PROPOSED; xóa đồng ý/từ chối của đề xuất trước. Người vừa đổi giờ được ghi ACCEPTED tại thời điểm đổi, các đại diện còn lại về PENDING với respondedAt=null. Điều này áp dụng cả khi người đổi là bên được mời ban đầu.
 - Bên đối tác phải xác nhận giờ mới. Lịch chỉ trở lại CONFIRMED khi có đại diện đồng ý của cả hai doanh nghiệp. Nếu bên kia đổi giờ tiếp, sự đồng ý lại được tính theo đề xuất mới nhất; người tạo gốc cũng phải xác nhận nếu giờ do đối tác đổi.
 - CreatedByAccountId không bị đổi. Quyền thêm người tham gia hiện có vẫn thuộc người tạo; quyền đổi giờ được kiểm tra riêng theo tài khoản tham gia và doanh nghiệp IAM xác nhận.
 - Thời gian cũ/mới, tài khoản đổi, history RESCHEDULED và outbox cập nhật lịch hẹn được lưu cùng transaction. Không tạo lịch mới hoặc tính thêm lượt tạo lịch cho thao tác đổi giờ.
-- Web và Mobile đều hiển thị phần Đổi thời gian cho cả hai phía. Không đổi schema và không cần migration; cập nhật đồng thời BE/Web/Mobile rồi khởi động lại B2B Networking.
+- Cập nhật Mobile và B2B Networking cùng đợt. Migration MeetingRequestIdentity thêm mã yêu cầu và dấu kiểm nội dung cho thao tác tạo lịch.
 
 ## Giao diện
 

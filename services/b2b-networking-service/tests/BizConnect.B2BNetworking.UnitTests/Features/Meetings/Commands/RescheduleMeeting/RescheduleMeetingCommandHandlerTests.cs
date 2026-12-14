@@ -47,4 +47,18 @@ public sealed class RescheduleMeetingCommandHandlerTests
 
     [Fact]
     public Task PastTimeIsRejected() => Assert.ThrowsAsync<Application.Common.RequestFailure>(() => Reschedule(Confirmed(), TestData.T0.AddDays(-1)));
+
+    [Theory]
+    [InlineData(false, "MEETING_TIME_UNCHANGED")]
+    [InlineData(true, "MEETING_ALREADY_STARTED")]
+    public async Task InvalidChangePreservesConfirmation(bool started, string code)
+    {
+        var meeting = Confirmed();
+        if (started) _w.Clock.UtcNow = meeting.StartsAt;
+        var failure = await Assert.ThrowsAsync<Application.Common.RequestFailure>(() => Reschedule(meeting,
+            started ? meeting.StartsAt.AddDays(1) : meeting.StartsAt));
+        Assert.Equal(code, failure.Code);
+        Assert.Equal(MeetingStatus.CONFIRMED, meeting.Status);
+        Assert.NotNull(_invitee.RespondedAt);
+    }
 }

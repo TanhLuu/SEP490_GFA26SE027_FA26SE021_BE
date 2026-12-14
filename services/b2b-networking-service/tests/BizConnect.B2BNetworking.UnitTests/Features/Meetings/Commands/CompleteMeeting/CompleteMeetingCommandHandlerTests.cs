@@ -30,12 +30,21 @@ public sealed class CompleteMeetingCommandHandlerTests
         new CompleteMeetingCommandHandler(_w.MeetingActions()).Handle(new(_w.A, meeting.MeetingId, meeting.Version), default);
 
     [Fact]
-    public async Task ParticipantCompletesAfterStart()
+    public async Task ParticipantCompletesAtEnd()
     {
         var meeting = Tomorrow();
-        _w.Clock.UtcNow = meeting.StartsAt.AddMinutes(30);
+        _w.Clock.UtcNow = meeting.EndsAt;
 
         Assert.Equal("COMPLETED", (await Complete(meeting)).Status);
         Assert.Single(_w.Meetings.History);
+    }
+
+    [Fact]
+    public async Task CannotCompleteWhileInProgress()
+    {
+        var meeting = Tomorrow();
+        _w.Clock.UtcNow = meeting.EndsAt.AddSeconds(-1);
+        var error = await Assert.ThrowsAsync<Application.Common.RequestFailure>(() => Complete(meeting));
+        Assert.Equal("MEETING_COMPLETION_NOT_ALLOWED", error.Code);
     }
 }

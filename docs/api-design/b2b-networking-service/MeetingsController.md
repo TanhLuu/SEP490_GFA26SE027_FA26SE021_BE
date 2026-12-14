@@ -1,5 +1,7 @@
 # MeetingsController
 
+Xem [quy tắc đặt lịch, xử lý trùng, hủy và hoàn thành](../../../contracts/api/b2b-connections.md).
+
 B2B-Networking — kết nối doanh nghiệp.
 Nhóm API `MeetingsController`.
 
@@ -69,6 +71,7 @@ Body `input` — `CreateMeetingInput`:
   "meetingUrl": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
   "endsAt": "2026-11-22T09:00:00+07:00",
+  "clientRequestId": "837b9a54-b888-4f4e-8d79-4fd7753fd378",
   "tenantId": null
 }
 ```
@@ -82,6 +85,7 @@ Body `input` — `CreateMeetingInput`:
 | `meetingUrl` | Trường `MeetingUrl` của `CreateMeetingInput` | `string` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `CreateMeetingInput` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `endsAt` | Trường `EndsAt` của `CreateMeetingInput` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `clientRequestId` | Mã do ứng dụng tạo, giữ nguyên khi thử lại cùng nội dung | `uuid` | Cho phép null với bản cũ | Khác UUID rỗng | `837b9a54-b888-4f4e-8d79-4fd7753fd378` |
 | `tenantId` | ID hiệp hội | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 
 ### Response sample
@@ -291,6 +295,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | --- | --- | --- | --- | --- |
 | `companyId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/companies/{companyId:guid}/b2b/meetings` |
 | `status` | query | `string` | Default: `null` | Xem Validation |
+| `view` | query | `string` | `null` | `pending`, `upcoming`, `history` hoặc `overlap`. Với `overlap` phải gửi `from < to`. |
 | `from` | query | `string (ISO-8601)` | Default: `null` | Xem Validation |
 | `to` | query | `string (ISO-8601)` | Default: `null` | Xem Validation |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
@@ -341,6 +346,8 @@ Schema `PagedResult` (ví dụ):
 | `items[].status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
 | `items[].createdByAccountId` | Trường `CreatedByAccountId` của `PagedResult` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].partnerName` | Tên doanh nghiệp đối tác | `string` | Có thể null | Theo kết nối | `Minh An` |
+| `items[].needsResponse` | Lịch đề xuất còn chờ phản hồi của tài khoản đang xem | `boolean` | Bắt buộc | Theo người tham gia | `true` |
 | `items[].version` | Trường `Version` của `PagedResult` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -832,7 +839,7 @@ Thực hiện thao tác `Accept` của `MeetingsController`. Luồng được x�
 | URL service (Compose Development) | `http://localhost:5501/api/companies/{companyId}/b2b/meetings/{meetingId}/accept` |
 | URL Gateway | `http://localhost:5001/b2b-networking/api/companies/{companyId}/b2b/meetings/{meetingId}/accept` |
 | Xác thực / permission | Yêu cầu xác thực |
-| Content-Type request | Không có body JSON |
+| Content-Type request | `application/json` |
 | HTTP thành công | 200 |
 | Response | JSON / DTO |
 
@@ -848,6 +855,9 @@ POST /api/companies/11111111-1111-4111-8111-111111111111/b2b/meetings/11111111-1
 Host: localhost:5501
 Accept: application/json
 Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
+Content-Type: application/json
+
+{"expectedVersion": 1}
 ```
 
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
@@ -855,7 +865,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `companyId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/companies/{companyId:guid}/b2b/meetings/{meetingId:guid}/accept` |
 | `meetingId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/companies/{companyId:guid}/b2b/meetings/{meetingId:guid}/accept` |
 
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+Gửi `expectedVersion` (int64) của lịch đang xem. Nếu đối tác đã đổi giờ, API trả 409 `MEETING_VERSION_CONFLICT`. Tải lại lịch để người dùng xem giờ mới trước khi quyết định.
 
 ### Response sample
 
@@ -1228,6 +1238,8 @@ Action: `Cancel`.
 ### Overview
 
 Thực hiện thao tác `Cancel` của `MeetingsController`. Luồng được xử lý bởi `CancelMeetingCommand`.
+
+Chỉ hủy được trước giờ bắt đầu (`409 MEETING_ALREADY_STARTED`). Nếu người gọi là bên được mời và chưa trả lời một lịch đang `PROPOSED`, thao tác được ghi là từ chối: lịch sử ghi `DECLINED`, phát sự kiện `MeetingDeclined.v1` (thông báo "Lời mời lịch hẹn giao thương đã bị từ chối") và trả lại 1 lượt `B2B_MEETING_REQUEST` cho doanh nghiệp đề xuất ở hiệp hội đã dùng khi tạo lịch. Người đề xuất tự rút lịch hoặc hủy sau khi đã đồng ý thì ghi `CANCELLED` và không hoàn lượt.
 
 ### API Specification
 

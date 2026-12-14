@@ -1,6 +1,7 @@
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using System.Linq.Expressions;
+using BizConnect.B2BNetworking.Application.Common;
 using BizConnect.B2BNetworking.Application.Features.Networking;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Rules;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
-public sealed class NetworkingStore(B2BNetworkingDbContext db) : INetworkingStore
+public sealed class NetworkingStore(B2BNetworkingDbContext db, ICurrentActor actor, IClock clock, NetworkingOptions options) : INetworkingStore
 {
     public Task<BusinessIntroduction?> GetIntroductionAsync(Guid id, CancellationToken ct) =>
         db.BusinessIntroductions.SingleOrDefaultAsync(x => x.IntroductionId == id, ct);
@@ -22,15 +23,20 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db) : INetworkingStor
     public async Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct)
     {
         if (connection.Status != ConnectionStatus.CLOSED || connection.ClosedAt is null) return false;
-        // Use the persisted private transition and IAM-confirmed actor. A prior unblock must
-        // never waive the waiting period for a later normal close, decline or withdrawal.
-        var currentClose = db.ConnectionHistories.AsNoTracking().Where(h =>
-            h.ConnectionId == connection.ConnectionId && h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt >= connection.ClosedAt);
-        var closes = await currentClose.Take(2).ToArrayAsync(ct);
-        if (closes.Length != 1) return false;
-        var close = closes[0];
-        if (close.FromStatus == ConnectionStatus.BLOCKED) return close.ChangedByAccountId == account;
-        return false;
+        return (await UnblockedByAsync(db, [connection.ConnectionId], account, ct)).Contains(connection.ConnectionId);
+    }
+
+    // Only the actor of the most recent unblock can bypass the normal waiting period.
+    internal static async Task<HashSet<Guid>> UnblockedByAsync(B2BNetworkingDbContext db, Guid[] ids, Guid? account, CancellationToken ct)
+    {
+        var rows = await (from h in db.ConnectionHistories
+                          join c in db.Connections on h.ConnectionId equals c.ConnectionId
+                          where ids.Contains(c.ConnectionId) && c.Status == ConnectionStatus.CLOSED &&
+                                h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt >= c.ClosedAt
+                          select new { c.ConnectionId, h.FromStatus, h.ChangedByAccountId }).ToListAsync(ct);
+        return rows.GroupBy(x => x.ConnectionId).Where(g => g.Count() == 1 &&
+            g.Single().FromStatus == ConnectionStatus.BLOCKED && g.Single().ChangedByAccountId == account)
+            .Select(g => g.Key).ToHashSet();
     }
     public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct)
     {
@@ -103,6 +109,11 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db) : INetworkingStor
     private async Task<IReadOnlyList<ConnectionView>> EnrichConnectionsAsync(IReadOnlyList<ConnectionView> rows, Guid own, CancellationToken ct)
     {
         var ids = rows.Select(x => x.ConnectionId).ToArray();
+        var now = clock.UtcNow;
+        var counts = await db.Meetings.Where(x => ids.Contains(x.ConnectionId) && x.StartsAt > now &&
+                (x.Status == MeetingStatus.PROPOSED || x.Status == MeetingStatus.CONFIRMED))
+            .GroupBy(x => x.ConnectionId).Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Count, ct);
         var partners = rows.Select(x => x.CompanyAId == own ? x.CompanyBId : x.CompanyAId).ToArray();
         var industries = await db.Industries.AsNoTracking().Where(i => partners.Contains(i.CompanyId)).OrderBy(i => i.IndustryName).ToListAsync(ct);
         var contexts = await db.ConnectionContexts.AsNoTracking().Where(c => ids.Contains(c.ConnectionId) && c.TenantId != null).ToListAsync(ct);
@@ -110,6 +121,7 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db) : INetworkingStor
             .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).ToListAsync(ct);
         return rows.Select(x => ConnectionPrivacy.ForViewer(x with
         {
+            UpcomingMeetingCount = counts.GetValueOrDefault(x.ConnectionId),
             PartnerIndustries = industries.Where(i => i.CompanyId == (x.CompanyAId == own ? x.CompanyBId : x.CompanyAId)).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),
             TenantIds = contexts.Where(c => c.ConnectionId == x.ConnectionId).Select(c => c.TenantId!.Value).Distinct().Order().ToArray(),
             RequestMessage = invitations.FirstOrDefault(h => h.ConnectionId == x.ConnectionId)?.Reason
@@ -123,7 +135,15 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db) : INetworkingStor
             .OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ConnectionContextId)
             .Select(x => new ConnectionContextView(x.ConnectionContextId, x.ConnectionId, x.TenantId, x.SourceType.ToString(), x.SourceRefId, x.CreatedAt));
         // Provenance metadata only, never the body of a currently hidden referenced object.
-        return new((await EnrichConnectionsAsync([connection], company, ct))[0], await PageAsync(contexts, page, size, ct));
+        var detail = (await EnrichConnectionsAsync([connection], company, ct))[0];
+        if (detail.Status is "CLOSED" or "DECLINED" or "CANCELLED" && actor.AccountId is Guid account)
+        {
+            var raw = await db.Connections.AsNoTracking().SingleAsync(x => x.ConnectionId == id, ct);
+            if (raw.ClosedAt?.AddSeconds(options.RetryCooldownSeconds) is { } retryAt &&
+                retryAt > clock.UtcNow && !await IsCurrentUnblockByAsync(raw, account, ct))
+                detail = detail with { RetryAt = retryAt };
+        }
+        return new(detail, await PageAsync(contexts, page, size, ct));
     }
     private static async Task<PagedResult<T>> PageAsync<T>(IQueryable<T> query, int page, int size, CancellationToken ct)
     {

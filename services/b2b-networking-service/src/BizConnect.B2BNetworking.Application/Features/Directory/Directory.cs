@@ -24,7 +24,7 @@ public sealed record IndustryView(Guid IndustryId, string IndustryName);
 public sealed record CompanyView(Guid CompanyId, string DisplayName, string? Description,
     string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, CompanyConnectionView? Connection = null);
 
-public sealed record CompanyConnectionView(Guid ConnectionId, string Status, bool IsIncoming);
+public sealed record CompanyConnectionView(Guid ConnectionId, string Status, bool IsIncoming, DateTimeOffset? RetryAt = null, long Version = 0);
 
 public sealed record DirectoryAccess(Guid TenantId, Guid? CompanyId);
 

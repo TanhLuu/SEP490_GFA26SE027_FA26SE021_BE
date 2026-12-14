@@ -5,6 +5,8 @@ Nhóm API `BusinessNeedDiscoveryController`.
 
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
+Hai doanh nghiệp đã chặn nhau theo một trong hai chiều sẽ không thấy bài của nhau khi tìm kiếm hoặc mở chi tiết. Bộ lọc chạy trước khi phân trang. Chi tiết bài có thể trả thêm `connection` với `connectionId`, `status`, `isIncoming`, `version` và `retryAt` nếu đang trong thời gian chờ gửi lại. Mobile giữ `tenantId` của nguồn khi mở bài và hồ sơ.
+
 ## Mục lục API
 
 | # | Method | Route | Action | Tài liệu |

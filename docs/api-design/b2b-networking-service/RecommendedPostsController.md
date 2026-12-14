@@ -5,6 +5,8 @@ Nhóm API `RecommendedPostsController`.
 
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
+Chỉ trả gợi ý có căn cứ từ các phiên bản bài hiện hành, còn hiệu lực, ngược chiều mua bán và cùng phạm vi hiệp hội. Ẩn đối tác trên một bài của tôi áp dụng cho bài đó ở mọi hiệp hội, không ẩn gợi ý ở chiều ngược lại.
+
 ## Mục lục API
 
 | # | Method | Route | Action | Tài liệu |

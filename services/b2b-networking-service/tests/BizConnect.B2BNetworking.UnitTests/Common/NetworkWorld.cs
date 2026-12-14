@@ -29,11 +29,11 @@ public sealed class NetworkWorld
 
     public TestActor ActAs(Guid company) => Actor = TestActor.Owner(company);
 
-    public NetworkingActions Actions() => new(Actor, Needs, Networking, Work, Outbox, Clock, Messaging);
+    public NetworkingActions Actions() => new(Actor, Needs, Networking, Work, Outbox, Clock, Messaging, MeetingActions());
     public ConnectionRequestActions Requests() =>
         new(Actor, new DeferredEventConnectionVerifier(), Networking, new ConnectionContextValidator(Needs, Networking), Work, Clock, Benefits.Gate, Actions());
     public BusinessNeedActions NeedActions() => new(Actor, Needs, Work, Clock, Benefits.Gate);
-    public MeetingActions MeetingActions() => new(Meetings, Work, new Representation(), Actor, Clock, Outbox);
+    public MeetingActions MeetingActions() => new(Meetings, Work, new Representation(), Actor, Clock, Outbox, Benefits.Gate);
 
     /// <summary>A connection requested by A at T0, moved to <paramref name="status"/> by B when not PENDING.</summary>
     public Connection Connection(ConnectionStatus status = ConnectionStatus.PENDING)

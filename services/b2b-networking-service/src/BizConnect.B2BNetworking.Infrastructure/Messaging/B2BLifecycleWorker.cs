@@ -20,6 +20,14 @@ public sealed class B2BLifecycleMaintenance(B2BNetworkingDbContext db, Applicati
         var now = clock.UtcNow;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
+            var departures = await (from m in db.Memberships
+                                    join p in db.BusinessNeeds on m.CompanyId equals p.CompanyId
+                                    where m.Status == "CANCELLED" && p.Status != BusinessNeedStatus.CLOSED &&
+                                        p.Scopes.Any(s => s.TenantId == m.TenantId && s.AddedAt <= m.UpdatedAt)
+                                    select new { m.CompanyId, m.TenantId, m.UpdatedAt }).Distinct().Take(20).ToListAsync(ct);
+            foreach (var pair in departures)
+                await DepartedMembershipPosts.RemoveAsync(db, pair.CompanyId, pair.TenantId, now, ct, pair.UpdatedAt);
+
             var posts = await db.BusinessNeeds.Include(x => x.Scopes)
                 .Where(x => (x.Status == BusinessNeedStatus.ACTIVE || x.Status == BusinessNeedStatus.PAUSED) && x.ExpiresAt <= now)
                 .OrderBy(x => x.ExpiresAt).ThenBy(x => x.BusinessNeedId).Take(50).ToListAsync(ct);

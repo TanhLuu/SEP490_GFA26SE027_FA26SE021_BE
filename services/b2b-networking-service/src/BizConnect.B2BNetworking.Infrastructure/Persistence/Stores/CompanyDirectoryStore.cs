@@ -1,3 +1,5 @@
+using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.B2BNetworking.Application.Features.Directory.Queries.SearchCompanies;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
@@ -8,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
-public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db) : ICompanyDirectoryStore
+public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db, ICurrentActor actor, IClock clock, NetworkingOptions options) : ICompanyDirectoryStore
 {
     public Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.CompanyId == companyId &&
@@ -19,7 +21,8 @@ public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db) : ICompanyD
     public async Task<PagedResult<CompanyView>> SearchAsync(SearchCompaniesQuery query, DirectoryAccess access,
         CancellationToken cancellationToken)
     {
-        var companies = Visible(access).Where(x => x.CompanyId != access.CompanyId);
+        var blocked = db.BlockedPartners(access.CompanyId ?? Guid.Empty);
+        var companies = Visible(access).Where(x => !blocked.Contains(x.CompanyId)).Where(x => x.CompanyId != access.CompanyId);
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             var keyword = query.Keyword.Trim().ToLowerInvariant();
@@ -46,13 +49,10 @@ public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db) : ICompanyD
         var ids = companies.Select(x => x.CompanyId).ToArray();
         var industries = await db.Industries.AsNoTracking().Where(x => ids.Contains(x.CompanyId))
             .OrderBy(x => x.IndustryName).ThenBy(x => x.IndustryId).ToListAsync(cancellationToken);
-        var connections = access.CompanyId is { } own
-            ? await db.Connections.AsNoTracking().Where(c =>
-                c.CompanyAId == own && ids.Contains(c.CompanyBId) || c.CompanyBId == own && ids.Contains(c.CompanyAId)).ToListAsync(cancellationToken)
-            : [];
+        var connections = await db.ConnectionSummariesAsync(access.CompanyId, ids, actor.AccountId,
+            options.RetryCooldownSeconds, clock.UtcNow, cancellationToken);
         return companies.Select(x => new CompanyView(x.CompanyId, x.DisplayName, x.Description, x.LogoObjectKey,
             industries.Where(i => i.CompanyId == x.CompanyId).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),
-            connections.Where(c => c.CompanyAId == x.CompanyId || c.CompanyBId == x.CompanyId)
-                .Select(c => new CompanyConnectionView(c.ConnectionId, ConnectionPrivacy.Status(c.Status.ToString(), c.BlockedByCompanyId, access.CompanyId!.Value), c.RequestedByCompanyId != access.CompanyId)).SingleOrDefault())).ToArray();
+            connections.GetValueOrDefault(x.CompanyId))).ToArray();
     }
 }

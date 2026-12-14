@@ -11,7 +11,12 @@ Luồng chính: Business đăng bài **Muốn Mua / Muốn Bán** → nhận g�
 - Chủ bài xem được bản nháp và quản lý bài qua đường dẫn company của chính mình.
 - Bài có bốn trạng thái DRAFT, ACTIVE, PAUSED, CLOSED. Chủ bài công bố, tạm ẩn hoặc đóng. Bài ACTIVE/PAUSED tự đóng khi hết hạn hiển thị: chủ bài chọn ngày kết thúc, không chọn thì mặc định 30 ngày kể từ lúc công bố (hằng số `BusinessNeed.DefaultLifetimeDays`); chủ bài có thể gia hạn. Thời gian giao hàng chỉ là thông tin giao dịch; không quyết định hiển thị bài. Tạm ẩn/đóng vẫn trả hạn mức qua cơ chế hiện tại.
 
+- Hai doanh nghiệp đã chặn nhau theo một trong hai chiều sẽ không thấy bài của nhau khi tìm kiếm hoặc mở chi tiết. Bộ lọc chạy trước khi phân trang. Chi tiết bài có thể trả thêm `connection` với `connectionId`, `status`, `isIncoming`, `version` và `retryAt` nếu đang trong thời gian chờ gửi lại. Mobile giữ `tenantId` của nguồn khi mở bài và hồ sơ.
+- Khi đồng bộ việc rời hội hoặc chấm dứt tư cách, hệ thống gỡ phạm vi hiệp hội tương ứng khỏi bài chưa đóng và gửi yêu cầu trả hạn mức của bài đang hoạt động qua outbox. Bài đang hoạt động mất phạm vi cuối cùng chuyển sang PAUSED. Gia nhập lại không tự khôi phục phạm vi cũ. Việc tạm ngưng hội viên không xóa phạm vi. Company gửi mốc rời hội gần nhất qua trường gRPC tùy chọn `last_cancelled_at`. Nếu lần đồng bộ kế tiếp hội viên đã trở lại, chỉ gỡ phạm vi được thêm trước hoặc đúng mốc này.
+
 ## Gợi ý
+
+- Chỉ trả gợi ý có căn cứ từ các phiên bản bài hiện hành, còn hiệu lực, ngược chiều mua bán và cùng phạm vi hiệp hội. Ẩn đối tác trên một bài của tôi áp dụng cho bài đó ở mọi hiệp hội, không ẩn gợi ý ở chiều ngược lại.
 
 - Gợi ý và nội dung đưa vào AI chỉ lấy trong hiệp hội tương ứng, không gồm tin nhắn, lịch hẹn hay tài liệu riêng.
 - Chỉ ghép bài ngược chiều BUY ↔ SELL đang hoạt động trong cùng hiệp hội. Lọc danh mục đã biết và dùng model xác minh mặt hàng/dịch vụ trước khi xếp hạng; không có cặp phù hợp thì trả danh sách rỗng.

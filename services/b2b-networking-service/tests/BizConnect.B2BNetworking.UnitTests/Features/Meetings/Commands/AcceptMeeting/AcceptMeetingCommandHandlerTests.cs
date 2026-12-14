@@ -34,9 +34,21 @@ public sealed class AcceptMeetingCommandHandlerTests
     {
         var (meeting, _) = ProposedToB();
 
-        var view = await new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId), default);
+        var view = await new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new AcceptMeetingCommand(_w.B, meeting.MeetingId, meeting.Version), default);
 
         Assert.Equal("CONFIRMED", view.Status);
         Assert.Single(_w.Meetings.History);
+    }
+
+    [Fact]
+    public async Task StaleVersionCannotAcceptANewTime()
+    {
+        var (meeting, invitee) = ProposedToB();
+        var version = meeting.Version++;
+        var failure = await Assert.ThrowsAsync<RequestFailure>(() =>
+            new AcceptMeetingCommandHandler(_w.MeetingActions()).Handle(new(_w.B, meeting.MeetingId, version), default));
+        Assert.Equal("MEETING_VERSION_CONFLICT", failure.Code);
+        Assert.Null(invitee.RespondedAt);
+        Assert.Empty(_w.Meetings.History);
     }
 }
