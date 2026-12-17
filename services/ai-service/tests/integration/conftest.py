@@ -110,6 +110,10 @@ class ModelHttp:
                     row["quote"] = source.get("content", source.get("quote"))[:1200]
                 rows.append(row)
             content = self.read_outputs.pop(0) if self.read_outputs else {"passages": rows}
+            if callable(content):
+                # Re-armed for every batch: a reader policy, not a one-shot answer.
+                self.read_outputs.insert(0, content)
+                content = content(sources, properties)
         else:
             raise AssertionError(f"Unexpected model contract: {sorted(properties)}")
         return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": content if isinstance(content,str) else json.dumps(content)}, "finish_reason": "stop"}]})

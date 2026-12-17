@@ -17,6 +17,9 @@ SHORT_ANSWER_MIN_TOKENS = 160
 
 
 def output_token_limit(message, settings, *, operation=None):
+    if operation == 'EXTRACT_ALL':
+        # Listing every matching item has its own, larger answer budget.
+        return settings.assistant_extract_max_output_tokens
     folded = "".join(char for char in unicodedata.normalize("NFD", message.casefold()) if unicodedata.category(char) != "Mn")
     detailed = operation in {'EXPLAIN','COMPARE','SUMMARIZE_SECTION','SUMMARIZE_DOCUMENT'} or any(value in folded for value in ('tom tat', 'tong hop', 'so sanh', 'chi tiet', 'phan tich', 'liet ke')) or message.count('?') > 1
     cap = settings.assistant_summary_max_output_tokens if detailed else settings.assistant_max_output_tokens

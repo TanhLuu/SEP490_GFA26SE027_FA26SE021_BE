@@ -24,6 +24,9 @@ def function_output_limit(capability, requested, settings):
         cap = settings.engagement_max_output_tokens
     elif capability in {'assistant.grounded', 'assistant.understanding', 'assistant.intent'}:
         cap = settings.assistant_summary_max_output_tokens
+        if requested is not None and capability != 'assistant.intent':
+            # Only an explicit complete-list request asks for more than the summary budget.
+            cap = max(cap, min(requested, settings.assistant_extract_max_output_tokens))
     else:
         cap = settings.assistant_max_output_tokens
     return min(requested, cap) if requested is not None else cap

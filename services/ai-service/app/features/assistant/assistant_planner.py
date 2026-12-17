@@ -55,7 +55,7 @@ def parse_plan(value):
         operation=data.get('operation','ANSWER')
         indices=data.get('document_indices',[])
         scope=data.get('document_scope','SEARCH')
-        if operation not in {'ANSWER','EXPLAIN','COMPARE','SUMMARIZE_SECTION','SUMMARIZE_DOCUMENT'}:
+        if operation not in {'ANSWER','EXPLAIN','COMPARE','SUMMARIZE_SECTION','SUMMARIZE_DOCUMENT','EXTRACT_ALL'}:
             raise ValueError
         if (not isinstance(indices,list) or len(indices)>10 or any(type(i) is not int or i<1 for i in indices)
                 or len(set(indices))!=len(indices) or scope not in {'SEARCH','ALL'} or (scope=='ALL' and indices)):

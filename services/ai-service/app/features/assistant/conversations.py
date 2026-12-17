@@ -33,7 +33,7 @@ from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA
 from app.features.assistant.intent_router import ROUTING_PROMPT, ROUTING_VALIDATOR, routing_messages, decide
 from app.features.assistant.intent_router import SCOPE_REVIEW_PROMPT, SCOPE_REVIEW_VALIDATOR, scope_review_messages
 from app.features.assistant.document_operations import (OPERATION_PROMPT, OPERATION_VALIDATOR,
-    SOCIAL_PROMPT, SOCIAL_VALIDATOR, operation_messages)
+    SOCIAL_PROMPT, SOCIAL_VALIDATOR, extraction_request, operation_messages)
 from app.features.assistant.assistant_reply import reply_prompt
 from app.features.assistant.assistant_query_translation import english_search_hint
 from app.features.assistant.assistant_scope import document_choices, scope_response
@@ -313,6 +313,8 @@ class ConversationService:
         section_lookup = section_request(message) if plan.queries else None
         if section_lookup and plan.operation == 'SUMMARIZE_DOCUMENT':
             plan = replace(plan, operation='SUMMARIZE_SECTION')
+        if plan.queries and plan.operation == 'ANSWER' and extraction_request(message):
+            plan = replace(plan, operation='EXTRACT_ALL')
         summary=plan.operation=='SUMMARIZE_DOCUMENT'
         if plan.document_scope == 'ALL' or (plan.queries and all_documents_requested(message)):
             # The catalog is presentation-bounded; ALL still means the full

@@ -31,12 +31,23 @@ _STANDARD = (4,
     'For a question with several aspects, use two to four focused section objects, one per aspect. '
     'For a single fact, one sentence is enough. Avoid tangents and repetition.')
 _SUMMARY = 'Use short points with the important figures, conditions and supporting facts.'
+_EXTRACT = (12,
+    'The user asked for a complete list. List EVERY matching item found in ALL supplied quotes, '
+    'in source order, without skipping, merging or sampling items, and without items that are not in the quotes. '
+    'Keep each item with its own details such as role, organization, title, date or amount. '
+    'Put several items in one section as lines starting with "- ", separated by single newlines. '
+    'Use one section per group of up to four sources, and cite every source that contains a listed item. '
+    'Do not add an introduction, commentary or conclusion.')
 
 
-def synthesis_contract(settings,document_count=1,*,per_document=False,summary=False):
+def synthesis_contract(settings,document_count=1,*,per_document=False,summary=False,extraction=False):
     name = 'STANDARD'
     maximum, instruction = _STANDARD
     version = 'document-synthesis-v5-' + name.lower()
+    if extraction and not summary:
+        name = 'COMPLETE_LIST'
+        maximum, instruction = _EXTRACT
+        version = 'document-extraction-v1'
     if summary:
         version = 'document-summary-v3-' + name.lower()
         instruction = ('Summarize the main points across all supplied parts, including later sections, '
@@ -60,6 +71,10 @@ def synthesis_contract(settings,document_count=1,*,per_document=False,summary=Fa
         if summary:
             version = 'document-source-summary-v1-' + name.lower()
             instruction += ' ' + _SUMMARY
+        elif extraction:
+            version = 'document-source-extraction-v1'
+            instruction += (' Liệt kê đầy đủ mọi mục phù hợp trong các đoạn này, mỗi mục một dòng bắt đầu bằng "- ", '
+                'không bỏ sót và không thêm mục ngoài nguồn.')
     prompt = PromptContract('assistant.understanding', version,
         _GROUNDING + '\nAnswer style: ' + name + '. ' + instruction)
     schema = {'type': 'object', 'properties': {'sections': {'type': 'array', 'maxItems': maximum,

@@ -112,6 +112,7 @@ class AssistantAnswerCache:
                 read_calls=self.settings.document_read_max_calls, read_chunks=self.settings.document_read_max_chunks,
                 read_output=self.settings.document_read_output_tokens, citations=self.settings.document_read_max_citations,
                 tokens=self.settings.assistant_max_output_tokens, summary_tokens=self.settings.assistant_summary_max_output_tokens,
+                extract_tokens=self.settings.assistant_extract_max_output_tokens,
                 context_chars=self.settings.assistant_context_max_chars, history_chars=self.settings.assistant_history_max_chars),
             context=context, models=models['models'], policy=models['policy']))
         distributed = self.distributed

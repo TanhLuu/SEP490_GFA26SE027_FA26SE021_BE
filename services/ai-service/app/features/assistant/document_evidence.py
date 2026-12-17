@@ -10,11 +10,11 @@ from app.features.execution.output_validation import (
 from app.features.execution.schemas import ContextCitation
 
 
-def quote_selection_schema(source_count, *, source_only=False):
+def quote_selection_schema(source_count, *, source_only=False, limit=2):
     properties = {'source': {'type': 'integer', 'minimum': 1, 'maximum': source_count}}
     if not source_only:
         properties['quote'] = {'type': 'string', 'minLength': 24, 'maxLength': 1200}
-    return {'type': 'object', 'properties': {'passages': {'type': 'array', 'maxItems': 2,
+    return {'type': 'object', 'properties': {'passages': {'type': 'array', 'maxItems': limit,
         'items': {'type': 'object', 'properties': properties, 'required': list(properties),
                   'additionalProperties': False}}},
         'required': ['passages'], 'additionalProperties': False}
@@ -62,6 +62,7 @@ class EvidenceQuote:
 class QuoteSelectionValidator:
     passages: tuple
     source_only: bool = False
+    limit: int = 2
     failure_code = ErrorCode.ASSISTANT_INVALID_RESPONSE
 
     @property
@@ -73,7 +74,7 @@ class QuoteSelectionValidator:
     def validate(self, value):
         data = json_object(value)
         rows = data.get('passages')
-        if set(data) != {'passages'} or not isinstance(rows, list) or len(rows) > 2:
+        if set(data) != {'passages'} or not isinstance(rows, list) or len(rows) > self.limit:
             reject_output(self.failure_code,'DOCUMENT_JSON_SHAPE')
         fields = {'source'} if self.source_only else {'source', 'quote'}
         result = []
@@ -81,6 +82,8 @@ class QuoteSelectionValidator:
             if (not isinstance(row, dict) or set(row) != fields
                     or type(row['source']) is not int or not 1 <= row['source'] <= len(self.passages)):
                 reject_output(self.failure_code,'DOCUMENT_SECTION_OR_QUOTE')
+            if self.source_only and any(previous['source'] == row['source'] for previous in result):
+                continue
             text = self.passages[row['source']-1].text
             quote = text if self.source_only else source_quote(row['quote'], text)
             result.append(dict(source=row['source'], quote=quote))

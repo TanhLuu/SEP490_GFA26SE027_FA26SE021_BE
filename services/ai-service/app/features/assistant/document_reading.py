@@ -137,13 +137,18 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
     hits = await document_hits(database, base)
     if overview or not hits or current_event_question(question):
         return DocumentEvidence(hits, len(hits), overview=overview)
+    extracting = operation == 'EXTRACT_ALL'
     if lookup and lookup.numbered:
         # Legacy plain text lacks an outline. Search its entire authorized scope
         # for the requested article numbers before publishing any evidence.
         matching = tuple(hit for hit in hits if any(mentions_number(hit.content, number) for number in lookup.numbered))
         if not all(any(mentions_number(hit.content, number) for hit in matching) for number in lookup.numbered):
             return DocumentEvidence((), 0)
-        return DocumentEvidence(matching, len(matching))
+        return DocumentEvidence(matching, len(matching), whole_section=extracting)
+    if extracting:
+        # A complete list must read every authorized chunk in document order;
+        # relevance ranking would only change which items come first.
+        return DocumentEvidence(hits, len(hits))
     # Explicit selections are already capped at five by the API. A broad platform
     # allowlist still uses the normal global search instead of N unbounded calls.
     scopes=[(identity,) for identity in allowed] if 1<len(allowed)<=5 else [allowed or None]
