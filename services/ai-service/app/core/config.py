@@ -91,6 +91,19 @@ class Settings(BaseSettings):
     runtime_embedding_provider: str | None = Field(default=None, validation_alias="AI_EMBEDDING_PROVIDER_CODE")
     runtime_embedding_model: str | None = Field(default=None, validation_alias="AI_EMBEDDING_MODEL_CODE")
     runtime_selection_override: dict | None = Field(default=None, exclude=True)
+    # Optional dedicated chat model per AI function (catalog model code). Empty = the shared chat model.
+    # Lets each function run its own fine-tuned model: document assistant, B2B matching, member Flag analysis.
+    assistant_chat_model_code: str | None = Field(default=None, pattern=r'^[A-Za-z0-9._:-]{1,64}$',
+        validation_alias="AI_ASSISTANT_CHAT_MODEL_CODE")
+    matching_chat_model_code: str | None = Field(default=None, pattern=r'^[A-Za-z0-9._:-]{1,64}$',
+        validation_alias="AI_MATCHING_CHAT_MODEL_CODE")
+    flag_chat_model_code: str | None = Field(default=None, pattern=r'^[A-Za-z0-9._:-]{1,64}$',
+        validation_alias="AI_FLAG_CHAT_MODEL_CODE")
+
+    @field_validator("assistant_chat_model_code", "matching_chat_model_code", "flag_chat_model_code", mode="before")
+    @classmethod
+    def empty_function_model(cls, value):
+        return value.strip() or None if isinstance(value, str) else value
     embedding_reconcile_enabled: bool = Field(default=True, validation_alias="AI_EMBEDDING_RECONCILE_ENABLED")
     embedding_reconcile_seconds: int = Field(default=15, ge=5, le=3600, validation_alias="AI_EMBEDDING_RECONCILE_SECONDS")
     assistant_max_input_chars: int = Field(default=2000, ge=50, le=8000, validation_alias='AI_QUESTION_MAX_CHARS')
@@ -168,6 +181,8 @@ class Settings(BaseSettings):
     # the assistant: a planner budget below ~128 tokens truncates its JSON, history 0 removes conversation memory.
     assistant_max_output_tokens: int = Field(default=384, ge=128, le=4096, validation_alias="AI_CHAT_OUTPUT_TOKENS")
     assistant_summary_max_output_tokens: int = Field(default=768, ge=128, le=8192, validation_alias="AI_SUMMARY_OUTPUT_TOKENS")
+    # A complete list ("Liệt kê tất cả thành viên") needs more room than an ordinary answer or summary.
+    assistant_extract_max_output_tokens: int = Field(default=1536, ge=128, le=8192, validation_alias="AI_EXTRACT_OUTPUT_TOKENS")
     matching_max_output_tokens: int = Field(default=512, ge=128, le=4096, validation_alias="AI_MATCHING_OUTPUT_TOKENS")
     engagement_max_output_tokens: int = Field(default=512, ge=128, le=4096, validation_alias="AI_ENGAGEMENT_OUTPUT_TOKENS")
     planning_output_tokens: int = Field(default=384, ge=128, le=1024, validation_alias="AI_PLANNING_OUTPUT_TOKENS")
@@ -224,6 +239,8 @@ class Settings(BaseSettings):
             raise ValueError("Default matching top_k must not exceed maximum top_k")
         if self.assistant_summary_max_output_tokens < self.assistant_max_output_tokens:
             raise ValueError("Giới hạn tóm tắt phải từ giới hạn trả lời chat trở lên.")
+        if self.assistant_extract_max_output_tokens < self.assistant_summary_max_output_tokens:
+            raise ValueError("Giới hạn liệt kê toàn bộ phải từ giới hạn tóm tắt trở lên.")
         if max(self.planning_output_tokens, self.clarification_output_tokens) > self.assistant_max_output_tokens:
             raise ValueError("Các bước xử lý hội thoại không được vượt giới hạn trả lời chat.")
         return self

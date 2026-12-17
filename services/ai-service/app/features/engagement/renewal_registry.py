@@ -25,12 +25,32 @@ async def save(database: Database, result: TrainingResult, *, activate: bool, so
     return row
 
 
+# The active model, validated, with the identity it was loaded under. Classifying asks only for that identity (a few
+# columns) and reloads the trees (hundreds of KB of JSON, validated node by node) only when another model was activated
+# or its threshold changed. A model's artifacts never change once saved.
+_active_cache: tuple[tuple, AiEngagementModel] | None = None
+
+
+def _identity(row) -> tuple:
+    return (row.id, row.model_version, row.selected_algorithm, row.threshold)
+
+
 async def active(database: Database) -> AiEngagementModel | None:
+    global _active_cache
     async with database.sessions() as session:
-        row = (await session.execute(select(AiEngagementModel).where(AiEngagementModel.is_active))).scalar_one_or_none()
-    if row is not None:
-        validate_artifact(row.logistic_regression)
-        validate_artifact(row.random_forest)
+        current = (await session.execute(select(AiEngagementModel.id, AiEngagementModel.model_version,
+            AiEngagementModel.selected_algorithm, AiEngagementModel.threshold).where(AiEngagementModel.is_active))).one_or_none()
+        if current is None:
+            return None
+        cached = _active_cache
+        if cached is not None and cached[0] == _identity(current):
+            return cached[1]
+        row = (await session.execute(select(AiEngagementModel).where(AiEngagementModel.id == current.id))).scalar_one_or_none()
+    if row is None:
+        return None
+    validate_artifact(row.logistic_regression)
+    validate_artifact(row.random_forest)
+    _active_cache = (_identity(row), row)
     return row
 
 

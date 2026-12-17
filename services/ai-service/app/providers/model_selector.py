@@ -104,6 +104,15 @@ async def runtime_models(session):
     return result
 
 
+def function_chat_model(settings):
+    """The dedicated chat model of the AI function running now (trusted async scope), if configured."""
+    from app.features.execution.feature_scope import ANALYSIS, CHAT, MATCHING, current_feature
+    field = {CHAT: 'assistant_chat_model_code', MATCHING: 'matching_chat_model_code',
+             ANALYSIS: 'flag_chat_model_code'}.get(current_feature())
+    value = getattr(settings, field, None) if field else None
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
 def choose_model(catalog, kind, settings, references=None):
     import re
     prefix = 'runtime_embedding' if kind == 'EMBEDDING' else 'runtime_chat'
@@ -121,6 +130,11 @@ def choose_model(catalog, kind, settings, references=None):
             provider_code, model_code = selected['provider_code'], selected['model_code']
         except (KeyError, TypeError, ValueError):
             raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED) from None
+    if kind == 'CHAT':
+        dedicated = function_chat_model(settings)
+        if dedicated:
+            # A function's own model replaces only the model; it may live on any enabled provider.
+            provider_code, model_code = None, dedicated
     candidates = [(model, provider) for model, provider in catalog
         if model.model_kind == kind and model.is_enabled and provider.is_enabled
         and (not provider_code or provider.code == provider_code) and (not model_code or model.code == model_code)]
