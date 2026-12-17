@@ -29,7 +29,7 @@ public sealed class NetworkWorld
 
     public TestActor ActAs(Guid company) => Actor = TestActor.Owner(company);
 
-    public NetworkingActions Actions() => new(Actor, Needs, Networking, Work, Outbox, Clock, Messaging, MeetingActions());
+    public NetworkingActions Actions(IEventConnectionVerifier? verifier = null) => new(Actor, Needs, Networking, Work, Outbox, Clock, Messaging, MeetingActions(), verifier ?? new DeferredEventConnectionVerifier());
     public ConnectionRequestActions Requests() =>
         new(Actor, new DeferredEventConnectionVerifier(), Networking, new ConnectionContextValidator(Needs, Networking), Work, Clock, Benefits.Gate, Actions());
     public BusinessNeedActions NeedActions() => new(Actor, Needs, Work, Clock, Benefits.Gate);

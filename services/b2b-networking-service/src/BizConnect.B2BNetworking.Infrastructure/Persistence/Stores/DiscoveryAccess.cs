@@ -1,8 +1,9 @@
+using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Application.Features.Networking;
 using BizConnect.B2BNetworking.Domain.Entities;
+using BizConnect.B2BNetworking.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
-using BizConnect.B2BNetworking.Domain.Enums;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
@@ -13,22 +14,22 @@ internal static class DiscoveryAccess
                 (c.CompanyAId == company || c.CompanyBId == company))
             .Select(c => c.CompanyAId == company ? c.CompanyBId : c.CompanyAId);
 
+    internal static IQueryable<Guid> SharedTenants(this B2BNetworkingDbContext db, Guid company, Guid partner) =>
+        db.Memberships.Where(m => m.CompanyId == company && m.Status == "ACTIVE" &&
+            db.Memberships.Any(other => other.CompanyId == partner && other.TenantId == m.TenantId && other.Status == "ACTIVE"))
+            .Select(m => m.TenantId).Distinct();
+
     internal static async Task<Dictionary<Guid, CompanyConnectionView>> ConnectionSummariesAsync(
-        this B2BNetworkingDbContext db, Guid? viewer, Guid[] ids, Guid? account,
+        this B2BNetworkingDbContext db, Guid? viewer, Guid[] ids,
         int cooldownSeconds, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var connections = viewer is { } own
             ? await db.Connections.AsNoTracking().Where(c =>
                 c.CompanyAId == own && ids.Contains(c.CompanyBId) || c.CompanyBId == own && ids.Contains(c.CompanyAId)).ToListAsync(cancellationToken)
             : [];
-        var recent = connections.Where(c => c.Status == ConnectionStatus.CLOSED &&
-            c.ClosedAt?.AddSeconds(cooldownSeconds) > now).Select(c => c.ConnectionId).ToArray();
-        HashSet<Guid> waived = recent.Length == 0 ? [] : await NetworkingStore.UnblockedByAsync(db, recent, account, cancellationToken);
         DateTimeOffset? RetryAt(Connection c)
         {
-            if (c.Status is not (ConnectionStatus.CANCELLED or ConnectionStatus.DECLINED or ConnectionStatus.CLOSED)
-                || waived.Contains(c.ConnectionId)) return null;
-            var next = c.ClosedAt?.AddSeconds(cooldownSeconds);
+            var next = c.RetryAt(viewer!.Value, TimeSpan.FromSeconds(cooldownSeconds));
             return next > now ? next : null;
         }
         return connections.ToDictionary(c => c.CompanyAId == viewer ? c.CompanyBId : c.CompanyAId,

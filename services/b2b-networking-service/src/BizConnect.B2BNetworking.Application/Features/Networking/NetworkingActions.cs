@@ -8,12 +8,13 @@ using BizConnect.B2BNetworking.Domain.Rules;
 
 namespace BizConnect.B2BNetworking.Application.Features.Networking;
 
-public sealed record NetworkingOptions(int RetryCooldownSeconds = 86400);
+public sealed record NetworkingOptions(int RetryCooldownSeconds = 900);
 
 /// <summary>Steps the introduction and connection use cases share: responding to an introduction, moving a connection
 /// to its next state, and the lifecycle events they publish.</summary>
 public sealed class NetworkingActions(ICurrentActor actor, IBusinessNeedStore needs, INetworkingStore repository,
-    INetworkingUnitOfWork unitOfWork, IOutboxStore outbox, IClock clock, IMessagingStore messaging, Meetings.MeetingActions meetings)
+    INetworkingUnitOfWork unitOfWork, IOutboxStore outbox, IClock clock, IMessagingStore messaging, Meetings.MeetingActions meetings,
+    IEventConnectionVerifier events)
 {
     public Task<IntroductionView> RespondIntroductionAsync(Guid company, Guid id, bool accept, CancellationToken ct)
     {
@@ -27,6 +28,30 @@ public sealed class NetworkingActions(ICurrentActor actor, IBusinessNeedStore ne
             await IntroductionEventAsync(introduction, "Responded", token);
             return IntroductionView.From(introduction);
         }, ct));
+    }
+
+    private async Task EnsureInvitationEligibleAsync(Connection connection, Guid recipient, CancellationToken ct)
+    {
+        var sender = connection.RequestedByCompanyId;
+        if (!await needs.IsCompanyActiveAsync(sender, ct))
+            throw new RequestFailure(403, "ACTIVE_COMPANIES_REQUIRED");
+
+        var source = await repository.InvitationSourceAsync(connection, ct);
+        if (source?.TenantId is not Guid tenant)
+            throw new RequestFailure(409, "CONNECTION_SOURCE_UNAVAILABLE");
+
+        if (source.SourceType == ConnectionSourceType.EVENT)
+        {
+            if (source.SourceRefId is not Guid eventId) throw new RequestFailure(403, "EVENT_CONTEXT_PROOF_REQUIRED");
+            var proof = await events.VerifyAsync(eventId, tenant, sender, recipient, ct);
+            if (proof.EventId != eventId || proof.TenantId != tenant || proof.Pair != connection.Pair())
+                throw new RequestFailure(403, "EVENT_CONTEXT_PROOF_REQUIRED");
+            if (proof.AllowsCrossAssociation) return;
+        }
+
+        if (!await needs.AreScopesEligibleAsync(sender, [tenant], ct) ||
+            !await needs.AreScopesEligibleAsync(recipient, [tenant], ct))
+            throw new RequestFailure(403, "SAME_TENANT_MEMBERSHIP_REQUIRED");
     }
 
     public Task<ConnectionView> TransitionAsync(Guid company, Guid id, string next, long expected, CancellationToken ct, string? requiredStatus = null)
@@ -48,6 +73,8 @@ public sealed class NetworkingActions(ICurrentActor actor, IBusinessNeedStore ne
             {
                 if (next is "CONNECTED" or "DECLINED" && company == connection.RequestedByCompanyId)
                     throw new RequestFailure(403, "CONNECTION_RECIPIENT_REQUIRED");
+                if (next == "CONNECTED" && connection.Status == ConnectionStatus.PENDING && connection.Version == expected)
+                    await EnsureInvitationEligibleAsync(connection, company, token);
                 connection.Transition(company, next, expected, changedAt);
             }
             var target = connection.Status;

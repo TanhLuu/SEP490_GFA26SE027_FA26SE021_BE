@@ -6,12 +6,12 @@ from uuid import UUID
 from app.features.assistant.assistant_grounding import body, words
 from app.features.knowledge.context_chunker import outline_label
 
-_KINDS = 'phan|chuong|muc|dieu'
+_KINDS = 'phan|chuong|muc|dieu|bai|lesson|chapter'
 _NUMBER = r'(?:[0-9]+(?:\.[0-9]+)*[a-z]?|[ivxlcdm]+)'
 _DOTTED_NUMBER = re.compile(r'(\d+(?:\.\d+)+[a-z]?)', re.I)
 _NUMBERED = re.compile(rf'({_KINDS}) ({_NUMBER})(?: (.+))?')
 _BARE_NUMBER = re.compile(rf'({_KINDS}) ({_NUMBER})')
-_REFERENCE = rf'(?P<reference>(?:{_KINDS}) .+?)'
+_REFERENCE = rf'(?P<reference>(?:phan|chuong|muc|dieu|(?:bai|lesson|chapter)(?= {_NUMBER}(?: |$))) .+?)'
 _FILE = 'tai lieu|van ban|tep|file'
 _DOCUMENT = rf'(?:(?: trong| o| cua) (?:(?:cac|hai|ba|\d+) )?(?:{_FILE})(?: nay| dang chon| da chon)?)?'
 _INTRODUCTION = r'(?:hay )?(?:cho (?:toi|minh|em) biet|tom tat|giai thich|so sanh|doc)'
@@ -58,9 +58,24 @@ class Heading:
     label: str
 
 
+def leading_section(question):
+    """Only restrict a leading reference when no second scope is requested."""
+    prefix, comma, rest = question.partition(',')
+    if not comma or not rest.strip():
+        return None
+    title = section_text(prefix)
+    if (re.search(r'\b(?:va|hoac|so sanh)\b', title)
+            or re.search(rf'\b(?:{_KINDS}) \d', section_text(rest))):
+        return None
+    match = re.fullmatch(rf'(?:trong|theo|o) ({_KINDS}) (\d+(?:\.\d+)*)(?: [a-z ]+)?', title)
+    return f'{match[1]} {match[2]}' if match else None
+
+
 def section_request(question):
     text = section_text(question)
     single_document = bool(re.search(rf'\b(?:{_FILE}) nay\b', text))
+    if reference := leading_section(question):
+        return SectionRequest(reference, single_document=single_document)
     for pattern in _REQUESTS:
         match = pattern.fullmatch(text)
         if match:
@@ -99,6 +114,9 @@ def headings(rows):
 def _matches(heading, name, *, contact):
     numbered = _NUMBERED.fullmatch(heading.label)
     reference = _BARE_NUMBER.fullmatch(name)
+    if reference and reference[1] == 'muc' and re.fullmatch(r'\d+(?:\.\d+)*', reference[2]):
+        if heading.label.split(' ', 1)[0] == reference[2]:
+            return True
     if reference:
         return numbered is not None and numbered.groups()[:2] == reference.groups()
     caption = numbered[3] if numbered else heading.label

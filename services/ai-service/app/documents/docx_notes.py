@@ -5,6 +5,7 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import qn
 
 from app.documents.models import DocumentError
+from app.documents.docx_math import equation
 
 
 class Notes:
@@ -51,8 +52,16 @@ class Notes:
 
         def walk(node):
             nonlocal total
-            if node.tag == qn("w:t"):
+            if node.tag in {qn("m:oMath"), qn("m:oMathPara")}:
+                value = equation(node)
+            elif node.tag == qn("w:t"):
                 value = node.text or ""
+            elif node.tag == qn("w:r") and (align := node.find(qn("w:rPr") + "/" + qn("w:vertAlign"))) is not None:
+                content = "".join(walk(child) for child in node)
+                marker = {"superscript": "^", "subscript": "_"}.get(align.get(qn("w:val")))
+                if marker and content and re.fullmatch(r"[\d+\-]+", content):
+                    return marker + (content if len(content) == 1 else f"({content})")
+                return content
             elif node.tag == qn("w:tab"):
                 value = "\t"
             elif node.tag == qn("w:noBreakHyphen"):

@@ -22,10 +22,10 @@ public sealed class DeleteProductCategoryCommandHandlerTests
         public List<ProductCategory> Items = [];
         public (Guid, long) Deleted;
         public Task<IReadOnlyList<ProductCategory>> ActiveTreeAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ProductCategory>>(Items);
-        public Task<PagedResult<ProductCategory>> ListAsync(string? search, bool? active, Guid? parent, bool rootsOnly, int page, int size, CancellationToken ct) { (Search, Active, Parent, Page, Size) = (search, active, parent, page, size); return Task.FromResult(new PagedResult<ProductCategory>([], page, size, 0)); }
+        public Task<PagedResult<ProductCategoryItem>> ListAsync(string? search, bool? active, Guid? parent, bool rootsOnly, int page, int size, CancellationToken ct) { (Search, Active, Parent, Page, Size) = (search, active, parent, page, size); return Task.FromResult(new PagedResult<ProductCategoryItem>([], page, size, 0)); }
         public Task<T> TransactionAsync<T>(Func<Task<T>> action, CancellationToken ct) => action();
         public Task<ProductCategory?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.SingleOrDefault(x => x.ProductCategoryId == id));
-        public Task<bool> HasChildrenAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.Any(x => x.ParentId == id));
+        public Task<bool> HasChildrenAsync(Guid id, CancellationToken ct, bool activeOnly = false) => Task.FromResult(Items.Any(x => x.ParentId == id && (!activeOnly || x.IsActive)));
         public Task<bool> IsUsedAsync(Guid id, CancellationToken ct) => Task.FromResult(Used.Contains(id));
         public HashSet<Guid> Used = [];
         public Task<bool> HasDuplicateAsync(ProductCategory item, CancellationToken ct) => Task.FromResult(Items.Any(x => x.ProductCategoryId != item.ProductCategoryId &&

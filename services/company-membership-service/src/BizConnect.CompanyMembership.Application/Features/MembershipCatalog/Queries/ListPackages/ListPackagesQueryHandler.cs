@@ -24,8 +24,10 @@ public sealed class ListPackagesQueryHandler(MembershipCatalogActions actions, I
         var ct = cancellationToken;
         await actor.AssociationAsync(tenantId, ct);
         Rules.Page(page, size);
+        Rules.Require(request.Search is null || request.Search.Length <= 255, 400, "INVALID_SEARCH");
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
-        var result = await memberships.PackagesAsync(tenantId, status, page, size, ct);
+        Rules.Require(request.BillingCycle is null or "YEARLY" or "MONTHLY", 400, "INVALID_BILLING_CYCLE");
+        var result = await memberships.PackagesAsync(tenantId, status, page, size, ct, request.Search, request.BillingCycle);
         await actions.HydrateAsync(result.Items, ct);
         return result;
     }

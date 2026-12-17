@@ -75,7 +75,7 @@ def event_body(spec, i):
     s, e = at(days), at(days) + timedelta(hours=hours)
     body = {"title": title, "startsAt": s.isoformat(), "endsAt": e.isoformat(), "visibility": "MEMBERS_ONLY", "paymentRequired": paid, "capacity": cap,
             "registrationOpensAt": datetime.now(timezone.utc).isoformat(), "registrationClosesAt": (s - timedelta(hours=12)).isoformat(),
-            "description": desc, "venueName": venue, "addressText": addr if "trụ sở" not in addr else D.ASSOCIATIONS[i - 1][3],
+            "description": desc, "eventFormat": "OFFLINE", "venueName": venue, "addressText": addr if "trụ sở" not in addr else D.ASSOCIATIONS[i - 1][3],
             "schedule": [{"title": "Đón khách và đăng ký", "startsAt": s.isoformat(), "endsAt": (s + timedelta(minutes=30)).isoformat(), "sortOrder": 1},
                          {"title": "Chương trình chính", "startsAt": (s + timedelta(minutes=30)).isoformat(), "endsAt": (e - timedelta(minutes=30)).isoformat(), "sortOrder": 2},
                          {"title": "Giao lưu kết nối", "startsAt": (e - timedelta(minutes=30)).isoformat(), "endsAt": e.isoformat(), "sortOrder": 3}]}

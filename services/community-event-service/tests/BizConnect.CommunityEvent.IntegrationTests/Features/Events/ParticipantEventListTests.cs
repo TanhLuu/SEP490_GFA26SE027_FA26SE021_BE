@@ -11,6 +11,8 @@ using BizConnect.CommunityEvent.IntegrationTests.Fixtures;
 using BizConnect.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace BizConnect.CommunityEvent.IntegrationTests.Features.Events;
 
@@ -27,7 +29,7 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         var account = Guid.NewGuid();
         Event Add(string title, EventStatus status, DateTimeOffset starts)
         {
-            var e = new Event { EventId = Guid.NewGuid(), TenantId = tenant, Title = title, Visibility = ContentVisibility.PUBLIC, Status = status,
+            var e = new Event { VenueName = "Hall", AddressText = "1 Main Street", EventId = Guid.NewGuid(), TenantId = tenant, Title = title, Visibility = ContentVisibility.PUBLIC, Status = status,
                 Capacity = 10, StartsAt = starts, EndsAt = starts.AddHours(2), PaymentRequired = false, CreatedByAccountId = Guid.NewGuid(),
                 CreatedAt = now.AddDays(-60), UpdatedAt = now.AddDays(-60), RegistrationOpensAt = starts.AddDays(-5), RegistrationClosesAt = starts.AddHours(-1) };
             db.Events.Add(e);
@@ -71,5 +73,62 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         Assert.Equal(lastWeek.StartsAt.AddMinutes(5).UtcDateTime, past[0].CheckedInAt!.Value.UtcDateTime, TimeSpan.FromMilliseconds(1));
         Assert.Null(past[1].CheckedInAt);
         Assert.Equal(soon.RegistrationOpensAt!.Value.UtcDateTime, upcoming[0].RegistrationOpensAt!.Value.UtcDateTime, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task OnlineDraftPersistsWithoutLinkAndDatabaseRejectsMixedLocations()
+    {
+        var tenant = await TenantAsync();
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        var now = Factory.Clock.GetUtcNow();
+        var draft = Domain.Rules.EventRules.Create(tenant, Guid.NewGuid(),
+            new("Online draft", now.AddDays(1), now.AddDays(2), EventFormat: EventFormat.ONLINE), now);
+        db.Events.Add(draft);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var saved = db.Events.Single(e => e.EventId == draft.EventId);
+        Assert.Equal(EventFormat.ONLINE, saved.EventFormat);
+        Assert.Null(saved.OnlineUrl);
+        saved.VenueName = "Hall";
+        var error = await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Equal("ck_events_format", Assert.IsType<Npgsql.PostgresException>(error.InnerException).ConstraintName);
+    }
+    [Fact]
+    public async Task ParticipantSeesFormatButOnlyConfirmedRegistrationGetsCurrentMeetingLink()
+    {
+        var tenant = await TenantAsync();
+        Authenticate(tenant, owner: true);
+        var now = Factory.Clock.GetUtcNow();
+        const string link = "https://meet.example.org/private";
+        var meeting = Domain.Rules.EventRules.Create(tenant, Guid.NewGuid(),
+            new("Online meeting", now.AddHours(1), now.AddHours(2), EventFormat: EventFormat.ONLINE, OnlineUrl: link), now);
+        Domain.Rules.EventRules.Transition(meeting, "publish", now);
+        Domain.Rules.EventRules.Transition(meeting, "open", now);
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        db.Events.Add(meeting);
+        await db.SaveChangesAsync();
+
+        var route = $"/api/tenants/{tenant}/events/{meeting.EventId}";
+        var before = await Client.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal("ONLINE", before.GetProperty("eventFormat").GetString());
+        Assert.True(before.GetProperty("onlineUrlHidden").GetBoolean());
+        Assert.DoesNotContain(link, before.GetRawText());
+
+        db.EventRegistrations.Add(new EventRegistration
+        {
+            RegistrationId = Guid.NewGuid(), EventId = meeting.EventId, AccountId = Factory.Iam.Account,
+            CompanyId = Factory.Iam.Company, RegisteredAt = now, Status = EventRegistrationStatus.CONFIRMED
+        });
+        await db.SaveChangesAsync();
+        var confirmed = await Client.GetFromJsonAsync<JsonElement>(route);
+        Assert.Equal(link, confirmed.GetProperty("onlineUrl").GetString());
+
+        Factory.Clock.Advance(TimeSpan.FromHours(2));
+        var ended = await Client.GetFromJsonAsync<JsonElement>(route);
+        Assert.DoesNotContain(link, ended.GetRawText());
     }
 }

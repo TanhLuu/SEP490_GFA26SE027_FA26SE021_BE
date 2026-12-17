@@ -34,10 +34,6 @@ async def test_vietnamese_answer_uses_original_citations_and_preserves_names(ai_
 async def test_server_owned_vietnamese_reply_can_be_persisted(ai_host, monkeypatch, question, expected):
     monkeypatch.setattr(conftest, 'QUESTION', question)
     tenant = await ai_host.tenant()
-    if question == 'Bạn là ai?':
-        ai_host.models.routing_outputs = [{'route': 'SOCIAL'}]
-        ai_host.models.operation_outputs = [{'operation': 'IDENTITY'}]
-
     response = await ai_host.ask(tenant, [])
 
     assert response.status_code == 200, response.text

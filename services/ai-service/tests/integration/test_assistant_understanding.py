@@ -11,23 +11,23 @@ from tests.integration.conftest import ANSWER
 pytestmark=pytest.mark.integration
 
 
-async def test_invalid_routing_is_repaired_once_before_reading_authorized_documents(ai_host):
+async def test_invalid_operation_is_repaired_once_before_reading_authorized_documents(ai_host):
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant)
-    ai_host.models.routing_outputs=['invalid json',{'route':'DOCUMENTS'}]
+    ai_host.models.operation_outputs=['invalid json',{'operation':'ANSWER'}]
     response=await ai_host.ask(tenant,[document])
     assert response.status_code==200,response.text
     body=response.json()
     assert '2000000' in body['content'] and body['citations']
-    calls=[call for call in ai_host.models.calls if 'route' in call.get('response_format',{}).get('json_schema',{}).get('schema',{}).get('properties',{})]
+    calls=[call for call in ai_host.models.calls if 'operation' in call.get('response_format',{}).get('json_schema',{}).get('schema',{}).get('properties',{})]
     assert len(calls)==2
     assert {citation['external_document_id'] for citation in body['citations']}=={document}
 
 
-async def test_exhausted_routing_repair_returns_technical_error_without_a_fake_clarification(ai_host):
+async def test_exhausted_operation_repair_returns_technical_error_without_a_fake_clarification(ai_host):
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant)
-    ai_host.models.routing_outputs=['invalid json','still invalid']
+    ai_host.models.operation_outputs=['invalid json','still invalid']
     response=await ai_host.ask(tenant,[document])
     assert response.status_code==502,response.text
     assert response.json()['code']=='AI_ASSISTANT_INVALID_RESPONSE'

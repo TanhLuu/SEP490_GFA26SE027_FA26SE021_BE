@@ -51,13 +51,27 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("registration_id");
 
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("revoke_reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_account_id");
+
                     b.HasKey("AttendanceId");
 
                     b.HasIndex("RegistrationId");
 
                     b.HasIndex("EventId", "RegistrationId")
                         .IsUnique()
-                        .HasDatabaseName("ux_attendances_event_registration");
+                        .HasDatabaseName("ux_attendances_event_registration")
+                        .HasFilter("revoked_at IS NULL");
 
                     b.ToTable("attendances", null, t =>
                         {
@@ -480,6 +494,12 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
+                    b.Property<string>("EventFormat")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("event_format");
+
                     b.Property<decimal?>("FeeAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -558,6 +578,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_event_description_length", "description IS NULL OR length(description) <= 10000");
 
                             t.HasCheckConstraint("ck_events_capacity", "capacity IS NULL OR capacity > 0");
+
+                            t.HasCheckConstraint("ck_events_format", "(event_format = 'OFFLINE' AND online_url IS NULL AND (status IN ('DRAFT','CANCELLED') OR (length(trim(coalesce(venue_name,''))) > 0 AND length(trim(coalesce(address_text,''))) > 0))) OR (event_format = 'ONLINE' AND venue_name IS NULL AND address_text IS NULL AND (online_url IS NOT NULL OR status IN ('DRAFT','CANCELLED')))");
 
                             t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED','CANCELLING')");
 

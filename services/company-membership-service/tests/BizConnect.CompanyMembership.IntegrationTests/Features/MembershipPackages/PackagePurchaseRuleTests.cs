@@ -19,6 +19,34 @@ namespace BizConnect.CompanyMembership.IntegrationTests.Features.MembershipPacka
 public sealed class PackagePurchaseRuleTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]
+    public async Task MemberAndPackageFiltersApplyBeforePagination()
+    {
+        var tenant = Guid.NewGuid();
+        await ProvisionTenantAsync(tenant);
+        var (package, _) = await SeedPackageAsync(tenant);
+        var (other, _) = await SeedPackageAsync(tenant);
+        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var company = Guid.NewGuid();
+        await SeedCompanyAsync(first, "Công ty Tây Bắc");
+        await SeedCompanyAsync(company, "Đối tác Hòa Bình");
+        await SeedMembershipAsync(tenant, first, other.PackageId);
+        await SeedMembershipAsync(tenant, company, package.PackageId);
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
+        (await db.MembershipPackages.SingleAsync(x => x.PackageId == package.PackageId)).Name = "Ưu đãi đặc biệt";
+        await db.SaveChangesAsync();
+        var store = scope.ServiceProvider.GetRequiredService<BizConnect.CompanyMembership.Application.Features.Memberships.IMembershipStore>();
+        var members = await store.MembersAsync(tenant, null, null, "doi tac hoa binh", 1, 1, default);
+        Assert.Equal(1, members.Total);
+        Assert.Equal(company, Assert.Single(members.Items).CompanyId);
+        var packages = await store.PackagesAsync(tenant, null, 1, 1, default, "UU DAI", "YEARLY");
+        Assert.Equal(1, packages.Total);
+        Assert.Equal(package.PackageId, Assert.Single(packages.Items).PackageId);
+        Assert.Empty((await store.PackagesAsync(tenant, null, 1, 1, default, "uu dai", "MONTHLY")).Items);
+    }
+
+    [Fact]
     public async Task DepartureRepairPreservesPurchasesMadeAfterRejoining()
     {
         var tenant = Guid.NewGuid();

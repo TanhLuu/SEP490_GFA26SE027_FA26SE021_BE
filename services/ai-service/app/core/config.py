@@ -149,7 +149,7 @@ class Settings(BaseSettings):
     document_upload_max_bytes: int = Field(default=10485760, ge=1024, le=20971520, validation_alias="AI_DOCUMENT_UPLOAD_MAX_BYTES")
     document_pdf_max_pages: int = Field(default=200, ge=1, le=500, validation_alias="AI_DOCUMENT_PDF_MAX_PAGES")
     # Association knowledge documents (AA uploads): own type allowlist and page budget.
-    association_document_max_pages: int = Field(default=50, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
+    association_document_max_pages: int = Field(default=25, ge=1, le=500, validation_alias="AI_ASSOCIATION_DOCUMENT_MAX_PAGES")
     # Page estimate for formats without fixed pages (TXT, DOCX): characters per page.
     document_chars_per_page: int = Field(default=3000, ge=500, le=20000, validation_alias="AI_DOCUMENT_CHARS_PER_PAGE")
     document_docx_max_entries: int = Field(default=1000, ge=2, le=2000, validation_alias="AI_DOCUMENT_DOCX_MAX_ENTRIES")

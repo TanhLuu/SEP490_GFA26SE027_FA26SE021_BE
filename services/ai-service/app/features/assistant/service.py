@@ -1,4 +1,5 @@
 import asyncio
+import re
 
 from app.core.config import Settings
 from app.db.session import Database
@@ -11,6 +12,20 @@ from app.features.assistant.intent_router import explicit_sensitive_lookup
 from app.features.execution.grounded_execution import GroundedExecutionService, create_grounded_execution_service
 from app.features.entitlement.service import require_entitlement
 from app.providers.base import DeltaSink
+
+
+def _repair_question_prefix(text):
+    """Fix a single transposition in a question prefix, leaving names and codes intact."""
+    for phrase in ('ai phụ trách', 'thời gian', 'điều kiện', 'quy trình', 'công thức', 'định nghĩa'):
+        candidate = text[:len(phrase)].casefold()
+        if len(candidate) != len(phrase) or text[len(phrase):len(phrase)+1] != ' ':
+            continue
+        changes = [i for i, (a, b) in enumerate(zip(candidate, phrase)) if a != b]
+        if len(changes) == 2 and changes[1] == changes[0] + 1:
+            i = changes[0]
+            if candidate[i:i+2] == phrase[i:i+2][::-1] and ' ' not in candidate[i:i+2]:
+                return text[:i] + text[i:i+2][::-1] + text[i+2:]
+    return text
 
 
 class GroundedAssistantService:
@@ -28,35 +43,33 @@ class GroundedAssistantService:
         grounded.execution = copy(self.grounded.execution)
         grounded.execution.settings = runtime
         service = GroundedAssistantService(grounded, runtime)
-        # Keep provider streaming internally, but publish text only after validation and persistence.
-        # This prevents even transient prompt markers or wrong-language deltas reaching any client.
-        async def hold_delta(_text):
-            pass
-
         try:
             async with asyncio.timeout(runtime.document_workflow_timeout_seconds):
                 async with admit_turn(grounded.execution.database, runtime, getattr(request, 'tenant_id', None)):
-                    result = await service._answer(request, service_subject=service_subject,
-                        on_delta=hold_delta if on_delta is not None else None)
+                    result = await service._answer(request, service_subject=service_subject)
         except TimeoutError:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         # Apply the current language policy to replays too; old saved answers
         # must not bypass it just because no new model execution was needed.
         if result.status == "SUCCEEDED" and result.content and not is_vietnamese_prose(result.content):
             raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        # Publish only the validated, persisted answer.
         if on_delta is not None and result.status == "SUCCEEDED" and result.content and not result.duplicate:
             await on_delta(result.content)
         return result
 
-    async def _answer(self, request: AssistantRequest, *, service_subject: str | None = None,
-                      on_delta: DeltaSink | None = None) -> ExecutionResult:
+    async def _answer(self, request: AssistantRequest, *, service_subject: str | None = None) -> ExecutionResult:
         request = validate_request(request, AssistantRequest, ErrorCode.ASSISTANT_INVALID_INPUT)
         if len(request.user_message) > self.settings.assistant_max_input_chars:
             raise ExecutionError(ErrorCode.QUESTION_TOO_LONG, max_question_chars=self.settings.assistant_max_input_chars)
         message = normalized_text(request.user_message, self.settings.assistant_max_input_chars, self.settings, ErrorCode.ASSISTANT_INVALID_INPUT)
-        if explicit_sensitive_lookup(request.user_message):
+        message = _repair_question_prefix(message)
+        if explicit_sensitive_lookup(request.user_message) or (
+                message != request.user_message and explicit_sensitive_lookup(message)):
             raise ExecutionError(ErrorCode.ASSISTANT_SENSITIVE_REQUEST)
-        if not is_vietnamese_prose(message):
+        # A quoted role or field label in a Vietnamese question is not English prose.
+        prose = re.sub(r'\b([Aa]i là|[Vv]ai trò|[Cc]hức danh|[Cc]ột)\s+[A-Z][a-z]{1,24}\b', r'\1', message)
+        if not is_vietnamese_prose(prose):
             raise ExecutionError(ErrorCode.ASSISTANT_VIETNAMESE_REQUIRED)
         document_type = self.settings.association_document_source_type
         if (not document_type or set(request.source_types or ()) != {document_type}
@@ -70,14 +83,14 @@ class GroundedAssistantService:
             from app.features.assistant.conversations import ConversationService
             try:
                 return await ConversationService(self.grounded.execution.database, self.settings).answer(
-                    request, service_subject, message, self.grounded, on_delta)
+                    request, service_subject, message, self.grounded)
             except ExecutionError as error:
                 if error.code != ErrorCode.CONTEXT_NOT_FOUND or request.no_evidence_message is None:
                     raise
                 return await self.no_evidence(request)
         from app.features.assistant.conversations import ConversationService
         return await ConversationService(self.grounded.execution.database, self.settings).semantic_stateless(
-            request, service_subject, message, self.grounded, on_delta)
+            request, service_subject, message, self.grounded)
 
     async def no_evidence(self, request):
         database = self.grounded.execution.database

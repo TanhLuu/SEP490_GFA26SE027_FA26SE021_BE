@@ -13,9 +13,9 @@ public static class CheckInConstraints
     private static bool Matches(DbUpdateException error, string constraint, string sqliteColumns) => error.InnerException is PostgresException { SqlState: "23505" } pg ? pg.ConstraintName == constraint : error.InnerException is { } inner && inner.GetType().FullName == "Microsoft.Data.Sqlite.SqliteException" && inner.GetType().GetProperty("SqliteExtendedErrorCode")?.GetValue(inner)is int code && code is 2067 or 1555 && inner.Message.Contains("UNIQUE constraint failed: " + sqliteColumns + "'", StringComparison.Ordinal);
 }
 
-public sealed class CheckInStore(CommunityEventDbContext db) : ICheckInStore
+public sealed class CheckInStore(CommunityEventDbContext db, ICurrentActor actor) : ICheckInStore
 {
-    public Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct) => db.Attendances.AsNoTracking().SingleOrDefaultAsync(a => a.EventId == eventId && a.RegistrationId == registration, ct);
+    public Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct) => db.Attendances.SingleOrDefaultAsync(a => a.EventId == eventId && a.RegistrationId == registration, ct);
     public async Task<(Attendance Attendance, bool Duplicate)> InsertAttendanceAsync(Attendance attendance, CancellationToken ct)
     {
         var tx = db.Database.CurrentTransaction ?? throw new InvalidOperationException("Check-in transaction required.");
@@ -88,7 +88,19 @@ public sealed class CheckInStore(CommunityEventDbContext db) : ICheckInStore
             query = query.Where(x => x.Registration.CompanyId == company);
         var count = await query.LongCountAsync(ct);
         // Registration order, so the waitlist reads in the order it is served (first come, first promoted).
-        var items = await query.OrderBy(x => x.Registration.RegisteredAt).ThenBy(x => x.Registration.RegistrationId).Skip(page.Offset).Take(page.PageSize).Select(x => new RegistrationCheckInDto(x.Registration.RegistrationId, x.Registration.AccountId, x.Registration.CompanyId, x.Registration.Status, x.Attendance != null, x.Attendance == null ? null : x.Attendance.CheckedInAt, x.Attendance == null ? null : x.Attendance.Method, null, null)).ToArrayAsync(ct);
+        var items = await query.OrderBy(x => x.Registration.RegisteredAt).ThenBy(x => x.Registration.RegistrationId).Skip(page.Offset).Take(page.PageSize).Select(x => new RegistrationCheckInDto(x.Registration.RegistrationId, x.Registration.AccountId, x.Registration.CompanyId, x.Registration.Status, x.Attendance != null, x.Attendance == null ? null : x.Attendance.CheckedInAt, x.Attendance == null ? null : x.Attendance.Method, null, null, x.Attendance == null ? null : x.Attendance.AttendanceId, null)).ToArrayAsync(ct);
+
+        if (actor.Role == "ASSOCIATION_ADMIN" && items.Length > 0)
+        {
+            var ids = items.Select(x => x.RegistrationId).ToArray();
+            var revoked = await db.Attendances.IgnoreQueryFilters().AsNoTracking()
+                .Where(a => a.EventId == eventId && ids.Contains(a.RegistrationId) && a.RevokedAt != null)
+                .OrderByDescending(a => a.RevokedAt)
+                .Select(a => new { a.RegistrationId, Entry = new RevokedCheckInDto(a.CheckedInAt, a.RevokedAt!.Value, a.RevokeReason!) })
+                .ToArrayAsync(ct);
+            var history = revoked.ToLookup(x => x.RegistrationId, x => x.Entry);
+            items = items.Select(x => x with { Revocations = history[x.RegistrationId].ToArray() }).ToArray();
+        }
         return new(items, count, page.Page, page.PageSize);
     }
 }

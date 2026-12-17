@@ -26,7 +26,10 @@ public sealed class VenueCheckInCommandHandler(IEventRegistrationStore registrat
             EventAccessRules.EnsureEligible(e, participant);
             var r = await registrationStore.RegistrationAsync(message.EventId, actor.AccountId!.Value, ct) ?? throw new NotFoundException();
             CheckInRules.Own(actor, r);
-            return await sender.Send(new RecordAttendanceCommand(e, r, AttendanceMethod.QR, null, clock.GetUtcNow()), ct);
+            var at = clock.GetUtcNow();
+            if (!VenueCodes.Verify(secret, message.Request?.Code, message.Tenant, message.EventId, at))
+                throw new ForbiddenException();
+            return await sender.Send(new RecordAttendanceCommand(e, r, AttendanceMethod.QR, null, at), ct);
         }, ct);
     }
 

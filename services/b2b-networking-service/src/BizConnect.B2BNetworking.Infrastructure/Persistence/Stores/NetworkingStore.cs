@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
-public sealed class NetworkingStore(B2BNetworkingDbContext db, ICurrentActor actor, IClock clock, NetworkingOptions options) : INetworkingStore
+public sealed class NetworkingStore(B2BNetworkingDbContext db, IClock clock, NetworkingOptions options) : INetworkingStore
 {
     public Task<BusinessIntroduction?> GetIntroductionAsync(Guid id, CancellationToken ct) =>
         db.BusinessIntroductions.SingleOrDefaultAsync(x => x.IntroductionId == id, ct);
@@ -20,24 +20,12 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db, ICurrentActor act
     public Task<Connection?> GetConnectionAsync(Guid company, Guid id, CancellationToken ct) =>
         db.Connections.SingleOrDefaultAsync(x => x.ConnectionId == id && (x.CompanyAId == company || x.CompanyBId == company), ct);
     public void Add(Connection connection) => db.Connections.Add(connection);
-    public async Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct)
-    {
-        if (connection.Status != ConnectionStatus.CLOSED || connection.ClosedAt is null) return false;
-        return (await UnblockedByAsync(db, [connection.ConnectionId], account, ct)).Contains(connection.ConnectionId);
-    }
+    public Task<ConnectionContext?> InvitationSourceAsync(Connection connection, CancellationToken ct) =>
+        // Older invitations saved the context a little after the request. Never reuse a prior invitation's source.
+        db.ConnectionContexts.AsNoTracking()
+            .Where(x => x.ConnectionId == connection.ConnectionId && x.CreatedAt >= connection.RequestedAt)
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.ConnectionContextId).FirstOrDefaultAsync(ct);
 
-    // Only the actor of the most recent unblock can bypass the normal waiting period.
-    internal static async Task<HashSet<Guid>> UnblockedByAsync(B2BNetworkingDbContext db, Guid[] ids, Guid? account, CancellationToken ct)
-    {
-        var rows = await (from h in db.ConnectionHistories
-                          join c in db.Connections on h.ConnectionId equals c.ConnectionId
-                          where ids.Contains(c.ConnectionId) && c.Status == ConnectionStatus.CLOSED &&
-                                h.ToStatus == ConnectionStatus.CLOSED && h.OccurredAt >= c.ClosedAt
-                          select new { c.ConnectionId, h.FromStatus, h.ChangedByAccountId }).ToListAsync(ct);
-        return rows.GroupBy(x => x.ConnectionId).Where(g => g.Count() == 1 &&
-            g.Single().FromStatus == ConnectionStatus.BLOCKED && g.Single().ChangedByAccountId == account)
-            .Select(g => g.Key).ToHashSet();
-    }
     public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct)
     {
         var type = DomainEnum.TryParse<ConnectionSourceType>(source, out var parsed) ? parsed : throw new ArgumentException("Unknown source.", nameof(source));
@@ -136,11 +124,13 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db, ICurrentActor act
             .Select(x => new ConnectionContextView(x.ConnectionContextId, x.ConnectionId, x.TenantId, x.SourceType.ToString(), x.SourceRefId, x.CreatedAt));
         // Provenance metadata only, never the body of a currently hidden referenced object.
         var detail = (await EnrichConnectionsAsync([connection], company, ct))[0];
-        if (detail.Status is "CLOSED" or "DECLINED" or "CANCELLED" && actor.AccountId is Guid account)
+        if (detail.Status is "CLOSED" or "DECLINED" or "CANCELLED")
         {
             var raw = await db.Connections.AsNoTracking().SingleAsync(x => x.ConnectionId == id, ct);
-            if (raw.ClosedAt?.AddSeconds(options.RetryCooldownSeconds) is { } retryAt &&
-                retryAt > clock.UtcNow && !await IsCurrentUnblockByAsync(raw, account, ct))
+            var partner = raw.CompanyAId == company ? raw.CompanyBId : raw.CompanyAId;
+            detail = detail with { SharedTenantIds = await db.SharedTenants(company, partner).ToArrayAsync(ct) };
+            if (raw.RetryAt(company, TimeSpan.FromSeconds(options.RetryCooldownSeconds)) is { } retryAt &&
+                retryAt > clock.UtcNow)
                 detail = detail with { RetryAt = retryAt };
         }
         return new(detail, await PageAsync(contexts, page, size, ct));

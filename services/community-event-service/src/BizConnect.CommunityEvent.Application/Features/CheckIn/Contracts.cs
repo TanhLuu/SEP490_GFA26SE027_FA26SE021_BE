@@ -12,9 +12,12 @@ public sealed record AttendanceDto(Guid AttendanceId, Guid EventId, Guid Registr
     public static AttendanceDto From(Attendance a) => new(a.AttendanceId, a.EventId, a.RegistrationId, a.CheckedInAt, a.Method, a.CheckedInByAccountId);
 }
 
-public sealed record RegistrationCheckInDto(Guid RegistrationId, Guid AccountId, Guid CompanyId, EventRegistrationStatus RegistrationStatus, bool CheckedIn, DateTimeOffset? CheckedInAt, AttendanceMethod? Method, string? CompanyName = null, string? AccountName = null);
+public sealed record RevokeManualCheckInRequest(string Reason);
+public sealed record RevokedCheckInDto(DateTimeOffset CheckedInAt, DateTimeOffset RevokedAt, string Reason);
+public sealed record RegistrationCheckInDto(Guid RegistrationId, Guid AccountId, Guid CompanyId, EventRegistrationStatus RegistrationStatus, bool CheckedIn, DateTimeOffset? CheckedInAt, AttendanceMethod? Method, string? CompanyName = null, string? AccountName = null, Guid? AttendanceId = null, IReadOnlyList<RevokedCheckInDto>? Revocations = null);
 public interface ICheckInStore
 {
+    /// <summary>Active attendance tracked for changes inside the event lock.</summary>
     Task<Attendance?> AttendanceAsync(Guid eventId, Guid registration, CancellationToken ct);
     Task<(Attendance Attendance, bool Duplicate)> InsertAttendanceAsync(Attendance attendance, CancellationToken ct);
     Task<PageResult<AttendanceDto>> ListAsync(Guid eventId, PageRequest page, string? method, CancellationToken ct);

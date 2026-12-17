@@ -32,7 +32,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     {
         using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>(); var now = Factory.Clock.GetUtcNow();
-        var e = new Event { EventId = Guid.NewGuid(), TenantId = tenant, Title = "Integration event",
+        var e = new Event { VenueName = "Hall", AddressText = "1 Main Street", EventId = Guid.NewGuid(), TenantId = tenant, Title = "Integration event",
             Visibility = ContentVisibility.MEMBERS_ONLY, Status = EventStatus.OPEN, Capacity = 1,
             RegistrationOpensAt = now.AddHours(-1), RegistrationClosesAt = duringEvent ? now.AddMinutes(-2) : now.AddHours(1),
             StartsAt = duringEvent ? now.AddMinutes(-1) : now.AddHours(2), EndsAt = now.AddHours(3),

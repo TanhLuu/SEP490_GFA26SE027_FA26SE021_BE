@@ -33,6 +33,7 @@ public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid Com
     string? CompanyAName = null, string? CompanyBName = null,
     IReadOnlyList<IndustryView>? PartnerIndustries = null, IReadOnlyList<Guid>? TenantIds = null, string? RequestMessage = null, DateTimeOffset? LastMessageAt = null)
 {
+    public IReadOnlyList<Guid>? SharedTenantIds { get; init; }
     public DateTimeOffset? RetryAt { get; init; }
     public int UpcomingMeetingCount { get; init; }
     public static ConnectionView From(Connection x, Guid viewer) => ConnectionPrivacy.ForViewer(new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
@@ -47,7 +48,7 @@ public interface INetworkingStore
     void Add(BusinessIntroduction introduction);
     Task<Connection?> FindPairAsync(CompanyPair pair, CancellationToken ct);
     Task<Connection?> GetConnectionAsync(Guid company, Guid id, CancellationToken ct);
-    Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct);
+    Task<ConnectionContext?> InvitationSourceAsync(Connection connection, CancellationToken ct);
     void Add(Connection connection);
     Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct);
     void Add(ConnectionContext context);

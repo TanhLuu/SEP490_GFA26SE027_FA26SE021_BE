@@ -26,14 +26,12 @@ from app.features.assistant.assistant_evidence import output_token_limit, indepe
 from app.features.assistant.assistant_dialogue import has_accents
 from app.features.entitlement.service import require_entitlement
 from app.db.tenant_lock import lock_tenant
-from app.features.assistant.assistant_turn import (_clip,
+from app.features.assistant.assistant_turn import (_clip, role_question,
     turn_metadata, planning_command)
 from app.features.assistant.assistant_planner import parse_plan, TurnPlan, planner_payload
 from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA, QueryPlanValidator, verbatim_query_plan
-from app.features.assistant.intent_router import ROUTING_PROMPT, ROUTING_VALIDATOR, routing_messages, decide
-from app.features.assistant.intent_router import SCOPE_REVIEW_PROMPT, SCOPE_REVIEW_VALIDATOR, scope_review_messages
-from app.features.assistant.document_operations import (OPERATION_PROMPT, OPERATION_VALIDATOR,
-    SOCIAL_PROMPT, SOCIAL_VALIDATOR, operation_messages)
+from app.features.assistant.intent_router import decide, explicit_personal_lookup, unresolved_detail_request
+from app.features.assistant.document_operations import OPERATION_PROMPT, OPERATION_VALIDATOR, operation_messages
 from app.features.assistant.assistant_reply import reply_prompt
 from app.features.assistant.assistant_query_translation import english_search_hint
 from app.features.assistant.assistant_scope import document_choices, scope_response
@@ -42,11 +40,14 @@ from app.features.assistant.assistant_documents import (planning_documents,
     selected_documents, explicit_document_choice, reference_documents,all_documents_requested,overview_plan)
 from app.features.assistant.assistant_language import language_instruction, generation_question, retrieval_queries
 from app.core.vietnamese_policy import is_vietnamese_prose
+from app.features.assistant.table_evidence import list_request, role_followup
+from app.features.assistant.lookup_evidence import field_question, standalone_lookup
+from app.features.assistant.reference_evidence import reference_request, table_followup, table_request
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.document_reading import verify_hits
 from app.features.assistant.document_sections import SectionClarification, section_request
-from app.features.assistant.policy_evidence import current_event_question
+from app.features.assistant.policy_evidence import current_event_question, policy_question
 
 
 def lock_key(identity):
@@ -176,7 +177,7 @@ class ConversationService:
                     conversation.is_active = False
                     conversation.updated_at = utc_now()
 
-    async def answer(self, request, subject, message, grounded, on_delta=None):
+    async def answer(self, request, subject, message, grounded):
         if subject is None or request.external_actor_id is None:
             raise ExecutionError(ErrorCode.CONVERSATION_INVALID_INPUT)
         if len(message) > self.settings.conversation_message_max_chars:
@@ -214,19 +215,19 @@ class ConversationService:
                     raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED)
                 from app.features.assistant.conversation_history_cache import load_history
                 history = await load_history(self.database, self.settings, session, request, subject, count, True)
-            return await self._semantic_turn(request, subject, message, grounded, on_delta,
+            return await self._semantic_turn(request, subject, message, grounded,
                                              prompt, fingerprint, count, history)
 
-    async def semantic_stateless(self, request, subject, message, grounded, on_delta=None):
+    async def semantic_stateless(self, request, subject, message, grounded):
         """Same turn semantics for legacy callers without a conversation; metadata-only replay."""
         if request.idempotency_key is not None:
             identity = UUID(bytes=hashlib.sha256(('stateless:' + str(request.tenant_id) + ':' +
                 str(subject) + ':' + request.idempotency_key).encode()).digest()[:16])
             async with self.serialized(identity, timeout=self.settings.document_workflow_timeout_seconds + 5):
-                return await self._semantic_stateless(request, subject, message, grounded, on_delta)
-        return await self._semantic_stateless(request, subject, message, grounded, on_delta)
+                return await self._semantic_stateless(request, subject, message, grounded)
+        return await self._semantic_stateless(request, subject, message, grounded)
 
-    async def _semantic_stateless(self, request, subject, message, grounded, on_delta=None):
+    async def _semantic_stateless(self, request, subject, message, grounded):
         prompt = DOCUMENT_PROMPT
         logical = request.model_dump(mode='json', exclude={'correlation_id', 'idempotency_key',
             'no_evidence_message', 'association_document_ids'})
@@ -242,10 +243,10 @@ class ConversationService:
                         raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT)
                     return ExecutionResult(old.id, old.status, old.provider_id, old.model_id, duplicate=True,
                         error_code=old.error_code, no_evidence=old.resolution_kind == 'NO_EVIDENCE')
-        return await self._semantic_run(request, subject, message, grounded, on_delta, prompt,
+        return await self._semantic_run(request, subject, message, grounded, prompt,
                                         fingerprint, 0, [], None, None)
 
-    async def _semantic_turn(self, request, subject, message, grounded, on_delta, prompt,
+    async def _semantic_turn(self, request, subject, message, grounded, prompt,
                              fingerprint, count, history):
         cache = AssistantAnswerCache(self.settings, self.database)
         key = None
@@ -257,12 +258,12 @@ class ConversationService:
         if key:
             shared_lock = UUID(bytes=hashlib.sha256(('answer:' + key).encode()).digest()[:16])
             async with self.serialized(shared_lock, timeout=self.settings.document_workflow_timeout_seconds + 5):
-                return await self._semantic_run(request, subject, message, grounded, on_delta, prompt,
+                return await self._semantic_run(request, subject, message, grounded, prompt,
                                                 fingerprint, count, history, cache, key)
-        return await self._semantic_run(request, subject, message, grounded, on_delta, prompt,
+        return await self._semantic_run(request, subject, message, grounded, prompt,
                                         fingerprint, count, history, cache, None)
 
-    async def _semantic_run(self, request, subject, message, grounded, on_delta, prompt,
+    async def _semantic_run(self, request, subject, message, grounded, prompt,
                             fingerprint, count, history, cache, key):
         command, history_count, _, state = planning_command(request, message, self.settings, history)
         # Only independent questions receive a key. This cache contains
@@ -285,28 +286,53 @@ class ConversationService:
         # follow-ups. Fresh retrieval remains the only factual evidence.
         command,state=await planning_documents(grounded,request,command,state)
         context = json.loads(state)['state']
+        # A new department needs the same role but fresh evidence in the current selection.
+        resolved_role = role_question(message, context) if len(request.document_selection_ids or ()) == 1 else None
         documents = context.get('documents', [])
         explicit_choice = explicit_document_choice(state, documents)
         used_reference = bool(context.get('grounded_reference')) and needs_previous_context(message)
         previous_documents = reference_documents(state, documents) if used_reference else ()
+        resolved_cell = None
+        if (len(previous_documents) == 1 and not context.get('pending_question')
+                and tuple(request.document_selection_ids or previous_documents) == tuple(previous_documents)):
+            resolved_cell = table_followup(message, context.get('topic_hint'))
         expired_reference = (used_reference and bool(context['grounded_reference'].get('document_ids'))
             and not previous_documents and not explicit_choice and not all_documents_requested(message))
         # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
         # ("lô", "rồi") as out-of-scope. While the assistant awaits an answer, "rồi"/"ok" may answer it.
         courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
         overview = overview_plan(state, request.document_selection_ids)
-        if expired_reference:
+        if explicit_personal_lookup(message):
+            plan, planning = TurnPlan('OUT_OF_SCOPE'), ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif expired_reference:
             plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif resolved_cell:
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (resolved_cell,), subject=resolved_cell, document_scope='SEARCH')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif resolved_role:
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (resolved_role,), subject=resolved_role, document_scope='SEARCH')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif overview is not None:
             plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
-        elif current_event_question(message):
-            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='ALL')
+        elif current_event_question(message) or (
+            request.document_selection_ids and not history and (
+                field_question(message) or reference_request(message) or table_request(message)
+                or standalone_lookup(message))
+        ) or (
+            len(previous_documents) == 1 and not context.get('pending_question')
+            and tuple(request.document_selection_ids or previous_documents) == tuple(previous_documents)
+            and role_followup(message, context.get('topic_hint'))
+        ) or (
+            len(documents) == 1 and not history and (policy_question(message) is not None or list_request(message))
+        ):
+            # Keep the user's exact field names and explicit document selection.
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH' if request.document_selection_ids else 'ALL')
             planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif courtesy:
             # No planner execution exists; the reply below records the turn's own execution.
             plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED',None,None)
         else:
-            plan,planning=await self._understand(request,command,state,grounded,fingerprint)
+            plan,planning=await self._understand(command, state, grounded)
         # A second planner must not overwrite the latest speech act with an old
         # topic. Reference state is already bounded and supplied to this planner.
         document_ids=selected_documents(plan,documents)
@@ -325,7 +351,11 @@ class ConversationService:
             # the user's current selection.
             allowed = tuple(request.association_document_ids or ())
             document_ids = tuple(identity for identity in (request.document_selection_ids or allowed) if identity in allowed)
-        elif request.document_selection_ids and not plan.document_indices:
+        elif request.document_selection_ids and (not plan.document_indices or (
+            not used_reference and plan.operation in {'ANSWER', 'EXPLAIN'}
+            and ' và ' in message.casefold() and not section_lookup
+        )):
+            # A planner may identify only one source for a multi-part question.
             document_ids=tuple(request.document_selection_ids)
         elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
             document_ids=previous_documents or None
@@ -348,7 +378,7 @@ class ConversationService:
         if not plan.queries:
             clarification_docs=([d for d in documents if d['document_id'] in explicit_choice]
                                 if explicit_choice else documents)
-            fixed=scope_response(message,plan.mode,plan.social_act,documents=clarification_docs)
+            fixed=scope_response(plan.mode,plan.social_act,documents=clarification_docs)
             if fixed is None:
                 raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
             result=await self.reuse(request,subject,message,reply_prompt(plan.mode,plan.social_act),fingerprint,
@@ -364,7 +394,7 @@ class ConversationService:
             requested_max_output_tokens=output_token_limit(message, self.settings, operation=plan.operation),
             # User requests resolve reminders/follow-ups; old assistant prose
             # never enters the factual evidence or expands document authority.
-            messages=(Message(role='system',content=language_instruction(message)),
+            messages=(Message(role='system',content=language_instruction()),
                       Message(role='user',content=generation_question(message,task,state))))
         if document_ids is not None:
             command=command.model_copy(update={'association_document_ids':document_ids})
@@ -387,7 +417,7 @@ class ConversationService:
                     queries.append(search_hint)
             topic_question = context.get('topic_hint') if previous_documents else None
             answer,source_hits=await read_documents(
-                grounded, command, queries, message, summary, operation=plan.operation,
+                grounded, command, queries, resolved_cell or resolved_role or message, summary, operation=plan.operation,
                 topic_question=topic_question, search_hint=search_hint)
         except SectionClarification as error:
             result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
@@ -421,33 +451,14 @@ class ConversationService:
                     source_backed=source_backed_answer(answer.content,source_hits),question=message))
         return replace(turn_metadata(result,answer.usage,history_count),read_coverage=answer.coverage)
 
-    async def _understand(self, request, command, state, grounded, fingerprint):
-        from app.features.assistant.intent_router import document_aspect_follow_up, explicit_personal_lookup, unresolved_detail_request
-        from app.features.assistant.policy_evidence import policy_question
-        if explicit_personal_lookup(request.user_message):
-            return TurnPlan('OUT_OF_SCOPE'),ExecutionResult(None,'SUCCEEDED',None,None)
+    async def _understand(self, command, state, grounded):
         if unresolved_detail_request(state):
             return TurnPlan('ASK_CLARIFICATION'),ExecutionResult(None,'SUCCEEDED',None,None)
-        route=operation=None
+        # A model must not reject a document question before retrieval.
+        operation = None
         try:
-            if document_aspect_follow_up(state) or policy_question(request.user_message):
-                route, routing = 'DOCUMENTS', ExecutionResult(None, 'SUCCEEDED', None, None)
-            else:
-                route,routing=await decide(grounded.execution,command,ROUTING_PROMPT,ROUTING_VALIDATOR,routing_messages(state))
-            if route in {'CLARIFY','ACCOUNT'}:
-                route,review=await decide(grounded.execution,command,SCOPE_REVIEW_PROMPT,
-                    SCOPE_REVIEW_VALIDATOR,scope_review_messages(state))
-                routing=replace(review,output_repaired=routing.output_repaired or review.output_repaired)
-            if route in {'CLARIFY','ACCOUNT'}:
-                logging.getLogger(__name__).info('assistant_intent_decided route=%s',route)
-                return TurnPlan('ASK_CLARIFICATION' if route=='CLARIFY' else 'OUT_OF_SCOPE'),routing
-            social=route=='SOCIAL'
-            operation,operation_usage=await decide(grounded.execution,command,
-                SOCIAL_PROMPT if social else OPERATION_PROMPT,SOCIAL_VALIDATOR if social else OPERATION_VALIDATOR,
-                operation_messages(state,social=social))
-            logging.getLogger(__name__).info('assistant_intent_decided route=%s operation=%s',route,operation)
-            if social:
-                return TurnPlan('ANSWER_DIRECTLY',social_act=operation),operation_usage
+            operation, _ = await decide(grounded.execution, command, OPERATION_PROMPT,
+                                        OPERATION_VALIDATOR, operation_messages(state))
             # Intent is already resolved without catalog/old assistant factual prose.
             # This last child call only rewrites the question and selects sources.
             # Final-turn replay is handled before this method. Child execution metadata
@@ -471,7 +482,7 @@ class ConversationService:
                 fallback=verbatim_query_plan(state,operation)
                 if fallback is not None:plan=fallback
         except ExecutionError as invalid:
-            fallback=(verbatim_query_plan(state,operation) if route=='DOCUMENTS' and operation is not None else None)
+            fallback=(verbatim_query_plan(state,operation) if operation is not None else None)
             if invalid.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE,ErrorCode.OUTPUT_TRUNCATED} or fallback is None:
                 # A provider/JSON failure is a technical error, not proof that the user was unclear.
                 raise

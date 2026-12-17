@@ -36,7 +36,7 @@ public sealed class AdminTenantsController(IMediator mediator) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<PagedResponse<TenantSummaryResponse>>> GetPage([FromQuery] TenantStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) => Ok(await mediator.Send(new CQRS.Tenants.Queries.GetTenants.GetTenantsQuery(status, page, pageSize), cancellationToken));
+    public async Task<ActionResult<PagedResponse<TenantSummaryResponse>>> GetPage([FromQuery] TenantStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default, [FromQuery] string? search = null) => Ok(await mediator.Send(new CQRS.Tenants.Queries.GetTenants.GetTenantsQuery(status, page, pageSize, search), cancellationToken));
     [HttpGet("{tenantId:guid}")]
     [ProducesResponseType<TenantDetailResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -17,6 +17,7 @@ public sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         b.Property(e => e.FeeAmount).HasPrecision(18, 2);
         b.Property(e => e.Title).HasMaxLength(250).IsRequired();
         b.Property(e => e.Description).HasColumnType("text");
+        b.Property(e => e.EventFormat).HasConversion<string>().HasMaxLength(10).IsRequired();
         b.Property(e => e.Visibility).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(e => e.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(e => e.VenueName).HasMaxLength(200);
@@ -29,6 +30,7 @@ public sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         b.HasIndex(e => new { e.TenantId, e.Status, e.StartsAt }).HasDatabaseName("ix_events_tenant_status_starts_at");
         b.ToTable("events", t =>
         {
+            t.HasCheckConstraint("ck_events_format", "(event_format = 'OFFLINE' AND online_url IS NULL AND (status IN ('DRAFT','CANCELLED') OR (length(trim(coalesce(venue_name,''))) > 0 AND length(trim(coalesce(address_text,''))) > 0))) OR (event_format = 'ONLINE' AND venue_name IS NULL AND address_text IS NULL AND (online_url IS NOT NULL OR status IN ('DRAFT','CANCELLED')))");
             t.HasCheckConstraint("ck_events_status", "status IN ('DRAFT','PUBLISHED','OPEN','CLOSED','CANCELLED','COMPLETED','CANCELLING')");
             t.HasCheckConstraint("ck_events_visibility", "visibility IN ('MEMBERS_ONLY','PUBLIC')");
             t.HasCheckConstraint("ck_events_capacity", "capacity IS NULL OR capacity > 0");

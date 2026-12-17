@@ -170,7 +170,8 @@ public static class MatchingText
     /// </summary>
     public static string CandidateSetVersion(IEnumerable<MatchingCompany> tenantCandidates, IEnumerable<Guid> excluded)
     {
-        var text = new StringBuilder();
+        // Re-evaluate cached lists after changing trade normalization and pair verification.
+        var text = new StringBuilder("direct-product-v2\n");
         foreach (var company in tenantCandidates.OrderBy(x => x.CompanyId))
             text.Append(company.CompanyId.ToString("N")).Append(':').Append(ProfileVersion(company)).Append('\n');
         text.Append('|');

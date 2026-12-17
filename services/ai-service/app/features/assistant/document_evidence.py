@@ -4,7 +4,9 @@ import json
 import re
 
 from app.core.errors import ErrorCode, ExecutionError
+from app.core.vietnamese_policy import DOCUMENT_CODE, equations
 from app.features.assistant.assistant_grounding import words
+from app.features.assistant.assistant_answer_language import validate_preferred_language
 from app.features.execution.output_validation import (
     AssistantOutputValidator, EvidenceBoundOutputValidator, strict_object, reject_output)
 from app.features.execution.schemas import ContextCitation
@@ -92,7 +94,6 @@ class DocumentAnswerValidator:
     quotes: tuple[EvidenceQuote, ...]
     maximum: int
     question: str
-    language: str
     max_sections: int = 8
     failure_code = ErrorCode.ASSISTANT_INVALID_RESPONSE
 
@@ -117,27 +118,43 @@ class DocumentAnswerValidator:
                 raise ExecutionError(self.failure_code)
             indices = list(dict.fromkeys(section['sources']))
             evidence = '\n'.join(self.quotes[i-1].quote for i in indices)
+            if not equations(section['text']) <= equations(evidence):
+                reject_output(self.failure_code, 'DOCUMENT_UNSUPPORTED_EQUATION')
+            if not set(DOCUMENT_CODE.findall(section['text'])) <= set(DOCUMENT_CODE.findall(evidence)):
+                reject_output(self.failure_code, 'DOCUMENT_UNKNOWN_CODE')
             text = EvidenceBoundOutputValidator(AssistantOutputValidator(self.maximum, allow_english=True),
                 len(indices), evidence, complete_dates=True, user_text=self.question).validate(section['text'].strip())
-            if text.endswith('?'):
-                repeated = ' '.join(words(text))
-                requested = ' '.join(words(self.question))
-                if repeated and f' {repeated} ' in f' {requested} ':
-                    reject_output(self.failure_code, 'DOCUMENT_REPEATED_QUESTION')
+            repeated = ' '.join(words(text))
+            if section is sections[-1] and text.endswith((':', '：')):
+                reject_output(self.failure_code, 'DOCUMENT_INCOMPLETE_LIST')
+            requested = ' '.join(words(self.question))
+            if repeated and (repeated == requested or (text.endswith('?') and text not in evidence)):
+                reject_output(self.failure_code, 'DOCUMENT_REPEATED_QUESTION')
             # Email identities must come from this paragraph's own quoted evidence.
             emails = re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', text)
             if any(email.casefold() not in evidence.casefold() for email in emails):
                 raise ExecutionError(self.failure_code)
-            from app.features.assistant.assistant_answer_language import validate_preferred_language
-            validate_preferred_language(text, self.language, evidence, self.failure_code)
+            validate_preferred_language(text, self.failure_code)
             result.append(dict(text=text, sources=indices))
         if sum(len(row['text']) for row in result) + 2*max(0,len(result)-1) > self.maximum:
             raise ExecutionError(self.failure_code)
         return json.dumps({'sections': result}, ensure_ascii=False)
 
 
+_MISSING_SOURCE = re.compile(
+    r'\b(?:không|chưa) (?:được )?(?:tìm thấy|nêu|đề cập|ghi nhận|cung cấp)'
+    r' (?:trong|ở) (?:các )?(?:tài liệu|nguồn)\b', re.I)
+
+
 def answer_material(value, quotes):
     sections = json.loads(value)['sections']
+    # A failed lookup is not a fact supported by the nearest retrieved passage.
+    # Preserve explicit statements in the source and mixed answers with real facts.
+    if len(sections) == 1:
+        text = sections[0]['text'].strip()
+        if (_MISSING_SOURCE.search(text) and not re.search(r'[.!?]\s+', text)
+                and not any(text.rstrip('.').casefold() in q.quote.casefold() for q in quotes)):
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     content = '\n\n'.join(section['text'] for section in sections)
     citations = []
     for index, quote in enumerate(quotes, 1):

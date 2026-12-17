@@ -39,8 +39,7 @@ public sealed class ConnectionRequestActions(ICurrentActor actor, IEventConnecti
                     {
                         if (connection.Version != previousVersion) throw new RequestFailure(409, "CONNECTION_VERSION_CONFLICT");
                         var before = connection.Status;
-                        var cooldown = await repository.IsCurrentUnblockByAsync(connection, account, token)
-                            ? TimeSpan.Zero : TimeSpan.FromSeconds((options ?? new()).RetryCooldownSeconds);
+                        var cooldown = TimeSpan.FromSeconds((options ?? new()).RetryCooldownSeconds);
                         var requestedAt = clock.UtcNow;
                         connection.RequestAgain(r.CompanyId, requestedAt, cooldown);
                         repository.Add(ConnectionHistoryRules.Create(connection.ConnectionId, before, ConnectionStatus.PENDING, account, reason, requestedAt));
@@ -48,13 +47,13 @@ public sealed class ConnectionRequestActions(ICurrentActor actor, IEventConnecti
                     }
                     else connection.RequireReusable();
                     if (!retry && connection.Status == ConnectionStatus.PENDING) throw new RequestFailure(409, "CONNECTION_PAIR_ALREADY_PENDING");
-                    if (!await repository.HasContextAsync(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, token))
-                        repository.Add(ConnectionContextRules.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
+                    if (retry || !await repository.HasContextAsync(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, token))
+                        repository.Add(ConnectionContextRules.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, retry ? connection.RequestedAt : clock.UtcNow));
                     return ConnectionView.From(connection, r.CompanyId); // No lifecycle/version/history reset for provenance.
                 }
                 connection = candidate;
                 repository.Add(connection);
-                repository.Add(ConnectionContextRules.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, clock.UtcNow));
+                repository.Add(ConnectionContextRules.Create(connection.ConnectionId, r.TenantId, r.SourceType, r.SourceRefId, connection.RequestedAt));
                 repository.Add(ConnectionHistoryRules.Create(connection.ConnectionId, null, ConnectionStatus.PENDING, account, reason, clock.UtcNow));
                 await networking.ConnectionEventAsync(connection, "Requested", token);
                 return ConnectionView.From(connection, r.CompanyId);

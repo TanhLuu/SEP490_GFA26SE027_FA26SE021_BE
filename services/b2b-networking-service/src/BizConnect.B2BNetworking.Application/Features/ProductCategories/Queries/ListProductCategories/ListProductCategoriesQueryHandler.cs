@@ -11,7 +11,6 @@ public sealed class ListProductCategoriesQueryHandler(IProductCategoryStore repo
         ProductCategoryAccess.RequireAdmin(actor); _ = new Pagination(q.Page, q.PageSize).Offset;
         if (q.Search?.Length > 200 || q.ParentId == Guid.Empty || q.RootsOnly && q.ParentId is not null)
             throw new RequestFailure(400, "PRODUCT_CATEGORY_INVALID");
-        var result = await repository.ListAsync(q.Search, q.Active, q.ParentId, q.RootsOnly, q.Page, q.PageSize, ct);
-        return new(result.Items.Select(ProductCategoryItem.From).ToArray(), result.Page, result.PageSize, result.TotalCount);
+        return await repository.ListAsync(q.Search, q.Active, q.ParentId, q.RootsOnly, q.Page, q.PageSize, ct);
     }
 }

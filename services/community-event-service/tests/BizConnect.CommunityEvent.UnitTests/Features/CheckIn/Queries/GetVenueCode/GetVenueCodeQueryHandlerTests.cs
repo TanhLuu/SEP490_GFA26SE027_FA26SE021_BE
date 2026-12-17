@@ -22,6 +22,16 @@ public sealed class GetVenueCodeQueryHandlerTests
         new GetVenueCodeQueryHandler(events, key, clock, access).Handle(request, ct);
 
     [Fact]
+    public async Task RejectsBeforeStartAndAtEnd()
+    {
+        var e = events.SeedEvent(EventStatus.CLOSED);
+        clock.Now = e.StartsAt.AddTicks(-1);
+        await Assert.ThrowsAsync<EventStateException>(() => Read(new(TestData.Tenant, e.EventId)));
+        clock.Now = e.EndsAt;
+        await Assert.ThrowsAsync<EventStateException>(() => Read(new(TestData.Tenant, e.EventId)));
+    }
+
+    [Fact]
     public async Task IssuesRotatingCodeForStaff()
     {
         var e = events.SeedEvent(EventStatus.OPEN);

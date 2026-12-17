@@ -12,7 +12,7 @@ def input_cost(messages):
     return 512 + sum(len(m.content.encode('utf-8')) + 16 for m in messages)
 
 
-async def context_window(execution, command, settings):
+async def context_window(execution, command):
     async with execution.database.sessions() as session:
         await require_entitlement(session, command.tenant_id)
     model = await execution.selector.select(command)

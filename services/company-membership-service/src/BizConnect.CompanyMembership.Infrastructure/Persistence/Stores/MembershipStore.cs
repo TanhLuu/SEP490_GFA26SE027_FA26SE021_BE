@@ -95,10 +95,42 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
     }
 
 
-    public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct) => scope.InTenant(tenantId, () => PackagesCoreAsync(tenantId, status, page, pageSize, ct));
-    private async Task<MembershipPage<MembershipPackage>> PackagesCoreAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct)
+    // PostgreSQL translate also removes decomposed Vietnamese tone marks (extra source characters).
+    private const string Accents = "àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ\u0300\u0301\u0303\u0309\u0323\u0302\u0306\u031B";
+    private const string Plain = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydaaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
+    private static string SearchTerm(string value) => new string(value.Trim().Normalize(System.Text.NormalizationForm.FormD)
+        .Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark)
+        .ToArray()).ToLowerInvariant().Replace('đ', 'd');
+
+    public Task<MembershipPage<Membership>> MembersAsync(Guid tenantId, MembershipStatus? status, DateTimeOffset? endsBefore,
+        string? search, int page, int size, CancellationToken ct) => scope.InTenant(tenantId, async () =>
+    {
+        var query = db.Memberships.AsNoTracking().Where(m => m.TenantId == tenantId);
+        if (status.HasValue) query = query.Where(m => m.Status == status);
+        if (endsBefore.HasValue) query = query.Where(m => m.EndsAt <= endsBefore);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = SearchTerm(search);
+            query = query.Where(m => db.Companies.Any(c => c.CompanyId == m.CompanyId &&
+                (CompanyMembershipDbContext.Translate(c.DisplayName, Accents, Plain).ToLower().Contains(term) ||
+                 CompanyMembershipDbContext.Translate(c.LegalName, Accents, Plain).ToLower().Contains(term))));
+        }
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(m => m.MembershipId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
+        return new MembershipPage<Membership>(items, page, size, total);
+    });
+
+    public Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct, string? search = null, string? billingCycle = null) => scope.InTenant(tenantId, () => PackagesCoreAsync(tenantId, status, page, pageSize, ct, search, billingCycle));
+    private async Task<MembershipPage<MembershipPackage>> PackagesCoreAsync(Guid tenantId, ActiveStatus? status, int page, int pageSize, CancellationToken ct, string? search = null, string? billingCycle = null)
     {
         var query = db.MembershipPackages.AsNoTracking().Where(x => x.TenantId == tenantId);
+        if (billingCycle != null) query = query.Where(x => x.BillingCycle == billingCycle);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = SearchTerm(search);
+            query = query.Where(x => CompanyMembershipDbContext.Translate(x.Name, Accents, Plain).ToLower().Contains(term) ||
+                x.Code.ToLower().Contains(term));
+        }
         if (status is not null)
             query = query.Where(x => x.Status == status);
         var total = await query.CountAsync(ct);

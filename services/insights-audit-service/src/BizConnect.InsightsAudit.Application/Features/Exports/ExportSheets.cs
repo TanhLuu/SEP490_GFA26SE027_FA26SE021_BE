@@ -148,6 +148,7 @@ public static class ExportSheets
         ["Connection_CANCELLED"] = "Hủy lời mời kết nối", ["Connection_DECLINED"] = "Từ chối lời mời kết nối",
         ["Connection_CLOSED"] = "Kết thúc kết nối", ["Connection_BLOCKED"] = "Chặn doanh nghiệp",
         ["Meeting_CONFIRMED"] = "Xác nhận lịch hẹn", ["Meeting_CANCELLED"] = "Hủy lịch hẹn",
+        ["Attendance_REVOKED"] = "Hủy điểm danh thủ công",
         ["EventCreated"] = "Tạo sự kiện", ["AttendanceRecorded"] = "Ghi nhận tham dự sự kiện", ["VOTING_OPENED"] = "Mở biểu quyết",
         // Shared catalogues and platform settings (Super Admin)
         ["MeasurementUnit_CREATED"] = "Thêm đơn vị tính", ["MeasurementUnit_UPDATED"] = "Sửa đơn vị tính", ["MeasurementUnit_DELETED"] = "Xóa đơn vị tính",

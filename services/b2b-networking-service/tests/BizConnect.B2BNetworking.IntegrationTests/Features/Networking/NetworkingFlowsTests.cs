@@ -29,6 +29,32 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     public async Task DisposeAsync() { client.Dispose(); await factory.DisposeAsync(); }
     private async Task WithDbAsync(Func<B2BNetworkingDbContext, Task> action)
     { using var scope = factory.Services.CreateScope(); await action(scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>()); }
+    [Fact]
+    public Task CategoryAvailabilityUsesAllChildrenBeforeFilteringAndPaging() =>
+        WithDbAsync(async db =>
+        {
+            var now = factory.Clock.UtcNow;
+            var root = ProductCategoryRules.Create("FOOD", "Food", null, 1, true, now);
+            var child = ProductCategoryRules.Create("RICE", "Rice", root.ProductCategoryId, null, false, now);
+            db.ProductCategories.AddRange(root, child);
+            await db.SaveChangesAsync();
+            var store = new Infrastructure.Persistence.Stores.ProductCategoryStore(db);
+
+            var empty = await store.ListAsync("Food", false, null, true, 1, 1, default);
+            Assert.False(Assert.Single(empty.Items).IsAvailable);
+            child.Update("RICE", "Rice", root.ProductCategoryId, null, true, child.Version, now);
+            await db.SaveChangesAsync();
+            var enabled = await store.ListAsync(null, true, null, false, 1, 1, default);
+            Assert.Equal(2, enabled.TotalCount);
+            Assert.True(Assert.Single(enabled.Items).IsAvailable);
+            root.Update("FOOD", "Food", null, 1, false, root.Version, now);
+            await db.SaveChangesAsync();
+            var locked = Assert.Single((await store.ListAsync(null, false, root.ProductCategoryId, false, 1, 1, default)).Items);
+            Assert.True(locked.IsActive);
+            Assert.False(locked.ParentActive);
+            Assert.False(locked.IsAvailable);
+        });
+
     private async Task SeedCompanyAsync(Guid company, Guid tenant)
     {
         await WithDbAsync(async db => {
@@ -51,18 +77,122 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync(); Assert.True(response.StatusCode == status, body);
         using var json = JsonDocument.Parse(body); Assert.Equal(code, json.RootElement.GetProperty("code").GetString());
     }
+    [Fact]
+    public async Task UnblockingRequiresBothCompaniesToWait()
+    {
+        var tenant = Guid.NewGuid();
+        var own = factory.Iam.Company;
+        var partner = Guid.NewGuid();
+        await SeedCompanyAsync(own, tenant);
+        await SeedCompanyAsync(partner, tenant);
+        var c = ConnectionRules.Request(own, partner, factory.Clock.UtcNow);
+        c.Transition(own, ConnectionStatus.BLOCKED, 0, factory.Clock.UtcNow);
+        await WithDbAsync(async db => { db.Connections.Add(c); await db.SaveChangesAsync(); });
+        var path = $"/api/companies/{own}/b2b/connections";
+        using var unblock = await client.PostAsJsonAsync($"{path}/{c.ConnectionId}/unblock", new { expectedVersion = c.Version });
+        unblock.EnsureSuccessStatusCode();
+        var detail = (await client.GetFromJsonAsync<JsonElement>($"{path}/{c.ConnectionId}")).GetProperty("connection");
+        Assert.Equal(factory.Clock.UtcNow.AddMinutes(15), detail.GetProperty("retryAt").GetDateTimeOffset(), TimeSpan.FromMilliseconds(1));
+        await WithDbAsync(async db => {
+            var row = await db.Connections.SingleAsync();
+            Assert.Equal(row.RetryAt(own, TimeSpan.FromMinutes(15)), row.RetryAt(partner, TimeSpan.FromMinutes(15)));
+        });
+        using var early = await client.PostAsJsonAsync(path, new { targetCompanyId = partner, tenantId = tenant, sourceType = "DIRECT" });
+        await ErrorAsync(early, HttpStatusCode.Conflict, "CONNECTION_RETRY_COOLDOWN");
+        factory.Clock.Advance(TimeSpan.FromMinutes(15));
+        using var ready = await client.PostAsJsonAsync(path, new { targetCompanyId = partner, tenantId = tenant, sourceType = "DIRECT" });
+        ready.EnsureSuccessStatusCode();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AcceptanceChecksTheInvitingAssociation(bool left)
+    {
+        var own = factory.Iam.Company;
+        var partner = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var tenant = Guid.NewGuid();
+        await SeedCompanyAsync(own, other);
+        await SeedCompanyAsync(partner, other);
+        var c = ConnectionRules.Request(partner, own, factory.Clock.UtcNow);
+        await WithDbAsync(async db => {
+            db.Connections.Add(c);
+            db.ConnectionContexts.Add(ConnectionContextRules.Create(c.ConnectionId, other, "DIRECT", null, c.RequestedAt.AddDays(-1)));
+            db.ConnectionContexts.Add(ConnectionContextRules.Create(c.ConnectionId, tenant, "DIRECT", null, c.RequestedAt));
+            foreach (var company in new[] { own, partner })
+                db.Memberships.Add(new CompanyMembershipProjection { MembershipId = Guid.NewGuid(), CompanyId = company,
+                    TenantId = tenant, Status = left && company == partner ? "CANCELLED" : "ACTIVE", SourceVersion = 1, UpdatedAt = factory.Clock.UtcNow });
+            await db.SaveChangesAsync();
+        });
+        using var response = await client.PostAsJsonAsync($"/api/companies/{own}/b2b/connections/{c.ConnectionId}/accept", new { expectedVersion = c.Version });
+        if (left) await ErrorAsync(response, HttpStatusCode.Forbidden, "SAME_TENANT_MEMBERSHIP_REQUIRED");
+        else response.EnsureSuccessStatusCode();
+        await WithDbAsync(async db => Assert.Equal(left ? ConnectionStatus.PENDING : ConnectionStatus.CONNECTED, (await db.Connections.SingleAsync()).Status));
+    }
+
     private async Task<(Guid Tenant, Guid Target, Connection Connection)> DeclinedAsync()
     {
         var tenant = Guid.NewGuid(); var target = Guid.NewGuid();
         await SeedCompanyAsync(factory.Iam.Company, tenant); await SeedCompanyAsync(target, tenant);
         var connection = ConnectionRules.Request(factory.Iam.Company, target, factory.Clock.UtcNow.AddHours(-2));
-        connection.Transition(target, ConnectionStatus.DECLINED, 0, factory.Clock.UtcNow.AddHours(-1));
+        connection.Transition(target, ConnectionStatus.DECLINED, 0, factory.Clock.UtcNow);
         await WithDbAsync(async db => { db.Connections.Add(connection); await db.SaveChangesAsync(); }); return (tenant, target, connection);
     }
     [Fact]
-    public async Task ConnectionRetryWithin24Hours_IsRejectedWithoutWrites()
+    public async Task WithdrawnInvitationExpiresForSenderOnlyAndIsNotDelivered()
     {
-        var (tenant, target, connection) = await DeclinedAsync();
+        var tenant = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var own = factory.Iam.Company;
+        await SeedCompanyAsync(own, tenant);
+        await SeedCompanyAsync(target, tenant);
+        var path = $"/api/companies/{own}/b2b/connections";
+        using var created = await client.PostAsJsonAsync(path, new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
+        created.EnsureSuccessStatusCode();
+        var pending = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = pending.GetProperty("connectionId").GetGuid();
+        using var withdrawn = await client.PostAsJsonAsync($"{path}/{id}/withdraw", new { expectedVersion = pending.GetProperty("version").GetInt64() });
+        withdrawn.EnsureSuccessStatusCode();
+        var view = (await client.GetFromJsonAsync<JsonElement>($"{path}/{id}")).GetProperty("connection");
+        Assert.Equal(factory.Clock.UtcNow.AddMinutes(15), view.GetProperty("retryAt").GetDateTimeOffset(), TimeSpan.FromMilliseconds(1));
+        Assert.Equal(tenant, Assert.Single(view.GetProperty("sharedTenantIds").EnumerateArray()).GetGuid());
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>();
+        var invitation = await db.Outbox.SingleAsync(x => x.EventType.EndsWith("ConnectionRequested.v1"));
+        var dispatcher = scope.ServiceProvider.GetRequiredService<B2BNotificationDispatcher>();
+        await dispatcher.DeliverAsync(invitation, default);
+        var row = await db.Connections.SingleAsync();
+        Assert.Null(row.RetryAt(target, TimeSpan.FromMinutes(15)));
+        row.RequestAgain(target, factory.Clock.UtcNow, TimeSpan.FromMinutes(15));
+        await db.SaveChangesAsync();
+        await dispatcher.DeliverAsync(invitation, default);
+    }
+
+    [Fact]
+    public async Task ConcurrentRequestsUseOneConnectionAndOneAllowance()
+    {
+        var (tenant, target, _) = await DeclinedAsync();
+        factory.Clock.Advance(TimeSpan.FromMinutes(15));
+        Task<HttpResponseMessage> Send() => client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/connections",
+            new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
+        var results = await Task.WhenAll(Send(), Send());
+        Assert.Single(results, r => r.IsSuccessStatusCode);
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
+        foreach (var result in results) result.Dispose();
+        Assert.Equal(1, factory.External.Consumed - factory.External.Releases);
+        await WithDbAsync(async db =>
+        {
+            Assert.Single(await db.Connections.ToListAsync());
+            Assert.Single(await db.ConnectionHistories.ToListAsync());
+            Assert.Single(await db.Outbox.ToListAsync());
+        });
+    }
+
+    [Fact]
+    public async Task ConnectionRetryWithin15Minutes_IsRejectedWithoutWrites()
+    {
+        var (tenant, target, connection) = await DeclinedAsync(); factory.Clock.Advance(TimeSpan.FromSeconds(899));
         using var response = await client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/connections", new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
         await ErrorAsync(response, HttpStatusCode.Conflict, "CONNECTION_RETRY_COOLDOWN");
         await WithDbAsync(async db => {
@@ -72,9 +202,9 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
         Assert.Equal(1, factory.External.Releases);
     }
     [Fact]
-    public async Task ConnectionRetryAfter24Hours_PersistsHistoryAndOutbox()
+    public async Task ConnectionRetryAfter15Minutes_PersistsHistoryAndOutbox()
     {
-        var (tenant, target, connection) = await DeclinedAsync(); factory.Clock.Advance(TimeSpan.FromDays(1));
+        var (tenant, target, connection) = await DeclinedAsync(); factory.Clock.Advance(TimeSpan.FromMinutes(15));
         using var response = await client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/connections", new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         await WithDbAsync(async db => {

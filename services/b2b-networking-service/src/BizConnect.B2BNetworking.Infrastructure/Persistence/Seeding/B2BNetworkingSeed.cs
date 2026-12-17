@@ -175,9 +175,7 @@ INSERT INTO bc_category_seed VALUES
 ('4fa6c536-b55d-5f9b-994f-3a9d53eb097f', '8adafbd2-9026-5a05-8af8-ff8cc6bf421d', 'BUSINESS_SERVICE_SOFTWARE', 'Phần mềm và công nghệ', 10),
 ('8ee5f2ad-7696-5a29-8e40-418e375ce5f9', '8adafbd2-9026-5a05-8af8-ff8cc6bf421d', 'BUSINESS_SERVICE_ACCOUNTING', 'Kế toán và thuế', 20),
 ('13bf6115-0d13-5832-901f-8a7a3a0fb36a', '8adafbd2-9026-5a05-8af8-ff8cc6bf421d', 'BUSINESS_SERVICE_MARKETING', 'Truyền thông và tiếp thị', 30),
-('9f08a234-2e94-5033-9796-be47b759ed67', '8adafbd2-9026-5a05-8af8-ff8cc6bf421d', 'BUSINESS_SERVICE_CONSULTING', 'Tư vấn doanh nghiệp', 40),
-('23dc75aa-2e0c-5773-8a5e-266f9416ed75', NULL, 'OTHER', 'Khác', 100),
-('2a82502d-bd6a-58ff-9087-171b995522ef', '23dc75aa-2e0c-5773-8a5e-266f9416ed75', 'OTHER_OTHER', 'Khác', 10);
+('9f08a234-2e94-5033-9796-be47b759ed67', '8adafbd2-9026-5a05-8af8-ff8cc6bf421d', 'BUSINESS_SERVICE_CONSULTING', 'Tư vấn doanh nghiệp', 40);
 INSERT INTO public."ProductCategory" ("ProductCategoryId","ParentId","Code","Name","SortOrder","IsActive","Version","CreatedAt","UpdatedAt")
 SELECT id,NULL,code,name,sort_order,true,0,now(),now() FROM bc_category_seed WHERE parent_id IS NULL
 ON CONFLICT DO NOTHING;

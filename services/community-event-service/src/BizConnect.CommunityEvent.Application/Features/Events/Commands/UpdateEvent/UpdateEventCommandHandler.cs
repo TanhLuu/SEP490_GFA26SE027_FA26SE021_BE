@@ -20,16 +20,19 @@ public sealed class UpdateEventCommandHandler(IEventStore repository, IEventRegi
         {
             EventRules.CheckVersion(e, request.Version);
             var now = clock.GetUtcNow();
+            var previousTime = (e.StartsAt, e.EndsAt);
             if (e.Status == EventStatus.DRAFT)
                 EventRules.Update(e, request.Configuration, now);
             else if (EventRules.UpdatePublished(e, request.Configuration, await registrationStore.OccupiedAsync(id, ct), now))
             {
-                // Everyone still holding or waiting for a seat learns the new time or place.
+                // Only confirmed participants need a replacement link. Time changes affect everyone.
+                var linkOnly = e.EventFormat == EventFormat.ONLINE && previousTime == (e.StartsAt, e.EndsAt);
                 var accounts = (await registrationStore.LifecycleRegistrationsAsync(id, ct))
-                    .Where(r => r.Status is EventRegistrationStatus.CONFIRMED or EventRegistrationStatus.PENDING_PAYMENT or EventRegistrationStatus.WAITLISTED)
+                    .Where(r => r.Status == EventRegistrationStatus.CONFIRMED ||
+                        (!linkOnly && r.Status is EventRegistrationStatus.PENDING_PAYMENT or EventRegistrationStatus.WAITLISTED))
                     .Select(r => r.AccountId).Distinct().ToArray();
                 if (accounts.Length > 0)
-                    outbox.Append(CommunityLifecycleMessages.EventChanged(e, accounts, now));
+                    outbox.Append(CommunityLifecycleMessages.EventChanged(e, accounts, now, linkOnly));
             }
 
             repository.MarkEventChanged(e);

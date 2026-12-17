@@ -15,12 +15,18 @@ public sealed partial class TenantStore(PlatformTenantDbContext dbContext) : ITe
                 tenant.Profile != null && tenant.Profile.DisplayName != "" ? tenant.Profile.DisplayName : tenant.LegalName))
             .ToArrayAsync(cancellationToken);
 
-    public async Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int pageSize, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int pageSize, CancellationToken cancellationToken, string? search = null)
     {
         var query = TenantSummaryQuery();
         if (status.HasValue)
         {
             query = query.Where(tenant => tenant.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var ids = await SearchIdsAsync(search, cancellationToken);
+            query = query.Where(tenant => ids.Contains(tenant.TenantId));
         }
 
         Tenant[] pageItems;

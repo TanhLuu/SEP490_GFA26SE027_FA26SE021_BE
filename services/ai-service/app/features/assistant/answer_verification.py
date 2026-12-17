@@ -6,14 +6,17 @@ from dataclasses import dataclass, replace
 
 from app.core.errors import ErrorCode,ExecutionError
 from app.core.vietnamese_policy import is_vietnamese_prose
-from app.features.assistant.assistant_grounding import body
-from app.features.assistant.document_evidence import EvidenceQuote,json_object,source_quote,DocumentAnswerValidator
+from app.features.assistant.assistant_grounding import body, words
+from app.features.assistant.assistant_query_translation import english_search_hint
+from app.features.assistant.claim_review import CAUSE, translate_cause
+from app.features.assistant.document_evidence import EvidenceQuote,json_object,source_quote
 from app.features.assistant.document_read_budget import fits
 from app.features.assistant.long_document_evidence import explicit_package_deadline
+from app.features.assistant.lookup_evidence import ranked_paragraphs
 from app.features.execution.schemas import ExecutionRequest,Message
 from app.prompts.registry import PromptContract
 
-REVIEW_PROMPT=PromptContract('assistant.understanding','document-answer-review-v2',
+REVIEW_PROMPT=PromptContract('assistant.understanding','document-answer-review-v3',
     'Find the answer to the current question in ONLY the original sources. '
     'SUPPORTED means the sources directly answer the question. EXTRACT means they answer only part of it. '
     'Read which fee, person, role or entity is asked about; a nearby number about something else is not an answer. '
@@ -54,7 +57,13 @@ class AnswerReviewValidator:
             if (not isinstance(row,dict) or set(row)!={'source','quote'} or type(row['source']) is not int
                     or not 1<=row['source']<=len(self.quotes)):raise ExecutionError(self.failure_code)
             if not isinstance(row['quote'],str) or len(row['quote'])>700:raise ExecutionError(self.failure_code)
-            quote=source_quote(row['quote'],self.quotes[row['source']-1].quote)
+            source = self.quotes[row['source']-1].quote
+            text = row['quote']
+            # Strip only the exact metadata line belonging to this source.
+            header, separator, _ = source.partition('\n')
+            if separator and header.startswith('[') and header.endswith(']') and text.startswith(header + '\n'):
+                text = text[len(header):].lstrip()
+            quote = source_quote(text, source)
             clean.append({'source':row['source'],'quote':quote})
         return json.dumps({'verdict':data['verdict'],'passages':clean},ensure_ascii=False)
 
@@ -67,13 +76,12 @@ def extracted_sections(passages):
         for row in passages]}
 
 
-def proved_draft(draft,passages,quotes,maximum,question,language,max_sections):
+def proved_draft(draft, passages, validator):
     """Rebind each paragraph to the narrow proof, not every fact in a large chunk."""
-    proof=tuple(EvidenceQuote(quotes[row['source']-1].hit,row['quote']) for row in passages)
+    proof = tuple(EvidenceQuote(validator.quotes[row['source'] - 1].hit, row['quote']) for row in passages)
     sections=[]
     candidate=json.loads(draft)['sections']
     if not candidate:raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
-    from app.features.assistant.assistant_grounding import words
     filler=set(words('the a an is are was were of for to in and or this that these those according document '
         'tôi bạn là và hoặc của cho theo tài liệu các những một này đó được cần phải có thể gồm bao gồm '
         'cụ thể như sau thông tin quy định trong về với để thì sẽ khi đối với'))
@@ -89,21 +97,21 @@ def proved_draft(draft,passages,quotes,maximum,question,language,max_sections):
         exact=words(section['text']) in {words(evidence),*(words(proof[i-1].quote) for i in indices)}
         if (constrained or multiple_values) and not exact:
             raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
-        known=set(words(evidence+'\n'+question))|filler
+        known=set(words(evidence))|filler
         run=0
         for token in words(section['text']):
             run=0 if token in known or token.isdigit() else run+1
             if run>=3:raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
         sections.append({'text':section['text'],'sources':indices})
-    DocumentAnswerValidator(proof,maximum,question,language,max_sections).validate(
-        json.dumps({'sections':sections},ensure_ascii=False))
+    checked = replace(validator, quotes=proof).validate(json.dumps({'sections': sections}, ensure_ascii=False))
+    return checked, proof
 
 
 def review_messages(question,quotes,resolved_question=None):
     # Review evidence independently: exposing a rejected draft can make a small
     # model quote its own invented prose instead of the original source.
     payload={'question':question,
-        'sources':[{'source':i,'quote':q.quote} for i,q in enumerate(quotes,1)]}
+        'sources':[{'source':i,'quote':body(q.quote)} for i,q in enumerate(quotes,1)]}
     if resolved_question and resolved_question!=question:payload['resolved_question']=resolved_question
     return (Message(role='system',content=REVIEW_PROMPT.instruction),
         Message(role='user',content=json.dumps(payload,ensure_ascii=False)))
@@ -123,21 +131,99 @@ async def review_evidence(execution,command,question,quotes,window,*,resolved_qu
     return review
 
 
-async def verify_answer(execution,command,question,quotes,draft,validator,window,*,synthesize,resolved_question=None,
+def _sentence_sources(quotes):
+    """Renumber original sentences without dropping their neighbours or splitting tables."""
+    parts = []
+    for item in quotes:
+        text = body(item.quote)
+        if '|' in text or not text:
+            return ()
+        start = 0
+        for end in [m.end() for m in re.finditer(r'[.!?](?=\s)', text)] + [len(text)]:
+            if end < len(text) and (end - start < 24 or len(text[end:].strip()) < 24):
+                continue
+            line = text[start:end].strip()
+            start = end
+            if not 24 <= len(line) <= 700 or line not in item.hit.content:
+                return ()
+            parts.append(EvidenceQuote(item.hit, line))
+    return tuple(parts) if len(quotes) < len(parts) <= 12 else ()
+
+
+_WHY = re.compile(r'\b(?:vì sao|tại sao|lý do|nguyên nhân)\b', re.I)
+
+
+def asks_reason(question):
+    return bool(_WHY.search(question))
+
+
+def reason_question(question):
+    """A suggested explanation in the question is not evidence of the cause."""
+    main = re.split(r',\s*có phải\b', question, maxsplit=1, flags=re.I)[0]
+    if asks_reason(main) and main != question:
+        return main.rstrip() + '?'
+    guess = re.fullmatch(
+        r'(.+?)\s+(?:vì|do)\s+.+?\s+(?:đúng không,\s*(?:lý do|nguyên nhân) là gì|hay (?:vì|tại) sao)\??',
+        question, re.I)
+    return f'Vì sao {guess[1]}?' if guess else question
+
+
+async def verify_answer(execution,command,question,quotes,draft,validator,window,*,audit,synthesize,resolved_question=None,
                         topic_question=None):
-    review=await review_evidence(execution,command,question,quotes,window,resolved_question=resolved_question)
+    if asks_reason(question):
+        neutral = reason_question(question)
+        if neutral != question:
+            question, resolved_question = neutral, None
+        # Distinguish separate events with different causes inside one paragraph.
+        if any(len(CAUSE.findall(q.quote)) > 1 for q in quotes):
+            split = _sentence_sources(quotes)
+            if split and fits(review_messages(question, split, resolved_question), window, 768):
+                quotes, validator = split, replace(validator, quotes=split)
+    try:
+        review=await review_evidence(execution,command,question,quotes,window,resolved_question=resolved_question)
+    except ExecutionError as error:
+        if error.code != ErrorCode.ASSISTANT_INVALID_RESPONSE:
+            raise
+        # A small model can corrupt long verbatim passages. Never trust the failed
+        # quote or draft indices. Require a fresh review against the original text.
+        split = _sentence_sources(quotes)
+        if not split or not fits(review_messages(question, split, resolved_question), window, 768):
+            raise
+        review = await review_evidence(execution, command, question, split, window,
+                                       resolved_question=resolved_question)
+        if review['verdict'] == 'NO_EVIDENCE':
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+        quotes, validator, draft = split, replace(validator, quotes=split), None
     if review['verdict'] == 'NO_EVIDENCE':
         proof = explicit_package_deadline(question, topic_question, quotes) if topic_question else None
-        if proof is None:
+        if proof is not None:
+            sections = extracted_sections([{'source': 1, 'quote': body(proof.quote)}])
+            return validator.validate(json.dumps(sections, ensure_ascii=False)), quotes, True
+        search = question
+        if asks_reason(question) and any(CAUSE.search(q.quote) for q in quotes):
+            search = await english_search_hint(execution, command, question) or question
+        focused = ranked_paragraphs(quotes, search)
+        if not focused and search != question:
+            # A translated tense can miss the lexical threshold. Recheck the original
+            # authorized material with both questions, without weakening proof validation.
+            if fits(review_messages(question, quotes, search), window, 768):
+                focused = quotes
+        if not focused:
             raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-        sections = extracted_sections([{'source': 1, 'quote': body(proof.quote)}])
-        return validator.validate(json.dumps(sections, ensure_ascii=False)), quotes, True
-    if review['verdict']=='SUPPORTED' and draft is not None:
+        review = await review_evidence(execution, command, question, focused, window,
+                                       resolved_question=search if search != question else resolved_question)
+        if review['verdict'] == 'NO_EVIDENCE':
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+        # Never reuse draft indices after changing source order.
+        quotes, validator, draft = focused, replace(validator, quotes=focused), None
+    if review['verdict'] == 'SUPPORTED' and draft is not None:
         try:
-            proved_draft(draft,review['passages'],quotes,validator.maximum,validator.question,validator.language,validator.max_sections)
-            return draft,quotes,False
-        except ExecutionError:
-            pass
+            checked, proof = proved_draft(draft, review['passages'], validator)
+            await audit(checked, proof)
+            return checked, proof, False
+        except ExecutionError as error:
+            if error.code != ErrorCode.ASSISTANT_INVALID_RESPONSE:
+                raise
     passages = review['passages']
     display_passages = [dict(row, quote=body(row['quote'])) for row in passages]
     if all(is_vietnamese_prose(row['quote']) for row in display_passages):
@@ -145,7 +231,49 @@ async def verify_answer(execution,command,question,quotes,draft,validator,window
     # Literal foreign prose belongs in citations. Generate only from the narrowed,
     # independently selected passages and run the same evidence and output checks.
     proof = tuple(EvidenceQuote(quotes[row['source'] - 1].hit, row['quote']) for row in passages)
-    translated = await synthesize(replace(validator, quotes=proof), repair_invalid_output=False)
-    if not json.loads(translated.content)['sections']:
+    proof, cause = translation_scope(question, proof)
+    bound = replace(validator, quotes=proof)
+    if cause:
+        try:
+            answer = await translate_cause(execution, command, bound, window)
+        except ExecutionError as error:
+            reject_unsafe_translation(error)
+    else:
+        answer = await verified_translation(bound, synthesize, audit)
+    return answer, proof, True
+
+
+def translation_scope(question, proof):
+    """Isolate an explicit causal sentence only after independent source selection."""
+    if len(proof) != 1 or not asks_reason(question):
+        return proof, False
+    source = body(proof[0].quote)
+    sentences = re.split(r'(?<=[.!?])\s+|\n+', source)
+    causes = [s for s in sentences if CAUSE.search(s)]
+    if not causes and re.search(r'\b(?:reason|cause)\b', source, re.I) and re.search(
+            r'\b(?:unknown|not (?:specified|given|stated|known|specify)|no reason)\b', source, re.I):
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-    return translated.content, proof, True
+    if (len(causes) != 1 or len(CAUSE.findall(source)) != 1 or re.search(
+            r'\b(?:not|never|possibly|perhaps|might|may|could)\b', causes[0], re.I)
+            or re.search(r'\b(?:và|hoặc|khi nào|bao nhiêu)\b', question, re.I)
+            or re.search(r'\b(?:unless|except|however|but|if|instead|correction)\b', source, re.I)):
+        return proof, False
+    return (replace(proof[0], quote=causes[0]),), True
+
+
+async def verified_translation(validator, synthesize, audit, *, per_document=False):
+    try:
+        result = await synthesize(validator, repair_invalid_output=True, per_document=per_document,
+                                  translate=True)
+        if not json.loads(result.content)['sections']:
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+        await audit(result.content, validator.quotes)
+        return result.content
+    except ExecutionError as error:
+        reject_unsafe_translation(error)
+
+
+def reject_unsafe_translation(error):
+    if error.code in {ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED}:
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND) from error
+    raise error

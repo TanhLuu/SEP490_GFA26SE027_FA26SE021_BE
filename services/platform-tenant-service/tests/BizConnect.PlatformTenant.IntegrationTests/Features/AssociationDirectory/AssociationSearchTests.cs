@@ -13,6 +13,26 @@ namespace BizConnect.PlatformTenant.IntegrationTests.Features.AssociationDirecto
 public sealed class AssociationSearchTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]
+    public async Task AdminSearchFiltersBeforeCountingAndPaging()
+    {
+        var target = await SeedTenantAsync();
+        await SeedTenantAsync();
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+        var row = await db.Tenants.SingleAsync(x => x.TenantId == target.TenantId);
+        row.LegalName = "Hiệp hội Hòa Bình";
+        row.CreatedAt = row.CreatedAt.AddDays(-1);
+        await db.SaveChangesAsync();
+        Authenticate(superAdmin: true);
+        foreach (var term in new[] { "hòa bình", "HOA BINH", target.TenantCode })
+        {
+            var page = await Client.GetFromJsonAsync<JsonElement>($"/api/admin/tenants?page=1&pageSize=1&search={Uri.EscapeDataString(term)}");
+            Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+            Assert.Equal(target.TenantId, page.GetProperty("items")[0].GetProperty("tenantId").GetGuid());
+        }
+    }
+
+    [Fact]
     public async Task SignedInAccountFindsActiveAssociationWithoutAMembership()
     {
         var active = await SeedTenantAsync(subdomain: "demo-hb");

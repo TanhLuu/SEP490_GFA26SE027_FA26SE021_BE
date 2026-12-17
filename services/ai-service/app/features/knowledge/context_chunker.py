@@ -37,10 +37,10 @@ def normalize_content(content: str, settings: Settings) -> str:
     return normalized
 
 
-_NAMED_HEADING = re.compile(r"^(phần|chương|mục|điều)\s+([0-9]+[a-zđ]?|[ivxlcdm]+)\b", re.IGNORECASE)
+_NAMED_HEADING = re.compile(r"^(phần|chương|mục|điều|bài|lesson|chapter)\s+([0-9]+[a-zđ]?|[ivxlcdm]+)\b", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^(?:(\d+(?:\.\d+){0,3})|([IVXLCDM]+))[.)]\s+\S")
 _MARKDOWN_HEADING = re.compile(r"^(#{1,9}) (\S.*)$")
-_NAMED_LEVELS = {"phần": 0, "chương": 1, "mục": 2, "điều": 3}
+_NAMED_LEVELS = {"phần": 0, "chương": 1, "chapter": 1, "mục": 2, "bài": 2, "lesson": 2, "điều": 3}
 _PATH_LABEL_CHARS = 90
 
 
@@ -89,12 +89,86 @@ def _pieces(paragraph: str, budget: int) -> list[str]:
     return [piece for piece in pieces if piece]
 
 
+def _word_headers(top, lower, first_row):
+    """Recognize one interior span with left and right anchors in legacy Word."""
+    if not all(line.endswith('\t') and '|' not in line for line in (lower, first_row)):
+        return None
+    sub = [s.strip() for s in lower[:-1].split('\t')]
+    width = len(sub)
+    if not (3 <= len(top) < width <= 64 and first_row.count('\t') == width):
+        return None
+    filled = [i for i, label in enumerate(sub) if label]
+    if (not filled or not filled[0] or filled[-1] == width - 1
+            or len(filled) != width - len(top) + 1
+            or filled[-1] - filled[0] + 1 != len(filled)):
+        return None
+    labels = [s.strip() for s in top]
+    if any(not s or not any(c.isalpha() for c in s) for s in labels + [sub[i] for i in filled]):
+        return None
+    start = filled[0]
+    return labels[:start] + [labels[start] + ' / ' + sub[i] for i in filled] + labels[start + 1:]
+
+
+def _table_lines(text: str):
+    """Keep Markdown table labels with their values even across chunk boundaries."""
+    lines = text.split('\n')
+    index = 0
+    while index < len(lines):
+        raw = lines[index]
+        index += 1
+        # Binary Word uses a trailing tab after each cell. Preserve boundaries
+        # before whitespace normalization, including blank internal cells.
+        if '\t' in raw and '|' not in raw:
+            cells = raw.removesuffix('\t').split('\t')
+            if raw.endswith('\t') and index + 1 < len(lines):
+                labels = _word_headers(cells, lines[index], lines[index + 1])
+                if labels and sum(map(len, labels)) <= 600:
+                    yield ' | '.join(labels)
+                    index += 1
+                    continue
+            if 2 <= len(cells) <= 64 and cells[0].strip() and (
+                    raw.endswith('\t') or len(cells) >= 3):
+                yield ' | '.join(cell.strip() or '[trống]' for cell in cells)
+                continue
+        if '|' not in raw or index + 1 >= len(lines) or '\\|' in raw:
+            yield raw
+            continue
+        labels = [part.strip() for part in raw.strip().strip('|').split('|')]
+        separators = lines[index].strip().strip('|').split('|')
+        if (not 2 <= len(labels) <= 64 or len(set(labels)) != len(labels)
+                or any(not label or len(label) > 70 or ':' in label for label in labels)
+                or len(labels) != len(separators)
+                or not all(re.fullmatch(r':?-{3,}:?', cell.strip()) for cell in separators)):
+            yield raw
+            continue
+        end = index + 1
+        expanded = 0
+        rows = []
+        while end < len(lines) and '|' in lines[end]:
+            values = [value.strip() for value in lines[end].strip().strip('|').split('|')]
+            if len(values) != len(labels) or '\\|' in lines[end]:
+                rows = []
+                break
+            row = ' | '.join(f'{key}: {value or "[trống]"}' for key, value in zip(labels, values))
+            expanded += len(row)
+            if expanded > 4 * len(text):
+                rows = []
+                break
+            rows.append(row)
+            end += 1
+        if rows:
+            yield from rows
+            index = end
+        else:
+            yield raw
+
+
 def structured_sections(normalized: str, title: str | None) -> list[tuple[str, list[str]]]:
     """The document as (chunk prefix, body lines) per Phần/Chương/Mục/Điều section; the prefix names the document and
     its section path, e.g. "[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]" and a newline."""
     name = outline_label(title)
     sections, path, body = [], [], []
-    for raw in normalized.split("\n"):
+    for raw in _table_lines(normalized):
         line = " ".join(raw.split())
         if not line:
             continue

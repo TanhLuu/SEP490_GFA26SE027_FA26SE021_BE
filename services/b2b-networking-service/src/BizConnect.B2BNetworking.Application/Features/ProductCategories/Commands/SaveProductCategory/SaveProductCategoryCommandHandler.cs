@@ -22,17 +22,21 @@ public sealed class SaveProductCategoryCommandHandler(IProductCategoryStore repo
             // Existing posts must keep referencing a leaf.
             if (r.Id.HasValue && item.ParentId is not null && input.ParentId is null && await repository.IsUsedAsync(item.ProductCategoryId, ct))
                 throw new RequestFailure(409, "PRODUCT_CATEGORY_IN_USE");
+            var preserveActive = r.Id.HasValue && item.IsActive && item.ParentId == input.ParentId;
             if (r.Id.HasValue)
                 item.Update(input.Code, input.Name, input.ParentId, input.SortOrder, input.IsActive, input.ExpectedVersion!.Value, clock.UtcNow);
             item.Parent = item.ParentId is { } parentId ? await repository.FindAsync(parentId, ct) : null;
             ProductCategoryRules.ValidateParent(item, item.Parent, r.Id.HasValue && await repository.HasChildrenAsync(item.ProductCategoryId, ct));
+            if (item.IsActive && !preserveActive && item.Parent is { IsActive: false })
+                throw new RequestFailure(409, "PRODUCT_CATEGORY_INACTIVE");
             if (await repository.HasDuplicateAsync(item, ct)) throw new RequestFailure(409, "PRODUCT_CATEGORY_SAVE_CONFLICT");
             if (!r.Id.HasValue) repository.Add(item);
             await repository.SaveAsync(ct);
-            return item;
+            var hasActiveChildren = item.ParentId is null && await repository.HasChildrenAsync(item.ProductCategoryId, ct, activeOnly: true);
+            return ProductCategoryItem.From(item, hasActiveChildren);
         }, ct));
         if (activity is not null)
             await activity.RecordAsync(r.Id is null ? "ProductCategory_CREATED" : "ProductCategory_UPDATED", "ProductCategory", category.ProductCategoryId, null, ct);
-        return ProductCategoryItem.From(category);
+        return category;
     }
 }

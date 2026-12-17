@@ -27,7 +27,9 @@ public sealed class NetworkingStore : INetworkingStore
         Task.FromResult(Connections.FirstOrDefault(c => CompanyPairRules.Create(c.CompanyAId, c.CompanyBId) == pair));
     public Task<Connection?> GetConnectionAsync(Guid company, Guid id, CancellationToken ct) =>
         Task.FromResult(Connections.FirstOrDefault(c => c.ConnectionId == id && (c.CompanyAId == company || c.CompanyBId == company)));
-    public Task<bool> IsCurrentUnblockByAsync(Connection connection, Guid account, CancellationToken ct) => Task.FromResult(false);
+    public Task<ConnectionContext?> InvitationSourceAsync(Connection connection, CancellationToken ct) =>
+        Task.FromResult(Contexts.Where(x => x.ConnectionId == connection.ConnectionId && x.CreatedAt >= connection.RequestedAt)
+            .OrderBy(x => x.CreatedAt).FirstOrDefault());
     public void Add(Connection connection) => Connections.Add(connection);
     public Task<bool> HasContextAsync(Guid connection, Guid tenant, string source, Guid? reference, CancellationToken ct) =>
         Task.FromResult(Contexts.Any(c => c.ConnectionId == connection && c.TenantId == tenant && c.SourceType.ToString() == source));
@@ -63,8 +65,8 @@ public sealed class NeedStore : IBusinessNeedStore
     public readonly Dictionary<Guid, ProductCategory> Categories = new()
     {
         [TestData.ProductCategoryId] = new ProductCategory { ProductCategoryId = TestData.ProductCategoryId,
-            Code = "OTHER_OTHER", Name = "Other", ParentId = TestData.ProductCategoryParentId,
-            Parent = new ProductCategory { ProductCategoryId = TestData.ProductCategoryParentId, Code = "OTHER", Name = "Other", SortOrder = 0 } }
+            Code = "FOOD_COFFEE", Name = "Cà phê", ParentId = TestData.ProductCategoryParentId,
+            Parent = new ProductCategory { ProductCategoryId = TestData.ProductCategoryParentId, Code = "FOOD", Name = "Nông sản và thực phẩm", SortOrder = 10 } }
     };
     public Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct)
     {
@@ -74,11 +76,12 @@ public sealed class NeedStore : IBusinessNeedStore
         return Task.FromResult(category);
     }
     public BusinessNeedView? Discoverable { get; set; }
+    public Guid? InactiveCompanyId { get; set; }
     public bool CompanyActive { get; set; } = true;
     public bool ScopesEligible { get; set; } = true;
     public readonly List<BusinessNeed> Needs = new();
 
-    public Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken ct) => Task.FromResult(CompanyActive);
+    public Task<bool> IsCompanyActiveAsync(Guid companyId, CancellationToken ct) => Task.FromResult(CompanyActive && companyId != InactiveCompanyId);
     public Task<bool> AreScopesEligibleAsync(Guid companyId, IReadOnlyCollection<Guid> tenantIds, CancellationToken ct) => Task.FromResult(ScopesEligible);
     public Task<BusinessNeed?> GetForMutationAsync(Guid companyId, Guid needId, CancellationToken ct) =>
         Task.FromResult(Needs.FirstOrDefault(n => n.BusinessNeedId == needId && n.CompanyId == companyId));

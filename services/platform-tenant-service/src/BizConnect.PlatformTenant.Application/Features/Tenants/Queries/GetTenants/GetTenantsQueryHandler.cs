@@ -25,7 +25,8 @@ public sealed class GetTenantsQueryHandler(ITenantStore repository, TimeProvider
             throw new ApplicationValidationException("Page must be at least 1 and pageSize must be between 1 and 100.");
         }
 
-        var result = await repository.GetPageAsync(status, page, pageSize, cancellationToken);
+        if (message.Search?.Length > 255) throw new ApplicationValidationException("Search cannot exceed 255 characters.");
+        var result = await repository.GetPageAsync(status, page, pageSize, cancellationToken, message.Search);
         return new PagedResponse<TenantSummaryResponse>(result.Items.Select(item => MapSummary(item.Tenant)).ToArray(), page, pageSize, result.TotalCount, (int)Math.Ceiling(result.TotalCount / (double)pageSize));
     }
 

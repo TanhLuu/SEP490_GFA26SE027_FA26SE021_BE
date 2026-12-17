@@ -5,7 +5,7 @@ from dataclasses import dataclass,replace
 
 from app.core.errors import ErrorCode,ExecutionError
 from app.core.vietnamese_policy import is_vietnamese_prose
-from app.features.assistant.answer_verification import proved_draft
+from app.features.assistant.answer_verification import proved_draft, verified_translation
 from app.features.assistant.assistant_grounding import body, words
 from app.features.assistant.document_evidence import EvidenceQuote,QuoteSelectionValidator,quote_selection_schema
 from app.features.assistant.document_read_budget import fits
@@ -37,6 +37,20 @@ def part_question(question):
     return text if text.strip(' ?!.,;:') else question
 
 
+def matches_responsibility(quote, question):
+    """An unnamed person performing a task is not evidence of who holds a role."""
+    query = ' '.join(words(question))
+    match = re.fullmatch(r'ai phu trach (.+)', query)
+    if not match:
+        return True
+    subject = re.sub(r'^(?:viec|bo phan|nhom) ', '', match[1])
+    if not subject or subject.split()[0] in {'nay', 'do', 'viec', 'noi', 'phan'}:
+        return True
+    text = ' '.join(words(quote.quote))
+    return (f' {subject.split()[0]} ' in f' {text} '
+            or subject in ' '.join(words(quote.hit.title or '')))
+
+
 def literal_part_quote(batch, question):
     """Recover a short exact excerpt for a question the model skipped."""
     if len(batch) != 1:
@@ -53,6 +67,10 @@ def literal_part_quote(batch, question):
         if match is not None and match.quote in evidence:
             requested, found = words(aspect), words(match.quote)
             shared = set(zip(requested, requested[1:])) & set(zip(found, found[1:]))
+            # A single shared pair in a long compound query can belong to an
+            # unrelated concept. Require a second phrase for automatic recovery.
+            if len(requested) >= 10 and 'va' in requested and len(shared - generic_pairs) < 2:
+                continue
             if shared - generic_pairs:
                 return match
     # A short amount clause may say only “phí bao nhiêu” in a compound
@@ -156,8 +174,6 @@ def quote_groups(quotes):
 
 
 def summary_excerpt(text):
-    if is_vietnamese_prose(text):
-        return text
     # Display the policy paragraph after a labeled document reference.
     heading = re.match(r'^[^.!?\n—]+\s+—\s+[A-Z][A-Z0-9]*[-/]\d[\w/-]*\.\s+', text)
     if heading:
@@ -177,16 +193,20 @@ def summary_point(text):
     """Extract the main statement and keep explicit amounts and qualifications."""
     flattened = ' '.join(text.split())
     # Tables and enumerations depend on their labels and neighbouring entries.
-    if ' | ' in text or re.search(r'(?m)^\s*(?:[-•]|\d+[.)])\s+', text):
+    if (' | ' in text or re.search(r'(?m)^\s*(?:[-•]|\d+[.)])\s+', text)
+            or re.search(r'\b(?:theo thứ tự|đầu tiên|tiếp theo|cuối cùng|chỉ tiếp tục khi)\b', text, re.I)):
         return flattened
     sentences = re.split(r'(?<=[.!?])\s+', flattened)
+    if len(sentences) > 1 and re.fullmatch(r'(?:bai tap|vi du|luu y|thuc hanh|yeu cau)', ' '.join(words(sentences[0]))):
+        return flattened
     kept = [sentences[0]]
     for sentence in sentences[1:]:
         normalized = ' '.join(words(sentence))
         if normalized.startswith('mui gio '):
             continue
         keep_figure = (sentence.endswith(('.', '!', '?')) and re.search(r'\d', sentence))
-        if _SUMMARY_CONDITION.search(normalized) or keep_figure:
+        definition = re.match(r'^(?:\w+ ){1,8}(?:la|duoc dinh nghia la) ', normalized)
+        if _SUMMARY_CONDITION.search(normalized) or keep_figure or definition or normalized.startswith('khi '):
             kept.append(sentence)
     return ' '.join(kept)
 
@@ -199,7 +219,7 @@ def _extract_text(title, texts, *, summary):
     return lead + ': ' + '; '.join('“' + ' '.join(text.split()) + '”' for text in texts)
 
 
-async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False, display=None):
+async def paraphrase_by_document(quotes, validator, synthesize, audit, *, summary=False, display=None):
     groups = quote_groups(quotes)
     if summary:
         groups = round_robin([[group[start:start + 4] for start in range(0, len(group), 4)]
@@ -215,15 +235,13 @@ async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False
             section = {'text': text, 'sources': indices}
         else:
             try:
-                result = await synthesize(replace(validator, quotes=scoped, max_sections=1),
-                    repair_invalid_output=True, per_document=True)
+                result = await verified_translation(replace(validator, quotes=scoped, max_sections=1),
+                                                    synthesize, audit, per_document=True)
             except ExecutionError as error:
-                if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED}:
+                if error.code != ErrorCode.CONTEXT_NOT_FOUND:
                     raise
                 continue
-            translated = json.loads(result.content)['sections']
-            if not translated:
-                continue
+            translated = json.loads(result)['sections']
             section = {'text': translated[0]['text'], 'sources': [indices[i - 1] for i in translated[0]['sources']]}
         try:
             answer = validator.validate(json.dumps({'sections': [*rows, section]}, ensure_ascii=False))
@@ -232,11 +250,11 @@ async def paraphrase_by_document(quotes, validator, synthesize, *, summary=False
         rows.append(section)
         used.update(section['sources'])
     if not rows:
-        raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     return answer, True, len(used) < len(quotes)
 
 
-async def finish_multi_answer(draft, quotes, validator, *, synthesize, reviewed=False, separate_sources=False,
+async def finish_multi_answer(draft, quotes, validator, *, synthesize, audit, reviewed=False, separate_sources=False,
                               summary=False):
     """An omitted source or unsafe merge falls back to separately labelled source extracts."""
     proofs=[{'source':index,'quote':quote.quote} for index,quote in enumerate(quotes,1)]
@@ -262,22 +280,25 @@ async def finish_multi_answer(draft, quotes, validator, *, synthesize, reviewed=
                 # Verbatim proofs have already been selected independently by
                 # the reader. A comparison needs separately verifiable claims.
                 if cited == required and (not separate_sources or all(len(group) == 1 for group in cited_per_section)):
+                    await audit(draft, quotes)
                     return validator.validate(draft), False, len(indices) != len(quotes)
                 raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
             if indices!=set(range(1,len(quotes)+1)):raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
             if not required<=cited:raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
-            proved_draft(draft,proofs,quotes,validator.maximum,validator.question,validator.language,validator.max_sections)
+            draft, _ = proved_draft(draft, proofs, validator)
             if summary:
                 draft_length = sum(len(section['text']) for section in sections)
                 if draft_length > sum(len(summary_point(text)) for text in display):
                     compact = complete_extractive_summary(quotes, validator)
                     if compact and sum(len(section['text']) for section in json.loads(compact)['sections']) < draft_length:
                         return compact, True, False
+            await audit(draft, quotes)
             return draft,False,False
-        except ExecutionError:
-            pass
+        except ExecutionError as error:
+            if error.code != ErrorCode.ASSISTANT_INVALID_RESPONSE:
+                raise
     if requires_paraphrase:
-        return await paraphrase_by_document(quotes, validator, synthesize, summary=summary, display=display)
+        return await paraphrase_by_document(quotes, validator, synthesize, audit, summary=summary, display=display)
     content, incomplete = _render_source_extracts(quotes, validator, display, summary=summary)
     return content, True, incomplete
 

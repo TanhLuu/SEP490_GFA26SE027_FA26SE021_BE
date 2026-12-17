@@ -13,7 +13,7 @@ public sealed class ListTenantMembershipsQueryHandlerTests
     private readonly MembershipsWorld _world = new();
 
     private Task<MembershipPage<MembershipSummary>> Handle(MembershipStatus? status = null, int page = 1, int size = 20) =>
-        new ListTenantMembershipsQueryHandler(_world.Display(), _world.Actor, _world.Store).Handle(new(TestData.TenantId, status, page, size, null), default);
+        new ListTenantMembershipsQueryHandler(_world.Display(), _world.Actor, new FakeMemberships(_world.Store)).Handle(new(TestData.TenantId, status, page, size, null), default);
 
     [Fact]
     public async Task ReturnsMembershipsForTenant()

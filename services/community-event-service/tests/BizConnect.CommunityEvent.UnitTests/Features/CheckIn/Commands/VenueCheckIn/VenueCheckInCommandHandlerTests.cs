@@ -24,6 +24,19 @@ public sealed class VenueCheckInCommandHandlerTests
         new VenueCheckInCommandHandler(events, requests, actor, key, clock, events, unit).Handle(request, ct);
 
     [Fact]
+    public async Task RejectsPreviousCodeAtRotation()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        events.SeedRegistration(e);
+        var code = VenueCodes.Issue(key.Key!, TestData.Tenant, e.EventId, e.StartsAt);
+        clock.Now = DateTimeOffset.FromUnixTimeSeconds((VenueCodes.Window(e.StartsAt) + 1) * VenueCodes.WindowSeconds);
+        Assert.Equal(clock.Now, code.ExpiresAt);
+        Assert.True(VenueCodes.Verify(key.Key!, code.Code, TestData.Tenant, e.EventId, clock.Now.AddTicks(-1)));
+        await Assert.ThrowsAsync<ForbiddenException>(() => Execute(new(TestData.Tenant, e.EventId, new(code.Code))));
+        Assert.Empty(requests.Calls.OfType<RecordAttendanceCommand>());
+    }
+
+    [Fact]
     public async Task ChecksOwnRegistrationWithValidVenueCode()
     {
         var e = events.SeedEvent(EventStatus.OPEN);

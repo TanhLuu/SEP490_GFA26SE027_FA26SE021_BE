@@ -36,7 +36,7 @@ Tên, đơn vị, cấu hình đếm, mặc định và hạn mức không đư�
 Company sở hữu metadata vì Company đang xác thực owner/membership và là caller của assistant. AI giữ nội dung trích xuất, chunks và vector; không giữ file gốc.
 
 - Chỉ AA quản lý tài liệu và thông báo AI của hiệp hội mình. Tài liệu chỉ gồm tên và file (không phân loại). Thông báo mặc định là dữ liệu tham chiếu hệ thống; không có trang/API quản lý ở SA.
-- AA tải TXT/DOC/DOCX theo giới hạn API: 5 tài liệu lưu cho mỗi hiệp hội, tối đa 50 trang quy đổi/tệp; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
+- AA tải TXT/DOC/DOCX theo giới hạn API: 5 tài liệu lưu cho mỗi hiệp hội, tối đa 25 trang quy đổi/tệp; thay thế tăng sourceVersion; bật/tắt từng tài liệu. Không tắt cả nguồn của hiệp hội khi tắt một file.
 - AA có thể đặt thông báo riêng cho hiệp hội hoặc quay về mặc định hệ thống.
 - Company stream multipart sang AI bằng khóa máy riêng. Tenant trong JWT phải khớp body; source của tài liệu phải thuộc tenant đó.
 - Retrieval chỉ lấy tài liệu ACTIVE được Company cho phép, trong đúng tenant. Các caller cũ không mặc nhiên lấy tài liệu upload nếu thiếu allowlist.
@@ -87,7 +87,7 @@ Máy teammate cần áp dụng migration còn thiếu theo lịch sử DB của 
 | Company AssociationKnowledge:MaxFileBytes | Dung lượng file; example 10485760 |
 | Company AssociationKnowledge:MaxDocumentsPerTenant | Số tài liệu lưu mỗi hiệp hội (mọi trạng thái); hiện đặt 5 |
 | Company AssociationKnowledge:AllowedFileTypes | Danh sách từ config; mặc định .txt,.docx |
-| Company AssociationKnowledge:MaxPages | Trang quy đổi tối đa mỗi tệp; hiện đặt 20, khớp AI_ASSOCIATION_DOCUMENT_MAX_PAGES |
+| Company AssociationKnowledge:MaxPages | Trang quy đổi tối đa mỗi tệp; hiện đặt 25, khớp AI_ASSOCIATION_DOCUMENT_MAX_PAGES |
 | Company AssociationKnowledge:RequestOverheadBytes | Budget multipart ngoài file |
 | Company AssociationKnowledge:ProcessingLeaseSeconds | Thời gian giữ thao tác xử lý trước khi cho tải lại |
 | Company AssociationKnowledge:AiTimeoutSeconds | Timeout stream/index AI |

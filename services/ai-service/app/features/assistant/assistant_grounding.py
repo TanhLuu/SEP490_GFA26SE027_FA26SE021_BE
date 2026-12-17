@@ -8,8 +8,10 @@ import re
 import unicodedata
 from collections import Counter
 
+from app.core.vietnamese_policy import DOCUMENT_CODE
 
-ANSWER_REVISION = "document-only-rag-20261210-v21"
+
+ANSWER_REVISION = "document-only-rag-20261216-v34"
 _FILLER = frozenset((
     "toi ban cho hay la cua ve va co khong bao nhieu khi nao theo trong duoc de cac nhung mot nay do thi ra sao "
     "giup can moi nam mau luc may the tu den nhu gi biet xin vui long noi dung thong tin cu the"
@@ -55,6 +57,7 @@ def rank_passages(hits, query, limit):
     total = sum(weights.values())
     useful_phrases = {pair for pair in phrases if all(word not in _FILLER for word in pair)}
     years = set(re.findall(r"\b(?:19|20)\d{2}\b", query))
+    identifiers = set(DOCUMENT_CODE.findall(query.upper()))
 
     def score(index):
         present, pairs = features[index]
@@ -98,5 +101,12 @@ def rank_passages(hits, query, limit):
     def period_matches(index):
         return not years or years <= set(re.findall(r"\b(?:19|20)\d{2}\b", (hits[index].title or "") + hits[index].content))
 
-    ordered = sorted(range(len(hits)), key=lambda index: (-period_matches(index), -basis(index), -score(index), index))
+    def identifier_matches(index):
+        if not identifiers:
+            return 0
+        codes = DOCUMENT_CODE.findall(body(hits[index].content).upper())
+        return len(identifiers.intersection(codes))
+
+    ordered = sorted(range(len(hits)), key=lambda index: (
+        -identifier_matches(index), -period_matches(index), -basis(index), -score(index), index))
     return tuple(hits[index] for index in ordered[:limit])

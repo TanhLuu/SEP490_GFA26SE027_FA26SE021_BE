@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
-public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db, ICurrentActor actor, IClock clock, NetworkingOptions options) : ICompanyDirectoryStore
+public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db, IClock clock, NetworkingOptions options) : ICompanyDirectoryStore
 {
     public Task<bool> HasEligibleMembershipAsync(Guid tenantId, Guid companyId, CancellationToken cancellationToken) =>
         db.Memberships.AsNoTracking().AnyAsync(x => x.TenantId == tenantId && x.CompanyId == companyId &&
@@ -41,7 +41,10 @@ public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db, ICurrentAct
     {
         var company = await Visible(access).SingleOrDefaultAsync(x => x.CompanyId == companyId, cancellationToken);
         if (company is null) return null;
-        return (await EnrichAsync([company], access, cancellationToken))[0];
+        var profile = (await EnrichAsync([company], access, cancellationToken))[0];
+        if (access.CompanyId is not Guid viewer || profile.Connection?.Status is "BLOCKED" or "UNAVAILABLE")
+            return profile;
+        return profile with { SharedTenantIds = await db.SharedTenants(viewer, companyId).ToArrayAsync(cancellationToken) };
     }
     private async Task<IReadOnlyList<CompanyView>> EnrichAsync(IReadOnlyList<CompanySearchProjection> companies,
         DirectoryAccess access, CancellationToken cancellationToken)
@@ -49,7 +52,7 @@ public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db, ICurrentAct
         var ids = companies.Select(x => x.CompanyId).ToArray();
         var industries = await db.Industries.AsNoTracking().Where(x => ids.Contains(x.CompanyId))
             .OrderBy(x => x.IndustryName).ThenBy(x => x.IndustryId).ToListAsync(cancellationToken);
-        var connections = await db.ConnectionSummariesAsync(access.CompanyId, ids, actor.AccountId,
+        var connections = await db.ConnectionSummariesAsync(access.CompanyId, ids,
             options.RetryCooldownSeconds, clock.UtcNow, cancellationToken);
         return companies.Select(x => new CompanyView(x.CompanyId, x.DisplayName, x.Description, x.LogoObjectKey,
             industries.Where(i => i.CompanyId == x.CompanyId).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),

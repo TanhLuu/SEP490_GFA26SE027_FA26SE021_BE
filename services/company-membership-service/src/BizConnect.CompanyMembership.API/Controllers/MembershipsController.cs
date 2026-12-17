@@ -27,7 +27,7 @@ public sealed class MembershipsController(IMediator mediator) : ControllerBase
     [HttpGet("quota-usage")]
     public Task<MembershipQuotaUsage> QuotaUsage(Guid tenantId, CancellationToken ct) => mediator.Send(new GetMembershipQuotaUsageQuery(tenantId), ct);
     [HttpGet]
-    public async Task<MembershipPage<MembershipSummary>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] DateTimeOffset? endsBefore = null) => await mediator.Send(new ListTenantMembershipsQuery(tenantId, status, page, pageSize, endsBefore), ct);
+    public async Task<MembershipPage<MembershipSummary>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] DateTimeOffset? endsBefore = null, [FromQuery] string? search = null) => await mediator.Send(new ListTenantMembershipsQuery(tenantId, status, page, pageSize, endsBefore, search), ct);
     [HttpGet("{membershipId:guid}")]
     public async Task<MembershipSummary> Get(Guid tenantId, Guid membershipId, CancellationToken ct) => await mediator.Send(new GetTenantMembershipQuery(tenantId, membershipId), ct);
     [HttpGet("{membershipId:guid}/package-history")]

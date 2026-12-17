@@ -19,7 +19,7 @@ internal static class TestData
         if (status == ArticleStatus.ARCHIVED) ArticleRules.Archive(a, Now.AddMinutes(-10));
         return a;
     }
-    public static EventConfiguration EventConfig() => new("Business meeting", Now.AddHours(2), Now.AddHours(4), ContentVisibility.PUBLIC, Capacity: 2, VenueName: "Hall");
+    public static EventConfiguration EventConfig() => new("Business meeting", Now.AddHours(2), Now.AddHours(4), ContentVisibility.PUBLIC, Capacity: 2, VenueName: "Hall", AddressText: "1 Main Street");
     public static Event Event(EventStatus status = EventStatus.DRAFT, bool paid = false)
     {
         var e = EventRules.Create(Tenant, Account, EventConfig() with { PaymentRequired = paid, FeeAmount = paid ? 150000m : null }, Now.AddDays(-1));

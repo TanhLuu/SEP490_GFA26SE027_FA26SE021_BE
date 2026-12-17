@@ -33,7 +33,7 @@ public static class DependencyInjection
         services.AddDbContext<B2BNetworkingDbContext>((sp, options) =>
             options.UseNpgsql(connectionString).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton<IClock, SystemClock>();
-        var retryCooldown = configuration.GetValue<int?>("Networking:RetryCooldownSeconds") ?? 86400;
+        var retryCooldown = configuration.GetValue<int?>("Networking:RetryCooldownSeconds") ?? new Application.Features.Networking.NetworkingOptions().RetryCooldownSeconds;
         if (retryCooldown is < 1 or > 604800) throw new InvalidOperationException("Networking retry cooldown must be between 1 and 604800 seconds.");
         services.AddSingleton(new Application.Features.Networking.NetworkingOptions(retryCooldown));
         services.AddHttpClient<Application.Features.BusinessCards.IBusinessCardOwnerProfile, BusinessCardOwnerProfile>(client =>

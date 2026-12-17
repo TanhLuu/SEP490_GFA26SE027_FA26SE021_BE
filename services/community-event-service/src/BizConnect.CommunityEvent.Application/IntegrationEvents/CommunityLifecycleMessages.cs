@@ -62,6 +62,14 @@ public static class CommunityLifecycleMessages
     }
 
     /// <summary>The organizer checked the company in by hand: it is told, as it did not scan the code itself.</summary>
+    public static OutboxMessage CheckInRevoked(Event e, EventRegistration registration, DateTimeOffset now)
+    {
+        var id = Guid.NewGuid();
+        return Create(id, new(e.TenantId, e.EventId, "EVENT",
+            $"{e.Title}: Hiệp hội đã hủy điểm danh thủ công. Đăng ký vẫn còn hiệu lực. Vui lòng điểm danh lại nếu đang tham dự.",
+            "EVENT_REGISTRATION_UPDATED", [registration.AccountId], 1, id, now, "Đã hủy điểm danh"), now);
+    }
+
     public static OutboxMessage CheckedIn(Event e, EventRegistration registration, DateTimeOffset at, DateTimeOffset now)
     {
         var id = Guid.NewGuid();
@@ -89,11 +97,15 @@ public static class CommunityLifecycleMessages
     }
 
     /// <summary>The organizer moved a published event or changed its place: everyone still registered is told.</summary>
-    public static OutboxMessage EventChanged(Event e, IReadOnlyList<Guid> accounts, DateTimeOffset now)
+    public static OutboxMessage EventChanged(Event e, IReadOnlyList<Guid> accounts, DateTimeOffset now, bool linkOnly = false)
     {
         var id = Guid.NewGuid();
-        var place = e.VenueName ?? e.AddressText ?? (e.OnlineUrl is null ? null : "trực tuyến");
-        var detail = $"Thời gian hoặc địa điểm đã thay đổi. Bắt đầu {e.StartsAt.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy}" + (place is null ? "." : $", tại {place}.");
+        var start = e.StartsAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy");
+        var detail = linkOnly
+            ? "Liên kết họp đã thay đổi. Mở chi tiết sự kiện để tham gia bằng liên kết mới."
+            : e.EventFormat == EventFormat.ONLINE
+                ? $"Lịch họp trực tuyến đã thay đổi. Bắt đầu lúc {start}. Xem chi tiết sự kiện để cập nhật."
+                : $"Thời gian hoặc địa điểm đã thay đổi. Bắt đầu lúc {start} tại {e.VenueName}, {e.AddressText}.";
         return Create(id, new(e.TenantId, e.EventId, "EVENT", $"{e.Title}: {detail}", "EVENT_REGISTRATION_UPDATED", accounts.ToArray(), 1, id, now), now);
     }
 

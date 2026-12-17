@@ -22,7 +22,7 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
 public sealed record IndustryView(Guid IndustryId, string IndustryName);
 
 public sealed record CompanyView(Guid CompanyId, string DisplayName, string? Description,
-    string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, CompanyConnectionView? Connection = null);
+    string? LogoObjectKey, IReadOnlyList<IndustryView> Industries, CompanyConnectionView? Connection = null, IReadOnlyList<Guid>? SharedTenantIds = null);
 
 public sealed record CompanyConnectionView(Guid ConnectionId, string Status, bool IsIncoming, DateTimeOffset? RetryAt = null, long Version = 0);
 

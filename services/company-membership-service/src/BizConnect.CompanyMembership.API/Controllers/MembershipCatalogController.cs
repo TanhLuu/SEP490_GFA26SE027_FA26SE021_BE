@@ -15,7 +15,7 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 public sealed class MembershipPackagesController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public Task<MembershipPage<MembershipPackageView>> List(Guid tenantId, CancellationToken ct, [FromQuery] ActiveStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListPackagesQuery(tenantId, status, page, pageSize), ct);
+    public Task<MembershipPage<MembershipPackageView>> List(Guid tenantId, CancellationToken ct, [FromQuery] ActiveStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] string? billingCycle = null) => mediator.Send(new ListPackagesQuery(tenantId, status, page, pageSize, search, billingCycle), ct);
     [HttpGet("{packageId:guid}")]
     public Task<MembershipPackageView> Get(Guid tenantId, Guid packageId, CancellationToken ct) => mediator.Send(new GetPackageQuery(tenantId, packageId), ct);
     [HttpPost]

@@ -26,8 +26,8 @@ Mỗi collection có container riêng; test trong cùng collection chạy tuần
 
 ## Các ca
 
-- ConnectionRetryWithin24Hours_IsRejectedWithoutWrites: trả CONNECTION_RETRY_COOLDOWN; giữ status/version, không history/outbox; release benefit reservation.
-- ConnectionRetryAfter24Hours_PersistsHistoryAndOutbox: retry thành PENDING, tăng version, lưu history và outbox.
+- ConnectionRetryWithin15Minutes_IsRejectedWithoutWrites: trả CONNECTION_RETRY_COOLDOWN; giữ status/version, không history/outbox; release benefit reservation.
+- ConnectionRetryAfter15Minutes_PersistsHistoryAndOutbox: retry thành PENDING, tăng version, lưu history và outbox.
 - MessageOver10000Characters_IsRejectedWithoutMessageOrOutbox: 10001 ký tự bị từ chối trước lookup conversation.
 - MoreThanFiveFiles_IsRejectedWithoutAttachmentOrOutbox: multipart 6 files bị từ chối trước lưu attachment.
 - AiFailure_UsesKeywordRankingAndPersistsBasicRecommendations: gọi AI rồi lỗi 503; basic ranking chọn post cùng từ khóa, loại post không liên quan và lưu basic1 state.

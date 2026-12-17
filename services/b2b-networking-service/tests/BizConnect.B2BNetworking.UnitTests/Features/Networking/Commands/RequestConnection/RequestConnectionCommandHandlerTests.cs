@@ -21,6 +21,31 @@ public sealed class RequestConnectionCommandHandlerTests
     private Task<ConnectionView> Request() =>
         new RequestConnectionCommandHandler(_w.Requests()).Handle(new RequestConnectionCommand(_w.A, _w.B, _w.Tenant, "DIRECT"), default);
 
+    [Theory]
+    [InlineData(ConnectionStatus.DECLINED)]
+    [InlineData(ConnectionStatus.CANCELLED)]
+    public async Task OnlyOriginalSenderWaits(ConnectionStatus status)
+    {
+        var c = _w.Connection();
+        c.Transition(status == ConnectionStatus.DECLINED ? _w.B : _w.A, status, 0, TestData.T0);
+        await Expect.Failure(() => Request(), "CONNECTION_RETRY_COOLDOWN");
+        _w.ActAs(_w.B);
+        var result = await _w.Requests().RequestAsync(new(_w.B, _w.A, _w.Tenant, "DIRECT"), default);
+        Assert.Equal(c.ConnectionId, result.ConnectionId);
+        Assert.Equal(_w.B, result.RequestedByCompanyId);
+        Assert.Equal("PENDING", result.Status);
+    }
+
+    [Fact]
+    public async Task BothCompaniesWaitAfterClosing()
+    {
+        var c = _w.Connection(ConnectionStatus.CONNECTED);
+        c.Transition(_w.A, ConnectionStatus.CLOSED, c.Version, TestData.T0);
+        await Expect.Failure(() => Request(), "CONNECTION_RETRY_COOLDOWN");
+        _w.ActAs(_w.B);
+        await Expect.Failure(() => _w.Requests().RequestAsync(new(_w.B, _w.A, _w.Tenant, "DIRECT"), default), "CONNECTION_RETRY_COOLDOWN");
+    }
+
     [Fact]
     public async Task RequestsConnection()
     {

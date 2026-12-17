@@ -15,7 +15,7 @@ MAX_HEADER_ROWS = 8
 _LABELS = set(
     (
         "stt|no|number|name|full name|company|company name|business|business name|tax id|code|id|"
-        "role|position|title|department|email|phone|address|date|year|period|description|type|status|"
+        "mobile phone|phone number|email address|product|product name|sku|ma hang|ten san pham|role|position|title|department|email|phone|address|date|year|period|description|type|status|"
         "fee|annual fee|membership fee|amount|price|quantity|unit|total|category|plan|"
         "ho ten|ten|ten doanh nghiep|doanh nghiep|cong ty|ten cong ty|ma so thue|ma|"
         "chuc vu|vai tro|bo phan|don vi|dien thoai|so dien thoai|dia chi|ngay|nam|ky|"
@@ -131,9 +131,14 @@ def geometry(table, cell_text):
 
 def header_candidate(row, qualifier=False):
     nonempty = [cell for cell in row.cells if cell.text.strip()]
-    return len(nonempty) >= 2 and all(
-        cell.text and len(cell.text) <= 100 and label(cell.text, qualifier)
-        for cell in nonempty
+    if len(nonempty) < 2 or any(len(cell.text) > 100 for cell in nonempty):
+        return False
+    unknown = [cell.text for cell in nonempty if not label(cell.text, qualifier)]
+    # One custom heading should not discard the labels of an otherwise clear header.
+    return not unknown or (
+        not qualifier and len(nonempty) >= 3 and len(unknown) == 1
+        and len(unknown[0].split()) <= 6
+        and re.fullmatch(r"[^\W\d_]+(?:[ /-][^\W\d_]+)*", unknown[0]) is not None
     )
 
 

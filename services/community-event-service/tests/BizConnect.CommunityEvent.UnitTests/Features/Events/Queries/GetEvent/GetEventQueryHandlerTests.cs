@@ -16,7 +16,7 @@ public sealed class GetEventQueryHandlerTests
     public GetEventQueryHandlerTests() { requests.Returns(false); requests.Returns(boundary.Participant); }
 
     private Task<EventDto> Read(GetEventQuery request, CancellationToken ct = default) =>
-        new GetEventQueryHandler(requests, store, access, store).Handle(request, ct);
+        new GetEventQueryHandler(requests, store, access, store, new TestClock()).Handle(request, ct);
 
     [Fact]
     public async Task ReturnsManagementDraft()
@@ -55,6 +55,8 @@ public sealed class GetEventQueryHandlerTests
     {
         access.Failure = new ForbiddenException();
         var e = store.SeedEvent(EventStatus.OPEN);
+        e.EventFormat = EventFormat.ONLINE;
+        e.VenueName = e.AddressText = null;
         e.OnlineUrl = "https://meet.example.com/hoi-thao";
         if (status is { } s)
             store.SeedRegistration(e).Status = s;
@@ -62,5 +64,26 @@ public sealed class GetEventQueryHandlerTests
         var result = await Read(new(TestData.Tenant, e.EventId));
 
         Assert.Equal((hidden, hidden ? null : "https://meet.example.com/hoi-thao"), (result.OnlineUrlHidden, result.OnlineUrl));
+    }
+
+    [Theory]
+    [InlineData(EventStatus.CLOSED)]
+    [InlineData(EventStatus.CANCELLED)]
+    [InlineData(EventStatus.CANCELLING)]
+    [InlineData(EventStatus.COMPLETED)]
+    public async Task ConfirmedParticipantCannotReadEndedOrCancelledMeetingLink(EventStatus status)
+    {
+        access.Failure = new ForbiddenException();
+        var e = store.SeedEvent(EventStatus.OPEN);
+        store.SeedRegistration(e).Status = EventRegistrationStatus.CONFIRMED;
+        e.Status = status;
+        e.EventFormat = EventFormat.ONLINE;
+        e.VenueName = e.AddressText = null;
+        e.OnlineUrl = "https://meet.example.org/private";
+        if (status == EventStatus.CLOSED) e.EndsAt = TestData.Now;
+        var result = await Read(new(TestData.Tenant, e.EventId));
+        Assert.Equal(EventFormat.ONLINE, result.EventFormat);
+        Assert.Null(result.OnlineUrl);
+        Assert.False(result.OnlineUrlHidden);
     }
 }

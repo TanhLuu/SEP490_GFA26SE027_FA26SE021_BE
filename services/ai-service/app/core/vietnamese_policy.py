@@ -8,6 +8,8 @@ import re
 import unicodedata
 
 TERMS = (
+    'ampe', 'am pe', 'vôn', 'oát', 'watt', 'kilowatt', 'joule', 'newton', 'pascal',
+    'hertz', 'mét', 'milimét', 'centimét', 'kilômét', 'mol', 'radian', 'kWh', 'MHz', 'kHz',
     'artificial intelligence', 'machine learning', 'deep learning', 'random forest',
     'fine-tuning', 'fine tuning',
     'logistic regression', 'natural language processing', 'retrieval augmented generation',
@@ -43,6 +45,8 @@ TERMS = (
 )
 _TERM = re.compile(r'(?<![\w])(?:' + '|'.join(re.escape(term) for term in sorted(TERMS, key=len, reverse=True)) + r')(?![\w])', re.I)
 _TOKEN = re.compile(r'[^\W\d_]+', re.UNICODE)
+DOCUMENT_CODE = re.compile(r'\b[A-Z]{1,10}[-_]?\d{1,16}(?:[-_][A-Z0-9]{1,10}){0,3}\b')
+_COLUMN = re.compile(r'\[cột [A-Z]{1,3}\]')
 _REFERENCE = re.compile(r'https?://[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b', re.I)
 _LABEL = re.compile(r'^[\t ]*(?:[a-zđ]|[IVXLCDM]+)[.)][\t ]+|'
     r'\b(?:điểm|mục)\s+[a-zđ](?=[\s,.;:)]|$)|'
@@ -117,9 +121,36 @@ def _names(text):
     return ''.join(value)
 
 
+_RATIO = re.compile(r'(?<!\w)(?:km|cm|mm|m|kg|g|mg|mol|N|J|W)/(?:s|ms|h|min|m|cm|kg|L|l)(?:[²³]|\^?[23])?(?!\w)')
+_MATH_ATOM = r'√?\(*\s*(?:[A-Za-z]|[0-9]+)(?:_[A-Za-z0-9])?\)*'
+_EQUATION = re.compile(rf'(?<!\w)[A-Za-z](?:_[A-Za-z0-9])?\s*=\s*{_MATH_ATOM}(?:\s*[-+*/×÷·^−]\s*{_MATH_ATOM})*(?!\w)')
+_OPERATOR = re.compile(
+    r'(?<!\w)(?:[A-Za-z]\s*=\s*)?[∑∫∏∬∮](?:_\([A-Za-z0-9=+−. -]{1,24}\))?'
+    r'(?:\^\([A-Za-z0-9=+−. -]{1,24}\))?\s*(?:[A-Za-z]|\([A-Za-z0-9_ +*/^−.-]{1,80}\))(?!\w)')
+_MATRIX = re.compile(r'(?<!\w)(?:[A-Za-z]\s*=\s*)?\[\[[\d.,+\-− \[\]]{1,700}\]\]')
+
+
+def equations(text):
+    """Preserve case, operand order, operators and grouping when checking a quote."""
+    return {re.sub(r'\s+', '', match[0]) for pattern in (_EQUATION, _OPERATOR, _MATRIX)
+            for match in pattern.finditer(text)}
+
+
+def _without_notation(text):
+    text = _RATIO.sub(_blank, text)
+    text = _MATRIX.sub(_blank, _OPERATOR.sub(_blank, text))
+    symbols = {c for expression in _EQUATION.findall(text) for c in expression if c.isalpha()}
+    if not symbols:
+        return text
+    # Keep explanations of single-letter variables readable without admitting English sentences.
+    return re.sub(r'\b[' + ''.join(sorted(symbols)) + r']\b', _blank, _EQUATION.sub(_blank, text))
+
+
 def is_vietnamese_prose(text):
     """Check conversational prose with exceptions for names, terminology and references."""
     text = unicodedata.normalize('NFC', text)
+    text = _without_notation(text)
+    text = _COLUMN.sub(_blank, DOCUMENT_CODE.sub(_blank, text))
     text = _REFERENCE.sub(_blank, text)
     text = _LABEL.sub(_blank, text)
     text = _TERM.sub(_blank, text)

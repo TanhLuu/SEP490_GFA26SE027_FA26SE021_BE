@@ -1,4 +1,4 @@
-"""Persistent, version-scoped shared answers. Only source extracts get long retention."""
+"""Persistent, version-scoped shared answers. Retention is set by the server."""
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, asdict
@@ -222,7 +222,7 @@ class AssistantAnswerCache:
                 else:
                     payload['folded'] = True
             statement = insert(AiSharedAnswer).values(key=key, tenant_id=tenant, payload=payload,
-                expires_at=utc_now() + timedelta(seconds=self.retention(answer)))
+                expires_at=utc_now() + timedelta(seconds=self.settings.assistant_cache_seconds))
             await session.execute(statement.on_conflict_do_update(index_elements=[AiSharedAnswer.key],
                 set_={'payload': statement.excluded.payload, 'expires_at': statement.excluded.expires_at}))
         if stored_question(payload):
@@ -254,12 +254,9 @@ class AssistantAnswerCache:
         if key is None or not self.enabled:
             return
         # The original expiry is kept on reuse; reads never extend an entry's life.
-        self._entries[key] = (time.monotonic() + self.retention(answer), answer)
+        self._entries[key] = (time.monotonic() + self.settings.assistant_cache_seconds, answer)
         self._entries.move_to_end(key)
         self._trim()
-
-    def retention(self, answer):
-        return self.settings.assistant_cache_seconds
 
     def _trim(self):
         while len(self._entries) > self.settings.assistant_cache_max_entries:

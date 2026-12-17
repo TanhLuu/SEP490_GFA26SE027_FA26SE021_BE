@@ -51,6 +51,13 @@ public enum ArticleMediaType
     VIDEO_LINK
 }
 
+[JsonConverter(typeof(CommunityStringEnumConverter<EventFormat>))]
+public enum EventFormat
+{
+    OFFLINE,
+    ONLINE
+}
+
 [JsonConverter(typeof(CommunityStringEnumConverter<EventStatus>))]
 public enum EventStatus
 {

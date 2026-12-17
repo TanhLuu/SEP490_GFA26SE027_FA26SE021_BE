@@ -56,7 +56,7 @@ def test_document_reader_rejects_a_draft_that_only_repeats_the_question():
     section = 'Cần nộp giấy tờ gì?'
     quote = EvidenceQuote(SimpleNamespace(), 'Hồ sơ gia nhập phải có đơn đăng ký.')
     validator = DocumentAnswerValidator(
-        (quote,), 200, 'Cần nộp giấy tờ gì? Khi nào tư cách hội viên có hiệu lực?', 'vi')
+        (quote,), 200, 'Cần nộp giấy tờ gì? Khi nào tư cách hội viên có hiệu lực?')
     draft = json.dumps({'sections': [{'text': section, 'sources': [1]}]})
 
     with pytest.raises(ExecutionError):
@@ -73,7 +73,7 @@ def test_complete_extract_requires_room_and_vietnamese_prose(maximum, second):
         EvidenceQuote(hit, 'Hội phí thường niên là 2.000.000 đồng.'),
         EvidenceQuote(hit, second),
     )
-    validator = DocumentAnswerValidator(quotes, maximum, 'Tóm tắt nội dung tài liệu.', 'vi')
+    validator = DocumentAnswerValidator(quotes, maximum, 'Tóm tắt nội dung tài liệu.')
 
     assert complete_extractive_summary(quotes, validator) is None
 

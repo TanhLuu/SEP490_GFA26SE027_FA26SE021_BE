@@ -39,4 +39,25 @@ public sealed class CreateEventCommandHandlerTests
         Assert.Single(store.Events);
         Assert.Equal(1, store.Flushes);
     }
+
+    [Fact]
+    public async Task OnlineDraftRetainsItsFormatWithoutLink()
+    {
+        var draft = TestData.EventConfig() with { EventFormat = EventFormat.ONLINE, VenueName = null, AddressText = null };
+        var result = await Create(new(TestData.Tenant, draft));
+        Assert.Equal(EventFormat.ONLINE, result.EventFormat);
+        Assert.Null(result.OnlineUrl);
+    }
+
+    [Theory]
+    [InlineData(EventFormat.OFFLINE, null, "https://meet.example.org")]
+    [InlineData(EventFormat.ONLINE, "Hall", "https://meet.example.org")]
+    [InlineData(EventFormat.ONLINE, null, "http://meet.example.org")]
+    [InlineData(EventFormat.ONLINE, null, "https://user:password@meet.example.org")]
+    public async Task RejectsIncompatibleLocationsOrUnsafeLinks(EventFormat format, string? venue, string url)
+    {
+        var input = TestData.EventConfig() with { EventFormat = format, VenueName = venue, AddressText = null, OnlineUrl = url };
+        await Assert.ThrowsAsync<Domain.Exceptions.InputValidationException>(() => Create(new(TestData.Tenant, input)));
+        Assert.Empty(store.Events);
+    }
 }

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 
-public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock, ICurrentActor actor,
+public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock,
     Application.Features.Networking.NetworkingOptions options) : IBusinessNeedStore
 {
     public async Task<ProductCategory> SelectableCategoryAsync(Guid? id, CancellationToken ct)
@@ -107,7 +107,7 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock, I
         if (need is null) return null;
         var view = BusinessNeedView.From(need, clock.UtcNow);
         if (need.CompanyId == callerCompanyId) return view;
-        var summaries = await db.ConnectionSummariesAsync(callerCompanyId, [need.CompanyId], actor.AccountId,
+        var summaries = await db.ConnectionSummariesAsync(callerCompanyId, [need.CompanyId],
             options.RetryCooldownSeconds, clock.UtcNow, ct);
         return view with { Connection = summaries.GetValueOrDefault(need.CompanyId) };
     }

@@ -50,13 +50,13 @@ async def test_follow_up_reuses_correct_document_and_switches_topics(ai_host):
         'hạng Bạc', [2], silver_fee)
     assert switched['history_message_count_used'] == 0
     assert [citation['external_document_id'] for citation in switched['citations']] == [silver]
-    ai_host.models.routing_outputs = [{'route': 'ACCOUNT'}]
     follow_up = await ask('Hạn thanh toán là ngày nào?', 'Hạn đóng hội phí hạng Bạc là ngày nào?',
         'hạng Bạc', [], silver_deadline, invalid_rewrite=True, missing_review=True)
     assert follow_up['history_message_count_used'] == 2
     assert '25/12/2026' in follow_up['content'] and '12/12/2026' not in follow_up['content']
     assert [citation['external_document_id'] for citation in follow_up['citations']] == [silver]
-    assert ai_host.models.routing_outputs == [{'route': 'ACCOUNT'}]
+    assert all('route' not in call.get('response_format', {}).get('json_schema', {})
+               .get('schema', {}).get('properties', {}) for call in ai_host.models.calls)
 
     with tenant_scope(tenant):
         await ContextIngestionService(ai_host.database, ai_host.settings).set_document_active(

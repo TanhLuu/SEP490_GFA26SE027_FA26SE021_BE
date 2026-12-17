@@ -1,5 +1,6 @@
 """Bounded document reading through ordinary tenant/allowlist/version filters."""
 from dataclasses import dataclass
+from functools import cached_property
 import json
 import re
 
@@ -10,12 +11,16 @@ from app.features.knowledge.schemas import ContextHit, RetrievalRequest
 from app.models import AiContextChunk, AiContextSource
 from app.features.execution.schemas import Message
 from app.features.assistant.document_read_budget import fits
+from app.features.assistant.document_synthesis import section_limit
+from app.features.assistant.measurement_evidence import conflicting_measurement
 from app.features.knowledge.retrieval_ranking import fuse_query_hits
-from app.features.assistant.assistant_grounding import rank_passages
-from app.features.assistant.assistant_grounding import words
+from app.features.assistant.assistant_grounding import body, rank_passages, words
 from app.features.assistant.document_sections import (
     has_contact_evidence, headings, match_sections, mentions_number, numbered_outline_covers, section_request)
 from app.features.assistant.policy_evidence import current_event_question
+from app.features.assistant.lookup_evidence import field_question, lookup_evidence
+from app.features.assistant.reference_evidence import field_passages, reference_passages
+from app.features.assistant.table_evidence import table_passages
 
 
 @dataclass(frozen=True)
@@ -25,11 +30,39 @@ class ReadPassage:
 
 
 @dataclass(frozen=True)
+class ExactMatches:
+    """Reuse exact matches only within this request and this ordering of authorized hits."""
+    hits: tuple[ContextHit, ...]
+    question: str
+    topic_question: str | None
+    citation_limit: int
+
+    @cached_property
+    def references(self):
+        count = len({hit.document_id for hit in self.hits})
+        return reference_passages(self.hits, self.question,
+                                  cell_limit=min(section_limit(count), self.citation_limit))
+
+    @cached_property
+    def fields(self):
+        return field_passages(self.hits, self.question)
+
+    @cached_property
+    def table(self):
+        return table_passages(self.hits, self.question, self.topic_question)
+
+    @cached_property
+    def lookup(self):
+        return lookup_evidence(self.hits, self.question, min(6, self.citation_limit))
+
+
+@dataclass(frozen=True)
 class DocumentEvidence:
     hits: tuple[ContextHit, ...]
     total: int
     overview: bool = False
     whole_section: bool = False
+    matches: ExactMatches | None = None
 
 
 def round_robin(groups):
@@ -120,7 +153,23 @@ async def section_evidence(grounded, base, lookup):
     return None
 
 
-async def collect_document_evidence(grounded,command,queries,summary,operation,question):
+def named_overview(question, hits):
+    """A request naming exactly one full title covers all sections of that document."""
+    if not hits or len({hit.document_id for hit in hits}) != 1:
+        return False
+    title = ' '.join(words(hits[0].title or ''))
+    query = ' '.join(words(question))
+    return bool(title and re.fullmatch(
+        r'(?:hay )?tom tat (?:noi dung (?:chinh )?(?:cua )?)?(?:tai lieu )?' + re.escape(title), query))
+
+
+def without_repeated_titles(hits):
+    """A standalone cover title is already available in the citation metadata."""
+    content = {h.document_id for h in hits if body(h.content) != h.title}
+    return tuple(h for h in hits if h.document_id not in content or body(h.content) != h.title)
+
+
+async def collect_document_evidence(grounded,command,queries,summary,operation,question,topic_question=None):
     """Read every chunk in scope. Ranking sets the order for focused questions."""
     maximum = min(grounded.settings.document_read_max_chunks, grounded.settings.rag_max_top_k)
     request = retrieval_request(command, maximum)
@@ -135,6 +184,10 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         if scoped is not None:
             return DocumentEvidence(scoped, len(scoped), whole_section=not lookup.contact)
     hits = await document_hits(database, base)
+    if not lookup and len(hits) > 1:
+        hits = without_repeated_titles(hits)
+    if not lookup and (summary or operation in {'SUMMARIZE_DOCUMENT', 'SUMMARIZE_SECTION'}):
+        overview = overview or named_overview(question, hits)
     if overview or not hits or current_event_question(question):
         return DocumentEvidence(hits, len(hits), overview=overview)
     if lookup and lookup.numbered:
@@ -144,6 +197,16 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         if not all(any(mentions_number(hit.content, number) for hit in matching) for number in lookup.numbered):
             return DocumentEvidence((), 0)
         return DocumentEvidence(matching, len(matching))
+    matches = None
+    if operation in {'ANSWER', 'EXPLAIN'} and allowed and not summary:
+        if conflicting_measurement(hits, question):
+            return DocumentEvidence((), 0)
+        matches = ExactMatches(hits, question, topic_question, grounded.settings.document_read_max_citations)
+        if matches.references or matches.fields:
+            return DocumentEvidence(hits, len(hits), matches=matches)
+        if operation == 'ANSWER' and len(hits) > 8 and (
+                (len(allowed) == 1 and matches.table) or (field_question(question) and matches.lookup[0])):
+            return DocumentEvidence(hits, len(hits), matches=matches)
     # Explicit selections are already capped at five by the API. A broad platform
     # allowlist still uses the normal global search instead of N unbounded calls.
     scopes=[(identity,) for identity in allowed] if 1<len(allowed)<=5 else [allowed or None]
@@ -167,6 +230,9 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
                 ordered.setdefault(candidate.chunk_id, candidate)
     for hit in hits:
         ordered.setdefault(hit.chunk_id, hit)
+    # Ranking can break ties differently. Reuse only when the source order is unchanged.
+    if matches and tuple(ordered) == tuple(hit.chunk_id for hit in hits):
+        return DocumentEvidence(hits, len(hits), matches=matches)
     return DocumentEvidence(tuple(ordered.values()), len(hits))
 
 

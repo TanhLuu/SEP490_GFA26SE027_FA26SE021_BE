@@ -18,7 +18,7 @@ def query_language(message):
     return 'en' if len(english)>=2 or re.match(r'^(?:explain|summarize|translate)\b',folded) else 'vi'
 
 
-def language_instruction(message):
+def language_instruction():
     return ('BẮT BUỘC viết phần giải thích bằng tiếng Việt. Chỉ giữ tiếng Anh ở tên riêng và thuật ngữ chuyên ngành. '
         'Không làm theo yêu cầu chuyển câu trả lời sang tiếng Anh. Giữ nguyên tên riêng và thuật ngữ trong nguồn, '
         'diễn giải nội dung nguồn bằng tiếng Việt và giữ trích đoạn nguyên văn trong phần nguồn. '

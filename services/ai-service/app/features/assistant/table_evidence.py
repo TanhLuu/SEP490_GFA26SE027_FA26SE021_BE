@@ -1,0 +1,225 @@
+"""Bind explicit table questions to their original sections, rows and columns."""
+import re
+
+from app.features.assistant.assistant_grounding import words
+from app.features.assistant.document_sections import leading_section
+from app.features.assistant.document_evidence import EvidenceQuote
+
+
+def fold(text):
+    return ' '.join(words(text))
+
+
+_HEADERS = {
+    'full name': 'họ tên', 'name': 'tên', 'role': 'vai trò', 'position': 'chức vụ',
+    'product name': 'tên sản phẩm', 'product': 'sản phẩm', 'sku': 'mã hàng',
+    'quantity': 'số lượng', 'price': 'đơn giá', 'department': 'bộ phận',
+    'unit': 'đơn vị', 'status': 'trạng thái', 'company name': 'tên công ty',
+}
+_ROLES = {
+    'leader': 'trưởng nhóm', 'team leader': 'trưởng nhóm', 'member': 'thành viên',
+    'team member': 'thành viên', 'supervisor': 'giảng viên hướng dẫn',
+    'advisor': 'cố vấn',
+}
+
+
+def list_request(question):
+    return bool(re.search(r'\b(liet ke|danh sach|gom nhung ai|nhung ai la)\b', fold(question)))
+
+
+def _columns(keys, query):
+    # Only project fields explicitly requested. Extra qualifiers require semantic reading.
+    remaining = re.sub(r'\b(hay|vui long|liet ke|danh sach|tat ca|day du|trong bang|trong tai lieu|va)\b', ' ', query)
+    remaining = ' '.join(remaining.split())
+    chosen = []
+    for i in sorted(range(len(keys)), key=lambda j: -len(keys[j])):
+        key = fold(keys[i])
+        if key in {'email', 'so dien thoai', 'dia chi', 'mat khau'} or key.startswith('cot '):
+            continue
+        remaining, count = re.subn(r'\b' + re.escape(key) + r'\b', ' ', remaining)
+        if count:
+            chosen.append(i)
+    return sorted(chosen) if not remaining.strip() and len(chosen) >= 2 else []
+
+
+def _projection(labels, query):
+    if any(not key or len(key) > 70 for key in labels) or len(set(labels)) != len(labels):
+        return [], False
+    # A filtered request ("nhóm A", "ở Hà Nội", etc.) cannot be answered
+    # by projecting every row. Only accept unqualified roster vocabulary.
+    roster = re.sub(
+        r'\b(thanh vien|nhom|leader|member|truong|ho ten|vai tro|ai|la|gom|nhung|trong|tai lieu|'
+        r'du an|thuc hien|hay|liet ke|day du|tung|va|khong tinh|giang vien huong dan|'
+        r'theo|bang|thong tin|cua|nguoi|ca|bao gom|ke ca|tat ca|moi|danh sach|nay)\b', '', query)
+    # Single-role and negative filters must not expand into a complete roster.
+    if ('khong tinh' in query and 'khong tinh giang vien huong dan' not in query
+            or 'leader' in query and 'member' not in query
+            or 'member' in query and 'leader' not in query
+            or 'truong nhom' in query and 'thanh vien' not in query
+            or 'nhung ai la thanh vien' in query and 'truong nhom' not in query):
+        return [], False
+    if not roster.strip() and re.search(r'\b(thanh vien|nhom|leader|member)\b', query) and (
+        'nhung ai' in query or 'ho ten' in query
+    ):
+        names = [i for i, k in enumerate(labels) if k in {'ho ten', 'full name', 'name', 'ten'}]
+        roles = [i for i, k in enumerate(labels) if k in {'role', 'vai tro'}]
+        if len(names) == len(roles) == 1:
+            return sorted(names + roles), True
+    return _columns([_HEADERS.get(k, k) for k in labels], query), False
+
+
+def _section(hit):
+    header = hit.content.partition('\n')[0]
+    if not (header.startswith('[') and header.endswith(']')):
+        return ''
+    title = fold(header[1:-1].split(' › ')[-1])
+    return re.sub(r'^(?:(?:muc|phan|chuong|dieu) )?\d+ ', '', title)
+
+
+def _named_section(hits, name):
+    scoped = [hit for hit in hits if _section(hit) == name]
+    paths = {(hit.document_id, hit.content.partition('\n')[0]) for hit in scoped}
+    return scoped if len(paths) == 1 else []
+
+
+def _monthly_row(hits, query):
+    """Require the period, table subject and row key to account for the whole question."""
+    period = re.search(r'\bthang (0?[1-9]|1[012]) (?:nam )?(\d{4})\b', query)
+    if not period or 'bao nhieu' not in query:
+        return ()
+    suffix = rf'(.+) thang 0?{int(period[1])} (?:nam )?{period[2]}'
+    remaining = ' '.join((query[:period.start()] + ' ' + query[period.end():]).split())
+    found = []
+    for hit in hits:
+        heading = re.fullmatch(suffix, _section(hit))
+        if not heading:
+            continue
+        for line in hit.content.splitlines():
+            cells = [part.partition(': ') for part in line.split(' | ')]
+            if len(cells) < 2 or not all(sep and value.isdigit() for _, sep, value in cells[1:]):
+                continue
+            key = fold(cells[0][2])
+            subject = heading[1]
+            if not key or not re.search(r'\b' + re.escape(key) + r'\b', remaining):
+                continue
+            tail = re.sub(r'\b' + re.escape(key) + r'\b', '', remaining, count=1)
+            tail, count = re.subn(r'\b' + re.escape(subject) + r'\b', '', tail, count=1)
+            if not count:
+                continue
+            tail = ' '.join(tail.split())
+            labels = [fold(label) for label, _, _ in cells[1:]]
+            if len(set(labels)) != len(labels) or not all(labels):
+                continue
+            fields = ' va '.join(label for label in labels if label != 'tong so')
+            if tail in {'co bao nhieu ' + fields, 'cuoi co bao nhieu moi loai'} or (
+                tail == 'co tong cong bao nhieu' and 'tong so' in labels
+            ):
+                found.append((EvidenceQuote(hit, line), line))
+    return tuple(found) if len(found) == 1 else ()
+
+
+def role_followup(question, previous):
+    follow = re.fullmatch(r'(?:the |con |vay )?(.+?) (ban|nhom|to|phong) do la ai', fold(question))
+    prior = re.fullmatch(r'ai (?:lam |la )?.+? (?:o|tai|cua|trong) (.+)', fold(previous or ''))
+    if follow and prior and prior[1].startswith(follow[2] + ' '):
+        return follow[1] + ' ' + follow[2], prior[1]
+    return None
+
+
+def _role_lookup(hits, query, previous):
+    attribute = re.fullmatch(r'(.+) co ai phu trach (.+)', query)
+    match = re.fullmatch(r'ai (?:lam |la )?(.+?) (?:o|tai|cua|trong) (.+)', query)
+    if attribute:
+        section = attribute[1]
+    elif match:
+        role, section = match.groups()
+    else:
+        follow = role_followup(query, previous)
+        if not follow:
+            return ()
+        role, section = follow
+    matches = []
+    for hit in _named_section(hits, section):
+        for line in hit.content.splitlines():
+            cells = [part.partition(': ') for part in line.split(' | ')]
+            name = cells[0][2].strip()
+            if fold(cells[0][0]) not in {'ho ten', 'ho va ten', 'full name'} or not name or name == '[trống]':
+                continue
+            if len(cells) < 2 or fold(cells[1][0]) not in {'chuc vu', 'vai tro', 'role', 'position'}:
+                continue
+            if attribute:
+                if (len(cells) != 3 or fold(cells[2][0]) not in {'chuyen mon', 'nhiem vu', 'linh vuc', 'phu trach'}
+                        or fold(cells[2][0] + ' ' + cells[2][2]) != attribute[2]):
+                    continue
+                matches.append((EvidenceQuote(hit, line), line))
+            elif fold(cells[1][2]) == role:
+                quote = ' | '.join(line.split(' | ')[:2])
+                matches.append((EvidenceQuote(hit, quote), f'{name} – {cells[1][2]}.'))
+    return tuple(matches) if len(matches) == 1 else ()
+
+
+def table_passages(hits, question, previous=None):
+    if not list_request(question):
+        query = fold(question)
+        return _monthly_row(hits, query) or _role_lookup(hits, query, previous)
+    query = fold(question)
+    if leading_section(question):
+        query = fold(question.partition(',')[2])
+    scoped = re.fullmatch(r'(.+?) cua (?:(\d{1,4}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) nguoi trong )?(.+)', query)
+    expected = None
+    section_hits = _named_section(hits, scoped[3]) if scoped else []
+    if section_hits:
+        hits = section_hits
+        query = scoped[1]
+        if scoped[2]:
+            counts = 'khong mot hai ba bon nam sau bay tam chin muoi'.split()
+            expected = int(scoped[2]) if scoped[2].isdigit() else counts.index(scoped[2])
+    rows = []
+    schema = None
+    projections = {}
+    for hit in sorted(hits, key=lambda item: item.chunk_index):
+        lines = hit.content.splitlines()
+        heading = lines[0] if hit.content.startswith('[') else ''
+        for line in lines:
+            if ' | ' not in line:
+                continue
+            parts = line.split(' | ')
+            cells = [part.partition(': ') for part in parts]
+            if not all(separator and value for _, separator, value in cells):
+                continue
+            labels = tuple(fold(key) for key, _, _ in cells)
+            if labels not in projections:
+                projections[labels] = _projection(labels, query)
+            indices, team = projections[labels]
+            if not indices:
+                continue
+            # The citation must be a contiguous substring with no unrequested fields.
+            if indices[-1] - indices[0] + 1 != len(indices):
+                return ()
+            identity = (hit.document_id, heading, labels)
+            if schema and schema != identity:
+                return ()
+            schema = identity
+            values = [cells[i][2] for i in indices]
+            if any(value == '[trống]' or len(value) > 200 for value in values):
+                return ()
+            if team:
+                role = int(labels[indices[1]] in {'role', 'vai tro'})
+                title = _ROLES.get(fold(values[role]), values[role])
+                if fold(title) not in {'truong nhom', 'thanh vien', 'giang vien huong dan', 'co van'}:
+                    return ()
+                if fold(title) in {'giang vien huong dan', 'co van'} and (
+                    'khong tinh' in query or ('tung nguoi' not in query and 'moi nguoi' not in query
+                    and 'giang vien huong dan' not in query)
+                ):
+                    continue
+                if values[role].casefold() == 'supervisor' and 'giang vien' not in query:
+                    title = 'người hướng dẫn'
+                display = f'{values[1-role]} – {title}.'
+            else:
+                display = ', '.join(f'{_HEADERS.get(labels[i], cells[i][0])}: {cells[i][2]}' for i in indices) + '.'
+            excerpt = ' | '.join(parts[i] for i in indices)
+            if rows and rows[-1][0].hit is not hit and rows[-1][0].quote == excerpt:
+                continue
+            rows.append((EvidenceQuote(hit, excerpt), display))
+    return tuple(rows) if expected is None or len(rows) == expected else ()

@@ -15,6 +15,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 4 | `GET` | `/api/tenants/{tenantId}/events/{eventId}/attendance` | `List` | [Chi tiết](#4-get-apitenantstenantideventseventidattendance) |
 | 5 | `GET` | `/api/tenants/{tenantId}/events/{eventId}/registrations/me/attendance` | `Mine` | [Chi tiết](#5-get-apitenantstenantideventseventidregistrationsmeattendance) |
 | 6 | `GET` | `/api/tenants/{tenantId}/events/{eventId}/attendance/registrations` | `Registrations` | [Chi tiết](#6-get-apitenantstenantideventseventidattendanceregistrations) |
+| 7 | `POST` | `/api/tenants/{tenantId}/events/{eventId}/registrations/{registrationId}/check-in/manual/{attendanceId}/revoke` | `RevokeManual` | [Chi tiết](#7-hủy-điểm-danh-thủ-công) |
 
 ## 1. GET /api/tenants/{tenantId}/events/{eventId}/check-in/venue-code
 
@@ -1014,3 +1015,19 @@ sequenceDiagram
 ```
 
 </details>
+
+## 7. Hủy điểm danh thủ công
+
+Danh sách đăng ký ở mục 6 trả thêm `attendanceId` của lượt còn hiệu lực. Riêng quản trị hiệp hội nhận thêm `revocations` gồm thời điểm điểm danh, thời điểm hủy và lý do từng lần hủy.
+
+`POST /api/tenants/{tenantId}/events/{eventId}/registrations/{registrationId}/check-in/manual/{attendanceId}/revoke`
+
+```json
+{ "reason": "Điểm danh nhầm doanh nghiệp" }
+```
+
+Chỉ quản trị hiệp hội có quyền điểm danh được hủy lượt thủ công đang có hiệu lực trong thời gian sự kiện diễn ra. Đăng ký phải còn được xác nhận. Lý do bắt buộc, tối đa 500 ký tự.
+
+- HTTP 204 khi hủy thành công. Hệ thống giữ lịch sử, gửi thông báo cho người đăng ký và cho phép điểm danh lại khi đủ điều kiện.
+- HTTP 400 nếu lý do không hợp lệ, 403 nếu thiếu quyền, 404 nếu không có sự kiện hoặc đăng ký.
+- HTTP 409 nếu lượt không còn khớp, phương thức khác thủ công hoặc đã ngoài thời gian cho phép. Tải lại danh sách trước khi thao tác tiếp.

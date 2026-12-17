@@ -515,7 +515,7 @@ Action: `Get`.
 
 Đọc/tra cứu thao tác `Get` của `AssociationMembershipApplicationsController`. Luồng được xử lý bởi `GetTenantApplicationQuery`.
 
-Với hiệp hội, kết quả có thêm `priorMembership` khi doanh nghiệp từng là hội viên rồi rời hội hoặc bị chấm dứt: `ending` (`LEFT`/`TERMINATED`), `endedAt`, `reason`, `joinedAt`, và `suspendedAt`, `suspensionReason` nếu lúc đó đang bị tạm ngưng; lần gia nhập đầu thì `null` (BR79, MSG138).
+Với hiệp hội, kết quả có thêm `priorMembership` khi doanh nghiệp từng là hội viên rồi rời hội hoặc bị chấm dứt: `ending` (`LEFT`/`TERMINATED`), `endedAt`, `reason`, `joinedAt`, và `suspendedAt`, `suspensionReason` nếu lúc đó đang bị tạm ngưng; lần gia nhập đầu thì `null` (BR79, MSG137).
 
 ### API Specification
 

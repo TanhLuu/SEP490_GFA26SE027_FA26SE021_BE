@@ -5,9 +5,7 @@ using System.Text;
 namespace BizConnect.CommunityEvent.Application.Features.CheckIn;
 /// <summary>
 /// Rotating event venue code shown by staff and scanned by the registered participant. Stateless:
-/// <c>cevq1.{tenant}.{event}.{window}.{hmac}</c> where window = unix seconds / 30. A code is accepted in
-/// its own window and the next one, so a screenshot stops working within a minute. The code only proves
-/// presence at the venue; attendance still requires the caller's own CONFIRMED registration.
+/// <c>cevq1.{tenant}.{event}.{window}.{hmac}</c> where window = unix seconds / 30. Only the current window is valid.
 /// </summary>
 public static class VenueCodes
 {
@@ -21,7 +19,7 @@ public static class VenueCodes
         var code = $"{Prefix}{tenant:N}.{eventId:N}.{window.ToString(CultureInfo.InvariantCulture)}.{Sign(key, tenant, eventId, window)}";
         var next = DateTimeOffset.FromUnixTimeSeconds((window + 1) * WindowSeconds);
         var refresh = (int)Math.Clamp(Math.Ceiling((next - now).TotalSeconds), 1, WindowSeconds);
-        return new(code, next.AddSeconds(WindowSeconds), refresh);
+        return new(code, next, refresh);
     }
 
     /// <summary>Malformed input throws ArgumentException; a well-formed but foreign, forged or stale code returns false.</summary>
@@ -35,7 +33,7 @@ public static class VenueCodes
         if (codeTenant != tenant || codeEvent != eventId)
             return false;
         var current = Window(now);
-        if (window != current && window != current - 1)
+        if (window != current)
             return false;
         byte[] presented;
         try

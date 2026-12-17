@@ -15,7 +15,7 @@ def document_choices(documents):
     return '\n'.join(f"{document['index']}. {document_label(document)}" for document in documents)
 
 
-def scope_response(message, mode, act, *, documents=()):
+def scope_response(mode, act, *, documents=()):
     if mode == 'ASK_CLARIFICATION':
         head = CLARIFICATION_HEADS[0]
         if len(documents) == 1:

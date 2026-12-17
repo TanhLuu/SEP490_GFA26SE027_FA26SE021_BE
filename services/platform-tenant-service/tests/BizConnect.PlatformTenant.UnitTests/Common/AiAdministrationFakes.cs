@@ -31,7 +31,7 @@ public sealed class FakeTenantReadStore : ITenantStore
         return Task.FromResult<(IReadOnlyList<TenantListItem>, int)>((rows.Skip((page - 1) * size).Take(size)
             .Select(t => new TenantListItem(t.TenantId, t.TenantCode, t.LegalName, t.Status)).ToArray(), rows.Length));
     }
-    public Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int size, CancellationToken ct)
+    public Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int size, CancellationToken ct, string? search = null)
     {
         Reads++;
         var rows = Tenants.Where(t => status is null || t.Status == status).OrderBy(t => t.TenantId).ToArray();

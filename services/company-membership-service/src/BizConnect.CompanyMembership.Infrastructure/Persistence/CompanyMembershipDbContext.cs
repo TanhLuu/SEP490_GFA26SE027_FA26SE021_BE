@@ -46,6 +46,10 @@ public class CompanyMembershipDbContext : DbContext
     public DbSet<MembershipPackagePromotion> MembershipPackagePromotions => Set<MembershipPackagePromotion>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) => optionsBuilder.UsePersonalDataIndexes();
+    [DbFunction("translate", IsBuiltIn = true)]
+    public static string Translate(string text, string from, string to) =>
+        throw new NotSupportedException("For PostgreSQL queries only.");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

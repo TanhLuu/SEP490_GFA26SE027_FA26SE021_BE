@@ -61,12 +61,22 @@ public static class ConnectionRules
         connection.ClosedAt = now.ToUniversalTime();
         connection.Version = checked(connection.Version + 1);
     }
+    // Only the original sender waits after withdrawal or rejection. Closing is mutual.
+    public static DateTimeOffset? RetryAt(this Connection connection, Guid company, TimeSpan cooldown) =>
+        connection.Status switch
+        {
+            ConnectionStatus.CANCELLED or ConnectionStatus.DECLINED when company == connection.RequestedByCompanyId
+                => connection.ClosedAt + cooldown,
+            ConnectionStatus.CLOSED => connection.ClosedAt + cooldown,
+            _ => null
+        };
+
     public static void RequestAgain(this Connection connection, Guid requester, DateTimeOffset now, TimeSpan cooldown)
     {
         if (!connection.Pair().Contains(requester)) throw new NetworkingRuleViolation("CONNECTION_PARTICIPANT_REQUIRED");
         if (connection.Status is not (ConnectionStatus.DECLINED or ConnectionStatus.CLOSED or ConnectionStatus.CANCELLED))
             throw new NetworkingRuleViolation("CONNECTION_REOPEN_POLICY_REQUIRED", true);
-        if (connection.ClosedAt is null || now < connection.ClosedAt.Value + cooldown)
+        if (connection.ClosedAt is null || now < connection.RetryAt(requester, cooldown))
             throw new NetworkingRuleViolation("CONNECTION_RETRY_COOLDOWN", true);
         connection.RequestedByCompanyId = requester;
         connection.RequestedAt = now.ToUniversalTime();

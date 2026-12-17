@@ -10,6 +10,7 @@ public sealed class Event
     public string? Description { get; set; }
     public ContentVisibility Visibility { get; set; }
     public EventStatus Status { get; set; } = EventStatus.DRAFT;
+    public EventFormat EventFormat { get; set; }
     public string? VenueName { get; set; }
     public string? AddressText { get; set; }
     public string? OnlineUrl { get; set; }

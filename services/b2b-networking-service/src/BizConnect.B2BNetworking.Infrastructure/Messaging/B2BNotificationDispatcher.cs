@@ -130,11 +130,15 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
             // An older invitation/connection notification must not announce a now-unavailable pair.
             if (connection.Status == ConnectionStatus.BLOCKED) return;
             using var payload = JsonDocument.Parse(message.Payload);
+            var invitation = message.EventType.EndsWith("Requested.v1", StringComparison.Ordinal);
+            if (invitation && (connection.Status != ConnectionStatus.PENDING ||
+                !payload.RootElement.TryGetProperty("Version", out var version) ||
+                !version.TryGetInt64(out var sentVersion) || sentVersion != connection.Version)) return;
             var requester = payload.RootElement.TryGetProperty("RequestedByCompanyId", out var property) ? property.GetGuid() : connection.RequestedByCompanyId;
-            companies = message.EventType.EndsWith("Requested.v1", StringComparison.Ordinal)
+            companies = invitation
                 ? [requester == connection.CompanyAId ? connection.CompanyBId : connection.CompanyAId]
                 : [connection.CompanyAId, connection.CompanyBId];
-            (topic, title) = ("B2B_CONNECTION_UPDATED", message.EventType.EndsWith("Requested.v1", StringComparison.Ordinal) ? "Bạn nhận được lời mời kết nối doanh nghiệp" : "Kết nối doanh nghiệp được cập nhật");
+            (topic, title) = ("B2B_CONNECTION_UPDATED", invitation ? "Bạn nhận được lời mời kết nối doanh nghiệp" : "Kết nối doanh nghiệp được cập nhật");
         }
         var recipients = new List<Guid>();
         foreach (var company in companies.Distinct())

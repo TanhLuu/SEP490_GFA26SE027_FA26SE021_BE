@@ -24,10 +24,10 @@ public sealed class SaveProductCategoryCommandHandlerTests
         public List<ProductCategory> Items = [];
         public (Guid, long) Deleted;
         public Task<IReadOnlyList<ProductCategory>> ActiveTreeAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ProductCategory>>(Items);
-        public Task<PagedResult<ProductCategory>> ListAsync(string? search, bool? active, Guid? parent, bool rootsOnly, int page, int size, CancellationToken ct) { (Search, Active, Parent, Page, Size) = (search, active, parent, page, size); return Task.FromResult(new PagedResult<ProductCategory>([], page, size, 0)); }
+        public Task<PagedResult<ProductCategoryItem>> ListAsync(string? search, bool? active, Guid? parent, bool rootsOnly, int page, int size, CancellationToken ct) { (Search, Active, Parent, Page, Size) = (search, active, parent, page, size); return Task.FromResult(new PagedResult<ProductCategoryItem>([], page, size, 0)); }
         public Task<T> TransactionAsync<T>(Func<Task<T>> action, CancellationToken ct) => action();
         public Task<ProductCategory?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.SingleOrDefault(x => x.ProductCategoryId == id));
-        public Task<bool> HasChildrenAsync(Guid id, CancellationToken ct) => Task.FromResult(Items.Any(x => x.ParentId == id));
+        public Task<bool> HasChildrenAsync(Guid id, CancellationToken ct, bool activeOnly = false) => Task.FromResult(Items.Any(x => x.ParentId == id && (!activeOnly || x.IsActive)));
         public Task<bool> IsUsedAsync(Guid id, CancellationToken ct) => Task.FromResult(Used.Contains(id));
         public HashSet<Guid> Used = [];
         public Task<bool> HasDuplicateAsync(ProductCategory item, CancellationToken ct) => Task.FromResult(Items.Any(x => x.ProductCategoryId != item.ProductCategoryId &&
@@ -41,11 +41,22 @@ public sealed class SaveProductCategoryCommandHandlerTests
     public async Task BusinessCannotManage() { _actor.Role = "BUSINESS_OWNER"; await Expect.Failure(() => Save(), "PRODUCT_CATEGORY_ADMIN_REQUIRED"); Assert.Equal(0, _store.Writes); }
 
     [Fact]
+    public async Task CannotEnableChildUntilAdminReopensGroup()
+    {
+        var group = await Save(input: new("FOOD", "Food", SortOrder: 1, IsActive: false));
+        var child = await Save(input: new("RICE", "Rice", group.ProductCategoryId, IsActive: false));
+        var enable = new ProductCategoryInput("RICE", "Rice", group.ProductCategoryId, ExpectedVersion: child.Version);
+        await Expect.Failure(() => Save(child.ProductCategoryId, enable), "PRODUCT_CATEGORY_INACTIVE");
+    }
+
+    [Fact]
     public async Task SuperAdminCreatesRootCategory()
     {
         var item = await Save();
 
         Assert.Equal(("FOOD", "Food", (Guid?)null), (item.Code, item.Name, item.ParentId));
+        Assert.True(item.IsActive);
+        Assert.False(item.IsAvailable);
         Assert.Single(_store.Items);
         Assert.Equal(1, _store.Writes);
     }

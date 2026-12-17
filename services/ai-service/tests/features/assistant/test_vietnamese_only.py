@@ -20,7 +20,7 @@ from app.models import AiExecution
 
 
 def test_assistant_prompt_versions_fit_the_execution_column():
-    prompts = [synthesis_contract(Settings())[0]]
+    prompts = [synthesis_contract()[0]]
     prompts.extend(reply_prompt('ANSWER_DIRECTLY', act) for act in ('GREETING', 'ACK', 'CLOSE', 'IDENTITY', 'HELP'))
     prompts.extend(reply_prompt(mode) for mode in ('ASK_CLARIFICATION', 'OUT_OF_SCOPE'))
     limit = AiExecution.__table__.c.prompt_version.type.length
@@ -32,7 +32,7 @@ def test_assistant_prompt_versions_fit_the_execution_column():
 def test_output_language_is_always_vietnamese(message):
     state = json.dumps({'state': {'recent_user_requests': []}})
     assert json.loads(generation_question(message, 'Tóm tắt tài liệu', state))['response_language'] == 'vi'
-    assert 'BẮT BUỘC viết phần giải thích bằng tiếng Việt' in language_instruction(message)
+    assert 'BẮT BUỘC viết phần giải thích bằng tiếng Việt' in language_instruction()
 
 
 @pytest.mark.parametrize('message', ['Tóm tắt nội dung chính bằng tiếng Việt.', 'tom tat noi dung chinh bang tieng viet'])
@@ -49,7 +49,7 @@ def test_vietnamese_overview_keeps_fast_path(message):
 ])
 def test_validator_rejects_english_prose_even_in_mixed_answers(text):
     with pytest.raises(ExecutionError):
-        validate_preferred_language(text, 'vi', 'The fee is 2000000 VND.', ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        validate_preferred_language(text, ErrorCode.ASSISTANT_INVALID_RESPONSE)
 
 
 @pytest.mark.parametrize('text', [
@@ -60,13 +60,13 @@ def test_validator_rejects_english_prose_even_in_mixed_answers(text):
     'API key',
 ])
 def test_validator_preserves_names_and_technical_terms(text):
-    assert validate_preferred_language(text, 'vi', text, ErrorCode.ASSISTANT_INVALID_RESPONSE) == text
+    assert validate_preferred_language(text, ErrorCode.ASSISTANT_INVALID_RESPONSE) == text
 
 
 @pytest.mark.parametrize('act', ['GREETING', 'ACK', 'CLOSE', 'IDENTITY', 'HELP'])
 def test_server_owned_responses_remain_vietnamese(act):
     from app.core.vietnamese_policy import is_vietnamese_prose
-    assert is_vietnamese_prose(scope_response('AI', 'ANSWER_DIRECTLY', act))
+    assert is_vietnamese_prose(scope_response('ANSWER_DIRECTLY', act))
 
 
 @pytest.mark.parametrize('question', ['Please summarize the document.', 'Show Sales Data.', 'Do not go.', 'Good Morning!'])
@@ -118,7 +118,7 @@ async def test_sensitive_requests_are_rejected_before_conversation_or_retrieval(
 ])
 def test_security_guidance_remains_in_scope(question):
     assert not explicit_sensitive_lookup(question)
-    assert validate_preferred_language(question, 'vi', question, ErrorCode.ASSISTANT_INVALID_RESPONSE) == question
+    assert validate_preferred_language(question, ErrorCode.ASSISTANT_INVALID_RESPONSE) == question
 
 
 @pytest.mark.parametrize('duplicate', [False, True])

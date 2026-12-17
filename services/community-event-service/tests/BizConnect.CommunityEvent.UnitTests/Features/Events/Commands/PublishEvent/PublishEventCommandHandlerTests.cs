@@ -37,4 +37,18 @@ public sealed class PublishEventCommandHandlerTests
         Assert.Equal(1, _w.Store.Flushes);
         Assert.Single(_w.Unit.Messages);
     }
+    [Theory]
+    [InlineData(EventFormat.ONLINE, "EVENT_LINK_REQUIRED")]
+    [InlineData(EventFormat.OFFLINE, "EVENT_LOCATION_REQUIRED")]
+    public async Task DraftRequiresCompleteLocationBeforePublishing(EventFormat format, string code)
+    {
+        var e = _w.Store.SeedEvent();
+        e.EventFormat = format;
+        e.AddressText = null;
+        if (format == EventFormat.ONLINE) e.VenueName = null;
+        var error = await Assert.ThrowsAsync<InputValidationException>(() => Publish(new(TestData.Tenant, e.EventId, new(e.Version))));
+        Assert.Equal(code, error.Code);
+        Assert.Equal(EventStatus.DRAFT, e.Status);
+        Assert.Empty(_w.Unit.Messages);
+    }
 }

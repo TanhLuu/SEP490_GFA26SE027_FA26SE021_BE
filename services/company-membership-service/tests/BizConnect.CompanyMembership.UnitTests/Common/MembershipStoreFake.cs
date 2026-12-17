@@ -18,7 +18,11 @@ public sealed class FakeMemberships(FakeCompanyStore store) : IMembershipStore
         var rows=await store.ListAsync<MembershipInvitation>(i=>(tenant==null || i.TenantId==tenant) && (company==null || i.CompanyId==company),ct);
         return Page(rows.Where(i=>status==null || MembershipInvitationRules.EffectiveStatus(i,now)==status).OrderByDescending(i=>i.CreatedAt).ThenBy(i=>i.InvitationId.ToString("D"),StringComparer.Ordinal),page,size);
     }
-    public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenant,ActiveStatus? status,int page,int size,CancellationToken ct) => Page((await store.ListAsync<MembershipPackage>(p=>p.TenantId==tenant && (status==null || p.Status==status),ct)).OrderBy(p=>p.Code).ThenBy(p=>p.PackageId.ToString("D"),StringComparer.Ordinal),page,size);
+    public Task<MembershipPage<Membership>> MembersAsync(Guid tenantId, MembershipStatus? status, DateTimeOffset? endsBefore, string? search, int page, int size, CancellationToken ct) =>
+        Task.FromResult(Page(store.Rows<Membership>().Where(m => m.TenantId == tenantId && (status == null || m.Status == status) &&
+            (endsBefore == null || m.EndsAt <= endsBefore) && (string.IsNullOrWhiteSpace(search) || store.Rows<Company>().Any(c => c.CompanyId == m.CompanyId && (c.DisplayName.Contains(search) || c.LegalName.Contains(search)))))
+            .OrderBy(m => m.MembershipId), page, size));
+    public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenant,ActiveStatus? status,int page,int size,CancellationToken ct, string? search = null, string? billingCycle = null) => Page((await store.ListAsync<MembershipPackage>(p=>p.TenantId==tenant && (status==null || p.Status==status) && (billingCycle == null || p.BillingCycle == billingCycle) && (string.IsNullOrWhiteSpace(search) || p.Name.Contains(search) || p.Code.Contains(search)),ct)).OrderBy(p=>p.Code).ThenBy(p=>p.PackageId.ToString("D"),StringComparer.Ordinal),page,size);
     public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenant,MembershipApplicationStatus? status,string? search,int page,int size,DateTimeOffset now,CancellationToken ct)
     {
         var companies=store.Rows<Company>().Where(c=>string.IsNullOrWhiteSpace(search) || c.TaxId==search.Trim() || c.LegalName.Contains(search) || c.DisplayName.Contains(search)).Select(c=>c.CompanyId).ToArray();

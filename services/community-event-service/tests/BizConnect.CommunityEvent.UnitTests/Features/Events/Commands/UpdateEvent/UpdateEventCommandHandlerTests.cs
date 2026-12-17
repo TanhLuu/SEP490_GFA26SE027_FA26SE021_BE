@@ -109,4 +109,44 @@ public sealed class UpdateEventCommandHandlerTests
         await Assert.ThrowsAsync<ForbiddenException>(() => handler.Handle(new(TestData.Tenant, e.EventId, new(e.Version, TestData.EventConfig() with { Title = "Changed" })), default));
         Assert.Equal("Business meeting", e.Title);
     }
+
+    [Fact]
+    public async Task PublishedFormatCannotChange()
+    {
+        var e = world.Store.SeedEvent(EventStatus.PUBLISHED);
+        var changes = TestData.EventConfig() with { EventFormat = EventFormat.ONLINE, VenueName = null, AddressText = null, OnlineUrl = "https://meet.example.org" };
+        var error = await Assert.ThrowsAsync<EventStateException>(() => Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default));
+        Assert.Equal("EVENT_FORMAT_LOCKED", error.Code);
+    }
+
+    [Fact]
+    public async Task LiveEventCannotMoveToAnotherHall()
+    {
+        var e = world.Store.SeedEvent(EventStatus.CLOSED);
+        world.Clock.Now = e.StartsAt;
+        var changes = TestData.EventConfig() with { VenueName = "Other hall" };
+        var error = await Assert.ThrowsAsync<EventStateException>(() => Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default));
+        Assert.Equal("EVENT_LOCATION_LOCKED", error.Code);
+    }
+
+    [Fact]
+    public async Task LiveMeetingCanReplaceItsLinkWithoutSendingItInNotifications()
+    {
+        var e = world.Store.SeedEvent(EventStatus.OPEN);
+        e.EventFormat = EventFormat.ONLINE;
+        e.VenueName = e.AddressText = null;
+        e.OnlineUrl = "https://meet.example.org/old";
+        world.Store.SeedRegistration(e);
+        var waiting = world.Store.SeedRegistration(e, occupied: 2);
+        waiting.AccountId = Guid.NewGuid();
+        e.Status = EventStatus.CLOSED;
+        world.Clock.Now = e.StartsAt;
+        var changes = TestData.EventConfig() with { EventFormat = EventFormat.ONLINE, VenueName = null, AddressText = null, OnlineUrl = "https://meet.example.org/new" };
+        var result = await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default);
+        Assert.Equal(changes.OnlineUrl, result.OnlineUrl);
+        var payload = Assert.Single(world.Unit.Messages).Payload;
+        Assert.Contains(TestData.Account.ToString(), payload);
+        Assert.DoesNotContain(waiting.AccountId.ToString(), payload);
+        Assert.DoesNotContain("meet.example.org", payload);
+    }
 }

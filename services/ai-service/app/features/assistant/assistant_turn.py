@@ -12,6 +12,19 @@ from app.core.errors import ErrorCode, ExecutionError
 PLANNING_CAPABILITY = 'assistant.understanding'
 
 
+def role_question(message, context):
+    """Carry only the requested role across an explicit change of department."""
+    if context.get('last_answer_source') != 'DOCUMENTS' or context.get('pending_question'):
+        return None
+    prior = re.fullmatch(r'(trưởng|phó) (ban|phòng|nhóm|tổ) [^\d?.,!]{1,65} là ai[?]?',
+                         context.get('topic_hint') or '', re.I)
+    follow = re.fullmatch(r'còn (bên|ban|phòng|nhóm|tổ) ([^\d?.,!]{1,65}) thì sao[?]?', message, re.I)
+    if prior and follow:
+        group = prior[2] if follow[1].casefold() == 'bên' else follow[1]
+        return f'{prior[1]} {group} {follow[2]} là ai?'
+    return None
+
+
 def _clip(value, limit):
     if len(value) <= limit:
         return value
@@ -144,7 +157,7 @@ def grounded_reference(history, budget):
     return None
 
 
-def turn_source(assistant,user):
+def turn_source(assistant):
     return 'DOCUMENTS' if getattr(assistant, 'citations', ()) else 'CHAT'
 
 
@@ -157,7 +170,7 @@ def active_history_users(history,selected,source):
     if source=='CHAT':return users
     active=[];documents=None
     for index,(assistant,user) in enumerate(zip(history[:len(selected):2],history[1:len(selected):2])):
-        kind=turn_source(assistant,user)
+        kind=turn_source(assistant)
         if kind not in {'CHAT',source}:break
         if kind=='DOCUMENTS':
             ids={c.get('external_document_id') for c in assistant.citations if isinstance(c,dict) and c.get('external_document_id')}
@@ -208,7 +221,7 @@ def planning_command(request, message, settings, history):
         for assistant,user in zip(history[:len(selected):2],history[1:len(selected):2]):
             if assistant.execution_id!=user.execution_id:
                 break
-            kind=turn_source(assistant,user)
+            kind=turn_source(assistant)
             if kind!='CHAT':source=kind;break
         data=json.loads(state);data['state']['last_answer_source']=source
         scoped=active_history_users(history,selected,source)
@@ -216,7 +229,8 @@ def planning_command(request, message, settings, history):
         data['state']['topic_hint'] = next((user for user in reversed(scoped)
             if not needs_previous_context(user)), scoped[-1] if scoped else None)
         state=json.dumps(data,ensure_ascii=False,separators=(',',':'))
-    if (selected and needs_previous_context(message, same_subject_only=True)
+    from app.features.assistant.reference_evidence import table_followup
+    if (selected and (needs_previous_context(message, same_subject_only=True) or table_followup(message, hint))
             and json.loads(state)['state'].get('last_answer_source') == 'DOCUMENTS'):
         data = json.loads(state)
         # Sharing the same history allowance prevents a second unbounded

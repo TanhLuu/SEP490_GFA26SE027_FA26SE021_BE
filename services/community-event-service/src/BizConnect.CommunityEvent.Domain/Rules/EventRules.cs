@@ -58,6 +58,13 @@ public static class EventRules
         if (entity.Status is not (EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED))
             throw new EventStateException("Published configuration is immutable.");
         ArgumentNullException.ThrowIfNull(c);
+        if (now >= entity.EndsAt)
+            throw new EventStateException(code: "EVENT_ENDED");
+        if (entity.EventFormat != c.EventFormat)
+            throw new EventStateException(code: "EVENT_FORMAT_LOCKED");
+        if (now >= entity.StartsAt && entity.EventFormat == EventFormat.OFFLINE &&
+            (entity.VenueName != c.VenueName?.Trim() || entity.AddressText != c.AddressText?.Trim()))
+            throw new EventStateException(code: "EVENT_LOCATION_LOCKED");
         if (c.PaymentRequired != entity.PaymentRequired || c.PaymentRequired && c.FeeAmount != entity.FeeAmount || c.Visibility != entity.Visibility)
             throw new EventStateException("Fee and audience cannot change after publishing.", "EVENT_PUBLISHED_TERMS_LOCKED");
         var timesChanged = c.StartsAt.ToUniversalTime() != entity.StartsAt || c.EndsAt.ToUniversalTime() != entity.EndsAt ||
@@ -74,13 +81,35 @@ public static class EventRules
         return before != (entity.StartsAt, entity.EndsAt, entity.VenueName, entity.AddressText, entity.OnlineUrl);
     }
 
+    private static void ValidateLocation(EventFormat format, string? venue, string? address, string? url, bool required)
+    {
+        if (format == EventFormat.OFFLINE)
+        {
+            InputValidation.Require(url is null, "EVENT_FORMAT_MISMATCH", "onlineUrl");
+            if (required)
+            {
+                InputValidation.Require(!string.IsNullOrWhiteSpace(venue), "EVENT_LOCATION_REQUIRED", "venueName");
+                InputValidation.Require(!string.IsNullOrWhiteSpace(address), "EVENT_LOCATION_REQUIRED", "addressText");
+            }
+            return;
+        }
+
+        InputValidation.Require(format == EventFormat.ONLINE, "EVENT_FORMAT_INVALID", "eventFormat");
+        InputValidation.Require(venue is null && address is null, "EVENT_FORMAT_MISMATCH", "eventFormat");
+        if (required)
+            InputValidation.Require(!string.IsNullOrWhiteSpace(url), "EVENT_LINK_REQUIRED", "onlineUrl");
+        if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo)))
+            throw new InputValidationException("EVENT_URL_INVALID", "onlineUrl");
+    }
+
     private static void Apply(Event entity, EventConfiguration c, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(c);
         InputValidation.Text(c.Title, 250, "title", required: true);
         InputValidation.Text(c.Description, 10000, "description", multiline: true);
-        InputValidation.Text(c.AddressText, 500, "addressText");
-        InputValidation.Text(c.VenueName, 200, "venueName");
+        var address = InputValidation.Text(c.AddressText, 500, "addressText");
+        var venue = InputValidation.Text(c.VenueName, 200, "venueName");
         var onlineUrl = InputValidation.Text(c.OnlineUrl, 1000, "onlineUrl");
         if (c.StartsAt >= c.EndsAt || (c.RegistrationOpensAt is not null && c.RegistrationClosesAt is not null && c.RegistrationOpensAt >= c.RegistrationClosesAt) || c.RegistrationClosesAt > c.StartsAt || c.RegistrationOpensAt >= c.StartsAt)
             throw new InputValidationException("EVENT_TIME_INVALID", "endsAt");
@@ -88,8 +117,7 @@ public static class EventRules
             throw new InputValidationException("EVENT_CAPACITY_INVALID", "capacity");
         if (c.Visibility is not (ContentVisibility.MEMBERS_ONLY or ContentVisibility.PUBLIC))
             throw new InputValidationException("EVENT_VISIBILITY_INVALID", "visibility");
-        if (onlineUrl is not null && (!Uri.TryCreate(onlineUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http") || !string.IsNullOrEmpty(uri.UserInfo)))
-            throw new InputValidationException("EVENT_URL_INVALID", "onlineUrl");
+        ValidateLocation(c.EventFormat, venue, address, onlineUrl, entity.Status != EventStatus.DRAFT);
         if (c.Schedule?.Count > 200)
             throw new InputValidationException("EVENT_SCHEDULE_INVALID", "schedule");
         var schedule = (c.Schedule ?? []).Select(i => EventScheduleItemRules.Create(entity.EventId, i, c.StartsAt, c.EndsAt)).ToArray();
@@ -104,8 +132,9 @@ public static class EventRules
         entity.EndsAt = c.EndsAt.ToUniversalTime();
         entity.RegistrationOpensAt = c.RegistrationOpensAt?.ToUniversalTime();
         entity.RegistrationClosesAt = c.RegistrationClosesAt?.ToUniversalTime();
-        entity.VenueName = c.VenueName;
-        entity.AddressText = c.AddressText;
+        entity.EventFormat = c.EventFormat;
+        entity.VenueName = venue;
+        entity.AddressText = address;
         entity.OnlineUrl = onlineUrl;
         entity._schedule.Clear();
         entity._schedule.AddRange(schedule);
@@ -118,7 +147,7 @@ public static class EventRules
         {
             Fee(entity.PaymentRequired, entity.FeeAmount);
             InputValidation.Require(entity.StartsAt > now, "EVENT_TIME_INVALID", "startsAt");
-            InputValidation.Require(!string.IsNullOrWhiteSpace(entity.VenueName) || !string.IsNullOrWhiteSpace(entity.AddressText) || !string.IsNullOrWhiteSpace(entity.OnlineUrl), "EVENT_LOCATION_REQUIRED", "venueName");
+            ValidateLocation(entity.EventFormat, entity.VenueName, entity.AddressText, entity.OnlineUrl, required: true);
         }
 
         // To open earlier than scheduled, the organizer moves the opening time.

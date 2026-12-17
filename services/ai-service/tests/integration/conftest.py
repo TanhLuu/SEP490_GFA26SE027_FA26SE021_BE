@@ -65,9 +65,9 @@ def postgres():
 class ModelHttp:
     def __init__(self):
         self.calls = []
-        self.routing_outputs = []
         self.query_outputs = []
         self.translation_outputs = []
+        self.support_outputs = []
         self.answer_outputs = []
         self.review_outputs = []
         self.operation_outputs = []
@@ -80,9 +80,7 @@ class ModelHttp:
         if request.url.path.endswith("/embeddings"):
             return httpx.Response(200, json={"data": [{"index": i, "embedding": [1.0, .5, .25]} for i, _ in enumerate(body["input"])]})
         properties = body.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {})
-        if "route" in properties:
-            content = self.routing_outputs.pop(0) if self.routing_outputs else {"route": "DOCUMENTS"}
-        elif "operation" in properties:
+        if "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:
             original = json.loads(body["messages"][-1]["content"])["search_question"]
@@ -93,6 +91,8 @@ class ModelHttp:
             content = self.answer_outputs.pop(0) if self.answer_outputs else {"sections": [{"text": ANSWER, "sources": [1]}]}
             if callable(content):
                 content = content(json.loads(body["messages"][-1]["content"])["sources"])
+        elif "support" in properties:
+            content = self.support_outputs.pop(0) if self.support_outputs else {"meaning": "fixture", "support": "YES", "unsupported_detail": "NONE"}
         elif "verdict" in properties:
             sources=json.loads(body['messages'][-1]['content'])['sources']
             content = self.review_outputs.pop(0) if self.review_outputs else {
@@ -178,7 +178,8 @@ async def ai_host(postgres, tmp_path, monkeypatch):
     for name in list(os.environ):
         if name.startswith(("AI_", "ConnectionStrings__", "Database__")):
             monkeypatch.delenv(name)
-    settings = Settings(_env_file=None, AI_ENVIRONMENT="Test", AI_CHAT_ENGINE="native", AI_CONTEXT_SPLITTER="native",
+    engine = os.environ.get('BIZCONNECT_TEST_ENGINE', 'native')
+    settings = Settings(_env_file=None, AI_ENVIRONMENT="Test", AI_CHAT_ENGINE=engine, AI_CONTEXT_SPLITTER=engine,
         ConnectionStrings__DefaultConnection=f"postgresql+asyncpg://integration_app:integration-only@{host}:{port}/{db_name}",
         ConnectionStrings__DatabaseAdmin=f"postgresql+asyncpg://postgres:integration-admin@{host}:{port}/{db_name}",
         AI_IAM_ISSUER="integration-iam", AI_IAM_AUDIENCE="ai-integration", AI_IAM_EXPECTED_KID="integration-key",
@@ -194,6 +195,15 @@ async def ai_host(postgres, tmp_path, monkeypatch):
         original(self, settings, capacity, http_transport=httpx.MockTransport(models.handle))
 
     monkeypatch.setattr(openai_compatible.OpenAiCompatibleTransport, "__init__", transport_init)
+    if engine == 'langchain':
+        import langchain_openai
+        chat = langchain_openai.ChatOpenAI
+        # Bind the test provider at call time so live fixtures can replace its handler.
+        async def forward_chat(request):
+            return await models.handle(request)
+        chat_client = httpx.AsyncClient(transport=httpx.MockTransport(forward_chat))
+        monkeypatch.setattr(langchain_openai, 'ChatOpenAI',
+                            lambda **kwargs: chat(http_async_client=chat_client, **kwargs))
     app = create_app(settings)
     try:
         async with app.router.lifespan_context(app):
@@ -207,6 +217,8 @@ async def ai_host(postgres, tmp_path, monkeypatch):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://ai.integration.test") as client:
                 yield AiTestHost(app, client, settings, key, models)
     finally:
+        if engine == 'langchain':
+            await chat_client.aclose()
         admin = await asyncpg.connect(host=host, port=port, database="postgres", user="postgres", password="integration-admin")
         try:
             await admin.execute(f'DROP DATABASE "{db_name}" WITH (FORCE)')
