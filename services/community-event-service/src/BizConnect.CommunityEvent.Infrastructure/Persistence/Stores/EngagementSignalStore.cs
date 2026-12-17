@@ -14,10 +14,12 @@ public sealed class EngagementSignalStore(CommunityEventDbContext db) : IEngagem
         var captured = await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT transaction_timestamp() AS \"Value\"").SingleAsync(ct);
         var(tenant, company, start, end) = (r.Tenant, r.Company, r.Start, r.End);
         var periods = r.MembershipPeriods ?? [];
+        // A check-in at an event the organiser later cancelled is not participation, as it is not an opportunity either.
         var attended = await (
             from a in db.Attendances.AsNoTracking()join reg in db.EventRegistrations on a.RegistrationId equals reg.RegistrationId
             join e in db.Events on a.EventId equals e.EventId
             where reg.EventId == e.EventId && e.TenantId == tenant && reg.CompanyId == company && a.CheckedInAt >= start && a.CheckedInAt < end
+                && e.Status != EventStatus.CANCELLING && e.Status != EventStatus.CANCELLED
             select e.EventId).Distinct().CountAsync(ct);
         var surveys = await (
             from response in db.SurveyResponses.AsNoTracking()join survey in db.Surveys on response.SurveyId equals survey.SurveyId

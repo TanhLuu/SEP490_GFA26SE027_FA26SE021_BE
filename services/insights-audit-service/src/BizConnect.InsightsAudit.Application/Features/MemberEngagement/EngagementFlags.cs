@@ -26,11 +26,17 @@ public interface IEngagementClassifier
 
 public interface IEngagementFlagStore
 {
-    Task<IReadOnlyDictionary<Guid, MemberEngagementFlag>> LatestAsync(Guid tenant, CancellationToken ct);
+    /// <summary>The latest flag of each of these members (a member skipped in later runs keeps its earlier flag).</summary>
+    Task<IReadOnlyDictionary<Guid, MemberEngagementFlag>> LatestAsync(Guid tenant, IReadOnlyCollection<Guid> companies, CancellationToken ct);
     Task<MemberEngagementFlag?> LatestForAsync(Guid tenant, Guid company, CancellationToken ct);
     Task<EngagementEvaluation?> LastEvaluationAsync(Guid tenant, CancellationToken ct);
     /// <summary>Replaces the day's evaluation and preserves existing flags for members skipped in the rerun.</summary>
     Task SaveAsync(EngagementEvaluation evaluation, IReadOnlyList<MemberEngagementFlag> flags, IReadOnlySet<Guid> skipped, CancellationToken ct);
+    /// <summary>
+    /// Replaces one member's flag of the day and attaches it to the association's latest evaluation, leaving the other
+    /// members and the evaluation time as they were. False when the association has never been evaluated.
+    /// </summary>
+    Task<bool> ReplaceMemberAsync(MemberEngagementFlag flag, CancellationToken ct);
     Task MarkAlertedAsync(IReadOnlyList<Guid> flagIds, DateTimeOffset at, CancellationToken ct);
     Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct);
 }
@@ -43,6 +49,18 @@ public interface IEngagementAlerts
 
 public sealed record EngagementEvaluationResult(Guid TenantId, DateTimeOffset EvaluatedAt, int Members, int NeedsAttention,
     int InsufficientData, int Skipped, int NewlyFlagged, string? ModelVersion);
+
+/// <summary>
+/// Result of "Làm mới dữ liệu". <c>Refreshed</c> is false when the data was refreshed less than 30 seconds ago (or another
+/// refresh of the association is running); <c>EvaluatedAt</c> then says when. <c>Evaluation</c> is set for the association.
+/// </summary>
+/// <summary>How many members an evaluation reads at once from the owner services (1 = one after another).</summary>
+public sealed record EngagementEvaluationOptions(int MaxParallelReads)
+{
+    public static readonly EngagementEvaluationOptions Sequential = new(1);
+}
+
+public sealed record EngagementRefreshResult(bool Refreshed, DateTimeOffset? EvaluatedAt, EngagementEvaluationResult? Evaluation = null);
 
 public sealed record EngagementFlagView(EngagementClassification Classification, double? Probability, IReadOnlyList<FlagReason> Reasons,
     IReadOnlyList<FlagActivity> Activities, int? DaysToTermEnd, bool AlreadyRenewed, DateTimeOffset EvaluatedAt);
@@ -117,4 +135,32 @@ public static class EngagementFlagJson
     public static FlagFeatures? Features(string json) { try { return JsonSerializer.Deserialize<FlagFeatures>(json, Json); } catch (JsonException) { return null; } }
     public static IReadOnlyList<FlagReason> Reasons(string json) { try { return JsonSerializer.Deserialize<FlagReason[]>(json, Json) ?? []; } catch (JsonException) { return []; } }
     public static EngagementModelView? Model(string? json) { if (json is null) return null; try { return JsonSerializer.Deserialize<EngagementModelView>(json, Json); } catch (JsonException) { return null; } }
+}
+
+/// <summary>One member's stored result, shared by the association evaluation and the single-member refresh.</summary>
+public static class EngagementFlagRow
+{
+    /// <summary>What to store for an observed member, or null when the classifier returned nothing for it.</summary>
+    public static (EngagementClassification Classification, double? Probability, IReadOnlyList<FlagReason> Reasons)? Outcome(
+        (EngagementClassification Classification, string Reason)? decision, ClassifiedMember? result, bool collectingOnly, FlagFeatures features)
+    {
+        if (decision is { } decided)
+            return (decided.Classification, null, [EngagementFlagText.Decided(decided.Reason)]);
+        if (result is not null)
+            return (result.Classification, result.Probability,
+                result.Reasons.Select(r => EngagementFlagText.Reason(r, features)).OfType<FlagReason>().ToArray());
+        if (collectingOnly)
+            return (EngagementClassification.INSUFFICIENT_DATA, null,
+                [new FlagReason("MODEL_NOT_READY", "NONE", "Đã ghi nhận số liệu; chưa có mô hình đủ điều kiện để phân loại.")]);
+        return null;
+    }
+
+    public static MemberEngagementFlag Create(Guid evaluationId, EngagementMember member, DateTimeOffset now, FlagFeatures features,
+        (EngagementClassification Classification, double? Probability, IReadOnlyList<FlagReason> Reasons) outcome) => new()
+    {
+        FlagId = Guid.NewGuid(), EvaluationId = evaluationId, TenantId = member.TenantId, CompanyId = member.CompanyId,
+        MembershipId = member.MembershipId, PeriodDate = EngagementFlagRules.PeriodDate(now), Classification = outcome.Classification,
+        Probability = outcome.Probability is { } p ? Math.Round((decimal)p, 4) : null, EvaluatedAt = now,
+        FeaturesJson = EngagementFlagJson.Write(features), ReasonsJson = EngagementFlagJson.Write(outcome.Reasons)
+    };
 }

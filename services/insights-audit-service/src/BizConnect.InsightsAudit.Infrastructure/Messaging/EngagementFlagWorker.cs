@@ -23,6 +23,12 @@ public sealed class EngagementFlagWorker(IServiceScopeFactory scopes, IConfigura
         if (poll is < 30 or > 3600) throw new InvalidOperationException("Invalid engagement classification poll interval.");
         var configured = (config.GetSection("OwnerSync:Schedule:TenantIds").Get<string[]>() ?? [])
             .Select(x => Guid.TryParse(x, out var id) ? id : Guid.Empty).Where(x => x != Guid.Empty).ToHashSet();
+        // After the host wakes up the whole stack restarts together: give the owner services time to become ready
+        // before a missed run is caught up, or every association would be skipped as unavailable.
+        var startupDelay = config.GetValue("EngagementFlags:Worker:StartupDelaySeconds", 120);
+        if (startupDelay is < 0 or > 3600) throw new InvalidOperationException("Invalid engagement classification startup delay.");
+        try { await Task.Delay(TimeSpan.FromSeconds(startupDelay), clock, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(poll));
         do
         {
@@ -47,12 +53,14 @@ public sealed class EngagementFlagWorker(IServiceScopeFactory scopes, IConfigura
         HashSet<Guid> tenants = [.. configured];
         using (var scope = scopes.CreateScope())
             tenants.UnionWith(await scope.ServiceProvider.GetRequiredService<IEngagementFlagStore>().KnownTenantsAsync(ct));
+        int classified = 0, unavailable = 0;
         foreach (var tenant in tenants)
         {
             try
             {
                 using var scope = scopes.CreateScope();
                 var result = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new EvaluateEngagementFlagsCommand(tenant), ct);
+                classified++;
                 log.LogInformation("Engagement classification {Tenant}: {Members} members, {Attention} need attention, {New} new, {Skipped} skipped",
                     tenant, result.Members, result.NeedsAttention, result.NewlyFlagged, result.Skipped);
             }
@@ -61,8 +69,14 @@ public sealed class EngagementFlagWorker(IServiceScopeFactory scopes, IConfigura
             {
                 // Package off, classifier/model unavailable or a source down: the association waits for the next run.
                 log.LogInformation("Engagement classification skipped for {Tenant}: {Code}", tenant, failure.Code);
+                if (failure.Kind is InsightsFailureKind.Unavailable or InsightsFailureKind.Timeout) unavailable++;
             }
             catch { log.LogWarning("Engagement classification failed for {Tenant}", tenant); }
+        }
+        if (!EngagementScheduleRules.CompletesRun(classified, unavailable))
+        {
+            log.LogWarning("Engagement classification classified no association ({Unavailable} sources unavailable); retry on next poll", unavailable);
+            return;
         }
         using var mark = scopes.CreateScope();
         await mark.ServiceProvider.GetRequiredService<IEngagementScheduleStore>().MarkRunAsync(started, ct);

@@ -16,6 +16,12 @@ public sealed class EngagementAssessmentFacts(OwnerProjectionSync owners,TimePro
         Dictionary<string,bool>? Availability=null,MembershipRenewalFact? Renewal=null,Period[]? MembershipPeriods=null,
         Dictionary<string,decimal>? OpportunityCounts=null,Context? Context=null);
     private sealed record Payment(Guid TenantId,Guid CompanyId,DateTimeOffset CapturedAt,int OverdueInvoices,DateTimeOffset? OldestDueAt);
+    private readonly CapabilityMemo capabilities=new(clock);
+    private Task<bool> Capability(Guid tenant,string code,CancellationToken ct)=>capabilities.GetAsync(tenant,code,async()=>
+    {
+        try {await access!.RequireAsync(tenant,code,ct);return true;}
+        catch(InsightsFailure error) when(error.Kind==InsightsFailureKind.Forbidden&&error.Code=="PACKAGE_CAPABILITY_DISABLED"){return false;}
+    });
     public async Task<MemberAssessmentFacts> ReadAsync(Guid tenant,Guid company,bool financialRead,Guid correlation,CancellationToken ct,DateTimeOffset? windowEnd=null)
     {
         // A completed minute includes today's activity without inventing future measurements.
@@ -66,11 +72,7 @@ public sealed class EngagementAssessmentFacts(OwnerProjectionSync owners,TimePro
         }
         if(access is not null)
         {
-            async Task<bool> Enabled(string code)
-            {
-                try {await access.RequireAsync(tenant,code,ct);return true;}
-                catch(InsightsFailure error) when(error.Kind==InsightsFailureKind.Forbidden&&error.Code=="PACKAGE_CAPABILITY_DISABLED"){return false;}
-            }
+            Task<bool> Enabled(string code)=>Capability(tenant,code,ct);
             var b2bAccess=Enabled("B2B_NETWORKING");var events=Enabled("EVENT_CREATION");var surveys=Enabled("SURVEYS");var votes=Enabled("VOTING");
             await Task.WhenAll(b2bAccess,events,surveys,votes);
             // Eligibility is evidence context, never a formula that assigns a score.

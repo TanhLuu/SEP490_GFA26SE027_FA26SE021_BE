@@ -63,16 +63,12 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
     {
         var issuer = config["OwnerSync:Issuer"]; var kid = config["OwnerSync:KeyId"]; var path = config["OwnerSync:PrivateKeyPath"];
         ReportingRules.Require(!string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(kid) && !string.IsNullOrWhiteSpace(path), "SOURCE_SIGNING_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
-        using var rsa = RSA.Create();
-        try
-        {
-            rsa.ImportFromPem(File.ReadAllText(path!));
-            ReportingRules.Require(rsa.KeySize >= 2048, "SOURCE_SIGNING_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
-            rsa.ExportParameters(true);
-        }
-        catch (Exception e) when (e is IOException or ArgumentException or CryptographicException) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_SIGNING_NOT_CONFIGURED"); }
+        var rsa = SigningKey.Get(path!);
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
-        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
+        // One RSA instance is shared by every request: signing is serialized (about a millisecond each).
+        lock (rsa)
+        {
+            return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = producer,
@@ -89,6 +85,7 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
                 { "exp", now + 120 }
             }
         });
+        }
     }
 
     internal async Task<T> GetAsync<T>(string producer, Guid? tenant, string path, Guid correlation, CancellationToken ct)

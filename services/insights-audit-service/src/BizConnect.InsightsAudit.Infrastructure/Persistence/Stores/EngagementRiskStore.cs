@@ -39,8 +39,8 @@ public sealed class EngagementRiskStore(InsightsAuditDbContext db, TimeProvider 
             .GroupBy(x => x.CompanyId).Select(g => g.OrderByDescending(x => x.CompletedAt).ThenByDescending(x => x.JobId).First()).ToArrayAsync(ct);
         var jobs = latest.ToDictionary(x => x.CompanyId);
         // Latest classification of each member (a member skipped in the last run keeps its previous flag).
-        var flags = (await db.MemberEngagementFlags.AsNoTracking().Where(x => x.TenantId == tenant).GroupBy(x => x.CompanyId)
-            .Select(g => g.OrderByDescending(x => x.PeriodDate).First()).ToArrayAsync(ct)).ToDictionary(x => x.CompanyId);
+        var flags = (await db.LatestEngagementFlags(tenant, roster.Select(m => m.CompanyId).ToArray()).ToArrayAsync(ct))
+            .ToDictionary(x => x.CompanyId);
         var evaluation = await db.EngagementEvaluations.AsNoTracking().Where(x => x.TenantId == tenant).OrderByDescending(x => x.PeriodDate).FirstOrDefaultAsync(ct);
         var monthEarlier = evaluation is null ? null : await db.EngagementEvaluations.AsNoTracking()
             .Where(x => x.TenantId == tenant && x.PeriodDate <= evaluation.PeriodDate.AddDays(-28)).OrderByDescending(x => x.PeriodDate).FirstOrDefaultAsync(ct);

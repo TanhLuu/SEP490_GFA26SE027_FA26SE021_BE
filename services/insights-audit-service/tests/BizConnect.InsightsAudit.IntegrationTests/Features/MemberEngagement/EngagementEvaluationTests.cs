@@ -118,6 +118,73 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
         Assert.Equal(1, sources.AlertsSent);
     }
 
+    [Fact]
+    public async Task RefreshingOneMemberChangesOnlyThatMemberAndKeepsTheReevaluationCooldown()
+    {
+        var quiet = sources.Add(0, previous: 5);
+        var active = sources.Add(5);
+        var initial = await EvaluateAsync();
+
+        clock.Now = clock.Now.AddMinutes(1);
+        sources.SetCurrent(quiet, 3);
+        var refreshed = await RefreshAsync($"/{quiet}/refresh");
+        var page = await DashboardAsync();
+
+        Assert.True(refreshed.Refreshed);
+        var member = page.Items.Single(row => row.CompanyId == quiet).Flag!;
+        Assert.Equal((EngagementClassification.NORMAL, clock.Now), (member.Classification, member.EvaluatedAt));
+        Assert.Equal(initial.EvaluatedAt, page.Items.Single(row => row.CompanyId == active).Flag!.EvaluatedAt);
+        Assert.Equal(initial.EvaluatedAt, page.Summary!.LastEvaluatedAt);
+        Assert.Equal(0, page.Summary.NeedsAttention);
+        Assert.False((await RefreshAsync($"/{quiet}/refresh")).Refreshed);
+        await ExpectErrorAsync(HttpStatusCode.TooManyRequests, "ENGAGEMENT_EVALUATION_TOO_SOON");
+
+        clock.Now = clock.Now.AddMinutes(10);
+        var rerun = await EvaluateAsync();
+        Assert.All((await DashboardAsync()).Items, row => Assert.Equal(rerun.EvaluatedAt, row.Flag!.EvaluatedAt));
+    }
+
+    [Fact]
+    public async Task AMemberRefreshedOnANewDayDoesNotBlockThatDaysEvaluation()
+    {
+        var quiet = sources.Add(0, previous: 5);
+        sources.Add(5);
+        await EvaluateAsync();
+
+        clock.Now = clock.Now.AddDays(1);
+        sources.SetCurrent(quiet, 2);
+        Assert.True((await RefreshAsync($"/{quiet}/refresh")).Refreshed);
+        var rerun = await EvaluateAsync();
+
+        var page = await DashboardAsync();
+        Assert.All(page.Items, row => Assert.Equal(rerun.EvaluatedAt, row.Flag!.EvaluatedAt));
+        Assert.Equal(EngagementClassification.NORMAL, page.Items.Single(row => row.CompanyId == quiet).Flag!.Classification);
+    }
+
+    [Fact]
+    public async Task RefreshingTheAssociationWorksInsideTheReevaluationCooldown()
+    {
+        sources.Add(0, previous: 5);
+        sources.Add(5);
+        await EvaluateAsync();
+
+        clock.Now = clock.Now.AddMinutes(1);
+        var refreshed = await RefreshAsync("/refresh");
+        Assert.True(refreshed.Refreshed);
+        Assert.Equal(2, refreshed.Evaluation!.Members);
+        Assert.Equal(refreshed.EvaluatedAt, (await DashboardAsync()).Summary!.LastEvaluatedAt);
+
+        clock.Now = clock.Now.AddSeconds(10);
+        Assert.False((await RefreshAsync("/refresh")).Refreshed);
+    }
+
+    private async Task<EngagementRefreshResult> RefreshAsync(string path)
+    {
+        using var response = await client.PostAsync(Route + path, null);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return Assert.IsType<EngagementRefreshResult>(await response.Content.ReadFromJsonAsync<EngagementRefreshResult>(Json));
+    }
+
     private async Task<EngagementEvaluationResult> EvaluateAsync()
     {
         using var response = await client.PostAsync(Route + "/evaluations", null);
@@ -150,6 +217,8 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
         public HashSet<Guid> Unavailable { get; } = [];
         public List<Guid> Classified { get; } = [];
         public int AlertsSent { get; private set; }
+
+        public void SetCurrent(Guid company, int current) => members[company] = members[company] with { Current = current };
 
         public Guid Add(int? current, int previous = 0, bool renewed = false)
         {
