@@ -39,7 +39,7 @@ public static class MatchingResponseValidation
                 company.Industries, x.Rank, x.LexicalScore, x.ScoreKind, MatchingEvidence.View(related),
                 TradeConditions.Evaluate(original.Subject.Classification, original.Subject.Trade, original.Subject.UnitName, related, original.UnitCatalog)), Post: related);
         }).ToArray();
-        var plan = supplyPlanCandidates is { } max ? SupplyPlans.Build(original.Subject,
+        var plan = !basic && supplyPlanCandidates is { } max ? SupplyPlans.Build(original.Subject,
             items.Where(x => x.Post is not null).Select(x => new SupplyCandidate(x.View.CompanyId, x.View.DisplayName, x.View.Rank, x.Post!, x.View.Conditions ?? [])),
             original.UnitCatalog, max) : null;
         // Uncontracted explanation text is deliberately not surfaced or used as a ranking input.

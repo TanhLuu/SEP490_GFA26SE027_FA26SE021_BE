@@ -71,7 +71,7 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
             }).ToArray();
         var items = valid.Take(k).Select(x => x.View).ToArray();
         var status = set.GeneratedAt is null || stale && items.Length == 0 ? "PENDING" : "READY";
-        var plan = status == "PENDING" ? null : SupplyPlans.Build(subjectView,
+        var plan = status == "PENDING" || basic ? null : SupplyPlans.Build(subjectView,
             valid.Where(x => x.Post is not null).Select(x => new SupplyCandidate(x.View.CompanyId, x.View.DisplayName, x.View.Rank, x.Post!, x.View.Conditions ?? [])),
             units, limits.SupplyPlanCandidates);
         // A basic list is labelled as such even when empty, so it is never shown as AI-verified.

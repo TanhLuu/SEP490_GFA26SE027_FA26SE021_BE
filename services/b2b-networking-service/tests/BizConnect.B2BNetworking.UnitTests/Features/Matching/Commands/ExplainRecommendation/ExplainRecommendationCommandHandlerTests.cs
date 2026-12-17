@@ -28,4 +28,35 @@ public sealed class ExplainRecommendationCommandHandlerTests
         () => new ExplainRecommendationCommandHandler(null!, null!, null!, new MatchingLimits())
             .Handle(new ExplainRecommendationCommand(_tenant, Guid.NewGuid(), Subject, Guid.Empty, Guid.Empty), default),
         "AI_EXPLANATION_INVALID_REQUEST");
+
+    [Fact]
+    public async Task BasicKeywordRecommendationCannotRequestAnAiExplanation()
+    {
+        var world = new RecommendationWorld();
+        var post = world.Partner.Posts!.Single();
+        world.Store.Set = new(null, null, TestData.T0,
+            [new(world.Partner.CompanyId, .8, world.Partner.SourceVersion, BasicMatching.ScoreKind, post.BusinessNeedId, post.SourceVersion)],
+            world.Need.Version, MatchingText.BasicVersionPrefix + "current");
+        var handler = new ExplainRecommendationCommandHandler(world.Builder(), world.Recommendations(), world.Ai, world.Limits);
+
+        await Expect.Failure(() => handler.Handle(new(world.Tenant, world.Owner, world.Need.BusinessNeedId, world.Partner.CompanyId, Guid.NewGuid()), default),
+            "AI_EXPLANATION_UNAVAILABLE");
+        Assert.Equal(0, world.Ai.ExplanationCalls);
+    }
+
+    [Fact]
+    public async Task ExplanationUsesTheExactStoredPostAndVersion()
+    {
+        var world = new RecommendationWorld();
+        var post = world.Partner.Posts!.Single();
+        world.Store.Set = new(null, null, TestData.T0,
+            [new(world.Partner.CompanyId, .8, world.Partner.SourceVersion, "LEXICAL_FTS", post.BusinessNeedId, post.SourceVersion)],
+            world.Need.Version, MatchingText.RecommendationVersionPrefix + "current");
+        var handler = new ExplainRecommendationCommandHandler(world.Builder(), world.Recommendations(), world.Ai, world.Limits);
+
+        var result = await handler.Handle(new(world.Tenant, world.Owner, world.Need.BusinessNeedId, world.Partner.CompanyId, Guid.NewGuid()), default);
+
+        Assert.Equal("Bài đối ứng đã được kiểm tra.", result.ExplanationText);
+        Assert.Equal((post.BusinessNeedId, (long?)post.SourceVersion), (world.Ai.ExplainedPostId, world.Ai.ExplainedPostVersion));
+    }
 }

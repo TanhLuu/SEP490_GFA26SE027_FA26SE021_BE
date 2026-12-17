@@ -50,10 +50,20 @@ public sealed class MatchingAi : IB2BMatchingAiClient
 {
     public RequestFailure? Failure { get; set; }
     public int Calls { get; private set; }
+    public int ExplanationCalls { get; private set; }
+    public Guid? ExplainedPostId { get; private set; }
+    public long? ExplainedPostVersion { get; private set; }
     public Task<AiMatchingResult> RecommendCompaniesForNeedAsync(MatchingContext context, CancellationToken ct)
     {
         Calls++;
         return Failure is not null ? throw Failure : Task.FromResult(new AiMatchingResult(context.TenantId, context.Subject.SubjectType, context.Subject.SubjectId, []));
+    }
+    public Task<RecommendationExplanationView> ExplainAsync(MatchingContext context, Guid company, Guid matchedPostId, long matchedPostVersion, Guid clientRequestId, CancellationToken ct)
+    {
+        ExplanationCalls++;
+        ExplainedPostId = matchedPostId;
+        ExplainedPostVersion = matchedPostVersion;
+        return Task.FromResult(new RecommendationExplanationView("Bài đối ứng đã được kiểm tra.", false));
     }
 }
 
