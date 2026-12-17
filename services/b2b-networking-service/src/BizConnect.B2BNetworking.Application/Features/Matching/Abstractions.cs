@@ -56,7 +56,7 @@ public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string 
     string? PackContentUnitName = null, string? CategoryCode = null, string? CategoryName = null,
     string? ParentCategoryName = null, string? ParentCategoryCode = null);
 /// <param name="Specification">The partner's own product specification, shown beside the subject's; not compared.</param>
-public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null);
+public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null, long SourceVersion = 0);
 /// <summary>A catalog unit with its standard conversion (one unit = <paramref name="FactorToBase"/> base units).</summary>
 public sealed record MatchingUnit(Guid UnitId, string Name, Guid? BaseUnitId = null, decimal? FactorToBase = null);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>
@@ -86,7 +86,7 @@ public sealed record AiMatchingResult(Guid TenantId, string SubjectType, Guid Su
 public interface IB2BMatchingAiClient
 {
     Task<AiMatchingResult> RecommendCompaniesForNeedAsync(MatchingContext context, CancellationToken ct);
-    Task<RecommendationExplanationView> ExplainAsync(MatchingContext context, Guid company, Guid clientRequestId, CancellationToken ct) =>
+    Task<RecommendationExplanationView> ExplainAsync(MatchingContext context, Guid company, Guid matchedPostId, long matchedPostVersion, Guid clientRequestId, CancellationToken ct) =>
         throw new RequestFailure(503, "AI_EXPLANATION_UNAVAILABLE");
 }
 public interface IMatchingContextStore
@@ -170,7 +170,8 @@ public static class MatchingText
     /// </summary>
     public static string CandidateSetVersion(IEnumerable<MatchingCompany> tenantCandidates, IEnumerable<Guid> excluded)
     {
-        var text = new StringBuilder();
+        // Re-evaluate cached lists after changing trade normalization and pair verification.
+        var text = new StringBuilder("direct-product-v3\n");
         foreach (var company in tenantCandidates.OrderBy(x => x.CompanyId))
             text.Append(company.CompanyId.ToString("N")).Append(':').Append(ProfileVersion(company)).Append('\n');
         text.Append('|');

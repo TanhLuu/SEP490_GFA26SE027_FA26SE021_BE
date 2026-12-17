@@ -13,9 +13,13 @@ public sealed class ExplainRecommendationCommandHandler(MatchingContextBuilder b
             throw new RequestFailure(400, "AI_EXPLANATION_INVALID_REQUEST");
         var need = await builder.ReadableNeedAsync(request.OwnerCompanyId, request.SubjectId, request.TenantId, ct);
         var stored = await recommendations.NeedViewAsync(need, request.TenantId, limits.TopK(limits.MaxTopK), ct);
-        if (!stored.Items.Any(x => x.CompanyId == request.RecommendedCompanyId))
+        var recommendation = stored.Items.SingleOrDefault(x => x.CompanyId == request.RecommendedCompanyId);
+        if (recommendation is null)
             throw new RequestFailure(404, "RECOMMENDATION_NOT_FOUND");
+        if (recommendation.ScoreKind == BasicMatching.ScoreKind)
+            throw new RequestFailure(503, "AI_EXPLANATION_UNAVAILABLE");
+        var related = recommendation.RelatedPost ?? throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
         var context = await builder.NeedAsync(request.OwnerCompanyId, request.SubjectId, request.TenantId, limits.MaxTopK, null, ct);
-        return await ai.ExplainAsync(context, request.RecommendedCompanyId, request.ClientRequestId, ct);
+        return await ai.ExplainAsync(context, request.RecommendedCompanyId, related.BusinessNeedId, related.SourceVersion, request.ClientRequestId, ct);
     }
 }

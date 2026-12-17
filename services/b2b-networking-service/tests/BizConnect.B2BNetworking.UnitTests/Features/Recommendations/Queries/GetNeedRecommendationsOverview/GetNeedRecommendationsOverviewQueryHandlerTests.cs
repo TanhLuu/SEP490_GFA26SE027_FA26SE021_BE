@@ -28,4 +28,26 @@ public sealed class GetNeedRecommendationsOverviewQueryHandlerTests
 
     [Fact]
     public async Task CompanyWithoutPostsGetsEmptyPage() => Assert.Empty((await Read()).Items);
+
+    [Fact]
+    public async Task BasicKeywordFallbackDoesNotProduceASupplyPlan()
+    {
+        var post = _w.Partner.Posts!.Single();
+        _w.Need.Quantity = 10;
+        _w.Need.UnitId = Guid.NewGuid();
+        _w.Store.Set = new(null, null, TestData.T0,
+            [new(_w.Partner.CompanyId, .8, _w.Partner.SourceVersion, BasicMatching.ScoreKind, post.BusinessNeedId, post.SourceVersion)],
+            _w.Need.Version, MatchingText.BasicVersionPrefix + "current");
+
+        var fallback = await _w.Recommendations().NeedViewAsync(_w.Need, _w.Tenant, _w.Limits.MaxTopK, default);
+        Assert.Null(fallback.SupplyPlan);
+
+        _w.Store.Set = _w.Store.Set with
+        {
+            CandidateSetVersion = MatchingText.RecommendationVersionPrefix + "current",
+            Items = [new(_w.Partner.CompanyId, .8, _w.Partner.SourceVersion, "LEXICAL_FTS", post.BusinessNeedId, post.SourceVersion)]
+        };
+        var screened = await _w.Recommendations().NeedViewAsync(_w.Need, _w.Tenant, _w.Limits.MaxTopK, default);
+        Assert.NotNull(screened.SupplyPlan);
+    }
 }

@@ -34,31 +34,40 @@ SA được xác minh từ IAM với SUPER_ADMIN @ PLATFORM và MFA, không dự
 
 ## Gợi ý và nhận xét
 
-Matching chỉ so BUY với SELL trong cùng hiệp hội, theo quyền hiện tại; không dùng hồ sơ chung thay bài đối ứng.
-Tiêu đề, mô tả, giá/cách tính, số lượng/đơn vị và thời gian giao hàng được dùng cho tìm kiếm; địa điểm vẫn là thông
-tin giao nhận nhưng không dùng chấm điểm. `profile8` (thêm quy cách, đóng gói, đơn tối thiểu vào văn bản bài) gửi hồ sơ giới thiệu và danh sách `posts` tách biệt, kèm mã
-bài/phiên bản. Không cắt phần cuối mô tả hoặc bỏ bài phía sau để vừa một hồ sơ gộp.
+Hệ thống chỉ so bài BUY với bài SELL còn hiệu lực trong cùng hiệp hội và trong phạm vi người xem có
+quyền. Bài đối ứng phải thuộc doanh nghiệp hội viên đủ điều kiện; bài đã ẩn, hết hạn hoặc bị loại không
+được đưa vào gợi ý. Hồ sơ giới thiệu doanh nghiệp không thay thế bài giao dịch.
 
-`relatedPost` (businessNeedId/title/direction) là đúng bài thắng mà AI đã chọn, không chọn lại theo từ khóa ở B2B.
-B2B lưu mã bài/phiên bản, kiểm tra lại trước khi hiển thị hoặc viết nhận xét; bài thay đổi thì xếp hàng cập nhật.
-Điểm là độ liên quan nội dung, không phải phần trăm đáp ứng. `conditions` gồm PRICE, QUANTITY, MIN_ORDER (chỉ khi
-bài bán có đơn tối thiểu), TIME với MET/NOT_MET/UNKNOWN, đánh giá theo góc nhìn chủ bài: bên mua hỏi "đủ nhu cầu
-chưa", bên bán hỏi "bán hết lô chưa". Câu QUANTITY NOT_MET có % đáp ứng; PRICE NOT_MET có % vượt ngân sách. Số lượng
-và đơn giá được quy đổi qua quy cách đóng gói của bài rồi quy đổi chuẩn của danh mục; không quy đổi được hoặc thiếu
-dữ liệu thì UNKNOWN. Không so địa điểm. Hai giá tổng chỉ so khi cùng số lượng sau quy đổi; ngân sách tổng so được
-với đơn giá bán nhân lượng mua. Không tự chia giá lô bán thành giá lẻ. Thông tin giao dịch vẫn tùy chọn.
+Xếp hạng dựa trên tiêu đề, chiều BUY/SELL, danh mục, quy cách sản phẩm và mô tả bài. Tìm kiếm dùng
+embedding khi khả dụng, kết hợp PostgreSQL FTS; nếu không có embedding thì dùng FTS. Giá, số lượng,
+đơn vị, thời gian và địa điểm không được trộn vào điểm liên quan sản phẩm. Sau bước tìm ứng viên, AI
+kiểm tra từng cặp xem hàng hóa/dịch vụ bên SELL có trực tiếp đáp ứng bài BUY không; danh mục con đã biết
+mà xung đột sẽ bị loại. Đây là gợi ý, không phải xác nhận chất lượng hay cam kết giao dịch.
 
-`relatedPost.specification` là quy cách của bài đối tác. `supplyPlan` (cả kết quả tìm ngay và danh sách lưu; null khi
-PENDING) là phương án tham khảo trên tối đa `SupplyPlanCandidates` (mặc định 10) gợi ý liên quan nhất:
-BUYER_SOURCING cho bài mua (gom nhiều nhà cung cấp, ít bên nhất, tôn trọng đơn tối thiểu), SELLER_DISTRIBUTION cho
-bài bán (phân phối cho nhiều bên mua, ưu tiên bên có ngân sách phù hợp; bài giá trọn lô trả NOT_APPLICABLE/LOT_PRICE).
-status NOT_APPLICABLE | SINGLE_PARTNER | COMBINED | PARTIAL; `parts` theo đơn vị của chủ bài; `notes` là câu tiếng
-Việt hoàn chỉnh. Không đặt hàng, không giữ hàng, không gửi lời mời. Chi tiết ở `docs/GHEP-DOI-TAC-B2B.md`.
+`scoreKind` phân biệt `EMBEDDING_COSINE`, `LEXICAL_FTS` và `BASIC_KEYWORD`. Trên danh sách lưu,
+`rankingMethod=BASIC_KEYWORD` báo rằng kết quả hiện tại chỉ xếp theo từ khóa, chưa được AI xác minh cùng
+sản phẩm. Danh sách dự phòng không có nhận xét AI hoặc `supplyPlan`; người dùng cần xác nhận mặt hàng
+và quy cách với đối tác. Khi đang có danh sách AI đã xác minh còn hiệu lực, lỗi làm mới giữ danh sách
+đó và báo trạng thái lỗi thay vì thay bằng kết quả dự phòng.
 
-AI lưu và dùng lại vector theo đoạn/model. Chưa xử lý hết vector thì B2B trả lỗi chờ
-`AI_MATCHING_INDEXING_IN_PROGRESS`, worker thử lại; giao diện không báo “không tìm thấy” khi lượt tìm chưa hoàn
-tất. Nhận xét tiếng Việt dựa vào đúng bằng chứng được phép đọc; không dùng tin nhắn/tài liệu riêng và không
-quyết định thứ hạng. Chi tiết thuật toán, migration và giới hạn đo lường ở `docs/GHEP-DOI-TAC-B2B.md` của BE.
+`relatedPost` xác định đúng bài BUY/SELL đã ghép, gồm mã bài và phiên bản. B2B kiểm tra lại quyền,
+trạng thái và phiên bản trước khi hiển thị; nếu dữ liệu đổi giữa lúc xếp hạng thì yêu cầu cập nhật thay
+vì lưu danh sách rỗng giả. Nhận xét AI chỉ dựa trên đúng bài và phiên bản đã ghép, không quyết định thứ
+hạng. Điểm liên quan không phải xác suất thành công.
+
+`conditions` đối chiếu PRICE, QUANTITY, MIN_ORDER (khi bài bán có đơn tối thiểu) và TIME thành
+`MET`/`NOT_MET`/`UNKNOWN`. Thiếu dữ liệu hoặc không quy đổi được thì `UNKNOWN`. Số lượng được quy đổi qua
+quy cách đóng gói đã khai báo rồi qua đơn vị chuẩn của danh mục khi có; không suy đoán quy cách còn
+thiếu. Điều kiện này được trình bày riêng với điểm liên quan và vẫn cần hai bên xác nhận.
+
+`relatedPost.specification` là quy cách của bài đối tác. `supplyPlan` là phương án tham khảo từ danh sách
+AI đã xác minh, có thể gom nguồn cung hoặc phân phối lô hàng; nó không đặt hàng, giữ hàng hay gửi lời
+mời. Khi danh sách đang `PENDING` hoặc chỉ có xếp hạng từ khóa, `supplyPlan` là `null`.
+
+Vector được lưu theo đoạn và model. Khi bài chưa được lập chỉ mục đầy đủ, API trả
+`AI_MATCHING_INDEXING_IN_PROGRESS` để worker thử lại; giao diện không diễn giải trạng thái này thành
+“không tìm thấy”. Chi tiết thuật toán, migration và giới hạn kiểm chứng ở
+`docs/GHEP-DOI-TAC-B2B.md` của BE.
 
 ## Migration và triển khai
 

@@ -42,17 +42,20 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
     public Task<AiMatchingResult> RecommendCompaniesForNeedAsync(MatchingContext context, CancellationToken ct) => RecommendAsync(context, ct);
 
 
-    public async Task<RecommendationExplanationView> ExplainAsync(MatchingContext matching, Guid company, Guid clientRequestId, CancellationToken ct)
+    public async Task<RecommendationExplanationView> ExplainAsync(MatchingContext matching, Guid company, Guid matchedPostId, long matchedPostVersion, Guid clientRequestId, CancellationToken ct)
     {
         // Re-derive a current, tenant-scoped run; clients never supply AI result identities or subject text.
         var candidate = matching.Candidates.SingleOrDefault(x => x.CompanyId == company) ?? throw new RequestFailure(404, "RECOMMENDATION_NOT_FOUND");
         // Stable per evidence snapshot; reopening the page does not spend another generation.
-        var snapshot = MatchingText.Hash($"trade-v4:{matching.TenantId:D}:{matching.Subject.SubjectId:D}:{company:D}:{matching.Subject.SubjectVersion}:{matching.Subject.CategoryCode}:{matching.Subject.ParentCategoryCode}:{matching.CandidateSetVersion}:{MatchingText.Query(matching.Subject)}:{MatchingText.ProfileVersion(candidate)}");
+        var requestedPost = MatchingEvidence.ExactPost(matchedPostId, matchedPostVersion, matching.Subject.Classification, candidate.Posts)
+            ?? throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
+        var snapshot = MatchingText.Hash($"trade-v5:{matching.TenantId:D}:{matching.Subject.SubjectId:D}:{company:D}:{requestedPost.BusinessNeedId:D}:{requestedPost.SourceVersion}:{matching.Subject.SubjectVersion}:{matching.Subject.CategoryCode}:{matching.Subject.ParentCategoryCode}:{matching.CandidateSetVersion}:{MatchingText.Query(matching.Subject)}:{MatchingText.ProfileVersion(candidate)}");
         var ranked = await RecommendAsync(matching, ct, $"rank-explain:{snapshot}");
         var item = ranked.Items.SingleOrDefault(x => x.CompanyId == company);
-        if (item?.RecommendationResultId is not { } result || ranked.RecommendationRunId is not { } run)
+        if (item?.RecommendationResultId is not { } result || ranked.RecommendationRunId is not { } run ||
+            item.MatchedPostId != requestedPost.BusinessNeedId || item.MatchedPostVersion != requestedPost.SourceVersion)
             throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
-        var related = MatchingEvidence.ExactPost(item.MatchedPostId, item.MatchedPostVersion, matching.Subject.Classification, candidate.Posts)
+        var related = MatchingEvidence.ExactPost(matchedPostId, matchedPostVersion, matching.Subject.Classification, candidate.Posts)
             ?? throw new RequestFailure(409, "RECOMMENDATION_CHANGED");
         var (root, token) = Destination();
         var answer = await SendAsync<ExplanationResponse>(HttpMethod.Post, root, token, "internal/ai/recommendations/explain", new
