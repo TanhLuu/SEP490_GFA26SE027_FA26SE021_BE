@@ -4,8 +4,8 @@ Slots belong to an endpoint; its provider configuration records physical capacit
 share that limit. Every association has the same operational ceiling, independent of its purchased package.
 Development may additionally cap its local Ollama endpoint.
 
-A free slot goes to waiting chat before background work, then to the association using the fewest slots, then to
-the earliest arrival. Each association therefore has its own queue inside the server's queue. Queues are bounded:
+A free slot goes to waiting chat before background work, then to the association using the fewest slots, then by
+bounded arrival rank. Model calls use strict arrival order within each tier. Each association therefore has its own queue inside the server's queue. Queues are bounded:
 a full queue answers AI_BUSY at once instead of letting requests pile up, and a request that cannot start within
 its wait budget fails with AI_BUSY so the caller (chat UI, job queue) can retry later. PostgreSQL advisory slots
 extend the server limit across AI worker processes.
@@ -126,7 +126,7 @@ class ProviderCapacity:
         return sum(pool.by_tenant.values()) if pool else 0
 
     @asynccontextmanager
-    async def hold(self, provider=None, slots=None):
+    async def hold(self, provider=None, slots=None, *, head_start=0):
         key = provider or ''
         if slots is not None:
             self.configure(key, slots)
@@ -136,28 +136,35 @@ class ProviderCapacity:
         share = ticket.share or self.default_share
         pool = self._pools.setdefault(key, _Pool())
         deadline = time.monotonic() + max(0.0, self.wait_seconds[ticket.priority])
-        await self._enter(key, pool, ticket, share, deadline)
+        await self._enter(key, pool, ticket, share, deadline, head_start)
         connection = None
         try:
             if self.database is not None:
                 connection = await self._database_slot(key, deadline)
             yield
         finally:
-            self._leave(key, pool, ticket.tenant)
-            if connection is not None:
-                await asyncio.shield(connection.close())  # NullPool releases every session lock.
+            try:
+                # Release the PostgreSQL slot before waking the next local caller.
+                # Otherwise the caller can lose a polling interval to our own lock.
+                if connection is not None:
+                    await asyncio.shield(connection.close())
+            finally:
+                self._leave(key, pool, ticket.tenant)
 
     def _reject(self, reason):
         if Metrics.rejected is not None:
             Metrics.rejected.add(1, {"reason": reason})
         raise ExecutionError(ErrorCode.BUSY)
 
-    async def _enter(self, key, pool, ticket, share, deadline):
+    async def _enter(self, key, pool, ticket, share, deadline, head_start):
         if len(pool.waiters) >= self.max_waiting:
             self._reject("server_queue_full")
         if sum(1 for w in pool.waiters if w.tenant == ticket.tenant) >= self.max_waiting_per_association:
             self._reject("association_queue_full")
-        waiter = _Waiter((ticket.priority, next(self._order)), ticket.tenant, share,
+        # A finite offset lets short lookups pass only a bounded number of
+        # earlier arrivals. Tenant fairness and foreground priority still win.
+        order = next(self._order)
+        waiter = _Waiter((ticket.priority, order - head_start, order), ticket.tenant, share,
                          asyncio.get_running_loop().create_future(), time.monotonic())
         pool.waiters.append(waiter)
         self._dispatch(key, pool)

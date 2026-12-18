@@ -61,7 +61,8 @@ async def test_overview_reads_all_articles_and_labels_any_synthesis_limit(ai_hos
         assert all(fact in answer['content'] for fact in facts)
         assert len(answer['citations']) == 8
         assert sum(line.startswith('- ') for line in answer['content'].splitlines()) == 8
-        assert answer['content'].count('Theo tài liệu') == 1
+        assert answer['content'].count('**Tóm tắt “Quy chế hội viên”**') == 1
+        assert '**Quy định**' not in answer['content']
 
 
 async def test_summary_preserves_figures_and_conditions_with_the_fixed_complete_style(ai_host):
@@ -135,6 +136,49 @@ async def ask(host, tenant, documents, question, *, facts=(), operation='ANSWER'
     if conversation is not None:
         request.update(conversation_id=conversation, external_actor_id='section-test')
     return await host.client.post('/internal/ai/assistant/answer', headers=host.headers(tenant), json=request)
+
+
+async def test_short_named_section_uses_only_its_verified_text(ai_host):
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
+    ai_host.models.calls.clear()
+    response = await ask(ai_host, tenant, [document], 'Nội dung phần hỗ trợ')
+    assert response.status_code == 200
+    answer = response.json()
+    assert SUPPORT in answer['content'] and HOURS not in answer['content']
+    assert [item['excerpt'] for item in answer['citations']] == [SUPPORT]
+    assert not ai_host.models.calls
+
+
+async def test_compact_summary_reuses_only_the_same_document_selection(ai_host, monkeypatch):
+    tenant = await ai_host.tenant()
+    a = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
+    b = await ai_host.document(tenant, f'Điều 1. Hỗ trợ\n{HOURS}\nĐiều 2. Hội phí\n{FEE}', title='Quy chế khác')
+    ai_host.models.calls.clear()
+    from app.features.assistant import conversations
+    from unittest.mock import AsyncMock
+    read = AsyncMock(wraps=conversations.read_documents)
+    monkeypatch.setattr(conversations, 'read_documents', read)
+
+    async def start(question, selected):
+        conversation = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
+            json={'tenant_id': str(tenant), 'external_actor_id': 'section-test'})
+        return await ask(ai_host, tenant, [a, b], question, selected=[selected],
+                         conversation=conversation.json()['conversation_id'])
+
+    first = await start('Tóm tắt nội dung chính của tài liệu giúp tôi.', a)
+    again = await start('Nội dung chính tài liệu', a)
+    assert read.await_count == 1
+    other = await start('Nội dung chính tài liệu', b)
+    assert read.await_count == 2
+    for result in (first, again, other):
+        assert result.status_code == 200, result.text
+    assert SUPPORT in first.json()['content'] == again.json()['content']
+    assert first.json()['read_coverage'] == again.json()['read_coverage']
+    assert again.json()['read_coverage']['documents_read'] == 1
+    assert SUPPORT not in other.json()['content']
+    assert {item['external_document_id'] for item in other.json()['citations']} == {b}
+    assert not ai_host.models.calls
 
 
 def answer_sources(host):
@@ -314,3 +358,108 @@ async def test_headingless_legacy_doc_does_not_answer_unmentioned_article(ai_hos
     assert response.json()['no_evidence'] is True
     assert not response.json()['citations']
     assert not answer_sources(ai_host)
+
+
+async def test_concurrent_missing_turns_share_only_the_check_and_retry_later(ai_host, monkeypatch):
+    import asyncio
+    from app.core.errors import ErrorCode, ExecutionError
+    from app.features.assistant import conversations
+
+    tenant = await ai_host.tenant()
+    document = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
+    question = 'Ai là người tài trợ cho chương trình học bổng?'
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def missing(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        entered.set()
+        await asyncio.wait_for(release.wait(), 8)
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+
+    monkeypatch.setattr(conversations, 'read_documents', missing)
+    async def start(actor):
+        response = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
+            json={'tenant_id': str(tenant), 'external_actor_id': actor})
+        return await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant),
+            json={'tenant_id': str(tenant), 'external_actor_id': actor, 'user_message': question,
+                  'conversation_id': response.json()['conversation_id'], 'retrieval_query': question,
+                  'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
+                  'document_selection_ids': [document], 'no_evidence_message': NO_EVIDENCE})
+
+    class Observed(dict):
+        def get(self, key, default=None):
+            if key in self:
+                release.set()
+            return super().get(key, default)
+
+    # Observe the second arrival without using a wall-clock sleep.
+    pending = Observed()
+    monkeypatch.setattr(ai_host.database, 'pending_document_checks', pending)
+    first = asyncio.create_task(start('first-reader'))
+    await asyncio.wait_for(entered.wait(), 8)
+    results = await asyncio.gather(first, start('second-reader'))
+    assert calls == 1 and not pending
+    assert all(r.status_code == 200 and r.json()['no_evidence'] and not r.json()['citations'] for r in results)
+    assert (await start('later-reader')).json()['no_evidence']
+    assert calls == 2
+
+
+async def test_clarification_uses_only_locations_even_if_deadlines_share_the_same_label(ai_host):
+    tenant = await ai_host.tenant()
+    a = await ai_host.document(tenant, 'Địa điểm chiếu phim là Rạp Đồi. Hạn nộp chiếu phim là ngày 02/03/2028.',
+                               title='Điện ảnh')
+    b = await ai_host.document(tenant, 'Địa điểm biểu diễn là Nhà hát Lớn.', title='Âm nhạc')
+    session = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
+        json={'tenant_id': str(tenant), 'external_actor_id': 'section-test'})
+    key = session.json()['conversation_id']
+    first = await ask(ai_host, tenant, [a, b], 'Địa điểm ở đâu?', conversation=key)
+    options = first.json()['content']
+    assert 'Địa điểm chiếu phim' in options and 'Địa điểm biểu diễn' in options and 'Hạn nộp' not in options
+    reply = await ask(ai_host, tenant, [a, b], 'chiếu phim', conversation=key)
+    answer = reply.json()
+    assert 'Rạp Đồi' in answer['content'] and '2028' not in answer['content']
+    assert {c['external_document_id'] for c in answer['citations']} == {str(a)}
+
+
+async def test_absent_explicit_record_does_not_spend_a_model_call(ai_host):
+    tenant = await ai_host.tenant()
+    documents = [await ai_host.document(tenant, f'Đơn hàng CK{key} đã được bàn giao cho khách.',
+                                        title=f'Sổ kho {key}') for key in range(500, 505)]
+    ai_host.models.calls.clear()
+    response = await ask(ai_host, tenant, documents, 'Trạng thái của đơn hàng CK880 là gì?', selected=documents)
+    assert response.status_code == 200
+    assert response.json()['no_evidence'] and not response.json()['citations']
+    assert not ai_host.models.calls
+
+
+async def test_semantic_search_embeds_once_across_selected_files(ai_host):
+    from tests.integration.conftest import ANSWER, QUESTION
+    tenant = await ai_host.tenant()
+    documents = [await ai_host.document(tenant), await ai_host.document(tenant, ANSWER, title='Biểu phí')]
+    await ai_host.document(tenant, 'Hội phí hằng năm là 77000000 VND.', title='Không được chọn')
+    ai_host.models.calls.clear()
+    response = await ask(ai_host, tenant, documents, QUESTION, selected=documents, facts=(ANSWER,))
+    assert response.status_code == 200, response.text
+    assert ANSWER in response.json()['content']
+    assert len([call for call in ai_host.models.calls if 'input' in call]) == 1
+    assert {c['external_document_id'] for c in response.json()['citations']} == set(documents)
+    assert '77000000' not in str(ai_host.models.calls)
+
+
+@pytest.mark.parametrize('has_sponsor', [True, False])
+async def test_sponsorship_is_not_the_admission_price(ai_host, has_sponsor):
+    tenant = await ai_host.tenant()
+    fact = 'Quỹ Sao Mai cấp kinh phí cho trại hè.'
+    price = 'Phí tham gia trại hè là 100.000 đồng mỗi người.'
+    doc = await ai_host.document(tenant, price + (' ' + fact if has_sponsor else ''), title='Thông tin trại hè')
+    ai_host.models.calls.clear()
+    response = await ask(ai_host, tenant, [doc], 'Ai cấp kinh phí cho trại hè?', selected=[doc], facts=(fact,))
+    assert response.status_code == 200
+    answer = response.json()
+    assert answer['no_evidence'] == (not has_sponsor)
+    if has_sponsor:
+        assert 'Sao Mai' in answer['content'] and answer['citations']
+    else:
+        assert not answer['citations'] and not ai_host.models.calls

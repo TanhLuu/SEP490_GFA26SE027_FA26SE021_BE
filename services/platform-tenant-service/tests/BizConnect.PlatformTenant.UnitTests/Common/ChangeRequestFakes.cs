@@ -14,6 +14,8 @@ public sealed class FakeChangeRequests : ITenantChangeRequestStore, ITenantChang
     public List<TenantChangeRequest> Requests { get; private set; } = [];
     public List<TenantChangeAttachment> Files { get; private set; } = [];
     public List<TenantProfileChange> Changes { get; private set; } = [];
+    /// <summary>Notices written in the same write; dropped when the write fails.</summary>
+    public List<OutboxMessage> Outbox { get; } = [];
     public int Saves { get; private set; }
     public Exception? Failure { get; set; }
     public TenantChangeRequest Seed(TenantChangeRequestStatus status = TenantChangeRequestStatus.AWAITING_TENANT)
@@ -33,7 +35,7 @@ public sealed class FakeChangeRequests : ITenantChangeRequestStore, ITenantChang
         var options = new JsonSerializerOptions { ReferenceHandler = ReferenceHandler.Preserve };
         string Save<TValue>(TValue value) => JsonSerializer.Serialize(value, options);
         TValue Load<TValue>(string value) => JsonSerializer.Deserialize<TValue>(value, options)!;
-        var beforeTenant = Save(Tenant); var beforeRequests = Save(Requests); var beforeFiles = Save(Files); var beforeChanges = Save(Changes);
+        var beforeTenant = Save(Tenant); var beforeRequests = Save(Requests); var beforeFiles = Save(Files); var beforeChanges = Save(Changes); var beforeOutbox = Outbox.Count;
         try
         {
             await guard(); if (Failure is not null) throw Failure;
@@ -42,7 +44,7 @@ public sealed class FakeChangeRequests : ITenantChangeRequestStore, ITenantChang
         catch
         {
             Tenant = Load<Tenant>(beforeTenant); Requests = Load<List<TenantChangeRequest>>(beforeRequests);
-            Files = Load<List<TenantChangeAttachment>>(beforeFiles); Changes = Load<List<TenantProfileChange>>(beforeChanges); throw;
+            Files = Load<List<TenantChangeAttachment>>(beforeFiles); Changes = Load<List<TenantProfileChange>>(beforeChanges); Outbox.RemoveRange(beforeOutbox, Outbox.Count - beforeOutbox); throw;
         }
     }
     public Task<TenantChangeRequest?> RequestAsync(Guid id) => FindAsync(id, default);
@@ -52,7 +54,7 @@ public sealed class FakeChangeRequests : ITenantChangeRequestStore, ITenantChang
     public HashSet<string> TakenTaxIds { get; } = [];
     public Task<bool> TaxIdTakenAsync(string taxId) => Task.FromResult(TakenTaxIds.Contains(taxId));
     public Task<TenantChangeAttachment?> AttachmentAsync(Guid request, Guid file) => AttachmentAsync(request, file, default);
-    public void Add(object row) { switch (row) { case TenantChangeRequest r: Requests.Add(r); break; case TenantChangeAttachment f: Files.Add(f); break; case TenantProfileChange c: Changes.Add(c); break; default: throw new ArgumentException("Unexpected entity"); } }
+    public void Add(object row) { switch (row) { case TenantChangeRequest r: Requests.Add(r); break; case TenantChangeAttachment f: Files.Add(f); break; case TenantProfileChange c: Changes.Add(c); break; case OutboxMessage m: Outbox.Add(m); break; default: throw new ArgumentException("Unexpected entity"); } }
     public void Remove(object row) { if (row is TenantChangeAttachment file) Files.Remove(file); else throw new ArgumentException("Unexpected entity"); }
 }
 

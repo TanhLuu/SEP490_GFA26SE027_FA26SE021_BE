@@ -174,10 +174,12 @@ def quote_groups(quotes):
 
 
 def summary_excerpt(text):
-    # Display the policy paragraph after a labeled document reference.
-    heading = re.match(r'^[^.!?\n—]+\s+—\s+[A-Z][A-Z0-9]*[-/]\d[\w/-]*\.\s+', text)
+    heading = re.match(r'^([^.!?\n—]+?)\s+—\s+[A-Z][A-Z0-9]*[-/]\d[\w/-]*\.\s+', text)
     if heading:
         excerpt = text[heading.end():].strip()
+        # Dropping a reference must never turn a simulation into an actual policy.
+        if re.search(r'\b(?:giả lập|kiểm thử|minh họa|mô phỏng)\b', heading[1], re.I):
+            return f'{heading[1]}. {excerpt}'
         if len(excerpt) >= 24 and is_vietnamese_prose(excerpt):
             return excerpt
     return text
@@ -185,7 +187,8 @@ def summary_excerpt(text):
 
 _SUMMARY_CONDITION = re.compile(
     r'\b(?:neu|tru khi|ngoai le|ngoai tru|chi khi|chi ap dung|chi danh cho|chi doi voi|'
-    r'ke tu|tinh tu|khong duoc|khong ap dung|khong bao gom|khong phu thuoc|'
+    r'ke tu|tinh tu|khong dong nghia|khong duoc|khong ap dung|khong bao gom|khong phu thuoc|'
+    r'khong phai|khong the|bat buoc|co trach nhiem|phai nop|phai gui|thuc hien|'
     r'sau khi|truoc khi|trong truong hop|voi dieu kien|tuy nhien|nguoc lai)\b')
 
 
@@ -202,7 +205,9 @@ def summary_point(text):
     kept = [sentences[0]]
     for sentence in sentences[1:]:
         normalized = ' '.join(words(sentence))
-        if normalized.startswith('mui gio '):
+        if normalized.startswith('mui gio ') or re.fullmatch(
+            r'Địa chỉ minh họa là [\w.+-]+@[\w.-]+\.', sentence, re.I
+        ):
             continue
         keep_figure = (sentence.endswith(('.', '!', '?')) and re.search(r'\d', sentence))
         definition = re.match(r'^(?:\w+ ){1,8}(?:la|duoc dinh nghia la) ', normalized)
@@ -211,11 +216,30 @@ def summary_point(text):
     return ' '.join(kept)
 
 
-def _extract_text(title, texts, *, summary):
+def _section_label(hit):
+    """Use a short section name from the indexed breadcrumb only as a display label."""
+    path = getattr(hit, 'content', '').partition('\n')[0]
+    if not (path.startswith('[') and path.endswith(']') and ' › ' in path):
+        return ''
+    label = re.sub(r'^(?:Điều|Mục|Chương|Phần|Bài)\s+[\dIVX]+[.:)]\s*', '',
+                   path[1:-1].rsplit(' › ', 1)[1], flags=re.I)
+    if not re.fullmatch(r'[^\W\d_]+(?:[ ,–-][^\W\d_]+)*', label):
+        return ''
+    return label if len(label) <= 48 and is_vietnamese_prose(label) else ''
+
+
+def _extract_text(title, texts, *, summary, labels=None):
     lead = f'Theo tài liệu “{title}”' if title else 'Theo tài liệu'
     if summary:
-        points = '\n'.join(f'- {summary_point(text)}' for text in texts)
-        return points if title is None else lead + '\n' + points
+        points = []
+        for index, text in enumerate(texts):
+            point = summary_point(text)
+            label = labels[index] if labels else ''
+            if label and not point.casefold().startswith(label.casefold() + ' '):
+                point = f'**{label}** · {point}'
+            points.append(f'- {point}')
+        heading = f'**Tóm tắt “{title}”**\n' if title else ''
+        return heading + '\n'.join(points)
     return lead + ': ' + '; '.join('“' + ' '.join(text.split()) + '”' for text in texts)
 
 
@@ -317,13 +341,32 @@ def complete_extractive_summary(quotes, validator):
     return None if incomplete else content
 
 
-def _render_source_extracts(quotes, validator, display, *, summary):
+def _render_source_extracts(quotes, validator, display, *, summary, notice_last=True):
     # Labels are server-formatted source metadata, never model-generated authority.
     # Include only those exact titles in this formatter's validation evidence.
     titles=[' '.join((getattr(q.hit,'title',None) or '').split())[:200] for q in quotes]
     titles=[title if title and is_vietnamese_prose(title) else '' for title in titles]
-    labelled=replace(validator,quotes=tuple(EvidenceQuote(q.hit,q.quote+'\n'+title) for q,title in zip(quotes,titles)))
     groups = quote_groups(quotes)
+    labels = [''] * len(quotes)
+    if summary:
+        for group in groups:
+            names = [_section_label(quotes[i - 1].hit) for i in group]
+            for i, name in zip(group, names):
+                if name and names.count(name) == 1:
+                    labels[i - 1] = name
+        # Reserve space for facts first. A long section label must not displace a source.
+        size = sum(len(summary_point(text)) + len(label) + 10 for text, label in zip(display, labels))
+        if size + sum(len(titles[group[0] - 1]) + 18 for group in groups) > validator.maximum:
+            labels = [''] * len(quotes)
+        elif notice_last and len(groups) == 1 and 1 < len(groups[0]) <= 4 * validator.max_sections and re.match(
+            r'^(?:dữ liệu|tài liệu) (?:giả lập|mô phỏng|kiểm thử|minh họa)\b', display[0], re.I
+        ):
+            # Move the notice with its citation, never just the text.
+            groups[0].append(groups[0].pop(0))
+            labels[0] = 'Lưu ý'
+    labelled = replace(validator, quotes=tuple(
+        EvidenceQuote(q.hit, '\n'.join((q.quote, title, label)))
+        for q, title, label in zip(quotes, titles, labels)))
     section_keys = {index: (group[0], position // 4 if summary else 0)
                     for group in groups for position, index in enumerate(group)}
     accepted={};used=set()
@@ -336,12 +379,16 @@ def _render_source_extracts(quotes, validator, display, *, summary):
             title = titles[indices[0] - 1]
             if summary and part and (group_key, 0) in proposal:
                 title = None
-            text = _extract_text(title, (display[i - 1] for i in indices), summary=summary)
+            text = _extract_text(title, (display[i - 1] for i in indices), summary=summary,
+                                 labels=[labels[i - 1] for i in indices])
             rows.append({'text':text,'sources':indices})
         try:
             content=labelled.validate(json.dumps({'sections':rows},ensure_ascii=False))
         except ExecutionError:
             continue
         accepted=proposal;used.add(index)
-    if not accepted:raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
+    if summary and groups and groups[0][0] != 1 and 1 not in used:
+        return _render_source_extracts(quotes, validator, display, summary=True, notice_last=False)
+    if not accepted:
+        raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
     return content, len(used) < len(quotes)

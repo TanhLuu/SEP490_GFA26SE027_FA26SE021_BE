@@ -17,6 +17,7 @@ _DOCUMENT = rf'(?:(?: trong| o| cua) (?:(?:cac|hai|ba|\d+) )?(?:{_FILE})(?: nay|
 _INTRODUCTION = r'(?:hay )?(?:cho (?:toi|minh|em) biet|tom tat|giai thich|so sanh|doc)'
 _CONTENT = r'(?:noi dung (?:cua )?)?'
 _REQUESTS = (
+    re.compile(rf'noi dung (?:cua )?{_REFERENCE}{_DOCUMENT}'),
     re.compile(rf'(?:{_INTRODUCTION} |hay )?{_CONTENT}{_REFERENCE}{_DOCUMENT}'
                rf' (?:neu|noi|ghi|quy dinh|de cap den|co noi dung|la) gi{_DOCUMENT}'),
     re.compile(rf'{_INTRODUCTION} {_CONTENT}{_REFERENCE}{_DOCUMENT}'),

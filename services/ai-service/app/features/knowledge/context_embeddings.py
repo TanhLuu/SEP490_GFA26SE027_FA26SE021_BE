@@ -1,12 +1,44 @@
 """Model-specific derived vectors; no content or credential logging."""
+from hashlib import sha256
 from sqlalchemy import select
+from sqlalchemy.orm import aliased
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import AiContextChunk, AiContextEmbedding
+from app.models import AiContextChunk, AiContextDocument, AiContextEmbedding, AiContextSource
 from app.features.execution.embeddings import create_embedding_service
 from app.core.errors import ErrorCode, ExecutionError
 from app.providers.capacity import admitted
+
+
+def contextual_identity(identity):
+    return sha256(f"document-context-1:{identity}".encode()).hexdigest()
+
+
+def with_context(query):
+    """Use the same adjacent passage on upload and on background reconciliation."""
+    prior = aliased(AiContextChunk)
+    return query.add_columns(AiContextDocument.title, prior.content).outerjoin(prior,
+        (prior.document_id == AiContextChunk.document_id) &
+        (prior.chunk_index == AiContextChunk.chunk_index - 1))
+
+
+def embedding_text(content, title=None, previous=None):
+    """Add retrieval hints only. Never change indexed text, hashes or citation offsets."""
+    heading, separator, text = content.partition("\n")
+    structured = separator and heading.startswith("[") and heading.endswith("]")
+    hints = []
+    if title and (not structured or title not in heading):
+        hints.append("Tài liệu: " + " ".join(title.split())[:100])
+    if structured and previous and previous.startswith(heading + "\n"):
+        tail = " ".join(previous.partition("\n")[2].split())[-160:]
+        if tail and tail not in text:
+            hints.append("Đoạn trước cùng mục: " + tail)
+    elif structured and previous and previous.startswith("["):
+        parent = previous.partition("\n")[0].rstrip("]").split(" › ")[-1]
+        if parent.startswith(("Chương ", "Phần ", "Chapter ", "Part ")) and parent not in heading:
+            hints.append("Mục trước: " + parent[:100])
+    return "\n".join([*hints, content])
 
 
 class ContextEmbeddings:
@@ -39,8 +71,15 @@ class ContextEmbeddings:
                         raise
             if feature is None:
                 return  # Store the source without calling a model; a later authorized query can index it.
-            chunks = (await session.execute(select(AiContextChunk.id, AiContextChunk.content).where(
-                AiContextChunk.document_id == document).order_by(AiContextChunk.chunk_index))).all()
+            query = select(AiContextChunk.id, AiContextChunk.content).join(AiContextDocument,
+                AiContextDocument.id == AiContextChunk.document_id).join(AiContextSource,
+                AiContextSource.id == AiContextDocument.source_id).where(
+                AiContextSource.tenant_id == tenant, AiContextChunk.document_id == document)
+            rows = (await session.execute(with_context(query.add_columns(AiContextSource.source_type))
+                .order_by(AiContextChunk.chunk_index))).all()
+        contextual = bool(rows and rows[0][2] == self.settings.association_document_source_type)
+        chunks = [(key, embedding_text(text, title, previous) if contextual else text)
+                  for key, text, _, title, previous in rows]
         batch_size = self.settings.rag_candidate_pool_size
         for start in range(0, len(chunks), batch_size):
             batch = chunks[start:start+batch_size]
@@ -53,4 +92,4 @@ class ContextEmbeddings:
                 if error.code == ErrorCode.MODEL_NOT_CONFIGURED:
                     return  # Chat-only policy deliberately retains lexical retrieval.
                 raise
-            await self.store(model, identity, [chunk for chunk, _ in batch], vectors)
+            await self.store(model, contextual_identity(identity) if contextual else identity, [chunk for chunk, _ in batch], vectors)

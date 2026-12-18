@@ -18,7 +18,8 @@ from app.features.assistant.assistant_grounding import body, rank_passages, word
 from app.features.assistant.document_sections import (
     has_contact_evidence, headings, match_sections, mentions_number, numbered_outline_covers, section_request)
 from app.features.assistant.policy_evidence import current_event_question
-from app.features.assistant.lookup_evidence import field_question, lookup_evidence
+from app.features.assistant.lookup_evidence import (
+    field_question, lookup_evidence, missing_record_code, missing_requested_field)
 from app.features.assistant.reference_evidence import field_passages, reference_passages
 from app.features.assistant.table_evidence import table_passages
 
@@ -91,10 +92,10 @@ def retrieval_request(command, top_k):
         association_document_ids=command.association_document_ids, top_k=top_k)
 
 
-async def query_hits(grounded,request,queries,question,maximum):
+async def query_hits(grounded,request,queries,question,maximum, **options):
     bundles=[]
     for query in list(dict.fromkeys(queries))[:3]:
-        bundle = await grounded.retriever.retrieve(request.model_copy(update={'query': query}))
+        bundle = await grounded.retriever.retrieve(request.model_copy(update={'query': query}), **options)
         bundles.append(bundle)
     # Fuse all query rankings fairly. Concatenating them lets the first rewritten
     # query exhaust the chunk budget before the literal question is considered.
@@ -199,6 +200,13 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         return DocumentEvidence(matching, len(matching))
     matches = None
     if operation in {'ANSWER', 'EXPLAIN'} and allowed and not summary:
+        if (operation == 'ANSWER' and not lookup and not topic_question
+                and tuple(queries) == (question,)
+                and missing_record_code(hits, question)):
+            return DocumentEvidence((), 0)
+        if (operation == 'ANSWER' and not lookup and not topic_question
+                and missing_requested_field(hits, question)):
+            return DocumentEvidence((), 0)
         if conflicting_measurement(hits, question):
             return DocumentEvidence((), 0)
         matches = ExactMatches(hits, question, topic_question, grounded.settings.document_read_max_citations)
@@ -210,11 +218,15 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
     # Explicit selections are already capped at five by the API. A broad platform
     # allowlist still uses the normal global search instead of N unbounded calls.
     scopes=[(identity,) for identity in allowed] if 1<len(allowed)<=5 else [allowed or None]
+    # One vector per query within this read. Each document still uses its own
+    # authorization, lexical search, vector comparison and result quota.
+    from app.features.knowledge.hybrid_context_retriever import HybridContextRetriever
+    options = {"query_vectors": {}} if len(scopes) > 1 and isinstance(grounded.retriever, HybridContextRetriever) else {}
     ranked_groups=[]
     for scope in scopes:
         local=request.model_copy(update={'association_document_ids':scope,
             'top_k':min(maximum,max(2,(maximum+len(scopes)-1)//len(scopes)))})
-        ranked_groups.append(await query_hits(grounded,local,queries,question,maximum))
+        ranked_groups.append(await query_hits(grounded,local,queries,question,maximum, **options))
     ranked = diverse_hits(tuple(round_robin(ranked_groups)), maximum)
     available = {hit.chunk_id: hit for hit in hits}
     neighbours = {(hit.document_id, hit.chunk_index): hit for hit in hits}

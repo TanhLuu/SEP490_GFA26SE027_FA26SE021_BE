@@ -12,7 +12,7 @@ from app.features.assistant.claim_review import CAUSE, translate_cause
 from app.features.assistant.document_evidence import EvidenceQuote,json_object,source_quote
 from app.features.assistant.document_read_budget import fits
 from app.features.assistant.long_document_evidence import explicit_package_deadline
-from app.features.assistant.lookup_evidence import ranked_paragraphs
+from app.features.assistant.lookup_evidence import inventory_subject, ranked_paragraphs
 from app.features.execution.schemas import ExecutionRequest,Message
 from app.prompts.registry import PromptContract
 
@@ -68,12 +68,60 @@ class AnswerReviewValidator:
         return json.dumps({'verdict':data['verdict'],'passages':clean},ensure_ascii=False)
 
 
+def focused_mentions(question, passages, quotes):
+    """Keep verified qualifications and discard unrelated material only for narrow questions."""
+    reason = re.fullmatch(r"(?:tại sao|vì sao) ([\w -]{6,100})[?]?", question.strip(), re.I)
+    if reason and not re.search(r"\b(?:và|hoặc|hay)\b", reason[1], re.I):
+        # Exact event + explicit cause. Keep qualifications, other causes and
+        # foreign-language evidence even when a passage is independently sufficient.
+        anchor = re.compile(re.escape(reason[1]) + r"\s+(?:vì|do|bởi)\b", re.I)
+        if any(anchor.search(body(row["quote"])) for row in passages):
+            passages = [row for row in passages if (
+                not is_vietnamese_prose(body(row["quote"]))
+                or re.search(r"\b(?:vì|do|bởi|nguyên nhân|khiến|dẫn đến|nên|không|chưa|nhưng|ngoại trừ|nếu|tuy nhiên|đính chính|thay thế)\b",
+                             body(row["quote"]), re.I))]
+            result = []
+            for row in passages:
+                # A flattened Word table header can follow the last sentence.
+                text = row["quote"]
+                sentence, _, tail = text.partition(".")
+                if anchor.search(sentence) and "|" in tail and not re.search(
+                        r"\d+\s*(?:giờ|ngày)|[.!?]|\b(?:nếu|trừ|nhưng|vì|do|đính chính)\b", tail, re.I):
+                    row = dict(row, quote=sentence + ".")
+                result.append(row)
+            return result
+    if len(passages) < 2:
+        return passages
+    topic = inventory_subject(question)
+    if not topic:
+        return passages
+    subject = f' {topic} '
+
+    def mentions(text):
+        return subject in ' ' + ' '.join(words(text)) + ' '
+
+    direct = [row for row in passages if mentions(body(row['quote']))]
+    if not direct:
+        return passages
+    selected = []
+    for row in passages:
+        text = body(row['quote'])
+        source = quotes[row['source'] - 1]
+        # A section may introduce the subject once, then list names or exceptions.
+        if (row in direct or mentions(source.quote) or mentions(getattr(source.hit, 'content', '') or '')
+                or not is_vietnamese_prose(text) or '|' in text
+                or re.search(r'\b(?:ngoai le|ngoai ra|tru khi|tuy nhien|rieng|neu|chi khi|khong ap dung|ngoai tru)\b',
+                             ' '.join(words(text)))):
+            selected.append(row)
+    return selected
+
+
 def extracted_sections(passages):
-    lead='Theo tài liệu: '
-    # Quotes are explicitly marked so original-language source text is not mistaken
-    # for an unsupported explanation or a translation invented by the model.
-    return {'sections':[{'text':lead+'“'+' '.join(row['quote'].split())+'”','sources':[row['source']]}
-        for row in passages]}
+    return {'sections': [
+        {'text': ('Theo tài liệu: ' if index == 0 else '') + '“' + ' '.join(row['quote'].split()) + '”',
+         'sources': [row['source']]}
+        for index, row in enumerate(passages)
+    ]}
 
 
 def proved_draft(draft, passages, validator):
@@ -216,6 +264,10 @@ async def verify_answer(execution,command,question,quotes,draft,validator,window
             raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
         # Never reuse draft indices after changing source order.
         quotes, validator, draft = focused, replace(validator, quotes=focused), None
+    passages = focused_mentions(question, review['passages'], quotes)
+    if passages != review['passages']:
+        # The original draft could still mention a rejected passage.
+        draft = None
     if review['verdict'] == 'SUPPORTED' and draft is not None:
         try:
             checked, proof = proved_draft(draft, review['passages'], validator)
@@ -224,7 +276,6 @@ async def verify_answer(execution,command,question,quotes,draft,validator,window
         except ExecutionError as error:
             if error.code != ErrorCode.ASSISTANT_INVALID_RESPONSE:
                 raise
-    passages = review['passages']
     display_passages = [dict(row, quote=body(row['quote'])) for row in passages]
     if all(is_vietnamese_prose(row['quote']) for row in display_passages):
         return validator.validate(json.dumps(extracted_sections(display_passages), ensure_ascii=False)), quotes, True

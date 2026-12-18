@@ -26,7 +26,7 @@ def overview_plan(state, selected_ids=None):
     normalized = normalized_phrase(message)
     documents = data['state'].get('documents', [])
     if (not documents or len(message) > 200 or not overview_request(message)
-            or not re.search(r'\b(?:tom tat|tong hop|khai quat|summarize|summarise|summary|overview)\b', normalized)):
+            or not re.search(r'\b(?:tom tat|tong hop|khai quat|noi dung chinh (?:cua )?tai lieu|summarize|summarise|summary|overview)\b', normalized)):
         return None
     if len(documents) != 1 and not selected_ids and not all_documents_requested(message):
         return None
@@ -56,8 +56,18 @@ def explicit_document_choice(state, documents):
     """Confirm a title/response to our numbered picker without trusting an LLM guess."""
     data=json.loads(state)
     message=normalized_phrase(data.get('current_message',''))
-    named=[d for d in documents if normalized_phrase(d.get('title',''))
-        and normalized_phrase(d['title']) in message]
+    # A title can also be one of several topics (e.g. a course or an activity).
+    # Only explicit source wording should narrow a compound lookup.
+    compound = " va " in message and not re.search(
+        r"\b(?:theo|trong|tu|chi|dua tren) (?:cac )?(?:tai lieu|van ban|bao cao|tep|sach)\b", message)
+    named = []
+    for document in documents:
+        title = normalized_phrase(document.get("title", ""))
+        if not title or f" {title} " not in f" {message} ":
+            continue
+        if compound and " va " in f" {message.replace(title, '')} ":
+            continue
+        named.append(document)
     if named:
         return tuple(d['document_id'] for d in named)
     pending=data.get('state',{}).get('pending_question') or ''

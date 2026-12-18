@@ -19,6 +19,32 @@ SOURCE = 'The experiment was cancelled because of a power outage.'
 COMMAND = SimpleNamespace(tenant_id=UUID(int=1), correlation_id='check-claims')
 
 
+@pytest.mark.parametrize(('question', 'expected'), [
+    ('Các học phần được nhắc đến trong tài liệu', [1]),
+    ('Trong tài liệu có những học phần nào?', [1]),
+    ('Những học phần nào được đề cập trong báo cáo?', [1]),
+    ('Các học phần và học phí được nêu trong tài liệu', [1, 2]),
+    ('So sánh các học phần và học phí', [1, 2]),
+    ('Các môn được nhắc đến trong tài liệu', [1, 2]),
+])
+def test_focus_explicit_inventory_only(question, expected):
+    quotes = [evidence('Học phần A và học phần B kéo dài 12 tuần.'), evidence('Học phí là 200.000 đồng.')]
+    rows = [dict(source=i, quote=q.quote) for i, q in enumerate(quotes, 1)]
+    selected = answer_verification.focused_mentions(question, rows, quotes)
+    assert [row['source'] for row in selected] == expected
+    assert json.dumps(answer_verification.extracted_sections(selected), ensure_ascii=False).count('Theo tài liệu') == 1
+
+
+def test_focus_keeps_exceptions_and_section_context():
+    question = 'Các gói được nhắc đến trong tài liệu'
+    for second in ('Ngoại lệ dành cho doanh nghiệp mới.', 'Mức phí là 12 đồng.'):
+        quotes = [evidence('Gói cơ bản được mở bán.'), evidence(second)]
+        if second.startswith('Mức'):
+            quotes[1].hit.content = '[Điều 2. Gói cơ bản]\n' + second
+        rows = [dict(source=i, quote=q.quote) for i, q in enumerate(quotes, 1)]
+        assert answer_verification.focused_mentions(question, rows, quotes) == rows
+
+
 def evidence(text):
     return EvidenceQuote(SimpleNamespace(title='Private title', source_version=12), text)
 

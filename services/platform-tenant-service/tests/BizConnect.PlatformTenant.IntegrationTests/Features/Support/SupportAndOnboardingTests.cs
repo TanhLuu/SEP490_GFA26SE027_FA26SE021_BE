@@ -35,6 +35,35 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         Assert.Equal(2, await db.SupportMessages.CountAsync());
     }
     [Fact]
+    public async Task SupportList_TellsWhoRepliedLast_IgnoringSystemLines()
+    {
+        var tenant = await SeedTenantAsync();
+        var at = DateTimeOffset.UtcNow.AddHours(-1);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+            var request = new SupportRequest { SupportRequestId = Guid.NewGuid(), TenantId = tenant.TenantId, RequesterAccountId = Guid.NewGuid(),
+                Subject = "AA asks", Description = "Help", Status = SupportRequestStatus.IN_PROGRESS, CreatedAt = at };
+            var silent = new SupportRequest { SupportRequestId = Guid.NewGuid(), TenantId = tenant.TenantId, RequesterAccountId = Guid.NewGuid(),
+                Subject = "No reply yet", Description = "Help", Status = SupportRequestStatus.OPEN, CreatedAt = at.AddMinutes(-5) };
+            db.SupportRequests.AddRange(request, silent);
+            db.SupportMessages.AddRange(
+                new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId, AuthorRole = SupportAuthorRole.AA, Body = "More details", CreatedAt = at.AddMinutes(1) },
+                new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId, AuthorRole = SupportAuthorRole.SA, Body = "Answer", CreatedAt = at.AddMinutes(2) },
+                new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId, AuthorRole = SupportAuthorRole.SYSTEM, Kind = SupportMessageKind.REPLY, Body = "Status changed", CreatedAt = at.AddMinutes(3) });
+            await db.SaveChangesAsync();
+        }
+        Authenticate(superAdmin: true);
+        using var response = await Client.GetAsync("/api/admin/support-requests/page?page=1&pageSize=10");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = body.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal("SA", items[0].GetProperty("lastAuthorRole").GetString());
+        Assert.Equal(at.AddMinutes(2).ToUnixTimeSeconds(), items[0].GetProperty("lastMessageAt").GetDateTimeOffset().ToUnixTimeSeconds());
+        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("lastAuthorRole").ValueKind);
+        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("lastMessageAt").ValueKind);
+    }
+    [Fact]
     public async Task StaffWithoutSupportRead_CannotReply()
     {
         var tenant = await SeedTenantAsync(); var request = await SeedSupportAsync(tenant); Authenticate(tenant.TenantId);

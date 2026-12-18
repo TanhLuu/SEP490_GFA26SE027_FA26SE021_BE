@@ -9,6 +9,7 @@ from app.features.execution.schemas import ExecutionResult
 from app.core.errors import ErrorCode, ExecutionError
 from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.intent_router import explicit_sensitive_lookup
+from app.features.assistant.question_focus import expand_question
 from app.features.execution.grounded_execution import GroundedExecutionService, create_grounded_execution_service
 from app.features.entitlement.service import require_entitlement
 from app.providers.base import DeltaSink
@@ -45,7 +46,8 @@ class GroundedAssistantService:
         service = GroundedAssistantService(grounded, runtime)
         try:
             async with asyncio.timeout(runtime.document_workflow_timeout_seconds):
-                async with admit_turn(grounded.execution.database, runtime, getattr(request, 'tenant_id', None)):
+                async with admit_turn(grounded.execution.database, runtime, getattr(request, 'tenant_id', None),
+                                      getattr(request, 'user_message', None)):
                     result = await service._answer(request, service_subject=service_subject)
         except TimeoutError:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
@@ -69,7 +71,7 @@ class GroundedAssistantService:
             raise ExecutionError(ErrorCode.ASSISTANT_SENSITIVE_REQUEST)
         # A quoted role or field label in a Vietnamese question is not English prose.
         prose = re.sub(r'\b([Aa]i là|[Vv]ai trò|[Cc]hức danh|[Cc]ột)\s+[A-Z][a-z]{1,24}\b', r'\1', message)
-        if not is_vietnamese_prose(prose):
+        if not is_vietnamese_prose(expand_question(prose)):
             raise ExecutionError(ErrorCode.ASSISTANT_VIETNAMESE_REQUIRED)
         document_type = self.settings.association_document_source_type
         if (not document_type or set(request.source_types or ()) != {document_type}

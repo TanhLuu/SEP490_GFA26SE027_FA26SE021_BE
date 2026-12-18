@@ -90,7 +90,11 @@ def canonical_question(message):
     value = _OPENING.sub("", value, count=1)
     value = _CLOSING.sub("", re.sub(r"[\s.!?,…]+$", "", value))
     value = re.sub(r"(?<!\d)[.,](?!\d)|[!?;:…\"“”'‘’()\[\]]", " ", value)
-    return re.sub(r"\s+", " ", value).strip() or re.sub(r"\s+", " ", message).strip().casefold()
+    value = re.sub(r"\s+", " ", value).strip() or re.sub(r"\s+", " ", message).strip().casefold()
+    # Exact general requests only. A named section, exception or quantity stays distinct.
+    if re.fullmatch(r"(?:tóm tắt (?:nội dung chính (?:của )?)?|nội dung chính (?:của )?)tài liệu(?: giúp tôi)?", value):
+        return "tóm tắt tài liệu"
+    return value
 
 
 def folded_question(message):

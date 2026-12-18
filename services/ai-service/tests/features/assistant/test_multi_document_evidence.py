@@ -85,6 +85,39 @@ def test_compact_summary_keeps_amounts_and_refund_cutoff():
     assert summary_point(f'{essential} {detail}') == essential
 
 
+def test_summary_retains_qualifications_and_uses_only_plain_section_labels():
+    hit = SimpleNamespace(document_id=1, title='Hướng dẫn học tập',
+                          content='[Hướng dẫn học tập › Bài 2. Điều kiện dự thi]\nNội dung')
+    other = SimpleNamespace(document_id=1, title=hit.title,
+                            content='[Hướng dẫn học tập › [Xem](https://example.org)]\nNội dung')
+    rule = 'Sinh viên nộp bài cuối kỳ. Nộp bài không đồng nghĩa với việc được dự thi.'
+    quotes = (EvidenceQuote(hit, rule), EvidenceQuote(other, 'Sinh viên phải mang thẻ dự thi.'))
+    result = complete_extractive_summary(quotes, DocumentAnswerValidator(quotes, 600, 'Tóm tắt.'))
+    section, = json.loads(result)['sections']
+    assert rule in section['text'] and '**Điều kiện dự thi**' in section['text']
+    assert 'example.org' not in section['text']
+    assert section['sources'] == [1, 2]
+
+
+def test_summary_keeps_simulation_scope_without_reference_number():
+    hit = SimpleNamespace(document_id=1, title='Quy trình thử nghiệm')
+    quotes = (EvidenceQuote(hit, 'Dữ liệu mô phỏng — REF-123. Không phải kết quả thực tế của thí nghiệm.'),)
+    result = complete_extractive_summary(quotes, DocumentAnswerValidator(quotes, 300, 'Tóm tắt.'))
+    assert 'Dữ liệu mô phỏng. Không phải kết quả thực tế' in result
+    assert 'REF-123' not in result
+
+
+def test_summary_moves_simulation_notice_with_its_source_index():
+    hit = SimpleNamespace(document_id=1, title='Hướng dẫn')
+    notice = EvidenceQuote(hit, 'Dữ liệu mô phỏng. Không phải kết quả thực tế.')
+    facts = tuple(EvidenceQuote(hit, f'Bài tập số {n} dành cho sinh viên.') for n in range(1, 5))
+    quotes = (notice, *facts)
+    result = complete_extractive_summary(quotes, DocumentAnswerValidator(quotes, 900, 'Tóm tắt.'))
+    first, last = json.loads(result)['sections']
+    assert first['sources'] == [2, 3, 4, 5]
+    assert last['sources'] == [1] and notice.quote in last['text']
+
+
 def test_calendar_completion_preserves_the_summary_list():
     answer = '- Nộp hồ sơ trước ngày 20/12/2026.\n- Hội phí là 350.000 đồng.'
     source = 'Nộp hồ sơ trước 17:00 ngày 20/12/2026.'

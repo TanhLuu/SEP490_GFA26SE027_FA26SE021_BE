@@ -9,7 +9,7 @@ from app.db.base import utc_now
 from app.db.tenancy import each_scope
 from app.models.shared_answer import AiSharedAnswer
 from app.models import AiContextSource
-from app.features.execution.schemas import ContextCitation
+from app.features.execution.schemas import ContextCitation, DocumentReadCoverage
 
 from app.core.cache.cache_manifest import context_manifest, model_manifest
 from app.features.entitlement.service import require_entitlement
@@ -27,6 +27,15 @@ class CachedAnswer:
     retrieved_chunk_count: int | None
     source_backed: bool = False
     question: str = ''
+    coverage: DocumentReadCoverage | None = None
+
+    @classmethod
+    def from_payload(cls, value, question):
+        coverage = value.get('coverage')
+        return cls(value['content'], tuple(ContextCitation(**item) for item in value['citations']),
+                   value['context_fingerprint'], value['retrieved_chunk_count'],
+                   value.get('source_backed', False), question or '',
+                   DocumentReadCoverage(**coverage) if coverage else None)
 
 
 # Phrases of an answer that reports missing information instead of a fact from the documents.
@@ -104,6 +113,7 @@ class AssistantAnswerCache:
             retrieval_query=form(request.retrieval_query), top_k=request.top_k or self.settings.rag_default_top_k,
             source_types=sorted(set(request.source_types or ())), external_source_ids=sorted(set(external_source_ids or ())),
             association_document_ids=sorted(set(request.association_document_ids or ())),
+            selected_documents=list(getattr(request, 'document_selection_ids', None) or ()),
             prompt=dict(key=prompt.key, version=prompt.version, instruction=hash_json(prompt.instruction)),
             retrieval=dict(context_chars=self.settings.rag_max_context_chars, pool=self.settings.rag_candidate_pool_size,
                 bundle_revision=3, max_top_k=self.settings.rag_max_top_k,
@@ -145,13 +155,13 @@ class AssistantAnswerCache:
             if (cached is not None and cached.content == value['content']
                     and cached.context_fingerprint == value['context_fingerprint']
                     and cached.retrieved_chunk_count == value['retrieved_chunk_count']
+                    and (asdict(cached.coverage) if cached.coverage else None) == value.get('coverage')
                     and cached.source_backed == value.get('source_backed', False)
                     and [asdict(item) for item in cached.citations] == value['citations']):
                 return cached
             # Do not extend persistent TTL in L1. In particular, a second process
             # loading an almost expired entry must not grant it a fresh full TTL.
-            answer = CachedAnswer(value['content'], tuple(ContextCitation(**item) for item in value['citations']),
-                value['context_fingerprint'], value['retrieved_chunk_count'], value.get('source_backed', False), question or '')
+            answer = CachedAnswer.from_payload(value, question)
             remaining = max(0, (row.expires_at - utc_now()).total_seconds())
             self._entries[key] = (time.monotonic() + min(remaining, self.settings.assistant_cache_seconds), answer)
             self._trim()
@@ -183,8 +193,7 @@ class AssistantAnswerCache:
                     'question_fingerprint') != hash_json(normalized_question(question)):
                 return None
             try:
-                return CachedAnswer(value['content'], tuple(ContextCitation(**item) for item in value['citations']),
-                    value['context_fingerprint'], value['retrieved_chunk_count'], value.get('source_backed', False), question or '')
+                return CachedAnswer.from_payload(value, question)
             except (KeyError, TypeError, ValueError):
                 return None
 
@@ -209,6 +218,7 @@ class AssistantAnswerCache:
             origin = hash_json(normalized_question(answer.question))
             payload = dict(content=answer.content, citations=[asdict(item) for item in answer.citations],
                 context_fingerprint=answer.context_fingerprint, retrieved_chunk_count=answer.retrieved_chunk_count,
+                coverage=asdict(answer.coverage) if answer.coverage else None,
                 source_backed=answer.source_backed, origin=origin,
                 question_fingerprint=hash_json(folded_question(answer.question)) if folded else origin)
             if folded:

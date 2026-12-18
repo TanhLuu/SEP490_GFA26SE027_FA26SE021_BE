@@ -7,7 +7,7 @@ KEY = 'assistant-workflows'
 
 
 @asynccontextmanager
-async def admit_turn(database, settings, tenant):
+async def admit_turn(database, settings, tenant, message=None):
     if database is None or tenant is None:
         yield
         return
@@ -18,6 +18,11 @@ async def admit_turn(database, settings, tenant):
             'model_queue_max_waiting_per_association': 50, 'local_model_warmup_enabled': False})
         # Deliberately no database argument: queued turns hold no PostgreSQL connections.
         database.assistant_capacity = capacity = ProviderCapacity(settings=queue)
-    with admitted(tenant, share=Share(settings.assistant_active_turns)):
-        async with capacity.hold(KEY, settings.assistant_active_turns):
+    from app.features.assistant.lookup_evidence import record_key
+    # Rank only short explicit record lookups, without logging text or bypassing
+    # validation, queue bounds, conversation ownership or model admission.
+    quick = isinstance(message, str) and len(message) <= 200 and record_key(message)
+    slots = settings.assistant_active_turns
+    with admitted(tenant, share=Share(slots)):
+        async with capacity.hold(KEY, slots, head_start=2 * slots if quick else 0):
             yield

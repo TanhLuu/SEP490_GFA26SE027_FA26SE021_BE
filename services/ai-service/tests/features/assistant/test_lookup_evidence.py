@@ -6,7 +6,8 @@ import pytest
 from app.core.errors import ErrorCode, ExecutionError
 from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.document_evidence import DocumentAnswerValidator, EvidenceQuote, answer_material
-from app.features.assistant.lookup_evidence import field_question, lookup_evidence, ranked_paragraphs
+from app.features.assistant.lookup_evidence import (
+    asks_funder, field_question, funding_hint, lookup_evidence, missing_record_code, missing_requested_field, ranked_paragraphs)
 from app.features.assistant.assistant_turn import role_question
 from app.features.assistant.reference_evidence import (
     code_evidence, compare_code, field_passages, reference_passages, table_followup)
@@ -395,3 +396,74 @@ def test_code_must_match_own_source_even_if_digits_match():
     validator = DocumentAnswerValidator((EvidenceQuote(source, source.content),), 1000, 'Mã hồ sơ là gì?')
     with pytest.raises(ExecutionError):
         validator.validate(json.dumps({'sections': [{'text': 'Mã hồ sơ là HS-315-B.', 'sources': [1]}]}))
+
+
+@pytest.mark.parametrize("source,question,absent", [
+    ("Phiếu AB200 cần 17 phút.", "Phiếu AB201 cần bao nhiêu phút?", True),
+    ("Phiếu AB-201 cần 17 phút.", "Phiếu AB201 cần bao nhiêu phút?", False),
+    ("Phiếu AB 201 cần 17 phút.", "Phiếu AB-201 cần bao nhiêu phút?", False),
+    ("Phiếu AB200–250 cần 17 phút.", "Phiếu AB201 cần bao nhiêu phút?", False),
+    ("Phiếu AB200 cần 17 phút.", "Phiếu AB201 và AB200 cần bao nhiêu phút?", False),
+    ("Phiếu AB200 cần 17 phút.", "Phiếu nào cần bao nhiêu phút?", False),
+])
+def test_absent_record_requires_one_literal_key(source, question, absent):
+    assert missing_record_code((hit(source),), question) is absent
+
+
+def test_record_in_another_authorized_document_is_not_absent():
+    assert not missing_record_code((hit("Phiếu AB200"), hit("Phiếu AB201")), "Phiếu AB201 ở đâu?")
+
+
+def test_compound_lookup_keeps_a_short_clause_for_independent_review():
+    sources = (
+        hit("Hồ sơ gia nhập phải có giấy chứng nhận đăng ký doanh nghiệp và đơn gia nhập."),
+        hit("Hội phí gia nhập lần đầu là 2.000.000 đồng cho một năm."),
+        hit("Tư cách hội viên chỉ có hiệu lực sau khi hồ sơ được duyệt và hội phí đã thanh toán thành công."),
+    )
+    noise = tuple(hit(f"Biên bản số {i} ghi nhận kiểm tra danh mục hồ sơ định kỳ.") for i in range(60))
+    literal, review = lookup_evidence(sources + noise,
+        "Hồ sơ gia nhập cần giấy tờ gì, hội phí gia nhập bao nhiêu và khi nào tư cách hội viên có hiệu lực?")
+    assert literal is None
+    assert {quote.hit.chunk_id for quote in review} == {source.chunk_id for source in sources}
+
+
+@pytest.mark.parametrize('question', [
+    'Trạng thái của đơn hàng CK-221 là gì?',
+    'Lô hàng CK221 giao khi nào?',
+    'Thiết bị mã CK221 giá bao nhiêu?',
+])
+def test_explicit_identifier_absence_checks_all_selected_text(question):
+    assert missing_record_code([hit('Kho chỉ nhận đơn CK222.')], question)
+    assert not missing_record_code([hit('Kho số một.'), hit('Mã CK 221 đã được duyệt.')], question)
+    assert not missing_record_code([hit('CK200 đến CK300')], question)
+
+
+def test_single_duration_needs_exact_record_unit_and_task():
+    sentence = 'Phiếu TT821 cần 17 phút để đối chiếu.'
+    rows = [hit(sentence), hit('Phiếu TT8210 cần 45 phút để đối chiếu.')]
+    question = 'Phiếu TT821 cần bao nhiêu phút để đối chiếu?'
+    assert [value for _, value in field_passages(rows, question)] == [sentence]
+    assert not field_passages(rows, question.replace('phút', 'ngày'))
+    assert not field_passages(rows, question.replace('đối chiếu', 'bàn giao'))
+    assert not field_passages([*rows, hit('Đính chính thời lượng còn 22 phút.')], question)
+    assert not field_passages([*rows, hit('Phiếu TT821 mất 38 phút.')], question)
+
+
+def test_funding_role_does_not_match_a_price_or_a_combined_question():
+    assert asks_funder('Ai là người tài trợ cho buổi diễn?')
+    assert not asks_funder('Ai tài trợ và ai biểu diễn?')
+    assert not funding_hint('Quy hoạch đô thị. Phí tham gia là 400.000 đồng.')
+    assert funding_hint('The workshop was funded by the local library.')
+    assert funding_hint('Quỹ Hoa Sen đài thọ toàn bộ chương trình.')
+
+
+@pytest.mark.parametrize('question,clue', [
+    ('Chương trình bắt đầu lúc mấy giờ?', 'Doors open at 8:30 AM.'),
+    ('Chương trình bắt đầu lúc mấy giờ?', 'Tập trung từ bảy giờ rưỡi.'),
+    ('Giá vé dự lễ hội là bao nhiêu?', 'Admission is free.'),
+    ('Giá vé dự lễ hội là bao nhiêu?', 'Mỗi khách trả 50.000 đồng.'),
+])
+def test_field_absence_does_not_ignore_clues_in_other_files(question, clue):
+    source = hit('Bản vẽ mô tả sân khấu và vị trí ngồi.')
+    assert missing_requested_field([source], question)
+    assert not missing_requested_field([source, hit(clue)], question)

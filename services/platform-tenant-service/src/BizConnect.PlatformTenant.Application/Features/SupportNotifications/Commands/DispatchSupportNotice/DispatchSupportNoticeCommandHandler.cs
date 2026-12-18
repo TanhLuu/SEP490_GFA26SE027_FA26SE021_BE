@@ -11,7 +11,7 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
     ISupportNoticeRecipients recipients, IInAppNoticeSender sender, TimeProvider clock) : IRequestHandler<DispatchSupportNoticeCommand, bool>
 {
     private const string TenantStatusChanged = "platform.tenant.status_changed.v1";
-    private static readonly string[] EventTypes = [SupportRules.NoticeEvent, TenantStatusChanged, SubscriptionRenewalNotice.EventType, AssociationVerificationRules.NoticeEvent, PayoutAccountNotice.EventType];
+    private static readonly string[] EventTypes = [SupportRules.NoticeEvent, TenantStatusChanged, SubscriptionRenewalNotice.EventType, AssociationVerificationRules.NoticeEvent, PayoutAccountNotice.EventType, TenantChangeNotice.EventType];
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public async Task<bool> Handle(DispatchSupportNoticeCommand request, CancellationToken ct)
@@ -106,6 +106,27 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
             };
             return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.TenantId, title, body,
                 PayoutAccountNotice.ObjectType, fact.PayoutAccountId, Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct)));
+        }
+
+        if (notice.EventType == TenantChangeNotice.EventType)
+        {
+            var fact = JsonSerializer.Deserialize<TenantChangeNotice.Fact>(notice.Payload, Web) ?? throw new InvalidOperationException();
+            if (!TenantChangeNotice.Valid(fact))
+                throw new InvalidOperationException();
+            var tenant = await reader.TenantAsync(fact.TenantId, ct);
+            // Both sides open the association (objectId = tenant): the platform its change tab, the association its verified info.
+            if (fact.Status == nameof(TenantChangeRequestStatus.SUBMITTED))
+                return new(notice.EventId, "TENANT_STATUS_CHANGED", null, "Có yêu cầu thay đổi thông tin hiệp hội cần duyệt",
+                    $"{tenant.LegalName} đã gửi yêu cầu thay đổi thông tin đã xác minh. Mở hiệp hội để xem và duyệt.",
+                    TenantChangeNotice.ObjectType, fact.TenantId, Checked(await recipients.ForTenantAsync(fact.TenantId, "SA", ct)));
+            var (title, body) = fact.Status switch
+            {
+                nameof(TenantChangeRequestStatus.APPROVED) => ("Yêu cầu thay đổi thông tin đã được duyệt", "Thông tin đã xác minh của hiệp hội đã được cập nhật theo yêu cầu."),
+                nameof(TenantChangeRequestStatus.REJECTED) => ("Yêu cầu thay đổi thông tin bị từ chối", "Mở Thông tin đã xác minh để xem lý do."),
+                _ => ("Yêu cầu thay đổi thông tin cần bổ sung", "Quản trị nền tảng yêu cầu bổ sung. Mở Thông tin đã xác minh để xem nội dung và gửi lại.")
+            };
+            return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.TenantId, title, body,
+                TenantChangeNotice.ObjectType, fact.TenantId, Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct)));
         }
 
         if (notice.EventType == TenantStatusChanged)

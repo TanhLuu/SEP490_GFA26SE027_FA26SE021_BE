@@ -14,8 +14,11 @@ public sealed class AiEntitlementStore(PlatformTenantDbContext db) : IAiEntitlem
     public static long LockKey(Guid tenant) => System.Buffers.Binary.BinaryPrimitives.ReadInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes("PLATFORM_AI_ENTITLEMENT:" + tenant.ToString("D"))));
     public async Task<IReadOnlyList<Guid>> PageAsync(Guid? afterTenant, int size, CancellationToken ct)
     {
-        var rows = afterTenant.HasValue ? db.Tenants.FromSqlInterpolated($"SELECT * FROM tenants WHERE tenant_id > {afterTenant.Value} ORDER BY tenant_id LIMIT {size}") : db.Tenants.FromSqlInterpolated($"SELECT * FROM tenants ORDER BY tenant_id LIMIT {size}");
-        return await rows.AsNoTracking().OrderBy(t => t.TenantId).Select(t => t.TenantId).ToArrayAsync(ct);
+        // AI storage exists only after provisioning. Include suspended and closed tenants for revocation.
+        var rows = db.Tenants.Where(t => t.ProvisionedAt != null);
+        if (afterTenant is Guid cursor)
+            rows = rows.Where(t => t.TenantId.CompareTo(cursor) > 0);
+        return await rows.OrderBy(t => t.TenantId).Select(t => t.TenantId).Take(size).ToArrayAsync(ct);
     }
 
     public async Task<T> InLockAsync<T>(Guid tenant, Func<Task<T>> work, CancellationToken ct)

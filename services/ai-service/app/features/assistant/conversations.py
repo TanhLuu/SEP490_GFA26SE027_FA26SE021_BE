@@ -28,7 +28,7 @@ from app.features.entitlement.service import require_entitlement
 from app.db.tenant_lock import lock_tenant
 from app.features.assistant.assistant_turn import (_clip, role_question,
     turn_metadata, planning_command)
-from app.features.assistant.assistant_planner import parse_plan, TurnPlan, planner_payload
+from app.features.assistant.assistant_planner import parse_plan, TurnPlan, planner_payload, normalized_phrase
 from app.features.assistant.planner_contract import planning_prompt, PLAN_SCHEMA, QueryPlanValidator, verbatim_query_plan
 from app.features.assistant.intent_router import decide, explicit_personal_lookup, unresolved_detail_request
 from app.features.assistant.document_operations import OPERATION_PROMPT, OPERATION_VALIDATOR, operation_messages
@@ -41,11 +41,12 @@ from app.features.assistant.assistant_documents import (planning_documents,
 from app.features.assistant.assistant_language import language_instruction, generation_question, retrieval_queries
 from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.table_evidence import list_request, role_followup
-from app.features.assistant.lookup_evidence import field_question, standalone_lookup
+from app.features.assistant.lookup_evidence import field_question, inventory_subject, standalone_lookup
 from app.features.assistant.reference_evidence import reference_request, table_followup, table_request
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.document_reading import verify_hits
+from app.features.assistant.question_focus import expand_question, resolve_focus
 from app.features.assistant.document_sections import SectionClarification, section_request
 from app.features.assistant.policy_evidence import current_event_question, policy_question
 
@@ -246,6 +247,13 @@ class ConversationService:
         return await self._semantic_run(request, subject, message, grounded, prompt,
                                         fingerprint, 0, [], None, None)
 
+    async def _missing_turn(self, request, subject, message, prompt, fingerprint, count, verify_source=None):
+        notice = request.no_evidence_message if is_vietnamese_prose(request.no_evidence_message) else 'Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc.'
+        text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(notice)
+        result = await self.reuse(request, subject, message, prompt, fingerprint,
+            CachedAnswer(text, (), None, 0), expected_count=count, resolution_kind='NO_EVIDENCE', verify_source=verify_source)
+        return replace(result, no_evidence=True) if result is not None else None
+
     async def _semantic_turn(self, request, subject, message, grounded, prompt,
                              fingerprint, count, history):
         cache = AssistantAnswerCache(self.settings, self.database)
@@ -256,12 +264,49 @@ class ConversationService:
             async with self.database.sessions() as session:
                 key = await cache.fingerprint(session, request, message, prompt)
         if key:
-            shared_lock = UUID(bytes=hashlib.sha256(('answer:' + key).encode()).digest()[:16])
-            async with self.serialized(shared_lock, timeout=self.settings.document_workflow_timeout_seconds + 5):
-                return await self._semantic_run(request, subject, message, grounded, prompt,
-                                                fingerprint, count, history, cache, key)
+            # A missing answer is never cached. Only callers already waiting on
+            # this exact first turn can share its check, not its text or execution.
+            pending = self.database.pending_document_checks
+            token = (key, message, request.retrieval_query)
+            signal = pending.get(token)
+            leader = signal is None
+            if leader:
+                signal = pending[token] = asyncio.get_running_loop().create_future()
+            try:
+                if not leader and await asyncio.shield(signal) and request.no_evidence_message:
+                    result = await self._missing_turn(request, subject, message, prompt, fingerprint, count,
+                        verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
+                    if result is not None:
+                        return result
+                # Followers can read committed answers concurrently. Only cache misses
+                # compete for the cross-worker generation lock. Revalidate before saving.
+                if not leader:
+                    reused = await self._reuse_cached(request, subject, message, prompt, fingerprint, count, cache, key)
+                    if reused is not None:
+                        return reused
+                shared_lock = UUID(bytes=hashlib.sha256(('answer:' + key).encode()).digest()[:16])
+                async with self.serialized(shared_lock, timeout=self.settings.document_workflow_timeout_seconds + 5):
+                    result = await self._semantic_run(request, subject, message, grounded, prompt,
+                                                      fingerprint, count, history, cache, key)
+                if leader:
+                    signal.set_result(result.no_evidence)
+                return result
+            finally:
+                if leader:
+                    pending.pop(token, None)
+                    if not signal.done():
+                        signal.set_result(False)
         return await self._semantic_run(request, subject, message, grounded, prompt,
                                         fingerprint, count, history, cache, None)
+
+    async def _reuse_cached(self, request, subject, message, prompt, fingerprint, count, cache, key):
+        cached = await cache.load(self.database, key, request.tenant_id, question=message)
+        if cached is None:
+            return None
+        result = await self.reuse(request, subject, message, prompt, fingerprint, cached,
+            expected_count=count, resolution_kind='CACHE', coverage=cached.coverage,
+            verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
+        return replace(result, history_message_count_used=0) if result is not None else None
 
     async def _semantic_run(self, request, subject, message, grounded, prompt,
                             fingerprint, count, history, cache, key):
@@ -272,13 +317,10 @@ class ConversationService:
             async with self.database.sessions() as session:
                 if await cache.fingerprint(session, request, message, prompt) != key:
                     key = None
-            cached = await cache.load(self.database, key, request.tenant_id, question=message)
-            if cached is not None:
-                result = await self.reuse(request, subject, message, prompt, fingerprint, cached,
-                    expected_count=count, resolution_kind='CACHE',
-                    verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
-                if result is not None:
-                    return replace(result, history_message_count_used=history_count)
+            if key:
+                reused = await self._reuse_cached(request, subject, message, prompt, fingerprint, count, cache, key)
+                if reused is not None:
+                    return reused
         # A short request can omit its subject (e.g. a language switch). Do not
         # load OR publish shared answers when this conversation has history.
         if history: key=None
@@ -289,7 +331,15 @@ class ConversationService:
         # A new department needs the same role but fresh evidence in the current selection.
         resolved_role = role_question(message, context) if len(request.document_selection_ids or ()) == 1 else None
         documents = context.get('documents', [])
-        explicit_choice = explicit_document_choice(state, documents)
+        expanded = expand_question(message)
+        focused, clarification = await resolve_focus(grounded, request, expanded, history, context)
+        if clarification:
+            result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
+                CachedAnswer(clarification, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')
+            if result is None:
+                raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
+            return replace(result, history_message_count_used=history_count)
+        explicit_choice = explicit_document_choice(state, documents) if not focused else None
         used_reference = bool(context.get('grounded_reference')) and needs_previous_context(message)
         previous_documents = reference_documents(state, documents) if used_reference else ()
         resolved_cell = None
@@ -304,6 +354,10 @@ class ConversationService:
         overview = overview_plan(state, request.document_selection_ids)
         if explicit_personal_lookup(message):
             plan, planning = TurnPlan('OUT_OF_SCOPE'), ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif focused or (expanded != message and not history and (standalone_lookup(expanded) or field_question(expanded))):
+            query = focused or expanded
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (query,), subject=query, document_scope='ALL')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif expired_reference:
             plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED', None, None)
         elif resolved_cell:
@@ -314,6 +368,12 @@ class ConversationService:
             planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif overview is not None:
             plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
+        elif (len(documents) == 1 and not used_reference and not context.get('pending_question')
+              and (inventory_subject(message) or (
+                  normalized_phrase(message).startswith('noi dung ') and section_request(message)))):
+            # Both operation and document are explicit. Preserve the original lookup verbatim.
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message)
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif current_event_question(message) or (
             request.document_selection_ids and not history and (
                 field_question(message) or reference_request(message) or table_request(message)
@@ -409,7 +469,10 @@ class ConversationService:
                 extra=[raw for raw in re.findall(r'\d+(?:[.,:/-]\d+)*',message)
                        if not evidence_numbers(raw) <= evidence_numbers(query)]
                 queries.append(_clip(query+(' '+ ' '.join(extra) if extra else ''),2048))
-            queries=retrieval_queries(queries,message)
+            if focused:
+                queries = [focused]
+            else:
+                queries = retrieval_queries(queries, message)
             search_hint = None
             if plan.operation == 'COMPARE' and command.association_document_ids:
                 search_hint = await english_search_hint(grounded.execution, command, queries[-1])
@@ -417,7 +480,7 @@ class ConversationService:
                     queries.append(search_hint)
             topic_question = context.get('topic_hint') if previous_documents else None
             answer,source_hits=await read_documents(
-                grounded, command, queries, resolved_cell or resolved_role or message, summary, operation=plan.operation,
+                grounded, command, queries, focused or resolved_cell or resolved_role or expanded, summary, operation=plan.operation,
                 topic_question=topic_question, search_hint=search_hint)
         except SectionClarification as error:
             result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
@@ -432,13 +495,10 @@ class ConversationService:
                 raise
             # Persist the approved no-evidence reply so retries do not charge for
             # understanding again or leave the conversation unaware of this turn.
-            notice = request.no_evidence_message if is_vietnamese_prose(request.no_evidence_message) else 'Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc.'
-            text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(notice)
-            result = await self.reuse(request, subject, message, prompt, fingerprint,
-                CachedAnswer(text, (), None, 0), expected_count=count, resolution_kind='NO_EVIDENCE')
+            result = await self._missing_turn(request, subject, message, prompt, fingerprint, count)
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-            return replace(turn_metadata(result, planning, history_count), no_evidence=True)
+            return turn_metadata(result, planning, history_count)
         result=await self.reuse(request,subject,message,prompt,fingerprint,
             CachedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count),
             expected_count=count,coverage=answer.coverage,
@@ -448,7 +508,7 @@ class ConversationService:
         if cache is not None and not answer.coverage.partial:
             await self._cache_answer(cache,key,request,message,prompt,
                 CachedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count,
-                    source_backed=source_backed_answer(answer.content,source_hits),question=message))
+                    source_backed=source_backed_answer(answer.content,source_hits),question=message,coverage=answer.coverage))
         return replace(turn_metadata(result,answer.usage,history_count),read_coverage=answer.coverage)
 
     async def _understand(self, command, state, grounded):

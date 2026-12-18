@@ -19,6 +19,108 @@ _COMPLEX = re.compile(r'\b(?:so sanh|liet ke|tat ca|toan bo|tong hop|giai thich|
                       r'ngoai tru|truong hop|khong|thay doi|chenh lech|tinh tong)\b')
 
 
+def inventory_subject(question):
+    """A single explicit subject in a request for items mentioned in the document."""
+    query = ' '.join(words(question))
+    match = re.fullmatch(
+        r'(?:(?:hay |vui long )?liet ke )?(?:cac|nhung) (.+?) (?:nao )?'
+        r'(?:duoc )?(?:nhac den|de cap(?: den)?|neu|co) trong (?:tai lieu|van ban|bao cao)(?: nay)?',
+        query)
+    if not match:
+        match = re.fullmatch(
+            r'(?:trong )?(?:tai lieu|van ban|bao cao)(?: nay)? (?:co|neu|nhac den|de cap den) '
+            r'(?:nhung |cac )?(.+?) nao', query)
+    if not match or re.search(r'\b(?:va|hoac|voi|cung|khac nhau)\b', match[1]):
+        return None
+    return match[1]
+
+
+_RECORD = r"(?:phiếu|mẫu|đơn hàng|hồ sơ|biên bản|hợp đồng|sản phẩm|thiết bị|lô hàng|dự án)"
+_KEY = r"([a-z]{2,8}[-_]?\d{3,12})"
+_RECORD_QUERY = re.compile(
+    rf"(?:{_RECORD} (?:mã )?|mã ){_KEY} "
+    r"[^?!.]*(?:bao nhiêu|ngày nào|lúc nào|ở đâu|là gì|khi nào|mấy giờ|bao lâu)[^?!.]*[?.]?")
+_RECORD_SUFFIX = re.compile(
+    rf"(?:thời gian|thời hạn|ngày giao|ngày hết hạn|trạng thái|giá|khối lượng|số lượng|địa điểm)"
+    rf" (?:của )?{_RECORD} (?:mã )?{_KEY} (?:là )?(?:bao nhiêu|ngày nào|ở đâu|khi nào|gì|bao lâu)[?.]?")
+
+
+def record_key(question):
+    text = " ".join(question.casefold().split())
+    match = _RECORD_QUERY.fullmatch(text) or _RECORD_SUFFIX.fullmatch(text)
+    if not match or len(DOCUMENT_CODE.findall(question.upper())) != 1:
+        return None
+    normalized = " ".join(words(question))
+    if _COMPLEX.search(normalized) or re.search(r"\b(?:va|hoac|hay|neu|khac|thay cho)\b", normalized):
+        return None
+    return match[1]
+
+
+def missing_record_code(hits, question):
+    """Only rule out a single explicit record key, never a topic or a comparison."""
+    code = record_key(question)
+    if not code:
+        return False
+    # Codes may be split by Word formatting or stored in the source title.
+    key = re.sub(r"[-_]", "", code)
+    # A source may express a range or abbreviate a series (AB100–199).
+    prefix = re.match(r"[a-z]+", key)[0]
+    if any(re.search(rf"\b{prefix}[-_ ]?\d+\s*(?:[-–—,/]|đến|tới|to)\s*(?:{prefix})?[-_ ]?\d", hit.content, re.I)
+           for hit in hits):
+        return False
+
+    def compact(value):
+        return re.sub(r"[\W_]", "", value.casefold())
+    return not any(key in compact(hit.content) for hit in hits) and not any(
+        key in compact(hit.title or "") for hit in hits)
+
+
+def asks_funder(question):
+    """Only single-role questions. Compound questions still need the full review."""
+    text = ' '.join(words(question))
+    return bool(re.fullmatch(
+        r"ai (?:la (?:nguoi|don vi|to chuc|nha) )?(?:tai tro|cap kinh phi|dai tho)(?: .+)?", text)
+        and not re.search(r"\b(?:va|hay|hoac|neu|khong|tru|nhung)\b", text))
+
+
+# A price, an organizer or a contact alone does not identify who provided funds.
+_FUNDING = re.compile(
+    r"\b(?:tai tro|bao tro|kinh phi|tai chinh|ho tro|dong gop|dong hanh|ngan sach|"
+    r"chi tra|thanh toan|dai tho|cap phat|trang trai|chi phi|chiu phi|nguon tien|"
+    r"bo tien|cap tien|von|nguon luc|vien tro|cho tang|quyen gop|ben chi|dau tu|"
+    r"sponsor\w*|fund\w*|grant\w*|donor\w*|financ\w*|backed|paid|support\w*|budget\w*|"
+    r"underwr\w*|contribut\w*|donat\w*|costs?|expenses?)\b")
+
+
+def funding_hint(text):
+    return bool(re.search(r"\bquỹ\b", text, re.I) or _FUNDING.search(' '.join(words(text))))
+
+
+_CLOCK = re.compile(
+    r"\d\s*(?::|h|giờ|am|pm)|\b(?:giờ|sáng|trưa|chiều|tối|đêm|lúc|rưỡi|canh|khuya|"
+    r"noon|midnight|morning|afternoon|evening|o.clock|hours?|scheduled|tbd|dự kiến|chưa chốt|chưa xác định|không cố định|bắt đầu|kết thúc|mở cửa|đóng cửa|khai mạc|\d{1,2}[.]\d{2}|[0-2]\d[0-5]\d)\b", re.I)
+_PRICE = re.compile(
+    r"[$€£¥₫]|\b(?:vé|phí|giá|tiền|đồng|triệu|nghìn|ngàn|miễn|thu|trả|vào cửa|"
+    r"vnd|vnđ|usd|eur|ticket\w*|admission|price\w*|cost\w*|free|fee\w*|charge\w*|complimentary)\b", re.I)
+
+
+def missing_requested_field(hits, question):
+    """Check field signals across every selected document, never just the top hits."""
+    if asks_funder(question):
+        hint = funding_hint
+    else:
+        text = " ".join(question.casefold().split())
+        if re.search(r"\b(?:và|hoặc|nếu|hay|so sánh)\b", text):
+            return False
+        if re.fullmatch(r"[\w -]+ (?:bắt đầu|kết thúc|mở cửa|đóng cửa) lúc mấy giờ[?.]?", text):
+            hint = _CLOCK.search
+        elif re.fullmatch(r"giá vé [\w -]+ bao nhiêu[?.]?", text):
+            hint = _PRICE.search
+        else:
+            return False
+    return not any(hint(hit.title or '') or hint(hit.content) for hit in hits)
+
+
 def standalone_lookup(question):
     """An explicit first-turn factual question needs retrieval, not a model rewrite."""
     text = ' '.join(words(question))
@@ -32,12 +134,13 @@ def standalone_lookup(question):
 
 def field_question(question):
     """Standalone lookups in an explicit selection do not need a model rewrite."""
-    if dated_payment_request(question) or measurement_question(question):
+    if (record_key(question) or dated_payment_request(question) or measurement_question(question)
+            or re.fullmatch(r"địa điểm [\w -]+ ở đâu[?.]?", question, re.I)):
         return True
     text = ' '.join(words(question))
     if _COMPLEX.search(text) or re.search(r'\b(?:tom tat|dich|viet lai|thu nhat|thu hai)\b', text):
         return False
-    return bool(re.search(r'\b(?:ma .+ la gi|ai (?:la nguoi|lam|truc|phu trach|tiep nhan) .+|'
+    return bool(re.search(r'\b(?:ma .+ la gi|ai (?:la nguoi|lam|truc|phu trach|tiep nhan|cap kinh phi|tai tro) .+|'
                           r'.+ (?:gia|tong so|hoi vien) (?:la )?bao nhieu|'
                           r'thang \d+ nam \d{4} .+ bao nhieu .+)\b', text)
                 or (DOCUMENT_CODE.search(question) and 'bao nhieu' in text))
@@ -228,6 +331,25 @@ def _period_price(hits, question):
     return matches[0] if len(matches) == 1 else None
 
 
+def _clause_matches(ranked, query, limit):
+    """A long clause must not crowd a shorter, independently supported one out of review."""
+    parts = re.split(r"[,;?]|\s+và\s+", query, flags=re.I)
+    if not 2 <= len(parts) <= limit + 2:
+        return ()
+    lines = [line for _, line in ranked]
+    selected = []
+    for part in parts:
+        tokens = words(part)
+        if len(set(tokens) - _STOP) < 3:
+            continue
+        matches = _rank(lines, tokens)
+        if matches:
+            line = matches[0][1]
+            if len(_pairs(line.tokens) & _pairs(tokens)) >= 2 and line not in selected:
+                selected.append(line)
+    return selected if len(selected) >= 2 else ()
+
+
 def lookup_evidence(hits, question, limit=6, *, scoped=False):
     """Return an exact (source, display) pair or candidate windows for verification."""
     query = question.partition(',')[2] if scoped and leading_section(question) else question
@@ -241,12 +363,12 @@ def lookup_evidence(hits, question, limit=6, *, scoped=False):
         return None, ()
     best = ranked[0][0]
     unique = [quote for _, line in ranked if (quote := _literal(line, tokens))]
-    if len(unique) == 1 and unique[0].hit == ranked[0][1].hit:
+    clauses = _clause_matches(ranked, query, limit) if len({h.document_id for h in hits}) > 1 else ()
+    if not clauses and len(unique) == 1 and unique[0].hit == ranked[0][1].hit:
         return (unique[0], unique[0].quote), ()
     groups = defaultdict(list)
-    for score, line in ranked:
-        if score < best * .45:
-            break
+    candidates = [*clauses, *(line for score, line in ranked if score >= best * .45)]
+    for line in candidates:
         group = groups[line.hit.document_id]
         if len(group) == 2 or any(line.text in q.quote for q in group):
             continue

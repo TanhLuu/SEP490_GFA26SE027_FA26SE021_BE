@@ -7,6 +7,7 @@ using static BizConnect.PlatformTenant.Application.Features.TenantChangeRequests
 
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.ApproveTenantChangeRequest;
 public sealed class ApproveTenantChangeRequestCommandHandler(ITenantChangeRequestStore repository, ICurrentAccount account, TimeProvider clock, ITenantOperationalGate operational) : IRequestHandler<ApproveTenantChangeRequestCommand, TenantChangeRequestView>
@@ -47,6 +48,7 @@ public sealed class ApproveTenantChangeRequestCommandHandler(ITenantChangeReques
             profile.Update(request.ProposedDisplayName ?? profile.DisplayName, request.ProposedShortName ?? profile.ShortName, profile.Description, request.ProposedContactEmail ?? profile.ContactEmail, request.ProposedContactPhone ?? profile.ContactPhone, request.ProposedAddressText ?? profile.AddressText, now);
             request.Status = APPROVED;
             request.DecisionReason = Clean(input.Reason, 2000);
+            unit.Add(TenantChangeNotice.Create(request, now));
         }, ct);
     }
 

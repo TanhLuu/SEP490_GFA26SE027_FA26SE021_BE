@@ -11,12 +11,12 @@ from app.core.errors import ErrorCode, ExecutionError
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.knowledge.retrieval_ranking import fuse_hits
 from app.features.assistant.assistant_grounding import rank_passages
-from app.features.knowledge.context_embeddings import ContextEmbeddings
+from app.features.knowledge.context_embeddings import ContextEmbeddings, contextual_identity
 
 
 class HybridContextRetriever(PostgresContextRetriever):
     """Association documents use pre-indexed rank fusion; legacy profile callers keep lazy indexing."""
-    async def retrieve(self, request):
+    async def retrieve(self, request, *, query_vectors=None):
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE)
         try:
@@ -26,7 +26,13 @@ class HybridContextRetriever(PostgresContextRetriever):
             async def embed_query():
                 # EmbeddingService validates the current model identity and entitlement before Redis reuse.
                 # Never reuse the former process-local tenant/query cache after SA changes the embedding model.
-                return await embeddings.embed_with_model(request.tenant_id, [request.query], with_identity=True)
+                key = (request.tenant_id, request.query)
+                if association_only and query_vectors is not None and key in query_vectors:
+                    return query_vectors[key]
+                vector = await embeddings.embed_with_model(request.tenant_id, [request.query], with_identity=True)
+                if association_only and query_vectors is not None:
+                    query_vectors[key] = vector
+                return vector
 
             async def embed_if_usable():
                 # Same filters as the search itself: this tenant, allowed documents, active, not expired.
@@ -77,9 +83,17 @@ class HybridContextRetriever(PostgresContextRetriever):
             distance = AiContextEmbedding.embedding.op("<=>", return_type=Float())(cast(query[0], ContextVectorType()))
             base = self.statement(request, match_only=False).order_by(None).limit(None)
             columns = [column for column in base.selected_columns if column.key != "score"]
+            # During a rolling reindex, use the former vector only for chunks still waiting.
+            identity_filter = AiContextEmbedding.model_identity == identity
+            if association_only:
+                current = contextual_identity(identity)
+                indexed = select(AiContextEmbedding.chunk_id).where(
+                    AiContextEmbedding.model_id == model, AiContextEmbedding.model_identity == current,
+                    AiContextEmbedding.chunk_id == AiContextChunk.id).correlate(AiContextChunk).exists()
+                identity_filter = (AiContextEmbedding.model_identity == current) | (identity_filter & ~indexed)
             statement = base.with_only_columns(*columns, (1 - distance).label("score")).join(
                 AiContextEmbedding, AiContextEmbedding.chunk_id == AiContextChunk.id).where(
-                AiContextEmbedding.model_id == model, AiContextEmbedding.model_identity == identity, func.vector_dims(AiContextEmbedding.embedding) == len(query[0]),
+                AiContextEmbedding.model_id == model, identity_filter, func.vector_dims(AiContextEmbedding.embedding) == len(query[0]),
                 1 - distance >= self.settings.rag_semantic_min_score).order_by(distance,
                 AiContextChunk.document_id, AiContextChunk.chunk_index).limit(self.settings.rag_candidate_pool_size)
             async with self.database.sessions() as session:

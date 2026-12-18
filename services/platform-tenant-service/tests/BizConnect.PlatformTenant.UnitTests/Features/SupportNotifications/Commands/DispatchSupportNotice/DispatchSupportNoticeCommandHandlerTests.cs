@@ -4,6 +4,7 @@ using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Features.SupportRequests;
 using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Application.Features.SupportNotifications.Commands.DispatchSupportNotice;
@@ -106,6 +107,31 @@ public sealed class DispatchSupportNoticeCommandHandlerTests
 
         Assert.Equal(("TENANT_STATUS_CHANGED", "TENANT", TestData.TenantId), (sent.TopicCode, sent.ObjectType, sent.ObjectId));
         Assert.Contains("Legal review", sent.Body);
+    }
+
+    [Fact]
+    public async Task SubmittedChangeRequestTellsPlatformWhichAssociationWaits()
+    {
+        _store.Add(TenantChangeNotice.EventType, JsonSerializer.Serialize(new { TenantId = TestData.TenantId, RequestId = Guid.NewGuid(), Status = "SUBMITTED" }));
+
+        await Dispatch();
+        var sent = Assert.Single(_store.Sent);
+
+        Assert.Equal((TenantChangeNotice.ObjectType, TestData.TenantId, (Guid?)null), (sent.ObjectType, sent.ObjectId, sent.TenantId));
+        Assert.Contains(_store.Tenant.LegalName, sent.Body);
+        Assert.Equal((TestData.TenantId, "SA"), Assert.Single(_store.RecipientCalls));
+    }
+
+    [Fact]
+    public async Task ApprovedChangeRequestTellsAssociation()
+    {
+        _store.Add(TenantChangeNotice.EventType, JsonSerializer.Serialize(new { TenantId = TestData.TenantId, RequestId = Guid.NewGuid(), Status = "APPROVED" }));
+
+        await Dispatch();
+        var sent = Assert.Single(_store.Sent);
+
+        Assert.Equal(("Yêu cầu thay đổi thông tin đã được duyệt", TestData.TenantId), (sent.Title, sent.TenantId));
+        Assert.Equal((TestData.TenantId, "AA"), Assert.Single(_store.RecipientCalls));
     }
 
     [Fact]

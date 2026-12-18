@@ -15,7 +15,8 @@ from app.prompts.registry import PromptContract
 from app.features.execution.schemas import DocumentReadCoverage, ExecutionRequest, ExecutionResult
 from app.features.assistant.assistant_language import RESPONSE_LANGUAGE
 from app.features.assistant.table_evidence import list_request
-from app.features.assistant.lookup_evidence import lookup_evidence, ranked_paragraphs
+from app.features.assistant.lookup_evidence import (
+    asks_funder, field_question, funding_hint, inventory_subject, lookup_evidence, ranked_paragraphs)
 from app.features.assistant.reference_evidence import code_evidence, compare_code
 from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.assistant_progress import report_progress
@@ -30,7 +31,7 @@ from app.features.assistant.answer_verification import asks_reason, verify_answe
 from app.features.assistant.multi_document_evidence import (
     PART_PROMPT, complete_extractive_summary, finish_multi_answer, matches_responsibility, part_question, review_documents,
 )
-from app.features.assistant.assistant_grounding import body
+from app.features.assistant.assistant_grounding import body, words
 from app.features.assistant.long_document_evidence import focused_quotes, named_package_quotes
 from app.features.assistant.policy_evidence import (
     current_event_question, document_event_mentions, exact_annual_fee_comparison, exact_policy_passages,
@@ -176,6 +177,11 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
                 passages += (row,)
             excerpt_limit_reached = len(passages) < len(table)
 
+        elif (evidence.whole_section and total == len(hits) == 1 and operation == 'ANSWER'
+              and ' '.join(words(question)).startswith('noi dung ')):
+            text = short_overview_text(hits[0].content)
+            if text and is_vietnamese_prose(text):
+                passages = ((EvidenceQuote(hits[0], text), text),)
         elif total == 1:
             passages = group_discount_answer(question, hits)
         if not passages:
@@ -199,7 +205,8 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     if passages:
         proof = tuple(quote for quote, _ in passages)
         response = {'sections': [
-            {'text': f'Theo tài liệu: “{display}”' if display == quote.quote else display, 'sources': [index]}
+            {'text': (('Theo tài liệu: ' if index == 1 else '') + f'“{display}”'
+                      if display == quote.quote else display), 'sources': [index]}
             for index, (quote, display) in enumerate(passages, 1)
         ]}
         if event_lookup:
@@ -327,6 +334,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         if direct and not scanned:
             read_ids={hit.chunk_id for hit in reviewed.read_hits}
             read_docs={hit.external_document_id for hit in reviewed.read_hits}
+    if operation == 'ANSWER' and not summarizing and not topic_question and asks_funder(question):
+        candidates = [q for q in candidates if funding_hint(q.quote) or funding_hint(q.hit.title or '')]
+        if not candidates:
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     if multi and not literal and not summarizing and not topic_question:
         candidates = [q for q in candidates if matches_responsibility(q, question)]
         if not candidates:
@@ -386,20 +397,28 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
 
     material = tuple(chosen)
     complete_summary = None
-    if (source_only and not fallback and not partial and len(material) < len(read_ids)):
-        # Reading has already reduced duplicate clauses to a complete set of
-        # original evidence. Reuse it if every excerpt fits the answer.
+    compact_overview = (overview and not multi and summary and len(hits) > 1 and direct
+                        and all(short_overview_text(hit.content) for hit in hits))
+    if not partial and not fallback and (compact_overview or (source_only and len(material) < len(read_ids))):
+        # Every passage has already passed source authorization. Require the complete
+        # extract to pass the same language, source and length checks as the fallback.
         complete_summary = complete_extractive_summary(material, validator)
     if literal and material == proof:
         usage = ExecutionResult(None, 'SUCCEEDED', None, None)
         verified, extracted = literal, False
     elif complete_summary is not None:
+        usage = usage or ExecutionResult(None, "SUCCEEDED", None, None)
         verified, extracted = complete_summary, False
     else:
         combine = summarizing or (multi and not (targeted and len({q.hit.document_id for q in material}) == 1))
         try:
-            if not combine and asks_reason(question):
-                # Independent evidence selection precedes translation. No speculative draft is needed.
+            if not combine and (asks_reason(question) or (
+                    operation == 'ANSWER' and not topic_question and (
+                        (inventory_subject(question) and not partial)
+                        or (not multi and field_question(question) and words(question)[:1] == ('ai',)))
+                    and all(is_vietnamese_prose(body(q.quote)) for q in material))):
+                # The independent reviewer can return the original evidence directly.
+                # Do not draft an answer before we know which items are supported.
                 usage = ExecutionResult(None, 'SUCCEEDED', None, None)
                 proposed = None
             else:

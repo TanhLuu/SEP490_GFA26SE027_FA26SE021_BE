@@ -6,6 +6,7 @@ using BizConnect.PlatformTenant.Application.Policies;
 using BizConnect.PlatformTenant.Domain.Entities;
 using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications;
 using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.ApproveTenantChangeRequest;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.ApproveTenantChangeRequest;
@@ -31,6 +32,9 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
         Assert.Equal("New association", _w.Store.Profile.DisplayName);
         Assert.Equal(("DISPLAY_NAME", row.RequestId), (Assert.Single(_w.Store.Changes).Field, _w.Store.Changes[0].RequestId));
+        var notice = Assert.Single(_w.Store.Outbox);
+        Assert.Equal((TenantChangeNotice.EventType, row.RequestId), (notice.EventType, notice.AggregateId));
+        Assert.Contains("\"status\":\"APPROVED\"", notice.Payload);
     }
 
     [Fact]
@@ -50,6 +54,7 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         _w.Actor.IsSuperAdmin = true;
         var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
         await Assert.ThrowsAsync<ConflictException>(() => Approve(row, row.Version - 1));
+        Assert.Empty(_w.Store.Outbox);
     }
 
     [Fact]

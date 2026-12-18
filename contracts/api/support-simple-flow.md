@@ -45,6 +45,8 @@ Base AA nhận Business: `/api/tenants/{tenantId}/support-inbox/{id}`.
 
 SA danh sách: GET `/api/admin/support-requests/page?search=&status=&channel=&page=1&pageSize=20`. Chỉ có AA_TO_SA/BUSINESS_TO_SA. AA nhận: GET `/api/tenants/{tenantId}/support-inbox`. Business danh sách và AA danh sách đã gửi giữ API hiện có. Response chi tiết gồm id, người gửi/nơi nhận, subject, description, status, createdAt, resolvedAt, resolutionText, version và channel suy ra; không có trường phân loại, ngữ cảnh hoặc cấp quyền hỗ trợ.
 
+Danh sách SA, danh sách AA đã gửi và danh sách Business có thêm `lastAuthorRole` (AA/SA/BUSINESS, bỏ qua dòng SYSTEM) và `lastMessageAt` của tin trả lời mới nhất; cả hai null khi chưa có trả lời. Hộp thư AA nhận chưa trả hai trường này.
+
 AA/nhân viên dùng TENANT_SUPPORT_READ và TENANT_SUPPORT_CREATE. Hộp thư Business yêu cầu role ASSOCIATION_ADMIN; SA không đọc thư riêng Business → AA. Mobile chỉ hỗ trợ Business. Các thao tác hỗ trợ không tự cấp quyền hoặc thay đổi dữ liệu hội viên/hóa đơn.
 
 ## API và dữ liệu đã bỏ

@@ -5,6 +5,7 @@ using static BizConnect.PlatformTenant.Application.Features.TenantChangeRequests
 
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.RequestTenantChangeInformation;
 public sealed class RequestTenantChangeInformationCommandHandler(ITenantChangeRequestStore repository, ICurrentAccount account, TimeProvider clock, ITenantOperationalGate operational) : IRequestHandler<RequestTenantChangeInformationCommand, TenantChangeRequestView>
@@ -13,11 +14,12 @@ public sealed class RequestTenantChangeInformationCommandHandler(ITenantChangeRe
     {
         Guid requestId = message.requestId;
         TenantChangeDecision input = message.input;
-        return DecideAsync(requestId, input, (request, _, _) =>
+        return DecideAsync(requestId, input, (request, unit, now) =>
         {
             Require(request.Status == SUBMITTED, "INVALID_CHANGE_REQUEST_TRANSITION");
             request.Status = AWAITING_TENANT;
             request.DecisionReason = Reason(input.Reason);
+            unit.Add(TenantChangeNotice.Create(request, now));
         }, ct);
     }
 

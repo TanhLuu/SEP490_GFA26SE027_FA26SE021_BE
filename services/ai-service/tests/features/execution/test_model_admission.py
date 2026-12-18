@@ -42,3 +42,23 @@ class TestModelAdmission:
             async with ProviderCapacity().hold(SERVER):
                 pass
         assert error.value.code == ErrorCode.CONFIGURATION_INVALID
+
+
+async def test_database_slot_released_before_next_local_grant_even_on_close_error(monkeypatch):
+    capacity = ProviderCapacity(database=object())
+    running_on_close = []
+
+    class Connection:
+        async def close(self):
+            running_on_close.append(capacity.running(SERVER))
+            raise RuntimeError('disconnect')
+
+    async def acquire(provider, deadline):
+        return Connection()
+
+    monkeypatch.setattr(capacity, '_database_slot', acquire)
+    with pytest.raises(RuntimeError, match='disconnect'):
+        async with capacity.hold(SERVER, 1):
+            pass
+    assert running_on_close == [1]
+    assert capacity.running(SERVER) == 0

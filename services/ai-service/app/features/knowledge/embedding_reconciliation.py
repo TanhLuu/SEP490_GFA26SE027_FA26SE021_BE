@@ -15,7 +15,7 @@ from app.features.entitlement.service import require_entitlement
 from app.features.execution.embeddings import create_embedding_service
 from app.features.execution.feature_scope import feature_scope
 from app.features.execution.schemas import ExecutionRequest, Message
-from app.features.knowledge.context_embeddings import ContextEmbeddings
+from app.features.knowledge.context_embeddings import ContextEmbeddings, contextual_identity, embedding_text, with_context
 from app.features.matching.match_unit_embeddings import MatchUnitEmbeddings
 from app.models import AiContextChunk, AiContextDocument, AiContextSource, AiContextEmbedding
 from app.models import AiMatchCandidate, AiMatchUnit, AiMatchUnitEmbedding
@@ -54,14 +54,20 @@ async def reconcile_tenant(database, settings, tenant, selection):
                     AiMatchCandidate.is_active.is_(True),
                     or_(AiMatchCandidate.expires_at.is_(None), AiMatchCandidate.expires_at > utc_now()), ~known)
             else:
+                contextual = source_type == settings.association_document_source_type
+                index_identity = contextual_identity(identity) if contextual else identity
                 known = exists(select(AiContextEmbedding.chunk_id).where(AiContextEmbedding.chunk_id == AiContextChunk.id,
-                    AiContextEmbedding.model_id == selection.model_id, AiContextEmbedding.model_identity == identity))
+                    AiContextEmbedding.model_id == selection.model_id, AiContextEmbedding.model_identity == index_identity))
                 query = select(AiContextChunk.id, AiContextChunk.content).join(AiContextDocument,
                     AiContextDocument.id == AiContextChunk.document_id).join(AiContextSource,
                     AiContextSource.id == AiContextDocument.source_id).where(AiContextSource.tenant_id == tenant,
                     AiContextSource.is_active.is_(True), AiContextSource.source_type == source_type, AiContextDocument.is_active.is_(True),
                     or_(AiContextDocument.expires_at.is_(None), AiContextDocument.expires_at > utc_now()), ~known)
+            if not matching and contextual:
+                query = with_context(query)
             rows = (await session.execute(query.order_by(query.selected_columns[0]).limit(BATCH_SIZE))).all()
+        if not matching and contextual:
+            rows = [(key, embedding_text(text, title, prior)) for key, text, title, prior in rows]
         if not rows:
             continue
         with feature_scope(feature), admitted(tenant, background=True):
@@ -70,7 +76,7 @@ async def reconcile_tenant(database, settings, tenant, selection):
         if (model, actual_identity) != (selection.model_id, identity):
             continue  # Configuration changed; a later pass starts with its new identity.
         store = MatchUnitEmbeddings(database, settings) if matching else ContextEmbeddings(database, settings)
-        await store.store(model, identity, [item for item, _ in rows], vectors)
+        await store.store(model, identity if matching else index_identity, [item for item, _ in rows], vectors)
         written += len(rows)
     return written
 

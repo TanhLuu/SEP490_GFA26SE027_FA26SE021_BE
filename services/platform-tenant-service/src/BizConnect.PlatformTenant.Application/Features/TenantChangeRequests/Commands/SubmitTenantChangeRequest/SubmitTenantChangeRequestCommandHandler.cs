@@ -5,6 +5,7 @@ using static BizConnect.PlatformTenant.Application.Features.TenantChangeRequests
 
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.SupportNotifications;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Commands.SubmitTenantChangeRequest;
@@ -27,6 +28,7 @@ public sealed class SubmitTenantChangeRequestCommandHandler(ITenantChangeRequest
             request.Status = SUBMITTED;
             request.SubmittedAt = clock.GetUtcNow();
             Touch(request);
+            unit.Add(TenantChangeNotice.Create(request, request.SubmittedAt.Value));
             return request;
         }, ct);
     }

@@ -118,7 +118,33 @@ def _field_sentence(hits, question):
         return ()
     unaccented = query.startswith('ai phu trach ') and query == fold(query)
     count = re.fullmatch(r'(?:điểm|trạm|khu vực) ([\w ]{2,50}) ghi nhận bao nhiêu ([\w ]{2,70})', query)
-    if count:
+    price = re.fullmatch(r"((?:(?:học|hội|chi|lệ) )?(?:phí|giá) [\w -]{2,54}?) (?:là )?bao nhiêu", query)
+    date = re.fullmatch(r"((?:hạn nộp|hạn chót|ngày mở|ngày kết thúc|ngày đóng) [\w -]{2,54}?) (?:là )?(?:ngày nào|khi nào|gì)", query)
+    place = re.fullmatch(r"(địa điểm [\w -]{2,54}?) (?:là gì|ở đâu)", query)
+    duration = re.fullmatch(
+        r"((?:phiếu|biên bản|hồ sơ|mẫu|đơn hàng|hợp đồng) (?:mã )?[a-z]{2,8}[-_]?\d{3,12}) "
+        r"(cần|mất) bao nhiêu (phút|giờ|ngày|giây)( để [\w -]{2,55})?", query)
+    if duration:
+        # A separate correction or a second mention can qualify the literal duration.
+        code = duration[1].split()[-1]
+        token = re.compile(rf"(?<!\w){re.escape(code)}(?!\w)", re.I)
+        if sum(len(token.findall(hit.content)) for hit in hits) != 1 or any(
+                re.search(r"\b(?:đính chính|thay thế|điều chỉnh|ngoại lệ|trừ khi|hết hiệu lực)\b", h.content, re.I)
+                for h in hits):
+            return ()
+        pattern = (re.escape(duration[1]) + " " + duration[2] + r" \d+ "
+                   + duration[3] + re.escape(duration[4] or "") + r"[.]?")
+    elif date:
+        pattern = re.escape(date[1]) + r"(?: là|:) (?:ngày )?\d{1,2}/\d{1,2}/\d{4}[.]?"
+    elif place:
+        pattern = re.escape(place[1]) + r"(?: là|:) [\w -]{2,54}[.]?"
+    elif price:
+        # Only extract explicit unit prices. General fees still require full review.
+        if any(re.search(r"\b(?:ngoại lệ|ngoại trừ|miễn phí|giảm phí|trừ khi|thay thế|hết hiệu lực|áp dụng từ)\b",
+                         hit.content, re.I) for hit in hits):
+            return ()
+        pattern = re.escape(price[1]) + r"(?: là|:) \d[\d.,]* (?:đồng|vnđ|vnd) (?:mỗi|một) \w+[.]?"
+    elif count:
         pattern = (rf'(?:biên bản |báo cáo )?(?:tại )?(?:điểm |trạm |khu vực )?{re.escape(count[1])}'
                    rf' ghi nhận \d+ {re.escape(count[2])}[.]?')
     elif query.startswith('ai '):
