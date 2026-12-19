@@ -15,13 +15,6 @@ public sealed class AssociationKnowledgeActions(ICompanyDataStore store, IBusine
     private readonly TimeProvider clock = clock;
     private readonly ICompanyQueryStore queries = queries;
     private readonly IKnowledgeDocumentStore knowledgeStore = knowledgeStore;
-    public static async Task<AiPolicyView> ResolvePolicyAsync(ICompanyDataStore store, Guid? tenant, CancellationToken ct)
-    {
-        var own = tenant is { } id ? await store.FindAsync<AssociationAiPolicy>(x => x.TenantId == id, ct) : null;
-        var platform = await store.FindAsync<AssociationAiPolicy>(x => x.ScopeKey == "PLATFORM", ct) ?? throw new BusinessException(503, "AI_POLICY_NOT_CONFIGURED");
-        var effective = own ?? platform;
-        return new(effective.Disclaimer, effective.NoEvidenceMessage, tenant is not null && own is null, tenant is null ? platform.Version : own?.Version);
-    }
 
     public Task<bool> FailAsync(Guid tenant, Guid document, int sourceVersion, string code, CancellationToken ct) => store.SerializedAsync(tenant, async () =>
     {
@@ -56,11 +49,6 @@ public sealed class AssociationKnowledgeActions(ICompanyDataStore store, IBusine
 
         return true;
     }, CancellationToken.None);
-
-    /// <summary>Formerly the internal request KnowledgeResolvePolicyQuery.</summary>
-    public Task<AiPolicyView> KnowledgeResolvePolicyAsync(Guid? tenant, CancellationToken ct){
-        return AssociationKnowledgeActions.ResolvePolicyAsync(store, tenant, ct);
-    }
 
     /// <summary>Formerly the internal request KnowledgeValidateUploadCommand.</summary>
     public Task KnowledgeValidateUploadAsync(string title, string filename, long bytes, CancellationToken ct){

@@ -87,7 +87,7 @@ async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_
 @pytest.mark.parametrize("source", ["SYNTHETIC", "OBSERVED"])
 async def test_supported_training_source_persists_real_trained_model(ai_host, source):
     actor = str(uuid4())
-    body = {"source": source, "actor_account_id": actor, "parameters": {"companies": 200, "observations_per_company": 3, "rf_trees": 10}}
+    body = {"source": source, "actor_account_id": actor, "parameters": {"companies": 200, "observations_per_company": 3}}
     if source == "OBSERVED":
         body["csv"] = observed_csv()
     response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json=body,
@@ -96,16 +96,22 @@ async def test_supported_training_source_persists_real_trained_model(ai_host, so
     model = response.json()
     assert model["source"] == source and model["synthetic"] == (source == "SYNTHETIC")
     assert model["training_rows"] >= 100 and model["created_by_account_id"] == actor
-    assert model["selected_algorithm"] in {"logistic_regression", "random_forest"}
+    assert "validation" in model["metrics"]
     if source == "SYNTHETIC":
-        assert model["parameters"]["synthetic_cohort_version"] == 2
-        assert model["training_rows"] == 600
+        assert model["parameters"]["synthetic_cohort_version"] == 3
+        cv = model["metrics"]["cross_validation"]
+        assert 3 <= cv["folds"] <= 5 and 0 <= cv["auc"] <= 1
+        # Of the 600 generated observations, three only have incoming connections.
+        assert model["parameters"]["input_rows"] == 600
+        assert model["parameters"]["unscorable_rows"] == 3
+        assert model["training_rows"] == 597
+        assert sum(part["rows"] for part in model["metrics"]["data"].values()) == 597
     else:
         assert "synthetic_cohort_version" not in model["parameters"]
     assert await model_count(ai_host) == 1 and not ai_host.models.calls
     async with ai_host.database.sessions() as session:
         row = await session.get(AiEngagementModel, model["id"])
-        assert row.logistic_regression and row.random_forest and row.metrics
+        assert row.model_artifact and row.metrics
 
 
 async def test_activated_model_classifies_activity_and_missing_signals_without_provider(ai_host):
@@ -130,7 +136,7 @@ async def test_activated_model_classifies_activity_and_missing_signals_without_p
 
     trained = await ai_host.client.post("/internal/ai/admin/engagement-models/train",
         json={"source": "SYNTHETIC", "activate": True, "actor_account_id": str(uuid4()),
-              "parameters": {"companies": 200, "observations_per_company": 3, "rf_trees": 10, "seed": 7}},
+              "parameters": {"companies": 200, "observations_per_company": 3, "seed": 7}},
         headers=ai_host.headers(subject="platform-tenant-service"))
     assert trained.status_code == 200, trained.text
     assert trained.json()["is_active"]
@@ -150,7 +156,7 @@ async def test_activated_model_classifies_activity_and_missing_signals_without_p
 
 @pytest.mark.parametrize("source", ["SYNTHETIC", "OBSERVED"])
 async def test_insufficient_training_data_returns_domain_error_and_writes_nothing(ai_host, source):
-    body = {"source": source, "actor_account_id": str(uuid4()), "parameters": {"companies": 50, "observations_per_company": 1, "rf_trees": 10}}
+    body = {"source": source, "actor_account_id": str(uuid4()), "parameters": {"companies": 50, "observations_per_company": 1}}
     if source == "OBSERVED":
         body["csv"] = observed_csv(companies=1, observations=1)
     response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json=body,

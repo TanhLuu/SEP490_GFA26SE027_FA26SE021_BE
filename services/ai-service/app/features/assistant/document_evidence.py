@@ -5,7 +5,7 @@ import re
 
 from app.core.errors import ErrorCode, ExecutionError
 from app.core.vietnamese_policy import DOCUMENT_CODE, equations
-from app.features.assistant.assistant_grounding import words
+from app.features.assistant.assistant_grounding import body, words
 from app.features.assistant.assistant_answer_language import validate_preferred_language
 from app.features.execution.output_validation import (
     AssistantOutputValidator, EvidenceBoundOutputValidator, strict_object, reject_output)
@@ -59,6 +59,14 @@ class EvidenceQuote:
     hit: object
     quote: str
 
+    def review_source(self, index):
+        """Section names are context only. Omit the file name and keep proof separate."""
+        source = {'source': index, 'quote': body(self.quote)}
+        header, newline, _ = (getattr(self.hit, 'content', '') or '').partition('\n')
+        if newline and header.startswith('[') and header.endswith(']') and '›' in header and len(header) <= 200:
+            source['section'] = header[:-1].split('›', 1)[1].strip()
+        return source
+
 
 @dataclass(frozen=True)
 class QuoteSelectionValidator:
@@ -89,12 +97,27 @@ class QuoteSelectionValidator:
         return json.dumps({'passages': result}, ensure_ascii=False)
 
 
+_COUNT_UNITS = {
+    'page': 'trang', 'document': 'tài liệu', 'file': 'tệp', 'day': 'ngày',
+    'week': 'tuần', 'month': 'tháng', 'year': 'năm', 'hour': 'giờ', 'minute': 'phút',
+}
+
+
+def translated_units(text):
+    # Small models sometimes translate the sentence but leave count units in English.
+    # Substitute only the unit. Numbers and all final claims are checked afterwards.
+    text = re.sub(r'(?<=\d) (page|document|file|day|week|month|year|hour|minute)s?\b',
+                  lambda m: ' ' + _COUNT_UNITS[m[1]], text)
+    return re.sub(r'\b(mỗi|một) association\b', r'\1 hiệp hội', text)
+
+
 @dataclass(frozen=True)
 class DocumentAnswerValidator:
     quotes: tuple[EvidenceQuote, ...]
     maximum: int
     question: str
     max_sections: int = 8
+    translating: bool = False
     failure_code = ErrorCode.ASSISTANT_INVALID_RESPONSE
 
     @property
@@ -116,6 +139,8 @@ class DocumentAnswerValidator:
                     or not isinstance(section['sources'], list) or not 1 <= len(section['sources']) <= 4
                     or any(type(i) is not int or not 1 <= i <= len(self.quotes) for i in section['sources'])):
                 raise ExecutionError(self.failure_code)
+            if self.translating:
+                section['text'] = translated_units(section['text'])
             indices = list(dict.fromkeys(section['sources']))
             evidence = '\n'.join(self.quotes[i-1].quote for i in indices)
             if not equations(section['text']) <= equations(evidence):

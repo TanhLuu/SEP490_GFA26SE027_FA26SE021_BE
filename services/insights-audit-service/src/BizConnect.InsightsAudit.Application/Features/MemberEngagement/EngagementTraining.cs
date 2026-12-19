@@ -45,11 +45,11 @@ public sealed record EngagementTrainingDataView(int Rows, int Companies, int Non
 /// </summary>
 public static class EngagementTrainingData
 {
-    public const string Header = "company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal,observed_on,outcome_source";
+    public const string Header = "company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal,observed_on,outcome_source,event_opportunities,community_opportunities,older_total";
     public const int MaxRows = 30_000;
     public const int ObservedAfterDays = 30;
     public sealed record Row(string CompanyKey, int? EventsAttended, int? CommunityParticipations, int? B2BPostsPublished,
-        int? B2BConnectionsMade, int PreviousTotal, int DaysToTermEnd, int NonRenewal, DateOnly ObservedOn);
+        int? B2BConnectionsMade, int PreviousTotal, int DaysToTermEnd, int NonRenewal, DateOnly ObservedOn, int? Events = null, int? Community = null, int? Older = null);
 
     private sealed record Observation(MemberEngagementFlag Flag, FlagFeatures Features, DateOnly TermEnd);
 
@@ -75,7 +75,10 @@ public static class EngagementTrainingData
             int? Count(string code) => seen.Features.Activities.SingleOrDefault(a => a.Code == code)?.Current;
             rows.Add(new(Key(outcome.CompanyId), Count("EVENTS_ATTENDED"), Count("COMMUNITY_PARTICIPATIONS"),
                 Count("B2B_POSTS_PUBLISHED"), Count("B2B_CONNECTIONS_MADE"), seen.Features.PreviousTotal, seen.Features.DaysToTermEnd!.Value,
-                outcome.NonRenewal, seen.Flag.PeriodDate));
+                outcome.NonRenewal, seen.Flag.PeriodDate,
+                seen.Features.Activities.SingleOrDefault(a => a.Code == "EVENTS_ATTENDED")?.Opportunities,
+                seen.Features.Activities.SingleOrDefault(a => a.Code == "COMMUNITY_PARTICIPATIONS")?.Opportunities,
+                seen.Features.Activities.Any(a => a.Older.HasValue) ? seen.Features.Activities.Sum(a => a.Older ?? 0) : null));
         }
         return rows.Count <= MaxRows ? rows : rows.TakeLast(MaxRows).ToArray();
     }
@@ -91,7 +94,8 @@ public static class EngagementTrainingData
             text.Append(r.CompanyKey).Append(',').Append(N(r.EventsAttended)).Append(',').Append(N(r.CommunityParticipations)).Append(',')
                 .Append(N(r.B2BPostsPublished)).Append(',').Append(N(r.B2BConnectionsMade)).Append(',').Append(N(r.PreviousTotal)).Append(',')
                 .Append(N(r.DaysToTermEnd)).Append(',').Append(N(r.NonRenewal)).Append(',')
-                .Append(r.ObservedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(",PAID_MEMBERSHIP_TERMS_V1\n");
+                .Append(r.ObservedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(",PAID_MEMBERSHIP_TERMS_V1,")
+                .Append(N(r.Events)).Append(',').Append(N(r.Community)).Append(',').Append(N(r.Older)).Append('\n');
         return text.ToString();
     }
 }

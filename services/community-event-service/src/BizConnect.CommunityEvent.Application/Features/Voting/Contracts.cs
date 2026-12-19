@@ -50,6 +50,11 @@ public sealed record VotingOptionResult(Guid VotingOptionId, string OptionText, 
 public sealed record VotingDecision(string Rule, IReadOnlyList<Guid> QualifyingOptionIds, bool IsTie);
 public sealed record VotingResults(Guid VotingSessionId, long TotalEligible, long TotalVotesCast, decimal TurnoutPercentage, IReadOnlyList<VotingOptionResult> Options, VotingDecision? Decision, decimal? MinimumTurnoutPercent = null, long RequiredVotes = 0, bool QuorumReached = true, bool Recognized = false);
 public sealed record VotingParticipant(Guid MembershipId, bool HasVoted);
+public sealed class VotingEligibilityCapacityExceededException : ExternalDependencyUnavailableException
+{
+    public const string ErrorCode = "COMMUNITY_LOOKUP_TOO_LARGE";
+    public string Code => ErrorCode;
+}
 public interface IVotingStore
 {
     Task CreateAsync(VotingSession session, CancellationToken ct);

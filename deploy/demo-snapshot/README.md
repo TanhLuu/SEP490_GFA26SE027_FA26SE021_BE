@@ -63,11 +63,11 @@ Image `bizconnect-demo-data` chứa dữ liệu, khóa và mật khẩu, nên pa
 
 ## Nội dung snapshot
 
-Snapshot ngày 22/11/2026 chứa 9 DB (`iam`, `platform_tenant`, `company_membership`, `community_event`, `b2b_networking`, `billing_payment`, `notification`, `insights_audit`, `ai`): **1.934 bảng, 95.618 dòng**. Tổng dòng bao gồm migration, outbox, audit và dữ liệu tenant.
+Snapshot ngày 14/12/2026 (cập nhật dữ liệu ngày 19/12/2026) chứa 9 DB (`iam`, `platform_tenant`, `company_membership`, `community_event`, `b2b_networking`, `billing_payment`, `notification`, `insights_audit`, `ai`): **3.317 bảng, 140.428 dòng**. Tổng dòng bao gồm migration, outbox, audit và dữ liệu tenant.
 
-Đã mang theo **308 file nghiệp vụ**: Company 259, Platform 39, Community 2, B2B 4, Insights 4. Bundle cũng chứa khóa JWT/machine signing, các key ring mã hóa field/MFA/credential và key DataProtection push tương thích Linux.
+Đã mang theo **731 file nghiệp vụ**: Company 653, Platform 72, Community 2, B2B 4, Insights 0. Bundle cũng chứa khóa JWT/machine signing, các key ring mã hóa field/MFA/credential và key DataProtection push tương thích Linux.
 
-Hiện máy nguồn đã thiếu **2 file được DB tham chiếu**: 1 ảnh bìa bài viết và 1 file audit export cũ. Snapshot giữ nguyên các tham chiếu; danh sách riêng nằm trong `manifest.json` tại `assets.<service>.missing`. Không tạo file giả hoặc xóa dữ liệu để che chỗ thiếu. Những mục này trên máy mới vẫn thiếu như máy nguồn.
+Hiện máy nguồn đã thiếu **6 file được DB tham chiếu**: 1 ảnh bìa bài viết và 5 file audit export cũ (xlsx). Snapshot giữ nguyên các tham chiếu; danh sách riêng nằm trong `manifest.json` tại `assets.<service>.missing`. Không tạo file giả hoặc xóa dữ liệu để che chỗ thiếu. Những mục này trên máy mới vẫn thiếu như máy nguồn.
 
 Tài khoản, password hash, quyền, membership, invoice, payment và nội dung có sẵn được giữ nguyên. Tài khoản mật khẩu cũ vẫn dùng mật khẩu cũ; snapshot không reset mật khẩu hoặc tạo thêm tài khoản. Redis/broker queue và model binary của Ollama không được sao chép: Redis/broker khởi tạo riêng, hai model cần thiết được pull tự động.
 

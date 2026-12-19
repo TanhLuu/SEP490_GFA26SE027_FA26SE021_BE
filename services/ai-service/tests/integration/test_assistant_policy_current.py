@@ -14,6 +14,34 @@ async def ask_policy(host, tenant, question, documents):
     return response.json()
 
 
+async def test_independent_quantity_uses_only_verified_source_after_another_topic(ai_host):
+    tenant = await ai_host.tenant()
+    fact = 'Mỗi nhóm thực hành được sử dụng tối đa 3 kính hiển vi trong phòng thí nghiệm.'
+    document = await ai_host.document(tenant, fact, title='Hướng dẫn thực hành')
+    created = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant), json={
+        'tenant_id': str(tenant), 'external_actor_id': 'student'})
+    payload = dict(tenant_id=str(tenant), external_actor_id='student', conversation_id=created.json()['conversation_id'],
+                   source_types=['ASSOCIATION_DOCUMENT'], association_document_ids=[document],
+                   no_evidence_message='Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.')
+
+    async def ask(message):
+        response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant),
+            json=dict(payload, user_message=message, retrieval_query=message))
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    ai_host.models.review_outputs = [{'verdict': 'NO_EVIDENCE', 'passages': []}]
+    missing = await ask('Tên khoa học của cây bạch quả là gì?')
+    assert missing['no_evidence'] and not missing['citations']
+    ai_host.models.calls.clear()
+    answer = await ask('Moi nhom thuc hanh duoc su dung toi da bao nhieu kinh hien vi')
+    assert fact in answer['content']
+    assert {row['external_document_id'] for row in answer['citations']} == {document}
+    stages = [set(call['response_format']['json_schema']['schema']['properties'])
+              for call in ai_host.models.calls if 'messages' in call]
+    assert stages == [{'verdict', 'passages'}]
+
+
 async def test_refund_cutoff_uses_policy_and_does_not_turn_into_a_transaction_lookup(ai_host):
     tenant = await ai_host.tenant()
     evidence = ('Chỉ hoàn phí nếu gửi yêu cầu hủy trước ngày 15/03/2027. '

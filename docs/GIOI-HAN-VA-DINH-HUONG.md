@@ -60,9 +60,9 @@ Các hạng mục dưới đây thuộc định hướng phát triển ở các 
 - Trích dẫn có định danh tài liệu, phiên bản và đoạn trích. DOCX/TXT không cung cấp số trang cố định; không cam kết mọi câu trả lời đều chính xác chỉ vì có citation.
 - Chi tiết giới hạn, vận hành và kiểm chứng: [AI-CONVERSATION-PIPELINE.md](AI-CONVERSATION-PIPELINE.md).
 
-### 4.2. Vector Embeddings: `nomic-embed-text` Qua Ollama Cục Bộ
-- **Quyết định kỹ thuật**: Hệ thống sử dụng mô hình embedding tiên tiến `nomic-embed-text` triển khai trực tiếp trên cụm máy chủ cục bộ thông qua Ollama:
-  - Hoạt động trên cùng nguyên lý toán học (vector đa chiều 768 dimensions + độ tương đồng Cosine Similarity) tương đương với các thư viện `sentence-transformers`.
+### 4.2. Vector Embeddings: `qwen3-embedding:0.6b` Qua Ollama Cục Bộ
+- **Quyết định kỹ thuật**: Hệ thống sử dụng mô hình embedding tiên tiến `qwen3-embedding:0.6b` triển khai trực tiếp trên cụm máy chủ cục bộ thông qua Ollama:
+  - Hoạt động trên cùng nguyên lý toán học (vector 1024 chiều + độ tương đồng Cosine Similarity) tương đương với các thư viện `sentence-transformers`.
   - Kết hợp với extension `pgvector` trên PostgreSQL 18 cho phép đánh chỉ mục HNSW/IVFFlat tốc độ cao.
   - Hoàn toàn tự chủ dữ liệu, bảo mật tài liệu nội bộ hiệp hội, không gửi dữ liệu ra API bên thứ ba.
 
@@ -100,7 +100,7 @@ Các hạng mục dưới đây thuộc định hướng phát triển ở các 
 | **Nâng cấp gói giữa kỳ** | Kích hoạt chu kỳ gói mới sau khi thanh toán thành công. | Thuật toán khấu trừ tỷ lệ theo ngày sử dụng còn lại (Prorated). |
 | **Mã hóa theo trường (TaxId/SĐT)** | Mã hóa at-rest toàn bộ DB và truyền thông mã hóa TLS. | Ứng dụng mã hóa cấp trường (AES-256-GCM) trước khi ghi DB. |
 | **Framework RAG (LangChain)** | LangChain splitter + ChatOpenAI, ứng dụng kiểm soát quyền, truy hồi, nguồn và quota. | Đánh giá retrieval, grounding và citation trên model thật. |
-| **Mô hình Embeddings** | `nomic-embed-text` qua Ollama + `pgvector` Cosine Similarity. | Nâng cấp mô hình đa ngôn ngữ và tối ưu batch embeddings GPU. |
+| **Mô hình Embeddings** | `qwen3-embedding:0.6b` qua Ollama + `pgvector` Cosine Similarity. | Nâng cấp mô hình đa ngôn ngữ và tối ưu batch embeddings GPU. |
 | **Session & Message Queue** | PostgreSQL là nguồn chuẩn; Outbox + HTTP/gRPC + RabbitMQ. | Mở rộng RabbitMQ Event Bus toàn diện cho mọi nghiệp vụ microservices. |
 | **Tự động hóa triển khai** | Script Blue-Green deployment với Traefik và healthcheck. | Quy trình GitOps đầy đủ với Kubernetes và ArgoCD. |
 

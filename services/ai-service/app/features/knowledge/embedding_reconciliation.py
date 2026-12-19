@@ -15,7 +15,7 @@ from app.features.entitlement.service import require_entitlement
 from app.features.execution.embeddings import create_embedding_service
 from app.features.execution.feature_scope import feature_scope
 from app.features.execution.schemas import ExecutionRequest, Message
-from app.features.knowledge.context_embeddings import ContextEmbeddings, contextual_identity, embedding_text, with_context
+from app.features.knowledge.context_embeddings import DOCUMENT_EMBEDDING_BATCH, ContextEmbeddings, contextual_identity, embedding_text, with_context
 from app.features.matching.match_unit_embeddings import MatchUnitEmbeddings
 from app.models import AiContextChunk, AiContextDocument, AiContextSource, AiContextEmbedding
 from app.models import AiMatchCandidate, AiMatchUnit, AiMatchUnitEmbedding
@@ -65,7 +65,8 @@ async def reconcile_tenant(database, settings, tenant, selection):
                     or_(AiContextDocument.expires_at.is_(None), AiContextDocument.expires_at > utc_now()), ~known)
             if not matching and contextual:
                 query = with_context(query)
-            rows = (await session.execute(query.order_by(query.selected_columns[0]).limit(BATCH_SIZE))).all()
+            limit = DOCUMENT_EMBEDDING_BATCH if not matching and contextual else BATCH_SIZE
+            rows = (await session.execute(query.order_by(query.selected_columns[0]).limit(limit))).all()
         if not matching and contextual:
             rows = [(key, embedding_text(text, title, prior)) for key, text, title, prior in rows]
         if not rows:

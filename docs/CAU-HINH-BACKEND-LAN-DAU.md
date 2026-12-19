@@ -56,7 +56,7 @@ Backend gồm **Gateway + 8 microservice .NET + 1 AI service Python**. Mỗi ser
 | PostgreSQL 18 + **pgvector** | CSDL của mọi service; vector embedding cho AI | 5432 |
 | Redis 8.2 (2 instance) | `cache` (dữ liệu tạm, LRU) và `control` (phiên đăng nhập, rate limit, SignalR) | 6379, 6380 |
 | RabbitMQ 4.3 | Message broker (hóa đơn Billing → Platform, thông báo) kèm Outbox pattern | 5672, quản trị 15672 |
-| Ollama (GPU) | Chạy LLM tự host: `qwen2.5:3b` (chat), `nomic-embed-text` (embedding) | 11434 |
+| Ollama (GPU) | Chạy LLM tự host: `qwen2.5:3b` (chat), `qwen3-embedding:0.6b` (embedding) | 11434 |
 | Prometheus + Grafana | Thu thập số liệu OpenTelemetry và giám sát vận hành qua Grafana | 9090, 3000 |
 | Traefik (tùy chọn) | Định tuyến subdomain hiệp hội `*.localhost` | 8088 |
 
@@ -196,7 +196,7 @@ docker run -d --name ollama --gpus all -p 11434:11434 `
   -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_NUM_PARALLEL=2 `
   --restart unless-stopped ollama/ollama:latest
 docker exec ollama ollama pull qwen2.5:3b
-docker exec ollama ollama pull nomic-embed-text
+docker exec ollama ollama pull qwen3-embedding:0.6b
 ```
 
 - Máy không có GPU NVIDIA: bỏ `--gpus all`. Model sẽ chạy bằng CPU, chậm hơn nhiều.
@@ -282,11 +282,13 @@ foreach ($key in 'company-membership', 'iam', 'platform-tenant') {
 ```powershell
 py -3.12 -m venv services/ai-service/.venv
 services/ai-service/.venv/Scripts/python.exe -m pip install --upgrade pip
-services/ai-service/.venv/Scripts/python.exe -m pip install -e './services/ai-service[dev,ml]'
+services/ai-service/.venv/Scripts/python.exe -m pip install -e ./services/ai-service
+services/ai-service/.venv/Scripts/python.exe -m pip install -r services/ai-service/tests/integration/requirements.txt
 services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generate_grpc.py
 ```
 
-- `[ml]`: scikit-learn, chỉ cần khi huấn luyện lại model engagement.
+- scikit-learn là phụ thuộc chính (SA huấn luyện model phân loại hội viên ngay trên trang), giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
+- `tests/integration/requirements.txt`: pytest và các gói chỉ dùng khi chạy test.
 - Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
 
 **Giới hạn số trang tài liệu hiệp hội (bắt buộc).** Company và AI cùng kiểm tra số trang của tài liệu AA tải lên. Đoạn dưới lấy đúng giá trị `AssociationKnowledge:MaxPages` của Company ghi sang AI, để hai bên không lệch nhau. Chạy lại mỗi khi đổi giá trị này trong Company:
@@ -305,7 +307,6 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
 |---|---|---|
 | `AI_CONTEXT_SPLITTER` | `langchain` | Chia tài liệu bằng LangChain `RecursiveCharacterTextSplitter` (mặc định `langchain`) |
 | `AI_CHAT_ENGINE` | `langchain` | Gọi model chat qua LangChain `ChatOpenAI` (mặc định `langchain`) |
-| `ENGAGEMENT_MODEL_FILE` | đường dẫn file model JSON | Bật dự đoán ML "không gia hạn" (Random Forest / Logistic Regression) |
 | `ENGAGEMENT_ALLOW_SYNTHETIC_MODEL` | `true` | Cho dùng model huấn luyện bằng dữ liệu mô phỏng (chỉ Development) |
 
 ---
@@ -552,7 +553,7 @@ Tất cả phải trả **200**. Chỉ `/health` trả 200 thì chưa đủ đ�
 Đăng nhập web bằng tài khoản SA rồi cấu hình:
 
 1. **AI** (làm đủ 4 bước, thiếu bước nào thì chức năng AI tương ứng chưa chạy):
-   1. **Quản trị AI → Nhà cung cấp và mô hình:** thêm provider Ollama với base URL `http://localhost:11434/v1`, thêm model chat `qwen2.5:3b` (context 8192) và model embedding `nomic-embed-text`, bấm kiểm tra kết nối.
+   1. **Quản trị AI → Nhà cung cấp và mô hình:** thêm provider Ollama với base URL `http://localhost:11434/v1`, thêm model chat `qwen2.5:3b` (context 8192) và model embedding `qwen3-embedding:0.6b`, bấm kiểm tra kết nối.
    2. **Quản trị AI → Chính sách AI:** nhập và **lưu lần đầu**. Chính sách gồm độ dài tối đa của câu hỏi, đoạn tài liệu và lịch sử hội thoại (ký tự); giới hạn độ dài câu trả lời (token gửi cho model); tần suất matching; số yêu cầu chạy cùng lúc vào model. Hệ thống không có giá trị mặc định: chưa lưu thì AI báo `AI_USAGE_POLICY_NOT_CONFIGURED`.
    3. **Gói nền tảng:** bật "Trợ lý AI", chọn model, nhập hai ô "Lượt hỏi AI tư vấn mỗi hội viên/tháng" và "Lượt AI giải thích của hiệp hội/tháng". `0` là tắt phần đó.
    4. **AA** đặt lượt hỏi AI trong gói hội viên (không vượt mức gói nền tảng). Doanh nghiệp chỉ dùng được trợ lý AI khi có kỳ gói hội viên đã thanh toán còn hiệu lực. Lượt tính theo tháng dương lịch, giờ Việt Nam.

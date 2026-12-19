@@ -21,16 +21,35 @@ public sealed class FakeFacts : IEngagementAssessmentFacts
 {
     public Dictionary<Guid, (int[] Now, int[] Before, bool[] Applies, DateTimeOffset? EndsAt, bool Renewed)> Members { get; } = new();
     public HashSet<Guid> Unavailable { get; } = [];
+    /// <summary>Simulated owner latency, to observe how many reads run at once.</summary>
+    public TimeSpan Delay { get; set; }
+    private int _reads, _running, _maxRunning;
+    public int Reads => _reads;
+    public int MaxConcurrentReads => _maxRunning;
 
-    public Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct, DateTimeOffset? windowEnd = null)
+    public async Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct, DateTimeOffset? windowEnd = null)
+    {
+        Interlocked.Increment(ref _reads);
+        var running = Interlocked.Increment(ref _running);
+        int seen;
+        while (running > (seen = _maxRunning) && Interlocked.CompareExchange(ref _maxRunning, running, seen) != seen) { }
+        try
+        {
+            if (Delay > TimeSpan.Zero) await Task.Delay(Delay, ct);
+            return Read(tenant, company, windowEnd);
+        }
+        finally { Interlocked.Decrement(ref _running); }
+    }
+
+    private MemberAssessmentFacts Read(Guid tenant, Guid company, DateTimeOffset? windowEnd)
     {
         if (Unavailable.Contains(company)) throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_UNAVAILABLE");
         var (now, before, applies, endsAt, renewed) = Members[company];
         var end = windowEnd ?? TestData.T0;
         var counts = windowEnd is null ? now : before;
         var activities = MemberAssessmentContract.Codes.Select((code, i) => new MemberActivity(code, counts[i], null, applies[i] || counts[i] > 0)).ToArray();
-        return Task.FromResult(new MemberAssessmentFacts(tenant, company, Guid.NewGuid(), "Công ty " + company.ToString()[..4], [], end.AddDays(-30), end,
-            endsAt, renewed, null, false, null, null, activities));
+        return new MemberAssessmentFacts(tenant, company, Guid.NewGuid(), "Công ty " + company.ToString()[..4], [], end.AddDays(-30), end,
+            endsAt, renewed, null, false, null, null, activities);
     }
 
     public Guid Add(int[] now, int[] before, DateTimeOffset? endsAt = null, bool renewed = false, bool[]? applies = null)
@@ -47,7 +66,7 @@ public sealed class FakeClassifier : IEngagementClassifier
     public int Calls { get; private set; }
     public List<MemberSignals> Seen { get; } = [];
     public bool Down { get; set; }
-    public static readonly EngagementModelView Model = new("renewal-test", "logistic_regression", 0.5, true, TestData.T0, 1998,
+    public static readonly EngagementModelView Model = new("renewal-test", 0.5, true, TestData.T0, 1998,
         new Dictionary<string, double> { ["auc"] = 0.72 });
 
     public double? Threshold { get; private set; }
@@ -70,8 +89,8 @@ public sealed class FakeFlagStore : IEngagementFlagStore
     public List<MemberEngagementFlag> Flags { get; } = [];
     public List<Guid> Alerted { get; } = [];
 
-    public Task<IReadOnlyDictionary<Guid, MemberEngagementFlag>> LatestAsync(Guid tenant, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyDictionary<Guid, MemberEngagementFlag>>(Flags.Where(f => f.TenantId == tenant)
+    public Task<IReadOnlyDictionary<Guid, MemberEngagementFlag>> LatestAsync(Guid tenant, IReadOnlyCollection<Guid> companies, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, MemberEngagementFlag>>(Flags.Where(f => f.TenantId == tenant && companies.Contains(f.CompanyId))
             .GroupBy(f => f.CompanyId).ToDictionary(g => g.Key, g => g.OrderByDescending(f => f.PeriodDate).First()));
     public Task<MemberEngagementFlag?> LatestForAsync(Guid tenant, Guid company, CancellationToken ct) =>
         Task.FromResult(Flags.Where(f => f.TenantId == tenant && f.CompanyId == company).OrderByDescending(f => f.PeriodDate).FirstOrDefault());
@@ -84,6 +103,15 @@ public sealed class FakeFlagStore : IEngagementFlagStore
         Evaluations.Add(evaluation);
         Flags.AddRange(flags);
         return Task.CompletedTask;
+    }
+    public Task<bool> ReplaceMemberAsync(MemberEngagementFlag flag, CancellationToken ct)
+    {
+        var evaluation = Evaluations.Where(e => e.TenantId == flag.TenantId).OrderByDescending(e => e.PeriodDate).FirstOrDefault();
+        if (evaluation is null) return Task.FromResult(false);
+        flag.EvaluationId = evaluation.EvaluationId;
+        Flags.RemoveAll(f => f.TenantId == flag.TenantId && f.CompanyId == flag.CompanyId && f.PeriodDate == flag.PeriodDate);
+        Flags.Add(flag);
+        return Task.FromResult(true);
     }
     public Task MarkAlertedAsync(IReadOnlyList<Guid> flagIds, DateTimeOffset at, CancellationToken ct) { Alerted.AddRange(flagIds); return Task.CompletedTask; }
     public Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([TestData.Tenant]);

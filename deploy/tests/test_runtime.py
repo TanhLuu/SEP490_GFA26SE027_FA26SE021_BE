@@ -83,14 +83,14 @@ ollama() {
         first = self.models()
         self.assertEqual(first.returncode, 0, first.stderr)
         pulls = self.root / "pulls"
-        self.assertEqual(pulls.read_text().splitlines(), ["qwen2.5:3b", "nomic-embed-text"])
+        self.assertEqual(pulls.read_text().splitlines(), ["qwen2.5:3b", "qwen3-embedding:0.6b"])
         self.assertEqual(self.models().returncode, 0)
-        self.assertEqual(pulls.read_text().splitlines(), ["qwen2.5:3b", "nomic-embed-text"])
+        self.assertEqual(pulls.read_text().splitlines(), ["qwen2.5:3b", "qwen3-embedding:0.6b"])
 
     def test_model_failure_prevents_success(self):
         result = self.models("qwen2.5:3b")
         self.assertEqual(result.returncode, 23)
-        self.assertFalse((self.root / "nomic-embed-text").exists())
+        self.assertFalse((self.root / "qwen3-embedding_0.6b").exists())
 
     def k6(self, **variables):
         defaults = {"TEST_NUMBER": "1", "TEST_PROFILE": "", "TESTID": "test-unique",
@@ -161,7 +161,7 @@ class CatalogBootstrap(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(provider.is_enabled)
         models = session.add_all.call_args.args[0]
         self.assertEqual({(model.provider_model_name, model.model_kind) for model in models},
-                         {("qwen2.5:3b", "CHAT"), ("nomic-embed-text", "EMBEDDING")})
+                         {("qwen2.5:3b", "CHAT"), ("qwen3-embedding:0.6b", "EMBEDDING")})
         self.assertTrue(all(model.provider_id == provider.id and model.is_enabled for model in models))
         database.close.assert_awaited_once()
 

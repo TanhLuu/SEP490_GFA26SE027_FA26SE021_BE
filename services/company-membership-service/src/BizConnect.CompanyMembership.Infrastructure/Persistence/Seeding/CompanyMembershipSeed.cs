@@ -67,9 +67,6 @@ public sealed class CompanyMembershipSeed(CompanyMembershipDbContext db)
         INSERT INTO public."RegistrationDocumentType" (document_type_id,code,name,description,is_required,status,version)
         SELECT id,code,name,description,required,'ACTIVE',0 FROM (VALUES {{Documents}}) AS d(id,code,name,description,required)
         ON CONFLICT (code) DO NOTHING;
-        INSERT INTO public."AssociationAiPolicy" (scope_key,tenant_id,disclaimer,no_evidence_message,updated_at,version)
-        VALUES ('PLATFORM',NULL,'Thông tin do trợ lý AI cung cấp chỉ để tham khảo, không phải tư vấn pháp lý. Vui lòng đối chiếu tài liệu chính thức và liên hệ hiệp hội khi cần xác nhận.','Không tìm thấy thông tin phù hợp trong tài liệu của hiệp hội. Vui lòng liên hệ hiệp hội để được hướng dẫn.',now(),0)
-        ON CONFLICT (scope_key) DO NOTHING;
         """;
 }
 

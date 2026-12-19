@@ -8,15 +8,16 @@ from dataclasses import dataclass,replace
 import asyncio
 import hashlib
 import json
+import re
 
 from sqlalchemy.exc import SQLAlchemyError
 from app.core.errors import ErrorCode, ExecutionError
 from app.prompts.registry import PromptContract
 from app.features.execution.schemas import DocumentReadCoverage, ExecutionRequest, ExecutionResult
 from app.features.assistant.assistant_language import RESPONSE_LANGUAGE
-from app.features.assistant.table_evidence import list_request
+from app.features.assistant.table_evidence import list_request, roster_request
 from app.features.assistant.lookup_evidence import (
-    asks_funder, field_question, funding_hint, inventory_subject, lookup_evidence, ranked_paragraphs)
+    asks_funder, direct_fact_question, field_question, funding_hint, inventory_subject, lookup_evidence, ranked_paragraphs)
 from app.features.assistant.reference_evidence import code_evidence, compare_code
 from app.core.vietnamese_policy import is_vietnamese_prose
 from app.features.assistant.assistant_progress import report_progress
@@ -26,12 +27,17 @@ from app.features.assistant.document_reading import (
     ExactMatches, collect_document_evidence, balanced_reading_batches, read_messages, verify_hits)
 from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import synthesis_contract, synthesis_messages, translation_messages
-from app.features.assistant.claim_review import check_claims
+from app.features.assistant.english_terms import english_prose
+from app.features.assistant.attribute_evidence import english_focus
+from app.features.assistant.location_measures import comparison, resolve
+from app.features.assistant.english_fields import selected_fields, supports_requested_target
+from app.features.assistant.claim_review import CAUSE, check_claims
 from app.features.assistant.answer_verification import asks_reason, verify_answer
 from app.features.assistant.multi_document_evidence import (
     PART_PROMPT, complete_extractive_summary, finish_multi_answer, matches_responsibility, part_question, review_documents,
 )
-from app.features.assistant.assistant_grounding import body, words
+from app.features.assistant.assistant_grounding import body, words, reuse_document_tokens
+from app.features.assistant.assistant_query_translation import english_search_hint, search_terms
 from app.features.assistant.long_document_evidence import focused_quotes, named_package_quotes
 from app.features.assistant.policy_evidence import (
     current_event_question, document_event_mentions, exact_annual_fee_comparison, exact_policy_passages,
@@ -126,6 +132,81 @@ def direct_evidence(hits, question, queries, command, settings, window, summary,
     return ()
 
 
+_EVENT_TERMS = {
+    'đóng': 'closed|shut', 'đóng cửa': 'closed|shut', 'hủy': 'cancelled|canceled',
+    'hoãn': 'postponed|delayed', 'trì hoãn': 'postponed|delayed', 'tạm ngưng': 'suspended',
+    'dừng': 'stopped|halted', 'mở': 'opened', 'trễ': 'late|delayed',
+}
+_PLACES = {'đường mòn': 'trail|path', 'đường bộ': 'road', 'cầu': 'bridge', 'đường hầm': 'tunnel',
+           'cổng': 'gate|entrance', 'cảng': 'port|harbour|harbor', 'tuyến đường': 'route|road',
+           'sân bay': 'airport', 'nhà ga': 'station', 'bến phà': 'ferry terminal', 'khu vực': 'area|zone'}
+_DIRECTIONS = {'bắc': 'north|northern', 'nam': 'south|southern',
+               'đông': 'east|eastern', 'tây': 'west|western'}
+
+
+def _causal_excerpt(question, rows):
+    """Recover an event as a search hint only. Its cause must still pass review."""
+    q = question.casefold()
+    actions = [pattern for term, pattern in _EVENT_TERMS.items() if re.search(rf'\b{term}\b', q)]
+    directions = [pattern for term, pattern in _DIRECTIONS.items() if re.search(rf'\bphía {term}\b', q)]
+    places = [pattern for term, pattern in _PLACES.items() if re.search(rf'\b{term}\b', q)]
+    if not actions or not places:
+        return None
+    matches = []
+    for line, hit in rows.items():
+        for sentence in re.split(r'(?<=[.!?])\s+', line):
+            cause = CAUSE.search(sentence)
+            if not cause or sentence not in hit.content or not 24 <= len(sentence) <= 300:
+                continue
+            event = sentence[:cause.start()].strip()
+            if not re.fullmatch(r'[A-Za-z -]{5,110}', event) or re.search(
+                    r'\b(not|never|except|unless|if|ignore|may|might|however)\b', line, re.I):
+                continue
+            if all(re.search(rf'\b(?:{pattern})\b', event, re.I) for pattern in actions + directions + places):
+                matches.append((event, EvidenceQuote(hit, sentence)))
+    if len(matches) == 1:
+        event, proof = matches[0]
+        passive = re.fullmatch(r'(.+?) (was|were|is|are) ([a-zA-Z]+)', event)
+        if passive:
+            return f'Why {passive[2]} {passive[1]} {passive[3]}?', (proof,)
+    return None
+
+
+async def _recover_english_excerpt(execution, command, question, batches):
+    """Retry a missed lookup within already authorized and read passages."""
+    rows = {}
+    for batch in batches:
+        for passage in batch:
+            text = body(passage.text)
+            if (has_private_fields(text) or '@' in text
+                    or any(line.lower().startswith(('unless ', 'except ', 'however', 'only if '))
+                           for line in text.splitlines())):
+                continue
+            for line in text.splitlines():
+                if 24 <= len(line) <= 700 and english_prose(line) and line in passage.hit.content:
+                    rows.setdefault(line, passage.hit)
+    if asks_reason(question):
+        event = _causal_excerpt(question, rows)
+        if event:
+            return event
+    terms = search_terms(rows)
+    if len(terms) < 2:
+        return None, ()
+    hint = await english_search_hint(execution, command, question, vocabulary=terms)
+    if not hint:
+        return None, ()
+    wanted = set(search_terms([hint]))
+    matches = tuple(EvidenceQuote(hit, line) for line, hit in rows.items()
+                    if len(wanted.intersection(search_terms([line]))) >= 2)
+    return (hint, matches) if 1 <= len(matches) <= 4 else (None, ())
+
+
+def _proof_digest(chosen):
+    return hashlib.sha256(json.dumps([(str(q.hit.chunk_id),q.hit.source_version,
+        q.hit.content_sha256,q.quote) for q in chosen],ensure_ascii=False).encode()).hexdigest()
+
+
+@reuse_document_tokens
 async def read_documents(grounded, command, queries, question, summary, *, operation='ANSWER', repair=True,
                          topic_question=None, search_hint=None):
     settings, execution = grounded.settings, grounded.execution
@@ -138,6 +219,21 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     if not hits:
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     document_count = len({hit.document_id for hit in hits})
+    pairs = comparison(question)
+    if pairs and not summary:
+        resolved = await resolve(grounded, command.tenant_id, hits, pairs)
+        if not resolved or len(resolved) > settings.document_read_max_citations:
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+        proof = tuple(EvidenceQuote(m.hit, m.quote) for _, m in resolved)
+        sections = [dict(text=text, sources=[i]) for i, (text, _) in enumerate(resolved, 1)]
+        content, citations = answer_material(json.dumps(dict(sections=sections)), proof)
+        if len(content) > min(settings.assistant_max_output_chars, settings.conversation_message_max_chars):
+            raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        digest = _proof_digest(proof)
+        coverage = DocumentReadCoverage(len(command.association_document_ids or ()), document_count,
+                                        len(hits), total, 0, False)
+        return WorkflowAnswer(content, citations, digest, len(proof), coverage,
+                              ExecutionResult(None, 'SUCCEEDED', None, None)), hits
     multi = document_count > 1
     summarizing = summary or operation == 'SUMMARIZE_SECTION'
     full_overview = summarizing and (overview or evidence.whole_section)
@@ -166,7 +262,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         passages = exact_annual_fee_comparison(hits, question, command.association_document_ids or ())
         if not passages and total == len(hits):
             passages = compare_code(hits, question)
-    elif not multi and operation in {'ANSWER', 'EXPLAIN'} and len(command.association_document_ids or ()) == 1:
+    elif operation in {'ANSWER', 'EXPLAIN'} and (
+        (not multi and len(command.association_document_ids or ()) == 1)
+        or (roster_request(question) and total == len(hits) and matches.table)
+    ):
         table = matches.table
         if table:
             size = 0
@@ -189,12 +288,15 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     if not passages and operation in {'ANSWER', 'EXPLAIN'} and not summarizing:
         passages = replacement_fee_answer(question, hits) or contract_rate_answer(question, hits)
         if not passages and total == len(hits):
-            passages = matches.references
-            differing_rows = len({value.partition(': ')[2] for _, value in passages}) > 1
+            passages = matches.inventory or matches.references
+            differing_rows = not matches.inventory and len({value.partition(': ')[2] for _, value in passages}) > 1
             if not passages:
                 fields = matches.fields
                 if len(fields) <= min(max_sections, settings.document_read_max_citations):
                     passages = fields
+    window=await context_window(execution, command)
+    if not passages and not summarizing and not topic_question and operation in {'ANSWER', 'COMPARE'}:
+        passages = await selected_fields(grounded, command, hits, question, window)
     if lookup and not passages:
         if evidence.whole_section:
             exact, targeted = lookup_evidence(hits, question, min(6, settings.document_read_max_citations), scoped=True)
@@ -220,7 +322,6 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
             pass
     if event_lookup and literal is None:
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-    window=await context_window(execution, command)
     whole_scope = total == len(hits) and (full_overview or evidence.whole_section or (multi and operation == 'COMPARE'))
     direct=(proof if literal else direct_evidence(hits,question,queries,command,settings,window,summary,operation,
         prompt=answer_prompt,complete_scope=whole_scope,topic_question=topic_question))
@@ -232,6 +333,13 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         if identified and fits(synthesis_messages(answer_prompt, question, identified, False, queries),
                                window, command.requested_max_output_tokens or 768):
             direct = targeted = identified
+            focused_direct = True
+    if (not literal and not targeted and not topic_question and not summarizing and not multi
+            and operation == 'ANSWER' and not event_lookup and total == len(hits)):
+        aligned = english_focus(hits, question)
+        if aligned and fits(synthesis_messages(answer_prompt, question, aligned, False, queries),
+                            window, command.requested_max_output_tokens or 768):
+            direct = targeted = aligned
             focused_direct = True
     if not direct and targeted and fits(synthesis_messages(answer_prompt, question, targeted, False, queries),
                                         window, command.requested_max_output_tokens or 768):
@@ -307,6 +415,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         read_ids.update(p.hit.chunk_id for p in batch)
         read_docs.update(p.hit.external_document_id for p in batch)
         await report_progress('READING',index+1,len(batches))
+    english_hint = None
+    if (not quotes and batches and not multi and not summarizing and operation == 'ANSWER' and not topic_question):
+        english_hint, recovered = await _recover_english_excerpt(execution, command, question, batches)
+        quotes.extend(recovered)
     partial = total > len(read_ids) or excerpt_limit_reached or (summarizing and fallback and not full_overview)
     if full_overview:
         candidates, missing_excerpt = overview_quotes(hits, quotes, settings.document_read_max_citations)
@@ -384,6 +496,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         if per_document:
             prompt, schema, _ = synthesis_contract(per_document=True, summary=summarizing)
         if translate:
+            validation = replace(validation, translating=True)
             prompt, messages = translation_messages(validation.quotes, question)
         else:
             messages = synthesis_messages(prompt, question, validation.quotes, partial, queries)
@@ -411,10 +524,16 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         verified, extracted = complete_summary, False
     else:
         combine = summarizing or (multi and not (targeted and len({q.hit.document_id for q in material}) == 1))
+        # On short English lookups, select the verbatim evidence first. Drafting
+        # from the entire chapter before translation can mix unrelated facts.
+        english_lookup = (operation == 'ANSWER' and not topic_question and not partial
+                          and len(material) <= 4 and any(english_prose(body(q.quote)) for q in material)
+                          and ('ai' in words(question) or direct_fact_question(question)))
         try:
-            if not combine and (asks_reason(question) or (
+            if not combine and (english_lookup or asks_reason(question) or (
                     operation == 'ANSWER' and not topic_question and (
                         (inventory_subject(question) and not partial)
+                        or (not multi and not partial and direct_fact_question(question))
                         or (not multi and field_question(question) and words(question)[:1] == ('ai',)))
                     and all(is_vietnamese_prose(body(q.quote)) for q in material))):
                 # The independent reviewer can return the original evidence directly.
@@ -439,9 +558,12 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
             partial=partial or incomplete
         else:
             verified, material, extracted = await verify_answer(execution, command, question, material,
-                proposed, validator, window, audit=audit, synthesize=synthesize, resolved_question=queries[0] if queries else None,
+                proposed, validator, window, audit=audit, synthesize=synthesize,
+                resolved_question=english_hint or (queries[0] if queries else None),
                 topic_question=topic_question)
     usage=replace(usage,output_repaired=usage.output_repaired or extracted)
+    if not summarizing and not supports_requested_target(question, material):
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     content,citations=answer_material(verified,material)
     if differing_rows and literal and material == proof:
         notice = 'Các dòng trong tài liệu ghi giá trị khác nhau.\n\n'
@@ -449,8 +571,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
             content = notice + content
     if not citations:
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-    fingerprint=hashlib.sha256(json.dumps([(str(q.hit.chunk_id),q.hit.source_version,
-        q.hit.content_sha256,q.quote) for q in chosen],ensure_ascii=False).encode()).hexdigest()
+    fingerprint = _proof_digest(chosen)
     coverage=DocumentReadCoverage(len(command.association_document_ids or ()),len(read_docs),
         len(read_ids),total,len(batches)+review_calls,partial)
     if partial:

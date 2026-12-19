@@ -6,7 +6,7 @@ public sealed class ForbiddenException(string? code = null) : Exception
 }
 public sealed class NotFoundException : Exception;
 public sealed class ConflictException : Exception;
-public sealed class ExternalDependencyUnavailableException : Exception;
+public class ExternalDependencyUnavailableException : Exception;
 public sealed record PageRequest
 {
     public int Page { get; }

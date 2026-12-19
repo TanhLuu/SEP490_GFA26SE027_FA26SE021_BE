@@ -6,7 +6,8 @@ using MediatR;
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
 
 public sealed class QueueEngagementNarrativeCommandHandler(ICurrentActor actor, IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy,
-    EngagementNarrativeWakeup? wakeup = null, IEngagementAssessmentFacts? facts = null, IEngagementFlagStore? flags = null)
+    EngagementNarrativeWakeup? wakeup = null, IEngagementAssessmentFacts? facts = null, IEngagementFlagStore? flags = null,
+    EngagementMemberRefresh? refresh = null)
     : IRequestHandler<QueueEngagementNarrativeCommand, EngagementNarrativeJobView>
 {
     public async Task<EngagementNarrativeJobView> Handle(QueueEngagementNarrativeCommand request, CancellationToken ct)
@@ -14,7 +15,16 @@ public sealed class QueueEngagementNarrativeCommandHandler(ICurrentActor actor, 
         var account = InsightsAuthorization.RequireMemberSupport(actor, request.TenantId);
         ReportingRules.Require(request.TenantId != Guid.Empty && request.CompanyId != Guid.Empty && request.ClientRequestId != Guid.Empty, "INVALID_SUBJECT");
         var financial = actor.Permissions.Contains("INSIGHTS_FINANCIAL_READ");
-        var snapshot = facts is null ? null : await facts.ReadAsync(request.TenantId, request.CompanyId, financial, request.ClientRequestId, ct);
+        MemberAssessmentFacts? snapshot = null;
+        if (refresh is not null)
+        {
+            // "AI phân tích" first brings the member's counts and classification up to date, then writes the text from the
+            // same facts. Best effort: when it cannot (source down, never evaluated…), the analysis uses the last classification.
+            try { snapshot = (await refresh.RefreshWithFactsAsync(request.TenantId, request.CompanyId, financial, ct)).Current; }
+            catch (InsightsFailure) { }
+        }
+        if (snapshot is null && facts is not null)
+            snapshot = await facts.ReadAsync(request.TenantId, request.CompanyId, financial, request.ClientRequestId, ct);
         if (snapshot is not null && flags is not null)
             snapshot = MemberAssessmentContract.WithClassification(snapshot, await flags.LatestForAsync(request.TenantId, request.CompanyId, ct));
         var preparation = snapshot is null ? null : MemberAssessmentContract.Prepare(snapshot);

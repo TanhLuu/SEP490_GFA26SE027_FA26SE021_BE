@@ -27,10 +27,10 @@ Giữ chỉ mục và sourceVersion đã có để không thay citation lịch s
 
 | Tham số | Giá trị |
 |---|---|
-| Tài liệu lưu mỗi hiệp hội, tính mọi trạng thái | 10 |
-| Trang quy đổi mỗi tệp | 50 |
-| Dung lượng mỗi tệp | 10 MB |
-| Ký tự trích xuất tối đa | 200.000 |
+| Tài liệu lưu mỗi hiệp hội, tính mọi trạng thái | 5 |
+| Trang quy đổi mỗi tệp | 25 |
+| Dung lượng mỗi tệp | 5 MB |
+| Ký tự trích xuất tối đa | 75.000 |
 | Định dạng tài liệu hiệp hội | TXT, DOC, DOCX |
 
 DOCX/TXT không có trang cố định; dùng 3.000 ký tự/trang để kiểm soát upload, không hiển thị số trang giả trong citation. Web lấy giới hạn động từ API. Mobile chỉ có chat Business; AA quản lý tài liệu trên Web.

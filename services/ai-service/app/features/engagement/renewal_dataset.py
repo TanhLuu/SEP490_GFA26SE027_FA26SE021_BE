@@ -37,6 +37,9 @@ def read_csv_text(text: str) -> list[LabeledObservation]:
             raise ValueError("Unverified observed outcome.")
         rows.append(LabeledObservation(row["company_key"].strip(), MemberObservation(
             previous_total=previous, days_to_term_end=count(row["days_to_term_end"]),
+            event_opportunities=count(row.get("event_opportunities", "")),
+            community_opportunities=count(row.get("community_opportunities", "")),
+            older_total=count(row.get("older_total", "")),
             **{name: count(row[name]) for name in ACTIVITY_FEATURES}), int(row["non_renewal"]), observed_on))
         if len(rows) > MAX_ROWS:
             raise ValueError("Too many rows.")

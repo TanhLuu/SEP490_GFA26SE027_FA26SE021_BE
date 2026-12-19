@@ -12,10 +12,10 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     private static readonly HashSet<string> Features = ["events_attended", "community_participations", "b2b_posts_published",
-        "b2b_connections_made", "activity_change", "months_to_term_end"];
+        "b2b_connections_made", "activity_change", "months_to_term_end", "event_rate", "community_rate", "long_change"];
     private sealed record Reason(string Feature, string Effect, double Weight);
     private sealed record Member(Guid SubjectId, string Classification, double? Probability, Reason[] Reasons);
-    private sealed record Model(string ModelVersion, string Algorithm, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
+    private sealed record Model(string ModelVersion, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
         int TrainingRows, Dictionary<string, double> TestMetrics, double? AppliedThreshold = null);
     private sealed record Result(Model Model, Member[] Members);
     private sealed record Failure(string Code);
@@ -30,7 +30,8 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
             {
                 subject_id = m.CompanyId, events_attended = m.EventsAttended, community_participations = m.CommunityParticipations,
                 b2b_posts_published = m.B2BPostsPublished, b2b_connections_made = m.B2BConnectionsMade,
-                previous_total = m.PreviousTotal, days_to_term_end = m.DaysToTermEnd
+                previous_total = m.PreviousTotal, days_to_term_end = m.DaysToTermEnd,
+                event_opportunities = m.EventOpportunities, community_opportunities = m.CommunityOpportunities, older_total = m.OlderTotal
             })
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, owners.Destination("ai-service", "internal/ai/engagement/classify"));
@@ -51,13 +52,13 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
                 "AI_CLASSIFIER_UNAVAILABLE", InsightsFailureKind.Unavailable);
             var result = await response.Content.ReadFromJsonAsync<Result>(Json, ct);
             var asked = members.Select(m => m.CompanyId).ToHashSet();
-            ReportingRules.Require(result?.Model is { ModelVersion.Length: > 0 and <= 64 } && result.Model.Algorithm is "logistic_regression" or "random_forest"
+            ReportingRules.Require(result?.Model is { ModelVersion.Length: > 0 and <= 64 }
                 && result.Members.Length == members.Count && result.Members.All(m => asked.Contains(m.SubjectId)
                     && Enum.TryParse<EngagementClassification>(m.Classification, out _) && m.Probability is null or (>= 0 and <= 1)
                     && m.Reasons.Length <= 3 && m.Reasons.All(r => Features.Contains(r.Feature) && r.Effect is "RAISES" or "LOWERS")),
                 "AI_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
             var model = result!.Model;
-            return new(new(model.ModelVersion, model.Algorithm, model.Threshold, model.Synthetic, model.TrainedAt, model.TrainingRows, model.TestMetrics,
+            return new(new(model.ModelVersion, model.Threshold, model.Synthetic, model.TrainedAt, model.TrainingRows, model.TestMetrics,
                     model.AppliedThreshold ?? threshold ?? model.Threshold),
                 result.Members.Select(m => new ClassifiedMember(m.SubjectId, Enum.Parse<EngagementClassification>(m.Classification), m.Probability,
                     m.Reasons.Select(r => new ClassifierReason(r.Feature, r.Effect, r.Weight)).ToArray())).ToArray());

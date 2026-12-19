@@ -3,6 +3,8 @@
 Ranking is a relevance aid, never an authorization check. Callers must supply only
 the chunks already selected by the tenant/document access filters.
 """
+from contextvars import ContextVar
+from functools import lru_cache, wraps
 import math
 import re
 import unicodedata
@@ -11,14 +13,35 @@ from collections import Counter
 from app.core.vietnamese_policy import DOCUMENT_CODE
 
 
-ANSWER_REVISION = "document-only-rag-20261218-v40"
+ANSWER_REVISION = "document-only-rag-20261219-v49"
 _FILLER = frozenset((
     "toi ban cho hay la cua ve va co khong bao nhieu khi nao theo trong duoc de cac nhung mot nay do thi ra sao "
     "giup can moi nam mau luc may the tu den nhu gi biet xin vui long noi dung thong tin cu the"
 ).split())
 
 
+_tokens = ContextVar("document_tokens", default=None)
+
+
+def reuse_document_tokens(read):
+    """Bound reuse to one authorized read, including concurrent requests and cancellation."""
+    @wraps(read)
+    async def scoped(*args, **kwargs):
+        cache = lru_cache(maxsize=512)(_words)
+        token = _tokens.set(cache)
+        try:
+            return await read(*args, **kwargs)
+        finally:
+            _tokens.reset(token)
+            cache.cache_clear()
+    return scoped
+
+
 def words(text):
+    return (_tokens.get() or _words)(text)
+
+
+def _words(text):
     value = unicodedata.normalize("NFD", text.casefold()).replace("đ", "d")
     value = "".join(char for char in value if unicodedata.category(char) != "Mn")
     return tuple(re.findall(r"[^\W_]+", value))
@@ -39,8 +62,8 @@ def rank_passages(hits, query, limit):
     """Rerank the entire fused pool before top-k, emphasizing exact phrases in body.
 
     This keeps an article matching a specific condition ahead of documents whose
-    repeated titles alone contain the question's terms. Vector rank remains the
-    tie-breaker for paraphrases; content and its hash are never rewritten.
+    repeated titles alone contain the question's terms. Incoming ranks retain weight for
+    cross-language paraphrases; content and its hash are never rewritten.
     """
     if not hits:
         return ()
@@ -51,7 +74,8 @@ def rank_passages(hits, query, limit):
     wanted, phrases = _features(focused_query)
     if not wanted:
         return tuple(hits[:limit])
-    features = [_features(body(hit.content)) for hit in hits]
+    contents = [body(hit.content) for hit in hits]
+    features = [_features(content) for content in contents]
     counts = Counter(word for present, _ in features for word in present)
     weights = {word: 1 + math.log((len(hits) + 1) / (counts[word] + 1)) for word in wanted}
     total = sum(weights.values())
@@ -76,20 +100,24 @@ def rank_passages(hits, query, limit):
         # Short inline field/section labels are useful even when an extractor
         # left them inside a large section (e.g. "Tác giả:", "Mục đích:").
         # Incidental words deep in prose should not outrank the requested field.
-        labels=[line.split(':',1)[0] for line in body(hits[index].content).splitlines()
+        lines = contents[index].splitlines()
+        labels=[line.split(':',1)[0] for line in lines
                 if ':' in line and 1<=len(line.split(':',1)[0].split())<=12]
-        field_match=max((sum(weight for word,weight in weights.items() if word in _features(label)[0])/total
-                         for label in labels),default=0)
+        field_match = max((sum(weights.get(word, 0) for word in _features(label)[0]) / total
+                           for label in labels), default=0)
         # Extracted tables keep cells on separate lines. Their concise labels
         # should not lose to long prose merely because the latter repeats more
         # generic query words. Latin prefixes mirror the English lexical hint.
         cells=set()
-        for line in body(hits[index].content).splitlines():
+        for line in lines:
             tokens=words(line)
             if 1<=len(tokens)<=3:cells.update(tokens)
         cell_match=sum(weight for word,weight in weights.items() if len(word)>=4 and word.isalpha()
             and any(cell==word or (word.isascii() and cell.startswith(word)) for cell in cells))/total
-        return coverage + .6 * exact + period + 2 * section_match + 1.5 * field_match + 2 * cell_match
+        # Keep the incoming retrieval prior when translated terms barely overlap.
+        # A complete lexical match, exact identifier or date still takes priority.
+        prior = .85 / (index + 1) if len(wanted) >= 3 else 0
+        return prior + coverage + .6 * exact + period + 2 * section_match + 1.5 * field_match + 2 * cell_match
 
     def basis(index):
         # An explicit requested basis precedes mere lexical similarity:

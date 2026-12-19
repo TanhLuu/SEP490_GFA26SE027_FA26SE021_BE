@@ -1,15 +1,9 @@
-"""Train and compare Logistic Regression and Random Forest on company-disjoint splits (scikit-learn).
-
-Selection uses the validation companies only; the test companies are scored once, after selection. The selected
-model is served for the probability; the logistic regression is always kept to explain which features pushed it.
-The precision/recall of every candidate threshold on the validation companies is kept so an administrator can move
-the alert threshold knowing what it costs.
-"""
-from dataclasses import asdict, dataclass, field
+"""Train and validate logistic regression with company-disjoint holdouts."""
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 import uuid
 
-from app.features.engagement.renewal_features import FEATURE_NAMES, FEATURE_VERSION, vector
+from app.features.engagement.renewal_features import ACTIVITY_FEATURES, FEATURE_NAMES, FEATURE_VERSION, vector
 from app.features.engagement.renewal_model import FORMAT, probability, validate_artifact
 from app.features.engagement.synthetic_cohort import LabeledObservation
 
@@ -24,16 +18,12 @@ class TrainingParameters:
     """Hyper-parameters an administrator may choose; the defaults are the values used so far."""
     seed: int = 20261108
     lr_c: float = 1.0
-    rf_trees: int = 150
-    rf_max_depth: int = 6
-    rf_min_samples_leaf: int = 5
     target_precision: float = 0.6
     minimum_recall: float = 0.5
     maximum_flagged_share: float = 0.4
 
     def __post_init__(self):
-        if not (1 <= self.seed <= 2**31 - 1 and 0.01 <= self.lr_c <= 100 and 10 <= self.rf_trees <= 500
-                and 2 <= self.rf_max_depth <= 12 and 1 <= self.rf_min_samples_leaf <= 50
+        if not (1 <= self.seed <= 2**31 - 1 and 0.01 <= self.lr_c <= 100
                 and all(0.05 <= value <= 0.95 for value in (self.target_precision, self.minimum_recall, self.maximum_flagged_share))):
             raise ValueError("Training parameter out of range.")
 
@@ -41,10 +31,9 @@ class TrainingParameters:
 @dataclass(frozen=True)
 class TrainingResult:
     model_version: str
-    selected_algorithm: str
     threshold: float
-    artifacts: dict[str, dict]
-    metrics: dict[str, dict]
+    model_artifact: dict
+    metrics: dict
     training_rows: int
     positive_rows: int
     synthetic: bool
@@ -110,41 +99,102 @@ def choose_threshold(curve, parameters):
                 and point["recall"] >= parameters.minimum_recall
                 and 0 < point["flagged_share"] <= parameters.maximum_flagged_share]
     if eligible:
-        return max(eligible, key=lambda p: (p["recall"], p["precision"], -p["flagged_share"], p["threshold"])), True
+        return max(eligible, key=lambda p: (p["f1"], p["precision"], p["recall"], -p["flagged_share"], p["threshold"])), True
     # Keep a preview, but explicitly fail activation when no threshold meets the care targets.
     return max(curve, key=lambda p: (p["f1"], p["precision"], -p["flagged_share"], p["threshold"])), False
 
 
-def _export(name, model):
-    if name == "logistic_regression":
-        scaler, estimator = model.named_steps["scale"], model.named_steps["model"]
-        body = {"coefficients": estimator.coef_[0].tolist(), "intercept": float(estimator.intercept_[0]),
-                "mean": scaler.mean_.tolist(), "scale": scaler.scale_.tolist()}
-    else:
-        positive, trees = list(model.classes_).index(1), []
-        for estimator in model.estimators_:
-            tree = estimator.tree_
-            values = tree.value[:, 0, :]
-            trees.append({"left": tree.children_left.tolist(), "right": tree.children_right.tolist(),
-                          "feature": tree.feature.tolist(), "threshold": tree.threshold.tolist(),
-                          "probability": (values[:, positive] / values.sum(axis=1)).tolist()})
-        body = {"trees": trees}
-    return validate_artifact({"format": FORMAT, "feature_version": FEATURE_VERSION, "feature_names": list(FEATURE_NAMES),
-                              "kind": name, "model": body})
+def _export(model):
+    scaler, estimator = model.named_steps["scale"], model.named_steps["model"]
+    body = {"coefficients": estimator.coef_[0].tolist(), "intercept": float(estimator.intercept_[0]),
+            "mean": scaler.mean_.tolist(), "scale": scaler.scale_.tolist()}
+    return validate_artifact({"format": FORMAT, "feature_version": FEATURE_VERSION,
+                              "feature_names": list(FEATURE_NAMES), "model": body})
+
+
+# Bits follow ACTIVITY_FEATURES. Neither an empty set nor connections alone can be scored.
+CHANNEL_MASKS = tuple(mask for mask in range(1, 15) if mask != 8)
+
+
+def _mask_channels(o, mask):
+    changes = {code: None for i, code in enumerate(ACTIVITY_FEATURES) if not mask & (1 << i)}
+    if not mask & 1:
+        changes["event_opportunities"] = None
+    if not mask & 2:
+        changes["community_opportunities"] = None
+    return replace(o, **changes)
+
+
+def _scenario(observation, mode):
+    if mode == "legacy":
+        return replace(observation, event_opportunities=None, community_opportunities=None, older_total=None)
+    if mode == "community":
+        return _mask_channels(observation, 0b0011)
+    if mode == "no_posts":
+        return _mask_channels(observation, 0b1011)
+    if mode == "b2b":
+        return _mask_channels(observation, 0b1100)
+    raise ValueError("Unknown activity scenario.")
+
+
+SCENARIOS = ("legacy", "community", "no_posts", "b2b")
+
+
+def _stress_validation(model, observations, labels):
+    """Only validation companies. Missing channels are masked, never invented."""
+    import numpy as np
+
+    scenarios = {}
+    for mode in SCENARIOS:
+        pairs = []
+        for observation, label in zip(observations, labels):
+            sample = _scenario(observation, mode)
+            if not sample.can_score:
+                continue
+            pairs.append((vector(sample), label))
+        if pairs:
+            x, y = zip(*pairs)
+            scenarios[mode] = (np.asarray(y), model.predict_proba(x)[:, 1])
+
+    # Compare like for like, holding the number of available events fixed.
+    pairs = []
+    for o in observations:
+        if o.events_attended is None:
+            continue
+        n = o.events_attended
+        if o.event_opportunities is not None and n >= o.event_opportunities:
+            if not n:
+                continue
+            n -= 1
+        if n < 1_000_000:
+            pairs.append([vector(replace(o, events_attended=k)) for k in (n, n + 1)])
+    increases = 0
+    if pairs:
+        p = model.predict_proba(np.asarray(pairs).reshape(-1, len(FEATURE_NAMES)))[:, 1].reshape(-1, 2)
+        increases = int((p[:, 1] > p[:, 0] + 1e-9).sum())
+    return scenarios, increases
+
+
+def _stress_metrics(scenarios, threshold):
+    metrics = {}
+    for mode, (y, p) in scenarios.items():
+        if min(sum(y == 1), sum(y == 0)) >= 10:
+            metrics[mode + "_recall"] = float((p[y == 1] >= threshold).mean())
+            metrics[mode + "_fpr"] = float((p[y == 0] >= threshold).mean())
+    return metrics
 
 
 def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None = None,
           parameters: TrainingParameters | None = None, temporal: bool = False) -> TrainingResult:
     import numpy as np
-    from sklearn.ensemble import RandomForestClassifier
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
 
     parameters = parameters or TrainingParameters(**({"seed": seed} if seed is not None else {}))
-    samples = [(row.company_key, vector(row.observation), row.non_renewal, row.observed_on) for row in rows]
-    samples = [s for s in samples if s[1] is not None]
+    samples = [(row.company_key, vector(row.observation), row.non_renewal, row.observed_on, row.observation) for row in rows]
+    samples = [s for s in samples if s[4].can_score]
     labels = [s[2] for s in samples]
     if (len(samples) < MIN_ROWS or len({s[0] for s in samples}) < MIN_COMPANIES
             or min(labels.count(0), labels.count(1)) < MIN_PER_CLASS):
@@ -161,37 +211,83 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
     for part in (train_i, validation_i, test_i):
         if set(y[part]) != {0, 1}:
             raise ValueError("Each held-out group needs both outcomes.")
-    candidates = {
-        "logistic_regression": Pipeline([("scale", StandardScaler()), ("model", LogisticRegression(
-            C=parameters.lr_c, max_iter=2000, class_weight="balanced", random_state=parameters.seed))]),
-        "random_forest": RandomForestClassifier(n_estimators=parameters.rf_trees, max_depth=parameters.rf_max_depth,
-            min_samples_leaf=parameters.rf_min_samples_leaf, class_weight="balanced", n_jobs=1, random_state=parameters.seed),
-    }
-    validation_p = {}
-    for name, model in candidates.items():
-        model.fit(X[train_i], y[train_i])
-        validation_p[name] = model.predict_proba(X[validation_i])[:, list(model.classes_).index(1)]
-    selected = max(candidates, key=lambda name: roc_auc_score(y[validation_i], validation_p[name]))
-    curve = _curve(y[validation_i], validation_p[selected])
-    point, targets_met = choose_threshold(curve, parameters)
+    # Simulate legacy snapshots and missing permissions only in the training partition. Do not alter
+    # observed records, validation/test inputs or company boundaries.
+    if synthetic:
+        rng = np.random.default_rng(parameters.seed)
+        for idx in train_i:
+            observation = samples[idx][4]
+            chance = rng.random()
+            if chance < 0.1:
+                X[idx] = vector(_scenario(observation, "legacy"))
+            elif chance < 0.55:
+                # Cover every informative subset, without treating absent channels as inactivity.
+                mask = int(rng.choice(CHANNEL_MASKS))
+                masked = _mask_channels(observation, mask)
+                if masked.can_score:
+                    X[idx] = vector(masked)
+
+    model = Pipeline([("scale", StandardScaler()), ("model", LogisticRegression(
+        C=parameters.lr_c, max_iter=2000, random_state=parameters.seed))])
+    # Only training companies participate in cross-validation. The chronological
+    # validation and test sets remain untouched, including for observed data.
+    from sklearn.model_selection import GroupKFold
+    groups = [samples[i][0] for i in train_i]
+    folds = list(GroupKFold(n_splits=min(5, len(set(groups)))).split(X[train_i], y[train_i], groups))
+    scores = []
+    for fit, check in folds:
+        left, right = np.asarray(train_i)[fit], np.asarray(train_i)[check]
+        if len(set(y[left])) < 2 or len(set(y[right])) < 2:
+            continue
+        model.fit(X[left], y[left])
+        scores.append(roc_auc_score(y[right], model.predict_proba(X[right])[:, 1]))
+    model.fit(X[train_i], y[train_i])
+    validation_p = model.predict_proba(X[validation_i])[:, 1]
+    curve = _curve(y[validation_i], validation_p)
+    scenarios, increases = _stress_validation(model, [samples[i][4] for i in validation_i], y[validation_i])
+    # Avoid near-total misses and excessive false alarms in supported subgroups.
+    robust = []
+    # Stress-test the false alarm cost at 10% non-renewal. This is a
+    # reference population, never a claim about any particular association.
+    positive = validation_p[y[validation_i] == 1]
+    negative = validation_p[y[validation_i] == 0]
+    for candidate in curve:
+        cut = candidate["threshold"]
+        checks = _stress_metrics(scenarios, cut)
+        recall = (positive >= cut).mean()
+        fpr = (negative >= cut).mean()
+        if (checks and all(value >= parameters.minimum_recall / 2 if key.endswith("_recall") else value <= 0.4
+                           for key, value in checks.items())
+                and recall > 0 and fpr <= 0.25 and recall / (recall + 9 * fpr) >= 0.20):
+            robust.append(candidate)
+    point, targets_met = choose_threshold(robust or curve, parameters)
+    if not targets_met:
+        # Keep a useful preview even when no threshold passes all gates.
+        point, targets_met = choose_threshold(curve, parameters)
     threshold = point["threshold"]
-    artifacts, metrics = {}, {}
-    for name, model in candidates.items():
-        artifact = _export(name, model)
-        expected = model.predict_proba(X[test_i])[:, list(model.classes_).index(1)]
-        actual = np.asarray([probability(artifact, tuple(row)) for row in X[test_i]])
-        if float(np.max(np.abs(expected - actual))) > 1e-9:
-            raise ValueError("JSON inference differs from the fitted model.")
-        artifacts[name] = artifact
-        metrics[name] = {"validation": _metrics(y[validation_i], validation_p[name], threshold),
-                         "test": _metrics(y[test_i], expected, threshold)}
+    artifact = _export(model)
+    expected = model.predict_proba(X[test_i])[:, 1]
+    actual = np.asarray([probability(artifact, tuple(row)) for row in X[test_i]])
+    if float(np.max(np.abs(expected - actual))) > 1e-9:
+        raise ValueError("JSON inference differs from the fitted model.")
+    metrics = {
+        "cross_validation": {"folds": len(scores), "auc": round(float(np.mean(scores)), 4) if scores else 0.0,
+                             "auc_std": round(float(np.std(scores)), 4) if scores else 0.0},
+        "validation": _metrics(y[validation_i], validation_p, threshold),
+        "test": _metrics(y[test_i], expected, threshold),
+    }
     from sklearn.dummy import DummyClassifier
     baseline = DummyClassifier(strategy="prior").fit(X[train_i], y[train_i])
     metrics["baseline"] = {name: _metrics(y[index], baseline.predict_proba(X[index])[:, 1], threshold)
                            for name, index in (("validation", validation_i), ("test", test_i))}
-    metrics["quality"] = {"validation": {"protocol": 2, "temporal_split": int(temporal), "targets_met": int(targets_met)}}
+    metrics["quality"] = {"validation": {
+        "protocol": 3, "temporal_split": int(temporal), "targets_met": int(targets_met),
+        "stress_passed": int(point in robust and increases == 0), "attendance_increases": increases,
+        **_stress_metrics(scenarios, threshold),
+    }}
     metrics["data"] = {name: {"rows": len(index), "companies": len({samples[i][0] for i in index}),
         "non_renewals": int(y[index].sum())} for name, index in (("train", train_i), ("validation", validation_i), ("test", test_i))}
     version = "renewal-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
-    return TrainingResult(version, selected, threshold, artifacts, metrics, len(used), int(y[used].sum()), synthetic,
-                          curve, {**asdict(parameters), "input_rows": len(samples)})
+    return TrainingResult(version, threshold, artifact, metrics, len(used), int(y[used].sum()), synthetic,
+                          curve, {**asdict(parameters), "input_rows": len(rows),
+                                  "unscorable_rows": len(rows) - len(samples)})

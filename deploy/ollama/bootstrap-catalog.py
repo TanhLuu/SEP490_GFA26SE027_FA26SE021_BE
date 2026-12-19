@@ -37,8 +37,8 @@ async def bootstrap():
                 AiModel(provider_id=provider.id, code="qwen2.5-3b", display_name="Qwen 2.5 3B",
                         provider_model_name="qwen2.5:3b", model_kind="CHAT", context_window=window,
                         max_output_tokens=1024, is_enabled=True),
-                AiModel(provider_id=provider.id, code="nomic-embed-text", display_name="Nomic Embed Text",
-                        provider_model_name="nomic-embed-text", model_kind="EMBEDDING", context_window=window,
+                AiModel(provider_id=provider.id, code="qwen3-embedding-0.6b", display_name="Qwen3 Embedding 0.6B",
+                        provider_model_name="qwen3-embedding:0.6b", model_kind="EMBEDDING", context_window=window,
                         is_enabled=True),
             ])
         print("Shared Ollama CHAT and EMBEDDING models registered; packages only grant capabilities and usage allowances")

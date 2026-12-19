@@ -216,7 +216,7 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
 
 
 @router.post("/engagement/classify", description=DESCRIPTION + " Insights-only member non-renewal classification with the active"
-             " trained model (Logistic Regression / Random Forest). Counts in, classes and reasons out; no provider call.")
+             " trained model (Logistic Regression). Counts in, classes and reasons out; no provider call.")
 async def classify(body: ClassifyBody, request: Request, call: Call):
     if call.tenant_id != str(body.tenant_id):
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)

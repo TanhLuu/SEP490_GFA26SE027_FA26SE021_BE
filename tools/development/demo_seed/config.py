@@ -12,7 +12,7 @@ Optional:
   SEED_SMTP_HOST (smtp.gmail.com), SEED_SMTP_PORT (587), SEED_SMTP_USERNAME, SEED_SMTP_PASSWORD,
   SEED_SMTP_FROM_EMAIL, SEED_SMTP_FROM_NAME (BizConnect)
                           SMTP configured and activated at the end (left as found when missing)
-  SEED_OLLAMA_URL         default http://localhost:11434/v1 ; SEED_CHAT_MODEL qwen2.5:3b ; SEED_EMBED_MODEL nomic-embed-text
+  SEED_OLLAMA_URL         default http://localhost:11434/v1 ; SEED_CHAT_MODEL qwen2.5:3b ; SEED_EMBED_MODEL qwen3-embedding:0.6b
 """
 import getpass
 import os
@@ -84,4 +84,4 @@ def smtp():
 
 OLLAMA_URL = os.environ.get("SEED_OLLAMA_URL", "http://localhost:11434/v1")
 CHAT_MODEL = os.environ.get("SEED_CHAT_MODEL", "qwen2.5:3b")
-EMBED_MODEL = os.environ.get("SEED_EMBED_MODEL", "nomic-embed-text")
+EMBED_MODEL = os.environ.get("SEED_EMBED_MODEL", "qwen3-embedding:0.6b")

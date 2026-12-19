@@ -174,11 +174,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("evaluation_id");
 
-                    b.Property<string>("Algorithm")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("algorithm");
-
                     b.Property<DateTimeOffset>("EvaluatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("evaluated_at");
@@ -194,11 +189,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                     b.Property<string>("ModelJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("model_json");
-
-                    b.Property<string>("ModelVersion")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("model_version");
 
                     b.Property<int>("NeedsAttention")
                         .HasColumnType("integer")
@@ -233,7 +223,7 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_engagement_evaluations_counts", "members >= 0 AND needs_attention >= 0 AND insufficient_data >= 0 AND skipped >= 0 AND needs_attention + insufficient_data <= members");
 
-                            t.HasCheckConstraint("ck_engagement_evaluations_model", "(model_version IS NULL AND algorithm IS NULL AND model_json IS NULL) OR (model_version IS NOT NULL AND algorithm IN ('logistic_regression','random_forest') AND jsonb_typeof(model_json) = 'object')");
+                            t.HasCheckConstraint("ck_engagement_evaluations_model", "model_json IS NULL OR COALESCE(jsonb_typeof(model_json) = 'object' AND length(model_json->>'modelVersion') BETWEEN 1 AND 64, false)");
 
                             t.HasCheckConstraint("ck_engagement_evaluations_window", "window_start < window_end");
                         });

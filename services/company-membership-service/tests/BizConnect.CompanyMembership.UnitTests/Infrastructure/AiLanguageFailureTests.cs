@@ -76,13 +76,8 @@ public sealed class AiLanguageFailureTests
             ["AiAssistant:TopK"] = "5"
         }).Build();
         var store = new FakeCompanyStore();
-        store.Seed(new AssociationAiPolicy
-        {
-            ScopeKey = "PLATFORM", Disclaimer = "Chỉ để tham khảo.",
-            NoEvidenceMessage = "Chưa tìm thấy thông tin."
-        });
         return new AiAssistantClient(new HttpClient(handler), config, new UnitEnvironment(),
-            new TestClock(), store, new FakeKnowledge(store));
+            new TestClock(), new FakeKnowledge(store));
     }
 
     private sealed class StubResponse(HttpStatusCode status, string payload, string mediaType) : HttpMessageHandler

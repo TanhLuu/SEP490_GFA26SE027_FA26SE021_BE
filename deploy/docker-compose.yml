@@ -416,6 +416,8 @@ services:
       AI_CHAT_MODEL_CODE: "${AI_CHAT_MODEL_CODE:-}"
       AI_EMBEDDING_PROVIDER_CODE: "${AI_EMBEDDING_PROVIDER_CODE:-}"
       AI_EMBEDDING_MODEL_CODE: "${AI_EMBEDDING_MODEL_CODE:-}"
+      # Optional member-assessment model; other AI functions keep the shared chat model.
+      AI_FLAG_CHAT_MODEL_CODE: "${AI_FLAG_CHAT_MODEL_CODE:-}"
       AI_QUESTION_MAX_CHARS: "${AI_QUESTION_MAX_CHARS:-2000}"
       AI_ANSWER_CACHE_SECONDS: "${AI_ANSWER_CACHE_SECONDS:-86400}"
     ports:

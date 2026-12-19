@@ -20,7 +20,7 @@ async def main():
     async with httpx.AsyncClient(base_url=os.environ.get('OLLAMA_URL','http://localhost:11434'),timeout=150) as client:
         async def embed():
             texts=['search_query: water based printing ink for packaging','search_document: water based printing ink for packaging','search_document: coffee beans Robusta grade 1','search_document: warehouse inventory management software']
-            r=await client.post('/api/embed',json=dict(model='nomic-embed-text',input=texts));r.raise_for_status();vectors=r.json()['embeddings']
+            r=await client.post('/api/embed',json=dict(model='qwen3-embedding:0.6b',input=texts));r.raise_for_status();vectors=r.json()['embeddings']
             assert len(vectors)==4 and len(set(map(len,vectors)))==1 and all(math.isfinite(x) for v in vectors for x in v)
             scores=[cosine(vectors[0],v) for v in vectors[1:]];assert scores[0]>max(scores[1:]),'Related ink text did not outrank unrelated products'
             return dict(model=r.json().get('model'),dimensions=len(vectors[0]),matchingCosine=scores[0],unrelatedCosines=scores[1:],limitation='Four controlled texts; not a benchmark of the full B2B engine.')

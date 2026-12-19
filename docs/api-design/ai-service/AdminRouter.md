@@ -753,7 +753,7 @@ Không có body.
   "checked_at": "2026-11-22T02:00:00Z",
   "models": [
     "qwen2.5:3b",
-    "nomic-embed-text:latest"
+    "qwen3-embedding:0.6b"
   ]
 }
 ```
@@ -767,7 +767,7 @@ Không có body.
 | `model_available` | Provider có model; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `null` |
 | `model_kind_supported` | Provider xác nhận hỗ trợ thao tác; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `null` |
 | `checked_at` | Thời điểm kiểm tra | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
-| `models` | Các model hoặc thống kê theo model | `array<string>` | Bắt buộc | Xem Validation | `["qwen2.5:3b", "nomic-embed-text:latest"]` |
+| `models` | Các model hoặc thống kê theo model | `array<string>` | Bắt buộc | Xem Validation | `["qwen2.5:3b", "qwen3-embedding:0.6b"]` |
 
 ### Validation
 
@@ -1291,7 +1291,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Đọc tối đa 50 model gần nhất, gồm nguồn dữ liệu, thuật toán được chọn, ngưỡng và chỉ số đánh giá.
+Đọc tối đa 50 model gần nhất, gồm nguồn dữ liệu, ngưỡng và chỉ số đánh giá.
 
 ### API Specification
 
@@ -1333,7 +1333,6 @@ Không có body.
     "source": "SYNTHETIC",
     "synthetic": true,
     "is_active": false,
-    "selected_algorithm": "logistic_regression",
     "threshold": 0.5,
     "trained_threshold": 0.5,
     "threshold_source": "TRAINED",
@@ -1345,13 +1344,11 @@ Không có body.
       }
     ],
     "metrics": {
-      "logistic_regression": {
-        "test": {
-          "auc": 0.8,
-          "f1": 0.7,
-          "precision": 0.75,
-          "recall": 0.66
-        }
+      "test": {
+        "auc": 0.8,
+        "f1": 0.7,
+        "precision": 0.75,
+        "recall": 0.66
       }
     },
     "parameters": {
@@ -1359,9 +1356,6 @@ Không có body.
       "observations_per_company": 5,
       "seed": 20261108,
       "lr_c": 1.0,
-      "rf_trees": 150,
-      "rf_max_depth": 6,
-      "rf_min_samples_leaf": 5,
       "target_precision": 0.6,
       "minimum_recall": 0.5,
       "maximum_flagged_share": 0.4
@@ -1381,12 +1375,11 @@ Không có body.
 | `[].source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
 | `[].synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `[].is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `false` |
-| `[].selected_algorithm` | Thuật toán được chọn sau đánh giá | `string` | Bắt buộc | Xem Validation | `"logistic_regression"` |
 | `[].threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `[].trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `[].threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"TRAINED"` |
 | `[].threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `[].metrics` | Kết quả đánh giá từng thuật toán | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
+| `[].metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `[].parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `[].training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `[].positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
@@ -1395,7 +1388,7 @@ Không có body.
 
 ### Validation
 
-Không trả các cây hoặc hệ số artifact huấn luyện.
+Không trả hệ số artifact huấn luyện.
 
 Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
 
@@ -1438,7 +1431,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Huấn luyện cả Logistic Regression và Random Forest từ dữ liệu mô phỏng hoặc CSV quan sát thực tế, đánh giá và lưu model.
+Huấn luyện Logistic Regression từ dữ liệu mô phỏng hoặc CSV quan sát thực tế, đánh giá và lưu model.
 
 Huấn luyện diễn ra trong luồng nền của request và trả kết quả trực tiếp khi xong; không có mã job để polling.
 
@@ -1483,9 +1476,6 @@ Content-Type: application/json
     "observations_per_company": 5,
     "seed": 20261108,
     "lr_c": 1.0,
-    "rf_trees": 150,
-    "rf_max_depth": 6,
-    "rf_min_samples_leaf": 5,
     "target_precision": 0.6,
     "minimum_recall": 0.5,
     "maximum_flagged_share": 0.4
@@ -1504,9 +1494,6 @@ Content-Type: application/json
 | `parameters.observations_per_company` | Số quan sát mỗi doanh nghiệp mô phỏng | `integer` | Có thể bỏ qua | ≥ 1; ≤ 10; Mặc định `5` | `5` |
 | `parameters.seed` | Seed tái lập dữ liệu | `integer` | Có thể bỏ qua | ≥ 1; ≤ 2147483647; Mặc định `20261108` | `20261108` |
 | `parameters.lr_c` | Tham số C của Logistic Regression | `number` | Có thể bỏ qua | ≥ 0.01; ≤ 100; Mặc định `1.0` | `1.0` |
-| `parameters.rf_trees` | Số cây Random Forest | `integer` | Có thể bỏ qua | ≥ 10; ≤ 500; Mặc định `150` | `150` |
-| `parameters.rf_max_depth` | Độ sâu tối đa cây | `integer` | Có thể bỏ qua | ≥ 2; ≤ 12; Mặc định `6` | `6` |
-| `parameters.rf_min_samples_leaf` | Số mẫu tối thiểu ở lá | `integer` | Có thể bỏ qua | ≥ 1; ≤ 50; Mặc định `5` | `5` |
 | `parameters.target_precision` | Precision mục tiêu | `number` | Có thể bỏ qua | ≥ 0.05; ≤ 0.95; Mặc định `0.6` | `0.6` |
 | `parameters.minimum_recall` | Recall tối thiểu | `number` | Có thể bỏ qua | ≥ 0.05; ≤ 0.95; Mặc định `0.5` | `0.5` |
 | `parameters.maximum_flagged_share` | Tỷ lệ cảnh báo tối đa | `number` | Có thể bỏ qua | ≥ 0.05; ≤ 0.95; Mặc định `0.4` | `0.4` |
@@ -1521,7 +1508,6 @@ Content-Type: application/json
   "source": "SYNTHETIC",
   "synthetic": true,
   "is_active": false,
-  "selected_algorithm": "logistic_regression",
   "threshold": 0.5,
   "trained_threshold": 0.5,
   "threshold_source": "TRAINED",
@@ -1533,13 +1519,11 @@ Content-Type: application/json
     }
   ],
   "metrics": {
-    "logistic_regression": {
-      "test": {
-        "auc": 0.8,
-        "f1": 0.7,
-        "precision": 0.75,
-        "recall": 0.66
-      }
+    "test": {
+      "auc": 0.8,
+      "f1": 0.7,
+      "precision": 0.75,
+      "recall": 0.66
     }
   },
   "parameters": {
@@ -1547,9 +1531,6 @@ Content-Type: application/json
     "observations_per_company": 5,
     "seed": 20261108,
     "lr_c": 1.0,
-    "rf_trees": 150,
-    "rf_max_depth": 6,
-    "rf_min_samples_leaf": 5,
     "target_precision": 0.6,
     "minimum_recall": 0.5,
     "maximum_flagged_share": 0.4
@@ -1568,12 +1549,11 @@ Content-Type: application/json
 | `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
 | `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `false` |
-| `selected_algorithm` | Thuật toán được chọn sau đánh giá | `string` | Bắt buộc | Xem Validation | `"logistic_regression"` |
 | `threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"TRAINED"` |
 | `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `metrics` | Kết quả đánh giá từng thuật toán | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
+| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
@@ -1676,7 +1656,6 @@ Không có body.
   "source": "SYNTHETIC",
   "synthetic": true,
   "is_active": true,
-  "selected_algorithm": "logistic_regression",
   "threshold": 0.5,
   "trained_threshold": 0.5,
   "threshold_source": "TRAINED",
@@ -1688,13 +1667,11 @@ Không có body.
     }
   ],
   "metrics": {
-    "logistic_regression": {
-      "test": {
-        "auc": 0.8,
-        "f1": 0.7,
-        "precision": 0.75,
-        "recall": 0.66
-      }
+    "test": {
+      "auc": 0.8,
+      "f1": 0.7,
+      "precision": 0.75,
+      "recall": 0.66
     }
   },
   "parameters": {
@@ -1702,9 +1679,6 @@ Không có body.
     "observations_per_company": 5,
     "seed": 20261108,
     "lr_c": 1.0,
-    "rf_trees": 150,
-    "rf_max_depth": 6,
-    "rf_min_samples_leaf": 5,
     "target_precision": 0.6,
     "minimum_recall": 0.5,
     "maximum_flagged_share": 0.4
@@ -1723,12 +1697,11 @@ Không có body.
 | `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
 | `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `selected_algorithm` | Thuật toán được chọn sau đánh giá | `string` | Bắt buộc | Xem Validation | `"logistic_regression"` |
 | `threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"TRAINED"` |
 | `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `metrics` | Kết quả đánh giá từng thuật toán | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
+| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
@@ -1839,7 +1812,6 @@ Content-Type: application/json
   "source": "SYNTHETIC",
   "synthetic": true,
   "is_active": false,
-  "selected_algorithm": "logistic_regression",
   "threshold": 0.6,
   "trained_threshold": 0.5,
   "threshold_source": "MANUAL",
@@ -1851,13 +1823,11 @@ Content-Type: application/json
     }
   ],
   "metrics": {
-    "logistic_regression": {
-      "test": {
-        "auc": 0.8,
-        "f1": 0.7,
-        "precision": 0.75,
-        "recall": 0.66
-      }
+    "test": {
+      "auc": 0.8,
+      "f1": 0.7,
+      "precision": 0.75,
+      "recall": 0.66
     }
   },
   "parameters": {
@@ -1865,9 +1835,6 @@ Content-Type: application/json
     "observations_per_company": 5,
     "seed": 20261108,
     "lr_c": 1.0,
-    "rf_trees": 150,
-    "rf_max_depth": 6,
-    "rf_min_samples_leaf": 5,
     "target_precision": 0.6,
     "minimum_recall": 0.5,
     "maximum_flagged_share": 0.4
@@ -1886,12 +1853,11 @@ Content-Type: application/json
 | `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
 | `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `false` |
-| `selected_algorithm` | Thuật toán được chọn sau đánh giá | `string` | Bắt buộc | Xem Validation | `"logistic_regression"` |
 | `threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.6` |
 | `trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"MANUAL"` |
 | `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `metrics` | Kết quả đánh giá từng thuật toán | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
+| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |

@@ -10,7 +10,7 @@ using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.AiAssistant;
 using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
-public sealed class AiAssistantClient(HttpClient client, IConfiguration config, IHostEnvironment environment, TimeProvider clock, ICompanyDataStore store, IKnowledgeDocumentStore knowledgeStore, ILogger<AiAssistantClient>? logger = null) : IAiAssistantClient, IDisposable
+public sealed class AiAssistantClient(HttpClient client, IConfiguration config, IHostEnvironment environment, TimeProvider clock, IKnowledgeDocumentStore knowledgeStore, ILogger<AiAssistantClient>? logger = null) : IAiAssistantClient, IDisposable
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -28,7 +28,6 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
             deadline.CancelAfter(client.Timeout);
         try
         {
-            var policy = await AssociationKnowledgeActions.ResolvePolicyAsync(store, tenant, ct);
             var documents = await knowledgeStore.KnowledgeDocumentsAsync(tenant, ct);
             var documentIds = AssistantDocumentSelection.Resolve(tenant, input?.DocumentIds, documents);
             var configuredSources = config.GetSection("AiAssistant:SourceTypes").Get<string[]>() ?? [];
@@ -57,7 +56,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 retrieval_query = input.Message[..Math.Min(input.Message.Length, 2048)],
                 source_types = sourceTypes,
                 top_k = topK,
-                no_evidence_message = policy.NoEvidenceMessage,
+                no_evidence_message = AssistantNotices.NoEvidence,
                 association_document_ids = documentIds.Select(x => x.ToString("D")).ToArray(),
                 document_selection_ids = input.DocumentIds is null ? null : documentIds.Select(x => x.ToString("D")).ToArray()
             }
@@ -117,7 +116,7 @@ public sealed class AiAssistantClient(HttpClient client, IConfiguration config, 
                 return answer with
                 {
                     Citations = mapped,
-                    Disclaimer = policy.Disclaimer
+                    Disclaimer = AssistantNotices.Disclaimer
                 };
             }
 

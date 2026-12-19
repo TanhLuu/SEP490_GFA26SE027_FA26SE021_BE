@@ -9,7 +9,7 @@ public sealed record MemberAssessmentFacts(Guid TenantId, Guid CompanyId, Guid M
     IReadOnlyList<string> Industries, DateTimeOffset WindowStart, DateTimeOffset WindowEnd,
     DateTimeOffset? MembershipEndsAt, bool AlreadyRenewed, int? ActiveSellPosts, bool FinancialRead,
     int? OverdueInvoices, DateTimeOffset? OldestDueAt, IReadOnlyList<MemberActivity> Activities,
-    MemberClassificationFact? ModelClassification = null);
+    MemberClassificationFact? ModelClassification = null, [property: System.Text.Json.Serialization.JsonIgnore] DateTimeOffset? JoinedAt = null);
 /// <summary>The trained classifier's latest result for this membership, so suggestions address its reasons.</summary>
 public sealed record MemberClassificationFact(string Result, IReadOnlyList<string> Reasons, DateTimeOffset EvaluatedAt);
 public sealed record MemberAssessment(IReadOnlyList<string> Observations, IReadOnlyList<string> SuggestedActions);

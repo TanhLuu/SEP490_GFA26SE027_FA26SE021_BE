@@ -31,7 +31,7 @@ async def live_host(ai_host):
     async def forward(request):
         assert request.url.host=='models.integration.test'
         body=json.loads(request.content)
-        body['model']='nomic-embed-text' if request.url.path.endswith('/embeddings') else MODEL
+        body['model']='qwen3-embedding:0.6b' if request.url.path.endswith('/embeddings') else MODEL
         # Fixed loopback endpoint; never read production provider credentials.
         started=time.monotonic()
         async with httpx.AsyncClient(timeout=90,trust_env=False) as client:

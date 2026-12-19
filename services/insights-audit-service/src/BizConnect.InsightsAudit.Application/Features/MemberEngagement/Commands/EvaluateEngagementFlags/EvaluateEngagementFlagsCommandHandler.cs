@@ -8,10 +8,11 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement.Command
 
 public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy policy, IEngagementTenantMembers roster,
     IEngagementAssessmentFacts facts, IEngagementClassifier classifier, IEngagementFlagStore flags, IEngagementAlerts alerts,
-    TimeProvider clock, IEngagementTenantSettingsStore? settings = null) : IRequestHandler<EvaluateEngagementFlagsCommand, EngagementEvaluationResult>
+    TimeProvider clock, IEngagementTenantSettingsStore? settings = null, EngagementEvaluationOptions? options = null)
+    : IRequestHandler<EvaluateEngagementFlagsCommand, EngagementEvaluationResult>
 {
     private sealed record Observed(EngagementMember Member, string? Name, MemberSignals Signals, FlagFeatures Features,
-        (EngagementClassification Classification, string Reason)? Decision);
+        (EngagementClassification Classification, string Reason)? Decision, DateTimeOffset WindowStart, DateTimeOffset WindowEnd);
 
     public async Task<EngagementEvaluationResult> Handle(EvaluateEngagementFlagsCommand request, CancellationToken ct)
     {
@@ -19,22 +20,28 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         await policy.RequireAsync(tenant, "ADVANCED_ANALYTICS", ct);
         var members = await roster.InTenantAsync(tenant, ct);
         var now = clock.GetUtcNow();
-        var observed = new List<Observed>();
-        DateTimeOffset start = now.AddDays(-30), end = now;
-        var skipped = new HashSet<Guid>();
-        foreach (var member in members)
-        {
-            // One member's unavailable source skips that member only; its previous flag stays visible.
-            try
+        // Each member costs two owner reads of three services: a few members are read at once (bounded, so the owner
+        // services are never flooded), and the results keep roster order so the run stays deterministic.
+        var reads = new Observed?[members.Count];
+        await Parallel.ForEachAsync(Enumerable.Range(0, members.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = (options ?? EngagementEvaluationOptions.Sequential).MaxParallelReads, CancellationToken = ct },
+            async (index, token) =>
             {
-                var current = await facts.ReadAsync(tenant, member.CompanyId, false, Guid.NewGuid(), ct);
-                var previous = await facts.ReadAsync(tenant, member.CompanyId, false, Guid.NewGuid(), ct, current.WindowStart);
-                var (signals, features) = EngagementSignals.From(current, previous, now);
-                (start, end) = (current.WindowStart, current.WindowEnd);
-                observed.Add(new(member, current.CompanyName, signals, features, EngagementFlagRules.Decided(signals)));
-            }
-            catch (InsightsFailure) { skipped.Add(member.CompanyId); }
-        }
+                var member = members[index];
+                // One member's unavailable source skips that member only; its previous flag stays visible.
+                try
+                {
+                    var current = await facts.ReadAsync(tenant, member.CompanyId, false, Guid.NewGuid(), token);
+                    var (signals, features) = await EngagementSignals.ReadHistoryAsync(facts, current, now, token);
+                    reads[index] = new(member, current.CompanyName, signals, features, EngagementFlagRules.Decided(signals),
+                        current.WindowStart, current.WindowEnd);
+                }
+                catch (InsightsFailure) { }
+            });
+        var observed = reads.OfType<Observed>().ToList();
+        var skipped = members.Where((_, index) => reads[index] is null).Select(m => m.CompanyId).ToHashSet();
+        DateTimeOffset start = now.AddDays(-30), end = now;
+        if (observed.Count > 0) (start, end) = (observed[^1].WindowStart, observed[^1].WindowEnd);
         ReportingRules.Require(members.Count == 0 || observed.Count > 0, "SOURCE_UNAVAILABLE", InsightsFailureKind.Unavailable);
 
         var threshold = (settings is null ? null : await settings.FindAsync(tenant, ct))?.Threshold is { } own ? (double)own : (double?)null;
@@ -61,34 +68,24 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         var rows = new List<(MemberEngagementFlag Flag, string? Name)>();
         foreach (var item in observed)
         {
-            EngagementClassification classification; double? probability; IReadOnlyList<FlagReason> reasons;
-            if (item.Decision is { } decision)
-                (classification, probability, reasons) = (decision.Classification, null, [EngagementFlagText.Decided(decision.Reason)]);
-            else if (classified.TryGetValue(item.Member.CompanyId, out var result))
-                (classification, probability, reasons) = (result.Classification, result.Probability,
-                    result.Reasons.Select(r => EngagementFlagText.Reason(r, item.Features)).OfType<FlagReason>().ToArray());
-            else if (collectingOnly)
-                (classification, probability, reasons) = (EngagementClassification.INSUFFICIENT_DATA, null,
-                    [new FlagReason("MODEL_NOT_READY", "NONE", "Đã ghi nhận số liệu; chưa có mô hình đủ điều kiện để phân loại.")]);
-            else { skipped.Add(item.Member.CompanyId); continue; }
-            rows.Add((new MemberEngagementFlag
+            classified.TryGetValue(item.Member.CompanyId, out var result);
+            if (EngagementFlagRow.Outcome(item.Decision, result, collectingOnly, item.Features) is not { } outcome)
             {
-                FlagId = Guid.NewGuid(), EvaluationId = evaluationId, TenantId = tenant, CompanyId = item.Member.CompanyId,
-                MembershipId = item.Member.MembershipId, PeriodDate = period, Classification = classification,
-                Probability = probability is { } p ? Math.Round((decimal)p, 4) : null, EvaluatedAt = now,
-                FeaturesJson = EngagementFlagJson.Write(item.Features), ReasonsJson = EngagementFlagJson.Write(reasons)
-            }, item.Name));
+                skipped.Add(item.Member.CompanyId);
+                continue;
+            }
+            rows.Add((EngagementFlagRow.Create(evaluationId, item.Member with { TenantId = tenant }, now, item.Features, outcome), item.Name));
         }
         var evaluation = new EngagementEvaluation
         {
             EvaluationId = evaluationId, TenantId = tenant, PeriodDate = period, EvaluatedAt = now, WindowStart = start, WindowEnd = end,
-            ModelVersion = model?.ModelVersion, Algorithm = model?.Algorithm, ModelJson = model is null ? null : EngagementFlagJson.Write(model),
+            ModelJson = model is null ? null : EngagementFlagJson.Write(model),
             Members = members.Count, Skipped = skipped.Count,
             NeedsAttention = rows.Count(r => r.Flag.Classification == EngagementClassification.NEEDS_ATTENTION),
             InsufficientData = rows.Count(r => r.Flag.Classification == EngagementClassification.INSUFFICIENT_DATA)
         };
 
-        var before = await flags.LatestAsync(tenant, ct);
+        var before = await flags.LatestAsync(tenant, members.Select(m => m.CompanyId).ToArray(), ct);
         await flags.SaveAsync(evaluation, rows.Select(r => r.Flag).ToArray(), skipped, ct);
         var newly = rows.Where(r => EngagementFlagRules.NewlyNeedsAttention(before.GetValueOrDefault(r.Flag.CompanyId)?.Classification, r.Flag.Classification)).ToArray();
         if (newly.Length > 0)

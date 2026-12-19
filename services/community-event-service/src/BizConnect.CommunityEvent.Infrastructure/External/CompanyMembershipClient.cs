@@ -151,12 +151,30 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
                 throw new ExternalDependencyUnavailableException();
             if (!res.CriteriaValid)
                 throw new ArgumentException("Invalid eligibility criteria.");
-            return Ids(res.MembershipIds, 10000);
+            return EligibilityIds(res.MembershipIds);
+        }
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unavailable &&
+            string.Equals(error.Status.Detail, VotingEligibilityCapacityExceededException.ErrorCode, StringComparison.Ordinal))
+        {
+            throw new VotingEligibilityCapacityExceededException();
         }
         catch (RpcException)
         {
             throw new ExternalDependencyUnavailableException();
         }
+    }
+
+    private static Guid[] EligibilityIds(IEnumerable<string> values)
+    {
+        var rows = values.ToArray();
+        if (rows.Length > 10000)
+            throw new VotingEligibilityCapacityExceededException();
+        if (rows.Any(x => !Guid.TryParse(x, out var id) || id == Guid.Empty))
+            throw new ExternalDependencyUnavailableException();
+        var ids = rows.Select(Guid.Parse).ToArray();
+        if (ids.Distinct().Count() != ids.Length)
+            throw new ExternalDependencyUnavailableException();
+        return ids;
     }
 
     private static Guid[] Ids(JsonElement data, int max)

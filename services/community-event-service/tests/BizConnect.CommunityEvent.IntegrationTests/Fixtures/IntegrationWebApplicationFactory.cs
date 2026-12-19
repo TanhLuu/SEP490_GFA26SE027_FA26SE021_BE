@@ -68,7 +68,7 @@ public sealed class TestIamHandler : HttpMessageHandler
     }
 }
 public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy, IEventParticipantBoundary,
-    IVotingFeatureGate, IVotingMembershipResolver, IEventBillingClient, IVenueCodeKey, INoticeAudienceDirectory, INoticeDeliveryClient
+    IVotingFeatureGate, IVotingEligibilityProvider, IVotingMembershipResolver, IEventBillingClient, IVenueCodeKey, INoticeAudienceDirectory, INoticeDeliveryClient
 {
     public byte[] Key { get; } = new byte[32];
     public bool Configured => true;
@@ -78,6 +78,8 @@ public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy
     public Task RequireOperationalAsync(Guid tenant, CancellationToken ct) => Task.CompletedTask;
     public Task<string> TenantStatusAsync(Guid tenant, CancellationToken ct) => Task.FromResult("ACTIVE");
     public Task<bool> IsEnabledAsync(Guid tenantId, CancellationToken ct) => Task.FromResult(true);
+    Task<IReadOnlyList<Guid>> IVotingEligibilityProvider.ResolveEligibleMembershipsAsync(Guid tenantId, VotingEligibilityRequest request, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([iam.Membership]);
     public Task<EventParticipantContext> ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) =>
         Task.FromResult(new EventParticipantContext(tenantId, accountId, companyId, true, iam.Membership, true));
     Task<VotingMembershipIdentity?> IVotingMembershipResolver.ResolveAsync(Guid tenantId, Guid accountId, Guid companyId, CancellationToken ct) =>
@@ -128,6 +130,7 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
             services.RemoveAll<ICommunityPackagePolicy>(); services.AddSingleton<ICommunityPackagePolicy>(boundaries);
             services.RemoveAll<IEventParticipantBoundary>(); services.AddSingleton<IEventParticipantBoundary>(boundaries);
             services.RemoveAll<IVotingFeatureGate>(); services.AddSingleton<IVotingFeatureGate>(boundaries);
+            services.RemoveAll<IVotingEligibilityProvider>(); services.AddSingleton<IVotingEligibilityProvider>(boundaries);
             services.RemoveAll<IVotingMembershipResolver>(); services.AddSingleton<IVotingMembershipResolver>(boundaries);
             services.RemoveAll<IEventBillingClient>(); services.AddSingleton<IEventBillingClient>(boundaries);
             services.RemoveAll<IVenueCodeKey>(); services.AddSingleton<IVenueCodeKey>(boundaries);

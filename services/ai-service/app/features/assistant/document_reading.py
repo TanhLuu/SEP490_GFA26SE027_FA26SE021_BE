@@ -13,15 +13,18 @@ from app.features.execution.schemas import Message
 from app.features.assistant.document_read_budget import fits
 from app.features.assistant.document_synthesis import section_limit
 from app.features.assistant.measurement_evidence import conflicting_measurement
+from app.features.assistant.location_measures import comparison, missing_budget
 from app.features.knowledge.retrieval_ranking import fuse_query_hits
 from app.features.assistant.assistant_grounding import body, rank_passages, words
 from app.features.assistant.document_sections import (
     has_contact_evidence, headings, match_sections, mentions_number, numbered_outline_covers, section_request)
 from app.features.assistant.policy_evidence import current_event_question
 from app.features.assistant.lookup_evidence import (
-    field_question, lookup_evidence, missing_record_code, missing_requested_field)
+    field_question, inventory_passages, lookup_evidence, missing_inventory_topic, missing_record_code,
+    missing_requested_field)
 from app.features.assistant.reference_evidence import field_passages, reference_passages
-from app.features.assistant.table_evidence import table_passages
+from app.features.assistant.attribute_evidence import exact_attributes
+from app.features.assistant.table_evidence import roster_request, table_passages
 
 
 @dataclass(frozen=True)
@@ -46,7 +49,15 @@ class ExactMatches:
 
     @cached_property
     def fields(self):
-        return field_passages(self.hits, self.question)
+        return field_passages(self.hits, self.question) or (
+            exact_attributes(self.hits, self.question) if not self.topic_question else ())
+
+    @cached_property
+    def inventory(self):
+        if self.topic_question:
+            return ()
+        count = len({hit.document_id for hit in self.hits})
+        return inventory_passages(self.hits, self.question, min(section_limit(count), self.citation_limit))
 
     @cached_property
     def table(self):
@@ -191,6 +202,10 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         overview = overview or named_overview(question, hits)
     if overview or not hits or current_event_question(question):
         return DocumentEvidence(hits, len(hits), overview=overview)
+    if missing_budget(hits, question):
+        return DocumentEvidence((), 0)
+    if comparison(question):
+        return DocumentEvidence(hits, len(hits))
     if lookup and lookup.numbered:
         # Legacy plain text lacks an outline. Search its entire authorized scope
         # for the requested article numbers before publishing any evidence.
@@ -202,7 +217,7 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
     if operation in {'ANSWER', 'EXPLAIN'} and allowed and not summary:
         if (operation == 'ANSWER' and not lookup and not topic_question
                 and tuple(queries) == (question,)
-                and missing_record_code(hits, question)):
+                and (missing_record_code(hits, question) or missing_inventory_topic(hits, question))):
             return DocumentEvidence((), 0)
         if (operation == 'ANSWER' and not lookup and not topic_question
                 and missing_requested_field(hits, question)):
@@ -210,7 +225,7 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         if conflicting_measurement(hits, question):
             return DocumentEvidence((), 0)
         matches = ExactMatches(hits, question, topic_question, grounded.settings.document_read_max_citations)
-        if matches.references or matches.fields:
+        if matches.references or matches.fields or matches.inventory or (roster_request(question) and matches.table):
             return DocumentEvidence(hits, len(hits), matches=matches)
         if operation == 'ANSWER' and len(hits) > 8 and (
                 (len(allowed) == 1 and matches.table) or (field_question(question) and matches.lookup[0])):

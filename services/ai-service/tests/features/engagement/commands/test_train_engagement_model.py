@@ -10,7 +10,7 @@ from app.features.engagement.model_administration import TrainBody
 from app.features.engagement.synthetic_cohort import SYNTHETIC_COHORT_VERSION
 from tests.common.engagement import FakeRegistry
 
-SMALL = {"companies": 60, "observations_per_company": 2, "rf_trees": 10}
+SMALL = {"companies": 60, "observations_per_company": 2}
 
 
 def train(body):
@@ -25,7 +25,7 @@ class TestTrainEngagementModelCommandHandler:
         view = await train(TrainBody(source="SYNTHETIC", actor_account_id=actor, activate=True, parameters=SMALL | {"seed": 26}))
 
         assert (view.source, view.synthetic, view.is_active, view.created_by_account_id) == ("SYNTHETIC", True, True, actor)
-        assert view.selected_algorithm in ("logistic_regression", "random_forest")
+        assert "validation" in view.metrics
         assert view.parameters["seed"] == 26
         assert view.parameters["synthetic_cohort_version"] == SYNTHETIC_COHORT_VERSION
         assert view.training_rows == 120 and 0 < view.positive_rows < view.training_rows

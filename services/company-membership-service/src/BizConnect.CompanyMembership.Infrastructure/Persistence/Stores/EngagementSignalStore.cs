@@ -21,7 +21,7 @@ public sealed class EngagementSignalStore(CompanyMembershipDbContext db, TenantF
         var terms = await db.MembershipPackageSubscriptions.AsNoTracking().Where(x => x.MembershipId == memberId && x.Status == PackageSubscriptionStatus.PAID).ToArrayAsync(ct);
         var versionIds = versionIdsFor(terms);
         var versions = await db.MembershipPackageVersions.AsNoTracking().Where(x => versionIds.Contains(x.PackageVersionId)).ToDictionaryAsync(x => x.PackageVersionId, ct);
-        var result = select(new(captured, memberId, terms, versions));
+        var result = select(new(captured, memberId, terms, versions, member?.ActivatedAt ?? member?.CreatedAt));
         await tx.CommitAsync(ct);
         return result;
     }

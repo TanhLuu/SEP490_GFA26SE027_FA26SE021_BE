@@ -29,7 +29,8 @@ class HybridContextRetriever(PostgresContextRetriever):
                 key = (request.tenant_id, request.query)
                 if association_only and query_vectors is not None and key in query_vectors:
                     return query_vectors[key]
-                vector = await embeddings.embed_with_model(request.tenant_id, [request.query], with_identity=True)
+                vector = await embeddings.embed_with_model(
+                    request.tenant_id, [request.query], with_identity=True, document_query=association_only)
                 if association_only and query_vectors is not None:
                     query_vectors[key] = vector
                 return vector

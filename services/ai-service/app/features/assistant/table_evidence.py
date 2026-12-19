@@ -23,8 +23,39 @@ _ROLES = {
 }
 
 
+_ROSTER = re.compile(
+    r'(?:(?:hay|vui long) )?(?:(?:liet ke|danh sach|cho (?:toi|minh) biet) )?'
+    r'(?:(?:ho va ten|ho ten|ten)(?: va vai tro)? (?:cua )?)?'
+    r'(?:(?:tat ca )?(?:cac|nhung) )?thanh vien'
+    r'(?: (?:cua |trong )?(?:nhom(?: du an)?|du an|doi))?'
+    r'(?: (?:trong|cua|theo) (?:tai lieu|bao cao|van ban|bang)(?: nay)?)?'
+    r'(?: (?:la|gom|bao gom|co) (?:nhung )?ai)?')
+
+
+_ROLE_REQUEST = re.compile(
+    r'(?:(?:nhung )?ai la |(?:liet ke |danh sach )?(?:cac )?)'
+    r'(truong nhom|giang vien huong dan|co van)'
+    r'(?: (?:(?:trong|cua) )?(?:tai lieu|bao cao|du an|nhom)(?: nay)?)?'
+    r'(?: la (?:nhung )?ai)?')
+
+
+def roster_request(question):
+    """Return the requested scope, leaving other filters to semantic reading."""
+    query = fold(question)
+    # A roster already includes each member's role. Keep unrelated filters intact.
+    if re.fullmatch(
+        r'(?:nhom(?: du an)?|du an|doi) (?:gom|bao gom|co) (?:nhung |cac )?(?:thanh vien nao|ai)'
+        r'(?: (?:va )?(?:ai la truong nhom|truong nhom la ai))?', query
+    ):
+        return 'team'
+    if query != 'thanh vien' and _ROSTER.fullmatch(query):
+        return 'team'
+    role = _ROLE_REQUEST.fullmatch(query)
+    return role[1] if role else None
+
+
 def list_request(question):
-    return bool(re.search(r'\b(liet ke|danh sach|gom nhung ai|nhung ai la)\b', fold(question)))
+    return bool(roster_request(question) or re.search(r'\b(liet ke|danh sach|gom nhung ai|nhung ai la)\b', fold(question)))
 
 
 def _columns(keys, query):
@@ -42,7 +73,11 @@ def _columns(keys, query):
     return sorted(chosen) if not remaining.strip() and len(chosen) >= 2 else []
 
 
-def _projection(labels, query):
+_NAME_HEADERS = {'ho ten', 'ho va ten', 'full name', 'name', 'ten'}
+_ROLE_HEADERS = {'role', 'vai tro', 'chuc vu', 'position'}
+
+
+def _projection(labels, query, scope):
     if any(not key or len(key) > 70 for key in labels) or len(set(labels)) != len(labels):
         return [], False
     # A filtered request ("nhóm A", "ở Hà Nội", etc.) cannot be answered
@@ -52,17 +87,16 @@ def _projection(labels, query):
         r'du an|thuc hien|hay|liet ke|day du|tung|va|khong tinh|giang vien huong dan|'
         r'theo|bang|thong tin|cua|nguoi|ca|bao gom|ke ca|tat ca|moi|danh sach|nay)\b', '', query)
     # Single-role and negative filters must not expand into a complete roster.
-    if ('khong tinh' in query and 'khong tinh giang vien huong dan' not in query
+    if not scope and ('khong tinh' in query and 'khong tinh giang vien huong dan' not in query
             or 'leader' in query and 'member' not in query
             or 'member' in query and 'leader' not in query
             or 'truong nhom' in query and 'thanh vien' not in query
             or 'nhung ai la thanh vien' in query and 'truong nhom' not in query):
         return [], False
-    if not roster.strip() and re.search(r'\b(thanh vien|nhom|leader|member)\b', query) and (
-        'nhung ai' in query or 'ho ten' in query
-    ):
-        names = [i for i, k in enumerate(labels) if k in {'ho ten', 'full name', 'name', 'ten'}]
-        roles = [i for i, k in enumerate(labels) if k in {'role', 'vai tro'}]
+    if scope or (not roster.strip() and re.search(r'\b(thanh vien|nhom|leader|member)\b', query)
+                 and ('nhung ai' in query or 'ho ten' in query)):
+        names = [i for i, k in enumerate(labels) if k in _NAME_HEADERS]
+        roles = [i for i, k in enumerate(labels) if k in _ROLE_HEADERS]
         if len(names) == len(roles) == 1:
             return sorted(names + roles), True
     return _columns([_HEADERS.get(k, k) for k in labels], query), False
@@ -158,10 +192,38 @@ def _role_lookup(hits, query, previous):
     return tuple(matches) if len(matches) == 1 else ()
 
 
+def _quantity_row(hits, query):
+    """Match one coded location and item in a three-column inventory table."""
+    request = re.fullmatch(r'(.+?) ([a-z]+\d+) co bao nhieu (.+)', query)
+    if not request:
+        return ()
+    label, code, item = request.groups()
+    rows = {}
+    for hit in hits:
+        # A header from another chunk cannot establish the meaning of column C.
+        valid_header = False
+        for line in hit.content.splitlines():
+            row = re.fullmatch(r'Cột A: (.+?) \| Cột B: (.+?) \| Cột C: ([^|]+)', line)
+            if not row:
+                valid_header = False
+                continue
+            key, name, amount = row.groups()
+            if fold(amount) == 'so luong':
+                valid_header = fold(key) == label and fold(name) in {
+                    'thiet bi', 'vat tu', 'san pham', 'mat hang', 'hang hoa', 'dung cu'}
+                continue
+            if key.casefold() != code or fold(name) != item:
+                continue
+            if not valid_header or not re.fullmatch(r'\d+(?: [^\W\d_]+)?', amount):
+                return ()
+            rows[hit.document_id, line] = (EvidenceQuote(hit, line), f'{key} · {name}: {amount}.')
+    return tuple(rows.values()) if len(rows) == 1 else ()
+
+
 def table_passages(hits, question, previous=None):
     if not list_request(question):
         query = fold(question)
-        return _monthly_row(hits, query) or _role_lookup(hits, query, previous)
+        return _quantity_row(hits, query) or _monthly_row(hits, query) or _role_lookup(hits, query, previous)
     query = fold(question)
     if leading_section(question):
         query = fold(question.partition(',')[2])
@@ -174,6 +236,7 @@ def table_passages(hits, question, previous=None):
         if scoped[2]:
             counts = 'khong mot hai ba bon nam sau bay tam chin muoi'.split()
             expected = int(scoped[2]) if scoped[2].isdigit() else counts.index(scoped[2])
+    scope = roster_request(query)
     rows = []
     schema = None
     projections = {}
@@ -189,7 +252,7 @@ def table_passages(hits, question, previous=None):
                 continue
             labels = tuple(fold(key) for key, _, _ in cells)
             if labels not in projections:
-                projections[labels] = _projection(labels, query)
+                projections[labels] = _projection(labels, query, scope)
             indices, team = projections[labels]
             if not indices:
                 continue
@@ -204,11 +267,14 @@ def table_passages(hits, question, previous=None):
             if any(value == '[trống]' or len(value) > 200 for value in values):
                 return ()
             if team:
-                role = int(labels[indices[1]] in {'role', 'vai tro'})
+                role = int(labels[indices[1]] in _ROLE_HEADERS)
                 title = _ROLES.get(fold(values[role]), values[role])
                 if fold(title) not in {'truong nhom', 'thanh vien', 'giang vien huong dan', 'co van'}:
                     return ()
-                if fold(title) in {'giang vien huong dan', 'co van'} and (
+                if scope and scope != 'team':
+                    if fold(title) != scope:
+                        continue
+                elif fold(title) in {'giang vien huong dan', 'co van'} and (
                     'khong tinh' in query or ('tung nguoi' not in query and 'moi nguoi' not in query
                     and 'giang vien huong dan' not in query)
                 ):

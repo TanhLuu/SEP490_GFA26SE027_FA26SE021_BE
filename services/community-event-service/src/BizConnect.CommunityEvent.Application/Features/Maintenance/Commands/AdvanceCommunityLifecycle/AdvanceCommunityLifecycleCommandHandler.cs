@@ -26,6 +26,13 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
         var voting = await maintenance.DueVotingAsync(now, ct);
         foreach (var item in voting)
         {
+            const string lifecyclePhase = "voting_lifecycle";
+            const string snapshotPhase = "voting_eligibility_snapshot";
+            var attemptStartedAt = clock.GetUtcNow();
+            var snapshotAttempted = false;
+            var snapshotApplied = false;
+            var snapshotCount = 0;
+            var phase = lifecyclePhase;
             try
             {
                 // A session opened ahead of its start takes its voter list now, from the memberships valid at this moment.
@@ -33,6 +40,11 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
                 Guid[]? memberships = null;
                 if (pending is not null && VotingSessionRules.SnapshotDue(pending, clock.GetUtcNow()))
                 {
+                    snapshotAttempted = true;
+                    phase = snapshotPhase;
+                    logger.LogInformation(
+                        "Voting eligibility snapshot started. TenantId={TenantId} VotingSessionId={VotingSessionId} Phase={Phase} OpensAt={OpensAt} ClosesAt={ClosesAt}",
+                        item.TenantId, item.Id, phase, pending.OpensAt, pending.ClosesAt);
                     var resolved = await eligibility.ResolveEligibleMembershipsAsync(item.TenantId, new VotingEligibilityRequest(), ct);
                     if (resolved is null || resolved.Any(id => id == Guid.Empty))
                         throw new ExternalDependencyUnavailableException();
@@ -52,20 +64,43 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
                     {
                         var snapshot = VotingSessionRules.Snapshot(session, memberships, lockedAt);
                         votingStore.AddSnapshot(snapshot, snapshot.Select(e => VoteParticipationRules.Create(e.VoteEligibilityId)).ToArray());
+                        snapshotApplied = true;
+                        snapshotCount = snapshot.Count;
                     }
 
                     else if (session.Status == VotingSessionStatus.OPEN && session.ClosesAt <= lockedAt)
                         VotingSessionRules.Close(session, lockedAt);
                     return Task.FromResult(true);
                 }, ct);
+
+                if (snapshotAttempted)
+                {
+                    var completedAt = clock.GetUtcNow();
+                    if (snapshotApplied)
+                    {
+                        logger.LogInformation(
+                            "Voting eligibility snapshot succeeded. TenantId={TenantId} VotingSessionId={VotingSessionId} Phase={Phase} CompletedAt={CompletedAt} ElapsedMilliseconds={ElapsedMilliseconds} EligibleMembershipCount={EligibleMembershipCount}",
+                            item.TenantId, item.Id, phase, completedAt, ElapsedMilliseconds(attemptStartedAt, completedAt), snapshotCount);
+                    }
+                    else
+                    {
+                        logger.LogInformation(
+                            "Voting eligibility snapshot was not applied because the session was no longer due. TenantId={TenantId} VotingSessionId={VotingSessionId} Phase={Phase} CompletedAt={CompletedAt} ElapsedMilliseconds={ElapsedMilliseconds}",
+                            item.TenantId, item.Id, phase, completedAt, ElapsedMilliseconds(attemptStartedAt, completedAt));
+                    }
+                }
             }
             catch (OperationCanceledException)when (ct.IsCancellationRequested)
             {
                 throw;
             }
-            catch
+            catch (Exception error)
             {
-                logger.LogWarning("A voting session could not take its voter list or close; the next sweep retries it.");
+                var failedAt = clock.GetUtcNow();
+                logger.LogWarning(
+                    error,
+                    "Voting lifecycle processing failed; the next sweep retries it. TenantId={TenantId} VotingSessionId={VotingSessionId} Phase={Phase} FailedAt={FailedAt} ElapsedMilliseconds={ElapsedMilliseconds} ErrorType={ErrorType} ErrorCode={ErrorCode}",
+                    item.TenantId, item.Id, phase, failedAt, ElapsedMilliseconds(attemptStartedAt, failedAt), error.GetType().Name, (error as VotingEligibilityCapacityExceededException)?.Code);
             }
         }
         var events = await maintenance.DueEventsAsync(now, ct);
@@ -113,4 +148,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
 
         return voting.Count + events.Count;
     }
+
+    private static long ElapsedMilliseconds(DateTimeOffset startedAt, DateTimeOffset completedAt) =>
+        Math.Max(0L, (long)(completedAt - startedAt).TotalMilliseconds);
 }

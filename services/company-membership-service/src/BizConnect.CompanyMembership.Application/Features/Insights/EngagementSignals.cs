@@ -4,7 +4,7 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadEngagementSignals;
 namespace BizConnect.CompanyMembership.Application.Features.Insights;
 /// <summary>Membership eligibility and renewal are separate from activity points.</summary>
-public sealed record EngagementSignals(Guid TenantId, Guid CompanyId, DateTimeOffset WindowStart, DateTimeOffset WindowEnd, DateTimeOffset CapturedAt, IReadOnlyDictionary<string, decimal> Signals, Guid? MembershipId = null, IReadOnlyDictionary<string, bool>? Availability = null, MembershipRenewal? Renewal = null, IReadOnlyList<EngagementMembershipPeriod>? MembershipPeriods = null);
+public sealed record EngagementSignals(Guid TenantId, Guid CompanyId, DateTimeOffset WindowStart, DateTimeOffset WindowEnd, DateTimeOffset CapturedAt, IReadOnlyDictionary<string, decimal> Signals, Guid? MembershipId = null, IReadOnlyDictionary<string, bool>? Availability = null, MembershipRenewal? Renewal = null, IReadOnlyList<EngagementMembershipPeriod>? MembershipPeriods = null, DateTimeOffset? JoinedAt = null);
 public sealed record MembershipRenewal(string Status, DateTimeOffset? EndsAt, bool Renewed);
 public sealed record EngagementMembershipPeriod(DateTimeOffset Start, DateTimeOffset End, Guid PackageId);
 public interface IEngagementSignalReader
@@ -20,4 +20,4 @@ public interface IEngagementMemberReader
     Task<EngagementMemberPage> ActiveAsync(Guid? tenant, Guid? after, int size, CancellationToken ct);
 }
 
-public sealed record EngagementSignalSnapshot(DateTimeOffset Captured, Guid? MemberId, MembershipPackageSubscription[] Terms, IReadOnlyDictionary<Guid, MembershipPackageVersion> Versions);
+public sealed record EngagementSignalSnapshot(DateTimeOffset Captured, Guid? MemberId, MembershipPackageSubscription[] Terms, IReadOnlyDictionary<Guid, MembershipPackageVersion> Versions, DateTimeOffset? JoinedAt = null);

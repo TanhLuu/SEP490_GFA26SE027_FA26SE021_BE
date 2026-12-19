@@ -69,14 +69,14 @@ async def main():
         c=await connect('ai_db')
         try:
             async with c.transaction(readonly=True):
-                row=await c.fetchrow('select model_version,selected_algorithm,source,synthetic,threshold,logistic_regression,random_forest,metrics,training_rows from public.ai_engagement_models where is_active=true')
+                row=await c.fetchrow('select model_version,source,coalesce(manual_threshold,trained_threshold) as threshold,model_artifact,training_rows from public.ai_engagement_models where is_active=true')
             if not row: raise FileNotFoundError('No active saved engagement model')
-            artifact=row[row['selected_algorithm']]; artifact=json.loads(artifact) if isinstance(artifact,str) else artifact
+            artifact=row['model_artifact']; artifact=json.loads(artifact) if isinstance(artifact,str) else artifact
             validate_artifact(artifact)
             scenarios=[('high_activity',MemberObservation(10,15,8,5,25,90)),('declining_activity',MemberObservation(0,0,0,0,25,7)),('steady_low_activity',MemberObservation(0,1,0,0,1,30))]
-            values=[dict(scenario=name,probability=probability(artifact,vector(obs))) for name,obs in scenarios]
+            values=[dict(scenario=name,probability=probability(artifact,vector(obs,artifact["feature_version"]))) for name,obs in scenarios]
             assert all(math.isfinite(x['probability']) and 0<=x['probability']<=1 for x in values)
-            return dict(modelVersion=row['model_version'],algorithm=row['selected_algorithm'],source=row['source'],synthetic=row['synthetic'],threshold=row['threshold'],predictions=values,trainingRows=row['training_rows'],limitation='Real saved model artifact and serving inference on synthetic acceptance inputs; not an independent predictive accuracy benchmark or a Gateway end-to-end test.')
+            return dict(modelVersion=row['model_version'],algorithm='logistic_regression',source=row['source'],synthetic=row['source']=='SYNTHETIC',threshold=row['threshold'],predictions=values,trainingRows=row['training_rows'],limitation='Real saved model artifact and serving inference on synthetic acceptance inputs; not an independent predictive accuracy benchmark or a Gateway end-to-end test.')
         finally: await c.close()
     await case('AI-07','Saved non-renewal classifier produces finite probabilities on curated scenarios',model)
     async def indexes():

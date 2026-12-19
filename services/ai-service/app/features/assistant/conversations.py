@@ -39,12 +39,13 @@ from app.features.assistant.assistant_social import social_act
 from app.features.assistant.assistant_documents import (planning_documents,
     selected_documents, explicit_document_choice, reference_documents,all_documents_requested,overview_plan)
 from app.features.assistant.assistant_language import language_instruction, generation_question, retrieval_queries
-from app.core.vietnamese_policy import is_vietnamese_prose
-from app.features.assistant.table_evidence import list_request, role_followup
-from app.features.assistant.lookup_evidence import field_question, inventory_subject, standalone_lookup
+from app.core.vietnamese_policy import DOCUMENT_CODE, is_vietnamese_prose
+from app.features.assistant.table_evidence import list_request, role_followup, roster_request
+from app.features.assistant.lookup_evidence import direct_fact_question, field_question, inventory_subject, standalone_lookup
 from app.features.assistant.reference_evidence import reference_request, table_followup, table_request
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
+from app.features.assistant.location_measures import comparison, budget_question
 from app.features.assistant.document_reading import verify_hits
 from app.features.assistant.question_focus import expand_question, resolve_focus
 from app.features.assistant.document_sections import SectionClarification, section_request
@@ -354,6 +355,11 @@ class ConversationService:
         overview = overview_plan(state, request.document_selection_ids)
         if explicit_personal_lookup(message):
             plan, planning = TurnPlan('OUT_OF_SCOPE'), ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif not used_reference and not context.get('pending_question') and (
+                comparison(message) or budget_question(message)):
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,
+                            operation='COMPARE' if comparison(message) else 'ANSWER')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif focused or (expanded != message and not history and (standalone_lookup(expanded) or field_question(expanded))):
             query = focused or expanded
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (query,), subject=query, document_scope='ALL')
@@ -369,12 +375,13 @@ class ConversationService:
         elif overview is not None:
             plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
         elif (len(documents) == 1 and not used_reference and not context.get('pending_question')
-              and (inventory_subject(message) or (
+              and (direct_fact_question(message) or inventory_subject(message) or (
                   normalized_phrase(message).startswith('noi dung ') and section_request(message)))):
             # Both operation and document are explicit. Preserve the original lookup verbatim.
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message)
             planning = ExecutionResult(None, 'SUCCEEDED', None, None)
-        elif current_event_question(message) or (
+        elif (documents and not used_reference and not explicit_choice and not context.get('pending_question')
+              and roster_request(message)) or current_event_question(message) or (
             request.document_selection_ids and not history and (
                 field_question(message) or reference_request(message) or table_request(message)
                 or standalone_lookup(message))
@@ -412,11 +419,12 @@ class ConversationService:
             allowed = tuple(request.association_document_ids or ())
             document_ids = tuple(identity for identity in (request.document_selection_ids or allowed) if identity in allowed)
         elif request.document_selection_ids and (not plan.document_indices or (
-            not used_reference and plan.operation in {'ANSWER', 'EXPLAIN'}
-            and ' và ' in message.casefold() and not section_lookup
+            not used_reference and plan.operation in {'ANSWER', 'EXPLAIN', 'COMPARE'}
+            and (' và ' in message.casefold() or DOCUMENT_CODE.search(message.upper())) and not section_lookup
         )):
-            # A planner may identify only one source for a multi-part question.
-            document_ids=tuple(request.document_selection_ids)
+            # A guessed title must not hide another part of the answer or an exact code.
+            allowed = set(request.association_document_ids or ())
+            document_ids = tuple(identity for identity in request.document_selection_ids if identity in allowed)
         elif used_reference and not plan.document_indices and plan.document_scope != 'ALL':
             document_ids=previous_documents or None
         elif summary and len(documents)>1 and not plan.document_indices and plan.document_scope != 'ALL':
@@ -474,7 +482,7 @@ class ConversationService:
             else:
                 queries = retrieval_queries(queries, message)
             search_hint = None
-            if plan.operation == 'COMPARE' and command.association_document_ids:
+            if plan.operation == 'COMPARE' and command.association_document_ids and not comparison(expanded):
                 search_hint = await english_search_hint(grounded.execution, command, queries[-1])
                 if search_hint and search_hint not in queries:
                     queries.append(search_hint)

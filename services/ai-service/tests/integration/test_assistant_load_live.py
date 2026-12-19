@@ -87,4 +87,5 @@ async def test_concurrent_document_questions(live_host, users):  # noqa: F811 - 
         (directory/f'concurrent-{users}.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps({key:value for key,value in result.items() if key!='results'}, ensure_ascii=False), flush=True)
     assert len(rows) == users
-    assert not any(row['status'] == 500 for row in rows), result
+    assert result['succeeded'] == users, result
+    assert result['correct'] == users, result

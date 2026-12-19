@@ -23,6 +23,10 @@ def with_context(query):
         (prior.chunk_index == AiContextChunk.chunk_index - 1))
 
 
+# A full search pool of long chunks can exceed the model timeout on CPU.
+DOCUMENT_EMBEDDING_BATCH = 3
+
+
 def embedding_text(content, title=None, previous=None):
     """Add retrieval hints only. Never change indexed text, hashes or citation offsets."""
     heading, separator, text = content.partition("\n")
@@ -81,6 +85,8 @@ class ContextEmbeddings:
         chunks = [(key, embedding_text(text, title, previous) if contextual else text)
                   for key, text, _, title, previous in rows]
         batch_size = self.settings.rag_candidate_pool_size
+        if contextual:
+            batch_size = min(batch_size, DOCUMENT_EMBEDDING_BATCH)
         for start in range(0, len(chunks), batch_size):
             batch = chunks[start:start+batch_size]
             try:

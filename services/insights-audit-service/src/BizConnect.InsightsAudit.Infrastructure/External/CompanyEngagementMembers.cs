@@ -4,9 +4,12 @@ using BizConnect.InsightsAudit.Domain.Rules;
 namespace BizConnect.InsightsAudit.Infrastructure.External;
 
 /// <summary>Reads the authorized association roster from Company.</summary>
-public sealed class CompanyEngagementMembers(OwnerProjectionSync owners) : IEngagementTenantMembers
+public sealed class CompanyEngagementMembers(OwnerProjectionSync owners, EngagementRosterCache? cache = null) : IEngagementTenantMembers
 {
-    public async Task<IReadOnlyList<EngagementMember>> InTenantAsync(Guid tenant,CancellationToken ct)
+    public Task<IReadOnlyList<EngagementMember>> InTenantAsync(Guid tenant,CancellationToken ct) =>
+        cache is null ? ReadAsync(tenant,ct) : cache.GetAsync(tenant,()=>ReadAsync(tenant,ct));
+
+    private async Task<IReadOnlyList<EngagementMember>> ReadAsync(Guid tenant,CancellationToken ct)
     {
         var result=new List<EngagementMember>();var cursors=new HashSet<Guid>();Guid? after=null;
         do {

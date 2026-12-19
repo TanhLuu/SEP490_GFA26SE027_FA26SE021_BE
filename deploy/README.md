@@ -415,7 +415,7 @@ docker compose exec postgres psql -U postgres -d ai_db -c "SELECT extname FROM p
 docker compose exec ollama ollama list
 ```
 
-Danh sách model cần có `qwen2.5:3b` và `nomic-embed-text` (model embedding có thể hiện tag `:latest`).
+Danh sách model cần có `qwen2.5:3b` và `qwen3-embedding:0.6b`.
 
 ## 6. Sử dụng Grafana và Prometheus
 
@@ -484,7 +484,7 @@ Một container Ollama phục vụ:
 | Model | Chức năng | Code trong danh mục mới |
 |---|---|---|
 | `qwen2.5:3b` | Chat / sinh câu trả lời | `qwen2.5-3b` |
-| `nomic-embed-text` | Embedding / vector tìm kiếm | `nomic-embed-text` |
+| `qwen3-embedding:0.6b` | Embedding / vector tìm kiếm | `qwen3-embedding-0.6b` |
 
 Job tải model kiểm tra trọng số đã có trước khi tải. Tải lỗi làm job thất bại và AI service chờ xử lý. Trọng số được giữ trong `ollama-models`.
 

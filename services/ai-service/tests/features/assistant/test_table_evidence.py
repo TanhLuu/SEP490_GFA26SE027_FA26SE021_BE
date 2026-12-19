@@ -13,6 +13,33 @@ def chunk(text, index=0):
     return SimpleNamespace(content=text, document_id=1, chunk_index=index)
 
 
+@pytest.mark.parametrize(('question', 'names'), [
+    ('Các thành viên trong tài liệu', ['Lan', 'Bình']),
+    ('Liệt kê các thành viên trong tài liệu.', ['Lan', 'Bình']),
+    ('cac thanh vien trong bao cao', ['Lan', 'Bình']),
+    ('Tên các thành viên của nhóm dự án', ['Lan', 'Bình']),
+    ('Ai là trưởng nhóm?', ['Lan']),
+    ('Giảng viên hướng dẫn là những ai?', ['An', 'Minh']),
+    ('Ai là cố vấn?', ['Hà']),
+])
+def test_short_roster_questions_keep_the_requested_roles_only(question, names):
+    hit = chunk('\n'.join(f'Full Name: {name} | Role: {role} | Email: private@example.org'
+                          for name, role in [('An', 'Supervisor'), ('Minh', 'Supervisor'),
+                                             ('Lan', 'Leader'), ('Bình', 'Member'), ('Hà', 'Advisor')]))
+    rows = table_passages([hit], question)
+    assert [text.partition(' – ')[0] for _, text in rows] == names
+    assert all(proof.quote in hit.content and 'Email' not in proof.quote for proof, _ in rows)
+
+
+def test_short_roster_does_not_mix_tables_or_expand_a_filter():
+    row = 'Chức vụ: Thành viên | Họ và tên: Mai'
+    a, b = (chunk(f'[Báo cáo › Nhóm {name}]\n{row}') for name in ('A', 'B'))
+    assert table_passages([a], 'Các thành viên trong tài liệu')[0][1] == 'Mai – Thành viên.'
+    assert not table_passages([a, b], 'Các thành viên trong tài liệu')
+    assert not table_passages([a], 'Các thành viên nhóm B trong tài liệu')
+    assert not table_passages([a], 'Liệt kê các thành viên ở Hà Nội')
+
+
 def test_arbitrary_labels_and_reordered_columns_are_bound_to_each_original_row():
     rows = ['Vật liệu: Tre | Chiều dài: 20 cm', 'Vật liệu: Gỗ | Chiều dài: 45 cm']
     hits = [chunk(rows[1], 1), chunk(rows[0])]

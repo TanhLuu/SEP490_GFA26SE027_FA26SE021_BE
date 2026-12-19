@@ -54,7 +54,7 @@ class TestCatalog(unittest.TestCase):
         dependencies = {
             'api': SimpleNamespace(sa=lambda: self.client, items=lambda value: value),
             'config': SimpleNamespace(OLLAMA_URL='http://localhost:11434/v1', CHAT_MODEL='qwen2.5:3b',
-                                      EMBED_MODEL='nomic-embed-text'),
+                                      EMBED_MODEL='qwen3-embedding:0.6b'),
             'state': SimpleNamespace(put=lambda *args: self.client.saved_state.append(args)),
         }
         spec = importlib.util.spec_from_file_location('demo_catalog_checks', Path(__file__).parents[1] / 'catalog.py')

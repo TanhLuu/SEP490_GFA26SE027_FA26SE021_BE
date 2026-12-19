@@ -192,5 +192,5 @@ Không sửa file nào của repo trên VPS: cấu hình riêng của server đ�
 
 - **Sao lưu khóa cùng dữ liệu.** Bundle chứa key ring mã hóa PII, MFA và credential. Mất khóa thì dữ liệu đã mã hóa không đọc lại được. Không chạy lại `Configure-LocalDevelopment.ps1` theo kiểu xóa khóa cũ khi đã có dữ liệu.
 - **Đổi khóa thật** (PayOS, Firebase, SMTP): cập nhật trên máy nguồn rồi xuất lại bundle (mục 3–4). Server chỉ nhận khi image `bizconnect-demo-data` được build lại.
-- Redis, hàng đợi RabbitMQ và model Ollama không nằm trong bundle. Container tự khởi tạo Redis và RabbitMQ, còn hai model `qwen2.5:3b` và `nomic-embed-text` được pull tự động.
+- Redis, hàng đợi RabbitMQ và model Ollama không nằm trong bundle. Container tự khởi tạo Redis và RabbitMQ, còn hai model `qwen2.5:3b` và `qwen3-embedding:0.6b` được pull tự động.
 - Lỗi thường gặp khi dựng máy nguồn: xem mục 15 của [CAU-HINH-BACKEND-LAN-DAU.md](CAU-HINH-BACKEND-LAN-DAU.md).

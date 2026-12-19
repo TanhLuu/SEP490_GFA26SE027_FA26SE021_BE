@@ -18,7 +18,7 @@
 <text x="370" y="390" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Quản lý model phân loại</tspan></text>
 <line x1="370" y1="338" x2="370" y2="366" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <rect x="80" y="460" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
-<text x="370" y="484" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Huấn luyện và đánh giá LR/RF trong worker</tspan><tspan x="370" dy="17">thread</tspan></text>
+<text x="370" y="484" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Huấn luyện và đánh giá LR trong worker</tspan><tspan x="370" dy="17">thread</tspan></text>
 <line x1="370" y1="432" x2="370" y2="460" stroke="#466582" stroke-width="1.6"  marker-end="url(#arrow)"/>
 <rect x="80" y="554" width="580" height="66" rx="8" fill="#edf5fc" stroke="#7192b4"/>
 <text x="370" y="578" text-anchor="middle" fill="#172b4d" font-size="13"><tspan x="370" dy="0">Lưu artifact, metrics và trạng thái model</tspan></text>

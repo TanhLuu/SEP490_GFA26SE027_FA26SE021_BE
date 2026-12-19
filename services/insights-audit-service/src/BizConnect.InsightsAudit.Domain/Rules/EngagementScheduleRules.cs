@@ -25,6 +25,13 @@ public static class EngagementScheduleRules
 
     public static bool IsDue(EngagementScheduleSettings settings, DateTimeOffset now) => NextRunAt(settings, now) is { } next && next <= now;
 
+    /// <summary>
+    /// A run counts as done unless no association was classified and some were skipped only because a source was briefly
+    /// unavailable (typically the whole stack still starting after the host woke up): then it is retried on the next poll
+    /// instead of waiting a full interval.
+    /// </summary>
+    public static bool CompletesRun(int classified, int unavailable) => classified > 0 || unavailable == 0;
+
     public static void Change(EngagementScheduleSettings settings, bool enabled, int intervalHours, int runAtHour, int expectedVersion,
         Guid actor, DateTimeOffset now)
     {

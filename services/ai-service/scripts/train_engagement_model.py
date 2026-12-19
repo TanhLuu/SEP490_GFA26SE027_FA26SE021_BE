@@ -43,12 +43,12 @@ def main():
     parser.add_argument("--activate", action="store_true")
     args = parser.parse_args()
     result = train(generate(args.companies, seed=args.seed), synthetic=True, seed=args.seed)
-    print(json.dumps({"model_version": result.model_version, "selected": result.selected_algorithm,
+    print(json.dumps({"model_version": result.model_version,
                       "threshold": result.threshold, "rows": result.training_rows, "non_renewals": result.positive_rows,
                       "synthetic": result.synthetic, "metrics": result.metrics}, ensure_ascii=False, indent=2))
     if args.save:
-        asyncio.run(store(result, args.activate))
-        print("saved" + (" and activated" if args.activate else ""))
+        row = asyncio.run(store(result, args.activate))
+        print("saved" + (" and activated" if row.is_active else ""))
 
 
 if __name__ == "__main__":

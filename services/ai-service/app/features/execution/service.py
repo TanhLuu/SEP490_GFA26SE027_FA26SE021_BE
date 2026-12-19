@@ -28,6 +28,13 @@ from app.db.tenant_lock import lock_tenant
 from app.features.entitlement.service import require_entitlement
 from app.features.entitlement.usage_meter import require_analysis_capacity
 
+def _topic_messages(messages, model_name):
+    if len(messages) != 1 or model_name.casefold().split(':')[0] != 'qwen3-embedding':
+        return messages
+    prefix = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
+    return (Message(role="user", content=prefix + messages[0].content),)
+
+
 SuccessWriter = Callable[[AsyncSession, UUID, str], Awaitable[None]]
 
 
@@ -124,7 +131,8 @@ class ExecutionService:
                       prompt: PromptContract | None = None, validator: OutputValidator | None = None,
                       success_writer: SuccessWriter | None = None, request_identity: str | None = None,
                       response_schema: dict | None = None, on_delta: DeltaSink | None = None,
-                      repair_invalid_output: bool = False, trim_truncated_prose: bool = False) -> ExecutionResult:
+                      repair_invalid_output: bool = False, trim_truncated_prose: bool = False,
+                      document_topic: bool = False) -> ExecutionResult:
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE)
         from app.features.execution.runtime_settings import pin_settings, function_output_limit
@@ -144,6 +152,9 @@ class ExecutionService:
                 # deployment selects a more varied style for user-facing prose.
                 selection = replace(selection, temperature=0 if request.capability in {
                     'assistant.understanding','assistant.intent'} else runtime.assistant_temperature)
+            if document_topic and request.capability == 'embedding.generate':
+                request = request.model_copy(update={'messages': _topic_messages(
+                    request.messages, selection.provider_model_name)})
             from app.features.execution.prompt_window import fit_messages
             request = request.model_copy(update={'messages': fit_messages(request.messages, selection)})
             # Internal conversation orchestration supplies a stable caller-input

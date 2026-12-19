@@ -1,8 +1,10 @@
 using BizConnect.CommunityEvent.Application.Features.Maintenance;
 using BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceCommunityLifecycle;
+using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.UnitTests.Common;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -10,6 +12,29 @@ namespace BizConnect.CommunityEvent.UnitTests.Features.Maintenance.Commands.Adva
 
 public sealed class AdvanceCommunityLifecycleCommandHandlerTests
 {
+    private sealed record LogEntry(LogLevel Level, IReadOnlyDictionary<string, object?> Values, Exception? Exception);
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<LogEntry> Entries { get; } = [];
+
+        public IDisposable BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            var values = state is IEnumerable<KeyValuePair<string, object?>> pairs
+                ? pairs.ToDictionary(pair => pair.Key, pair => pair.Value)
+                : new Dictionary<string, object?> { ["{OriginalFormat}"] = formatter(state, exception) };
+            Entries.Add(new(logLevel, values, exception));
+        }
+    }
+
+    private sealed class NullScope : IDisposable
+    {
+        public static NullScope Instance { get; } = new();
+        public void Dispose() { }
+    }
 
 
     private sealed class SlowDirectory(TestClock clock, DateTimeOffset closesAt)
@@ -21,6 +46,27 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
             clock.Now = closesAt;
             return Task.FromResult<IReadOnlyList<Guid>>([TestData.Membership]);
         }
+    }
+
+    private sealed class RetryDirectory : BizConnect.CommunityEvent.Application.Features.Voting.IVotingEligibilityProvider
+    {
+        public int Calls { get; private set; }
+
+        public Task<IReadOnlyList<Guid>> ResolveEligibleMembershipsAsync(Guid tenantId,
+            BizConnect.CommunityEvent.Application.Features.Voting.VotingEligibilityRequest request, CancellationToken ct)
+        {
+            Calls++;
+            return Calls == 1
+                ? Task.FromException<IReadOnlyList<Guid>>(new TimeoutException("membership directory timed out"))
+                : Task.FromResult<IReadOnlyList<Guid>>([TestData.Membership]);
+        }
+    }
+    private sealed class FailingDirectory(Exception error)
+        : BizConnect.CommunityEvent.Application.Features.Voting.IVotingEligibilityProvider
+    {
+        public Task<IReadOnlyList<Guid>> ResolveEligibleMembershipsAsync(Guid tenantId,
+            BizConnect.CommunityEvent.Application.Features.Voting.VotingEligibilityRequest request, CancellationToken ct) =>
+            Task.FromException<IReadOnlyList<Guid>>(error);
     }
 
     [Fact]
@@ -79,17 +125,74 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var s = VotingSessionRules.Create(TestData.Tenant, TestData.Account, (VotingData.Request() with { OpensAt = TestData.Now.AddHours(1), ClosesAt = TestData.Now.AddHours(3) }).Configuration(), TestData.Now.AddDays(-1));
         Assert.Empty(VotingSessionRules.Open(s, [TestData.Membership], TestData.Now));
         Assert.Null(s.EligibilitySnapshottedAt);
-        voting.Seed(s);
+        voting.Seed(s, snapshot: false);
         store.DueVoting.Add(new(TestData.Tenant, s.VotingSessionId));
         var outbox = new TestUnit();
         var start = new TestClock { Now = s.OpensAt };
+        var logger = new RecordingLogger<AdvanceCommunityLifecycleCommandHandler>();
 
-        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, start, NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary()).Handle(new(), default);
+        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, start, logger, new VotingBoundary()).Handle(new(), default);
 
         Assert.Equal((VotingSessionStatus.OPEN, s.OpensAt), (voting.Sessions[0].Status, voting.Sessions[0].EligibilitySnapshottedAt));
         Assert.Contains("VOTING_OPENED", Assert.Single(outbox.Messages).Payload);
+        var success = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Information && entry.Values.ContainsKey("EligibleMembershipCount"));
+        Assert.Equal(TestData.Tenant, success.Values["TenantId"]);
+        Assert.Equal(s.VotingSessionId, success.Values["VotingSessionId"]);
+        Assert.Equal("voting_eligibility_snapshot", success.Values["Phase"]);
+        Assert.Equal(1, success.Values["EligibleMembershipCount"]);
+        Assert.True((long)success.Values["ElapsedMilliseconds"]! >= 0);
     }
 
+    [Fact]
+    public async Task SnapshotCapacityFailureLogsTenantSessionPhaseTimingAndErrorCodeAndLeavesSessionOpen()
+    {
+        var store = new MaintenanceStore();
+        var voting = new VotingStore();
+        var session = VotingData.Session(VotingSessionStatus.OPEN);
+        session.EligibilitySnapshottedAt = null;
+        var clock = new TestClock { Now = session.OpensAt };
+        voting.Seed(session);
+        store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
+        var logger = new RecordingLogger<AdvanceCommunityLifecycleCommandHandler>();
+        var failure = new VotingEligibilityCapacityExceededException();
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock, logger, new FailingDirectory(failure));
+
+        await handler.Handle(new(), default);
+
+        Assert.Equal(VotingSessionStatus.OPEN, voting.Sessions.Single().Status);
+        Assert.Null(voting.Sessions.Single().EligibilitySnapshottedAt);
+        var warning = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Same(failure, warning.Exception);
+        Assert.Equal(TestData.Tenant, warning.Values["TenantId"]);
+        Assert.Equal(session.VotingSessionId, warning.Values["VotingSessionId"]);
+        Assert.Equal("voting_eligibility_snapshot", warning.Values["Phase"]);
+        Assert.Equal(nameof(VotingEligibilityCapacityExceededException), warning.Values["ErrorType"]);
+        Assert.Equal(VotingEligibilityCapacityExceededException.ErrorCode, warning.Values["ErrorCode"]);
+        Assert.True((long)warning.Values["ElapsedMilliseconds"]! >= 0);
+    }
+
+    [Fact]
+    public async Task SnapshotFailureIsRetriedAndCanSucceedOnTheNextSweep()
+    {
+        var store = new MaintenanceStore();
+        var voting = new VotingStore();
+        var session = VotingData.Session(VotingSessionStatus.OPEN);
+        session.EligibilitySnapshottedAt = null;
+        var clock = new TestClock { Now = session.OpensAt };
+        voting.Seed(session, snapshot: false);
+        store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
+        var directory = new RetryDirectory();
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock,
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory);
+
+        await handler.Handle(new(), default);
+        Assert.Null(voting.Sessions.Single().EligibilitySnapshottedAt);
+        await handler.Handle(new(), default);
+
+        Assert.Equal(2, directory.Calls);
+        Assert.Equal(session.OpensAt, voting.Sessions.Single().EligibilitySnapshottedAt);
+        Assert.Equal(TestData.Membership, Assert.Single(voting.Eligibility).MembershipId);
+    }
     [Fact]
     public async Task ASessionThatMissedItsStartIsCancelledWithoutAResult()
     {

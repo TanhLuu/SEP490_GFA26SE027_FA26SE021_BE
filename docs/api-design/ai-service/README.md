@@ -48,7 +48,7 @@ Với /internal/ai, luôn gửi X-Correlation-Id hợp lệ. Gửi Content-Type 
 ## Cách sử dụng từ đầu đến cuối
 
 1. Chạy hệ thống theo README gốc; kiểm tra GET /health, sau đó GET /health/ready. Liveness trả healthy không chứng minh model/database đã sẵn sàng.
-2. Quản trị viên cấu hình provider và catalog model qua Platform. Với Ollama, thường có model CHAT qwen2.5:3b và EMBEDDING nomic-embed-text; tên/mã phải khớp catalog thực tế. API lưu model chỉ lưu metadata; việc tải model thuộc quy trình khởi động/Ollama được mô tả trong README chạy hệ thống.
+2. Quản trị viên cấu hình provider và catalog model qua Platform. Với Ollama, thường có model CHAT qwen2.5:3b và EMBEDDING qwen3-embedding:0.6b; tên/mã phải khớp catalog thực tế. API lưu model chỉ lưu metadata; việc tải model thuộc quy trình khởi động/Ollama được mô tả trong README chạy hệ thống.
 3. Platform chuẩn bị Tenant Storage khi quy trình kích hoạt hiệp hội cần; đồng bộ quyền/model/hạn mức bằng SyncEntitlements. Company đồng bộ hội viên bằng SyncCompanyMembership. Hai RPC này không phải REST POST.
 4. Company nạp tài liệu hiệp hội bằng context/files, lưu document_id và source_version trả về. Dùng activation để bật/ngừng phiên bản; purge để xóa tài liệu khỏi AI. Không dùng bản upload gốc làm bằng chứng sau khi nó đã bị xóa.
 5. Company tạo conversation, sau đó gửi assistant/answer với tenant, actor, conversation và document_selection_ids. Cũng có thể hỏi không lưu hội thoại bằng cách bỏ conversation_id. Nếu muốn hiển thị dần lời đáp, dùng assistant/answer/stream: đọc progress/delta và kết thúc bằng done hoặc error.

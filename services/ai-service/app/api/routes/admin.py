@@ -112,7 +112,7 @@ async def usage(tenant_id: UUID, request: Request, call: Call):
     return response(call, await GetTenantUsageQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTenantUsageQuery(tenant_id)))
 
 
-# Member non-renewal classifiers (Logistic Regression / Random Forest).
+# Member non-renewal classifiers (Logistic Regression).
 @router.get("/engagement-models")
 async def engagement_models(request: Request, call: Call):
     return response(call, await ListEngagementModelsQueryHandler(request.app.state.database).handle(ListEngagementModelsQuery()))

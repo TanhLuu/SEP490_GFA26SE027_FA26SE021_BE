@@ -23,7 +23,7 @@ Làm xong [CAU-HINH-BACKEND-LAN-DAU.md](CAU-HINH-BACKEND-LAN-DAU.md) tới hết
 - [ ] Khóa mã hóa đã đặt trong user-secrets (mục 5), gồm cả `CredentialEncryption` của Billing.
 - [ ] Cả 8 service .NET, AI service và Gateway đều đang chạy. Mở `https://localhost:5000/iam/health` thấy `200`.
 - [ ] Đã cài .NET SDK 8 và có môi trường Python của AI: `services/ai-service/.venv`, đã có sẵn `httpx`, `asyncpg`, `pillow`.
-- [ ] Nếu muốn trợ lý AI trả lời được: Ollama đã pull model `qwen2.5:3b` và `nomic-embed-text` (mục 3.5).
+- [ ] Nếu muốn trợ lý AI trả lời được: Ollama đã pull model `qwen2.5:3b` và `qwen3-embedding:0.6b` (mục 3.5).
 
 ## 2. Tạo Super Admin (cách cũ)
 
@@ -69,7 +69,7 @@ $env:SEED_PG_PASSWORD = ((Get-Content $infraEnv | Where-Object { $_ -like 'POSTG
 | `SEED_GATEWAY` | Không | Mặc định `https://localhost:5000` |
 | `SEED_PAYOS_CLIENT_ID`, `SEED_PAYOS_API_KEY`, `SEED_PAYOS_CHECKSUM_KEY`, `SEED_BANK_BIN`, `SEED_BANK_NAME`, `SEED_ACCOUNT_NUMBER`, `SEED_ACCOUNT_HOLDER` | Không | Dùng thay cho `secrets.local.json` |
 | `SEED_SMTP_USERNAME`, `SEED_SMTP_PASSWORD`, `SEED_SMTP_FROM_EMAIL`, `SEED_SMTP_FROM_NAME` | Không | Không đặt thì giữ nguyên SMTP của máy |
-| `SEED_OLLAMA_URL`, `SEED_CHAT_MODEL`, `SEED_EMBED_MODEL` | Không | `http://localhost:11434/v1`, `qwen2.5:3b`, `nomic-embed-text` |
+| `SEED_OLLAMA_URL`, `SEED_CHAT_MODEL`, `SEED_EMBED_MODEL` | Không | `http://localhost:11434/v1`, `qwen2.5:3b`, `qwen3-embedding:0.6b` |
 
 ## 5. Chạy
 

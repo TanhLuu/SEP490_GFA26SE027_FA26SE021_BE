@@ -81,7 +81,6 @@
     <Folder Include="Features\Insights\Queries\ReadInsightSnapshot\" />
     <Folder Include="Features\Knowledge\" />
     <Folder Include="Features\Knowledge\Commands\KnowledgeDelete\" />
-    <Folder Include="Features\Knowledge\Commands\KnowledgeSavePolicy\" />
     <Folder Include="Features\Knowledge\Commands\KnowledgeSetActive\" />
     <Folder Include="Features\Knowledge\Commands\KnowledgeUpload\" />
     <Folder Include="Features\Knowledge\Queries\GetUploadBudget\" />

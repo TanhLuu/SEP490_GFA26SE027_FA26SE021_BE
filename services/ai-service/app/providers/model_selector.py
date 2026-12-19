@@ -121,6 +121,11 @@ def choose_model(catalog, kind, settings, references=None):
             provider_code, model_code = selected['provider_code'], selected['model_code']
         except (KeyError, TypeError, ValueError):
             raise ExecutionError(ErrorCode.MODEL_NOT_CONFIGURED) from None
+    if kind == 'CHAT':
+        from app.features.execution.feature_scope import ANALYSIS, current_feature
+        dedicated = getattr(settings, 'flag_chat_model_code', None)
+        if current_feature() == ANALYSIS and isinstance(dedicated, str) and dedicated.strip():
+            provider_code, model_code = None, dedicated.strip()
     candidates = [(model, provider) for model, provider in catalog
         if model.model_kind == kind and model.is_enabled and provider.is_enabled
         and (not provider_code or provider.code == provider_code) and (not model_code or model.code == model_code)]

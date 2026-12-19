@@ -3,9 +3,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-Count = Field(default=None, ge=0, le=1_000_000)
+Count = Field(strict=True, default=None, ge=0, le=1_000_000)
 
 
 class MemberSignals(BaseModel):
@@ -15,8 +15,11 @@ class MemberSignals(BaseModel):
     community_participations: int | None = Count
     b2b_posts_published: int | None = Count
     b2b_connections_made: int | None = Count
-    previous_total: int = Field(ge=0, le=4_000_000)
-    days_to_term_end: int | None = Field(default=None, ge=0, le=3650)
+    event_opportunities: int | None = Count
+    community_opportunities: int | None = Count
+    older_total: int | None = Field(strict=True, default=None, ge=0, le=4_000_000)
+    previous_total: int = Field(strict=True, ge=0, le=4_000_000)
+    days_to_term_end: int | None = Field(strict=True, default=None, ge=0, le=3650)
 
 
 class ClassifyBody(BaseModel):
@@ -25,6 +28,13 @@ class ClassifyBody(BaseModel):
     members: tuple[MemberSignals, ...] = Field(min_length=1, max_length=500)
     # The association's own alert threshold; None uses the model's.
     threshold: float | None = Field(default=None, ge=0.05, le=0.95)
+
+    @field_validator("members")
+    @classmethod
+    def unique_members(cls, members):
+        if len({m.subject_id for m in members}) != len(members):
+            raise ValueError("Repeated subject in classification batch.")
+        return members
 
 
 class Reason(BaseModel):
@@ -42,7 +52,6 @@ class ClassifiedMember(BaseModel):
 
 class ModelInfo(BaseModel):
     model_version: str
-    algorithm: str
     threshold: float
     applied_threshold: float
     synthetic: bool

@@ -21,9 +21,6 @@ class ParametersBody(BaseModel):
     observations_per_company: int = Field(default=5, ge=1, le=10)
     seed: int = Field(default=20261108, ge=1, le=2**31 - 1)
     lr_c: float = Field(default=1.0, ge=0.01, le=100)
-    rf_trees: int = Field(default=150, ge=10, le=500)
-    rf_max_depth: int = Field(default=6, ge=2, le=12)
-    rf_min_samples_leaf: int = Field(default=5, ge=1, le=50)
     target_precision: float = Field(default=0.6, ge=0.05, le=0.95)
     minimum_recall: float = Field(default=0.5, ge=0.05, le=0.95)
     maximum_flagged_share: float = Field(default=0.4, ge=0.05, le=0.95)
@@ -56,7 +53,6 @@ class ModelView(BaseModel):
     source: str
     synthetic: bool
     is_active: bool
-    selected_algorithm: str
     threshold: float
     trained_threshold: float
     threshold_source: str
@@ -71,7 +67,7 @@ class ModelView(BaseModel):
 
 def view(row) -> ModelView:
     return ModelView(id=row.id, model_version=row.model_version, source=row.source, synthetic=row.synthetic, is_active=row.is_active,
-        selected_algorithm=row.selected_algorithm, threshold=row.threshold, trained_threshold=row.trained_threshold,
+        threshold=row.threshold, trained_threshold=row.trained_threshold,
         threshold_source=row.threshold_source, threshold_curve=row.threshold_curve, metrics=row.metrics, parameters=row.parameters,
         training_rows=row.training_rows, positive_rows=row.positive_rows, created_by_account_id=row.created_by_account_id,
         trained_at=row.trained_at)
@@ -79,8 +75,8 @@ def view(row) -> ModelView:
 
 def _train(body: TrainBody):
     p = body.parameters
-    parameters = TrainingParameters(seed=p.seed, lr_c=p.lr_c, rf_trees=p.rf_trees, rf_max_depth=p.rf_max_depth,
-                                    rf_min_samples_leaf=p.rf_min_samples_leaf, target_precision=p.target_precision,
+    parameters = TrainingParameters(seed=p.seed, lr_c=p.lr_c,
+                                    target_precision=p.target_precision,
                                     minimum_recall=p.minimum_recall, maximum_flagged_share=p.maximum_flagged_share)
     rows = generate(p.companies, p.observations_per_company, seed=p.seed) if body.source == "SYNTHETIC" else read_csv_text(body.csv)
     result = train(rows, synthetic=body.source == "SYNTHETIC", parameters=parameters, temporal=body.source == "OBSERVED")

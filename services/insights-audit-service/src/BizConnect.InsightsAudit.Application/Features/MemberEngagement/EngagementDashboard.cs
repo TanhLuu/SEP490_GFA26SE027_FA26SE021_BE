@@ -41,6 +41,9 @@ public static class EngagementDashboard
         if (query.Classification is { } wanted) rows = rows.Where(r => r.Flag?.Classification == wanted);
         return query.Sort switch
         {
+            EngagementSort.Priority => rows.OrderByDescending(r => r.Flag?.CarePriority ?? 0)
+                .ThenBy(r => r.Flag?.DaysToTermEnd ?? int.MaxValue).ThenByDescending(r => r.Flag?.Probability ?? -1)
+                .ThenBy(r => r.CompanyId),
             EngagementSort.Attention => rows.OrderBy(r => r.Flag?.Classification == EngagementClassification.NEEDS_ATTENTION ? 0 : 1)
                 .ThenByDescending(r => r.Flag?.Probability ?? -1).ThenBy(r => r.CompanyName).ThenBy(r => r.CompanyId),
             EngagementSort.TermEnd => rows.OrderBy(r => r.Flag?.DaysToTermEnd ?? int.MaxValue).ThenBy(r => r.CompanyName).ThenBy(r => r.CompanyId),

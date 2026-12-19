@@ -118,7 +118,7 @@ requires-dist = [
     { name = "python-docx", specifier = ">=1.2,<2" },
     { name = "python-multipart", specifier = ">=0.0.22,<0.1" },
     { name = "redis", specifier = ">=6.4,<7" },
-    { name = "scikit-learn", specifier = ">=1.7,<2" },
+    { name = "scikit-learn", specifier = ">=1.7,<1.14" },
     { name = "setuptools", specifier = ">=84.1,<85" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<2.1" },
     { name = "uvicorn", specifier = ">=0.30,<1" },

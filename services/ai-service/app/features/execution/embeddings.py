@@ -25,12 +25,15 @@ class EmbeddingService:
     def __init__(self, execution):
         self.execution = execution
 
-    async def embed_with_model(self, tenant, texts, *, with_identity=False):
+    async def embed_with_model(self, tenant, texts, *, with_identity=False, document_query=False):
         if not 1 <= len(texts) <= 32 or any(not value.strip() or len(value) > 8000 for value in texts):
             raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
         # A batch stays within the execution byte bound even for multibyte profiles.
         byte_budget = 200000 // len(texts)
         texts = [value.encode("utf-8")[:byte_budget].decode("utf-8", errors="ignore") for value in texts]
+        # Instructions help short topics but dilute full questions and literal codes.
+        topic = (document_query and len(texts) == 1 and len(texts[0].split()) <= 4
+                 and len(texts[0]) <= 120 and not any(c.isdigit() for c in texts[0]))
         request = ExecutionRequest(tenant_id=tenant, capability="embedding.generate", correlation_id=str(uuid4()),
             requested_max_output_tokens=1, messages=tuple(Message(role="user", content=value) for value in texts))
         from app.core.cache.redis_cache import cache_for
@@ -46,7 +49,8 @@ class EmbeddingService:
             selected = await self.execution.selector.select(request)
             expected_identity = embedding_identity(selected)
             from app.features.execution.feature_scope import current_feature
-            ticket = await cache.ticket(tenant, 'embedding', dict(feature=current_feature(), identity=expected_identity, texts=texts,
+            ticket = await cache.ticket(tenant, 'embedding', dict(feature=current_feature(),
+                query_style='topic-v1' if topic else None, identity=expected_identity, texts=texts,
                 subscription=entitlement.source_subscription_id,
                 plan=entitlement.source_plan_version_id))
             cached = await cache.get(ticket)
@@ -62,7 +66,8 @@ class EmbeddingService:
                     pass
         # Derived caches must retain the selected model identity.
         # A batch is encoded by one selected model so vectors have the same space/dimension.
-        result = await self.execution.execute(request)
+        result = (await self.execution.execute(request, document_topic=True) if topic
+                  else await self.execution.execute(request))
         if result.status != "SUCCEEDED" or not result.content:
             raise ExecutionError(ErrorCode.INVALID_RESPONSE)
         try:

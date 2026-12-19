@@ -12,6 +12,7 @@ class Database:
         self.schemas = TenantSchemas()
         self.redis_cache = None
         self.provider_capacity = None  # Shared by factories; never one gate per HTTP request.
+        self.pending_measure_batches = {}  # Concurrent, same-tenant comparisons only.
         self.pending_document_checks = {}  # In-flight signals only, never answers or conversation data.
         self.assistant_capacity = None  # Bounded turns; waiting requests never open conversation/cache locks.
         # Engine construction is lazy: it does not open a connection.

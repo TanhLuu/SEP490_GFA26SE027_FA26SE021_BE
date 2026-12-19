@@ -705,7 +705,6 @@ Schema `EngagementDashboardPage` (ví dụ):
   },
   "model": {
     "modelVersion": "Ví dụ",
-    "algorithm": "Ví dụ",
     "threshold": 1,
     "synthetic": false,
     "trainedAt": "2026-11-22T09:00:00+07:00",
@@ -811,7 +810,6 @@ Schema `EngagementDashboardPage` (ví dụ):
 | `summary.lastEvaluatedAt` | Trường `LastEvaluatedAt` của `EngagementDashboardPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `model` | Trường `Model` của `EngagementDashboardPage` | `EngagementModelView` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
 | `model.modelVersion` | Trường `ModelVersion` của `EngagementDashboardPage` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `model.algorithm` | Trường `Algorithm` của `EngagementDashboardPage` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `model.threshold` | Trường `Threshold` của `EngagementDashboardPage` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `model.synthetic` | Trường `Synthetic` của `EngagementDashboardPage` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `model.trainedAt` | Trường `TrainedAt` của `EngagementDashboardPage` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |

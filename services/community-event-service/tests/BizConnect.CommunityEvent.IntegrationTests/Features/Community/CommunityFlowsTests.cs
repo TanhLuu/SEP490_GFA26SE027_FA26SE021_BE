@@ -22,6 +22,114 @@ namespace BizConnect.CommunityEvent.IntegrationTests.Features.Community;
 public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]
+    public async Task ScheduledVotingIsSnapshottedAtOpenAndThenAppearsInPendingAvailable()
+    {
+        var tenant = await TenantAsync();
+        Authenticate(tenant);
+        var now = Factory.Clock.GetUtcNow();
+        var opensAt = now.AddMinutes(5);
+        var closesAt = now.AddHours(1);
+
+        using var created = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/voting-sessions", new
+        {
+            title = "Scheduled voting",
+            opensAt,
+            closesAt,
+            resultVisibility = VotingResultVisibility.INTERNAL_ONLY,
+            decisionRule = "NONE",
+            minimumTurnoutPercent = 50,
+            options = new[] { new { optionText = "Yes" }, new { optionText = "No" } }
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = draft.GetProperty("votingSessionId").GetGuid();
+
+        using var opened = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/voting-sessions/{sessionId}/open", new { });
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        var openedBody = await opened.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("OPEN", openedBody.GetProperty("status").GetString());
+        Assert.True(openedBody.GetProperty("eligibilitySnapshottedAt").ValueKind == JsonValueKind.Null);
+
+        Authenticate(tenant, owner: true);
+        using (var before = await Client.GetAsync($"/api/tenants/{tenant}/voting-sessions/available?view=pending"))
+        {
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+            var body = await before.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Empty(body.GetProperty("items").EnumerateArray());
+        }
+
+        Factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        using (TenantData.ForTenant(tenant))
+        using (var worker = Factory.Services.CreateScope())
+        {
+            await worker.ServiceProvider.GetRequiredService<ISender>().Send(new AdvanceCommunityLifecycleCommand());
+        }
+
+        Guid optionId;
+        using (var data = TenantData.ForTenant(tenant))
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+            var session = await db.VotingSessions.SingleAsync(s => s.VotingSessionId == sessionId);
+            Assert.Equal(VotingSessionStatus.OPEN, session.Status);
+            Assert.Equal(opensAt.AddTicks(-(opensAt.Ticks % TimeSpan.TicksPerMicrosecond)), session.EligibilitySnapshottedAt);
+            var eligibility = await db.VoteEligibilities.SingleAsync(e => e.VotingSessionId == sessionId);
+            Assert.Equal(Factory.Iam.Membership, eligibility.MembershipId);
+            Assert.True(await db.VoteParticipations.AnyAsync(p => p.VoteEligibilityId == eligibility.VoteEligibilityId && !p.HasVoted));
+            optionId = await db.VotingOptions.Where(o => o.VotingSessionId == sessionId)
+                .OrderBy(o => o.SortOrder).Select(o => o.VotingOptionId).FirstAsync();
+        }
+
+        using var available = await Client.GetAsync($"/api/tenants/{tenant}/voting-sessions/available?view=pending");
+        Assert.Equal(HttpStatusCode.OK, available.StatusCode);
+        var pending = await available.Content.ReadFromJsonAsync<JsonElement>();
+        var summary = Assert.Single(pending.GetProperty("items").EnumerateArray());
+        Assert.Equal(sessionId, summary.GetProperty("votingSessionId").GetGuid());
+        Assert.Equal("OPEN", summary.GetProperty("status").GetString());
+        Assert.False(summary.GetProperty("hasVoted").GetBoolean());
+
+        using var vote = await Client.PostAsJsonAsync(
+            $"/api/tenants/{tenant}/voting-sessions/{sessionId}/votes",
+            new CastVoteRequest(optionId));
+        Assert.Equal(HttpStatusCode.OK, vote.StatusCode);
+
+        using var pendingAfterVote = await Client.GetAsync($"/api/tenants/{tenant}/voting-sessions/available?view=pending");
+        Assert.Equal(HttpStatusCode.OK, pendingAfterVote.StatusCode);
+        var noLongerPending = await pendingAfterVote.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Empty(noLongerPending.GetProperty("items").EnumerateArray());
+
+        using var voted = await Client.GetAsync($"/api/tenants/{tenant}/voting-sessions/available?view=voted");
+        Assert.Equal(HttpStatusCode.OK, voted.StatusCode);
+        var votedBody = await voted.Content.ReadFromJsonAsync<JsonElement>();
+        var votedSummary = Assert.Single(votedBody.GetProperty("items").EnumerateArray());
+        Assert.Equal(sessionId, votedSummary.GetProperty("votingSessionId").GetGuid());
+        Assert.True(votedSummary.GetProperty("hasVoted").GetBoolean());
+    }
+
+    [Fact]
+    public async Task DueVotingDoesNotStarveSessionsPastTheFirstHundred()
+    {
+        var tenant = await TenantAsync();
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        var now = Factory.Clock.GetUtcNow();
+        for (var i = 0; i < 101; i++)
+        {
+            db.VotingSessions.Add(new VotingSession
+            {
+                VotingSessionId = Guid.NewGuid(), TenantId = tenant, CreatedByAccountId = Guid.NewGuid(), CreatedAt = now.AddMinutes(-i),
+                Title = $"Due vote {i}", Status = VotingSessionStatus.OPEN, OpensAt = now.AddMinutes(-i), ClosesAt = now.AddHours(1),
+                ResultVisibility = VotingResultVisibility.INTERNAL_ONLY, DecisionRule = "NONE"
+            });
+        }
+        await db.SaveChangesAsync();
+
+        var due = await new Infrastructure.Persistence.Stores.CommunityMaintenanceStore(db).DueVotingAsync(now, default);
+
+        Assert.Equal(101, due.Count);
+    }
+    [Fact]
     public async Task ShortWindowsDoNotBlockLongerSurveyAndVotingReminders()
     {
         var tenant = await TenantAsync();

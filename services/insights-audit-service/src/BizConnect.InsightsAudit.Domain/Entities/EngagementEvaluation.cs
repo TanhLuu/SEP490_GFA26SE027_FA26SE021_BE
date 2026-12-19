@@ -10,8 +10,6 @@ public sealed class EngagementEvaluation
     public DateTimeOffset WindowStart { get; set; }
     public DateTimeOffset WindowEnd { get; set; }
     public DateTimeOffset EvaluatedAt { get; set; }
-    public string? ModelVersion { get; set; }
-    public string? Algorithm { get; set; }
     /// <summary>Model metadata returned by the AI service (threshold, synthetic flag, test metrics).</summary>
     public string? ModelJson { get; set; }
     public int Members { get; set; }

@@ -8,6 +8,15 @@ import re
 import unicodedata
 
 TERMS = (
+    'container', 'euro', 'sprint', 'deployment', 'Scrum', 'backlog',
+    'API Gateway', 'Web App', 'Blue-Green', 'KLOC', 'k6', 'JMeter', 'Locust',
+    'MB', 'GB', 'KB', 'MiB', 'GiB', 'KiB',
+    'oxit', 'oxide', 'axit', 'bazơ', 'ion', 'anion', 'cation', 'electron', 'proton', 'neutron',
+    'clorua', 'sunfat', 'cacbonat', 'canxi', 'natri', 'kali', 'magiê',
+    'độ C', 'độ F', 'Celsius', 'Fahrenheit',
+    'coban', 'cobalt', 'niken', 'nickel', 'silic', 'silicon', 'cacbon', 'carbon', 'graphit',
+    'polymer', 'polime', 'composite', 'ceramic', 'laser', 'radar', 'sonar', 'photon',
+    'protein', 'enzyme', 'enzym', 'lipid', 'glucose', 'ADN', 'DNA', 'ARN', 'RNA',
     'ampe', 'am pe', 'vôn', 'oát', 'watt', 'kilowatt', 'joule', 'newton', 'pascal',
     'hertz', 'mét', 'milimét', 'centimét', 'kilômét', 'mol', 'radian', 'kWh', 'MHz', 'kHz',
     'artificial intelligence', 'machine learning', 'deep learning', 'random forest',
@@ -32,7 +41,7 @@ TERMS = (
     'startup', 'workshop', 'webinar', 'networking', 'check-in', 'checkin',
     'BizConnect', 'PayOS', 'VietQR', 'OpenAI', 'ChatGPT', 'Claude', 'Ollama',
     'Qwen', 'Google', 'Google Cloud', 'Amazon', 'Microsoft', 'Apple', 'Facebook', 'LinkedIn', 'Zalo',
-    'GitHub', 'GitLab', 'Android', 'iOS', 'Flutter', 'Dart', 'Python', 'JavaScript',
+    'GitHub', 'GitLab', 'Android', 'iOS', 'Flutter', 'Dart', 'Python', 'Java', 'JavaScript',
     'TypeScript', 'React', '.NET', 'EF Core', 'MediatR', 'PostgreSQL', 'Redis',
     'RabbitMQ', 'Docker', 'Traefik', 'Cloudflare', 'Tailscale', 'FCM',
     'VCCI', 'BNI', 'SME', 'SMEs', 'HUBA', 'FPT', 'TP', 'HCM', 'TNHH', 'CTCP',
@@ -41,11 +50,11 @@ TERMS = (
     'v.v.', 'v/v', 'ThS', 'TS', 'PGS', 'GS', 'ĐH', 'DN', 'DNNVV', 'CNTT',
     'TMĐT', 'SXKD', 'HĐND', 'NQ', 'VPCP', 'BKHĐT', 'BCT', 'XNK', 'HTX',
     'BCH', 'CLB', 'ĐKKD', 'GPKD', 'MST', 'ĐKDN', 'ĐVT', 'STT', 'CCCD',
-    'VND', 'VNĐ', 'USD', 'EUR', 'kg', 'km', 'mm', 'cm', 'ha',
+    'VND', 'VNĐ', 'USD', 'EUR', 'euro', 'kg', 'km', 'mm', 'cm', 'ha',
 )
 _TERM = re.compile(r'(?<![\w])(?:' + '|'.join(re.escape(term) for term in sorted(TERMS, key=len, reverse=True)) + r')(?![\w])', re.I)
 _TOKEN = re.compile(r'[^\W\d_]+', re.UNICODE)
-DOCUMENT_CODE = re.compile(r'\b[A-Z]{1,10}[-_]?\d{1,16}(?:[-_][A-Z0-9]{1,10}){0,3}\b')
+DOCUMENT_CODE = re.compile(r'\b[A-Z]{1,10}[-_]?\d{1,16}(?:[A-Z]{1,8}\d{1,16}){0,2}(?:[-_][A-Z0-9]{1,10}){0,3}\b')
 _COLUMN = re.compile(r'\[cột [A-Z]{1,3}\]')
 _REFERENCE = re.compile(r'https?://[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b', re.I)
 _LABEL = re.compile(r'^[\t ]*(?:[a-zđ]|[IVXLCDM]+)[.)][\t ]+|'
@@ -72,7 +81,7 @@ _PROSE = frozenset(('the this these those that a an is are was were be been bein
     'each other another following include includes included ensure contact support '
     'correct wrong error read write answer question questions process procedure').split())
 _NAME_HEAD = re.compile(r'(?:công ty|tập đoàn|doanh nghiệp|hiệp hội|tổ chức|trường|chương trình|sự kiện|dự án|'
-    r'ông|bà|anh|chị|tác giả|người phụ trách|họ tên|họ và tên|tên riêng|tên doanh nghiệp)\s*[:：]?\s*["“]?$', re.I)
+    r'\btại|\bở|cơ sở|ông|bà|anh|chị|tác giả|người phụ trách|họ tên|họ và tên|tên riêng|tên doanh nghiệp)\s*[:：]?\s*["“]?$', re.I)
 _ENGLISH_PHRASE = re.compile(r'\b(?:i am|i can|i go|i will|i have|i need|can i|can you|he is|he can|she is|it is|it can|we are|we can|you are|you can|they are|they can|this is|there is|there are|do not|good morning)\b', re.I)
 
 

@@ -67,49 +67,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.AssociationAiPolicy", b =>
-                {
-                    b.Property<string>("ScopeKey")
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasColumnName("scope_key");
-
-                    b.Property<string>("Disclaimer")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("disclaimer");
-
-                    b.Property<string>("NoEvidenceMessage")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("no_evidence_message");
-
-                    b.Property<Guid?>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint")
-                        .HasColumnName("version");
-
-                    b.HasKey("ScopeKey");
-
-                    b.HasIndex("TenantId")
-                        .IsUnique();
-
-                    b.ToTable("AssociationAiPolicy", "public", t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.CompanyMembership.Domain.Entities.AssociationKnowledgeDocument", b =>
                 {
                     b.Property<Guid>("DocumentId")

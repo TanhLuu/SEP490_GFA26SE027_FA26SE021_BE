@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from app.features.engagement.renewal_features import ACTIVITY_FEATURES, MemberObservation
 
-SYNTHETIC_COHORT_VERSION = 2
+SYNTHETIC_COHORT_VERSION = 3
 FIRST_SIMULATED_YEAR = date(2024, 1, 1)
 WINDOW_OPPORTUNITIES = (8, 12, 18, 20)
 OFFER_CHANCE = (0.45, 0.45, 0.36, 0.32)
@@ -32,13 +32,15 @@ def _probability(log_odds: float) -> float:
 
 
 def _activity_window(rng: random.Random, covered_days: int, engagement: float, primary: int,
-                     channel_interest: tuple[float, ...]) -> dict[str, int | None]:
+                     channel_interest: tuple[float, ...], offers=None) -> dict[str, int | None]:
     counts = {}
     for index, name in enumerate(ACTIVITY_FEATURES):
         # The cohort represents members with at least one opportunity while enrolled.
         guaranteed = int(index == primary and covered_days > 0)
         offered = guaranteed + rng.binomialvariate(
             WINDOW_OPPORTUNITIES[index] - guaranteed, OFFER_CHANCE[index] * covered_days / 30)
+        if offers is not None:
+            offers.append(offered)
         participation = _probability(engagement + PARTICIPATION_BIAS[index] + channel_interest[index])
         counts[name] = rng.binomialvariate(offered, participation) if offered else None
     return counts
@@ -54,6 +56,7 @@ def generate(companies: int = 400, observations_per_company: int = 5, seed: int 
     if not 30 <= companies <= 100_000 or not 1 <= observations_per_company <= 24:
         raise ValueError("Unsupported cohort size.")
     rng = random.Random(seed)
+    history_rng = random.Random(f"history-{seed}")
     rows = []
     for company in range(companies):
         perceived_value = rng.gauss(0, 1)
@@ -72,16 +75,21 @@ def generate(companies: int = 400, observations_per_company: int = 5, seed: int 
             days = rng.randint(0, latest)
             observed_on = term_end - timedelta(days=days)
             covered_days = (observed_on - coverage_start).days
+            older = _activity_window(history_rng, min(30, max(0, covered_days - 60)), engagement, primary, channel_interest)
             previous = _activity_window(rng, min(30, max(0, covered_days - 30)), engagement, primary, channel_interest)
             trend = rng.gauss(0.25 * (baseline_engagement - engagement), 0.55)
             engagement += trend
-            current = _activity_window(rng, min(30, covered_days), engagement, primary, channel_interest)
+            offers = []
+            current = _activity_window(rng, min(30, covered_days), engagement, primary, channel_interest, offers)
 
             budget_pressure = rng.gauss(0, 0.85)
             log_odds = -1.1 - 1.45 * engagement - 0.45 * perceived_value - 0.55 * trend + budget_pressure
             non_renewal = int(rng.random() < _probability(log_odds))
             observation = MemberObservation(previous_total=sum(value or 0 for value in previous.values()),
-                                            days_to_term_end=days, **current)
+                                            days_to_term_end=days, event_opportunities=offers[0],
+                                            community_opportunities=offers[1],
+                                            older_total=sum(v or 0 for v in older.values()) if covered_days >= 90 else None,
+                                            **current)
             rows.append(LabeledObservation(f"synthetic-{company:05d}", observation, non_renewal, observed_on))
             term_start = term_end
             if non_renewal:

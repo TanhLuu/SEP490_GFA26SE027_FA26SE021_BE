@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from math import log
 import re
 
-from app.core.vietnamese_policy import DOCUMENT_CODE
+from app.core.vietnamese_policy import DOCUMENT_CODE, is_vietnamese_prose
 from app.features.knowledge.schemas import ContextHit
 
 from app.features.assistant.assistant_grounding import body, words
+from app.features.assistant.assistant_evidence import independent_question
 from app.features.assistant.document_evidence import EvidenceQuote
 from app.features.assistant.measurement_evidence import measurement_question
 from app.features.assistant.document_sections import leading_section
@@ -19,26 +20,104 @@ _COMPLEX = re.compile(r'\b(?:so sanh|liet ke|tat ca|toan bo|tong hop|giai thich|
                       r'ngoai tru|truong hop|khong|thay doi|chenh lech|tinh tong)\b')
 
 
+_DOCUMENT = r'(?:tai lieu|van ban|bao cao|quy che|giao trinh|so tay)(?: nay)?'
+_MENTION = r'(?:(?:co )?(?:nhac den|de cap(?: den)?|neu|liet ke|ghi nhan)|co)'
+_ITEMS = r'(?:ten )?(?:(?:nhung|cac) )?(.+?)'
+_INVENTORY = (
+    re.compile(rf'(?:trong )?{_DOCUMENT} {_MENTION} {_ITEMS} nao'),
+    re.compile(rf'(?:hay |vui long )?liet ke {_ITEMS} (?:duoc {_MENTION} )?trong {_DOCUMENT}'),
+    re.compile(rf'(?:cac|nhung) (.+?) (?:nao )?(?:duoc )?{_MENTION} trong {_DOCUMENT}(?: la gi)?'),
+)
+
+
 def inventory_subject(question):
-    """A single explicit subject in a request for items mentioned in the document."""
+    """Strip the entire request, keeping qualifiers such as 'bắt buộc'."""
     query = ' '.join(words(question))
-    match = re.fullmatch(
-        r'(?:(?:hay |vui long )?liet ke )?(?:cac|nhung) (.+?) (?:nao )?'
-        r'(?:duoc )?(?:nhac den|de cap(?: den)?|neu|co) trong (?:tai lieu|van ban|bao cao)(?: nay)?',
-        query)
-    if not match:
-        match = re.fullmatch(
-            r'(?:trong )?(?:tai lieu|van ban|bao cao)(?: nay)? (?:co|neu|nhac den|de cap den) '
-            r'(?:nhung |cac )?(.+?) nao', query)
-    if not match or re.search(r'\b(?:va|hoac|voi|cung|khac nhau)\b', match[1]):
-        return None
-    return match[1]
+    for pattern in _INVENTORY:
+        match = pattern.fullmatch(query)
+        if match and not re.search(r'\b(?:va|hoac|voi|cung|khac nhau|khong|ngoai tru|so sanh|nao)\b', match[1]):
+            return match[1]
+    return None
+
+
+def missing_inventory_topic(hits, question):
+    """Reject a shared generic noun alone, only on complete Vietnamese sources."""
+    topic = inventory_subject(question)
+    if not topic:
+        return False
+    head, *rest = topic.split()
+    qualifiers = set(rest) - _STOP
+    if not qualifiers or not hits:
+        return False
+    shared = False
+    for hit in hits:
+        tokens = set(words(hit.content))
+        if tokens & qualifiers or not is_vietnamese_prose(body(hit.content)):
+            return False
+        shared |= head in tokens
+    return shared
+
+
+_QUALIFIED_LIST = re.compile(
+    r'\b(?:neu|ngoai tru|tru khi|tuy nhien|thay the|khong con|dinh chinh|chi ap dung|'
+    r'truoc day|vi du|chang han|ngoai le|bo qua|chi thi|thay doi|huy bo|ngoai ra|bo sung)\b')
+
+
+def _named_list(sentence, clause, head, topic, context, under_heading):
+    tokens = re.findall(r'[^\W_]+', sentence)
+    named = {i for i, token in enumerate(tokens) if i and token[0].isupper()}
+    if len(named) < 2 or ' va ' not in clause:
+        return False
+    if under_heading and re.search(r'\b(?:su dung|thuc hanh voi|bao gom|gom)\b', clause):
+        return True
+    return (clause.startswith(head + ' ') and 1 in named
+            and any(i >= 3 and words(' '.join(tokens[i-2:i])) == ('va', head) for i in named)
+            and (clause.startswith(topic + ' ') or context.startswith(clause + ' ' + topic + ' ')))
+
+
+def inventory_passages(hits, question, limit):
+    """Extract explicit declarations without using a heading as a factual answer."""
+    topic = inventory_subject(question)
+    if not topic or len(topic.split()) < 2:
+        return ()
+    subject = re.compile(rf'\b{re.escape(topic)}\b')
+    declaration = re.compile(rf'^(?:(?:cac|nhung) )?{re.escape(topic)} (?:bao gom|gom|la) .+')
+    head = topic.split()[0]
+    result = {}
+    for hit in hits:
+        content = body(hit.content)
+        header = hit.content.partition('\n')[0]
+        under_heading = (header.startswith('[') and header.endswith(']') and '›' in header
+                         and ' '.join(words(header[:-1].rsplit('›', 1)[1])) == topic)
+        for line in content.splitlines():
+            context = ' '.join(words(line))
+            if not under_heading and (not subject.search(context) or line.startswith('[')):
+                continue
+            if '|' in line or has_private_fields(line) or _QUALIFIED_LIST.search(context):
+                return ()
+            found = False
+            for sentence in re.split(r'(?<=[.!?])\s+', line.strip()):
+                clause = ' '.join(words(sentence))
+                if not (declaration.match(clause) or _named_list(sentence, clause, head, topic, context, under_heading)):
+                    continue
+                if (not 24 <= len(sentence) <= 700 or sentence not in hit.content
+                        or not is_vietnamese_prose(sentence) or sentence.endswith(('?', ':'))
+                        or re.search(r'\b(?:khong|cam|nhung chi|tru|goi y)\b', clause)):
+                    return ()
+                found = True
+                result[hit.document_id, sentence] = (EvidenceQuote(hit, sentence), sentence)
+                if len(result) > limit:
+                    return ()
+            # Leave mixed lists, continuations and exceptions to the full reading workflow.
+            if not found:
+                return ()
+    return tuple(result.values())
 
 
 _RECORD = r"(?:phiếu|mẫu|đơn hàng|hồ sơ|biên bản|hợp đồng|sản phẩm|thiết bị|lô hàng|dự án)"
 _KEY = r"([a-z]{2,8}[-_]?\d{3,12})"
 _RECORD_QUERY = re.compile(
-    rf"(?:{_RECORD} (?:mã )?|mã ){_KEY} "
+    rf"(?:{_RECORD} (?:mã )?|mã (?:{_RECORD} )?){_KEY} "
     r"[^?!.]*(?:bao nhiêu|ngày nào|lúc nào|ở đâu|là gì|khi nào|mấy giờ|bao lâu)[^?!.]*[?.]?")
 _RECORD_SUFFIX = re.compile(
     rf"(?:thời gian|thời hạn|ngày giao|ngày hết hạn|trạng thái|giá|khối lượng|số lượng|địa điểm)"
@@ -119,6 +198,18 @@ def missing_requested_field(hits, question):
         else:
             return False
     return not any(hint(hit.title or '') or hint(hit.content) for hit in hits)
+
+
+def direct_fact_question(question):
+    """A single named fact, not a request for an explanation or several values."""
+    text = ' '.join(words(question))
+    if (_COMPLEX.search(text) or question.count('?') > 1 or text.count('bao nhieu') > 1
+            or re.search(r'\b(?:va|hoac|neu|hay|tom tat|dich|phan tich|tinh|khac nhau|ngoai le|the nao|'
+                         r'nhu tren|truoc do|nay|kia|ay|con|vay|vi du|bao gom)\b', text)):
+        return False
+    # A bare amount can depend on an earlier tier, period or unit. Require a
+    # counted object after "bao nhiêu" before taking the verbatim route.
+    return bool(re.fullmatch(r'(?:\w+ ){3,24}(?:la gi|bao nhieu(?: \w+){1,12})', text)) and independent_question(question)
 
 
 def standalone_lookup(question):
@@ -370,9 +461,9 @@ def lookup_evidence(hits, question, limit=6, *, scoped=False):
     candidates = [*clauses, *(line for score, line in ranked if score >= best * .45)]
     for line in candidates:
         group = groups[line.hit.document_id]
-        if len(group) == 2 or any(line.text in q.quote for q in group):
+        if len(group) >= limit or any(line.text in q.quote for q in group):
             continue
         quote = line.excerpt()
         if len(quote.quote) >= 24:
             group.append(quote)
-    return None, tuple(g[i] for i in range(2) for g in groups.values() if i < len(g))[:limit]
+    return None, tuple(g[i] for i in range(limit) for g in groups.values() if i < len(g))[:limit]

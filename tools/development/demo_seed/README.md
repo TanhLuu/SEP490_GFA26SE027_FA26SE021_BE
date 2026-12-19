@@ -39,7 +39,7 @@ Mật khẩu chung cho mọi tài khoản tạo ra: **Test@12345**. Danh sách t
 | `SEED_PG_HOST`, `SEED_PG_PORT`, `SEED_PG_USER`, `SEED_PG_PASSWORD` | Mặc định `127.0.0.1`, `5432`, `postgres`, `12345` |
 | `SEED_PAYOS_CLIENT_ID`, `SEED_PAYOS_API_KEY`, `SEED_PAYOS_CHECKSUM_KEY`, `SEED_BANK_BIN`, `SEED_BANK_NAME`, `SEED_ACCOUNT_NUMBER`, `SEED_ACCOUNT_HOLDER` | Tài khoản PayOS test, dùng làm tài khoản nhận tiền của nền tảng và của mọi hiệp hội |
 | `SEED_SMTP_USERNAME`, `SEED_SMTP_PASSWORD`, `SEED_SMTP_FROM_EMAIL`, `SEED_SMTP_FROM_NAME`, `SEED_SMTP_HOST`, `SEED_SMTP_PORT` | SMTP được cấu hình và bật ở bước cuối. Mặc định host `smtp.gmail.com:587` |
-| `SEED_OLLAMA_URL`, `SEED_CHAT_MODEL`, `SEED_EMBED_MODEL` | Mặc định `http://localhost:11434/v1`, `qwen2.5:3b`, `nomic-embed-text` |
+| `SEED_OLLAMA_URL`, `SEED_CHAT_MODEL`, `SEED_EMBED_MODEL` | Mặc định `http://localhost:11434/v1`, `qwen2.5:3b`, `qwen3-embedding:0.6b` |
 
 **Khóa PayOS** đã được lưu sẵn trong `secrets.local.json` (tài khoản PayOS test đang dùng). Bộ seed tự đọc file này khi không đặt biến `SEED_PAYOS_*`.
 File này nằm trong `.gitignore`, nên **không được commit**. Muốn chạy seed trên máy khác thì chép file này sang bằng tay (qua kênh riêng, không gửi lên GitHub).

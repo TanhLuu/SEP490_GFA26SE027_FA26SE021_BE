@@ -75,6 +75,8 @@ Company thêm 6 bảng: MembershipBenefitDefinition, MembershipPackageVersionBen
 
 Sau đó migration `RemoveKnowledgeDocumentCategory` bỏ bảng KnowledgeDocumentCategory và cột `category` của AssociationKnowledgeDocument: loại tài liệu không được gửi sang AI và không ảnh hưởng câu trả lời.
 
+Migration `RemoveAssociationAiPolicy` bỏ bảng AssociationAiPolicy: câu lưu ý và lời đáp khi không tìm thấy thông tin của trợ lý nay cố định trong code (`AssistantNotices`), hiệp hội không tự sửa nữa.
+
 AI thêm ai_context_embeddings và citations JSONB trên ai_conversation_messages. Revision engagement trước đó vẫn nằm trong chuỗi migration.
 
 Máy teammate cần áp dụng migration còn thiếu theo lịch sử DB của máy đó, không suy ra từ trạng thái máy local này. Restart service để nạp source/config mới.
@@ -84,7 +86,7 @@ Máy teammate cần áp dụng migration còn thiếu theo lịch sử DB của 
 | Section/key | Ý nghĩa |
 |---|---|
 | Company MembershipBenefits:TimeZone | Múi giờ tính tháng: Asia/Ho_Chi_Minh |
-| Company AssociationKnowledge:MaxFileBytes | Dung lượng file; example 10485760 |
+| Company AssociationKnowledge:MaxFileBytes | Dung lượng file; mặc định 5242880 (5 MB): đủ cho 25 trang chữ kèm logo, con dấu |
 | Company AssociationKnowledge:MaxDocumentsPerTenant | Số tài liệu lưu mỗi hiệp hội (mọi trạng thái); hiện đặt 5 |
 | Company AssociationKnowledge:AllowedFileTypes | Danh sách từ config; mặc định .txt,.docx |
 | Company AssociationKnowledge:MaxPages | Trang quy đổi tối đa mỗi tệp; hiện đặt 25, khớp AI_ASSOCIATION_DOCUMENT_MAX_PAGES |
@@ -155,7 +157,7 @@ AI:
 
 Web:
 - features/membership: benefitContracts.ts, MembershipBenefitForm.tsx, MembershipBenefitUsage.tsx, BenefitDefinitionsPage.tsx; CatalogPage, MemberDetailPage, MembershipPackagePanel.
-- features/aiAssistant: knowledgeContracts.ts, PolicyEditor.tsx, KnowledgeDocumentsPage.tsx, AiAssistantPage.tsx (trang KnowledgeConfigurationPage của SA đã gỡ ngày 15/10/2026).
+- features/aiAssistant: knowledgeContracts.ts, KnowledgeDocumentsPage.tsx, AiAssistantPage.tsx (trang KnowledgeConfigurationPage của SA đã gỡ ngày 15/10/2026).
 - Networking meeting contract/CreateMeetingPanel và error copy; routes.tsx; nav SA/AA.
 - Tests membershipBenefitsKnowledge.test.tsx, aiAssistant.test.tsx.
 

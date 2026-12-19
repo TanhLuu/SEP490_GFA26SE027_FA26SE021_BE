@@ -1,5 +1,20 @@
 # Hỗ trợ hội viên bằng AI
 
+## Làm mới dữ liệu hội viên (nhánh thử local)
+
+- `POST /api/insights/tenants/{tenantId}/engagement/{companyId}/refresh` cập nhật số liệu và phân loại riêng hội viên,
+  không sinh nhận xét LLM, không dùng lượt AI phân tích. Trả `{refreshed,evaluatedAt}`; trong 30 giây trả
+  `refreshed=false`. Cần quyền chăm sóc hội viên và `ADVANCED_ANALYTICS` như các API engagement hiện có.
+- Cần có lần đánh giá toàn hiệp hội trước; nếu chưa có trả `409 ENGAGEMENT_NOT_EVALUATED`.
+  Làm mới từng hội viên không đổi thời điểm đánh giá toàn hiệp hội.
+- `POST /api/insights/tenants/{tenantId}/engagement/refresh` là API làm mới toàn hiệp hội, tối thiểu 30 giây,
+  có giới hạn đồng thời trong tiến trình; Web không gọi API này. `.../evaluations` vẫn giữ giới hạn 10 phút.
+- `AI phân tích` thử làm mới hội viên trước khi xếp job và dùng lại facts vừa đọc. Nếu làm mới không được,
+  luồng phân tích dùng cơ chế đọc facts và phân loại gần nhất hiện có.
+- Không tính điểm danh tại sự kiện `CANCELLING` hoặc `CANCELLED` vào hoạt động tham gia.
+- Biến triển khai tùy chọn `AI_FLAG_CHAT_MODEL_CODE` chọn model CHAT riêng cho nhận xét hội viên;
+  bỏ trống dùng model chung. Trợ lý tư vấn, Matching và embedding giữ nguyên lựa chọn hiện có.
+
 AA: `GET /insights-audit/api/insights/tenants/{tenantId}/engagement?page=1&size=20` qua Gateway.
 Quyền `INSIGHTS_REPORT_READ`, đúng hiệp hội và gói có `ADVANCED_ANALYTICS`. Danh sách lấy roster hội viên từ Company, không phụ thuộc đã từng chạy công thức cũ.
 
@@ -44,13 +59,13 @@ Migration `20261024180000_RemoveUnusedEngagementPolicies` loại ba bảng cấu
 
 ## Phân loại hội viên có khả năng không gia hạn (08/11/2026)
 
-Bổ sung theo đơn đăng ký đề tài: "flag inactive member corporations at risk of non-renewal", mô hình Random Forest / Logistic Regression, cảnh báo về hệ thống. Phần nhận xét/gợi ý của LLM ở trên giữ nguyên; mô hình học máy chỉ phân loại, không viết nội dung.
+Bổ sung theo đơn đăng ký đề tài: "flag inactive member corporations at risk of non-renewal", mô hình Logistic Regression, cảnh báo về hệ thống. Phần nhận xét/gợi ý của LLM ở trên giữ nguyên; mô hình học máy chỉ phân loại, không viết nội dung.
 
 **Mô hình (ai-service).**
-- Đặc trưng `member-renewal-v1`, 6 số: log(1+số lượt) của 4 hoạt động trong 30 ngày (sự kiện, khảo sát/biểu quyết, bài giao thương, kết nối), mức thay đổi so với 30 ngày trước, số tháng còn lại tới hết kỳ (không có ngày hết hạn = 12).
+- Đặc trưng `member-renewal-v4`, 12 số: log(1+số lượt) của 4 hoạt động trong 30 ngày (sự kiện, khảo sát/biểu quyết, bài giao thương, kết nối), mức thay đổi so với 30 ngày trước, số tháng còn lại tới hết kỳ (không có ngày hết hạn = 12), tỷ lệ tham gia sự kiện và khảo sát/biểu quyết trên số cơ hội, số kênh áp dụng, mức thay đổi dài hạn, có quyền đăng bài và có kênh kết nối hay không. Chỉ phục vụ model đúng phiên bản này; model cũ bị xóa khi migrate.
 - Nhãn: 1 = không gia hạn khi hết kỳ.
-- `scripts/train_engagement_model.py` (cần extra `ml` = scikit-learn) huấn luyện cả LR và RF trên các nhóm doanh nghiệp tách rời 70/15/15, chọn mô hình theo AUC tập kiểm định, chọn ngưỡng tối đa F1, đo một lần trên tập kiểm tra.
-- Mô hình xuất JSON (hệ số / mảng cây), không pickle; suy luận khớp scikit-learn tới 1e-9.
+- `scripts/train_engagement_model.py` chỉ huấn luyện hồi quy logistic trên các nhóm doanh nghiệp tách rời 70/15/15, chọn ngưỡng trên tập kiểm định, đo một lần trên tập kiểm tra (chi tiết ở `docs/MEMBER-RENEWAL-TRAINING.md`).
+- Mô hình xuất JSON (hệ số, trung bình, độ lệch chuẩn, hệ số chặn), không pickle; suy luận khớp scikit-learn tới 1e-9.
 - Bảng `ai_engagement_models` (public), mỗi lúc một bản `is_active`. Bản huấn luyện trên dữ liệu mô phỏng mang cờ `synthetic` và trang hiển thị cảnh báo.
 - `POST /internal/ai/engagement/classify` chỉ cho insights-audit-service (kid Insights, scope `ai.engagement.classify`, đúng tenant). Vào: tối đa 500 hội viên `{subject_id, events_attended, community_participations, b2b_posts_published, b2b_connections_made (null = không áp dụng), previous_total, days_to_term_end}`. Ra: `NEEDS_ATTENTION | NORMAL | INSUFFICIENT_DATA`, xác suất, tối đa 3 lý do (đặc trưng có tác động mạnh nhất theo hồi quy logistic, cùng chiều quyết định; không lấy hoạt động không áp dụng), thông tin mô hình. Không có mô hình đang dùng → 503 `AI_ENGAGEMENT_MODEL_UNAVAILABLE`.
 

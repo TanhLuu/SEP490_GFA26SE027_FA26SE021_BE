@@ -10,7 +10,7 @@ Cặp model lưu trong ai_runtime_models. Các giá trị cách trả lời, đ�
 
 
 Platform-Tenant — nền tảng và hiệp hội.
-Super Admin xem tình trạng AI dùng chung, kiểm tra kết nối, thống kê và quản lý model phân loại LR/RF. Cấu hình model sinh văn bản do triển khai quản lý.
+Super Admin xem tình trạng AI dùng chung, kiểm tra kết nối, thống kê và quản lý model phân loại LR. Cấu hình model sinh văn bản do triển khai quản lý.
 
 Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ liệu hợp lệ của môi trường; ví dụ không phải kết quả chạy API.
 
@@ -1218,7 +1218,6 @@ Schema `array<AiEngagementModelResponse>` (ví dụ):
     "source": "Ví dụ",
     "synthetic": false,
     "isActive": true,
-    "selectedAlgorithm": "Ví dụ",
     "threshold": 1,
     "trainedThreshold": 1,
     "thresholdSource": "Ví dụ",
@@ -1256,7 +1255,6 @@ Schema `array<AiEngagementModelResponse>` (ví dụ):
 | `[].source` | Trường `Source` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `[].synthetic` | Trường `Synthetic` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `[].isActive` | Trường `IsActive` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `[].selectedAlgorithm` | Trường `SelectedAlgorithm` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `[].threshold` | Trường `Threshold` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `[].trainedThreshold` | Trường `TrainedThreshold` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `[].thresholdSource` | Trường `ThresholdSource` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -1438,9 +1436,6 @@ Body `body` — `AiEngagementTrainRequest`:
     "observationsPerCompany": 1,
     "seed": 1,
     "lrC": 1,
-    "rfTrees": 1,
-    "rfMaxDepth": 1,
-    "rfMinSamplesLeaf": 1,
     "targetPrecision": 1,
     "minimumRecall": 1,
     "maximumFlaggedShare": 1
@@ -1457,9 +1452,6 @@ Body `body` — `AiEngagementTrainRequest`:
 | `parameters.observationsPerCompany` | Trường `ObservationsPerCompany` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `parameters.seed` | Trường `Seed` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `parameters.lrC` | Trường `LrC` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.rfTrees` | Trường `RfTrees` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.rfMaxDepth` | Trường `RfMaxDepth` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.rfMinSamplesLeaf` | Trường `RfMinSamplesLeaf` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `parameters.targetPrecision` | Trường `TargetPrecision` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `parameters.minimumRecall` | Trường `MinimumRecall` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `parameters.maximumFlaggedShare` | Trường `MaximumFlaggedShare` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -1474,7 +1466,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   "source": "Ví dụ",
   "synthetic": false,
   "isActive": true,
-  "selectedAlgorithm": "Ví dụ",
   "threshold": 1,
   "trainedThreshold": 1,
   "thresholdSource": "Ví dụ",
@@ -1511,7 +1502,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `isActive` | Trường `IsActive` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `selectedAlgorithm` | Trường `SelectedAlgorithm` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `trainedThreshold` | Trường `TrainedThreshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `thresholdSource` | Trường `ThresholdSource` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -1697,7 +1687,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   "source": "Ví dụ",
   "synthetic": false,
   "isActive": true,
-  "selectedAlgorithm": "Ví dụ",
   "threshold": 1,
   "trainedThreshold": 1,
   "thresholdSource": "Ví dụ",
@@ -1734,7 +1723,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `isActive` | Trường `IsActive` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `selectedAlgorithm` | Trường `SelectedAlgorithm` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `trainedThreshold` | Trường `TrainedThreshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `thresholdSource` | Trường `ThresholdSource` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
@@ -2102,7 +2090,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   "source": "Ví dụ",
   "synthetic": false,
   "isActive": true,
-  "selectedAlgorithm": "Ví dụ",
   "threshold": 1,
   "trainedThreshold": 1,
   "thresholdSource": "Ví dụ",
@@ -2139,7 +2126,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `isActive` | Trường `IsActive` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `selectedAlgorithm` | Trường `SelectedAlgorithm` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `trainedThreshold` | Trường `TrainedThreshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `thresholdSource` | Trường `ThresholdSource` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |

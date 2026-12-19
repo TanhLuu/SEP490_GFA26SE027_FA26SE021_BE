@@ -239,7 +239,7 @@ page_count có thể null ở định dạng không xác định trang. Các gi�
 
 ### Validation
 
-Một file và tối đa 7 trường form, không lặp tên trường. Metadata tối đa 4096 byte mỗi trường. File mặc định ≤10 MiB; request multipart thêm tối đa 65536 byte overhead. Không OCR. Nguồn ASSOCIATION_DOCUMENT chỉ cho TXT/DOC/DOCX và mặc định ≤25 trang; các nguồn được phép khác có thể dùng PDF văn bản (mặc định ≤200 trang). DOC cần bộ chuyển đổi được cài trong môi trường. Với tài liệu hiệp hội, external_source_id phải bằng tenant và source_version là số nguyên dương tăng dần. Upload lặp cùng version/nội dung trả duplicate=true; cùng version/nội dung khác trả xung đột.
+Một file và tối đa 7 trường form, không lặp tên trường. Metadata tối đa 4096 byte mỗi trường. File mặc định ≤5 MiB; request multipart thêm tối đa 65536 byte overhead. Không OCR. Nguồn ASSOCIATION_DOCUMENT chỉ cho TXT/DOC/DOCX và mặc định ≤25 trang; các nguồn được phép khác có thể dùng PDF văn bản (mặc định ≤200 trang). DOC cần bộ chuyển đổi được cài trong môi trường. Với tài liệu hiệp hội, external_source_id phải bằng tenant và source_version là số nguyên dương tăng dần. Upload lặp cùng version/nội dung trả duplicate=true; cùng version/nội dung khác trả xung đột.
 
 Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
 
@@ -1897,7 +1897,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Dùng model Logistic Regression hoặc Random Forest đang hoạt động để phân loại nguy cơ không gia hạn từ bộ đếm hoạt động. Không gọi provider, không trừ hạn mức phân tích và không lưu output của lần phân loại.
+Dùng model Logistic Regression đang hoạt động để phân loại nguy cơ không gia hạn từ bộ đếm hoạt động. Không gọi provider, không trừ hạn mức phân tích và không lưu output của lần phân loại.
 
 ### API Specification
 
@@ -1967,7 +1967,6 @@ Content-Type: application/json
 {
   "model": {
     "model_version": "member-renewal-example-v1",
-    "algorithm": "logistic_regression",
     "threshold": 0.5,
     "applied_threshold": 0.5,
     "synthetic": true,
@@ -2001,7 +2000,6 @@ Content-Type: application/json
 | --- | --- | --- | --- | --- | --- |
 | `model` | Thông tin model đã áp dụng | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `model.model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
-| `model.algorithm` | Thuật toán áp dụng | `string` | Bắt buộc | Xem Validation | `"logistic_regression"` |
 | `model.threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `model.applied_threshold` | Ngưỡng thực tế của lần phân loại | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `model.synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |

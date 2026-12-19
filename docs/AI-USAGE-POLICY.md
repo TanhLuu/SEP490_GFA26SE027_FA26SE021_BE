@@ -44,4 +44,4 @@ Matching và embedding tài liệu không dùng lượt hỏi/phân tích. Tính
 
 Chatbot chỉ trả lời từ tài liệu ACTIVE được Company cấp quyền đọc. Không có công cụ đọc tài khoản, gói đang dùng, hạn thực tế, hóa đơn hoặc dữ liệu dịch vụ. Xác thực, entitlement và hạn mức tiếp tục được kiểm tra để quyết định quyền sử dụng.
 
-Mặc định AA lưu tối đa 5 tài liệu/hiệp hội, 25 trang quy đổi và 10 MB/tệp, định dạng TXT/DOC/DOCX; mỗi tệp tối đa 75.000 ký tự trích xuất (3.000 ký tự/trang). Client đọc giới hạn từ API. Ngữ cảnh 12.000 ký tự là trần mỗi lô đọc, còn phụ thuộc cửa sổ model. Một câu hỏi có thể đọc nhiều lô; không phải giới hạn số tài liệu/trang được lưu.
+Mặc định AA lưu tối đa 5 tài liệu/hiệp hội, 25 trang quy đổi và 5 MB/tệp, định dạng TXT/DOC/DOCX; mỗi tệp tối đa 75.000 ký tự trích xuất (3.000 ký tự/trang). Client đọc giới hạn từ API. Ngữ cảnh 12.000 ký tự là trần mỗi lô đọc, còn phụ thuộc cửa sổ model. Một câu hỏi có thể đọc nhiều lô; không phải giới hạn số tài liệu/trang được lưu.

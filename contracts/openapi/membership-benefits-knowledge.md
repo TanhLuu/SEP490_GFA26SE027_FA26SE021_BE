@@ -48,11 +48,9 @@ Prefix Gateway `/company-membership/api`.
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/activate?tenantId=` | `{version}` |
 | AA TENANT | DELETE `/association/knowledge-documents/{documentId}?tenantId=` | `{version}`; tắt riêng tài liệu |
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/purge?tenantId=` | `{version}`; 204. Xóa vĩnh viễn: tệp gốc, mọi phiên bản, đoạn và vector ở AI; giải phóng một chỗ trong giới hạn. AI lỗi → 503 `KNOWLEDGE_DOCUMENT_DELETE_INCOMPLETE`, tài liệu giữ INACTIVE với failureCode này, chỉ được thử xóa lại (kích hoạt/thay thế trả 409 `KNOWLEDGE_DOCUMENT_DELETING`). Tin nhắn chat đã có được giữ. |
-| AA TENANT | GET/PUT `/association/ai-policy?tenantId=` | đọc/lưu policy; muốn dùng mặc định thì lưu nội dung mặc định |
-| BO COMPANY | GET `/companies/{company}/tenants/{tenant}/ai/policy` | owner + membership ACTIVE; policy hiệu lực |
 
 Answer giữ route `/companies/{company}/tenants/{tenant}/ai/conversations/{conversation}/messages`
-Chỉ Business owner có Company ACTIVE và membership ACTIVE được chat. Không còn 3 API chat `/tenants/{tenant}/ai/conversations...` của AA. AA quản lý tài liệu/thông báo, không dùng màn chat tư vấn. Response thêm:
+Chỉ Business owner có Company ACTIVE và membership ACTIVE được chat. Không còn 3 API chat `/tenants/{tenant}/ai/conversations...` của AA. AA quản lý tài liệu, không dùng màn chat tư vấn. Câu lưu ý (`disclaimer`) và lời đáp khi không tìm thấy thông tin là nội dung cố định trong code (`AssistantNotices`), không có API xem/sửa. Response thêm:
 `citations:[{sourceType,externalSourceId,externalDocumentId,title,excerpt,score,sourceVersion}],disclaimer,noEvidence`.
 `executionId` chỉ nullable khi `noEvidence=true`, status SUCCEEDED, retrievedChunkCount=0, citations rỗng.
 Khi không có bằng chứng: không gọi model chat, không tính câu hỏi; tìm kiếm embedding không tính lượt, chỉ chịu giới hạn tải model.
@@ -91,7 +89,7 @@ nguyên. Khóa cache phân biệt cấu hình máy chủ và phiên bản xử l
 - Company→AI chỉ gửi source type tài liệu hiệp hội cùng association_document_ids ACTIVE của đúng tenant. Cả API hội thoại và stateless từ chối nguồn khác hoặc thiếu allowlist. Danh sách rỗng không cấp quyền tìm toàn bộ kho.
 - Chỉ nội dung tài liệu được dùng để trả lời: tra cứu, giải thích, tóm tắt, so sánh, câu hỏi tiếp nối bằng Việt/Anh. Không đọc hồ sơ hiệp hội, tài khoản, gói thực tế, thời hạn, hóa đơn hoặc dữ liệu dịch vụ. Nội dung chính sách gói trong văn bản vẫn thuộc phạm vi. Câu hỏi cần dữ liệu tài khoản được hướng dẫn kiểm tra màn nghiệp vụ, không trả trạng thái giả.
 - Đã bỏ owner_tool, ticket và POST /api/internal/assistant/account-context. Hợp đồng nội bộ từ chối field cũ; khi triển khai phải nâng Company (ngừng gửi tool) trước AI mới. Không bỏ xác thực, quyền đọc, entitlement/quota hoặc các API B2B/phân tích riêng.
-- Mặc định 5 tài liệu lưu/tenant, tính mọi trạng thái; 25 trang quy đổi/tệp; 10 MB/tệp; TXT/DOC/DOCX; tối đa 75.000 ký tự trích xuất. Trang quy đổi dùng 3.000 ký tự/trang, không là số trang citation. GET limits là nguồn cấu hình cho UI; thay file không chiếm thêm chỗ, xóa vĩnh viễn mới giải phóng chỗ.
+- Mặc định 5 tài liệu lưu/tenant, tính mọi trạng thái; 25 trang quy đổi/tệp; 5 MB/tệp; TXT/DOC/DOCX; tối đa 75.000 ký tự trích xuất. Trang quy đổi dùng 3.000 ký tự/trang, không là số trang citation. GET limits là nguồn cấu hình cho UI; thay file không chiếm thêm chỗ, xóa vĩnh viễn mới giải phóng chỗ.
 - LangChain dùng cho splitter và chat self-hosted; truy hồi hybrid vẫn do ứng dụng lọc tenant/quyền/version. Embedding/JSON schema dùng native transport. Tăng dung lượng kho không tăng context lên toàn bộ tài liệu.
 - Phiên bản prompt/memory/cache mới tách đáp án nghiệp vụ cũ; không xóa dữ liệu hoặc lịch sử chat. Tài liệu cũ giữ chunk và version, file mới/thay thế chia bằng LangChain. Chia lại tài liệu cũ bằng Thay thế từ file gốc để có sourceVersion mới.
 - citations giữ identity/version/excerpt thật. Mobile nhóm theo sourceType/externalSourceId/externalDocumentId/sourceVersion và hiển thị mọi đoạn trích riêng biệt, không chỉ đoạn đầu; không tự dựng trang, download URL hoặc gán citation cho từng câu. Citation là các đoạn nguồn cấp cho đáp án, cần đối chiếu để xác nhận.
