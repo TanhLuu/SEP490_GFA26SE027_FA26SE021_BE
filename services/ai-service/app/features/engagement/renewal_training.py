@@ -1,19 +1,25 @@
 """Train and compare Logistic Regression and Random Forest on company-disjoint splits (scikit-learn).
 
 Selection uses the validation companies only; the test companies are scored once, after selection. The selected
-model is served for the probability; the logistic regression is always kept to explain which features pushed it.
+model is served for the probability and explains it (forest path contributions or regression weights).
+Both models are trained with balanced class weights, which ranks members well but overstates how many leave; each is
+calibrated (Platt scaling) on out-of-fold predictions of the training companies, so validation and test stay unseen.
 The precision/recall of every candidate threshold on the validation companies is kept so an administrator can move
-the alert threshold knowing what it costs.
+the alert threshold knowing what it costs. Calibration quality is reported as Brier score and expected calibration
+error (ECE: the average gap between the predicted and the observed share of non-renewals).
 """
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import uuid
 
 from app.features.engagement.renewal_features import FEATURE_NAMES, FEATURE_VERSION, vector
-from app.features.engagement.renewal_model import FORMAT, probability, validate_artifact
+from app.features.engagement.renewal_model import FORMAT, calibrate, logit, probability, validate_artifact
 from app.features.engagement.synthetic_cohort import LabeledObservation
 
 MIN_ROWS, MIN_COMPANIES, MIN_PER_CLASS = 100, 30, 10
+# Folds of the training companies whose out-of-fold predictions fit the calibration.
+CALIBRATION_FOLDS = 5
+CALIBRATION_BINS = 10
 THRESHOLD_GRID = tuple(round(0.05 + 0.01 * i, 2) for i in range(91))
 # Company-disjoint split shares: train / validation (model + threshold choice) / test (reported once).
 TRAIN_SHARE, VALIDATION_SHARE = 0.7, 0.15
@@ -89,7 +95,40 @@ def _metrics(y, p, threshold):
             "precision": round(float(precision_score(y, labels, zero_division=0)), 4),
             "recall": round(float(recall_score(y, labels, zero_division=0)), 4),
             "brier": round(float(brier_score_loss(y, p)), 4),
-            "average_precision": round(float(average_precision_score(y, p)), 4)}
+            "average_precision": round(float(average_precision_score(y, p)), 4),
+            "ece": round(expected_calibration_error(y, p), 4)}
+
+
+def expected_calibration_error(y, p, bins: int = CALIBRATION_BINS) -> float:
+    """Average |predicted - observed| non-renewal share over equal-width probability bins, weighted by bin size."""
+    import numpy as np
+    y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
+    index = np.minimum((p * bins).astype(int), bins - 1)
+    return float(sum(abs(y[index == b].mean() - p[index == b].mean()) * (index == b).mean()
+                     for b in range(bins) if (index == b).any()))
+
+
+def _calibration(model, X, y, groups):
+    """Platt scaling fitted on out-of-fold predictions of the training companies, or None when it cannot be fitted."""
+    import numpy as np
+    from sklearn.base import clone
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import GroupKFold
+    folds = min(CALIBRATION_FOLDS, len(set(groups)))
+    if folds < 2:
+        return None
+    oof = np.zeros(len(y))
+    for fit_i, held_i in GroupKFold(n_splits=folds).split(X, y, groups):
+        if len(set(y[fit_i])) < 2:
+            return None
+        fold = clone(model).fit(X[fit_i], y[fit_i])
+        oof[held_i] = fold.predict_proba(X[held_i])[:, list(fold.classes_).index(1)]
+    if len(set(y)) < 2:
+        return None
+    scaler = LogisticRegression(C=1e6, max_iter=1000).fit(np.asarray([[logit(p)] for p in oof]), y)
+    a, b = float(scaler.coef_[0][0]), float(scaler.intercept_[0])
+    # A non-increasing map would reverse the ranking; serve the uncalibrated model instead.
+    return {"method": "sigmoid", "a": a, "b": b} if a > 0 else None
 
 
 def _curve(y, p) -> list[dict]:
@@ -111,11 +150,13 @@ def choose_threshold(curve, parameters):
                 and 0 < point["flagged_share"] <= parameters.maximum_flagged_share]
     if eligible:
         return max(eligible, key=lambda p: (p["recall"], p["precision"], -p["flagged_share"], p["threshold"])), True
-    # Keep a preview, but explicitly fail activation when no threshold meets the care targets.
-    return max(curve, key=lambda p: (p["f1"], p["precision"], -p["flagged_share"], p["threshold"])), False
+    # Keep a preview, but explicitly fail activation when no threshold meets the care targets. The care capacity (the
+    # largest share of members staff can follow up) still bounds the preview: the best F1 among thresholds within it.
+    within = [point for point in curve if 0 < point["flagged_share"] <= parameters.maximum_flagged_share] or curve
+    return max(within, key=lambda p: (p["f1"], p["precision"], -p["flagged_share"], p["threshold"])), False
 
 
-def _export(name, model):
+def _export(name, model, calibration=None):
     if name == "logistic_regression":
         scaler, estimator = model.named_steps["scale"], model.named_steps["model"]
         body = {"coefficients": estimator.coef_[0].tolist(), "intercept": float(estimator.intercept_[0]),
@@ -129,8 +170,11 @@ def _export(name, model):
                           "feature": tree.feature.tolist(), "threshold": tree.threshold.tolist(),
                           "probability": (values[:, positive] / values.sum(axis=1)).tolist()})
         body = {"trees": trees}
-    return validate_artifact({"format": FORMAT, "feature_version": FEATURE_VERSION, "feature_names": list(FEATURE_NAMES),
-                              "kind": name, "model": body})
+    artifact = {"format": FORMAT, "feature_version": FEATURE_VERSION, "feature_names": list(FEATURE_NAMES),
+                "kind": name, "model": body}
+    if calibration is not None:
+        artifact["calibration"] = calibration
+    return validate_artifact(artifact)
 
 
 def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None = None,
@@ -143,7 +187,8 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
     from sklearn.preprocessing import StandardScaler
 
     parameters = parameters or TrainingParameters(**({"seed": seed} if seed is not None else {}))
-    samples = [(row.company_key, vector(row.observation), row.non_renewal, row.observed_on) for row in rows]
+    samples = [(row.company_key, vector(row.observation, association=row.association), row.non_renewal, row.observed_on)
+               for row in rows]
     samples = [s for s in samples if s[1] is not None]
     labels = [s[2] for s in samples]
     if (len(samples) < MIN_ROWS or len({s[0] for s in samples}) < MIN_COMPANIES
@@ -167,18 +212,22 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
         "random_forest": RandomForestClassifier(n_estimators=parameters.rf_trees, max_depth=parameters.rf_max_depth,
             min_samples_leaf=parameters.rf_min_samples_leaf, class_weight="balanced", n_jobs=1, random_state=parameters.seed),
     }
-    validation_p = {}
+    validation_p, calibrations = {}, {}
+    train_groups = [samples[i][0] for i in train_i]
     for name, model in candidates.items():
+        calibrations[name] = _calibration(model, X[train_i], y[train_i], train_groups)
         model.fit(X[train_i], y[train_i])
-        validation_p[name] = model.predict_proba(X[validation_i])[:, list(model.classes_).index(1)]
+        scaled = {"calibration": calibrations[name]} if calibrations[name] else {}
+        validation_p[name] = np.asarray([calibrate(scaled, p) for p in
+                                         model.predict_proba(X[validation_i])[:, list(model.classes_).index(1)]])
     selected = max(candidates, key=lambda name: roc_auc_score(y[validation_i], validation_p[name]))
     curve = _curve(y[validation_i], validation_p[selected])
     point, targets_met = choose_threshold(curve, parameters)
     threshold = point["threshold"]
     artifacts, metrics = {}, {}
     for name, model in candidates.items():
-        artifact = _export(name, model)
-        expected = model.predict_proba(X[test_i])[:, list(model.classes_).index(1)]
+        artifact = _export(name, model, calibrations[name])
+        expected = np.asarray([calibrate(artifact, p) for p in model.predict_proba(X[test_i])[:, list(model.classes_).index(1)]])
         actual = np.asarray([probability(artifact, tuple(row)) for row in X[test_i]])
         if float(np.max(np.abs(expected - actual))) > 1e-9:
             raise ValueError("JSON inference differs from the fitted model.")
@@ -189,7 +238,8 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
     baseline = DummyClassifier(strategy="prior").fit(X[train_i], y[train_i])
     metrics["baseline"] = {name: _metrics(y[index], baseline.predict_proba(X[index])[:, 1], threshold)
                            for name, index in (("validation", validation_i), ("test", test_i))}
-    metrics["quality"] = {"validation": {"protocol": 2, "temporal_split": int(temporal), "targets_met": int(targets_met)}}
+    metrics["quality"] = {"validation": {"protocol": 3, "temporal_split": int(temporal), "targets_met": int(targets_met),
+                                         "calibrated": int(calibrations[selected] is not None)}}
     metrics["data"] = {name: {"rows": len(index), "companies": len({samples[i][0] for i in index}),
         "non_renewals": int(y[index].sum())} for name, index in (("train", train_i), ("validation", validation_i), ("test", test_i))}
     version = "renewal-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]

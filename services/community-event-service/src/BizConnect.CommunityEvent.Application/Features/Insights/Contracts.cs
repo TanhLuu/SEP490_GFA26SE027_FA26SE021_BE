@@ -22,4 +22,16 @@ public interface IEngagementSignalStore
     Task<EngagementSignalData> ReadAsync(ReadEngagementSignalsQuery request, CancellationToken ct);
 }
 
+/// <summary>
+/// What the member can still take part in now, for the association's "việc nên làm": titles and dates of published events,
+/// open surveys and votes only. No answers, ballots, attendees or other members leave this service.
+/// </summary>
+public sealed record MemberOpenItem(Guid Id, string Title, DateTimeOffset? StartsAt, DateTimeOffset? ClosesAt);
+public sealed record MemberOpenOpportunities(Guid TenantId, Guid CompanyId, DateTimeOffset CapturedAt,
+    IReadOnlyList<MemberOpenItem> Events, IReadOnlyList<MemberOpenItem> Surveys, IReadOnlyList<MemberOpenItem> Votes);
+public interface IMemberOpportunityStore
+{
+    Task<MemberOpenOpportunities> ReadAsync(Queries.ReadMemberOpportunities.ReadMemberOpportunitiesQuery request, CancellationToken ct);
+}
+
 public sealed record EngagementSignalData(DateTimeOffset CapturedAt, int Attended, int Surveys, int Votes, int EventOpportunities, int SurveyOpportunities, int VotingOpportunities);

@@ -19,6 +19,7 @@ using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.Get
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementTrainingData;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSettings;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementNarrativeJob;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetMemberCareActions;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
 using BizConnect.InsightsAudit.Application.Features.Reports.Queries.GetReport;
 using MediatR;
@@ -132,4 +133,7 @@ public sealed class EngagementController(ISender mediator) : ControllerBase
     /// <summary>"Làm mới dữ liệu" in a member's detail: refreshes that member only, at most every 30 seconds, without AI text.</summary>
     [HttpPost("{companyId:guid}/refresh")]
     public Task<EngagementRefreshResult> RefreshMember(Guid tenantId,Guid companyId,CancellationToken ct)=>mediator.Send(new RefreshMemberEngagementCommand(tenantId,companyId),ct);
+    /// <summary>"Việc nên làm" of one member: fixed rules over open events, surveys, votes, business needs and the term end. No AI.</summary>
+    [HttpGet("{companyId:guid}/care-actions")]
+    public Task<MemberCareActionsView> CareActions(Guid tenantId,Guid companyId,CancellationToken ct)=>mediator.Send(new GetMemberCareActionsQuery(tenantId,companyId),ct);
 }

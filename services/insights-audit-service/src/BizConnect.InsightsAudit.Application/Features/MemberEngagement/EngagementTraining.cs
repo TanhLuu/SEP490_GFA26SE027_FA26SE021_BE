@@ -45,11 +45,15 @@ public sealed record EngagementTrainingDataView(int Rows, int Companies, int Non
 /// </summary>
 public static class EngagementTrainingData
 {
-    public const string Header = "company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal,observed_on,outcome_source";
+    public const string Header = "company_key,events_attended,community_participations,b2b_posts_published,b2b_connections_made,previous_total,days_to_term_end,non_renewal,observed_on,outcome_source,"
+        + "events_offered,community_offered,association_members,association_events_attended,association_events_offered,"
+        + "association_community_participations,association_community_offered,association_b2b_activity,association_total_activity";
     public const int MaxRows = 30_000;
     public const int ObservedAfterDays = 30;
+    /// <summary>EventsOffered, CommunityOffered and Association are empty for observations made before association comparison.</summary>
     public sealed record Row(string CompanyKey, int? EventsAttended, int? CommunityParticipations, int? B2BPostsPublished,
-        int? B2BConnectionsMade, int PreviousTotal, int DaysToTermEnd, int NonRenewal, DateOnly ObservedOn);
+        int? B2BConnectionsMade, int PreviousTotal, int DaysToTermEnd, int NonRenewal, DateOnly ObservedOn,
+        int? EventsOffered = null, int? CommunityOffered = null, AssociationAverages? Association = null);
 
     private sealed record Observation(MemberEngagementFlag Flag, FlagFeatures Features, DateOnly TermEnd);
 
@@ -73,9 +77,10 @@ public static class EngagementTrainingData
                 .OrderBy(o => Math.Abs(o.Features.DaysToTermEnd!.Value - 30)).FirstOrDefault();
             if (seen is null) continue;
             int? Count(string code) => seen.Features.Activities.SingleOrDefault(a => a.Code == code)?.Current;
+            int? Offered(string code) => seen.Features.Activities.SingleOrDefault(a => a.Code == code)?.Offered;
             rows.Add(new(Key(outcome.CompanyId), Count("EVENTS_ATTENDED"), Count("COMMUNITY_PARTICIPATIONS"),
                 Count("B2B_POSTS_PUBLISHED"), Count("B2B_CONNECTIONS_MADE"), seen.Features.PreviousTotal, seen.Features.DaysToTermEnd!.Value,
-                outcome.NonRenewal, seen.Flag.PeriodDate));
+                outcome.NonRenewal, seen.Flag.PeriodDate, Offered("EVENTS_ATTENDED"), Offered("COMMUNITY_PARTICIPATIONS"), seen.Features.Association));
         }
         return rows.Count <= MaxRows ? rows : rows.TakeLast(MaxRows).ToArray();
     }
@@ -86,12 +91,17 @@ public static class EngagementTrainingData
     public static string Csv(IReadOnlyList<Row> rows)
     {
         static string N(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "";
+        static string D(double? value) => value?.ToString("0.####", CultureInfo.InvariantCulture) ?? "";
         var text = new StringBuilder(Header).Append('\n');
         foreach (var r in rows)
             text.Append(r.CompanyKey).Append(',').Append(N(r.EventsAttended)).Append(',').Append(N(r.CommunityParticipations)).Append(',')
                 .Append(N(r.B2BPostsPublished)).Append(',').Append(N(r.B2BConnectionsMade)).Append(',').Append(N(r.PreviousTotal)).Append(',')
                 .Append(N(r.DaysToTermEnd)).Append(',').Append(N(r.NonRenewal)).Append(',')
-                .Append(r.ObservedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(",PAID_MEMBERSHIP_TERMS_V1\n");
+                .Append(r.ObservedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(",PAID_MEMBERSHIP_TERMS_V1,")
+                .Append(N(r.EventsOffered)).Append(',').Append(N(r.CommunityOffered)).Append(',').Append(N(r.Association?.Members)).Append(',')
+                .Append(D(r.Association?.EventsAttended)).Append(',').Append(D(r.Association?.EventsOffered)).Append(',')
+                .Append(D(r.Association?.CommunityParticipations)).Append(',').Append(D(r.Association?.CommunityOffered)).Append(',')
+                .Append(D(r.Association?.B2BActivity)).Append(',').Append(D(r.Association?.TotalActivity)).Append('\n');
         return text.ToString();
     }
 }

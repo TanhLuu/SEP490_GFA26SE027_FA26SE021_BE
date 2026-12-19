@@ -57,7 +57,7 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
             var evidence=MemberAssessmentContract.Facts(preparation);
             ReportingRules.Require(evidence.TenantId==tenant && evidence.CompanyId==company,"AI_SCOPE_MISMATCH",InsightsFailureKind.Unavailable);
             MemberAssessmentContract.Validate(result.Assessment!);
-            return result with { EngagementLevel="UNKNOWN", RationaleText=string.Join("\n",result.Assessment!.SuggestedActions), Facts=evidence };
+            return result with { EngagementLevel="UNKNOWN", RationaleText=string.Join("\n",result.Assessment!.Observations), Facts=evidence };
         }
         catch (HttpRequestException) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_DEPENDENCY_UNAVAILABLE"); }
         catch (IOException) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_DEPENDENCY_UNAVAILABLE"); }

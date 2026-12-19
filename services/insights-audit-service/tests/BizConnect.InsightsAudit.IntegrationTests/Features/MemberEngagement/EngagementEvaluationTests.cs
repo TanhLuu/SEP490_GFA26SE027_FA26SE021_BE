@@ -243,7 +243,7 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
                 activities));
         }
 
-        public Task<ClassificationBatch> ClassifyAsync(Guid tenantId, IReadOnlyList<MemberSignals> signals, double? threshold, CancellationToken ct)
+        public Task<ClassificationBatch> ClassifyAsync(Guid tenantId, IReadOnlyList<MemberSignals> signals, double? threshold, AssociationAverages? association, CancellationToken ct)
         {
             Classified.AddRange(signals.Select(signal => signal.CompanyId));
             var model = new EngagementModelView("renewal-test", "random_forest", 0.5, true, clock.Now, 600, new Dictionary<string, double>());

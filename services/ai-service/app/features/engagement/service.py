@@ -112,7 +112,9 @@ class EngagementAnalysisService:
 
         async def persist(session, execution_id, content):
             value = json.loads(content)  # Already strictly validated/normalized.
-            rationale = "\n".join(value["suggested_actions"]) if assessment_mode else value["rationale"]
+            if assessment_mode:
+                value = {"observations": value["observations"]}  # Actions come from Insights' rules, never from the model.
+            rationale = "\n".join(value["observations"]) if assessment_mode else value["rationale"]
             session.add(model(tenant_id=request.tenant_id, subject_type=request.subject_type,
                 external_subject_id=request.external_subject_id, subject_version=request.subject_version,
                 execution_id=execution_id, idempotency_key=request.idempotency_key, input_fingerprint=fingerprint,

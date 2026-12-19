@@ -106,6 +106,7 @@ public static class DependencyInjection
         services.AddHostedService<MemberBenefitBaselineWorker>();
         services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IInsightsReader,InsightsReader>();
         services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IEngagementSignalReader,EngagementSignalReader>();
+        services.AddScoped<BizConnect.B2BNetworking.Application.Features.Insights.IMemberTradeOpportunityReader,MemberTradeOpportunityReader>();
         services.AddScoped<B2BNetworkingSeed>();
         return services;
     }

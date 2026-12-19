@@ -10,9 +10,10 @@ public sealed record MemberAssessmentFacts(Guid TenantId, Guid CompanyId, Guid M
     DateTimeOffset? MembershipEndsAt, bool AlreadyRenewed, int? ActiveSellPosts, bool FinancialRead,
     int? OverdueInvoices, DateTimeOffset? OldestDueAt, IReadOnlyList<MemberActivity> Activities,
     MemberClassificationFact? ModelClassification = null);
-/// <summary>The trained classifier's latest result for this membership, so suggestions address its reasons.</summary>
+/// <summary>The trained classifier's latest result for this membership, so the observations can state its reasons.</summary>
 public sealed record MemberClassificationFact(string Result, IReadOnlyList<string> Reasons, DateTimeOffset EvaluatedAt);
-public sealed record MemberAssessment(IReadOnlyList<string> Observations, IReadOnlyList<string> SuggestedActions);
+/// <summary>The AI describes what was recorded. What to do about it comes from <see cref="CareActionRules"/>, never from the AI.</summary>
+public sealed record MemberAssessment(IReadOnlyList<string> Observations);
 public sealed record StoredMemberAssessment(string Version, MemberAssessmentFacts Facts, MemberAssessment Assessment);
 public interface IEngagementAssessmentFacts
 {
@@ -22,7 +23,9 @@ public interface IEngagementAssessmentFacts
 
 public static class MemberAssessmentContract
 {
-    public const string Version = "member-support-v2";
+    public const string Version = "member-support-v3";
+    // v2 also held AI-written suggestions: its observations still read the same, the suggestions are no longer shown.
+    private const string WithSuggestions = "member-support-v2";
     public static readonly string[] Codes = ["EVENTS_ATTENDED", "COMMUNITY_PARTICIPATIONS", "B2B_POSTS_PUBLISHED", "B2B_CONNECTIONS_MADE"];
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) } };
     private static readonly JsonSerializerOptions Snake = new() {Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, PropertyNamingPolicy=JsonNamingPolicy.SnakeCaseLower};
@@ -46,8 +49,7 @@ public static class MemberAssessmentContract
     public static void Validate(MemberAssessment value)
     {
         static bool Text(string? value)=>!string.IsNullOrWhiteSpace(value) && value.Length<=1200;
-        ReportingRules.Require(value.Observations is {Count:>0 and <=6} && value.Observations.All(Text)
-            && value.SuggestedActions is {Count:>0 and <=3} && value.SuggestedActions.All(Text),"AI_ENGAGEMENT_INVALID_RESPONSE",InsightsFailureKind.BadDependency);
+        ReportingRules.Require(value.Observations is {Count:>0 and <=6} && value.Observations.All(Text),"AI_ENGAGEMENT_INVALID_RESPONSE",InsightsFailureKind.BadDependency);
     }
 
     public static StoredMemberAssessment? Read(string? text)
@@ -55,7 +57,7 @@ public static class MemberAssessmentContract
         if(text is null)return null;
         try {
             var value=JsonSerializer.Deserialize<StoredMemberAssessment>(text,Json);
-            if(value?.Version!=Version || value.Facts is null || value.Assessment is null)return null;
+            if(value?.Version is not (Version or WithSuggestions) || value.Facts is null || value.Assessment is null)return null;
             Validate(value.Assessment);return value;
         }
         catch(JsonException){return null;}

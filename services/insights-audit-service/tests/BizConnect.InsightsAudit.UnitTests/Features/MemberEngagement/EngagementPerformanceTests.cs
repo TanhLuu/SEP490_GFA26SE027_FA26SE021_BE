@@ -10,6 +10,8 @@ using Xunit;
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement;
 
 /// <summary>The optimisations change how fast and how often sources are read, never what a member is classified as.</summary>
+// SigningKey keeps one key for the process: the classes that sign with their own key must not run at the same time.
+[Collection("signing-key")]
 public sealed class EngagementPerformanceTests
 {
     private static (FakeFacts Facts, EngagementMember[] Roster, Guid Down) Association(int members)

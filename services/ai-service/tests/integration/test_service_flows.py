@@ -10,6 +10,7 @@ from sqlalchemy import func, select, text
 from app.db.base import utc_now
 from app.db.tenancy import tenant_scope
 from app.features.engagement.renewal_dataset import COLUMNS
+from app.features.engagement.synthetic_cohort import SYNTHETIC_COHORT_VERSION
 from app.models import AiContextDocument, AiContextEmbedding, AiExecution
 from app.models.engagement_model import AiEngagementModel
 
@@ -98,7 +99,7 @@ async def test_supported_training_source_persists_real_trained_model(ai_host, so
     assert model["training_rows"] >= 100 and model["created_by_account_id"] == actor
     assert model["selected_algorithm"] in {"logistic_regression", "random_forest"}
     if source == "SYNTHETIC":
-        assert model["parameters"]["synthetic_cohort_version"] == 2
+        assert model["parameters"]["synthetic_cohort_version"] == SYNTHETIC_COHORT_VERSION
         assert model["training_rows"] == 600
     else:
         assert "synthetic_cohort_version" not in model["parameters"]
@@ -111,10 +112,13 @@ async def test_supported_training_source_persists_real_trained_model(ai_host, so
 async def test_activated_model_classifies_activity_and_missing_signals_without_provider(ai_host):
     tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS")
     subjects = [str(uuid4()) for _ in range(3)]
-    body = {"tenant_id": str(tenant), "threshold": 0.5, "members": [
-        {"subject_id": subjects[0], "events_attended": 12, "community_participations": 8,
-         "b2b_posts_published": 10, "b2b_connections_made": 6, "previous_total": 8, "days_to_term_end": 360},
-        {"subject_id": subjects[1], "events_attended": 0, "community_participations": 0,
+    # Members are judged against their association's average member, as Insights sends it.
+    body = {"tenant_id": str(tenant), "threshold": 0.5, "association": {
+        "members": 20, "events_attended": 2, "events_offered": 4, "community_participations": 1.5, "community_offered": 3,
+        "b2b_activity": 1.5, "total_activity": 5}, "members": [
+        {"subject_id": subjects[0], "events_attended": 4, "community_participations": 3, "events_offered": 4, "community_offered": 3,
+         "b2b_posts_published": 3, "b2b_connections_made": 2, "previous_total": 8, "days_to_term_end": 360},
+        {"subject_id": subjects[1], "events_attended": 0, "community_participations": 0, "events_offered": 4, "community_offered": 3,
          "b2b_posts_published": 0, "b2b_connections_made": 0, "previous_total": 17, "days_to_term_end": 6},
         {"subject_id": subjects[2], "events_attended": None, "community_participations": None,
          "b2b_posts_published": None, "b2b_connections_made": None, "previous_total": 0, "days_to_term_end": 6},
@@ -144,6 +148,7 @@ async def test_activated_model_classifies_activity_and_missing_signals_without_p
     active, quiet, missing = result["members"]
     assert active["classification"] == "NORMAL" and active["probability"] < 0.5
     assert quiet["classification"] == "NEEDS_ATTENTION" and quiet["probability"] >= 0.5
+    assert result["model"]["calibrated"] and {"brier", "ece"} <= set(result["model"]["test_metrics"])
     assert (missing["classification"], missing["probability"], missing["reasons"]) == ("INSUFFICIENT_DATA", None, [])
     assert not ai_host.models.calls
 

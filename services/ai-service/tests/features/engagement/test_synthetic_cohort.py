@@ -35,9 +35,10 @@ def test_current_and_previous_windows_respect_membership_coverage():
 
 
 def test_window_without_membership_has_no_activity_opportunities():
-    counts = synthetic_cohort._activity_window(Random(26), 0, 5.0, 0, (0.0,) * len(ACTIVITY_FEATURES))
+    counts, offered = synthetic_cohort._activity_window(Random(26), 0, 5.0, 0, (0.0,) * len(ACTIVITY_FEATURES))
 
     assert counts == dict.fromkeys(ACTIVITY_FEATURES)
+    assert offered == dict.fromkeys(ACTIVITY_FEATURES, 0)
 
 
 def test_renewal_outcome_is_independent_of_how_sampled_counts_are_reported(monkeypatch):
@@ -45,7 +46,8 @@ def test_renewal_outcome_is_independent_of_how_sampled_counts_are_reported(monke
     original = synthetic_cohort._activity_window
 
     def without_recorded_participation(*args):
-        return {name: None if count is None else 0 for name, count in original(*args).items()}
+        counts, offered = original(*args)
+        return {name: None if count is None else 0 for name, count in counts.items()}, offered
 
     monkeypatch.setattr(synthetic_cohort, "_activity_window", without_recorded_participation)
     revised = synthetic_cohort.generate(50, 2, seed=26)
@@ -67,3 +69,18 @@ def test_small_cohort_keeps_both_labels_in_company_disjoint_splits():
     assert all({labels[index] for index in part} == {0, 1} for part in parts)
     companies = [{groups[index] for index in part} for part in parts]
     assert sum(len(part) for part in companies) == len(set(groups))
+
+
+def test_most_associations_offer_a_few_activities_a_month_and_offers_are_recorded():
+    rows = synthetic_cohort.generate(400, 3, seed=26)
+    events = sorted(row.observation.events_offered for row in rows)
+    surveys = sorted(row.observation.community_offered for row in rows)
+
+    # Like the associations on BizConnect: a typical member is offered a few events and surveys a month, a few many more.
+    assert events[len(events) // 2] <= 3 and surveys[len(surveys) // 2] <= 4
+    assert events[-1] >= 6 and surveys[-1] >= 8
+    for row in rows:
+        o = row.observation
+        assert (o.events_attended is None) == (o.events_offered == 0)
+        assert o.events_attended is None or o.events_attended <= o.events_offered
+        assert o.community_participations is None or o.community_participations <= o.community_offered

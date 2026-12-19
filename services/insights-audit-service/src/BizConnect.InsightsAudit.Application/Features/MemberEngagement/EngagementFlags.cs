@@ -6,22 +6,29 @@ using BizConnect.InsightsAudit.Domain.Rules;
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 
 public sealed record FlagReason(string Code, string Effect, string Text);
-public sealed record FlagActivity(string Code, int? Current, int? Previous);
-/// <summary>What a classification was made from, kept with the flag so the page shows the same numbers.</summary>
+/// <summary>Offered: events / surveys and votes open to the member in the window (null = not reported or not applicable).</summary>
+public sealed record FlagActivity(string Code, int? Current, int? Previous, int? Offered = null);
+/// <summary>
+/// What a classification was made from, kept with the flag so the page shows the same numbers. Association: the average
+/// member the classifier compared it with (null before association comparison, or when nobody could be compared).
+/// </summary>
 public sealed record FlagFeatures(IReadOnlyList<FlagActivity> Activities, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed,
-    bool DemoHistory = false, string? DemoDataset = null);
+    bool DemoHistory = false, string? DemoDataset = null, AssociationAverages? Association = null);
 
 public sealed record ClassifierReason(string Feature, string Effect, double Weight);
 public sealed record ClassifiedMember(Guid CompanyId, EngagementClassification Classification, double? Probability, IReadOnlyList<ClassifierReason> Reasons);
+/// <param name="Calibrated">The probability is calibrated: about that share of similar members did not renew (training data).</param>
 public sealed record EngagementModelView(string ModelVersion, string Algorithm, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
-    int TrainingRows, IReadOnlyDictionary<string, double> TestMetrics, double? AppliedThreshold = null);
+    int TrainingRows, IReadOnlyDictionary<string, double> TestMetrics, double? AppliedThreshold = null, bool Calibrated = false);
 public sealed record ClassificationBatch(EngagementModelView Model, IReadOnlyList<ClassifiedMember> Members);
 
 /// <summary>The trained Logistic Regression / Random Forest classifier of the AI service.</summary>
 public interface IEngagementClassifier
 {
     /// <param name="threshold">The association's own alert threshold; null uses the model's.</param>
-    Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct);
+    /// <param name="association">The association's average member each member is compared with; null compares with an average member.</param>
+    Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, AssociationAverages? association,
+        CancellationToken ct);
 }
 
 public interface IEngagementFlagStore
@@ -84,13 +91,27 @@ public static class EngagementSignals
     {
         int? Current(string code) => current.Activities.Single(a => a.Code == code) is var a && a.Available ? (int)a.Count : null;
         int Previous(string code) => (int)previous.Activities.Single(a => a.Code == code).Count;
-        int? days = current.MembershipEndsAt is { } end ? Math.Max(0, (int)Math.Ceiling((end - now).TotalDays)) : null;
+        // Only events and surveys/votes have counted opportunities; none is reported for an activity that did not apply.
+        int? Offered(string code) => current.Activities.Single(a => a.Code == code) is { Available: true, Opportunities: { } n } ? (int)n : null;
+        int? days = current.MembershipEndsAt is { } end ? EngagementFlagRules.DaysLeft(end, now) : null;
         var codes = MemberAssessmentContract.Codes;
         var previousTotal = codes.Sum(Previous);
         var signals = new MemberSignals(current.CompanyId, Current("EVENTS_ATTENDED"), Current("COMMUNITY_PARTICIPATIONS"),
-            Current("B2B_POSTS_PUBLISHED"), Current("B2B_CONNECTIONS_MADE"), previousTotal, days, current.AlreadyRenewed);
-        return (signals, new(codes.Select(c => new FlagActivity(c, Current(c), Previous(c))).ToArray(), previousTotal, days, current.AlreadyRenewed));
+            Current("B2B_POSTS_PUBLISHED"), Current("B2B_CONNECTIONS_MADE"), previousTotal, days, current.AlreadyRenewed,
+            Offered("EVENTS_ATTENDED"), Offered("COMMUNITY_PARTICIPATIONS"));
+        return (signals, new(codes.Select(c => new FlagActivity(c, Current(c), Previous(c), Offered(c))).ToArray(), previousTotal, days, current.AlreadyRenewed));
     }
+}
+
+/// <summary>
+/// The association's average member saved by its last evaluation, read from the newest of the members' flags that
+/// carries one. Flags stored before the comparison existed carry none (and no offered counts to rebuild it from).
+/// </summary>
+public static class EngagementPeers
+{
+    public static AssociationAverages? FromFlags(IEnumerable<MemberEngagementFlag> flags) =>
+        flags.OrderByDescending(f => f.EvaluatedAt).Select(f => EngagementFlagJson.Features(f.FeaturesJson)?.Association)
+            .FirstOrDefault(a => a is not null);
 }
 
 /// <summary>Vietnamese reasons from the classifier's strongest features, quoting the member's own numbers.</summary>
@@ -108,21 +129,41 @@ public static class EngagementFlagText
         ? new(reason, "LOWERS", "Đã gia hạn kỳ hội viên tiếp theo.")
         : new(reason, "NONE", "Trong 30 ngày qua không có hoạt động nào áp dụng cho hội viên, chưa đủ dữ liệu để phân loại.");
 
+    private static readonly System.Globalization.CultureInfo Vietnamese = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    private static string Average(double value) => value.ToString("0.##", Vietnamese);
+
     public static FlagReason? Reason(ClassifierReason reason, FlagFeatures features)
     {
         var current = features.Activities.Sum(a => a.Current ?? 0);
+        var peers = features.Association;
         if (Activities.TryGetValue(reason.Feature, out var activity))
         {
-            var count = features.Activities.Single(a => a.Code == activity.Code).Current ?? 0;
-            return new(reason.Feature, reason.Effect, $"{count} {activity.Label} trong 30 ngày qua.");
+            var item = features.Activities.Single(a => a.Code == activity.Code);
+            var count = item.Current ?? 0;
+            // With the association's average, the reason says what the member is compared with.
+            return (activity.Code, item.Offered, peers) switch
+            {
+                ("EVENTS_ATTENDED", { } offered, { } p) => new(reason.Feature, reason.Effect,
+                    $"Tham dự {count}/{offered} sự kiện mở cho hội viên trong 30 ngày qua (trung bình hiệp hội {Average(p.EventsAttended)}/{Average(p.EventsOffered)})."),
+                ("COMMUNITY_PARTICIPATIONS", { } offered, { } p) => new(reason.Feature, reason.Effect,
+                    $"Tham gia {count}/{offered} khảo sát/biểu quyết trong 30 ngày qua (trung bình hiệp hội {Average(p.CommunityParticipations)}/{Average(p.CommunityOffered)})."),
+                _ => new(reason.Feature, reason.Effect, $"{count} {activity.Label} trong 30 ngày qua.")
+            };
         }
+        int B2B() => features.Activities.Where(a => a.Code is "B2B_POSTS_PUBLISHED" or "B2B_CONNECTIONS_MADE").Sum(a => a.Current ?? 0);
         return reason.Feature switch
         {
+            "b2b_vs_association" when peers is not null => new(reason.Feature, reason.Effect,
+                $"{B2B()} bài đăng và kết nối giao thương trong 30 ngày qua (trung bình hiệp hội {Average(peers.B2BActivity)})."),
+            "activity_vs_association" when peers is not null => new(reason.Feature, reason.Effect,
+                $"Tổng {current} lượt hoạt động trong 30 ngày qua (trung bình hiệp hội {Average(peers.TotalActivity)} lượt)."),
+            "activity_change" when current == 0 && features.PreviousTotal == 0 => new(reason.Feature, reason.Effect,
+                "Không có hoạt động nào trong cả 60 ngày qua."),
             "activity_change" => new(reason.Feature, reason.Effect, current < features.PreviousTotal
                 ? $"Hoạt động giảm: 30 ngày trước {features.PreviousTotal} lượt, 30 ngày qua {current} lượt."
                 : $"Hoạt động giữ hoặc tăng: 30 ngày trước {features.PreviousTotal} lượt, 30 ngày qua {current} lượt."),
-            "months_to_term_end" => new(reason.Feature, reason.Effect, features.DaysToTermEnd is { } days
-                ? $"Kỳ hội viên kết thúc sau {days} ngày." : "Chưa có ngày kết thúc kỳ hội viên."),
+            "months_to_term_end" when features.DaysToTermEnd is { } days => new(reason.Feature, reason.Effect,
+                reason.Effect == "RAISES" ? $"Kỳ hội viên sắp kết thúc: còn {days} ngày." : $"Kỳ hội viên còn {days} ngày mới kết thúc."),
             _ => null
         };
     }

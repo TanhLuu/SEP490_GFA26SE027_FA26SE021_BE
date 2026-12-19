@@ -2,12 +2,33 @@ using BizConnect.InsightsAudit.Domain.Enums;
 
 namespace BizConnect.InsightsAudit.Domain.Rules;
 
-/// <summary>Thirty-day counts of one member (null = the activity did not apply) and the previous thirty days.</summary>
+/// <summary>
+/// Thirty-day counts of one member (null = the activity did not apply) and the previous thirty days. EventsOffered and
+/// CommunityOffered: how many events and surveys/votes were open to the member (null = not reported).
+/// </summary>
 public sealed record MemberSignals(Guid CompanyId, int? EventsAttended, int? CommunityParticipations, int? B2BPostsPublished,
-    int? B2BConnectionsMade, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed)
+    int? B2BConnectionsMade, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed, int? EventsOffered = null, int? CommunityOffered = null)
 {
     public int CurrentTotal => (EventsAttended ?? 0) + (CommunityParticipations ?? 0) + (B2BPostsPublished ?? 0) + (B2BConnectionsMade ?? 0);
+    public int B2BActivity => (B2BPostsPublished ?? 0) + (B2BConnectionsMade ?? 0);
     public bool AnyApplicable => EventsAttended is not null || CommunityParticipations is not null || B2BPostsPublished is not null || B2BConnectionsMade is not null;
+}
+
+/// <summary>
+/// The association's average member in an evaluation: mean thirty-day counts over the members with an applicable
+/// activity. The classifier judges each member against it, so a quiet association is not flagged as a whole.
+/// </summary>
+public sealed record AssociationAverages(int Members, double EventsAttended, double EventsOffered, double CommunityParticipations,
+    double CommunityOffered, double B2BActivity, double TotalActivity)
+{
+    public static AssociationAverages? From(IEnumerable<MemberSignals> members)
+    {
+        var rows = members.Where(m => m.AnyApplicable).ToArray();
+        if (rows.Length == 0) return null;
+        double Mean(Func<MemberSignals, int> value) => Math.Round(rows.Average(m => (double)value(m)), 4);
+        return new(rows.Length, Mean(m => m.EventsAttended ?? 0), Mean(m => m.EventsOffered ?? 0), Mean(m => m.CommunityParticipations ?? 0),
+            Mean(m => m.CommunityOffered ?? 0), Mean(m => m.B2BActivity), Mean(m => m.CurrentTotal));
+    }
 }
 
 public static class EngagementFlagRules
@@ -34,6 +55,9 @@ public static class EngagementFlagRules
         current == EngagementClassification.NEEDS_ATTENTION && previous != EngagementClassification.NEEDS_ATTENTION;
 
     public static DateOnly PeriodDate(DateTimeOffset now) => DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
+
+    /// <summary>Days left as shown everywhere on the page: a started day counts as a whole one.</summary>
+    public static int DaysLeft(DateTimeOffset end, DateTimeOffset now) => Math.Max(0, (int)Math.Ceiling((end - now).TotalDays));
 
     public static bool DataRefreshDue(DateTimeOffset? lastEvaluatedAt, DateTimeOffset now) =>
         lastEvaluatedAt is null || now - lastEvaluatedAt.Value >= DataRefreshInterval;

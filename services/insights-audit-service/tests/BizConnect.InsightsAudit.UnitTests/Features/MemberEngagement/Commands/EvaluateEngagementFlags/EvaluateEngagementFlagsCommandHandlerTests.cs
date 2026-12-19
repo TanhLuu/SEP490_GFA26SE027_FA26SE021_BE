@@ -32,7 +32,7 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
 
     private sealed class MissingModel : IEngagementClassifier
     {
-        public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct) =>
+        public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, AssociationAverages? association, CancellationToken ct) =>
             throw new BizConnect.InsightsAudit.Domain.Rules.InsightsFailure(BizConnect.InsightsAudit.Domain.Rules.InsightsFailureKind.Unavailable, "AI_MODEL_NOT_READY");
     }
 

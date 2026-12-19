@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
         services.AddSingleton<EngagementNarrativeWakeup>();
         services.AddScoped<IEngagementAssessmentFacts, EngagementAssessmentFacts>();
+        services.AddScoped<IMemberOpportunities, OwnerMemberOpportunities>();
         services.AddScoped<IEngagementFlagStore, EngagementFlagStore>();
         services.AddScoped<IEngagementScheduleStore, EngagementScheduleStore>();
         services.AddScoped<IEngagementTenantSettingsStore, EngagementTenantSettingsStore>();

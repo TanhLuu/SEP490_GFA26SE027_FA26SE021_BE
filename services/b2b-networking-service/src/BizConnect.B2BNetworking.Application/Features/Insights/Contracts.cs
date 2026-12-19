@@ -19,4 +19,12 @@ public interface IInsightsReader {
  Task<InsightEvidencePage> EvidenceAsync(Guid? tenant,string channel,Guid? after,int size,CancellationToken ct);
 }
 
+/// <summary>
+/// For the association's "việc nên làm": open business needs other members published to the association in the member's
+/// industries (titles only, as members see them on the board) and how many open needs the member has itself.
+/// </summary>
+public sealed record PeerNeed(Guid Id,string Title,string NeedType,string? CompanyName,string Industry,DateTimeOffset? PublishedAt);
+public sealed record MemberTradeOpportunities(Guid TenantId,Guid CompanyId,DateTimeOffset CapturedAt,int OwnActiveNeeds,IReadOnlyList<PeerNeed> PeerNeeds);
+public interface IMemberTradeOpportunityReader { Task<MemberTradeOpportunities> ReadAsync(Queries.GetMemberTradeOpportunities.GetMemberTradeOpportunitiesQuery request,CancellationToken ct); }
+
 public interface IEngagementSignalReader { Task<EngagementSignals> ReadAsync(GetEngagementSignalsQuery request,CancellationToken ct); }

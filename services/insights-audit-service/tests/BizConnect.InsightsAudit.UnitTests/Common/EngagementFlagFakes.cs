@@ -21,6 +21,8 @@ public sealed class FakeFacts : IEngagementAssessmentFacts
 {
     public Dictionary<Guid, (int[] Now, int[] Before, bool[] Applies, DateTimeOffset? EndsAt, bool Renewed)> Members { get; } = new();
     public HashSet<Guid> Unavailable { get; } = [];
+    /// <summary>Events and surveys/votes open to the member in the window (unset: not reported).</summary>
+    public Dictionary<Guid, (int Events, int Community)> Offers { get; } = new();
     /// <summary>Simulated owner latency, to observe how many reads run at once.</summary>
     public TimeSpan Delay { get; set; }
     private int _reads, _running, _maxRunning;
@@ -47,7 +49,8 @@ public sealed class FakeFacts : IEngagementAssessmentFacts
         var (now, before, applies, endsAt, renewed) = Members[company];
         var end = windowEnd ?? TestData.T0;
         var counts = windowEnd is null ? now : before;
-        var activities = MemberAssessmentContract.Codes.Select((code, i) => new MemberActivity(code, counts[i], null, applies[i] || counts[i] > 0)).ToArray();
+        decimal? Offered(int i) => Offers.TryGetValue(company, out var o) && i < 2 ? (i == 0 ? o.Events : o.Community) : null;
+        var activities = MemberAssessmentContract.Codes.Select((code, i) => new MemberActivity(code, counts[i], Offered(i), applies[i] || counts[i] > 0)).ToArray();
         return new MemberAssessmentFacts(tenant, company, Guid.NewGuid(), "Công ty " + company.ToString()[..4], [], end.AddDays(-30), end,
             endsAt, renewed, null, false, null, null, activities);
     }
@@ -70,9 +73,11 @@ public sealed class FakeClassifier : IEngagementClassifier
         new Dictionary<string, double> { ["auc"] = 0.72 });
 
     public double? Threshold { get; private set; }
-    public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct)
+    public List<AssociationAverages?> Associations { get; } = [];
+    public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, AssociationAverages? association, CancellationToken ct)
     {
         Threshold = threshold;
+        Associations.Add(association);
         if (Down) throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_CLASSIFIER_UNAVAILABLE");
         Calls++;
         Seen.AddRange(members);

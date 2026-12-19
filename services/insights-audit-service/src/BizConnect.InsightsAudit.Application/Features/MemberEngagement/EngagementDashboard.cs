@@ -11,7 +11,7 @@ public sealed record EngagementDashboardRow(Guid CompanyId,Guid? MembershipId,st
 public sealed record EngagementDashboardPage(IReadOnlyList<EngagementDashboardRow> Items,int Page,int Size,int Total,DateTimeOffset EvaluatedAt,
     EngagementSummary? Summary=null,EngagementModelView? Model=null);
 
-/// <summary>Only evidence-grounded observations and support suggestions populate the current page.</summary>
+/// <summary>Only evidence-grounded observations populate the current page.</summary>
 public static class EngagementDashboard
 {
     public static EngagementDashboardRow Row(EngagementMember member,bool financialRead=false,
@@ -21,7 +21,7 @@ public static class EngagementDashboard
             || result.Facts.FinancialRead!=financialRead || result.Facts.MembershipId!=member.MembershipId))result=null;
         var assessment=result?.Assessment;var facts=result?.Facts;
         var recommendation=assessment is null||job is null?null:new EngagementNarrativeView(job.AnalysisId!.Value,
-            "UNKNOWN",string.Join("\n",assessment.SuggestedActions),true,RationaleSource.AI,assessment,facts);
+            "UNKNOWN",string.Join("\n",assessment.Observations),true,RationaleSource.AI,assessment,facts);
         return new(member.CompanyId,member.MembershipId,member.CompanyName,facts?.Industries??[],
             assessment is null?null:job?.CompletedAt, assessment?.Observations??[],assessment is null?null:job?.SubjectVersion,
             recommendation,member.MembershipId!=Guid.Empty,assessment,facts);

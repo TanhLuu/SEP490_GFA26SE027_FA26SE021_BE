@@ -36,7 +36,7 @@ def score(row, content):
     except (ExecutionError, ValueError):
         return result
     result['valid'] = True
-    sentences = [s for item in value['observations'] + value['suggested_actions'] for s in re.split(r'(?<=\.)\s+', item)]
+    sentences = [s for item in value['observations'] + value.get('suggested_actions', []) for s in re.split(r'(?<=\.)\s+', item)]
     result['long_sentence'] = any(len(s.split()) > 25 for s in sentences)
     result['forbidden'] = any(FORBIDDEN.search(s) for s in sentences)
     classification = facts.get('model_classification') or {}
@@ -44,7 +44,8 @@ def score(row, content):
         reason_numbers = set(re.findall(r'\d+', classification['reasons'][0])) if classification['reasons'] else set()
         result['attention_reason'] = any('cần quan tâm' in o.lower() and (not reason_numbers or reason_numbers & set(re.findall(r'\d+', o)))
                                          for o in value['observations'])
-        if classification['reasons'] and classification['reasons'][0].startswith('Kỳ hội viên kết thúc'):
+        # Production asks for observations only (Insights' rules decide the actions), so this is scored only when answered.
+        if 'suggested_actions' in value and classification['reasons'] and classification['reasons'][0].startswith('Kỳ hội viên kết thúc'):
             result['renewal_action'] = any('gia hạn' in a.lower() for a in value['suggested_actions'])
     return result
 

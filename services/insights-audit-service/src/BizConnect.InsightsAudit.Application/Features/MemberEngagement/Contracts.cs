@@ -20,7 +20,7 @@ public sealed record EngagementNarrativeView(Guid AnalysisId, string EngagementL
     RationaleSource Source = RationaleSource.AI, MemberAssessment? Assessment = null, MemberAssessmentFacts? Facts = null);
 public sealed record EngagementNarrativePreparation(string InteractionSummaryJson, string SubjectVersion, string ExpectedLevel);
 
-/// <summary>The AI service call that turns prepared member facts into observations and suggestions.</summary>
+/// <summary>The AI service call that turns prepared member facts into observations.</summary>
 public interface IEngagementNarrative
 {
     Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct);

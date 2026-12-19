@@ -39,7 +39,9 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
                 }
                 catch (InsightsFailure) { }
             });
-        var observed = reads.OfType<Observed>().ToList();
+        // Every member is compared with the association's average member of this run, kept with its flag.
+        var association = AssociationAverages.From(reads.OfType<Observed>().Select(o => o.Signals));
+        var observed = reads.OfType<Observed>().Select(o => o with { Features = o.Features with { Association = association } }).ToList();
         var skipped = members.Where((_, index) => reads[index] is null).Select(m => m.CompanyId).ToHashSet();
         DateTimeOffset start = now.AddDays(-30), end = now;
         if (observed.Count > 0) (start, end) = (observed[^1].WindowStart, observed[^1].WindowEnd);
@@ -53,7 +55,7 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         {
             foreach (var chunk in observed.Where(o => o.Decision is null).Select(o => o.Signals).Chunk(EngagementFlagRules.MaxMembersPerClassification))
             {
-                var batch = await classifier.ClassifyAsync(tenant, chunk, threshold, ct);
+                var batch = await classifier.ClassifyAsync(tenant, chunk, threshold, association, ct);
                 model = batch.Model;
                 foreach (var member in batch.Members) classified[member.CompanyId] = member;
             }

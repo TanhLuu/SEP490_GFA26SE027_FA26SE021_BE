@@ -28,20 +28,26 @@ public sealed class EngagementMemberRefresh(IInsightsPackagePolicy policy, IEnga
         var now = clock.GetUtcNow();
         if (!EngagementFlagRules.DataRefreshDue(before?.EvaluatedAt, now))
             return (new(false, before?.EvaluatedAt), null);
-        var member = (await roster.InTenantAsync(tenant, ct)).FirstOrDefault(m => m.CompanyId == company)
+        var members = await roster.InTenantAsync(tenant, ct);
+        var member = members.FirstOrDefault(m => m.CompanyId == company)
             ?? throw new InsightsFailure(InsightsFailureKind.NotFound, "MEMBERSHIP_NOT_FOUND");
 
         // The payment facts (financialRead) only feed the AI text; the classification uses the activity counts.
         var current = await facts.ReadAsync(tenant, company, financialRead, Guid.NewGuid(), ct);
         var previous = await facts.ReadAsync(tenant, company, false, Guid.NewGuid(), ct, current.WindowStart);
         var (signals, features) = EngagementSignals.From(current, previous, now);
+        // One member alone has no peers: it is compared with the association's average member of the last evaluation,
+        // or, for a member without one (new, or flagged before the comparison existed), with the one saved on its peers' flags.
+        var association = (before is null ? null : EngagementFlagJson.Features(before.FeaturesJson)?.Association)
+            ?? EngagementPeers.FromFlags((await flags.LatestAsync(tenant, members.Select(m => m.CompanyId).ToArray(), ct)).Values);
+        features = features with { Association = association };
         var decision = EngagementFlagRules.Decided(signals);
         ClassifiedMember? result = null;
         var collectingOnly = false;
         if (decision is null)
         {
             var threshold = (settings is null ? null : await settings.FindAsync(tenant, ct))?.Threshold is { } own ? (double)own : (double?)null;
-            try { result = (await classifier.ClassifyAsync(tenant, [signals], threshold, ct)).Members.FirstOrDefault(m => m.CompanyId == company); }
+            try { result = (await classifier.ClassifyAsync(tenant, [signals], threshold, association, ct)).Members.FirstOrDefault(m => m.CompanyId == company); }
             catch (InsightsFailure failure) when (failure.Code == "AI_MODEL_NOT_READY") { collectingOnly = true; }
         }
         var outcome = EngagementFlagRow.Outcome(decision, result, collectingOnly, features)

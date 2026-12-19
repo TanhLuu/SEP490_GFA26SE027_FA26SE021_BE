@@ -12,25 +12,33 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     private static readonly HashSet<string> Features = ["events_attended", "community_participations", "b2b_posts_published",
-        "b2b_connections_made", "activity_change", "months_to_term_end"];
+        "b2b_connections_made", "activity_change", "months_to_term_end", "b2b_vs_association", "activity_vs_association"];
     private sealed record Reason(string Feature, string Effect, double Weight);
     private sealed record Member(Guid SubjectId, string Classification, double? Probability, Reason[] Reasons);
     private sealed record Model(string ModelVersion, string Algorithm, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
-        int TrainingRows, Dictionary<string, double> TestMetrics, double? AppliedThreshold = null);
+        int TrainingRows, Dictionary<string, double> TestMetrics, double? AppliedThreshold = null, bool Calibrated = false);
     private sealed record Result(Model Model, Member[] Members);
     private sealed record Failure(string Code);
 
-    public async Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct)
+    public async Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold,
+        AssociationAverages? association, CancellationToken ct)
     {
         var body = new
         {
             tenant_id = tenant,
             threshold,
+            association = association is null ? null : new
+            {
+                members = association.Members, events_attended = association.EventsAttended, events_offered = association.EventsOffered,
+                community_participations = association.CommunityParticipations, community_offered = association.CommunityOffered,
+                b2b_activity = association.B2BActivity, total_activity = association.TotalActivity
+            },
             members = members.Select(m => new
             {
                 subject_id = m.CompanyId, events_attended = m.EventsAttended, community_participations = m.CommunityParticipations,
                 b2b_posts_published = m.B2BPostsPublished, b2b_connections_made = m.B2BConnectionsMade,
-                previous_total = m.PreviousTotal, days_to_term_end = m.DaysToTermEnd
+                previous_total = m.PreviousTotal, days_to_term_end = m.DaysToTermEnd,
+                events_offered = m.EventsOffered, community_offered = m.CommunityOffered
             })
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, owners.Destination("ai-service", "internal/ai/engagement/classify"));
@@ -58,7 +66,7 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
                 "AI_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
             var model = result!.Model;
             return new(new(model.ModelVersion, model.Algorithm, model.Threshold, model.Synthetic, model.TrainedAt, model.TrainingRows, model.TestMetrics,
-                    model.AppliedThreshold ?? threshold ?? model.Threshold),
+                    model.AppliedThreshold ?? threshold ?? model.Threshold, model.Calibrated),
                 result.Members.Select(m => new ClassifiedMember(m.SubjectId, Enum.Parse<EngagementClassification>(m.Classification), m.Probability,
                     m.Reasons.Select(r => new ClassifierReason(r.Feature, r.Effect, r.Weight)).ToArray())).ToArray());
         }

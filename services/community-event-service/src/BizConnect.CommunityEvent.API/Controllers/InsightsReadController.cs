@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadEngagementSignals;
+using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadMemberOpportunities;
 using BizConnect.CommunityEvent.Application.Features.Insights;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -34,6 +35,17 @@ public sealed class InsightsReadController(ISender mediator) : ControllerBase
         if (periods.Length > 64 || periods.Any(p => p is null || p.PackageId == Guid.Empty || p.Start.Offset != TimeSpan.Zero || p.End.Offset != TimeSpan.Zero || p.Start < start || p.End > end || p.Start >= p.End))
             return BadRequest();
         return Ok(await mediator.Send(new ReadEngagementSignalsQuery(tenantId, companyId, start, end, membershipId, periods), ct));
+    }
+
+    /// <summary>Events, surveys and votes the member can still take part in (titles and dates only).</summary>
+    [HttpGet("member-opportunities/{companyId:guid}")]
+    public async Task<IActionResult> MemberOpportunities(Guid companyId, Guid tenantId, CancellationToken ct, Guid? membershipId = null, [FromQuery] Guid[]? packageIds = null)
+    {
+        if (!Scope(tenantId))
+            return Forbid("InsightsRead");
+        if (tenantId == Guid.Empty || companyId == Guid.Empty || membershipId == Guid.Empty || packageIds is { Length: > 16 } || packageIds?.Contains(Guid.Empty) == true)
+            return BadRequest();
+        return Ok(await mediator.Send(new ReadMemberOpportunitiesQuery(tenantId, companyId, membershipId, packageIds ?? []), ct));
     }
 
     // Any policy window up to a year, in UTC, ending no later than now.
