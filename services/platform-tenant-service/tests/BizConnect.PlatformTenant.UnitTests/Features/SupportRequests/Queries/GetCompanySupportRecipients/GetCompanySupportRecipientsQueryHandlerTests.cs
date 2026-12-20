@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.GetCompanySupportRecipients;
 
+/// <summary>
+/// Only associations related to the company may receive its support request.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetCompanySupportRecipientsQueryHandlerTests
 {
     private readonly FakeSupportStore _store = new();

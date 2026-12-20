@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.SuspendOverdueAssociationLegal;
 
+/// <summary>
+/// Suspend an overdue association only once and reject unauthorized attempts.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SuspendOverdueAssociationLegalCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

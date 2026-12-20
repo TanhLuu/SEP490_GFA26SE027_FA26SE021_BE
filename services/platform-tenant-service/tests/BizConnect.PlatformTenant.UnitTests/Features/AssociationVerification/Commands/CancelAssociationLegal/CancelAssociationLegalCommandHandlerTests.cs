@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.CancelAssociationLegal;
 
+/// <summary>
+/// Only a platform administrator may cancel a dossier. Check the decision and the resulting notice.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelAssociationLegalCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

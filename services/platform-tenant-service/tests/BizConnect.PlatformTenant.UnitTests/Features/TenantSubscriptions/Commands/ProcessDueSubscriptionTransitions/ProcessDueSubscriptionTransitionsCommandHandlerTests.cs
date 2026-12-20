@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.ProcessDueSubscriptionTransitions;
 
+/// <summary>
+/// Activate verified scheduled terms and void overdue unpaid purchases only after billing is checked.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
 {
     private readonly FakeSubscriptions _store = new();

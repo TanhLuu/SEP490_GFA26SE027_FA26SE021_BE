@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPayments
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.InitialSubscriptionPayments.Commands.RefreshInitialPayment;
 
+/// <summary>
+/// Refresh payment status only for the owned initial purchase.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RefreshInitialPaymentCommandHandlerTests
 {
     private readonly FakeOnboardingStore _store = new();

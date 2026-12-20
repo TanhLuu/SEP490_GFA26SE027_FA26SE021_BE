@@ -5,6 +5,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Que
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Queries.GetAssociationLegalBadge;
 
+/// <summary>
+/// Distinguish approved evidence from overdue reverification in the association status.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetAssociationLegalBadgeQueryHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

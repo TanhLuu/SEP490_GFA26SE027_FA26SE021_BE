@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.Tenants.Commands.SelectInit
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.Tenants.Commands.SelectInitialSubscriptionPlan;
 
+/// <summary>
+/// Limit selection to the assigned account and prevent a second invoice on replay.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SelectInitialSubscriptionPlanCommandHandlerTests
 {
     private readonly FakeOnboardingStore _store = new();

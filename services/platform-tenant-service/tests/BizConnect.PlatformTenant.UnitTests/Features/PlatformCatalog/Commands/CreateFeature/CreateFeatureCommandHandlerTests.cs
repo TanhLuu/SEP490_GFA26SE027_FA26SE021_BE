@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.CreateFeature;
 
+/// <summary>
+/// Reject a duplicate feature definition before adding it to the catalogue.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateFeatureCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();

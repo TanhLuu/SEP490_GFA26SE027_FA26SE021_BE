@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.UploadCompanySupportAttachment;
 
+/// <summary>
+/// Limit pending support images per author.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadCompanySupportAttachmentCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

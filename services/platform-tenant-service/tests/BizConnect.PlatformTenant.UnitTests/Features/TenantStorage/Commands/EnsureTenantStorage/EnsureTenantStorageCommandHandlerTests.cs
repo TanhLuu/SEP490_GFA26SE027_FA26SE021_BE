@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Domain.Rules;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantStorage.Commands.EnsureTenantStorage;
 
+/// <summary>
+/// Do not provision storage before the initial payment has been verified.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class EnsureTenantStorageCommandHandlerTests
 {
     private readonly FakeStorageProvisioner _storage = new();

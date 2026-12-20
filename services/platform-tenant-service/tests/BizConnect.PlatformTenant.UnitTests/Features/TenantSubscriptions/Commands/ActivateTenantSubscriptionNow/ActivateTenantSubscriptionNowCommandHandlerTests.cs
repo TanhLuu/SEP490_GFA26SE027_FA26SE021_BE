@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.ActivateTenantSubscriptionNow;
 
+/// <summary>
+/// Require consent and verified payment before replacing the active term. Preserve the purchased period.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ActivateTenantSubscriptionNowCommandHandlerTests
 {
     private readonly FakeSubscriptions _store = new();

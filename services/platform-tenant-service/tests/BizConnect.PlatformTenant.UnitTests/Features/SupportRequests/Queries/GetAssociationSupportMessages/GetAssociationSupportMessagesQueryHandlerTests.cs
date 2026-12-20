@@ -7,6 +7,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.GetAssociationSupportMessages;
 
+/// <summary>
+/// Read support conversations only with support permission in the receiving association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetAssociationSupportMessagesQueryHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();
@@ -37,5 +41,37 @@ public sealed class GetAssociationSupportMessagesQueryHandlerTests
 
         await Assert.ThrowsAsync<ForbiddenException>(
             () => handler.Handle(new(TestData.TenantId, Guid.NewGuid(), 1, 10), default));
+    }
+
+    [Fact]
+    public async Task SupportPermissionDoesNotExposeAnotherAssociationsConversation()
+    {
+        var otherTenant = Guid.NewGuid();
+        var request = SupportRequestRules.Create(otherTenant, Guid.NewGuid(), "Private", "Other association", TestData.Now);
+        request.RecipientTenantId = otherTenant;
+        _w.Store.Requests.Add(request);
+        _w.Actor.IsSuperAdmin = false;
+        _w.Actor.Roles = ["ASSOCIATION_ADMIN"];
+        _w.Actor.TenantId = TestData.TenantId;
+        _w.Actor.Granted.Add(TenantPermissions.SupportRead);
+        var handler = new GetAssociationSupportMessagesQueryHandler(_w.Store, _w.Store, _w.Access(), _w.Actor);
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            handler.Handle(new(TestData.TenantId, request.SupportRequestId, 1, 10), default));
+
+        // Only the scoped request lookup should run, never the message query.
+        Assert.Equal(1, _w.Store.Reads);
+    }
+
+    [Fact]
+    public async Task StaffWithoutSupportPermissionCannotReadTheInbox()
+    {
+        _w.Actor.IsSuperAdmin = false;
+        _w.Actor.Roles = ["STAFF"];
+        var handler = new GetAssociationSupportMessagesQueryHandler(_w.Store, _w.Store, _w.Access(), _w.Actor);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            handler.Handle(new(TestData.TenantId, Guid.NewGuid(), 1, 10), default));
+        Assert.Equal(0, _w.Store.Reads);
     }
 }

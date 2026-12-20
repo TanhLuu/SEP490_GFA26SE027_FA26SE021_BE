@@ -11,6 +11,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.ApproveTenantChangeRequest;
 
+/// <summary>
+/// Recheck tax ID availability at approval and reject stale or unauthorized decisions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ApproveTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

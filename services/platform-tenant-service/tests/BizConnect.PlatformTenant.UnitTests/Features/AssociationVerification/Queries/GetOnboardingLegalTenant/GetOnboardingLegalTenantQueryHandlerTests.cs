@@ -5,6 +5,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Que
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Queries.GetOnboardingLegalTenant;
 
+/// <summary>
+/// Only the assigned administrator can open the legal dossier for an established association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetOnboardingLegalTenantQueryHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
@@ -18,5 +22,21 @@ public sealed class GetOnboardingLegalTenantQueryHandlerTests
         var result = await Read();
 
         Assert.Equal(TestData.TenantId, result);
+    }
+
+    [Fact]
+    public async Task AnotherAdministratorCannotDiscoverTheAssignedTenant()
+    {
+        _w.Actor.AccountId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Read());
+    }
+
+    [Fact]
+    public async Task PlatformAdministratorCannotUseTheOnboardingWorkspace()
+    {
+        _w.Actor.IsSuperAdmin = true;
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => Read());
     }
 }

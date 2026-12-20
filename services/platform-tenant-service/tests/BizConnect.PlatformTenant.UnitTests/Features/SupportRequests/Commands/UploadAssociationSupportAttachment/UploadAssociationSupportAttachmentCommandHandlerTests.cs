@@ -7,6 +7,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.UploadAssociationSupportAttachment;
 
+/// <summary>
+/// Use the correct association or platform workspace for support uploads.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadAssociationSupportAttachmentCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

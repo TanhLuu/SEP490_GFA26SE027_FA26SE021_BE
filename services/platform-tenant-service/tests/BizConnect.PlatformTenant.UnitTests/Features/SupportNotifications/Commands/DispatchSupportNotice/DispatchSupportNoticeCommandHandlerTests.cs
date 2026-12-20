@@ -11,6 +11,11 @@ using BizConnect.PlatformTenant.Application.Features.SupportNotifications.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportNotifications.Commands.DispatchSupportNotice;
 
+/// <summary>
+/// Send notices only to the intended recipients. Acknowledge once, retry failed deliveries and never
+/// broadcast an empty recipient list.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DispatchSupportNoticeCommandHandlerTests
 {
     private readonly FakeSupportNotices _store = new();

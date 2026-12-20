@@ -9,6 +9,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.EnforceAssociationDocuments;
 
+/// <summary>
+/// Require missing evidence within fourteen days. Distinguish reminders from enforceable requests and
+/// preserve pending reviews.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class EnforceAssociationDocumentsCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

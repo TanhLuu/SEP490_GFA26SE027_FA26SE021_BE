@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.RenewTenantSubscription;
 
+/// <summary>
+/// Require a plan version and current subscription. A pending renewal must not produce a second invoice.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RenewTenantSubscriptionCommandHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();
@@ -23,5 +27,18 @@ public sealed class RenewTenantSubscriptionCommandHandlerTests
         Assert.Single(_w.Store.Row!.Subscriptions, s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT);
         Assert.Single(_w.Store.Outbox);
         Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Fact]
+    public async Task MissingPlanVersionDoesNotCreateAnInvoice()
+    {
+        var count = _w.Store.Row!.Subscriptions.Count;
+
+        await Assert.ThrowsAsync<ApplicationValidationException>(() => Renew(Guid.Empty));
+
+        // Refuse the request before scheduling billing or changing the current term.
+        Assert.Equal(count, _w.Store.Row.Subscriptions.Count);
+        Assert.Empty(_w.Store.Outbox);
+        Assert.Equal(0, _w.Store.Saves);
     }
 }

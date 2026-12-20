@@ -7,6 +7,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
 
+/// <summary>
+/// Validate version and document type before storage. Count current files against the twenty-file and five-
+/// per-type limits.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadAssociationLegalDocumentCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

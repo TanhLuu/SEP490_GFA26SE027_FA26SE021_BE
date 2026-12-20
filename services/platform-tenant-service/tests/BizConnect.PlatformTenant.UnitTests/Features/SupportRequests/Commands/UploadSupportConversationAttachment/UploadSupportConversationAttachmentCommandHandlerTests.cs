@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.UploadSupportConversationAttachment;
 
+/// <summary>
+/// An upload to the platform conversation requires platform administrator privileges.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadSupportConversationAttachmentCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

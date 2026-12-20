@@ -6,6 +6,11 @@ using BizConnect.PlatformTenant.Application.Features.AiEntitlements.Commands.Syn
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AiEntitlements.Commands.SynchronizeAiEntitlements;
 
+/// <summary>
+/// Send purchased capabilities with increasing revisions so older messages cannot replace newer
+/// entitlements.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SynchronizeAiEntitlementsCommandHandlerTests
 {
     private readonly FakeAiEntitlements _ai = new();

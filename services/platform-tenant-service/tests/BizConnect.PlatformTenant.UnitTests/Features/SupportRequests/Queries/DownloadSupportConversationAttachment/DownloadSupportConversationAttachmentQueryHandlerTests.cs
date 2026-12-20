@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.DownloadSupportConversationAttachment;
 
+/// <summary>
+/// Prevent callers without platform privileges from downloading platform conversation evidence.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DownloadSupportConversationAttachmentQueryHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

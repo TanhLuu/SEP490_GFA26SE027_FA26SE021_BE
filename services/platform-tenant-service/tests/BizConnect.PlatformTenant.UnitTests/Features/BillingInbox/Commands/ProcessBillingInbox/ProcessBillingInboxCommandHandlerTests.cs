@@ -4,6 +4,10 @@ using BizConnect.PlatformTenant.Application.Features.BillingInbox.Commands.Proce
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.BillingInbox.Commands.ProcessBillingInbox;
 
+/// <summary>
+/// Distinguish retryable processing failures from wrong event types and caller cancellation.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProcessBillingInboxCommandHandlerTests
 {
     private readonly FakeIntegrationTransport _transport = new();

@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AiAdministration.Commands.UpdateAiRuntime;
 
+/// <summary>
+/// Only a super administrator may change the shared model pair. Preserve the configuration version and
+/// embedding confirmation.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateAiRuntimeCommandHandlerTests
 {
     private static AiRuntimeSelectionRequest Selection(bool confirmed) => new(

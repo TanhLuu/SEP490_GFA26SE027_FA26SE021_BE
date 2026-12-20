@@ -8,6 +8,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.RejectAssociationLegal;
 
+/// <summary>
+/// Enforced rejection opens a single remediation request. A manual suspension stays under administrator
+/// control.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RejectAssociationLegalCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

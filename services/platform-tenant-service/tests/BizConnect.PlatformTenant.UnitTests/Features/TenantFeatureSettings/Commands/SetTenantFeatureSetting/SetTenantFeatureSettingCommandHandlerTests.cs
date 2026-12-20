@@ -10,6 +10,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantFeatureSettings.Commands.SetTenantFeatureSetting;
 
+/// <summary>
+/// Preferences cannot grant an unpurchased feature or disable core membership.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SetTenantFeatureSettingCommandHandlerTests
 {
     private readonly TenantOperationsWorld world = new();

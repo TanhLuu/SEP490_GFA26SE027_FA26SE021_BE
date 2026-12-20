@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Cr
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.CreateTenantSupportRequest;
 
+/// <summary>
+/// Record one support request and one notification for the requesting association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateTenantSupportRequestCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

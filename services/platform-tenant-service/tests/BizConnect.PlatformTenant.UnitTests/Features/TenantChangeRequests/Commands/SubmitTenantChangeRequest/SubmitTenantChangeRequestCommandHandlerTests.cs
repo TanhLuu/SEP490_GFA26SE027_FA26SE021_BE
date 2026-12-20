@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.SubmitTenantChangeRequest;
 
+/// <summary>
+/// Submit the current draft and reject stale submissions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SubmitTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

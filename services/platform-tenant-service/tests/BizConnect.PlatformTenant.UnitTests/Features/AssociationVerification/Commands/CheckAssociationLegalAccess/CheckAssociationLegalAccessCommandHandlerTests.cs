@@ -6,6 +6,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.CheckAssociationLegalAccess;
 
+/// <summary>
+/// Allow profile changes for the assigned administrator only. Staff permissions alone do not grant legal
+/// access.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CheckAssociationLegalAccessCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

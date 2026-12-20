@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.ReconcileTenantSubscription;
 
+/// <summary>
+/// Only the authorized association can trigger reconciliation before reading its subscription.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReconcileTenantSubscriptionCommandHandlerTests
 {
     private readonly FakeSubscriptions _store = new();

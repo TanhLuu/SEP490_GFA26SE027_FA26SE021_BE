@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Cr
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.CreateCompanySupportRequest;
 
+/// <summary>
+/// Restrict recipients to associations related to the company and issue one creation notice.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateCompanySupportRequestCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

@@ -9,6 +9,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Queries.GetTenantChangeRequest;
 
+/// <summary>
+/// Profile read access applies only to requests owned by the current association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetTenantChangeRequestQueryHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -39,5 +43,20 @@ public sealed class GetTenantChangeRequestQueryHandlerTests
 
         Assert.NotNull(res);
         Assert.Equal(req.RequestId, res.Request.RequestId);
+    }
+
+    [Fact]
+    public async Task AValidRequestIdDoesNotRevealAnotherAssociationsChanges()
+    {
+        var request = _w.Store.Seed();
+        var ownTenant = Guid.NewGuid();
+        _w.Actor.IsSuperAdmin = false;
+        _w.Actor.TenantId = ownTenant;
+        _w.Actor.Roles = ["ASSOCIATION_ADMIN"];
+        _w.Actor.Granted.Add(TenantPermissions.ProfileRead);
+        var handler = new GetTenantChangeRequestQueryHandler(_w.Store, new TenantAccessPolicy(_w.Actor), _w.Actor);
+
+        // The caller has permission in its own workspace but the request belongs elsewhere.
+        await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(new(ownTenant, request.RequestId), default));
     }
 }

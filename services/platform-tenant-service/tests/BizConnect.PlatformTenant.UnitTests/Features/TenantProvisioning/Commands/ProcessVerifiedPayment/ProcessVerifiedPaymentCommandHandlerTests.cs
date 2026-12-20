@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantProvisioning.Commands.ProcessVerifiedPayment;
 
+/// <summary>
+/// Apply a verified invoice once and reject mismatched replays or incompatible tenant states.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProcessVerifiedPaymentCommandHandlerTests
 {
     private readonly FakeActivation _store = new();

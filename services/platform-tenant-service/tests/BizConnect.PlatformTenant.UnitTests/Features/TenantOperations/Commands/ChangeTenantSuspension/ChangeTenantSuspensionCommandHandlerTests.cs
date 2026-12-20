@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.C
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.ChangeTenantSuspension;
 
+/// <summary>
+/// Restoring a suspended tenant gives an overdue request a new deadline.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeTenantSuspensionCommandHandlerTests
 {
     private readonly FakeTenantStore _store = new();

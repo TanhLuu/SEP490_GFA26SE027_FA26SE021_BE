@@ -11,6 +11,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.ChangeTenantSubscriptionPlan;
 
+/// <summary>
+/// Require consent and warn when current usage exceeds the proposed quota.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();

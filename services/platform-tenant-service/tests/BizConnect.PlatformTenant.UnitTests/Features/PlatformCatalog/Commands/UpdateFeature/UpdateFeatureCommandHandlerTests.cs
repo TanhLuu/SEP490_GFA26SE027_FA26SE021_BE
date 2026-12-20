@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.UpdateFeature;
 
+/// <summary>
+/// Persist the edited metadata of the selected feature definition.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateFeatureCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();

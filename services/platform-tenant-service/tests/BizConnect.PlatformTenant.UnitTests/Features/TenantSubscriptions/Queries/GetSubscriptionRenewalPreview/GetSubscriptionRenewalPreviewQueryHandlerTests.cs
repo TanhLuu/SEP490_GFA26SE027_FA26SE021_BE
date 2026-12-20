@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Queries
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Queries.GetSubscriptionRenewalPreview;
 
+/// <summary>
+/// Preview the latest selectable renewal without changing the current term.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetSubscriptionRenewalPreviewQueryHandlerTests
 {
     private readonly FakeSubscriptions _store = new();

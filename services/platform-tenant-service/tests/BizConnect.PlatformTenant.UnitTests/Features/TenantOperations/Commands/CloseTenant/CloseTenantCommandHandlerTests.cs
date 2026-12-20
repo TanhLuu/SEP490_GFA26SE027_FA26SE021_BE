@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.C
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.CloseTenant;
 
+/// <summary>
+/// Closing an association must emit the access change only once.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CloseTenantCommandHandlerTests
 {
     private readonly FakeTenantStore _store = new();

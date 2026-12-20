@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.GetCompanySupportRequest;
 
+/// <summary>
+/// Check company ownership before returning the support request.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetCompanySupportRequestQueryHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

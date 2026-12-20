@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantAvailability;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantAvailability.Queries.GetAssociationAvailability;
 
+/// <summary>
+/// Keep the administrative reason for unavailability out of the public response.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetAssociationAvailabilityQueryHandlerTests
 {
     private readonly FakeTenantStore _store = new();

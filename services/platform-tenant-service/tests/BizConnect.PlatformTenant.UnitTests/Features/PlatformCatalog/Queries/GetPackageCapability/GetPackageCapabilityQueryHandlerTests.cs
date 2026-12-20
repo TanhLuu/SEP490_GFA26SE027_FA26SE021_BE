@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Queries.GetPackageCapability;
 
+/// <summary>
+/// An empty tenant or mismatched capability binding must not grant access.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetPackageCapabilityQueryHandlerTests
 {
     private readonly FakeCatalog _catalog = new();

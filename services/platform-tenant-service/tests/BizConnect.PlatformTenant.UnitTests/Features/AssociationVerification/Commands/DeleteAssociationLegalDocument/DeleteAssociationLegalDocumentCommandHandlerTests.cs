@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.DeleteAssociationLegalDocument;
 
+/// <summary>
+/// Removing a reviewed file preserves the evidence, whereas an unsubmitted upload may be deleted.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeleteAssociationLegalDocumentCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

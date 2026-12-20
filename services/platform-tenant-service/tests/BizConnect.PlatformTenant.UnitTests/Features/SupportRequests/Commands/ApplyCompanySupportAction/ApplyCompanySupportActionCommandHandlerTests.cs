@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Ap
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.ApplyCompanySupportAction;
 
+/// <summary>
+/// Enforce whose turn it is to respond before recording a company reply.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ApplyCompanySupportActionCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

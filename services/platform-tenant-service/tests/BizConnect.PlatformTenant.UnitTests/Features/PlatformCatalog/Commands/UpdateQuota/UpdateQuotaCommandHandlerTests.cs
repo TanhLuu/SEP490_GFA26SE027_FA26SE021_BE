@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.UpdateQuota;
 
+/// <summary>
+/// Preserve the canonical unit when updating a quota. Missing identifiers must not update another quota.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateQuotaCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();

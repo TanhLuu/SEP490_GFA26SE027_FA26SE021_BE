@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.CancelTenantSubscription;
 
+/// <summary>
+/// Cancel billing before committing an unpaid cancellation. Roll back if billing fails.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelTenantSubscriptionCommandHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();

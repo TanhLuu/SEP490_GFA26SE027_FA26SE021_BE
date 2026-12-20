@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.RejectTenantChangeRequest;
 
+/// <summary>
+/// Record the administrative rejection only for the current request version.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RejectTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

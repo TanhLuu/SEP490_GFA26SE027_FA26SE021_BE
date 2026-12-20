@@ -11,6 +11,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantWorkspace.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantWorkspace.Commands.UpdateTenantProfile;
 
+/// <summary>
+/// Record the new description and its history together.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateTenantProfileCommandHandlerTests
 {
     private readonly FakeTenantStore _store = new();

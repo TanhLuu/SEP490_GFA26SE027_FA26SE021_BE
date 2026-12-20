@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Queries.Get
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.GetCompanySupportRequests;
 
+/// <summary>
+/// Exclude private support requests belonging to another company.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetCompanySupportRequestsQueryHandlerTests
 {
     private readonly FakeSupportStore _store = new();

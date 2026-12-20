@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Ap
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.ApplyAssociationSupportAction;
 
+/// <summary>
+/// Check support permission for staff replies and record the resulting notification.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ApplyAssociationSupportActionCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

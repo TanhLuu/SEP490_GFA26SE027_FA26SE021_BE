@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.DownloadAssociationSupportAttachment;
 
+/// <summary>
+/// Resolve evidence in the appropriate workspace and reject missing files.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DownloadAssociationSupportAttachmentQueryHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.GetCompanySupportMessages;
 
+/// <summary>
+/// Check company ownership before exposing messages in the conversation.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetCompanySupportMessagesQueryHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

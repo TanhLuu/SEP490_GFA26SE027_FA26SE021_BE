@@ -5,6 +5,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Queries.GetAvailablePlans;
 
+/// <summary>
+/// Offer only plan versions that can currently be selected.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetAvailablePlansQueryHandlerTests
 {
     private readonly FakeCatalog _store = new();

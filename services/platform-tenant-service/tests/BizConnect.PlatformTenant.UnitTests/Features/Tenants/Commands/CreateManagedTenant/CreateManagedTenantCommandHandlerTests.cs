@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.Tenants.Commands.CreateMana
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.Tenants.Commands.CreateManagedTenant;
 
+/// <summary>
+/// A repeated request must reuse the pending association and administrator. Reject conflicting details.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateManagedTenantCommandHandlerTests
 {
     private readonly FakeOnboardingStore _store = new() { Tenant = null, Registration = null };

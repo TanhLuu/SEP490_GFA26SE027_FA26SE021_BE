@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.RequestTenantChangeInformation;
 
+/// <summary>
+/// Check the request version before returning it for additional information.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RequestTenantChangeInformationCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

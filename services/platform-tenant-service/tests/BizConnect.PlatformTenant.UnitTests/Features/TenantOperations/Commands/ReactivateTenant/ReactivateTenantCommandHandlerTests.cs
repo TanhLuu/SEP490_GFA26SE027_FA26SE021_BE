@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.R
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.ReactivateTenant;
 
+/// <summary>
+/// Reactivation must emit the access change only once.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReactivateTenantCommandHandlerTests
 {
     private readonly FakeTenantStore _store = new();

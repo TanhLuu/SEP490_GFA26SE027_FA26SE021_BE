@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.CancelTenantChangeRequest;
 
+/// <summary>
+/// Only a current version of an open change request may be cancelled.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

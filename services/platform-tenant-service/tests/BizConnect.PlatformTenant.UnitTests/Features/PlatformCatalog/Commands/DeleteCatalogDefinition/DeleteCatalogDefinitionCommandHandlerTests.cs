@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.De
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.DeleteCatalogDefinition;
 
+/// <summary>
+/// Exercise removal of an unused catalogue definition.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeleteCatalogDefinitionCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();

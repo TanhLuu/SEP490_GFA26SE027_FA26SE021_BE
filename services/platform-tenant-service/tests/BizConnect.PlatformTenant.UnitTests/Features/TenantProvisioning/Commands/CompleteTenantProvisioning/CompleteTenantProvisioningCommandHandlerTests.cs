@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantProvisioning.Commands.CompleteTenantProvisioning;
 
+/// <summary>
+/// A replay must not emit another activation event for a prepared association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CompleteTenantProvisioningCommandHandlerTests
 {
     private readonly FakeActivation _store = new();

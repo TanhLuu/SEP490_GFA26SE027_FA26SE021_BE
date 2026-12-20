@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.Community.Queries.GetVoting
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.Community.Queries.GetVotingCapability;
 
+/// <summary>
+/// Verify operational voting entitlement against the association's purchased package.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetVotingCapabilityQueryHandlerTests
 {
     private readonly FakeTenantStore _store = new();

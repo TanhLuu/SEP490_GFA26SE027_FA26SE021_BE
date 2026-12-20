@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSites;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSites.Queries.GetTenantSite;
 
+/// <summary>
+/// Reserved subdomains must not disclose whether an association exists.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetTenantSiteQueryHandlerTests
 {
     private readonly FakeTenantStore _store = new();

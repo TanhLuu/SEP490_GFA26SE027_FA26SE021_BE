@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.ApproveAssociationLegal;
 
+/// <summary>
+/// A stale approval must not restore access. Only the dossier that caused a suspension may lift it.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ApproveAssociationLegalCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

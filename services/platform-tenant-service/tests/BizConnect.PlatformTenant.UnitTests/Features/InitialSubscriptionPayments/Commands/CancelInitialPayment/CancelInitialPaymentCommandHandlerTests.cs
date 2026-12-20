@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPayments
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.InitialSubscriptionPayments.Commands.CancelInitialPayment;
 
+/// <summary>
+/// Release the selected plan when cancelling an authorized initial purchase.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelInitialPaymentCommandHandlerTests
 {
     private readonly FakeOnboardingStore _onboarding = new();

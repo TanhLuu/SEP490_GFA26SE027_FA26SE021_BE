@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPayments
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.InitialSubscriptionPayments.Commands.CreateInitialPayment;
 
+/// <summary>
+/// Create an initial payment only for the authorized registration and a non-empty registration ID.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateInitialPaymentCommandHandlerTests
 {
     private readonly FakeOnboardingStore _store = new();

@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.DeleteTenantChangeAttachment;
 
+/// <summary>
+/// Preserve reviewed evidence when removing a file and reject stale changes.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

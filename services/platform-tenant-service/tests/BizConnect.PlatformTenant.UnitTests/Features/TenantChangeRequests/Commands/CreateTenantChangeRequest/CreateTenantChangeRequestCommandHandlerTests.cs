@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.CreateTenantChangeRequest;
 
+/// <summary>
+/// A draft must not change the verified profile or reuse another association's tax ID.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

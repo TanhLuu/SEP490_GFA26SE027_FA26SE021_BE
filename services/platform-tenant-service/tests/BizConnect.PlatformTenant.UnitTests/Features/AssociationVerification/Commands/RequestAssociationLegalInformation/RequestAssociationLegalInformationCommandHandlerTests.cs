@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.RequestAssociationLegalInformation;
 
+/// <summary>
+/// Returning a reverification starts a fresh fourteen-day window. Initial dossiers have no such deadline.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RequestAssociationLegalInformationCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

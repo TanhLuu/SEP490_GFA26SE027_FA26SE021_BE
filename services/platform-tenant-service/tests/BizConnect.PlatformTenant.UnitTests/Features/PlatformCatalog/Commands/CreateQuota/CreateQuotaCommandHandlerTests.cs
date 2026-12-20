@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.CreateQuota;
 
+/// <summary>
+/// Check supported quota codes and reject duplicate definitions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateQuotaCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();

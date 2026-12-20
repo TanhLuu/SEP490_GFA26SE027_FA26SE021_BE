@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Queries.DownloadCompanySupportAttachment;
 
+/// <summary>
+/// Reject users who do not own the company and handle missing files.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DownloadCompanySupportAttachmentQueryHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

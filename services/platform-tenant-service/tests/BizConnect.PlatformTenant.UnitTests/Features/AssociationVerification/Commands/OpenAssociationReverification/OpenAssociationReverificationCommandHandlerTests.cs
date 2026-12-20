@@ -7,6 +7,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.OpenAssociationReverification;
 
+/// <summary>
+/// Require distinct document types and a deadline of one to fourteen days. Mandatory evidence always
+/// carries enforcement.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class OpenAssociationReverificationCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

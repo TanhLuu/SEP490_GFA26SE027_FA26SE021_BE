@@ -8,6 +8,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.SubmitAssociationLegal;
 
+/// <summary>
+/// Validate tax identity and required evidence. A returned dossier may reuse accepted files but must
+/// contain a change.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SubmitAssociationLegalCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();

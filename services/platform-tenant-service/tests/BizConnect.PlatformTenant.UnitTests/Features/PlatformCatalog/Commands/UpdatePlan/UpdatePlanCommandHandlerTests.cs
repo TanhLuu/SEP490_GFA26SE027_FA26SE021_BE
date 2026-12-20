@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.UpdatePlan;
 
+/// <summary>
+/// Editing plan metadata must preserve the terms previously purchased by associations.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdatePlanCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();

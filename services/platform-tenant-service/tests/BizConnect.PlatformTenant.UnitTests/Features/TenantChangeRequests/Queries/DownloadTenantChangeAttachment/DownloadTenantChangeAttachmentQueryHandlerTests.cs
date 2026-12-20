@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Querie
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Queries.DownloadTenantChangeAttachment;
 
+/// <summary>
+/// Read owned evidence with integrity metadata and handle a missing file.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DownloadTenantChangeAttachmentQueryHandlerTests
 {
     private readonly FakeChangeRequests _store = new();

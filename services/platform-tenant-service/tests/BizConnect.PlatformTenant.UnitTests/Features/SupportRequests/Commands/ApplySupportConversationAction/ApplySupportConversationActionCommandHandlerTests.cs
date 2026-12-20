@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.SupportRequests.Commands.Ap
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.SupportRequests.Commands.ApplySupportConversationAction;
 
+/// <summary>
+/// A stale conversation version must not overwrite a more recent reply.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ApplySupportConversationActionCommandHandlerTests
 {
     private readonly SupportRequestsWorld _w = new();

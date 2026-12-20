@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.UploadTenantChangeAttachment;
 
+/// <summary>
+/// Limit current attachments to five and validate the request and file before writing storage.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadTenantChangeAttachmentCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();

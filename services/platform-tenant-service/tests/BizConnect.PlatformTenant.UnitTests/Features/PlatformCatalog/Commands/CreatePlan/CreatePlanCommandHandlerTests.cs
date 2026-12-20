@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.Cr
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.CreatePlan;
 
+/// <summary>
+/// Validate quota codes and the minimum payment amount before inserting a plan.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreatePlanCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();
