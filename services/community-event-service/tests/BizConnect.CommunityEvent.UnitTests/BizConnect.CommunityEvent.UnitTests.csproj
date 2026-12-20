@@ -60,12 +60,10 @@
     <Folder Include="Features\Events\Commands\CancelEvent\" />
     <Folder Include="Features\Events\Commands\CancelEventRegistration\" />
     <Folder Include="Features\Events\Commands\CloseEvent\" />
-    <Folder Include="Features\Events\Commands\CompleteEvent\" />
     <Folder Include="Features\Events\Commands\CreateEvent\" />
     <Folder Include="Features\Events\Commands\DispatchEventFee\" />
     <Folder Include="Features\Events\Commands\HandleEventFeePaymentFailed\" />
     <Folder Include="Features\Events\Commands\HandleEventFeePaymentVerified\" />
-    <Folder Include="Features\Events\Commands\OpenEvent\" />
     <Folder Include="Features\Events\Commands\PromoteEventWaitlist\" />
     <Folder Include="Features\Events\Commands\PublishEvent\" />
     <Folder Include="Features\Events\Commands\RegisterForEvent\" />
@@ -120,7 +118,6 @@
     <Folder Include="Features\Voting\Commands\CloseVotingSession\" />
     <Folder Include="Features\Voting\Commands\CreateVotingSession\" />
     <Folder Include="Features\Voting\Commands\OpenVotingSession\" />
-    <Folder Include="Features\Voting\Commands\PublishVotingResults\" />
     <Folder Include="Features\Voting\Commands\RecordBallot\" />
     <Folder Include="Features\Voting\Commands\UpdateVotingSession\" />
     <Folder Include="Features\Voting\Queries\GetAvailableVotingSessions\" />

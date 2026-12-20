@@ -174,7 +174,11 @@ try
         throw new InvalidOperationException("Community notification credential must be distinct.");
     // Insights tells association administrators when a member becomes high engagement risk.
     ConfigureEmail(insights, "NotificationInApp", notification, "InsightsInternalNotification", "development-insights");
-    ConfigureEmail(platform, "NotificationSupport", notification, "PlatformInternalNotification", "development-platform");
+    // Platform's in-app notices use its machine key (trusted above for storage), with scope notification.in-app.deliver;
+    // the shared delivery credential they used before is removed from both sides.
+    platform.Set("NotificationSupport:BaseUrl", "https://localhost:5700/"); platform.Set("NotificationSupport:AllowedAuthority", "localhost:5700");
+    foreach (var stale in new[] { "NotificationSupport:KeyId", "NotificationSupport:Credential" }) platform.Remove(stale);
+    notification.RemoveSection("PlatformInternalNotification");
     ConfigureEmail(b2b, "NotificationInApp", notification, "B2BInternalNotification", "development-b2b");
     if (new[] { community.Get("NotificationInApp:Credential"), company.Get("NotificationMembership:Credential"), iam.Get("NotificationEmail:Credential") }
         .Contains(insights.Get("NotificationInApp:Credential")))
@@ -315,6 +319,10 @@ sealed class SettingsStore
     }
     // Settings that no longer exist (e.g. the retired shared-storage switches) are removed from user-secrets.
     public void Remove(string key) => _secrets.Remove(key);
+    public void RemoveSection(string prefix)
+    {
+        foreach (var key in _secrets.Keys.Where(k => k.StartsWith(prefix + ":", StringComparison.OrdinalIgnoreCase)).ToArray()) _secrets.Remove(key);
+    }
     public bool HasPrefix(string prefix) => _defaults.Keys.Concat(_secrets.Keys).Any(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     public void Save() => Files.Save(_path, _secrets);
 }

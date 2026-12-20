@@ -33,9 +33,7 @@ builder.Services.AddAuthentication("Billing").AddScheme<AuthenticationSchemeOpti
 });
 builder.Services.AddAuthorization();
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.BillingPayment.API.GrpcServices.GrpcFaultInterceptor>());
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.BillingPayment.API.Security.InsightsReadAuthentication>("InsightsRead", _ =>
-{
-});
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.BillingPayment.API.Security.InsightsReadAuthentication.SchemeName, BizConnect.BillingPayment.API.Security.InsightsReadAuthentication.Configure);
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();

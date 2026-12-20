@@ -6,25 +6,30 @@ import re
 
 from sqlalchemy import func, or_, select
 from app.core.errors import ErrorCode, ExecutionError
+from app.features.assistant.admission import search_batch
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.knowledge.schemas import ContextHit, RetrievalRequest
 from app.models import AiContextChunk, AiContextSource
 from app.features.execution.schemas import Message
-from app.features.assistant.document_read_budget import fits
+from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import section_limit
 from app.features.assistant.measurement_evidence import conflicting_measurement
-from app.features.assistant.location_measures import comparison, missing_budget
+from app.features.assistant.location_measures import comparison
+from app.features.assistant.requested_fact import missing_fact
+from app.features.assistant.prose_evidence import read_prose
+from app.features.assistant.bilingual_fields import bilingual_fields
+from app.features.assistant.compound_evidence import paired_fields, compound_passages, multilingual_passages, multipart, rerank, subquestions
 from app.features.knowledge.retrieval_ranking import fuse_query_hits
 from app.features.assistant.assistant_grounding import body, rank_passages, words
 from app.features.assistant.document_sections import (
     has_contact_evidence, headings, match_sections, mentions_number, numbered_outline_covers, section_request)
 from app.features.assistant.policy_evidence import current_event_question
 from app.features.assistant.lookup_evidence import (
-    field_question, inventory_passages, lookup_evidence, missing_inventory_topic, missing_record_code,
+    duration_record, numbered_explanation, parallel_record, field_question, inventory_passages, lookup_evidence, missing_inventory_topic, missing_record_code,
     missing_requested_field)
 from app.features.assistant.reference_evidence import field_passages, reference_passages
 from app.features.assistant.attribute_evidence import exact_attributes
-from app.features.assistant.table_evidence import roster_request, table_passages
+from app.features.assistant.table_evidence import measurement_row, parallel_measurements, roster_request, table_passages
 
 
 @dataclass(frozen=True)
@@ -53,6 +58,15 @@ class ExactMatches:
             exact_attributes(self.hits, self.question) if not self.topic_question else ())
 
     @cached_property
+    def explanation(self):
+        if not self.topic_question:
+            return parallel_record(self.hits, numbered_explanation(self.question))
+
+    @cached_property
+    def durations(self):
+        return duration_record(self.hits, self.question) if not self.topic_question else ()
+
+    @cached_property
     def inventory(self):
         if self.topic_question:
             return ()
@@ -75,6 +89,9 @@ class DocumentEvidence:
     overview: bool = False
     whole_section: bool = False
     matches: ExactMatches | None = None
+    compound: tuple = ()
+    partial_review: bool = False
+    joint_answer: bool = False
 
 
 def round_robin(groups):
@@ -112,7 +129,7 @@ async def query_hits(grounded,request,queries,question,maximum, **options):
     # query exhaust the chunk budget before the literal question is considered.
     ordered=fuse_query_hits(bundles,3*maximum)
     rankings = [rank_passages(ordered, query, len(ordered))
-                for query in dict.fromkeys((question, *queries))]
+                for query in dict.fromkeys((question, *queries, *subquestions(question)))]
     return tuple({hit.chunk_id: hit for hit in round_robin(rankings)}.values())
 
 
@@ -181,7 +198,7 @@ def without_repeated_titles(hits):
     return tuple(h for h in hits if h.document_id not in content or body(h.content) != h.title)
 
 
-async def collect_document_evidence(grounded,command,queries,summary,operation,question,topic_question=None):
+async def collect_document_evidence(grounded,command,queries,summary,operation,question,topic_question=None, *, recalled=None):
     """Read every chunk in scope. Ranking sets the order for focused questions."""
     maximum = min(grounded.settings.document_read_max_chunks, grounded.settings.rag_max_top_k)
     request = retrieval_request(command, maximum)
@@ -196,14 +213,81 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         if scoped is not None:
             return DocumentEvidence(scoped, len(scoped), whole_section=not lookup.contact)
     hits = await document_hits(database, base)
+    if recalled and len(allowed) == 1 and not lookup and not summary and operation == 'ANSWER':
+        from app.features.assistant.document_evidence import EvidenceQuote
+        from app.features.assistant.compound_evidence import paragraphs
+        identity, version, excerpt = recalled
+        for hit in hits:
+            if hit.external_document_id != identity or hit.source_version != version:
+                continue
+            for raw, display in paragraphs(hit):
+                if raw == excerpt and raw in body(hit.content):
+                    return DocumentEvidence(hits, len(hits), compound=((EvidenceQuote(hit, raw), display),))
     if not lookup and len(hits) > 1:
         hits = without_repeated_titles(hits)
     if not lookup and (summary or operation in {'SUMMARIZE_DOCUMENT', 'SUMMARIZE_SECTION'}):
         overview = overview or named_overview(question, hits)
+    if (not summary and not lookup and not topic_question and operation in {'ANSWER', 'COMPARE'}
+            and 1 < len(allowed) <= grounded.settings.document_read_max_citations
+            and not current_event_question(question)):
+        rows = parallel_measurements(hits, question, allowed)
+        if rows:
+            return DocumentEvidence(hits, len(hits), compound=rows)
+    if not summary and not lookup and not topic_question and operation == 'ANSWER' and not current_event_question(question):
+        if len(allowed) == 1:
+            row = measurement_row(hits, question)
+            if row:
+                return DocumentEvidence(hits, len(hits), compound=row)
+        fields = bilingual_fields(hits, question, grounded.settings.document_read_max_citations)
+        if fields:
+            return DocumentEvidence(hits, len(hits), compound=fields)
+    if not summary and not topic_question and operation == 'ANSWER' and missing_fact(question, hits):
+        return DocumentEvidence((), 0)
+    if (allowed and not summary and not topic_question and not lookup and operation in {'ANSWER', 'EXPLAIN'}
+            and not current_event_question(question) and not roster_request(question)):
+        from app.features.assistant.structured_reading import answer_structured, structured_quotes, translate_structured
+        quotes = await search_batch(database, command.tenant_id,
+                                    structured_quotes(grounded, command, request, question, hits))
+        if quotes:
+            try:
+                rows = await answer_structured(grounded, command, question, quotes)
+                if rows:
+                    return DocumentEvidence(hits, len(hits), compound=rows, joint_answer=True)
+            except ExecutionError as error:
+                if error.code not in {ErrorCode.CONTEXT_NOT_FOUND, ErrorCode.ASSISTANT_INVALID_RESPONSE,
+                                      ErrorCode.OUTPUT_TRUNCATED}:
+                    raise
+            # Never turn a failed relevance check into an unreviewed literal lookup.
+            try:
+                rows = await translate_structured(grounded, command, question, quotes)
+            except ExecutionError as error:
+                if error.code not in {ErrorCode.CONTEXT_NOT_FOUND, ErrorCode.ASSISTANT_INVALID_RESPONSE,
+                                      ErrorCode.OUTPUT_TRUNCATED}:
+                    raise
+                rows = ()
+            return DocumentEvidence(hits, len(hits), compound=rows) if rows else DocumentEvidence((), 0)
+    if (not lookup and not current_event_question(question)
+            and (not topic_question or (len(allowed) == 1 and paired_fields(question)))):
+        passages = compound_passages(hits, question, grounded.settings.document_read_max_citations)
+        if multipart(question) and len(hits) >= 4:
+            try:
+                window = await context_window(grounded.execution, command)
+                if passages:
+                    passages = await rerank(grounded.execution, command, question, passages, window)
+                else:
+                    reviewed = await multilingual_passages(grounded.execution, command, hits, question,
+                        window, grounded.settings.document_read_max_citations)
+                    if reviewed:
+                        return DocumentEvidence(hits, len(hits), overview=overview,
+                                                compound=reviewed.rows, partial_review=reviewed.partial)
+            except ExecutionError as error:
+                passages = ()
+                if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED}:
+                    raise
+        if passages:
+            return DocumentEvidence(hits, len(hits), overview=overview, compound=passages)
     if overview or not hits or current_event_question(question):
         return DocumentEvidence(hits, len(hits), overview=overview)
-    if missing_budget(hits, question):
-        return DocumentEvidence((), 0)
     if comparison(question):
         return DocumentEvidence(hits, len(hits))
     if lookup and lookup.numbered:
@@ -225,7 +309,9 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
         if conflicting_measurement(hits, question):
             return DocumentEvidence((), 0)
         matches = ExactMatches(hits, question, topic_question, grounded.settings.document_read_max_citations)
-        if matches.references or matches.fields or matches.inventory or (roster_request(question) and matches.table):
+        if operation == "EXPLAIN" and matches.explanation:
+            return DocumentEvidence(hits, len(hits), matches=matches)
+        if matches.durations or matches.references or matches.fields or matches.inventory or (roster_request(question) and matches.table):
             return DocumentEvidence(hits, len(hits), matches=matches)
         if operation == 'ANSWER' and len(hits) > 8 and (
                 (len(allowed) == 1 and matches.table) or (field_question(question) and matches.lookup[0])):
@@ -257,6 +343,17 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
                 ordered.setdefault(candidate.chunk_id, candidate)
     for hit in hits:
         ordered.setdefault(hit.chunk_id, hit)
+    if (len(allowed) == 1 and not lookup and not summary and not topic_question
+            and operation in {'ANSWER', 'EXPLAIN'} and not current_event_question(question) and len(hits) > 1):
+        try:
+            rows = await read_prose(grounded.execution, command, tuple(ordered.values()), question,
+                                    grounded.settings.document_read_max_citations)
+            if rows:
+                return DocumentEvidence(tuple(ordered.values()), len(hits), compound=rows)
+        except ExecutionError as error:
+            if error.code not in {ErrorCode.CONTEXT_NOT_FOUND, ErrorCode.ASSISTANT_INVALID_RESPONSE,
+                                  ErrorCode.OUTPUT_TRUNCATED}:
+                raise
     # Ranking can break ties differently. Reuse only when the source order is unchanged.
     if matches and tuple(ordered) == tuple(hit.chunk_id for hit in hits):
         return DocumentEvidence(hits, len(hits), matches=matches)

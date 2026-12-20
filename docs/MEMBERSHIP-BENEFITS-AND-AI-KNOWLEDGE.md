@@ -86,7 +86,7 @@ Máy teammate cần áp dụng migration còn thiếu theo lịch sử DB của 
 | Section/key | Ý nghĩa |
 |---|---|
 | Company MembershipBenefits:TimeZone | Múi giờ tính tháng: Asia/Ho_Chi_Minh |
-| Company AssociationKnowledge:MaxFileBytes | Dung lượng file; mặc định 5242880 (5 MB): đủ cho 25 trang chữ kèm logo, con dấu |
+| Company AssociationKnowledge:MaxFileBytes | Dung lượng file; mặc định 10485760 (10 MB) |
 | Company AssociationKnowledge:MaxDocumentsPerTenant | Số tài liệu lưu mỗi hiệp hội (mọi trạng thái); hiện đặt 5 |
 | Company AssociationKnowledge:AllowedFileTypes | Danh sách từ config; mặc định .txt,.docx |
 | Company AssociationKnowledge:MaxPages | Trang quy đổi tối đa mỗi tệp; hiện đặt 25, khớp AI_ASSOCIATION_DOCUMENT_MAX_PAGES |

@@ -10,7 +10,6 @@ public sealed class GetArticleStatisticsQueryHandlerTests
 {
     private readonly ContentStore store = new();
     private readonly TestRequests requests = new();
-    private readonly NoticeAudience members = new();
 
     [Fact]
     public async Task ReadsThroughManagementBoundary()
@@ -19,7 +18,7 @@ public sealed class GetArticleStatisticsQueryHandlerTests
         requests.Returns(a);
         store.AddRevision(ArticleRevisionRules.Capture(a, TestData.Account, TestData.Now));
 
-        var result = await new GetArticleStatisticsQueryHandler(requests, store, members).Handle(new(TestData.Tenant, a.ArticleId), default);
+        var result = await new GetArticleStatisticsQueryHandler(requests, store).Handle(new(TestData.Tenant, a.ArticleId), default);
 
         Assert.Equal(0, result.UniqueReaders);
         Assert.Single(requests.Calls);

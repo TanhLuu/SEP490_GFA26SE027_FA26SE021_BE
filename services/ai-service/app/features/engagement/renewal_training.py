@@ -280,7 +280,14 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
     baseline = DummyClassifier(strategy="prior").fit(X[train_i], y[train_i])
     metrics["baseline"] = {name: _metrics(y[index], baseline.predict_proba(X[index])[:, 1], threshold)
                            for name, index in (("validation", validation_i), ("test", test_i))}
+    # Recompute at the selected threshold, not the last candidate in the grid.
+    recall = float((positive >= threshold).mean())
+    fpr = float((negative >= threshold).mean())
+    # With one non-renewal per nine renewals, expected TP:FP is recall:9*fpr.
+    expected_flags = recall + 9 * fpr
     metrics["quality"] = {"validation": {
+        "false_positive_rate": fpr,
+        **({"precision_at_10pct": recall / expected_flags} if expected_flags else {}),
         "protocol": 3, "temporal_split": int(temporal), "targets_met": int(targets_met),
         "stress_passed": int(point in robust and increases == 0), "attendance_increases": increases,
         **_stress_metrics(scenarios, threshold),

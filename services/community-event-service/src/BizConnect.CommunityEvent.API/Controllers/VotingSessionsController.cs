@@ -5,7 +5,7 @@ using BizConnect.CommunityEvent.Application.Features.Voting.Commands.UpdateVotin
 using BizConnect.CommunityEvent.Application.Features.Voting.Commands.OpenVotingSession;
 using BizConnect.CommunityEvent.Application.Features.Voting.Commands.CloseVotingSession;
 using BizConnect.CommunityEvent.Application.Features.Voting.Commands.CancelVotingSession;
-using BizConnect.CommunityEvent.Application.Features.Voting.Commands.PublishVotingResults;
+using BizConnect.CommunityEvent.Application.Features.Voting.Commands.TakeVoterList;
 using BizConnect.CommunityEvent.Application.Features.Voting.Commands.CastVote;
 using BizConnect.CommunityEvent.Application.Features.Voting.Queries.GetVotingSession;
 using BizConnect.CommunityEvent.Application.Features.Voting.Queries.GetVotingSessions;
@@ -42,8 +42,9 @@ public sealed class VotingSessionsController(ISender sender) : ControllerBase
     public Task<VotingDto> Close(Guid tenantId, Guid sessionId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] Application.Common.LifecycleReasonRequest? request, CancellationToken ct) => sender.Send(new CloseVotingSessionCommand(tenantId, sessionId, request?.Reason), ct);
     [HttpPost("{sessionId:guid}/cancel")]
     public Task<VotingDto> Cancel(Guid tenantId, Guid sessionId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] Application.Common.LifecycleReasonRequest? request, CancellationToken ct) => sender.Send(new CancelVotingSessionCommand(tenantId, sessionId, request?.Reason), ct);
-    [HttpPost("{sessionId:guid}/publish-results")]
-    public Task<VotingDto> Publish(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new PublishVotingResultsCommand(tenantId, sessionId), ct);
+    /// <summary>Takes the voter list of a started session now (idempotent once taken); 409 VOTING_VOTER_LIST_NOT_DUE otherwise.</summary>
+    [HttpPost("{sessionId:guid}/voter-list")]
+    public Task<VotingDto> TakeVoterList(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new TakeVoterListCommand(tenantId, sessionId), ct);
     [HttpGet("{sessionId:guid}/results")]
     public Task<VotingResults> Results(Guid tenantId, Guid sessionId, CancellationToken ct) => sender.Send(new GetVotingResultsQuery(tenantId, sessionId), ct);
     [HttpGet("{sessionId:guid}/participants")]

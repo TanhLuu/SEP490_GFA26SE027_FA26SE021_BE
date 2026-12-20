@@ -22,8 +22,12 @@ public sealed class ContentStore(CommunityEventDbContext db) : IContentStore
     private IQueryable<Article> Filter(Guid tenantId, ContentQuery filter)
     {
         var query = db.Articles.AsNoTracking().Where(x => x.TenantId == tenantId);
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-            query = query.Where(x => x.Title.ToLower().Contains(filter.Search.Trim().ToLower()));
+        var term = filter.Search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            var matches = MatchingArticleIds(tenantId, term);
+            query = query.Where(x => matches.Contains(x.ArticleId));
+        }
         if (filter.Status is not null)
         {
             var parsed = EnumText.Parse<ArticleStatus>(filter.Status);
@@ -43,6 +47,22 @@ public sealed class ContentStore(CommunityEventDbContext db) : IContentStore
         return query;
     }
 
+    // Same key as the association directory: PostgreSQL NFD splits Vietnamese accents from the base letters, Đ/đ
+    // map explicitly, and case and every kind of space are ignored, so "hoa binh" and "Hòa  Bình" both find
+    // "Hội nghị Hòa Bình". Filtering stays in SQL before counting and paging.
+    private IQueryable<Guid> MatchingArticleIds(Guid tenantId, string term)
+    {
+        const string marks = "Đđ\u0300\u0301\u0302\u0303\u0306\u0309\u031b\u0323";
+        const string spaces = "[[:space:]\u00a0\u200b\u202f]+";
+        return db.Database.SqlQuery<Guid>($"""
+            SELECT a.article_id AS "Value"
+            FROM articles a
+            CROSS JOIN (SELECT lower(translate(normalize(regexp_replace({term}, {spaces}, '', 'g'), NFD), {marks}, 'dd')) AS needle) q
+            WHERE a.tenant_id = {tenantId} AND q.needle <> ''
+              AND strpos(lower(translate(normalize(regexp_replace(a.title, {spaces}, '', 'g'), NFD), {marks}, 'dd')), q.needle) > 0
+            """);
+    }
+
     public Task<bool> NeedsReaderVerificationAsync(Guid tenantId, ContentQuery filter, CancellationToken ct) => Filter(tenantId, filter).AnyAsync(x => x.Status == ArticleStatus.PUBLISHED && x.Visibility == ContentVisibility.MEMBERS_ONLY, ct);
     public async Task<PageResult<ArticleSummary>> ArticlesAsync(Guid tenantId, ContentQuery filter, PageRequest page, ContentReaderContext? reader, CancellationToken ct)
     {
@@ -54,7 +74,10 @@ public sealed class ContentStore(CommunityEventDbContext db) : IContentStore
 
         // Eligibility is part of the SQL predicate before COUNT/OFFSET/LIMIT, never post-page filtering.
         var count = await query.LongCountAsync(ct);
-        var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.ArticleId).Skip(page.Offset).Take(page.PageSize).Select(x => new ArticleSummary(x.ArticleId, x.TenantId, x.Title, x.Summary, x.Status, x.Visibility, x.PublishedAt, x.CreatedAt, x.Version, x.CoverObjectKey)).ToListAsync(ct);
+        // Members read only published articles, newest publication first however long the draft waited; managers
+        // keep creation order so drafts sit among the articles they were written with.
+        var ordered = reader is null ? query.OrderByDescending(x => x.CreatedAt) : query.OrderByDescending(x => x.PublishedAt);
+        var items = await ordered.ThenBy(x => x.ArticleId).Skip(page.Offset).Take(page.PageSize).Select(x => new ArticleSummary(x.ArticleId, x.TenantId, x.Title, x.Summary, x.Status, x.Visibility, x.PublishedAt, x.CreatedAt, x.Version, x.CoverObjectKey)).ToListAsync(ct);
         return new(items, count, page.Page, page.PageSize);
     }
 }

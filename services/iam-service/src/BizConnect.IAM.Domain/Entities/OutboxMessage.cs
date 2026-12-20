@@ -13,4 +13,6 @@ public sealed class OutboxMessage
     public int PayloadVersion { get; set; }
     public required JsonDocument Payload { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
+    /// <summary>The association the event belongs to; IAM persistence sets it from the payload when the event is saved.</summary>
+    public Guid? TenantId { get; set; }
 }

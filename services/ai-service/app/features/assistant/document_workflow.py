@@ -29,6 +29,7 @@ from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import synthesis_contract, synthesis_messages, translation_messages
 from app.features.assistant.english_terms import english_prose
 from app.features.assistant.attribute_evidence import english_focus
+from app.features.assistant.requested_fact import relevant_fact
 from app.features.assistant.location_measures import comparison, resolve
 from app.features.assistant.english_fields import selected_fields, supports_requested_target
 from app.features.assistant.claim_review import CAUSE, check_claims
@@ -65,6 +66,26 @@ class WorkflowAnswer:
     retrieved_chunk_count: int
     coverage: DocumentReadCoverage
     usage: object
+
+
+def comparison_evidence(quotes, hits, question):
+    """Collapse repeated extracts within a document, keeping equal facts across documents."""
+    from collections import Counter
+
+    repeated = Counter((hit.document_id, ' '.join(body(hit.content).split())) for hit in hits)
+    terms = {w for w in words(question) if len(w) >= 3}
+    unique = {}
+    for quote in quotes:
+        text = ' '.join(body(quote.quote).split())
+        unique.setdefault((quote.hit.document_id, text), quote)
+    result = []
+    for key, quote in unique.items():
+        text = key[1]
+        if (repeated[key] >= 3 and not re.search(r'\d|không|ngoại trừ|unless|except', text, re.I)
+                and not terms.intersection(words(text))):
+            continue
+        result.append(quote)
+    return result or list(unique.values())
 
 
 def diverse_quotes(quotes):
@@ -208,11 +229,12 @@ def _proof_digest(chosen):
 
 @reuse_document_tokens
 async def read_documents(grounded, command, queries, question, summary, *, operation='ANSWER', repair=True,
-                         topic_question=None, search_hint=None):
+                         topic_question=None, search_hint=None, recalled=None):
     settings, execution = grounded.settings, grounded.execution
     await report_progress('SEARCHING')
     try:
-        evidence=await collect_document_evidence(grounded,command,queries,summary,operation,question,topic_question)
+        evidence=await collect_document_evidence(grounded,command,queries,summary,operation,question,topic_question,
+                                                 recalled=recalled)
     except SQLAlchemyError:
         raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None
     hits,total,overview=evidence.hits,evidence.total,evidence.overview
@@ -253,7 +275,9 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     targeted = ()
     lookup = (not summarizing and not event_lookup and operation in {'ANSWER', 'EXPLAIN'}
               and not list_request(question) and (len(hits) > 8 or evidence.whole_section))
-    if event_lookup:
+    if evidence.compound:
+        passages = evidence.compound
+    elif event_lookup:
         mentions = document_event_mentions(hits)
         event_limit = min(max_sections, settings.document_read_max_citations)
         passages = mentions[:event_limit]
@@ -288,7 +312,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     if not passages and operation in {'ANSWER', 'EXPLAIN'} and not summarizing:
         passages = replacement_fee_answer(question, hits) or contract_rate_answer(question, hits)
         if not passages and total == len(hits):
-            passages = matches.inventory or matches.references
+            passages = matches.durations or matches.inventory or matches.references
             differing_rows = not matches.inventory and len({value.partition(': ')[2] for _, value in passages}) > 1
             if not passages:
                 fields = matches.fields
@@ -311,11 +335,17 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
                       if display == quote.quote else display), 'sources': [index]}
             for index, (quote, display) in enumerate(passages, 1)
         ]}
+        if evidence.joint_answer:
+            response = {'sections': [{'text': passages[0][1], 'sources': list(range(1, len(proof) + 1))}]}
         if event_lookup:
             response['sections'][-1]['text'] += ' Trạng thái đang mở cần đối chiếu với lịch sự kiện hiện tại.'
         try:
-            limit = max(max_sections, len(passages)) if table else max_sections
-            literal = DocumentAnswerValidator(proof, max_answer, question, limit).validate(
+            limit = max(max_sections, len(passages)) if table or evidence.compound else max_sections
+            validation_proof = proof
+            if evidence.compound:
+                from app.features.assistant.compound_evidence import numeric_dates
+                validation_proof = tuple(replace(q, quote=numeric_dates(q.quote)) for q in proof)
+            literal = DocumentAnswerValidator(validation_proof, max_answer, question, limit).validate(
                 json.dumps(response, ensure_ascii=False))
         except ExecutionError:
             # An exact match still needs to pass the ordinary output policy.
@@ -327,6 +357,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         prompt=answer_prompt,complete_scope=whole_scope,topic_question=topic_question))
     focus = ()
     focused_direct=False
+    if not literal and operation == 'EXPLAIN' and not summarizing and total == len(hits) and matches.explanation:
+        # Keep the original quote and require the usual synthesis and independent claim checks.
+        direct = targeted = (matches.explanation,)
+        focused_direct = True
     if (not literal and not summarizing and operation == 'ANSWER' and not evidence.whole_section
             and total == len(hits) and not topic_question):
         identified = code_evidence(hits, question)
@@ -420,7 +454,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         english_hint, recovered = await _recover_english_excerpt(execution, command, question, batches)
         quotes.extend(recovered)
     partial = total > len(read_ids) or excerpt_limit_reached or (summarizing and fallback and not full_overview)
-    if full_overview:
+    if full_overview and not literal:
         candidates, missing_excerpt = overview_quotes(hits, quotes, settings.document_read_max_citations)
         partial = partial or missing_excerpt
     else:
@@ -458,6 +492,8 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         # Prioritize matching clauses without reintroducing discarded chunks.
         anchors = ranked_paragraphs(candidates, question)
         candidates.sort(key=lambda q: not any(a.hit == q.hit and a.quote in q.quote for a in anchors))
+    if operation == 'COMPARE' and not summarizing:
+        candidates = comparison_evidence(candidates, hits, question)
     if multi or summarizing:
         if summarizing or operation=='COMPARE':
             partial=partial or len({q.hit.document_id for q in candidates})<len({hit.document_id for hit in hits})
@@ -466,7 +502,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
     missing_doc = bool((summary or event_lookup or operation == 'COMPARE')
                        and set(command.association_document_ids or ()) - read_docs)
     partial = partial or missing_doc or total > len(read_ids)
-    if event_lookup or (table and literal):
+    if event_lookup or ((table or evidence.compound) and literal):
         # This answer uses validated original sources and makes no model call.
         chosen = list(proof)
     else:
@@ -526,11 +562,14 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         combine = summarizing or (multi and not (targeted and len({q.hit.document_id for q in material}) == 1))
         # On short English lookups, select the verbatim evidence first. Drafting
         # from the entire chapter before translation can mix unrelated facts.
+        numbered_lookup = (operation == 'EXPLAIN' and not partial and len(material) == 1
+                           and material[0] == matches.explanation and len(material[0].quote) <= 240
+                           and material[0].quote.endswith('.') and english_prose(material[0].quote))
         english_lookup = (operation == 'ANSWER' and not topic_question and not partial
                           and len(material) <= 4 and any(english_prose(body(q.quote)) for q in material)
                           and ('ai' in words(question) or direct_fact_question(question)))
         try:
-            if not combine and (english_lookup or asks_reason(question) or (
+            if not combine and (numbered_lookup or english_lookup or asks_reason(question) or (
                     operation == 'ANSWER' and not topic_question and (
                         (inventory_subject(question) and not partial)
                         or (not multi and not partial and direct_fact_question(question))
@@ -560,20 +599,25 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
             verified, material, extracted = await verify_answer(execution, command, question, material,
                 proposed, validator, window, audit=audit, synthesize=synthesize,
                 resolved_question=english_hint or (queries[0] if queries else None),
-                topic_question=topic_question)
+                topic_question=topic_question, numbered_lookup=numbered_lookup)
     usage=replace(usage,output_repaired=usage.output_repaired or extracted)
     if not summarizing and not supports_requested_target(question, material):
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-    content,citations=answer_material(verified,material)
+    content,citations=answer_material(verified, material, label_sources=multi and (operation == 'COMPARE' or bool(evidence.compound)))
+    if len(content) > max_answer:
+        raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
     if differing_rows and literal and material == proof:
         notice = 'Các dòng trong tài liệu ghi giá trị khác nhau.\n\n'
         if len(content) + len(notice) <= max_answer:
             content = notice + content
-    if not citations:
+    if not citations or (not summarizing and not relevant_fact(question, (c.excerpt for c in citations))):
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     fingerprint = _proof_digest(chosen)
     coverage=DocumentReadCoverage(len(command.association_document_ids or ()),len(read_docs),
         len(read_ids),total,len(batches)+review_calls,partial)
+    if evidence.partial_review and literal and material == proof:
+        partial = True
+        synthesis_notice = 'Chỉ một phần câu hỏi có đủ bằng chứng đã kiểm chứng.'
     if partial:
         notice = read_notice if missing_doc or len(read_ids) < total else synthesis_notice
         content=notice+'\n\n'+content

@@ -13,7 +13,7 @@ public sealed class SupportNoticeRecipients(PlatformMachineClient machine) : ISu
 
     private async Task<Guid[]> ReadAsync(string query, Guid subject, CancellationToken ct)
     {
-        var recipients = await machine.SendAsync("Iam", HttpMethod.Get, $"api/internal/platform-tenant/support-recipients?{query}", subject, "iam.tenant-access.manage", null, ct);
+        var recipients = await machine.SendAsync("Iam", HttpMethod.Get, $"api/internal/platform-tenant/support-recipients?{query}", subject, "iam.support-recipients.read", null, ct);
         return recipients.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).Distinct().ToArray();
     }
 }

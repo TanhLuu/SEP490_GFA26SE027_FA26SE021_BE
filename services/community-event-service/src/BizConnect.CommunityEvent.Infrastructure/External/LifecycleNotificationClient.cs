@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using BizConnect.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using BizConnect.CommunityEvent.Infrastructure.Messaging;
@@ -33,7 +34,7 @@ public sealed class LifecycleNotificationClient(IHttpClientFactory clients, ICon
         };
         if (broker is not null && await broker.TryPublishAsync(id, notice.TenantId, "IN_APP", new { eventId = id, notice.TopicCode, notice.TenantId, title, body = notice.Title, notice.ObjectType, notice.ObjectId, recipientAccountIds = recipients }, ct))
             return;
-        if (!Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https" || endpoint.AbsolutePath != "/" || endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 || !string.Equals(endpoint.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase))
+        if (!TrustedEndpoint.TryResolve(config["NotificationInApp:BaseUrl"], config["NotificationInApp:AllowedAuthority"], TrustedEndpointOptions.HttpsOnly, out var endpoint))
             throw new InvalidOperationException();
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, "api/internal/notifications/in-app"));
         request.Headers.Add("X-Community-Delivery-KeyId", config["NotificationInApp:KeyId"]);

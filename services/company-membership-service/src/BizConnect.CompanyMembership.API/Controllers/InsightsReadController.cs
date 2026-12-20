@@ -1,4 +1,5 @@
 using MediatR;
+using BizConnect.Insights;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,13 +11,13 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Authorize(AuthenticationSchemes = "InsightsRead"), Route("api/internal/insights")]
 public sealed class InsightsReadController(ISender mediator) : ControllerBase
 {
-    private bool Scope(Guid? tenant) => User.FindFirst("insights.read.tenant")?.Value == (tenant?.ToString("D") ?? "PLATFORM");
+    private bool Scope(Guid? tenant) => InsightEvidenceRequests.MatchesScope(User, tenant);
     [HttpGet("engagement-signals/{companyId:guid}")]
     public async Task<IActionResult> EngagementSignals(Guid companyId, Guid tenantId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, int expiringWithinDays = 30)
     {
         if (!Scope(tenantId))
             return Forbid("InsightsRead");
-        if (tenantId == Guid.Empty || companyId == Guid.Empty || start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero || start >= end || end - start > TimeSpan.FromDays(366) || end > DateTimeOffset.UtcNow.AddMinutes(1) || expiringWithinDays is < 0 or > 366)
+        if (!InsightEvidenceRequests.IsValidSignalWindow(tenantId, companyId, start, end) || expiringWithinDays is < 0 or > 366)
             return BadRequest();
         return Ok(await mediator.Send(new ReadEngagementSignalsQuery(tenantId, companyId, start, end, expiringWithinDays), ct));
     }

@@ -18,7 +18,7 @@ using BizConnect.CommunityEvent.Application.Features.Maintenance;
 using Microsoft.Extensions.Logging;
 
 namespace BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceCommunityLifecycle;
-public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanceStore maintenance, IVotingStore votingStore, IOutboxStore outbox, ICommunityMaintenanceRunner runner, TimeProvider clock, ILogger<AdvanceCommunityLifecycleCommandHandler> logger, IVotingEligibilityProvider eligibility) : IRequestHandler<AdvanceCommunityLifecycleCommand, int>
+public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanceStore maintenance, IVotingStore votingStore, IOutboxStore outbox, ICommunityMaintenanceRunner runner, TimeProvider clock, ILogger<AdvanceCommunityLifecycleCommandHandler> logger, IVotingEligibilityProvider eligibility, IVotingFeatureGate feature) : IRequestHandler<AdvanceCommunityLifecycleCommand, int>
 {
     public async Task<int> Handle(AdvanceCommunityLifecycleCommand command, CancellationToken ct)
     {
@@ -45,16 +45,16 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
                     logger.LogInformation(
                         "Voting eligibility snapshot started. TenantId={TenantId} VotingSessionId={VotingSessionId} Phase={Phase} OpensAt={OpensAt} ClosesAt={ClosesAt}",
                         item.TenantId, item.Id, phase, pending.OpensAt, pending.ClosesAt);
-                    var resolved = await eligibility.ResolveEligibleMembershipsAsync(item.TenantId, new VotingEligibilityRequest(), ct);
-                    if (resolved is null || resolved.Any(id => id == Guid.Empty))
-                        throw new ExternalDependencyUnavailableException();
-                    memberships = resolved.Distinct().ToArray();
+                    await VoterLists.RequireCapabilityAsync(feature, item.TenantId, ct);
+                    memberships = await VoterLists.ResolveAsync(eligibility, item.TenantId, new VotingEligibilityRequest(), ct);
                 }
 
-                await VotingAccess.WithLockAsync(votingStore, outbox, item.TenantId, item.Id, session =>
+                // Counted as taken only once the transaction commits: a failed save is recorded like a failed lookup.
+                snapshotApplied = await VotingAccess.WithLockAsync(votingStore, outbox, item.TenantId, item.Id, session =>
                 {
                     // Both the directory call and the lock can outlast the voting window.
                     var lockedAt = clock.GetUtcNow();
+                    var taken = false;
                     if (VotingSessionRules.MissedStart(session, lockedAt))
                     {
                         VotingSessionRules.CancelMissedStart(session, lockedAt);
@@ -62,15 +62,13 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
                     }
                     else if (memberships is not null && VotingSessionRules.SnapshotDue(session, lockedAt))
                     {
-                        var snapshot = VotingSessionRules.Snapshot(session, memberships, lockedAt);
-                        votingStore.AddSnapshot(snapshot, snapshot.Select(e => VoteParticipationRules.Create(e.VoteEligibilityId)).ToArray());
-                        snapshotApplied = true;
-                        snapshotCount = snapshot.Count;
+                        snapshotCount = VoterLists.Take(votingStore, session, memberships, lockedAt);
+                        taken = true;
                     }
 
                     else if (session.Status == VotingSessionStatus.OPEN && session.ClosesAt <= lockedAt)
                         VotingSessionRules.Close(session, lockedAt);
-                    return Task.FromResult(true);
+                    return Task.FromResult(taken);
                 }, ct);
 
                 if (snapshotAttempted)
@@ -100,7 +98,10 @@ public sealed class AdvanceCommunityLifecycleCommandHandler(ICommunityMaintenanc
                 logger.LogWarning(
                     error,
                     "Voting lifecycle processing failed; the next sweep retries it. TenantId={TenantId} VotingSessionId={VotingSessionId} Phase={Phase} FailedAt={FailedAt} ElapsedMilliseconds={ElapsedMilliseconds} ErrorType={ErrorType} ErrorCode={ErrorCode}",
-                    item.TenantId, item.Id, phase, failedAt, ElapsedMilliseconds(attemptStartedAt, failedAt), error.GetType().Name, (error as VotingEligibilityCapacityExceededException)?.Code);
+                    item.TenantId, item.Id, phase, failedAt, ElapsedMilliseconds(attemptStartedAt, failedAt), error.GetType().Name, snapshotAttempted ? VoterLists.FailureCode(error) : null);
+                // Organizers see the failure on the session and can retry it themselves.
+                if (snapshotAttempted && !snapshotApplied)
+                    await VoterLists.TryRecordFailureAsync(votingStore, item.TenantId, item.Id, error, failedAt, logger, ct);
             }
         }
         var events = await maintenance.DueEventsAsync(now, ct);

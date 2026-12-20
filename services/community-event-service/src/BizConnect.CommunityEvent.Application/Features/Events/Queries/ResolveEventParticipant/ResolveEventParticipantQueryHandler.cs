@@ -15,13 +15,15 @@ public sealed class ResolveEventParticipantQueryHandler(ICurrentActor actor, IEv
         var tenant = request.Tenant;
         if (!actor.IsAuthenticated || actor.AccountId is null)
             throw new UnauthenticatedException();
-        if (tenant == Guid.Empty || actor.TenantId != tenant || actor.CompanyId is null || !(actor.Role == "BUSINESS_OWNER" || (actor.Role is "CUSTOM" or "ASSOCIATION_ADMIN" && actor.Permissions.Contains(CommunityPermissions.EVENT_REGISTER))))
+        if (tenant == Guid.Empty || actor.TenantId != tenant)
             throw new ForbiddenException();
+        if (actor.CompanyId is null || actor.Role != "BUSINESS_OWNER")
+            throw new ForbiddenException(EventCodes.RoleNotAllowed);
         var context = await boundary.ResolveAsync(tenant, actor.AccountId.Value, actor.CompanyId.Value, ct);
         if (context is null || context.TenantId != tenant || context.AccountId != actor.AccountId || context.CompanyId != actor.CompanyId || context.MembershipId == Guid.Empty || (context.MembershipActive && context.MembershipId is null))
             throw new ExternalDependencyUnavailableException();
         if (!context.CompanyUsable)
-            throw new ForbiddenException();
+            throw new ForbiddenException(EventCodes.CompanyUnavailable);
         return context;
     }
 }

@@ -12,7 +12,10 @@ public interface IProvisioningLedger
     Task<T> WithSavepointAsync<T>(Func<CancellationToken, Task<T>> effects, Func<Exception, CancellationToken, Task> recordFailure,
         CancellationToken ct);
     Task<InboxMessage?> InboxAsync(Guid eventId, CancellationToken ct);
-    Task<IReadOnlyList<InboxMessage>> ProcessedAsync(string eventType, CancellationToken ct);
+    /// <summary>Processed commands of this type about one aggregate (a company or a tenant).</summary>
+    Task<IReadOnlyList<InboxMessage>> ProcessedForAggregateAsync(string eventType, Guid aggregateId, CancellationToken ct);
+    /// <summary>Processed commands of this type whose payload names this account (<c>accountId</c>).</summary>
+    Task<IReadOnlyList<InboxMessage>> ProcessedForAccountAsync(string eventType, Guid accountId, CancellationToken ct);
     void AddInbox(InboxMessage message);
     Task SaveAsync(CancellationToken ct);
 }

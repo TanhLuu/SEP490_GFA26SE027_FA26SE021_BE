@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using BizConnect.Auth;
+using BizConnect.Http;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -12,7 +14,7 @@ public static class AuthenticationExtensions
     {
         var section = configuration.GetRequiredSection(JwtOptions.SectionName);
         var jwt = section.Get<JwtOptions>() ?? throw new InvalidOperationException("IAM JWT trust is required.");
-        if (string.IsNullOrWhiteSpace(jwt.Issuer) || string.IsNullOrWhiteSpace(jwt.Audience) || string.IsNullOrWhiteSpace(jwt.KeyId) || !Uri.TryCreate(jwt.IamBaseUrl, UriKind.Absolute, out var endpoint) || endpoint.Scheme != "https" || endpoint.AbsolutePath != "/" || endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0)
+        if (string.IsNullOrWhiteSpace(jwt.Issuer) || string.IsNullOrWhiteSpace(jwt.Audience) || string.IsNullOrWhiteSpace(jwt.KeyId) || !TrustedEndpoint.TryResolve(jwt.IamBaseUrl, null, TrustedEndpointOptions.HttpsOnlyWithoutAuthority, out _))
             throw new InvalidOperationException("IAM RSA trust and HTTPS base URL must be configured.");
         using var rsa = RSA.Create();
         try
@@ -61,7 +63,7 @@ public static class AuthenticationExtensions
             {
                 OnTokenValidated = async context =>
                 {
-                    if (context.SecurityToken is not JsonWebToken token || token.Kid != jwt.KeyId || !Id(token, "sub") || !Id(token, "sid") || !Id(token, "sst") || !Id(token, "jti") || !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins) || !token.TryGetPayloadValue<long>("exp", out var expires) || issued != begins || expires <= issued || expires - issued > 3600 || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30)
+                    if (context.SecurityToken is not JsonWebToken token || IamUserTokenValidator.ValidateClaims(token, jwt.KeyId, TokenContract) is null)
                     {
                         context.Fail("Invalid IAM token contract.");
                         return;
@@ -78,5 +80,9 @@ public static class AuthenticationExtensions
         return services;
     }
 
-    private static bool Id(JsonWebToken token, string name) => token.TryGetPayloadValue<string>(name, out var value) && Guid.TryParse(value, out var id) && id != Guid.Empty;
+    private static readonly IamUserTokenValidationOptions TokenContract = new()
+    {
+        Section = JwtOptions.SectionName,
+        MaximumLifetime = TimeSpan.FromHours(1)
+    };
 }

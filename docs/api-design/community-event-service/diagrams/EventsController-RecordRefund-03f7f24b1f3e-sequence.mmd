@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as EventsController
+    participant P2 as RecordEventFeeRefundCommandHandler
+    participant P3 as EventStore
+    participant P4 as BillingEventFeeClient
+    participant P5 as Billing-Payment
+    P0->>P1: POST RecordRefund
+    P1->>P2: Handle
+    P2->>P3: FindAsync / RegistrationByIdAsync
+    P3-->>P2: Sự kiện và đăng ký
+    P2->>P4: RecordAsync
+    P4->>P5: POST /api/internal/billing/event-fees/refunds
+    P5-->>P4: EventFeePayment / mã lỗi
+    P4-->>P2: Trả kết quả / lỗi
+    P2->>P3: Outbox + SaveChangesAsync
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200

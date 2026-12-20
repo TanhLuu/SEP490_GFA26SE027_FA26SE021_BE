@@ -21,6 +21,18 @@ public sealed class CancelVotingSessionCommandHandlerTests
         new CancelVotingSessionCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
     [Fact]
+    public async Task CancellingStillWorksAfterThePackageDropsVoting()
+    {
+        var s = VotingData.Session(VotingSessionStatus.OPEN);
+        store.Seed(s);
+        boundary.Enabled = false;
+
+        var result = await Cancel(new(TestData.Tenant, s.VotingSessionId, "Gói đã hết hạn"));
+
+        Assert.Equal((VotingSessionStatus.CANCELLED, VotingPhase.CANCELLED), (result.Status, result.Phase));
+    }
+
+    [Fact]
     public async Task PersistsLifecycleChange()
     {
         var s = VotingData.Session(VotingSessionStatus.DRAFT);

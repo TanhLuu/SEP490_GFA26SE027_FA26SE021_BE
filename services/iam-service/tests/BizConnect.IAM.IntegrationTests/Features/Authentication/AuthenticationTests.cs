@@ -92,6 +92,26 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
     }
     [Fact]
+    public async Task SupportRecipients_RejectTheTenantAccessScope()
+    {
+        var tenant = Guid.NewGuid();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", PlatformToken("iam.tenant-access.manage", tenant));
+        using var response = await Client.GetAsync($"/api/internal/platform-tenant/support-recipients?side=AA&tenantId={tenant}");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private string PlatformToken(string scope, Guid tenant)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var token = new JwtSecurityToken("integration-platform", "iam-service",
+            new[] { new Claim("sub", "platform-tenant-service"), new Claim("service", "platform-tenant-service"),
+                new Claim("scope", scope), new Claim("tenant_id", tenant.ToString("D")),
+                new Claim("jti", Guid.NewGuid().ToString()), new Claim("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64) },
+            now.UtcDateTime, now.AddMinutes(2).UtcDateTime, new SigningCredentials(Factory.Keys.PrivateKey, SecurityAlgorithms.RsaSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    [Fact]
     public async Task SupportRecipients_IncludeAdminAndAuthorizedStaff_ExcludeForeignOrUnprivilegedStaff()
     {
         var tenant = Guid.NewGuid();
@@ -99,13 +119,7 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         var allowed = await SeedAccountAsync(); await AssignAsync(allowed, tenant, true, true);
         var denied = await SeedAccountAsync(); await AssignAsync(denied, tenant, true);
         var foreign = await SeedAccountAsync(); await AssignAsync(foreign, Guid.NewGuid(), true, true);
-        var now = DateTimeOffset.UtcNow;
-        var token = new JwtSecurityToken("integration-platform", "iam-service",
-            new[] { new Claim("sub", "platform-tenant-service"), new Claim("service", "platform-tenant-service"),
-                new Claim("scope", "iam.tenant-access.manage"), new Claim("tenant_id", tenant.ToString("D")),
-                new Claim("jti", Guid.NewGuid().ToString()), new Claim("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64) },
-            now.UtcDateTime, now.AddMinutes(2).UtcDateTime, new SigningCredentials(Factory.Keys.PrivateKey, SecurityAlgorithms.RsaSha256));
-        Client.DefaultRequestHeaders.Authorization = new("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", PlatformToken("iam.support-recipients.read", tenant));
         using var response = await Client.GetAsync($"/api/internal/platform-tenant/support-recipients?side=AA&tenantId={tenant}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

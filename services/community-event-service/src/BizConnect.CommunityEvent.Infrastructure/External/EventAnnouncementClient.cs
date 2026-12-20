@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using BizConnect.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using BizConnect.CommunityEvent.Infrastructure.Messaging;
@@ -52,7 +53,13 @@ public sealed class EventAnnouncementClient(CommunityPrivateClient tokens, IHttp
         var key = config["NotificationInApp:KeyId"];
         var credential = config["NotificationInApp:Credential"];
         var authority = config["NotificationInApp:AllowedAuthority"];
-        if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var uri) || uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || key is not { Length: > 0 and <= 50 } || credential is not { Length: >= 32 and <= 512 } || credential.Any(char.IsWhiteSpace))
+        // This check never rejected user-info, query or fragment; kept as it was (see refactor report).
+        if (!TrustedEndpoint.TryResolve(config["NotificationInApp:BaseUrl"], authority, new TrustedEndpointOptions
+            {
+                RejectUserInfo = false,
+                RejectQuery = false,
+                RejectFragment = false
+            }, out var uri) || key is not { Length: > 0 and <= 50 } || credential is not { Length: >= 32 and <= 512 } || credential.Any(char.IsWhiteSpace))
             throw new AnnouncementDeliveryException("NOTIFICATION_NOT_CONFIGURED");
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, "/api/internal/notifications/in-app"));
         request.Headers.Add("X-Community-Delivery-KeyId", key);

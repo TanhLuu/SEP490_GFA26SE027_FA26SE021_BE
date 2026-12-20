@@ -952,16 +952,16 @@ Body `input` — `VerificationMoreInfoInput`:
   "reason": "Ví dụ",
   "documentTypes": [
     "Ví dụ"
-  ]
-  "version": null
+  ],
+  "version": 1
 }
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `VerificationMoreInfoInput` | `string` | Bắt buộc | Bắt buộc; Tối đa 2000 ký tự/phần tử; Tối thiểu 5 ký tự | `"Ví dụ"` |
-| `documentTypes` | Trường `DocumentTypes` của `VerificationMoreInfoInput`. Reverification only: replaces the requested document types and restarts the due date. | `array<string>` | Cho phép null | Tối đa 10 ký tự/phần tử | `["Ví dụ"]` |
-| `version` | Trường `Version` của `VerificationMoreInfoInput` | `integer (int64)` | Bắt buộc | Bắt buộc; Từ 0 đến 9.223372036854776E+18 | `null` |
+| `documentTypes` | Trường `DocumentTypes` của `VerificationMoreInfoInput`. Reverification only: replaces the requested document types and restarts the due date. | `array<string>` | Cho phép null | Tối đa 10 phần tử | `["Ví dụ"]` |
+| `version` | Trường `Version` của `VerificationMoreInfoInput` | `integer (int64)` | Bắt buộc | Bắt buộc; Từ 0 đến 9.223372036854776E+18 | `1` |
 
 ### Response sample
 

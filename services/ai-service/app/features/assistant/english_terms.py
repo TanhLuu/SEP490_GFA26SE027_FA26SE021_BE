@@ -55,7 +55,7 @@ def english_prose(text):
     # Word processors insert curly punctuation and non-breaking spaces in English text.
     text = re.sub(r'[–—‘’“”…  ]', ' ', text)
     return (not re.search(r'[^\x00-\x7f]', text)
-            and len(re.findall(r'\b(?:the|a|an|for|in|of|is|are|to|can|only|by|with|on|at|from)\b',
+            and len(re.findall(r'\b(?:the|a|an|for|in|of|is|are|to|can|only|by|with|on|at|from|must|shall|within|during|before|after|should|be)\b',
                                text, re.I)) >= 2)
 
 

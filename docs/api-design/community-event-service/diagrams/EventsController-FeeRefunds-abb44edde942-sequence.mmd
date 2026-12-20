@@ -1,0 +1,18 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as EventsController
+    participant P2 as GetEventFeeRefundsQueryHandler
+    participant P3 as EventStore
+    participant P4 as BillingEventFeeClient
+    participant P5 as Billing-Payment
+    P0->>P1: GET FeeRefunds
+    P1->>P2: Handle
+    P2->>P3: FindAsync / LifecycleRegistrationsAsync
+    P3-->>P2: Sự kiện và đăng ký có hóa đơn
+    P2->>P4: PaymentsAsync
+    P4->>P5: POST /api/internal/billing/event-fees/payments/lookup
+    P5-->>P4: Khoản đã thu
+    P4-->>P2: Trả kết quả / lỗi
+    P2-->>P1: PageResult
+    P1-->>P0: HTTP 200

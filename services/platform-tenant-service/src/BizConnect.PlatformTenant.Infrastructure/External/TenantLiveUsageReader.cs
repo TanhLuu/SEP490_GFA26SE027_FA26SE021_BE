@@ -8,7 +8,7 @@ public sealed class TenantLiveUsageReader(PlatformMachineClient company, IAiAdmi
 {
     public async Task<TenantLiveUsage> ReadAsync(Guid tenant, CancellationToken ct)
     {
-        var json = await company.SendAsync("Company", HttpMethod.Get, $"api/internal/tenant-usage/{tenant:D}", tenant, "company.tenant-storage.manage", null, ct);
+        var json = await company.SendAsync("Company", HttpMethod.Get, $"api/internal/tenant-usage/{tenant:D}", tenant, AssociationDocumentRequirementsClient.CompanyReadScope, null, ct);
         var result = json.Deserialize<TenantLiveUsage>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
         if (result is null || result.TenantId != tenant || result.ActiveMembers < 0 || result.ReservedMembers < 0 || result.ChatQuestionsUsed < 0)
             throw new AiAdministrationFailure(503, "AI_USAGE_UNAVAILABLE");

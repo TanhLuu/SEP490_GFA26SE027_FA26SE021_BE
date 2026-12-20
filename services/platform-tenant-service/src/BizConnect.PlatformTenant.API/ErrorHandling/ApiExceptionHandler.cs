@@ -1,9 +1,7 @@
-
+using BizConnect.Http;
 using BizConnect.PlatformTenant.Application.Common;
-
 using BizConnect.PlatformTenant.Domain.Rules;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.PlatformTenant.API.ErrorHandling;
@@ -22,34 +20,26 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsSer
             ConflictException => (StatusCodes.Status409Conflict, "Resource conflict"),
             DbUpdateException => (StatusCodes.Status409Conflict, "Resource conflict"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable"),
-            _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")};
+            _ => (StatusCodes.Status500InternalServerError, ProblemResponses.UnexpectedTitle)};
         if (status == StatusCodes.Status500InternalServerError)
-        {
             logger.LogError(exception, "Unhandled PlatformTenant API exception.");
-        }
 
-        httpContext.Response.StatusCode = status;
-        var problem = new ProblemDetails
+        var detail = status == StatusCodes.Status500InternalServerError ? "The server could not complete the request."
+            : exception is DbUpdateException ? "The operation conflicts with current data. Reload and retry."
+            : exception.Message;
+        var code = exception switch
         {
-            Status = status,
-            Title = title,
-            Detail = status == StatusCodes.Status500InternalServerError ? "The server could not complete the request." : exception is DbUpdateException ? "The operation conflicts with current data. Reload and retry." : exception.Message,
-            Instance = httpContext.Request.Path
+            BizConnect.PlatformTenant.Application.Features.AiAdministration.AiAdministrationFailure aiFailure => aiFailure.Code,
+            ApplicationValidationException { Code: { } validationCode } => validationCode,
+            ConflictException { Code: { } conflictCode } => conflictCode,
+            BizConnect.Storage.PrivateFileException fileError => fileError.Code,
+            DomainValidationException { Field: not null } => "PROFILE_FIELD_INVALID",
+            _ => null
         };
-        if (exception is BizConnect.PlatformTenant.Application.Features.AiAdministration.AiAdministrationFailure aiFailure)
-            problem.Extensions["code"] = aiFailure.Code;
-        if (exception is ApplicationValidationException { Code: { } code })
-            problem.Extensions["code"] = code;
-        if (exception is ConflictException { Code: { } conflictCode })
-            problem.Extensions["code"] = conflictCode;
-        if (exception is BizConnect.Storage.PrivateFileException fileError)
-            problem.Extensions["code"] = fileError.Code;
+        var problem = ProblemResponses.Problem(status, title, detail, httpContext.Request.Path, code);
         if (exception is DomainValidationException { Field: { } field })
-        {
-            problem.Extensions["code"] = "PROFILE_FIELD_INVALID";
             problem.Extensions["field"] = field;
-        }
 
-        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, Exception = exception, ProblemDetails = problem });
+        return await ProblemResponses.TryWriteAsync(problemDetailsService, httpContext, problem, exception);
     }
 }

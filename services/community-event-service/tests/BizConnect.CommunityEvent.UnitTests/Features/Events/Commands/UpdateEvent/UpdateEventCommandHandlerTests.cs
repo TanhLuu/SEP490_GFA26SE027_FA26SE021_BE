@@ -111,6 +111,15 @@ public sealed class UpdateEventCommandHandlerTests
     }
 
     [Fact]
+    public async Task ClearingPublishedScheduleOpensRegistration()
+    {
+        var e = world.Store.SeedEvent(EventStatus.PUBLISHED);
+        var changes = TestData.EventConfig() with { RegistrationOpensAt = null };
+        var result = await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default);
+        Assert.Equal(EventStatus.OPEN, result.Status);
+    }
+
+    [Fact]
     public async Task PublishedFormatCannotChange()
     {
         var e = world.Store.SeedEvent(EventStatus.PUBLISHED);

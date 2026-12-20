@@ -46,7 +46,8 @@ public sealed class SubmitSurveyResponseCommandHandlerTests
         var s = store.SeedSurvey(SurveyStatus.OPEN);
         requests.Returns(membership.Reader with { ActiveMembership = false });
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => Submit(new(TestData.Tenant, s.SurveyId, new([]))));
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Submit(new(TestData.Tenant, s.SurveyId, new([]))));
+        Assert.Equal("SURVEY_NOT_IN_AUDIENCE", error.Code);
         Assert.Empty(store.Responses);
         Assert.Empty(store.Participations);
         Assert.Equal(0, store.Saves);

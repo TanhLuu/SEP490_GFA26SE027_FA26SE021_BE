@@ -1,4 +1,6 @@
 using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.BillingPayment.Application.Common;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -60,19 +62,18 @@ public sealed class PaymentActivityClient(HttpClient http, IConfiguration config
     {
         try
         {
-            if (!Uri.TryCreate(config[$"ActivityAuthorities:{authority}BaseUrl"], UriKind.Absolute, out var uri) || uri.Scheme != "https" || !string.Equals(uri.Authority, config[$"ActivityAuthorities:{authority}AllowedAuthority"], StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+            if (!TrustedEndpoint.TryResolve(config[$"ActivityAuthorities:{authority}BaseUrl"], config[$"ActivityAuthorities:{authority}AllowedAuthority"], TrustedEndpointOptions.HttpsOnly, out var uri))
                 throw Unavailable();
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(config["BillingActivityAuthentication:PrivateKeyPem"] ?? "");
             var kid = config["BillingActivityAuthentication:KeyId"];
             var issuer = config["BillingActivityAuthentication:Issuer"];
-            if (rsa.KeySize < 2048 || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(issuer))
+            if (string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(issuer))
                 throw Unavailable();
+            var signing = SigningKeys.FromPem(config["BillingActivityAuthentication:PrivateKeyPem"] ?? "", kid);
             var epoch = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler
             {
                 SetDefaultTimesOnTokenCreation = false
-            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "billing-payment-service", ["service"] = "billing-payment-service", ["scope"] = scope, [bindingClaim] = binding, ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "billing-payment-service", ["service"] = "billing-payment-service", ["scope"] = scope, [bindingClaim] = binding, ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 }, SigningCredentials = SigningKeys.Credentials(signing) });
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, path));
             request.Headers.Authorization = new("Bearer", token);
             using var response = await http.SendAsync(request, ct);

@@ -16,8 +16,10 @@ public sealed class ResolveSurveyReaderQueryHandler(ICurrentActor actor, IConten
         var context = await membership.ResolveReaderAsync(tenantId, actor.AccountId!.Value, actor.CompanyId, ct);
         if (context is null || context.TenantId != tenantId || context.AccountId != actor.AccountId || context.CompanyId != actor.CompanyId || context.MembershipPackageIds is null || context.MembershipPackageIds.Count > 1000)
             throw new ExternalDependencyUnavailableException();
-        if (!context.ActiveMembership || !context.CompanyUsable)
-            throw new ForbiddenException();
+        if (!context.CompanyUsable)
+            throw new ForbiddenException(SurveyCodes.CompanyUnavailable);
+        if (!context.ActiveMembership)
+            throw new ForbiddenException(SurveyCodes.MembershipRequired);
         return context;
     }
 }

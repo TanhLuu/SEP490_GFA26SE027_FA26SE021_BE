@@ -26,7 +26,7 @@ public sealed class SubmitSurveyResponseCommandHandler(ISender sender, ISurveySt
             if (survey.Status is SurveyStatus.DRAFT or SurveyStatus.CANCELLED)
                 throw new NotFoundException();
             if (!SurveyWorkflowRules.Matches(survey, reader))
-                throw new ForbiddenException();
+                throw new ForbiddenException(SurveyCodes.NotInAudience);
             if (await repository.HasParticipatedAsync(id, reader.CompanyId!.Value, ct))
                 return new SurveySubmissionReceipt(null, null, true);
             if (!SurveyRules.AcceptsResponses(survey, clock.GetUtcNow()))

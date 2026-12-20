@@ -16,7 +16,7 @@ public sealed class RevokeManualCheckInCommandHandler(
     {
         CheckInRules.Staff(authorizer, request.TenantId);
         if (actor.Role != "ASSOCIATION_ADMIN" || actor.AccountId is not { } admin)
-            throw new ForbiddenException();
+            throw new ForbiddenException(EventCodes.RevokeAdminOnly);
 
         return mutations.InEventLockAsync(request.TenantId, request.EventId, async entity =>
         {

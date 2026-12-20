@@ -13,6 +13,16 @@ using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Domain.Integration;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events;
+
+public static class EventCodes
+{
+    public const string RoleNotAllowed = "EVENT_ROLE_NOT_ALLOWED";
+    public const string CompanyUnavailable = "EVENT_COMPANY_UNAVAILABLE";
+    public const string MembersOnly = "EVENT_MEMBERS_ONLY";
+    public const string RegistrationOwnerRequired = "EVENT_REGISTRATION_OWNER_REQUIRED";
+    public const string InvalidVenueCode = "EVENT_INVALID_VENUE_CODE";
+    public const string RevokeAdminOnly = "EVENT_REVOKE_ADMIN_ONLY";
+}
 public sealed record EventParticipantContext(Guid TenantId, Guid AccountId, Guid CompanyId, bool CompanyUsable, Guid? MembershipId, bool MembershipActive);
 public interface IEventParticipantBoundary
 {

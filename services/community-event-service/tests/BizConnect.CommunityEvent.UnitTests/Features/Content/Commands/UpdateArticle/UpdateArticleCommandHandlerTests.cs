@@ -51,6 +51,17 @@ public sealed class UpdateArticleCommandHandlerTests
     }
 
     [Fact]
+    public async Task ArchivedArticleIsCorrectedWhileStayingHidden()
+    {
+        var article = store.SeedArticle(ArticleStatus.ARCHIVED);
+
+        var result = await Update(article.ArticleId);
+
+        Assert.Equal((ArticleStatus.ARCHIVED, "Updated news"), (result.Status, result.Title));
+        Assert.Single(store.Revisions);
+    }
+
+    [Fact]
     public async Task AttachedUploadIsRetained()
     {
         var article = store.SeedArticle();

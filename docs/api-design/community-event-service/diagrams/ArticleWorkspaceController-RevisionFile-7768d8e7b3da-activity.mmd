@@ -1,0 +1,28 @@
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["ArticleWorkspaceController.RevisionFile"]
+    N1 --> N2
+    N3["GetArticleRevisionFileQueryHandler.Handle"]
+    N2 --> N3
+    N4["Kiểm tra điều kiện nghiệp vụ"]
+    N3 --> N4
+    N5["ReadArticleQuery (quyền quản lý)"]
+    N4 --> N5
+    N6["ArticleWorkspaceStore.RevisionAsync"]
+    N5 --> N6
+    N7["Kiểm tra tệp có trong media của phiên bản"]
+    N6 --> N7
+    N8["ArticleWorkspaceStore.FileAsync + kho tệp riêng"]
+    N7 --> N8
+    N9["Trả HTTP 200"]
+    N8 --> N9
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N4 -->|Không thỏa điều kiện| Failure
+    End(("End"))
+    N9 --> End
+    Failure --> End

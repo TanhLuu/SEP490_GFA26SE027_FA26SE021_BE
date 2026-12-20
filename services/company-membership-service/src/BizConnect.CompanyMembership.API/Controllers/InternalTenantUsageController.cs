@@ -7,10 +7,13 @@ using BizConnect.CompanyMembership.Application.Features.TenantUsage.Queries.GetT
 using MediatR;
 namespace BizConnect.CompanyMembership.API.Controllers;
 [ApiController, Route("api/internal/tenant-usage/{tenantId:guid}")]
-[Authorize(AuthenticationSchemes = PlatformStorageAuthentication.SchemeName)]
+[Authorize(AuthenticationSchemes = PlatformReadScheme)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class InternalTenantUsageController(MediatR.IMediator mediator) : ControllerBase
 {
+    /// <summary>Platform machine scheme for read-only calls: scope <c>company.tenant-usage.read</c>.</summary>
+    public const string PlatformReadScheme = "PlatformServiceRead";
+
     [HttpGet]
     public async Task<object> Read(Guid tenantId, CancellationToken ct)
     {

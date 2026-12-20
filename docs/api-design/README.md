@@ -1,6 +1,6 @@
 # API Design — BizConnect
 
-Tài liệu API của **9 service: 8 service .NET và 1 AI service dùng FastAPI/gRPC**. Tổng cộng **647 API HTTP** (609 API .NET và 38 API AI), cùng **2 phương thức gRPC của AI**.
+Tài liệu API của **9 service: 8 service .NET và 1 AI service dùng FastAPI/gRPC**. Tổng cộng **651 API HTTP** (613 API .NET và 38 API AI), cùng **2 phương thức gRPC của AI**.
 
 Mỗi controller .NET hoặc router HTTP của AI có một file Markdown; gRPC của AI có tài liệu riêng. Mỗi API/phương thức được trình bày bằng bảy phần:
 
@@ -28,7 +28,7 @@ Mỗi controller .NET hoặc router HTTP của AI có một file Markdown; gRPC 
 | IAM — tài khoản và phân quyền | 20 | 66 | [Mục lục](iam-service/README.md) |
 | Platform-Tenant — nền tảng và hiệp hội | 37 | 162 | [Mục lục](platform-tenant-service/README.md) |
 | Company-Membership — doanh nghiệp và hội viên | 33 | 150 | [Mục lục](company-membership-service/README.md) |
-| Community-Event — nội dung và sự kiện | 15 | 81 | [Mục lục](community-event-service/README.md) |
+| Community-Event — nội dung và sự kiện | 15 | 85 | [Mục lục](community-event-service/README.md) |
 | B2B-Networking — kết nối doanh nghiệp | 16 | 68 | [Mục lục](b2b-networking-service/README.md) |
 | Billing-Payment — hóa đơn và thanh toán | 11 | 38 | [Mục lục](billing-payment-service/README.md) |
 | Notification — email, thông báo và push | 6 | 20 | [Mục lục](notification-service/README.md) |

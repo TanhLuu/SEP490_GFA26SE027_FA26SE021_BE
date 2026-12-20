@@ -19,8 +19,6 @@ public sealed class UpdateArticleCommandHandler(IContentStore repository, ICommu
         access.EnsureTenantPermission(tenantId, CommunityPermissions.CONTENT_MANAGE);
         var article = await repository.FindArticleAsync(tenantId, id, ct) ?? throw new NotFoundException();
         ArticleRules.EnsureVersion(article, request.Version);
-        if (article.Status is not (ArticleStatus.DRAFT or ArticleStatus.PUBLISHED))
-            throw new ContentStateException();
         repository.ExpectVersion(article, request.Version);
         ArgumentNullException.ThrowIfNull(request.Content);
         var data = request.Content;

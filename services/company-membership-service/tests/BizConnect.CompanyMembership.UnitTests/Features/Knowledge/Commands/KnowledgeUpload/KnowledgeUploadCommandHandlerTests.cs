@@ -33,6 +33,21 @@ public sealed class KnowledgeUploadCommandHandlerTests
     }
 
     [Fact]
+    public async Task AcceptsTenMiBAndRejectsOneExtraByteBeforeIndexing()
+    {
+        const int limit = 10 * 1024 * 1024;
+        var options = KnowledgeWorld.Options with { MaxFileBytes = limit };
+        var actions = new AssociationKnowledgeActions(_w.Store, _w.Actor, Client(), options, _w.Clock, _w.Store, Client());
+        var handler = new KnowledgeUploadCommandHandler(actions, _w.Store, _w.Actor, Client(), options, _w.Clock, _w.Store);
+        Task<KnowledgeDocumentView> Send(int size) => handler.Handle(new(TestData.TenantId, null, null,
+            "Member guide", "guide.txt", "text/plain", size, new MemoryStream(new byte[size])), default);
+
+        await Expect.Failure(() => Send(limit + 1), "KNOWLEDGE_DOCUMENT_FILE_TOO_LARGE");
+        await Send(limit);
+        Assert.Equal(limit, Assert.Single(Client().Uploads).Bytes.Length);
+    }
+
+    [Fact]
     public async Task ActualStreamMustMatchDeclaredLength()
     {
         await Expect.Failure(() => Upload(1), "KNOWLEDGE_DOCUMENT_INVALID");

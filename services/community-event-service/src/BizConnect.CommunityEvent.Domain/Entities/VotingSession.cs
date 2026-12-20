@@ -16,6 +16,12 @@ public sealed class VotingSession
     public decimal? ThresholdPercent { get; set; }
     public decimal? MinimumTurnoutPercent { get; set; }
     public DateTimeOffset? EligibilitySnapshottedAt { get; set; }
+    /// <summary>How many attempts to take the voter list failed (lifecycle sweep or an organizer's "take now").</summary>
+    public int EligibilitySnapshotFailures { get; set; }
+    /// <summary>When the last failed attempt ended; organizers see it while the list is not taken.</summary>
+    public DateTimeOffset? EligibilitySnapshotFailedAt { get; set; }
+    /// <summary>Stable code of the last failure (for example MEMBERSHIP_DIRECTORY_UNAVAILABLE), never a message or detail.</summary>
+    public string? EligibilitySnapshotError { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
     /// <summary>Why an open session was cancelled; voters are told.</summary>

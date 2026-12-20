@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using BizConnect.Http;
 using BizConnect.CommunityEvent.Application.Common;
 
 namespace BizConnect.CommunityEvent.Infrastructure.External;
@@ -8,7 +9,14 @@ public static class CommunityHttp
 {
     public static Uri Endpoint(IConfiguration config, IHostEnvironment environment, string section)
     {
-        if (!Uri.TryCreate(config[section + ":BaseUrl"], UriKind.Absolute, out var uri) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 || uri.Authority != config[section + ":AllowedAuthority"] || (uri.Scheme != "https" && !(environment.IsDevelopment() && config.GetValue<bool>(section + ":AllowLocalHttp") && uri.Scheme == "http" && (uri.IsLoopback || uri.Host is "company-membership-service" or "platform-tenant-service"))))
+        // This service compared the authority ordinally (case-sensitive), which is stricter; keep it that way.
+        if (!TrustedEndpoint.TryResolve(config[section + ":BaseUrl"], config[section + ":AllowedAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config.GetValue<bool>(section + ":AllowLocalHttp"),
+                IsDevelopment = environment.IsDevelopment(),
+                LocalHosts = ["company-membership-service", "platform-tenant-service"],
+                AuthorityComparison = StringComparison.Ordinal
+            }, out var uri))
             throw new ExternalDependencyUnavailableException();
         return uri;
     }

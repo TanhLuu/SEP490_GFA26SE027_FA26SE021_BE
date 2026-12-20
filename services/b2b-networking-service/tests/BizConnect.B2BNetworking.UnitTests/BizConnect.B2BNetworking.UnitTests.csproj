@@ -14,6 +14,7 @@
     <ProjectReference Include="../../src/BizConnect.B2BNetworking.Domain/BizConnect.B2BNetworking.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.B2BNetworking.Application/BizConnect.B2BNetworking.Application.csproj" />
     <ProjectReference Include="../../src/BizConnect.B2BNetworking.Infrastructure/BizConnect.B2BNetworking.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/BizConnect.B2BNetworking.API/BizConnect.B2BNetworking.API.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Common\" />

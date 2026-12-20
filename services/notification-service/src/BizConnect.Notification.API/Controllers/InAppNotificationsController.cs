@@ -55,5 +55,7 @@ public sealed class InternalInAppNotificationsController(IMediator mediator) : C
 {
     [HttpPost]
     public Task<InAppNotificationResult> Create(InAppNotificationRequest request, CancellationToken ct) =>
-        mediator.Send(new CreateInAppNotificationCommand(User.FindFirstValue("producer") ?? throw new AdminFault(403, "FORBIDDEN"), request), ct);
+        PlatformDeliveryAuthentication.Allows(User, request.TenantId)
+            ? mediator.Send(new CreateInAppNotificationCommand(User.FindFirstValue("producer") ?? throw new AdminFault(403, "FORBIDDEN"), request), ct)
+            : throw new AdminFault(403, "TENANT_SCOPE_MISMATCH");
 }

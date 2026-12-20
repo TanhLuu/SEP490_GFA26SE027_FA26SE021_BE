@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Infrastructure.Persistence;
+using BizConnect.Messaging;
 using BizConnect.BillingPayment.Application.IntegrationEvents;
 using BizConnect.BillingPayment.Application.Common;
 using System.Text.Json;

@@ -26,6 +26,8 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
         builder.HasIndex(x => new { x.Category, x.OccurredAt });
         builder.HasIndex(x => x.CorrelationId);
         builder.HasIndex(x => new { x.ResourceType, x.ResourceId, x.OccurredAt });
+        // The Super Admin searches every association newest first; read backwards this index already has that order.
+        builder.HasIndex(x => new { x.OccurredAt, x.AuditEventId });
         builder.ToTable("AuditEvent", t => {
             t.HasCheckConstraint("ck_audit_category", "category IN ('SECURITY','BUSINESS','ADMIN','PAYMENT','PRIVILEGED_ACCESS')");
             t.HasCheckConstraint("ck_audit_actor", "actor_type IN ('ACCOUNT','SYSTEM','PROVIDER')");

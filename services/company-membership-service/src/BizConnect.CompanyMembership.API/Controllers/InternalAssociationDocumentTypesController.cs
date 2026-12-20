@@ -12,7 +12,7 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 /// person: the same list as <c>api/association-document-types</c>, behind Platform's machine credential for one association.
 /// </summary>
 [ApiController, Route("api/internal/association-document-types/{tenantId:guid}")]
-[Authorize(AuthenticationSchemes = PlatformStorageAuthentication.SchemeName)]
+[Authorize(AuthenticationSchemes = InternalTenantUsageController.PlatformReadScheme)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class InternalAssociationDocumentTypesController(MediatR.ISender catalog) : ControllerBase
 {

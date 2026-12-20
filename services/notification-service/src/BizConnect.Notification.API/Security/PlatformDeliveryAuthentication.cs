@@ -1,34 +1,28 @@
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Encodings.Web;
+using BizConnect.Tenancy;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
 
 namespace BizConnect.Notification.API.Security;
 
-public sealed class PlatformDeliveryAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger, UrlEncoder encoder, IConfiguration config, IWebHostEnvironment environment)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+/// <summary>
+/// Platform &amp; Tenant's in-app notices: a short-lived machine token signed with the platform key that this service
+/// already trusts for association storage (<c>PlatformServiceAuthentication:Issuer|KeyId|PublicKeyPem</c>), with its own
+/// scope, instead of a shared secret that never expires. A notice for one association carries that association in the
+/// token (<c>platform.tenant</c>); a notice for platform administrators carries none.
+/// </summary>
+public static class PlatformDeliveryAuthentication
 {
     public const string SchemeName = "PlatformInternalNotification";
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.IsHttps && !environment.IsDevelopment()) return Denied();
-        var ids = Request.Headers["X-Platform-Delivery-KeyId"];
-        var credentials = Request.Headers["X-Platform-Delivery-Credential"];
-        if (ids.Count != 1 || credentials.Count != 1 || ids[0] is not {Length: > 0 and <= 50} id
-            || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
-            || credentials[0] is not {Length: >= 32 and <= 512} supplied || supplied.Any(char.IsWhiteSpace)) return Denied();
-        var expected = config["PlatformInternalNotification:Credentials:" + id];
-        if (expected is not {Length: >= 32 and <= 512} || expected.Any(char.IsWhiteSpace)) return Denied();
-        var actualBytes = Encoding.UTF8.GetBytes(supplied); var expectedBytes = Encoding.UTF8.GetBytes(expected);
-        bool match;
-        try { match = CryptographicOperations.FixedTimeEquals(actualBytes,expectedBytes); }
-        finally { CryptographicOperations.ZeroMemory(actualBytes); CryptographicOperations.ZeroMemory(expectedBytes); }
-        if (!match) return Denied();
-        var identity = new ClaimsPrincipal(new ClaimsIdentity([new Claim("producer","platform-tenant-service")],SchemeName));
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(identity,SchemeName)));
-    }
-    private static Task<AuthenticateResult> Denied() => Task.FromResult(AuthenticateResult.NoResult());
+    public const string Scope = "notification.in-app.deliver";
+    public const string Producer = "platform-tenant-service";
+
+    public static AuthenticationBuilder AddPlatformDeliveryAuthentication(this IServiceCollection services) =>
+        services.AddPlatformServiceAuthentication(SchemeName, "notification-service", Scope, options =>
+        {
+            options.RequireTenant = false;
+            options.Claims.Add(new("producer", Producer));
+        });
+
+    /// <summary>A platform notice may only address the association its token is bound to, or no association at all.</summary>
+    public static bool Allows(System.Security.Claims.ClaimsPrincipal caller, Guid? tenantId) =>
+        caller.FindFirst("producer")?.Value != Producer || caller.FindFirst("platform.tenant")?.Value == tenantId?.ToString("D");
 }

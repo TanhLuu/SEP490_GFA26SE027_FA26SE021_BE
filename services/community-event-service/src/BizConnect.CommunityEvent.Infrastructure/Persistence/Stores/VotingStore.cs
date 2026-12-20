@@ -30,13 +30,24 @@ public sealed class VotingStore(CommunityEventDbContext db) : IVotingStore, IVot
             session = await db.VotingSessions.SingleOrDefaultAsync(s => s.TenantId == tenantId && s.VotingSessionId == sessionId, ct);
         else
             throw new NotSupportedException("A supported relational provider is required.");
-        if (session is not null)
-            await db.Entry(session).Collection(s => s.Options).LoadAsync(ct);
-        var result = await action(session);
-        if (saveChanges)
-            await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-        return result;
+        try
+        {
+            if (session is not null)
+                await db.Entry(session).Collection(s => s.Options).LoadAsync(ct);
+            var result = await action(session);
+            if (saveChanges)
+                await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return result;
+        }
+        catch
+        {
+            // The transaction rolls back, but the context would keep the unsaved rows (a voter list, its outbox message)
+            // and save them again with the next change in this scope: the failure record, or the next session in the
+            // same lifecycle sweep. Forget them so the next change starts from the database.
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public void AddSnapshot(IReadOnlyList<VoteEligibility> snapshot, IReadOnlyList<VoteParticipation> participation)
@@ -78,7 +89,11 @@ public sealed class VotingStore(CommunityEventDbContext db) : IVotingStore, IVot
             session.VotingSessionId, session.Title, session.Status, session.OpensAt, session.ClosesAt,
             membershipId != null && db.VoteEligibilities.Any(eligibility => eligibility.VotingSessionId == session.VotingSessionId && eligibility.MembershipId == membershipId &&
                 db.VoteParticipations.Any(participation => participation.VoteEligibilityId == eligibility.VoteEligibilityId && participation.HasVoted)),
-            session.ClosedAt)).ToListAsync(ct);
+            session.ClosedAt)
+        {
+            // Evaluated on the client, in the final projection.
+            Phase = VotingSessionRules.Phase(session.Status, session.OpensAt, session.EligibilitySnapshottedAt, now)
+        }).ToListAsync(ct);
         return new(items, total, page.Page, page.PageSize);
     }
 

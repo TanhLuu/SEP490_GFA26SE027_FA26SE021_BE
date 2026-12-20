@@ -94,6 +94,8 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Category", "OccurredAt");
 
+                    b.HasIndex("OccurredAt", "AuditEventId");
+
                     b.HasIndex("TenantId", "OccurredAt");
 
                     b.HasIndex("ResourceType", "ResourceId", "OccurredAt");

@@ -147,6 +147,7 @@ public static class EventRules
         {
             Fee(entity.PaymentRequired, entity.FeeAmount);
             InputValidation.Require(entity.StartsAt > now, "EVENT_TIME_INVALID", "startsAt");
+            InputValidation.Require(entity.RegistrationClosesAt is null || entity.RegistrationClosesAt > now, "EVENT_REGISTRATION_EXPIRED", "registrationClosesAt");
             ValidateLocation(entity.EventFormat, entity.VenueName, entity.AddressText, entity.OnlineUrl, required: true);
         }
 
@@ -155,7 +156,7 @@ public static class EventRules
             throw new EventStateException("Registration opens at its scheduled time.", "EVENT_REGISTRATION_NOT_YET_OPEN");
         var next = (entity.Status, operation) switch
         {
-            (EventStatus.DRAFT, "publish") => EventStatus.PUBLISHED,
+            (EventStatus.DRAFT, "publish") => entity.RegistrationOpensAt is null ? EventStatus.OPEN : EventStatus.PUBLISHED,
             (EventStatus.PUBLISHED, "open")when now < entity.StartsAt && (entity.RegistrationClosesAt is null || now < entity.RegistrationClosesAt) => EventStatus.OPEN,
             (EventStatus.OPEN, "close") => EventStatus.CLOSED,
             // A published event whose registration never opened is closed once it starts, so it can still complete.

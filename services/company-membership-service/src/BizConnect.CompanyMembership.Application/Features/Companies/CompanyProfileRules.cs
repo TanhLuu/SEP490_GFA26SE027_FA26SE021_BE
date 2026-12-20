@@ -6,34 +6,21 @@ using MediatR;
 
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Registrations;
+using BizConnect.Validation;
 namespace BizConnect.CompanyMembership.Application.Features.Companies;
 public static class CompanyProfileRules
 {
-    // 10 digits for an independent taxpayer; a dependent unit (branch) adds a 3-digit suffix: 0123456789-001.
-    private static readonly Regex Tax = new(@"\A[0-9]{10}(-[0-9]{3})?\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    private static readonly int[] TaxWeights = [31, 29, 23, 19, 17, 13, 7, 5, 3];
     private static readonly Regex Phone = new(@"\A0[0-9]{9}\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-    /// <summary>Canonical tax ID: a dependent unit's 13 digits are stored with the dash, whether or not it was typed.</summary>
-    public static string TaxId(string value)
-    {
-        var clean = value.Trim().Replace(" ", "");
-        return clean.Length == 13 && clean.All(char.IsAsciiDigit) ? clean[..10] + "-" + clean[10..] : clean;
-    }
+    /// <summary>Canonical tax ID (<see cref="VietnamTaxId.Normalize"/>): a dependent unit's 13 digits are stored with the dash.</summary>
+    public static string TaxId(string value) => VietnamTaxId.Normalize(value);
 
     /// <summary>Whether a canonical tax ID has the shape of one (10 digits, or 13 for a dependent unit).</summary>
-    public static bool TaxIdFormat(string taxId) => Tax.IsMatch(taxId);
+    public static bool TaxIdFormat(string taxId) => VietnamTaxId.HasShape(taxId);
 
-    /// <summary>A newly entered tax ID must be one the tax authority can issue: the 10th digit checks the first nine
-    /// (weights 31, 29, 23, 19, 17, 13, 7, 5, 3; check = 10 - sum mod 11) and a dependent unit's suffix is 001-999.
+    /// <summary>A newly entered tax ID must be one the tax authority can issue (<see cref="VietnamTaxId.IsIssuable"/>).
     /// Only new or changed values are checked, so stored identities keep working.</summary>
-    public static void RequireIssuableTaxId(string taxId)
-    {
-        Rules.Require(Tax.IsMatch(taxId), 400, "COMPANY_TAX_ID_INVALID");
-        var sum = 0;
-        for (var i = 0; i < TaxWeights.Length; i++)
-            sum += TaxWeights[i] * (taxId[i] - '0');
-        Rules.Require(10 - sum % 11 == taxId[9] - '0' && !taxId.EndsWith("-000", StringComparison.Ordinal), 400, "COMPANY_TAX_ID_INVALID");
-    }
+    public static void RequireIssuableTaxId(string taxId) =>
+        Rules.Require(VietnamTaxId.IsIssuable(taxId), 400, "COMPANY_TAX_ID_INVALID");
 
     public static string PhoneNumber(string? value) => value?.Trim() ?? "";
     private static void Text(string? value, string field, int min, int max, bool multiline = false)
@@ -61,7 +48,7 @@ public static class CompanyProfileRules
     {
         Text(legalName, "LEGAL_NAME", 2, 255);
         Rules.Require(!string.IsNullOrWhiteSpace(taxId), 400, "COMPANY_TAX_ID_REQUIRED");
-        Rules.Require(Tax.IsMatch(TaxId(taxId!)), 400, "COMPANY_TAX_ID_INVALID");
+        Rules.Require(TaxIdFormat(TaxId(taxId!)), 400, "COMPANY_TAX_ID_INVALID");
     }
 
     /// <summary>Identity and contact values the platform verifies before they change.</summary>

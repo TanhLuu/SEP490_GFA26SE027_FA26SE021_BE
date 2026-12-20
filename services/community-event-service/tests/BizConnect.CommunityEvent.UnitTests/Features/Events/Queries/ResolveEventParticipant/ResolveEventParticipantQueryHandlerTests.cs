@@ -17,13 +17,21 @@ public sealed class ResolveEventParticipantQueryHandlerTests
     [Fact]
     public async Task BusinessOwnerIsParticipant() => Assert.Equal(TestData.Membership, (await Resolve()).MembershipId);
 
-    [Fact]
-    public async Task CustomRoleNeedsRegisterPermission()
+    /// <summary>Joining an event is the member company's own act: association staff roles never take part, whatever
+    /// they were granted (they are TENANT-scoped and carry no company anyway).</summary>
+    [Theory]
+    [InlineData("CUSTOM")]
+    [InlineData("ASSOCIATION_ADMIN")]
+    public async Task AssociationStaffAreNeverParticipants(string role)
     {
-        actor.Role = "CUSTOM";
-        await Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
+        actor.Role = role;
+        actor.Permissions = CommunityPermissions.All.ToHashSet();
 
-        actor.Permissions = new HashSet<string> { CommunityPermissions.EVENT_REGISTER };
-        Assert.Equal(TestData.Company, (await Resolve()).CompanyId);
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
+        Assert.Equal(EventCodes.RoleNotAllowed, error.Code);
     }
+
+    [Fact]
+    public async Task WrongTenantDoesNotDiscloseReason() =>
+        Assert.Null((await Assert.ThrowsAsync<ForbiddenException>(() => Resolve(Guid.NewGuid()))).Code);
 }

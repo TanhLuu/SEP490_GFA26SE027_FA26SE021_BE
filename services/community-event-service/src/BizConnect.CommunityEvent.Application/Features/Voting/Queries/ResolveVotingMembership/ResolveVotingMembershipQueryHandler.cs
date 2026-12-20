@@ -14,13 +14,15 @@ public sealed class ResolveVotingMembershipQueryHandler(ICurrentActor actor, IVo
         var historicalRead = request.HistoricalRead;
         if (!actor.IsAuthenticated || actor.AccountId is null)
             throw new UnauthenticatedException();
-        if (tenantId == Guid.Empty || actor.TenantId != tenantId || actor.CompanyId is null || !(actor.Role == "BUSINESS_OWNER" || (actor.Role is "CUSTOM" or "ASSOCIATION_ADMIN" && actor.Permissions.Contains(CommunityPermissions.VOTING_CAST))))
+        if (tenantId == Guid.Empty || actor.TenantId != tenantId)
             throw new ForbiddenException();
+        if (actor.CompanyId is null || actor.Role != "BUSINESS_OWNER")
+            throw new ForbiddenException(VotingCodes.RoleNotAllowed);
         if (!historicalRead)
             await VotingAccess.RequireEnabledAsync(feature, tenantId, ct);
         var identity = await membership.ResolveAsync(tenantId, actor.AccountId.Value, actor.CompanyId.Value, ct);
         if (identity is null)
-            throw new ForbiddenException();
+            throw new ForbiddenException(VotingCodes.MembershipRequired);
         if (identity.TenantId != tenantId || identity.AccountId != actor.AccountId || identity.CompanyId != actor.CompanyId || identity.MembershipId == Guid.Empty)
             throw new ExternalDependencyUnavailableException();
         return identity.MembershipId;

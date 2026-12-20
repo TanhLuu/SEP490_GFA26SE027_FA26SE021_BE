@@ -1,6 +1,8 @@
 using System.IdentityModel.Tokens.Jwt;
 using Grpc.Core;
 using Grpc.Net.Client;
+using BizConnect.Auth;
+using BizConnect.Http;
 using Microsoft.IdentityModel.Tokens;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
@@ -85,41 +87,49 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
     {
         var root = configuration[$"PlatformIntegration:{destination}BaseUrl"];
         // The local AI service is plain HTTP on loopback; the same opt-in as the other AI clients applies.
-        var localAi = destination == "Ai" && configuration.GetValue("AiEntitlement:AllowLocalHttp", false) && configuration["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(root, UriKind.Absolute, out var address) || (address.Scheme != "https" && !(address.Scheme == "http" && localAi && address.IsLoopback)) || address.AbsolutePath != "/" || address.Query.Length != 0 || address.Fragment.Length != 0 || address.UserInfo.Length != 0)
+        if (!TrustedEndpoint.TryResolve(root, null, new TrustedEndpointOptions
+            {
+                RequireAllowedAuthority = false,
+                AllowLocalHttp = destination == "Ai" && configuration.GetValue("AiEntitlement:AllowLocalHttp", false),
+                IsDevelopment = configuration["ASPNETCORE_ENVIRONMENT"] == "Development"
+            }, out var address))
             throw new HttpRequestException("Service transport is not configured.", null, HttpStatusCode.ServiceUnavailable);
         return address;
     }
 
-    public async Task<string> CreateTokenAsync(string destination, Guid tenantId, string scope, CancellationToken ct)
+    public Task<string> CreateTokenAsync(string destination, Guid tenantId, string scope, CancellationToken ct) =>
+        tenantId == Guid.Empty ? throw new InvalidOperationException("Invalid service destination.") : CreateTokenCoreAsync(destination, tenantId, scope, ct);
+
+    /// <summary>A token with no tenant binding, for a call whose subject is the platform itself (e.g. a notice to Super Admins).</summary>
+    public Task<string> CreatePlatformTokenAsync(string destination, string scope, CancellationToken ct) => CreateTokenCoreAsync(destination, null, scope, ct);
+
+    private async Task<string> CreateTokenCoreAsync(string destination, Guid? tenantId, string scope, CancellationToken ct)
     {
         var issuer = configuration["PlatformServiceCredentials:Issuer"];
         var kid = configuration["PlatformServiceCredentials:KeyId"];
         var keyPath = configuration["PlatformServiceCredentials:PrivateKeyPath"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(keyPath))
             throw new HttpRequestException("Service credentials are not configured.", null, HttpStatusCode.ServiceUnavailable);
-        using var rsa = RSA.Create();
-        rsa.ImportFromPem(await File.ReadAllTextAsync(keyPath, ct));
-        if (rsa.KeySize < 2048 || rsa.ExportParameters(true).D is null)
-            throw new InvalidOperationException("Invalid machine signing key.");
+        RsaSecurityKey signing;
+        try
+        {
+            signing = await SigningKeys.LoadAsync(keyPath, kid, ct);
+        }
+        catch (Exception e) when (e is CryptographicException or ArgumentException)
+        {
+            throw new InvalidOperationException("Invalid machine signing key.", e);
+        }
         var now = DateTime.UtcNow;
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim("sub", "platform-tenant-service"),
             new Claim("service", "platform-tenant-service"),
             new Claim("scope", scope),
-            new Claim("tenant_id", tenantId.ToString()),
             new Claim("jti", Guid.NewGuid().ToString()),
             new Claim("iat", new DateTimeOffset(now).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64)
         };
-        var key = new RsaSecurityKey(rsa)
-        {
-            KeyId = kid,
-            CryptoProviderFactory = new()
-            {
-                CacheSignatureProviders = false
-            }
-        };
+        if (tenantId is { } tenant)
+            claims.Insert(3, new Claim("tenant_id", tenant.ToString()));
         var audience = destination switch
         {
             "Iam" => "iam-service",
@@ -130,7 +140,7 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
             "Notification" => "notification-service",
             _ => destination
         };
-        var token = new JwtSecurityToken(issuer, audience, claims, now, now.AddMinutes(2), new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
+        var token = new JwtSecurityToken(issuer, audience, claims, now, now.AddMinutes(2), SigningKeys.Credentials(signing));
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 

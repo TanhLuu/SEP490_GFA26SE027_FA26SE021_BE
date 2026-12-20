@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.Features.Voting;
 using BizConnect.CommunityEvent.Application.Features.Voting.Queries.ResolveVotingMembership;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using Xunit;
@@ -21,7 +22,34 @@ public sealed class ResolveVotingMembershipQueryHandlerTests
     {
         boundary.Enabled = false;
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
+        Assert.Equal(VotingCodes.Disabled, error.Code);
         Assert.Equal(TestData.Membership, await Resolve(historical: true));
+    }
+
+    [Theory]
+    [InlineData("ASSOCIATION_ADMIN")]
+    [InlineData("CUSTOM")]
+    public async Task AssociationStaffAreToldTheirRoleCannotVote(string role)
+    {
+        actor.Role = role;
+
+        Assert.Equal(VotingCodes.RoleNotAllowed, (await Assert.ThrowsAsync<ForbiddenException>(() => Resolve())).Code);
+    }
+
+    [Fact]
+    public async Task CompanyWithoutMembershipIsToldSo()
+    {
+        boundary.Identity = null;
+
+        Assert.Equal(VotingCodes.MembershipRequired, (await Assert.ThrowsAsync<ForbiddenException>(() => Resolve())).Code);
+    }
+
+    [Fact]
+    public async Task AnotherAssociationStaysAPlainRefusal()
+    {
+        actor.TenantId = Guid.NewGuid();
+
+        Assert.Null((await Assert.ThrowsAsync<ForbiddenException>(() => Resolve())).Code);
     }
 }

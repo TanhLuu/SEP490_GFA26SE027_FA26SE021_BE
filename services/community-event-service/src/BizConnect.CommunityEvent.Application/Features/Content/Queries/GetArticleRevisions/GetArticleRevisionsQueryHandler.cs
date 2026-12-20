@@ -6,9 +6,9 @@ using BizConnect.CommunityEvent.Domain.Enums;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Content.Queries.GetArticleRevisions;
-public sealed class GetArticleRevisionsQueryHandler(ISender sender, IArticleRevisionStore articlePort1) : IRequestHandler<GetArticleRevisionsQuery, IReadOnlyList<ArticleRevisionSummary>>
+public sealed class GetArticleRevisionsQueryHandler(ISender sender, IArticleRevisionStore articlePort1) : IRequestHandler<GetArticleRevisionsQuery, PageResult<ArticleRevisionSummary>>
 {
-    public async Task<IReadOnlyList<ArticleRevisionSummary>> Handle(GetArticleRevisionsQuery request, CancellationToken ct)
+    public async Task<PageResult<ArticleRevisionSummary>> Handle(GetArticleRevisionsQuery request, CancellationToken ct)
     {
         await sender.Send(new ReadArticleQuery(request.Tenant, request.ArticleId, true, false), ct);
         if (request.Page is < 1 or > 10000)

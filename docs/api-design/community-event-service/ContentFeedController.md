@@ -20,6 +20,8 @@ Action: `List`.
 
 Đọc/tra cứu thao tác `List` của `ContentFeedController`. Luồng được xử lý bởi `GetAvailableArticlesQuery`.
 
+Chỉ trả bài đã xuất bản mà tài khoản được đọc, sắp xếp theo `publishedAt` mới nhất (`articleId` phân định khi trùng), nên bài soạn từ lâu nhưng mới đăng vẫn đứng đầu, giống trang công khai. `search` tìm trong tiêu đề, không phân biệt dấu tiếng Việt, chữ hoa/thường và khoảng trắng.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -46,7 +48,7 @@ Accept: application/json
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/content/feed` |
 | `page` | query | `integer` | Theo kiểu dữ liệu | Xem Validation |
 | `pageSize` | query | `integer` | Theo kiểu dữ liệu | Xem Validation |
-| `search` | query | `string` | Cho phép null | Xem Validation |
+| `search` | query | `string` | Cho phép null | Tối đa 200 ký tự; tìm trong tiêu đề, không phân biệt dấu tiếng Việt (Đ/đ = d), chữ hoa/thường và khoảng trắng |
 | `status` | query | `string` | Cho phép null | Xem Validation |
 | `visibility` | query | `string` | Cho phép null | Xem Validation |
 | `publishedFrom` | query | `string (ISO-8601)` | Cho phép null | Xem Validation |

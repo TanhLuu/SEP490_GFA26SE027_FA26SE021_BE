@@ -5,7 +5,7 @@ share that limit. Every association has the same operational ceiling, independen
 Development may additionally cap its local Ollama endpoint.
 
 A free slot goes to waiting chat before background work, then to the association using the fewest slots, then by
-bounded arrival rank. Model calls use strict arrival order within each tier. Each association therefore has its own queue inside the server's queue. Queues are bounded:
+least recent service. Within one tenant a loaded model may skip ahead by up to eight positions. Each association therefore has its own queue inside the server's queue. Queues are bounded:
 a full queue answers AI_BUSY at once instead of letting requests pile up, and a request that cannot start within
 its wait budget fails with AI_BUSY so the caller (chat UI, job queue) can retry later. PostgreSQL advisory slots
 extend the server limit across AI worker processes.
@@ -70,12 +70,21 @@ class _Waiter:
     share: Share = field(compare=False)
     future: asyncio.Future = field(compare=False)
     queued: float = field(compare=False, default=0.0)
+    model: str | None = field(compare=False, default=None)
 
 
 class _Pool:
     def __init__(self):
         self.by_tenant: dict = {}
         self.waiters: list[_Waiter] = []
+        self.arrivals = itertools.count()
+        self.last_model = None
+        self.last_served = {}
+
+    def remove(self, waiter):
+        self.waiters.remove(waiter)
+        if not any(w.tenant == waiter.tenant for w in self.waiters):
+            self.last_served.pop(waiter.tenant, None)
 
 
 class ProviderCapacity:
@@ -126,7 +135,7 @@ class ProviderCapacity:
         return sum(pool.by_tenant.values()) if pool else 0
 
     @asynccontextmanager
-    async def hold(self, provider=None, slots=None, *, head_start=0):
+    async def hold(self, provider=None, slots=None, *, head_start=0, model=None):
         key = provider or ''
         if slots is not None:
             self.configure(key, slots)
@@ -136,7 +145,7 @@ class ProviderCapacity:
         share = ticket.share or self.default_share
         pool = self._pools.setdefault(key, _Pool())
         deadline = time.monotonic() + max(0.0, self.wait_seconds[ticket.priority])
-        await self._enter(key, pool, ticket, share, deadline, head_start)
+        await self._enter(key, pool, ticket, share, deadline, head_start, model)
         connection = None
         try:
             if self.database is not None:
@@ -156,16 +165,18 @@ class ProviderCapacity:
             Metrics.rejected.add(1, {"reason": reason})
         raise ExecutionError(ErrorCode.BUSY)
 
-    async def _enter(self, key, pool, ticket, share, deadline, head_start):
+    async def _enter(self, key, pool, ticket, share, deadline, head_start, model):
         if len(pool.waiters) >= self.max_waiting:
             self._reject("server_queue_full")
         if sum(1 for w in pool.waiters if w.tenant == ticket.tenant) >= self.max_waiting_per_association:
             self._reject("association_queue_full")
         # A finite offset lets short lookups pass only a bounded number of
         # earlier arrivals. Tenant fairness and foreground priority still win.
-        order = next(self._order)
+        # Only arrivals at this provider count toward the bounded model affinity window.
+        order = next(pool.arrivals)
         waiter = _Waiter((ticket.priority, order - head_start, order), ticket.tenant, share,
-                         asyncio.get_running_loop().create_future(), time.monotonic())
+                         asyncio.get_running_loop().create_future(), time.monotonic(), model)
+        pool.last_served.setdefault(ticket.tenant, next(self._order))
         pool.waiters.append(waiter)
         self._dispatch(key, pool)
         if waiter.future.done():
@@ -178,14 +189,14 @@ class ProviderCapacity:
         if not done:
             if waiter.future.done():  # granted in the same instant: keep the slot
                 return
-            pool.waiters.remove(waiter)
+            pool.remove(waiter)
             waiter.future.cancel()
             self._reject("wait_timeout")
 
     def _abandon(self, key, pool, waiter):
         """The caller was cancelled while waiting. A slot granted in the same instant is passed on, not leaked."""
         if waiter in pool.waiters:
-            pool.waiters.remove(waiter)
+            pool.remove(waiter)
             waiter.future.cancel()
         elif waiter.future.done() and not waiter.future.cancelled():
             self._leave(key, pool, waiter.tenant)
@@ -196,9 +207,21 @@ class ProviderCapacity:
             eligible = [w for w in pool.waiters if pool.by_tenant.get(w.tenant, 0) < w.share.max_concurrent]
             if not eligible:
                 return
-            # Chat first, then the association using the fewest slots, then arrival order.
-            best = min(eligible, key=lambda w: (w.rank[0], pool.by_tenant.get(w.tenant, 0), w.rank[1]))
-            pool.waiters.remove(best)
+            # Choose the association first. With a single slot every tenant
+            # has zero running jobs at release, so break ties by last grant.
+            best = min(eligible, key=lambda w: (
+                w.rank[0], pool.by_tenant.get(w.tenant, 0),
+                pool.last_served.get(w.tenant, -1), w.rank[1:]))
+            if pool.last_model and best.model != pool.last_model:
+                # Reduce model swaps without letting a steady stream starve a
+                # different model. Never bypass another tenant or priority.
+                nearby = (w for w in eligible if w.tenant == best.tenant
+                          and w.rank[0] == best.rank[0] and w.model == pool.last_model
+                          and w.rank[2] <= best.rank[2] + 8)
+                best = min(nearby, key=lambda w: w.rank, default=best)
+            pool.last_model = best.model
+            pool.last_served[best.tenant] = next(self._order)
+            pool.remove(best)
             pool.by_tenant[best.tenant] = pool.by_tenant.get(best.tenant, 0) + 1
             if Metrics.wait is not None:
                 Metrics.wait.record(time.monotonic() - best.queued,

@@ -32,7 +32,8 @@ public sealed class VenueCheckInCommandHandlerTests
         clock.Now = DateTimeOffset.FromUnixTimeSeconds((VenueCodes.Window(e.StartsAt) + 1) * VenueCodes.WindowSeconds);
         Assert.Equal(clock.Now, code.ExpiresAt);
         Assert.True(VenueCodes.Verify(key.Key!, code.Code, TestData.Tenant, e.EventId, clock.Now.AddTicks(-1)));
-        await Assert.ThrowsAsync<ForbiddenException>(() => Execute(new(TestData.Tenant, e.EventId, new(code.Code))));
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Execute(new(TestData.Tenant, e.EventId, new(code.Code))));
+        Assert.Equal("EVENT_INVALID_VENUE_CODE", error.Code);
         Assert.Empty(requests.Calls.OfType<RecordAttendanceCommand>());
     }
 

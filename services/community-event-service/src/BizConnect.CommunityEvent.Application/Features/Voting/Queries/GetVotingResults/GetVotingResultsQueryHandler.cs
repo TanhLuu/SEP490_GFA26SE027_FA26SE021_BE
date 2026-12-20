@@ -9,7 +9,7 @@ public sealed class GetVotingResultsQueryHandler(IVotingResultStore results, ICo
     {
         var tenant = message.Tenant;
         var id = message.Id;
-        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_READ, ct, historicalRead: true);
+        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_READ, ct, requireFeature: false);
         // Serialize aggregation with open/cast/close so eligibility and ballot totals form one consistent view.
         return await WithVotingReadLockAsync(tenant, id, async session =>
         {

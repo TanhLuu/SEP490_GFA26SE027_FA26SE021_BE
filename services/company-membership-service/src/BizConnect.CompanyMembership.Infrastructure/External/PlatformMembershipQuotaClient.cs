@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
@@ -19,23 +21,26 @@ public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguratio
     {
         try
         {
-            if (tenant == Guid.Empty || !Uri.TryCreate(config["PlatformQuotas:BaseUrl"], UriKind.Absolute, out var endpoint) || endpoint.UserInfo.Length != 0 || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0 || !(endpoint.Scheme == "https" || environment.IsDevelopment() && endpoint.Scheme == "http" && endpoint.IsLoopback))
+            if (tenant == Guid.Empty || !TrustedEndpoint.TryResolve(config["PlatformQuotas:BaseUrl"], null, new TrustedEndpointOptions
+                {
+                    RequireAllowedAuthority = false,
+                    RequireRootPath = false,
+                    AllowLocalHttp = true,
+                    IsDevelopment = environment.IsDevelopment()
+                }, out var endpoint))
                 throw Unavailable();
             var issuer = config["IamCompanyServiceAuthentication:Issuer"];
             var kid = config["IamCompanyServiceAuthentication:KeyId"];
             var pem = config["IamCompanyServiceAuthentication:PrivateKeyPem"];
             if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem) || !pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))
                 throw Unavailable();
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048 || rsa.ExportParameters(true).D is null)
-                throw Unavailable();
+            var signing = SigningKeys.FromPem(pem, kid);
             var now = clock.GetUtcNow();
             var epoch = now.ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler
             {
                 SetDefaultTimesOnTokenCreation = false
-            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = "platform-tenant-service", TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["scope"] = "platform.quota.read", ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = "platform-tenant-service", TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["scope"] = "platform.quota.read", ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 }, SigningCredentials = SigningKeys.Credentials(signing) });
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, $"api/internal/quotas/tenants/{tenant:D}/{code}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Add("X-Correlation-ID", string.IsNullOrWhiteSpace(correlationId) ? Guid.NewGuid().ToString("D") : correlationId);

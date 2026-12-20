@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
+using BizConnect.Auth;
+using BizConnect.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -17,14 +19,11 @@ public sealed class PlatformTenantMutationGate(HttpClient http, IConfiguration c
     {
         try
         {
-            if (id == Guid.Empty || !Uri.TryCreate(config["TenantActivity:BaseUrl"], UriKind.Absolute, out var uri)
-                || uri.Scheme != "https" || !string.Equals(uri.Authority, config["TenantActivity:AllowedAuthority"], StringComparison.OrdinalIgnoreCase)
-                || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0) throw new InvalidOperationException();
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(config["TenantActivityAuthentication:PrivateKeyPem"] ?? "");
+            if (id == Guid.Empty || !TrustedEndpoint.TryResolve(config["TenantActivity:BaseUrl"], config["TenantActivity:AllowedAuthority"], TrustedEndpointOptions.HttpsOnly, out var uri)) throw new InvalidOperationException();
             var kid = config["TenantActivityAuthentication:KeyId"];
             var issuer = config["TenantActivityAuthentication:Issuer"];
-            if (rsa.KeySize < 2048 || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(issuer)) throw new InvalidOperationException();
+            if (string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(issuer)) throw new InvalidOperationException();
+            var signing = SigningKeys.FromPem(config["TenantActivityAuthentication:PrivateKeyPem"] ?? "", kid);
             var epoch = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
             {
@@ -32,7 +31,7 @@ public sealed class PlatformTenantMutationGate(HttpClient http, IConfiguration c
                 Claims = new Dictionary<string, object> { ["sub"] = "iam-service", ["service"] = "iam-service",
                     ["scope"] = "tenant.activity.read", ["resource_id"] = id.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"),
                     ["iat"] = epoch, ["nbf"] = epoch, ["exp"] = epoch + 120 },
-                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
+                SigningCredentials = SigningKeys.Credentials(signing)
             });
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, $"api/internal/payments/tenants/{id:D}/activity"));
             request.Headers.Authorization = new("Bearer", token);

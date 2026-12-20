@@ -42,3 +42,9 @@ GET `/api/tenants/{tenant}/surveys/available` nhận thêm `view=pending|submitt
 - `submitted`: khảo sát OPEN/CLOSED mà doanh nghiệp đã gửi, gồm khảo sát đã đóng. Vẫn xác minh doanh nghiệp/hội viên và đối tượng hiện tại; không mở dữ liệu doanh nghiệp khác. Không đòi mua lại tính năng SURVEYS chỉ để xem xác nhận lịch sử.
 - Bộ lọc áp dụng tại SQL trước COUNT và phân trang. `SurveySummary.questionCount` bổ sung số câu hỏi. Không có phản hồi, lựa chọn, tài khoản hay thời gian gửi được thêm vào bảng participation ẩn danh.
 - View lạ trả 400; không rơi về danh sách tất cả. Không thay schema/migration.
+
+## Người trả lời và mã lỗi 403 (20/12/2026)
+
+- Chỉ `BUSINESS_OWNER` có công ty trả lời khảo sát. Quyền `COMMUNITY_SURVEY_RESPOND` đã bị xóa khỏi IAM; nhân sự hiệp hội (vai trò CUSTOM hoặc ASSOCIATION_ADMIN) không trả lời thay doanh nghiệp.
+- 403 có `code`: `SURVEY_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `SURVEY_COMPANY_UNAVAILABLE` (doanh nghiệp không còn hoạt động), `SURVEY_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực), `SURVEY_NOT_IN_AUDIENCE` (doanh nghiệp không thuộc đối tượng khi xem hoặc gửi), `SURVEY_ANONYMOUS_RESPONSES` (đọc phản hồi chi tiết của khảo sát ẩn danh). Sai hiệp hội vẫn trả 403 không mã.
+- Không đổi Backend của hủy/đóng: đóng sớm không cần lý do và không gửi thông báo; hủy trước giờ mở không thông báo, hủy sau giờ mở thông báo kèm lý do như mục 13/12/2026. Web ghi đúng các trường hợp này trong hộp xác nhận.

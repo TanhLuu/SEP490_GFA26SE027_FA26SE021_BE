@@ -14,7 +14,7 @@ public sealed class GetVotingParticipationQueryHandlerTests
     public GetVotingParticipationQueryHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingParticipationDto> Read(GetVotingParticipationQuery request, CancellationToken ct = default) =>
-        new GetVotingParticipationQueryHandler(requests, store).Handle(request, ct);
+        new GetVotingParticipationQueryHandler(requests, store, new TestClock()).Handle(request, ct);
 
     [Fact]
     public async Task ReturnsSnapshotParticipation()
@@ -30,6 +30,18 @@ public sealed class GetVotingParticipationQueryHandlerTests
         Assert.Equal(VotingResultVisibility.PUBLISHED_AFTER_CLOSE, result.ResultVisibility);
         Assert.Null(result.PublishedAt);
         Assert.Null(result.ClosedAt);
+        Assert.Equal(VotingPhase.VOTING, result.Phase);
+    }
+
+    [Fact]
+    public async Task CompanyOutsideTheVoterListIsToldItIsNotEligible()
+    {
+        var s = VotingData.Session(VotingSessionStatus.OPEN);
+        store.Seed(s, snapshot: false);
+
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Read(new(TestData.Tenant, s.VotingSessionId)));
+
+        Assert.Equal(VotingCodes.NotEligible, error.Code);
     }
 
     [Theory]

@@ -64,6 +64,34 @@ public sealed class AiAssistantCommandHandlerTests
     }
 
     [Fact]
+    public async Task RetryAfterTimeoutAndSuccessfulReplayChargeOnlyOnce()
+    {
+        Seed();
+        _client.Failure = new TimeoutException();
+        await Assert.ThrowsAsync<TimeoutException>(() => Execute());
+        _client.Failure = null;
+        _client.Result = new AiAnswerView(Guid.NewGuid(), "SUCCEEDED", "Saved answer", true, 1);
+
+        await Execute();
+        await Execute();
+
+        Assert.Equal(1, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
+    }
+
+    [Fact]
+    public async Task NoEvidenceAndItsReplayLeaveTheQuestionBalanceIntact()
+    {
+        Seed();
+        var answer = new AiAnswerView(Guid.NewGuid(), "SUCCEEDED", "No evidence", false, 0, NoEvidence: true);
+        _client.Result = answer;
+        await Execute();
+        _client.Result = answer with { Duplicate = true };
+        await Execute();
+
+        Assert.Equal(0, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
+    }
+
+    [Fact]
     public async Task OversizedQuestionIsRejectedBeforeReservation()
     {
         Seed();

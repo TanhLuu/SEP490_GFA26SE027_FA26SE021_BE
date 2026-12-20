@@ -23,22 +23,18 @@ public sealed class OpenVotingSessionCommandHandler(IVotingStore repository, IVo
         // Opened ahead of its start, the voter list is taken at the start time by the lifecycle sweep.
         Guid[]? memberships = null;
         if (clock.GetUtcNow() >= draft.OpensAt)
-        {
-            var resolved = await eligibility.ResolveEligibleMembershipsAsync(tenant, request, ct);
-            if (resolved is null || resolved.Any(id => id == Guid.Empty))
-                throw new ExternalDependencyUnavailableException();
-            memberships = resolved.Distinct().ToArray();
-        }
+            memberships = await VoterLists.ResolveAsync(eligibility, tenant, request, ct);
         return await VotingAccess.WithLockAsync(repository, outbox, tenant, id, s =>
         {
             VotingSessionRules.EnsureCanOpen(s);
             if (original != JsonSerializer.Serialize(VotingDto.From(s)))
                 throw new ConflictException();
             // If the start passes while opening ahead of it, the sweep takes the list moments later.
-            var snapshot = VotingSessionRules.Open(s, memberships, clock.GetUtcNow());
+            var openedAt = clock.GetUtcNow();
+            var snapshot = VotingSessionRules.Open(s, memberships, openedAt);
             if (snapshot.Count > 0)
                 repository.AddSnapshot(snapshot, snapshot.Select(e => VoteParticipationRules.Create(e.VoteEligibilityId)).ToArray());
-            return Task.FromResult(VotingDto.From(s));
+            return Task.FromResult(VotingDto.From(s, openedAt));
         }, ct);
     }
 }

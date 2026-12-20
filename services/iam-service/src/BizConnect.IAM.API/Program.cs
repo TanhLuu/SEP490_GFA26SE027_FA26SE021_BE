@@ -68,8 +68,9 @@ builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>, ConfigureBearer>();
 builder.Services.AddScoped<SessionBearerEvents>();
 builder.Services.AddAuthorization();
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, PlatformServiceAuthentication>(PlatformServiceAuthentication.SchemeName, _ => { });
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, CompanyServiceAuthentication>(CompanyServiceAuthentication.SchemeName, _ => { });
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(PlatformServiceAuthentication.SchemeName, PlatformServiceAuthentication.Configure);
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(PlatformSupportRecipientsAuthentication.SchemeName, PlatformSupportRecipientsAuthentication.Configure);
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(CompanyServiceAuthentication.SchemeName, CompanyServiceAuthentication.Configure);
 builder.Services.AddOptions<AuthRateLimitOptions>().Bind(builder.Configuration.GetSection("AuthRateLimit"))
     .Validate(x => x.PermitLimit > 0 && x.PermitLimit <= 10000 && x.WindowSeconds > 0 && x.WindowSeconds <= 3600,
         "Auth rate limit configuration is invalid.").ValidateOnStart();
@@ -88,9 +89,9 @@ builder.Services.AddOptions<MfaRateLimitOptions>().Bind(builder.Configuration.Ge
         "MFA rate configuration is invalid.").ValidateOnStart();
 
 
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Extensions.B2BLookupAuthentication>(BizConnect.IAM.API.Extensions.B2BLookupAuthentication.SchemeName, _ => { });
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.IAM.API.Extensions.B2BLookupAuthentication.SchemeName, BizConnect.IAM.API.Extensions.B2BLookupAuthentication.Configure);
 
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.IAM.API.Security.InsightsReadAuthentication>("InsightsRead", _ => { });
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.IAM.API.Security.InsightsReadAuthentication.SchemeName, BizConnect.IAM.API.Security.InsightsReadAuthentication.Configure);
 
 builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
 {

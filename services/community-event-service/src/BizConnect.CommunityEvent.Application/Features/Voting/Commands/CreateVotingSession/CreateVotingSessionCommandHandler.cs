@@ -12,8 +12,9 @@ public sealed class CreateVotingSessionCommandHandler(IVotingStore repository, I
         var tenant = message.Tenant;
         var request = message.Request;
         await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_MANAGE, ct);
-        var session = VotingSessionRules.Create(tenant, actor.AccountId!.Value, request.Configuration(), clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var session = VotingSessionRules.Create(tenant, actor.AccountId!.Value, request.Configuration(), now);
         await repository.CreateAsync(session, ct);
-        return VotingDto.From(session);
+        return VotingDto.From(session, now);
     }
 }

@@ -117,7 +117,12 @@ async def resolve_focus(grounded, request, message, history, context):
         hint = ""
     base = PostgresContextRetriever(grounded.execution.database, grounded.settings).statement(
         retrieval_request(request), match_only=False).order_by(None).limit(None)
-    labels = choices_for(aspect, await document_hits(grounded.execution.database, base))
+    hits = await document_hits(grounded.execution.database, base)
+    if not history and not pending and request.document_selection_ids:
+        from app.features.assistant.bilingual_fields import bilingual_fields
+        if bilingual_fields(hits, message, grounded.settings.document_read_max_citations):
+            return None, None
+    labels = choices_for(aspect, hits)
     if pending:
         # Interpret short replies within the options offered, using only live evidence.
         offered = re.findall(r"(?m)^\d+\. (.+)$", history[0].content)
@@ -140,3 +145,45 @@ async def resolve_focus(grounded, request, message, history, context):
     if not selected:
         return None, selection_prompt(aspect, labels)
     return aspect.template.format(selected), None
+
+
+def recalled_field(message, history, document):
+    """Resolve a short reference to exactly one previously cited field.
+
+    Return a locator, never an answer. The reader must find the same passage
+    in the authorized version before quoting it.
+    """
+    if not history or not document or len(message) > 96:
+        return None
+    match = re.fullmatch(
+        r'(?:còn (?:với |về )?(.{4,50}?) thì sao|(.{4,50}?) (?:đó|ấy|này) (?:là gì|là bao nhiêu|bao lâu))'
+        r'(?: nhỉ| ạ)?[?.!]*', message.strip(), re.I)
+    if not match:
+        return None
+    label = (match[1] or match[2]).casefold()
+    if (not re.fullmatch(r'\w+(?: \w+){1,6}', label)
+            or not set(words(label)) - _GENERIC - {'thong', 'tin', 'noi', 'dung', 'tai', 'lieu'}
+            or re.search(r'\b(?:ngoại lệ|tại sao|nếu|trừ|và|hoặc|không|so với)\b', label)):
+        return None
+    year = re.fullmatch(r'năm ((?:19|20)\d{2})', label)
+    matches = set()
+    for c in getattr(history[0], 'citations', ()):
+        if not isinstance(c, dict) or c.get('source_type') != 'ASSOCIATION_DOCUMENT':
+            continue
+        excerpt = c.get('excerpt') or ''
+        if (not isinstance(excerpt, str) or not 6 <= len(excerpt) <= 420 or has_private_fields(excerpt)
+                or not c.get('source_version') or c.get('source_version') != document.get('source_version')
+                or c.get('external_document_id') != document.get('document_id')):
+            continue
+        if year and ' | ' in excerpt:
+            if re.search(rf'Cột [A-Z]+: {year[1]}(?= \||$)', excerpt.splitlines()[0]):
+                matches.add(excerpt)
+        elif re.search(rf'\b{re.escape(label)}\b', excerpt, re.I):
+            # A cross-reference to the superseded year is not its value.
+            if year and re.search(rf'\b(?:thay thế|bãi bỏ)\b[^.]*\b{label}\b', excerpt, re.I):
+                continue
+            if re.search(r'\d', excerpt) or re.search(r'\b(?:nếu|khi|trường hợp|đối với)\b', excerpt, re.I):
+                matches.add(excerpt)
+    if len(matches) == 1:
+        return document['document_id'], document['source_version'], next(iter(matches))
+    return None

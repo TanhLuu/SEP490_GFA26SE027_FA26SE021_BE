@@ -21,26 +21,25 @@ public sealed class ServiceTenantStorage(PlatformMachineClient client) : ITenant
         }
     }
 
-    public async Task<IReadOnlyList<TenantStorageServiceStatus>> StatusAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        var states = new List<TenantStorageServiceStatus>();
-        foreach (var(name, scope)in Services)
-        {
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                var result = await client.SendAsync(name, HttpMethod.Get, Path(tenantId), tenantId, scope, null, timeout.Token);
-                states.Add(new(name, Text(result, "status") ?? "UNREACHABLE", Text(result, "failureCode", "failure_code")));
-            }
-            catch (Exception error)when (error is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException && !cancellationToken.IsCancellationRequested)
-            {
-                // Only a safe category reaches the Super Admin; transport and response details stay out.
-                states.Add(new(name, "UNREACHABLE", error is HttpRequestException { StatusCode: { } code } ? $"HTTP_{(int)code}" : null));
-            }
-        }
+    /// <summary>Read-only, so the services are asked together: one slow service no longer delays the others' answers.
+    /// The result keeps the order of <see cref="Services"/>.</summary>
+    public async Task<IReadOnlyList<TenantStorageServiceStatus>> StatusAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        await Task.WhenAll(Services.Select(service => StatusOfAsync(service.Name, service.Scope, tenantId, cancellationToken)));
 
-        return states;
+    private async Task<TenantStorageServiceStatus> StatusOfAsync(string name, string scope, Guid tenantId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            var result = await client.SendAsync(name, HttpMethod.Get, Path(tenantId), tenantId, scope, null, timeout.Token);
+            return new(name, Text(result, "status") ?? "UNREACHABLE", Text(result, "failureCode", "failure_code"));
+        }
+        catch (Exception error)when (error is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException && !cancellationToken.IsCancellationRequested)
+        {
+            // Only a safe category reaches the Super Admin; transport and response details stay out.
+            return new(name, "UNREACHABLE", error is HttpRequestException { StatusCode: { } code } ? $"HTTP_{(int)code}" : null);
+        }
     }
 
     /// <summary>The first present property among the service's casing variants, as text (numbers included).</summary>

@@ -1,4 +1,5 @@
 using BizConnect.BillingPayment.Application.Features.Insights.Queries.ReadEngagementPayments;
+using BizConnect.Insights;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace BizConnect.BillingPayment.API.Controllers;
 [ApiController, Authorize(AuthenticationSchemes = "InsightsRead"), Route("api/internal/insights")]
 public sealed class InsightsReadController(ISender mediator) : ControllerBase
 {
-    private bool Scope(Guid? tenant) => User.FindFirst("insights.read.tenant")?.Value == (tenant?.ToString("D") ?? "PLATFORM");
+    private bool Scope(Guid? tenant) => InsightEvidenceRequests.MatchesScope(User, tenant);
     [HttpGet("engagement-signals/{companyId:guid}")]
     public async Task<IActionResult> Engagement(Guid companyId, Guid tenantId, CancellationToken ct)
     {

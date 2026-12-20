@@ -49,6 +49,8 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         var openedBody = await opened.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("OPEN", openedBody.GetProperty("status").GetString());
         Assert.True(openedBody.GetProperty("eligibilitySnapshottedAt").ValueKind == JsonValueKind.Null);
+        Assert.Equal("SCHEDULED", openedBody.GetProperty("phase").GetString());
+        Assert.Equal(0, openedBody.GetProperty("eligibilitySnapshotFailures").GetInt32());
 
         Authenticate(tenant, owner: true);
         using (var before = await Client.GetAsync($"/api/tenants/{tenant}/voting-sessions/available?view=pending"))
@@ -86,6 +88,7 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         var summary = Assert.Single(pending.GetProperty("items").EnumerateArray());
         Assert.Equal(sessionId, summary.GetProperty("votingSessionId").GetGuid());
         Assert.Equal("OPEN", summary.GetProperty("status").GetString());
+        Assert.Equal("VOTING", summary.GetProperty("phase").GetString());
         Assert.False(summary.GetProperty("hasVoted").GetBoolean());
 
         using var vote = await Client.PostAsJsonAsync(

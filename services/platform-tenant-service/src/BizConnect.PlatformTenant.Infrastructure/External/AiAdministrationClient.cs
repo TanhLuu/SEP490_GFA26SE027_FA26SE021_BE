@@ -5,6 +5,8 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration;
 using Microsoft.Extensions.Configuration;
 
@@ -17,8 +19,12 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
     };
     public async Task<object> SendAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct)
     {
-        var local = config["ASPNETCORE_ENVIRONMENT"] == "Development" && config.GetValue("AiEntitlement:AllowLocalHttp", false);
-        if (!Uri.TryCreate(config["AiEntitlement:BaseUrl"], UriKind.Absolute, out var root) || !string.Equals(root.Authority, config["AiEntitlement:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) || root.AbsolutePath != "/" || root.UserInfo.Length != 0 || root.Query.Length != 0 || root.Fragment.Length != 0 || (root.Scheme != "https" && !(root.Scheme == "http" && local && (root.IsLoopback || root.Host == "ai-service"))))
+        if (!TrustedEndpoint.TryResolve(config["AiEntitlement:BaseUrl"], config["AiEntitlement:AllowedAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config.GetValue("AiEntitlement:AllowLocalHttp", false),
+                IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+                LocalHosts = ["ai-service"]
+            }, out var root))
             throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED");
         var(path, type) = operation switch
         {
@@ -49,15 +55,12 @@ public sealed class AiAdministrationClient(HttpClient http, IConfiguration confi
             var keyPath = config["AiServiceAuthentication:PrivateKeyPath"];
             if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience) || string.IsNullOrWhiteSpace(keyPath) || kid is null || !Regex.IsMatch(kid, "^[A-Za-z0-9._:-]{1,128}$"))
                 throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED");
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(await File.ReadAllTextAsync(keyPath, ct));
-            if (rsa.KeySize < 2048)
-                throw new AiAdministrationFailure(503, "AI_ADMIN_NOT_CONFIGURED");
+            var signing = await SigningKeys.LoadAsync(keyPath, kid, ct);
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler
             {
                 SetDefaultTimesOnTokenCreation = false
-            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = AiEntitlementClient.Subject, ["service"] = AiEntitlementClient.Subject, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = AiEntitlementClient.Subject, ["service"] = AiEntitlementClient.Subject, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = SigningKeys.Credentials(signing) });
             var deleting = operation is AiAdminOperation.DeleteProvider or AiAdminOperation.DeleteModel or AiAdminOperation.DeleteEngagementModel;
             var reading = operation == AiAdminOperation.TenantsUsage; // the association ids travel in the query
             var posting = operation is AiAdminOperation.TestProvider or AiAdminOperation.TestModel or AiAdminOperation.TrainEngagementModel or AiAdminOperation.ActivateEngagementModel;

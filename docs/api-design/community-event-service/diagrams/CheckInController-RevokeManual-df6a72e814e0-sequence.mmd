@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as CheckInController
+    participant P2 as RevokeManualCheckInCommandHandler
+    participant P3 as EventStore
+    participant P4 as CheckInStore
+    participant P5 as PostgreSQL
+    P0->>P1: POST RevokeManual
+    P1->>P2: Handle
+    P2->>P3: InEventLockAsync
+    P3->>P5: Khóa sự kiện
+    P2->>P4: AttendanceAsync
+    P4-->>P2: Lượt điểm danh hiện tại
+    P2->>P3: FlushAsync (hủy lượt + outbox)
+    P3->>P5: Lưu và commit
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 204

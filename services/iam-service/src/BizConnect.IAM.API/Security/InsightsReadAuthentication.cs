@@ -1,21 +1,26 @@
-using System.Security.Claims;
-using System.Text.Encodings.Web;
-using BizConnect.IAM.API.Extensions;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
+using BizConnect.Auth;
+using BizConnect.IAM.Application.Common;
 
 namespace BizConnect.IAM.API.Security;
 
 /// <summary>Insights/Audit: private read-only evidence, bound to one tenant or the whole platform.</summary>
-public sealed class InsightsReadAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
-    UrlEncoder encoder, IConfiguration configuration) : MachineAuthentication(options, logger, encoder, configuration)
+public static class InsightsReadAuthentication
 {
     public const string SchemeName = "InsightsRead";
-    protected override string Section => "InsightsReadAuthentication";
-    protected override string Service => "insights-audit-service";
-    protected override bool HasScope(string scope) => scope == "insights.read";
-    protected override Claim[]? Bind(JsonWebToken token)
-        => token.TryGetPayloadValue<string>("tenant", out var tenant) && (tenant == "PLATFORM" || Guid.TryParse(tenant, out var id) && id != Guid.Empty)
-            ? [new Claim("scope", "insights.read"), new Claim("insights.read.tenant", tenant)] : null;
+
+    public static void Configure(ServiceTokenAuthenticationOptions options)
+    {
+        options.Section = "InsightsReadAuthentication";
+        options.Audience = "iam-service";
+        options.Subject = "insights-audit-service";
+        options.Scope = "insights.read";
+        options.BindingFailureMessage = "A signed scope binding is required.";
+        options.TrustFailureException = static () => new IamException("SERVICE_TRUST_NOT_CONFIGURED", ErrorKind.Unavailable);
+        options.Bindings.Add(new ServiceTokenBinding
+        {
+            SourceClaim = "tenant",
+            OutputClaim = "insights.read.tenant",
+            Kind = ServiceTokenBindingKind.TenantOrPlatform
+        });
+    }
 }

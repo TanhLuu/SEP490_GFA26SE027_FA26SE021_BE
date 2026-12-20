@@ -98,15 +98,46 @@ class QuoteSelectionValidator:
 
 
 _COUNT_UNITS = {
-    'page': 'trang', 'document': 'tài liệu', 'file': 'tệp', 'day': 'ngày',
+    'second': 'giây', 'page': 'trang', 'document': 'tài liệu', 'file': 'tệp', 'day': 'ngày',
     'week': 'tuần', 'month': 'tháng', 'year': 'năm', 'hour': 'giờ', 'minute': 'phút',
 }
+
+
+_RECORD_MEASURE = re.compile(
+    r'([+-]?\d+(?:[.,]\d+)*)(?:\s*(%|(?:°[cf]|kg|mg|g|km|cm|mm|m|ml|l|'
+    + '|'.join(_COUNT_UNITS.values()) + r')\b))?'
+)
+
+
+def same_record_measurements(source, translation):
+    """A complete record must preserve both numeric identifiers and their units."""
+    def values(text):
+        normalized = translated_units(" ".join(text.casefold().split()))
+        return _RECORD_MEASURE.findall(normalized.replace("−", "-"))
+    return values(source) == values(translation)
+
+
+_WEEKDAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+_DAY_EN = re.compile(r'\b(' + '|'.join(_WEEKDAYS) + r')s?\b', re.I)
+_DAY_VI = re.compile(r'\b(?:thứ\s+(hai|ba|tư|bốn|năm|sáu|bảy)|chủ\s+nhật)\b', re.I)
+_DAY_IDS = {'hai': 0, 'ba': 1, 'tư': 2, 'bốn': 2, 'năm': 3, 'sáu': 4, 'bảy': 5, None: 6}
+
+
+def consistent_weekdays(source, answer):
+    """Preserve weekday order within a translated record, including bilingual evidence."""
+    expected = [_WEEKDAYS.index(m[1].lower()) for m in _DAY_EN.finditer(source)]
+    if not expected or _DAY_VI.search(source) or answer in source:
+        return True
+    actual = [_DAY_IDS[m[1]] for m in _DAY_VI.finditer(answer.casefold())]
+    if not actual:
+        return not re.match(r'^(?:on |every )?(?:' + '|'.join(_WEEKDAYS) + r')s?\b', source.strip(), re.I)
+    return actual == expected
 
 
 def translated_units(text):
     # Small models sometimes translate the sentence but leave count units in English.
     # Substitute only the unit. Numbers and all final claims are checked afterwards.
-    text = re.sub(r'(?<=\d) (page|document|file|day|week|month|year|hour|minute)s?\b',
+    text = re.sub(r'(?<=\d) (' + '|'.join(_COUNT_UNITS) + r')s?\b',
                   lambda m: ' ' + _COUNT_UNITS[m[1]], text)
     return re.sub(r'\b(mỗi|một) association\b', r'\1 hiệp hội', text)
 
@@ -143,6 +174,8 @@ class DocumentAnswerValidator:
                 section['text'] = translated_units(section['text'])
             indices = list(dict.fromkeys(section['sources']))
             evidence = '\n'.join(self.quotes[i-1].quote for i in indices)
+            if not consistent_weekdays(evidence, section['text']):
+                reject_output(self.failure_code, 'DOCUMENT_UNSUPPORTED_WEEKDAY')
             if not equations(section['text']) <= equations(evidence):
                 reject_output(self.failure_code, 'DOCUMENT_UNSUPPORTED_EQUATION')
             if not set(DOCUMENT_CODE.findall(section['text'])) <= set(DOCUMENT_CODE.findall(evidence)):
@@ -171,7 +204,8 @@ _MISSING_SOURCE = re.compile(
     r' (?:trong|ở) (?:các )?(?:tài liệu|nguồn)\b', re.I)
 
 
-def answer_material(value, quotes):
+def answer_material(value, quotes, *, label_sources=False):
+    """Attach trusted document labels only after validating each factual section."""
     sections = json.loads(value)['sections']
     # A failed lookup is not a fact supported by the nearest retrieved passage.
     # Preserve explicit statements in the source and mixed answers with real facts.
@@ -180,6 +214,16 @@ def answer_material(value, quotes):
         if (_MISSING_SOURCE.search(text) and not re.search(r'[.!?]\s+', text)
                 and not any(text.rstrip('.').casefold() in q.quote.casefold() for q in quotes)):
             raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    if label_sources:
+        # Label only cited entries, in the same order as the returned citations.
+        # Document titles can be non-Vietnamese or contain arbitrary text.
+        used = sorted({index for section in sections for index in section['sources']})
+        positions = {index: str(i) for i, index in enumerate(used, 1)}
+        for section in sections:
+            labels = ', '.join(positions[index] for index in dict.fromkeys(section['sources']))
+            if labels:
+                text = section['text'].removeprefix('Theo tài liệu: ')
+                section['text'] = f'Nguồn {labels} — {text}'
     content = '\n\n'.join(section['text'] for section in sections)
     citations = []
     for index, quote in enumerate(quotes, 1):

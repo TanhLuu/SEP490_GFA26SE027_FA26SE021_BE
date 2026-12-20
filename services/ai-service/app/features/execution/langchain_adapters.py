@@ -75,7 +75,8 @@ class LangChainOpenAiTransport:
         kinds = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessage}
         chat = [kinds.get(message.role, HumanMessage)(content=message.content) for message in messages]
         try:
-            async with self.capacity.hold(provider_key(selection), selection.server_slots), asyncio.timeout(self.timeout):
+            async with self.capacity.hold(provider_key(selection), selection.server_slots,
+                                          model=selection.provider_model_name), asyncio.timeout(self.timeout):
                 if on_delta is not None and response_schema is None:
                     result, size = None, 0
                     async for piece in llm.astream(chat):

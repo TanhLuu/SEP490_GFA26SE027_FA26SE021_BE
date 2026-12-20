@@ -223,6 +223,32 @@ def standalone_lookup(question):
         r'(?:la |tinh theo )?(?:bao nhieu|muc nao|ngay nao|may gio))', text))
 
 
+def selected_fact_question(question):
+    """First turn, one selected document, explicit subject and factual intent."""
+    text = ' '.join(words(question))
+    # A request for the reason behind an explicit yes/no condition does not
+    # change the search scope. Only normalize for routing; retrieval and
+    # verification still receive the complete question, including the reason.
+    if re.search(r'\bco (?:duoc|can|phai) .+ khong va (?:vi|tai) sao$', text):
+        text = text.rsplit(' va ', 1)[0]
+    # A final yes/no particle is not a negated instruction. Two explicit
+    # conditions in one turn can also end in the follow-up idiom "thì sao".
+    paired = bool(re.fullmatch(r'neu (?:\w+ ){4,22}con neu (?:\w+ ){2,10}thi sao', text))
+    if (not 6 <= len(text.split()) <= 36 or _COMPLEX.search(text.removesuffix(' khong'))
+            or re.search(r'\b(?:tom tat|phan tich|dich|viet lai|so sanh|tinh toan|chenh lech|'
+                         r'tai sao|vi sao|giai thich|nhu tren|truoc do|do la|nay|kia|vay)\b', text)):
+        return False
+    if (text.startswith(('thoi gian ', 'thoi han ')) and ' va ' in text
+            and text.endswith(' khac nhau nhu the nao') and independent_question(question)):
+        return True
+    if paired:
+        from app.features.assistant.assistant_evidence import needs_previous_context
+        return not needs_previous_context(question, same_subject_only=True)
+    return bool(re.search(r'\b(?:bao nhieu|bao lau|may (?:gio|ngay|thang|nam)|'
+                          r'co (?:duoc|can|phai) .+ khong|ai (?:duoc|co quyen)|theo .{1,35} nao|bang .{1,35} nao)\b', text)
+                and independent_question(question))
+
+
 def field_question(question):
     """Standalone lookups in an explicit selection do not need a model rewrite."""
     if (record_key(question) or dated_payment_request(question) or measurement_question(question)
@@ -467,3 +493,79 @@ def lookup_evidence(hits, question, limit=6, *, scoped=False):
         if len(quote.quote) >= 24:
             group.append(quote)
     return None, tuple(g[i] for i in range(limit) for g in groups.values() if i < len(g))[:limit]
+
+
+_DURATION = r"(?:giây|phút|giờ|ngày|tuần|tháng|năm)"
+_DURATION_QUERY = re.compile(rf"\b(?:bao lâu|(?:bao nhiêu|mấy) {_DURATION})\b")
+_DURATION_VALUE = re.compile(rf"\b\d+(?:[.,]\d+)? ({_DURATION})\b")
+
+
+def duration_pair(question):
+    """Two explicit duration fields about one numbered entity, without inference."""
+    text = " ".join(question.casefold().split())
+    if (len(text) > 180 or text.count(" và ") != 1 or len(re.findall(r"\d+", text)) != 1
+            or not independent_question(question) or has_private_fields(question)
+            or re.search(r"\b(?:so sánh|tính|chênh lệch|tổng|trừ|không|giải thích|trước đó|tại sao)\b", text)):
+        return None
+    parts = text.split(" và ")
+    if all(len(_DURATION_QUERY.findall(part)) == 1 for part in parts):
+        return parts
+    return None
+
+
+def numbered_explanation(question):
+    """An explicit standalone request for one numbered record."""
+    text = " ".join(question.casefold().split())
+    if (not text.startswith("giải thích ") or len(text) > 180 or not independent_question(question)
+            or len(re.findall(r"\d+", text)) != 1 or has_private_fields(question)
+            or re.search(r"\b(?:so sánh|tổng hợp|liệt kê|ngoại trừ|trước đó|tại sao|vì sao)\b", text)):
+        return None
+    key = re.search(r"\b[^\W\d_]+ (\d{2,})\b", text)
+    if key:
+        from app.features.assistant.attribute_evidence import record_identifier
+        return record_identifier(text, key[1])
+    return None
+
+
+def parallel_record(hits, key):
+    """Only equivalent record layouts. Never drop competing rows or exception paragraphs."""
+    if not key or len({h.document_id for h in hits}) != 1:
+        return None
+    rows = [(h, line.strip()) for h in hits for line in body(h.content).splitlines() if line.strip()]
+    if len(rows) < 2 or any(len(line) > 420 for _, line in rows):
+        return None
+    identifier = re.compile(r"(?<!\w)" + re.escape(key) + r"(?!\w)", re.I)
+    matches = [(h, line) for h, line in rows if identifier.search(line)]
+    if len(matches) != 1:
+        return None
+    hit, line = matches[0]
+    shape = re.sub(r"\d+", "#", line)
+    if has_private_fields(line) or any(re.sub(r"\d+", "#", row) != shape for _, row in rows):
+        return None
+    return EvidenceQuote(hit, line)
+
+
+def duration_record(hits, question):
+    parts = duration_pair(question)
+    if not parts:
+        return ()
+    key = re.search(r"\b[^\W\d_]+ \d+\b", parts[0])
+    if not key or key.group().split()[0] in {"năm", "ngày", "tháng", "giờ", "phút", "giây", "tuần"}:
+        return ()
+    record = parallel_record(hits, key.group())
+    if not record or not is_vietnamese_prose(record.quote):
+        return ()
+    line = record.quote
+    values = _DURATION_VALUE.findall(line.casefold())
+    if len(values) != 2 or len(re.findall(r"\d+", line)) != 3:
+        return ()
+    row_words = set(re.findall(r"\w+", line.casefold()))
+    for part, unit in zip(parts, values):
+        target = _DURATION_QUERY.search(part).group()
+        if target != "bao lâu" and not target.endswith(" " + unit):
+            return ()
+        tokens = set(re.findall(r"\w+", part.replace(target, ""))) - {
+            "tại", "ở", "trong", "được", "giữ", "khi", "thì", "phải", "là", "có", "cần"}
+        if not tokens or not tokens.issubset(row_words):
+            return ()
+    return ((record, line),)

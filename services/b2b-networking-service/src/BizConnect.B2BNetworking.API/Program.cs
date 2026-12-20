@@ -46,7 +46,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.B2BNetworking.API.GrpcServices.GrpcFaultInterceptor>());
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication>("InsightsRead",_=>{});
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication.SchemeName, BizConnect.B2BNetworking.API.Security.InsightsReadAuthentication.Configure);
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddBizConnectRedisBackplane(builder.Configuration, builder.Environment.EnvironmentName, "b2b-messages");
 var app = builder.Build();

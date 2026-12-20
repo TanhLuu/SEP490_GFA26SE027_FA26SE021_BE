@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
@@ -47,8 +48,16 @@ public sealed class ProvisioningStore(IAMDbContext db) : IProvisioningLedger, IP
     public Task<InboxMessage?> InboxAsync(Guid eventId, CancellationToken ct) =>
         db.InboxMessages.SingleOrDefaultAsync(x => x.EventId == eventId, ct);
 
-    public async Task<IReadOnlyList<InboxMessage>> ProcessedAsync(string eventType, CancellationToken ct) =>
-        await db.InboxMessages.AsNoTracking().Where(x => x.EventType == eventType && x.Status == InboxMessageStatus.PROCESSED).ToArrayAsync(ct);
+    public async Task<IReadOnlyList<InboxMessage>> ProcessedForAggregateAsync(string eventType, Guid aggregateId, CancellationToken ct) =>
+        await Processed(eventType).Where(x => x.AggregateId == aggregateId).ToArrayAsync(ct);
+
+    // Provisioning commands are stored with web JSON names, so the account is payload.accountId.
+    public async Task<IReadOnlyList<InboxMessage>> ProcessedForAccountAsync(string eventType, Guid accountId, CancellationToken ct) =>
+        await Processed(eventType).Where(x => EF.Functions.JsonContains(x.Payload, JsonSerializer.Serialize(new { accountId }, (JsonSerializerOptions?)null))).ToArrayAsync(ct);
+
+    // Read through ix_inbox_message_processed_type_aggregate (event_type, aggregate_id) WHERE status = PROCESSED.
+    private IQueryable<InboxMessage> Processed(string eventType) =>
+        db.InboxMessages.AsNoTracking().Where(x => x.EventType == eventType && x.Status == InboxMessageStatus.PROCESSED);
 
     public void AddInbox(InboxMessage message) => db.InboxMessages.Add(message);
 

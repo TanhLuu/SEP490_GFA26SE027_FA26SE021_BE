@@ -289,3 +289,66 @@ def table_passages(hits, question, previous=None):
                 continue
             rows.append((EvidenceQuote(hit, excerpt), display))
     return tuple(rows) if expected is None or len(rows) == expected else ()
+
+
+_MEASURES = {
+    'power': 'công suất', 'mass': 'khối lượng', 'weight': 'trọng lượng',
+    'length': 'chiều dài', 'width': 'chiều rộng', 'height': 'chiều cao',
+    'temperature': 'nhiệt độ', 'voltage': 'điện áp',
+}
+
+
+def measurement_row(hits, question):
+    """Bind named measurements to the requested device, never a preceding example."""
+    target = re.split(r'(?<=[.!?])\s+', question.strip())[-1].casefold()
+    if re.search(r'\b(?:so sánh|chênh lệch|tổng|trung bình|cao nhất|thấp nhất)\b', question, re.I):
+        return ()
+    fields = {name for name in _MEASURES.values() if name in target}
+    if len(fields) < 2:
+        return ()
+    # A named device and explicit physical quantities are sufficient even if
+    # the user does not know that the document presents them in a table.
+    if 'bảng' not in target and (not re.search(r'\b(?:bao nhiêu|thiết bị|thông số)\b', target)
+            or re.search(r'\b(?:vì sao|tại sao|giải thích|tính|giá|chi phí|tỷ lệ|quy đổi|hơn|kém|nếu|chỉ|trừ)\b', target)):
+        return ()
+    results = {}
+    for hit in hits:
+        header = {}
+        for line in hit.content.splitlines():
+            cells = re.findall(r'(?:^| \| )Cột ([A-Z]+): ([^|]+?)(?= \||$)', line)
+            if not cells or len(dict(cells)) != len(cells) or cells[0][0] != 'A':
+                header = {}
+                continue
+            name = cells[0][1]
+            if name.casefold() in {'device', 'model', 'product', 'thiết bị', 'sản phẩm'}:
+                header = {}
+                for key, label in cells[1:]:
+                    m = re.fullmatch(r'(.+?) \((mW|W|kW|kg|g|m|cm|mm|V|°C)\)', label)
+                    if m:
+                        field = _MEASURES.get(m[1].lower(), m[1].lower())
+                        if field in fields:
+                            header[key] = field, m[2]
+                continue
+            if not header or not re.search(rf'\b{re.escape(name.casefold())}\b', target):
+                continue
+            values = dict(cells)
+            if (len(header) != len(fields) or {f for f, _ in header.values()} != fields
+                    or not all(re.fullmatch(r'-?\d+(?:[.,]\d+)?', values.get(k, '')) for k in header)):
+                return ()
+            rendered = '; '.join(f'{field}: {values[k]} {unit}' for k, (field, unit) in header.items())
+            results[line, rendered] = EvidenceQuote(hit, line), f'Thiết bị {name} — {rendered}.'
+    return tuple(results.values()) if len(results) == 1 else ()
+
+
+def parallel_measurements(hits, question, selected):
+    """Require a unique complete row for the same item in every selected file."""
+    rows = []
+    lookup = re.sub(r'\bso sánh\b', '', question, flags=re.I)
+    for identity in selected:
+        found = measurement_row((h for h in hits if h.external_document_id == identity), lookup)
+        if not found:
+            return ()
+        rows.extend(found)
+    if len({text.partition(' — ')[0].casefold() for _, text in rows}) != 1:
+        return ()
+    return tuple(rows)

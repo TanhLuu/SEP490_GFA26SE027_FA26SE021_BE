@@ -18,9 +18,10 @@ public sealed class ResolveSurveyReaderQueryHandlerTests
     public async Task ActiveMemberIsReader() => Assert.Equal(TestData.Company, (await Resolve()).CompanyId);
 
     [Fact]
-    public Task ExpiredMembershipIsRefused()
+    public async Task ExpiredMembershipIsRefused()
     {
         membership.Reader = membership.Reader with { ActiveMembership = false };
-        return Assert.ThrowsAsync<ForbiddenException>(Resolve);
+        var error = await Assert.ThrowsAsync<ForbiddenException>(Resolve);
+        Assert.Equal("SURVEY_MEMBERSHIP_REQUIRED", error.Code);
     }
 }

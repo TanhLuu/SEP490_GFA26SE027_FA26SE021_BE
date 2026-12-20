@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BizConnect.Http;
 using BizConnect.InsightsAudit.Application.Features.Audit;
 using BizConnect.InsightsAudit.Application.Features.Reports;
 using BizConnect.InsightsAudit.Domain.Rules;
@@ -50,11 +51,13 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
     internal Uri DestinationRoot(string producer)
     {
         var prefix = "OwnerSync:" + producer + ":";
-        var local = config["OwnerSync:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        ReportingRules.Require(Uri.TryCreate(config[prefix + "BaseUrl"], UriKind.Absolute, out var root) && root.AbsolutePath == "/" && root.UserInfo.Length == 0 && root.Query.Length == 0 && root.Fragment.Length == 0 &&
-            string.Equals(root.Authority, config[prefix + "AllowedAuthority"], StringComparison.OrdinalIgnoreCase) &&
-            (root.Scheme == "https" || local && root.Scheme == "http" && (root.IsLoopback || root.Host == producer)), "SOURCE_TRANSPORT_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
-        return root!;
+        ReportingRules.Require(TrustedEndpoint.TryResolve(config[prefix + "BaseUrl"], config[prefix + "AllowedAuthority"], new TrustedEndpointOptions
+        {
+            AllowLocalHttp = config["OwnerSync:AllowLocalHttp"] == "true",
+            IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+            LocalHosts = [producer]
+        }, out var root), "SOURCE_TRANSPORT_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
+        return root;
     }
 
     internal Uri Destination(string producer, string path) => new(DestinationRoot(producer), path);

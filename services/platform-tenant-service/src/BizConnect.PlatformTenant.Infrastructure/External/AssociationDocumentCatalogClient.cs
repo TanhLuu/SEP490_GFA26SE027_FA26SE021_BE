@@ -1,4 +1,5 @@
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.Http;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -16,7 +17,7 @@ public sealed class AssociationDocumentCatalogClient(HttpClient http, ICallerAut
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public async Task<IReadOnlyList<AssociationDocumentType>> ListAsync(CancellationToken ct)
     {
-        if (!Uri.TryCreate(config["PlatformIntegration:CompanyBaseUrl"], UriKind.Absolute, out var address) || address.Scheme != "https" || address.AbsolutePath != "/" || address.UserInfo.Length != 0 || address.Query.Length != 0 || address.Fragment.Length != 0)
+        if (!TrustedEndpoint.TryResolve(config["PlatformIntegration:CompanyBaseUrl"], null, TrustedEndpointOptions.HttpsOnlyWithoutAuthority, out var address))
             throw new ServiceUnavailableException("The document catalog is not configured.");
         var authorization = caller.Header;
         if (!AuthenticationHeaderValue.TryParse(authorization, out var bearer) || !string.Equals(bearer.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(bearer.Parameter))

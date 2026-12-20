@@ -31,6 +31,46 @@
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
   </ItemGroup>
+  <!-- Inbound service-to-service machine JWT authentication (shared handler + public key cache). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.API' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.API' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.API' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Auth/ServiceTokenAuthentication.cs" Link="Auth/ServiceTokenAuthentication.cs" />
+  </ItemGroup>
+  <!-- Outbound machine JWT signing keys (cached private key, reloaded when the PEM changes). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Auth/SigningKeys.cs" Link="Auth/SigningKeys.cs" />
+  </ItemGroup>
+  <!-- Shared validation of IAM-issued user access tokens (signature + claim contract, cached public key). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.API' Or '$(MSBuildProjectName)' == 'BizConnect.InsightsAudit.API' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Auth/IamUserTokenValidator.cs" Link="Auth/IamUserTokenValidator.cs" />
+  </ItemGroup>
+  <!-- RabbitMQ shared building block: common options base + validation and connection factory. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.BillingPayment.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Messaging/RabbitMqOptionsBase.cs" Link="Messaging/RabbitMqOptionsBase.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Messaging/RabbitMqBinding.cs" Link="Messaging/RabbitMqBinding.cs" />
+  </ItemGroup>
+  <!-- RabbitMQ notification broker: shared connection factory and confirmed notification publisher. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.Notification.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Messaging/RabbitMqNotificationBroker.cs" Link="Messaging/RabbitMqNotificationBroker.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Messaging/RabbitMqNotificationPublisher.cs" Link="Messaging/RabbitMqNotificationPublisher.cs" />
+  </ItemGroup>
+  <!-- Outbound service URL validation (SSRF guard): configured base URL must be a trusted endpoint. Linked into
+       Infrastructure only; the API projects that need it see it through their Infrastructure project reference. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.InsightsAudit.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Http/TrustedEndpoint.cs" Link="Http/TrustedEndpoint.cs" />
+  </ItemGroup>
+  <!-- Shared gRPC fault interceptor base (exception to RpcException mapping for unary calls). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.API' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.API' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Grpc/GrpcFaultInterceptor.cs" Link="Grpc/GrpcFaultInterceptor.cs" />
+  </ItemGroup>
+  <!-- Shared mechanics for writing API error responses as ProblemDetails through IProblemDetailsService. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.API' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Http/ProblemResponses.cs" Link="Http/ProblemResponses.cs" />
+  </ItemGroup>
+  <!-- Insights read endpoints: shared request validation (scope binding, tenant/cursor parsing, channel and page-size
+       limits, snapshot period) and item-to-proto mapping. Only API projects that compile the insights sync proto. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.API' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.API' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Insights/InsightEvidenceRequests.cs" Link="Insights/InsightEvidenceRequests.cs" />
+  </ItemGroup>
   <!-- View-only documents: one stamped page image instead of the original file (company and association dossiers). -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Documents/ProtectedDocumentPages.cs" Link="Documents/ProtectedDocumentPages.cs" />
@@ -47,6 +87,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/IntegrationRetention.cs" Link="Persistence/IntegrationRetention.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/SystemSeedState.cs" Link="Persistence/SystemSeedState.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Persistence/OwnedDatabaseStartup.cs" Link="Persistence/OwnedDatabaseStartup.cs" />
+  </ItemGroup>
+  <!-- Vietnamese tax ID structure (a national standard, not a business model): companies and associations. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Application' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Application'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Validation/VietnamTaxId.cs" Link="Validation/VietnamTaxId.cs" />
   </ItemGroup>
   <!-- Field encryption of personal data (phone, contact e-mail, tax id) with blind indexes. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">

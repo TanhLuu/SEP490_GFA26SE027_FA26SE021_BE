@@ -133,6 +133,14 @@ jobs:
           .venv/bin/python -m pytest tests -m "not integration" -q -p no:cacheprovider \
             --basetemp=../../TestResults/ai/unit/tmp --junitxml=../../TestResults/ai/unit/unit.xml
 
+      - name: Run AI regression checks
+        id: regression
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          mkdir -p ../../TestResults/ai/regression
+          .venv/bin/python -m pytest regression -q -p no:cacheprovider \
+            --basetemp=../../TestResults/ai/regression/tmp --junitxml=../../TestResults/ai/regression/regression.xml
+
       - name: Run integration tests with isolated PostgreSQL
         id: integration
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -147,7 +155,8 @@ jobs:
         env:
           INSTALL_RESULT: ${{ steps.install.outcome }}
           UNIT_RESULT: ${{ steps.unit.outcome }}
+          REGRESSION_RESULT: ${{ steps.regression.outcome }}
           INTEGRATION_RESULT: ${{ steps.integration.outcome }}
         run: |
-          printf '### AI\n\n| Dependencies | Unit tests | Integration tests |\n|---|---|---|\n| %s | %s | %s |\n' \
-            "$INSTALL_RESULT" "$UNIT_RESULT" "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf '### AI\n\n| Dependencies | Unit tests | Regression | Integration tests |\n|---|---|---|---|\n| %s | %s | %s | %s |\n' \
+            "$INSTALL_RESULT" "$UNIT_RESULT" "$REGRESSION_RESULT" "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"

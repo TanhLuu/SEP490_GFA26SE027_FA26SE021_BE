@@ -30,7 +30,7 @@ Yêu cầu do SA mở với mức NOTICE vẫn không tự đình chỉ.
 
 Danh mục đọc qua endpoint nội bộ mới của company-membership, bằng chứng nhận máy của Platform cho đúng một hiệp hội:
 
-`GET /api/internal/association-document-types/{tenantId}`: scheme `PlatformStorageAuthentication`, scope `company.tenant-storage.manage`, claim `platform.tenant` phải bằng `tenantId` (403 `TENANT_SCOPE_MISMATCH`). Trả cùng danh sách với `GET /api/association-document-types`. Không đọc được danh mục thì bỏ qua hiệp hội đó ở lần chạy này: không mở yêu cầu, không đình chỉ.
+`GET /api/internal/association-document-types/{tenantId}`: scheme `PlatformServiceRead` (dùng chung với `tenant-usage`), scope `company.tenant-usage.read`, claim `platform.tenant` phải bằng `tenantId` (403 `TENANT_SCOPE_MISMATCH`). Trả cùng danh sách với `GET /api/association-document-types`. Không đọc được danh mục thì bỏ qua hiệp hội đó ở lần chạy này: không mở yêu cầu, không đình chỉ.
 
 ## Giao diện
 

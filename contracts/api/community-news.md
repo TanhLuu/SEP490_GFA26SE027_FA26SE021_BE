@@ -13,14 +13,14 @@ Giữ API articles hiện có: `GET/POST /api/tenants/{tenantId}/articles`, `GET
 
 Request nội dung thêm `bodyFormat:TEXT|MARKDOWN` (mặc định TEXT), `coverObjectKey?:string|null`. Ảnh bìa phải trùng objectKey của ảnh trong media. Markdown hỗ trợ tiêu đề #/##/###, đậm **, nghiêng *, danh sách -, đánh số, bảng dùng |, liên kết HTTPS và ảnh `![mô tả](file:UUID)`. HTML không được thực thi; không tải ảnh từ URL ngoài.
 
-- Sửa được DRAFT và PUBLISHED. Sửa bài đã đăng lưu lịch sử trước khi sửa; không phát lại thông báo. Bài ARCHIVED phải khôi phục trước.
-- `POST /{articleId}/restore` body `{version}`: ARCHIVED → PUBLISHED, giữ PublishedAt, không gửi lại thông báo.
+- Sửa được DRAFT, PUBLISHED và ARCHIVED; trạng thái giữ nguyên. Sửa bài đã đăng hoặc đã lưu trữ lưu lịch sử trước khi sửa; không phát lại thông báo. Bài ARCHIVED vẫn ẩn trong lúc sửa, hiển thị lại khi khôi phục.
+- `POST /{articleId}/restore` body `{version}`: ARCHIVED → PUBLISHED với nội dung hiện tại, giữ PublishedAt, không gửi lại thông báo.
 - `DELETE /{articleId}?version=N`: xóa vĩnh viễn bài ở trạng thái DRAFT, PUBLISHED hoặc ARCHIVED; yêu cầu quyền `COMMUNITY_CONTENT_MANAGE` của đúng hiệp hội và version hiện tại, trả 204. Xóa kèm metadata media, lượt đọc và các phiên bản lịch sử của bài; không thể lấy lại bằng API khôi phục.
-- Tệp upload được giữ vì có thể được bản sao khác sử dụng. Thông báo đã gửi không bị thu hồi, nhưng liên kết tới bài đã xóa không mở lại được nội dung. Nếu chỉ muốn ngừng hiển thị và còn có thể khôi phục, dùng Lưu trữ thay vì Xóa vĩnh viễn.
-- `GET /{articleId}/revisions?page=1`: tối đa 20 phiên bản trước mỗi trang, mới nhất trước. `{revisionId,version,savedAt,editedByAccountId}[]`, không tải nội dung tất cả phiên bản cùng lúc.
+- Tệp upload không bị xóa ngay vì bản sao có thể dùng chung; tiến trình dọn tệp xóa khi không còn bài hay phiên bản lịch sử nào tham chiếu (xem mục 20/12/2026). Thông báo đã gửi không bị thu hồi, nhưng liên kết tới bài đã xóa không mở lại được nội dung. Nếu chỉ muốn ngừng hiển thị và còn có thể khôi phục, dùng Lưu trữ thay vì Xóa vĩnh viễn.
+- `GET /{articleId}/revisions?page=1`: tối đa 20 phiên bản trước mỗi trang, mới nhất trước. Từ 20/12/2026 trả `{items:[{revisionId,version,savedAt,editedByAccountId}],totalCount,page,pageSize}` (trước đó là mảng), không tải nội dung tất cả phiên bản cùng lúc.
 - `GET /{articleId}/revisions/{revisionId}`: metadata và `content:ArticleResponse` của một phiên bản, chỉ người có quyền quản lý/đọc tin tức hiệp hội.
 - `GET /{articleId}/statistics`: `{uniqueReaders,lastReadAt}`. Không công khai danh sách tài khoản đọc.
-- List/feed thêm `search` tối đa 200 ký tự (tìm tiêu đề), giữ publishedFrom,publishedTo,page,pageSize.
+- List/feed thêm `search` tối đa 200 ký tự (tìm tiêu đề, không phân biệt dấu, hoa/thường, khoảng trắng), giữ publishedFrom,publishedTo,page,pageSize.
 
 ## Upload và tải file
 
@@ -67,7 +67,7 @@ Tin tức không còn phân loại theo danh mục. AA/Staff vẫn tạo, sửa,
 
 - `POST /{articleId}/publish` body `{version}`. Xuất bản luôn tự gửi thông báo tới chủ doanh nghiệp hội viên đủ điều kiện; client không có lựa chọn tắt. Trường `notifyMembers` cũ không còn trong DTO và không thể tắt thông báo nếu client cũ vẫn gửi.
 - Thông báo `ARTICLE_PUBLISHED` ghi rõ bài: tiêu đề `"Tin mới: {tiêu đề}"` (tối đa 300 ký tự), nội dung là tóm tắt của bài (tối đa 200 ký tự) hoặc câu mặc định khi bài không có tóm tắt. Không chép thân bài vào thông báo.
-- `GET /{articleId}/statistics` → `{uniqueReaders,lastReadAt,memberCount}`; `memberCount` là số tài khoản chủ doanh nghiệp hội viên đang hoạt động (mẫu số tỷ lệ đọc), `null` khi dịch vụ hội viên không trả lời.
+- `GET /{articleId}/statistics` → `{uniqueReaders,lastReadAt}`. `memberCount` (mẫu số tỷ lệ đọc) đã bỏ từ 20/12/2026.
 - API S2S `member-owner-accounts` trả thêm `companyIds` và `owners:[{companyId,accountId}]`, nhận thêm `expiringWithinDays` (1–90; chỉ hội viên có ngày kết thúc trong khoảng đó).
 
 ### Nâng cấp hàng đợi cũ
@@ -77,3 +77,22 @@ Migration `20261118003000_RetireLegacyQuietArticleAnnouncements` đóng các s�
 Dừng Community/worker, backup và áp migration public cùng `tenant-schemas upgrade` trước khi chạy bản mới. Schema tạo mới dùng cùng migration. Down giữ công việc cũ đã đóng và thêm marker tương thích cho công việc v2 đang chờ để worker cũ tiếp tục xử lý; không mở lại công việc đã bỏ qua.
 
 Thông báo trong ứng dụng và push Android sử dụng pipeline Notification hiện có. Bài xuất bản không chờ FCM gửi thành công; nếu dịch vụ gửi lỗi, công việc được thử lại. Mục Thông báo hiệp hội (`ASSOCIATION_NOTICE`) giữ nguyên.
+
+## Sắp xếp, tìm kiếm, thống kê và sửa bài lưu trữ (20/12/2026)
+
+- Feed của doanh nghiệp (`GET /content/feed`) sắp xếp theo `publishedAt` mới nhất, `articleId` phân định khi trùng; bài soạn từ lâu mới đăng vẫn đứng đầu, thống nhất với trang công khai. Danh sách quản lý (`GET /articles`) giữ thứ tự `createdAt` mới nhất.
+- `search` (list và feed) tìm trong tiêu đề, không phân biệt dấu tiếng Việt (Đ/đ tính là d), chữ hoa/thường và mọi khoảng trắng: "hoa binh", "HÒA   bình" đều tìm thấy "Hội nghị Hòa Bình". Lọc trong SQL trước khi đếm và phân trang, cùng cách với danh bạ hiệp hội.
+- `GET /{articleId}/statistics` chỉ trả `{uniqueReaders,lastReadAt}`; bỏ `memberCount` và tỷ lệ đọc vì người đọc (mọi tài khoản được phép mở bài) không cùng nhóm với số chủ doanh nghiệp hội viên hiện tại. Web hiện "N tài khoản đã đọc".
+- `PUT /{articleId}` nhận cả bài `ARCHIVED`; sửa không đổi trạng thái, vẫn lưu lịch sử và không gửi thông báo. Bài lưu trữ vẫn ẩn với hội viên tới khi `restore`, lúc đó hiển thị nội dung hiện tại.
+- Dọn tệp (mỗi giờ, tệp tạo trước hơn 1 ngày): xóa tệp không còn bài nào gắn (bản sao dùng chung tệp với bài gốc nên vẫn giữ) và không còn phiên bản lịch sử nào liệt kê. Gồm tệp tải lên không dùng và tệp của bài đã xóa vĩnh viễn. Không đổi schema.
+- Mobile: ghi nhận lượt đọc thất bại do mất mạng hoặc lỗi máy chủ được giữ trong phiên và gửi lại cùng lần ghi nhận kế tiếp thành công hoặc khi ứng dụng trở lại foreground; lượt bị từ chối (bài đã xóa, mất quyền) bỏ qua. Không làm gián đoạn việc đọc, không hiện lỗi. Backend tính mỗi tài khoản một lần nên gửi lại an toàn.
+
+## Popup soạn tin, ảnh của bài và lịch sử phiên bản (20/12/2026)
+
+- Popup Chèn ảnh, Thêm bảng: nút Hủy/Chèn nằm ở chân popup, luôn thấy khi danh sách ảnh hoặc bảng dài. Tải ảnh mới và chọn ảnh có sẵn đều chỉ chọn ảnh; bấm Chèn ảnh mới đặt vào vị trí con trỏ. Popup Thêm bảng chỉ dùng để thêm; sửa bảng trực tiếp trong trình soạn thảo.
+- Popup Chèn ảnh, Thêm bảng, Thêm liên kết, Thêm/Sửa video không đóng khi bấm ra ngoài; đóng bằng Hủy, nút X hoặc Esc.
+- Ảnh được lưu cùng bài khi nằm trong nội dung, là ảnh bìa, hoặc là ảnh đính kèm riêng đã có từ trước (bài cũ). Sửa tiêu đề hay phần khác không làm mất ảnh đính kèm riêng; ảnh vừa tải mà chưa chèn không được lưu. Mỗi bài tối đa 10 tệp (ảnh bìa, ảnh trong nội dung, ảnh đính kèm riêng và tài liệu). Dùng lại cùng một ảnh trong bài không tạo thêm tệp. Liên kết video không chiếm suất tệp. Tổng số mục gồm cả liên kết vẫn tối đa 50. Bài cũ vượt giới hạn vẫn đọc và lưu trữ được, cần gỡ bớt trước khi lưu, sao chép, xuất bản hoặc khôi phục.
+- Trong popup Chèn ảnh, chỉ gỡ ảnh khỏi bản soạn khi người dùng xác nhận. Hủy, đóng bằng nút X hoặc Esc giữ nguyên bản soạn. Tệp vừa tải chưa được sử dụng không được lưu cùng bài.
+- Ảnh bìa hiện một lần ở đầu bài; nếu cùng ảnh có trong nội dung thì không lặp lại, trên Web quản trị/xem trước, trang công khai và Mobile.
+- `GET /{articleId}/revisions/{revisionId}/files/{fileId}` (mới): tải ảnh/tệp mà phiên bản liệt kê, kể cả tệp đã gỡ ở lần sửa sau; cùng quyền với đọc phiên bản, tệp không có trong `media` của phiên bản trả 404. Popup Lịch sử chỉnh sửa hiện tiêu đề, trạng thái, phạm vi, tóm tắt, ảnh bìa, nội dung có ảnh và tệp đính kèm của phiên bản (chỉ đọc, chưa có khôi phục phiên bản).
+- Thống kê: lượt đọc chỉ được ghi nhận khi doanh nghiệp mở bài trên ứng dụng di động; Web không gọi API ghi nhận.

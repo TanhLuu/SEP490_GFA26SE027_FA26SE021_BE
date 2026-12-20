@@ -42,23 +42,16 @@ builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CompanyM
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication>(BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication.SchemeName, _ =>
-{
-});
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication>(BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.SchemeName, _ =>
-{
-});
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication>("InsightsRead", _ =>
-{
-});
-builder.Services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MembershipBenefitAuthentication>(MembershipBenefitAuthentication.SchemeName, _ =>
-{
-});
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication>("BillingActivity", _ =>
-{
-});
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication.SchemeName, BizConnect.CompanyMembership.API.Security.CommunityLookupAuthentication.Configure);
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.SchemeName, BizConnect.CompanyMembership.API.Security.B2BLookupAuthentication.Configure);
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication.SchemeName, BizConnect.CompanyMembership.API.Security.InsightsReadAuthentication.Configure);
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(MembershipBenefitAuthentication.SchemeName, MembershipBenefitAuthentication.Configure);
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication.SchemeName, BizConnect.CompanyMembership.API.Security.BillingActivityAuthentication.Configure);
 builder.Services.Configure<HostOptions>(options => options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddPlatformStorageAuthentication("company-membership-service", "company.tenant-storage.manage");
+// Platform's read-only calls (live usage, document catalog) carry their own scope, never the storage one.
+builder.Services.AddPlatformServiceAuthentication(BizConnect.CompanyMembership.API.Controllers.InternalTenantUsageController.PlatformReadScheme,
+    "company-membership-service", "company.tenant-usage.read");
 var app = builder.Build();
 if (args is ["system-seed"])
 {

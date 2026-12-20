@@ -133,7 +133,8 @@ public sealed class CompanyMembershipClient(HttpClient http, IHttpContextAccesso
     {
         try
         {
-            var(endpoint, token) = privateClient.GetGrpcContext(tenantId, "company-membership-service");
+            // Also runs from the lifecycle sweep, which has no signed-in user.
+            var(endpoint, token) = privateClient.GetVotingEligibilityContext(tenantId);
             using var channel = GrpcChannel.ForAddress(endpoint, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
             var grpcClient = new CompanyMembershipContextService.CompanyMembershipContextServiceClient(channel);
             var headers = new Metadata

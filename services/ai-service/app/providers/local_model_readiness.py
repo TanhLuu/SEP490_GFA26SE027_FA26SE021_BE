@@ -56,7 +56,7 @@ class LocalModelReadiness:
 
     @property
     def ready(self):
-        return self.status in {'disabled', 'ready', 'not_required'}
+        return self.status in {'disabled', 'ready', 'on_demand', 'not_required'}
 
     async def assigned_models(self):
         if not self.database.sessions:
@@ -86,10 +86,13 @@ class LocalModelReadiness:
                 transport=self.transport, trust_env=False, follow_redirects=False,
                 timeout=httpx.Timeout(self.settings.local_model_warmup_timeout_seconds, connect=5)) as client:
             running = await self._running(client)
-            self._warmed.intersection_update(model for model in models if resident(model.name, running))
+            # A small GPU can serve both models sequentially. Requiring simultaneous
+            # residency here would evict the other model on every health check.
+            if not any(resident(model.name, running) for model in models):
+                self._warmed.clear()
+            self._warmed.intersection_update(models)
             for model in models:
-                # First pass exercises inference too: resident weights alone do not prove CUDA kernels are warm.
-                if model in self._warmed and resident(model.name, running) and self._probe_current(model):
+                if model in self._warmed and self._probe_current(model):
                     continue
                 self.status = 'warming'
                 async with asyncio.timeout(self.settings.local_model_warmup_timeout_seconds):
@@ -114,9 +117,19 @@ class LocalModelReadiness:
                 self._warmed.add(model)
                 self._probed_at[model] = time.monotonic()
             running = await self._running(client)
-            if not all(resident(model.name, running) for model in models):
-                raise ValueError('Models could not stay resident together')
-            self.status = 'ready'
+            if all(resident(model.name, running) for model in models):
+                self.status = 'ready'
+                return
+            if not any(resident(model.name, running) for model in models):
+                raise ValueError('No configured local model is running')
+            # A removed model and an evicted model both disappear from /api/ps.
+            tags = await client.get('/api/tags', timeout=5)
+            tags.raise_for_status()
+            installed = tags.json()['models']
+            if not all(resident(model.name, installed) for model in models):
+                self._warmed.clear()
+                raise ValueError('Configured local model missing')
+            self.status = 'on_demand'
 
     def _probe_current(self, model):
         return time.monotonic() - self._probed_at.get(model, float('-inf')) < self.settings.local_model_probe_seconds
@@ -136,8 +149,12 @@ class LocalModelReadiness:
                 running = await self._running(client)
             if all(resident(model.name, running) for model in self.models):
                 return True
+            if self.status == 'on_demand' and any(resident(model.name, running) for model in self.models):
+                return True
+            self._warmed.clear()
             self.status = 'warming'
         except Exception:
+            self._warmed.clear()
             self.status = 'unavailable'
         # A new analysis notices an Ollama restart without waiting for the periodic check.
         self._wakeup.set()
@@ -152,6 +169,7 @@ class LocalModelReadiness:
                 raise
             except Exception:
                 # Never log URLs, provider bodies, package data or credentials.
+                self._warmed.clear()
                 self.status = 'unavailable'
             if self.status != previous:
                 self.logger.info('local_models_status status=%s count=%d', self.status, self.model_count)

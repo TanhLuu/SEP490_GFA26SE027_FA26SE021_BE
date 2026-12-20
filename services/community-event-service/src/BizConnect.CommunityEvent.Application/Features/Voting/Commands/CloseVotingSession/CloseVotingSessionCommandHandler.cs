@@ -13,13 +13,14 @@ public sealed class CloseVotingSessionCommandHandler(TimeProvider clock, ICommun
     {
         var tenant = message.Tenant;
         var id = message.Id;
-        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_MANAGE, ct);
+        // Ending a session stays possible after the package drops voting.
+        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_MANAGE, ct, requireFeature: false);
         return await VotingAccess.WithLockAsync(repository, outbox, tenant, id, s =>
         {
             VotingSessionRules.CloseEarly(s, message.Reason, clock.GetUtcNow());
             if (s.CloseReason is not null)
                 outbox.Append(CommunityLifecycleMessages.VotingUpdate(s, $"Biểu quyết đã kết thúc sớm. Lý do: {s.CloseReason}", clock.GetUtcNow()));
-            return Task.FromResult(VotingDto.From(s));
+            return Task.FromResult(VotingDto.From(s, clock.GetUtcNow()));
         }, ct);
     }
 }

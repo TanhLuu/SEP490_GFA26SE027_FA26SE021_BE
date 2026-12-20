@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as ArticleWorkspaceController
+    participant P2 as GetArticleRevisionFileQueryHandler
+    participant P3 as ArticleWorkspaceStore
+    participant P4 as PostgreSQL
+    participant P5 as PrivateFileStorage
+    P0->>P1: GET RevisionFile
+    P1->>P2: Handle
+    P2->>P3: RevisionAsync
+    P3->>P4: Đọc snapshot phiên bản
+    P3-->>P2: Phiên bản và media
+    P2->>P3: FileAsync
+    P3->>P5: ReadAsync (kiểm checksum)
+    P5-->>P3: Nội dung tệp
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200 (tệp)

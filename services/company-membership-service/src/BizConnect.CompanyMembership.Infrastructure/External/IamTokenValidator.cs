@@ -1,7 +1,5 @@
-using System.Security.Cryptography;
+using BizConnect.Auth;
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
@@ -9,43 +7,18 @@ namespace BizConnect.CompanyMembership.Infrastructure.External;
 // IAM account/session and context checks; signature validity never grants business authority.
 public sealed class IamTokenValidator(IConfiguration configuration)
 {
+    private static readonly IamUserTokenValidationOptions Options = new()
+    {
+        Section = "CompanyUserAuthentication",
+        // This service never enforced an upper bound on exp - iat; kept as it was.
+        MaximumLifetime = null,
+        Unconfigured = () => new BusinessException(503, "TRUSTED_IDENTITY_ADAPTER_NOT_CONFIGURED")
+    };
+
     public async Task<Guid> AccountAsync(string bearer, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var issuer = configuration["CompanyUserAuthentication:Issuer"];
-        var audience = configuration["CompanyUserAuthentication:Audience"];
-        var kid = configuration["CompanyUserAuthentication:KeyId"];
-        var pem = configuration["CompanyUserAuthentication:PublicKeyPem"];
-        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem))
-            throw Unconfigured();
-        using var rsa = RSA.Create();
-        try
-        {
-            if (!pem.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal))
-                throw new CryptographicException();
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048)
-                throw new CryptographicException();
-        }
-        catch (Exception error)when (error is ArgumentException or CryptographicException)
-        {
-            throw Unconfigured();
-        }
-
-        var result = await new JsonWebTokenHandler
-        {
-            MaximumTokenSizeInBytes = 8192
-        }.ValidateTokenAsync(bearer, new TokenValidationParameters { RequireSignedTokens = true, RequireExpirationTime = true, ValidateIssuerSigningKey = true, IssuerSigningKey = new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, ValidateIssuer = true, ValidIssuer = issuer, ValidateAudience = true, ValidAudience = audience, ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30), ValidAlgorithms = [SecurityAlgorithms.RsaSha256], ValidTypes = ["JWT"], TryAllIssuerSigningKeys = false, IncludeTokenOnFailedValidation = false, LogTokenId = false });
-        if (!result.IsValid || result.SecurityToken is not JsonWebToken token || token.Kid != kid || !Id(token, "sub", out var account) || !Id(token, "sid", out _) || !Id(token, "sst", out _) || !Id(token, "jti", out _) || !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins) || !token.TryGetPayloadValue<long>("exp", out var expires) || begins != issued || expires <= issued || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30)
-            throw new BusinessException(401, "UNAUTHORIZED");
-        return account;
+        return await IamUserTokenValidator.ValidateAsync(bearer, configuration, Options, ct)
+            ?? throw new BusinessException(401, "UNAUTHORIZED");
     }
-
-    private static bool Id(JsonWebToken token, string name, out Guid id)
-    {
-        id = Guid.Empty;
-        return token.TryGetPayloadValue<string>(name, out var text) && Guid.TryParse(text, out id) && id != Guid.Empty;
-    }
-
-    private static BusinessException Unconfigured() => new(503, "TRUSTED_IDENTITY_ADAPTER_NOT_CONFIGURED");
 }

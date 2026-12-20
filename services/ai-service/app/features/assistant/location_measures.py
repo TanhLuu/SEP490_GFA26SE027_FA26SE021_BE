@@ -19,18 +19,6 @@ _UNITS = {
 _UNIT = {word: unit for unit, words in _UNITS.items() for word in words.split()}
 _DURATION = re.compile(r'(?<![\w.,+–/-])(\d{1,6})\s+(' + '|'.join(_UNIT) + r')\b', re.I)
 _LABEL = re.compile(r'(thời gian|thời hạn|chu kỳ|thời lượng|kỳ hạn) [\w -]{2,75}', re.I)
-_BUDGET = re.compile(r'\b(?:ngân sách|kinh phí|dự toán)\b', re.I)
-_FINANCIAL = re.compile(r'\b(?:ngân sách|kinh phí|dự toán|chi phí|chi tiêu|budget\w*|presupuesto|haushalt\w*|'
-                        r'vnd|vnđ|usd|eur|dollars?|euros?|triệu|tỷ)\b|\d\s*đồng\b|[€$₫]', re.I)
-
-
-def budget_question(text):
-    return bool(_BUDGET.search(text) and re.search(r'bao nhiêu|mấy tiền', text, re.I))
-
-
-def missing_budget(hits, text):
-    return budget_question(text) and not any(_FINANCIAL.search(body(h.content)) for h in hits)
-
 
 def comparison(text):
     match = re.fullmatch(r'(?:hãy )?so sánh (.+?)[.?!]?(?:\s+nêu (?:từng mức|rõ)(?: và đơn vị)?(?: theo tài liệu)?[.!]?)?', text.strip(), re.I)

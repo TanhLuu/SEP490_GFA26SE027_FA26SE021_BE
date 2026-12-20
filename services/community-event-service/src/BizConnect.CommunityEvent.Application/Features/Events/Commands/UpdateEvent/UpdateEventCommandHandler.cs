@@ -20,6 +20,7 @@ public sealed class UpdateEventCommandHandler(IEventStore repository, IEventRegi
         {
             EventRules.CheckVersion(e, request.Version);
             var now = clock.GetUtcNow();
+            var hadSchedule = e.RegistrationOpensAt is not null;
             var previousTime = (e.StartsAt, e.EndsAt);
             if (e.Status == EventStatus.DRAFT)
                 EventRules.Update(e, request.Configuration, now);
@@ -35,6 +36,9 @@ public sealed class UpdateEventCommandHandler(IEventStore repository, IEventRegi
                     outbox.Append(CommunityLifecycleMessages.EventChanged(e, accounts, now, linkOnly));
             }
 
+            if (hadSchedule && e.Status == EventStatus.PUBLISHED && e.RegistrationOpensAt is null && now < e.StartsAt &&
+                (e.RegistrationClosesAt is null || now < e.RegistrationClosesAt))
+                EventRules.Transition(e, "open", now);
             repository.MarkEventChanged(e);
             return e;
         }, ct);

@@ -103,7 +103,7 @@ class Settings(BaseSettings):
     embedding_reconcile_enabled: bool = Field(default=True, validation_alias="AI_EMBEDDING_RECONCILE_ENABLED")
     embedding_reconcile_seconds: int = Field(default=15, ge=5, le=3600, validation_alias="AI_EMBEDDING_RECONCILE_SECONDS")
     assistant_max_input_chars: int = Field(default=2000, ge=50, le=8000, validation_alias='AI_QUESTION_MAX_CHARS')
-    assistant_active_turns: int = Field(default=8, ge=1, le=16, validation_alias='AI_ASSISTANT_ACTIVE_TURNS')
+    assistant_active_turns: int = Field(default=10, ge=1, le=16, validation_alias='AI_ASSISTANT_ACTIVE_TURNS')
     assistant_cache_seconds: int = Field(default=86400, ge=0, le=2592000, validation_alias='AI_ANSWER_CACHE_SECONDS')
     matching_requests_per_company_minute: int = Field(default=10, ge=1, le=600, validation_alias='AI_MATCHING_REQUESTS_PER_COMPANY_MINUTE')
     runtime_settings_fingerprint: str | None = Field(default=None, exclude=True)

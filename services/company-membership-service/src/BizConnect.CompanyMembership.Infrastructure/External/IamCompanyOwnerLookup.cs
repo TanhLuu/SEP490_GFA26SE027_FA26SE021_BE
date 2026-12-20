@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BizConnect.Http;
 using Microsoft.Extensions.Configuration;
 
 using BizConnect.CompanyMembership.Application.Common;
@@ -66,8 +67,7 @@ public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerC
 
     private Uri Destination()
     {
-        var authority = configuration["IamOwnerProvisioning:AllowedAuthority"];
-        if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(configuration["IamOwnerProvisioning:BaseUrl"], UriKind.Absolute, out var uri) || uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+        if (!TrustedEndpoint.TryResolve(configuration["IamOwnerProvisioning:BaseUrl"], configuration["IamOwnerProvisioning:AllowedAuthority"], TrustedEndpointOptions.HttpsOnly, out var uri))
             throw new BusinessException(503, "IAM_OWNER_DESTINATION_NOT_CONFIGURED");
         return uri;
     }

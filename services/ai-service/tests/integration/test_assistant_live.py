@@ -28,6 +28,9 @@ Hiệp hội Hòa Bình hỗ trợ kết nối doanh nghiệp và phát triển 
 
 @pytest_asyncio.fixture
 async def live_host(ai_host):
+    # The isolated host ignores .env. Match the local Ollama inference deadline
+    # for a cold model load, while keeping the workflow deadline and queue limits.
+    ai_host.settings.provider_timeout_seconds = 60
     async def forward(request):
         assert request.url.host=='models.integration.test'
         body=json.loads(request.content)

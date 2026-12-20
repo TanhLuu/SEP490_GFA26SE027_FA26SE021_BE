@@ -30,24 +30,28 @@ public sealed class IAMDbContext(DbContextOptions<IAMDbContext> options) : DbCon
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        PrepareVersions();
+        PrepareChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        PrepareVersions();
+        PrepareChanges();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    private void PrepareVersions()
+    private void PrepareChanges()
     {
+        // A new account event is filed under its association here, so no writer can forget it (see OutboxTenant).
         // EF includes the original version in UPDATE predicates. Increment from OriginalValue so repeated SaveChanges
         // attempts do not silently overwrite a concurrent role, assignment, account or invitation transition.
         ChangeTracker.DetectChanges();
         foreach (var entry in ChangeTracker.Entries())
         {
+            if (entry is { Entity: OutboxMessage message, State: EntityState.Added })
+                message.TenantId = OutboxTenant.Of(message.Payload.RootElement);
+
             if (entry.Entity is not (Account or Role or AccountRoleAssignment))
                 continue;
 

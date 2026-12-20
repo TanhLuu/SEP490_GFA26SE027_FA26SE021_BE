@@ -17,7 +17,7 @@ public sealed class UpdateVotingSessionCommandHandlerTests
     public UpdateVotingSessionCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingDto> Update(UpdateVotingSessionCommand request, CancellationToken ct = default) =>
-        new UpdateVotingSessionCommandHandler(access, boundary, unit, store).Handle(request, ct);
+        new UpdateVotingSessionCommandHandler(access, boundary, unit, store, new TestClock()).Handle(request, ct);
 
     [Fact]
     public async Task UpdatesDraft()

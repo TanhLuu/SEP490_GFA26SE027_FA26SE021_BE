@@ -91,6 +91,31 @@ public static class VotingSessionRules
         return memberships is not null && SnapshotDue(entity, now) ? Snapshot(entity, memberships, now) : [];
     }
 
+    public static VotingPhase Phase(VotingSession entity, DateTimeOffset now) =>
+        Phase(entity.Status, entity.OpensAt, entity.EligibilitySnapshottedAt, now);
+
+    /// <summary>The single place that turns the stored lifecycle and times into what the session means at <paramref name="now"/>.
+    /// The closing time is not part of it: clients stop taking votes at closesAt and the sweep closes the session moments later.</summary>
+    public static VotingPhase Phase(VotingSessionStatus status, DateTimeOffset opensAt, DateTimeOffset? eligibilitySnapshottedAt, DateTimeOffset now) => status switch
+    {
+        VotingSessionStatus.DRAFT => VotingPhase.DRAFT,
+        VotingSessionStatus.CLOSED => VotingPhase.CLOSED,
+        VotingSessionStatus.CANCELLED => VotingPhase.CANCELLED,
+        _ when now < opensAt => VotingPhase.SCHEDULED,
+        _ when eligibilitySnapshottedAt is null => VotingPhase.PREPARING,
+        _ => VotingPhase.VOTING
+    };
+
+    /// <summary>Records a failed attempt to take the voter list; ignored once the list is taken or the session has ended.</summary>
+    public static void RecordSnapshotFailure(VotingSession entity, string code, DateTimeOffset at)
+    {
+        if (entity.Status != VotingSessionStatus.OPEN || entity.EligibilitySnapshottedAt is not null)
+            return;
+        entity.EligibilitySnapshotFailures++;
+        entity.EligibilitySnapshotFailedAt = at;
+        entity.EligibilitySnapshotError = code;
+    }
+
     /// <summary>An open session that has reached its start time and has no voter list yet.</summary>
     public static bool SnapshotDue(VotingSession entity, DateTimeOffset now) =>
         entity.Status == VotingSessionStatus.OPEN && entity.EligibilitySnapshottedAt is null && now >= entity.OpensAt && now < entity.ClosesAt;
@@ -113,8 +138,9 @@ public static class VotingSessionRules
             throw new VotingStateException("No voter list was taken.", "VOTING_ELIGIBILITY_NOT_READY");
         entity.Status = VotingSessionStatus.CLOSED;
         entity.ClosedAt = now.ToUniversalTime();
+        // Results shared with voters are published with the close; there is no separate publish step.
         if (entity.ResultVisibility == VotingResultVisibility.PUBLISHED_AFTER_CLOSE)
-            Publish(entity, now);
+            entity.PublishedAt = entity.ClosedAt;
     }
 
     /// <summary>The organizer ends voting before its closing time: a reason is required and voters are told.</summary>
@@ -152,13 +178,6 @@ public static class VotingSessionRules
             throw new VotingStateException("Session cannot be cancelled.");
         entity.CancellationReason = InputValidation.Text(reason, 500, "reason", required: entity.Status == VotingSessionStatus.OPEN, multiline: true);
         entity.Status = VotingSessionStatus.CANCELLED;
-    }
-
-    public static void Publish(VotingSession entity, DateTimeOffset now)
-    {
-        if (entity.Status != VotingSessionStatus.CLOSED || entity.ResultVisibility != VotingResultVisibility.PUBLISHED_AFTER_CLOSE || entity.PublishedAt is not null)
-            throw new VotingStateException("Results cannot be published.");
-        entity.PublishedAt = now.ToUniversalTime();
     }
 
     public static void ValidateCast(VotingSession entity, Guid optionId, DateTimeOffset now)

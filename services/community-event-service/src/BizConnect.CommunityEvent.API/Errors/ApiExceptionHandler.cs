@@ -1,13 +1,16 @@
 using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.Http;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.CommunityEvent.API.Errors;
 public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
+    private const string StorageUnavailableDetail = "Dữ liệu của hiệp hội đang được khởi tạo hoặc bảo trì. Vui lòng thử lại sau.";
+    private const string PaymentCollectedDetail = "Sự kiện đã có khoản phí được thanh toán nên không thể hủy.";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
         var storageUnavailable = BizConnect.Tenancy.TenantStorageUnavailableException.IsCause(exception);
@@ -31,18 +34,24 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
             _ => (500, "An unexpected error occurred")};
         // Do not log exception messages, tokens or request bodies.
         logger.LogWarning("Request failed with status {Status}; trace {TraceId}", status, context.TraceIdentifier);
-        context.Response.StatusCode = status;
         if (exception is ForbiddenException { Code: { } code })
-            return await problems.TryWriteAsync(new ProblemDetailsContext
-            {
-                HttpContext = context,
-                ProblemDetails = new ProblemDetails
-                {
-                    Status = status,
-                    Title = code,
-                    Extensions = new Dictionary<string, object?> { ["code"] = code }
-                }
-            });
-        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = storageUnavailable ? "Dữ liệu của hiệp hội đang được khởi tạo hoặc bảo trì. Vui lòng thử lại sau." : exception is Application.Features.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" } ? "Sự kiện đã có khoản phí được thanh toán nên không thể hủy." : null, Extensions = storageUnavailable ? new Dictionary<string, object?> { ["code"] = "TENANT_STORAGE_UNAVAILABLE" } : exception is BizConnect.Storage.PrivateFileException fileError ? new Dictionary<string, object?> { ["code"] = fileError.Code } : exception is Domain.Exceptions.InputValidationException invalid ? new Dictionary<string, object?> { ["code"] = invalid.Code, ["field"] = invalid.Field } : exception is Application.Features.Events.EventQuotaExceededException ? new Dictionary<string, object?> { ["code"] = "EVENT_QUOTA_EXCEEDED" } : exception is Application.Features.Events.EventPaymentConflictException payment ? new Dictionary<string, object?> { ["code"] = payment.Code } : exception is Domain.Exceptions.VotingStateException { Code: { } votingCode } ? new Dictionary<string, object?> { ["code"] = votingCode } : exception is Domain.Exceptions.SurveyStateException { Code: { } surveyCode } ? new Dictionary<string, object?> { ["code"] = surveyCode } : exception is Domain.Exceptions.EventStateException { Code: { } stateCode } ? new Dictionary<string, object?> { ["code"] = stateCode } : [] } });
+            return await ProblemResponses.TryWriteAsync(problems, context, ProblemResponses.Problem(status, code, code: code));
+
+        var detail = storageUnavailable ? StorageUnavailableDetail
+            : exception is Application.Features.Events.EventPaymentConflictException { Code: "EVENT_PAYMENT_ALREADY_COLLECTED" } ? PaymentCollectedDetail
+            : null;
+        var errorCode = storageUnavailable ? "TENANT_STORAGE_UNAVAILABLE"
+            : exception is BizConnect.Storage.PrivateFileException fileError ? fileError.Code
+            : exception is Domain.Exceptions.InputValidationException invalid ? invalid.Code
+            : exception is Application.Features.Events.EventQuotaExceededException ? "EVENT_QUOTA_EXCEEDED"
+            : exception is Application.Features.Events.EventPaymentConflictException payment ? payment.Code
+            : exception is Domain.Exceptions.VotingStateException { Code: { } votingCode } ? votingCode
+            : exception is Domain.Exceptions.SurveyStateException { Code: { } surveyCode } ? surveyCode
+            : exception is Domain.Exceptions.EventStateException { Code: { } stateCode } ? stateCode
+            : null;
+        var problem = ProblemResponses.Problem(status, title, detail, code: errorCode);
+        if (exception is Domain.Exceptions.InputValidationException fieldError)
+            problem.Extensions["field"] = fieldError.Field;
+        return await ProblemResponses.TryWriteAsync(problems, context, problem);
     }
 }

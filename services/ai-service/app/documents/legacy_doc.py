@@ -2,6 +2,7 @@
 from io import BytesIO
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,6 +10,26 @@ import subprocess
 import olefile
 
 from app.documents.models import DocumentError
+
+
+def preserve_year_tables(text):
+    """Recover legacy Word tabular rows only with an explicit, unambiguous year header."""
+    lines = text.splitlines(keepends=True)
+    width = 0
+    for index, raw in enumerate(lines):
+        line = raw.rstrip('\r\n')
+        cells = line.removesuffix('\t').split('\t')
+        if not 3 <= len(cells) <= 26 or not all(c.strip() for c in cells):
+            width = 0
+            continue
+        years = [c.strip() for c in cells[1:]]
+        if all(re.fullmatch(r'(?:19|20)\d{2}', y) for y in years):
+            width = len(cells) if len(set(years)) == len(years) else 0
+        if width == len(cells):
+            lines[index] = ' | '.join(f'Cột {chr(65+j)}: {c.strip()}' for j,c in enumerate(cells)) + raw[len(line):]
+        else:
+            width = 0
+    return ''.join(lines)
 
 
 def extract_doc(data, settings):
@@ -51,7 +72,7 @@ def extract_doc(data, settings):
             raise DocumentError("AI_CONTEXT_DOCUMENT_TOO_LARGE", 413)
         if not isinstance(result.get("text"), str):
             raise DocumentError("AI_DOCUMENT_INVALID_FILE")
-        return result["text"], pages
+        return preserve_year_tables(result["text"]), pages
     except DocumentError:
         raise
     except subprocess.TimeoutExpired:

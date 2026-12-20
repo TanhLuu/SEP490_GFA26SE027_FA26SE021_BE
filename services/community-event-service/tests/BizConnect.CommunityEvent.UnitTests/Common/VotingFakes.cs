@@ -20,6 +20,7 @@ internal static class VotingData
     {
         var x = VotingSessionRules.Create(s.TenantId, s.CreatedByAccountId, new(s.Title, s.Description, s.OpensAt, s.ClosesAt, s.ResultVisibility, s.DecisionRule, s.ThresholdPercent, s.Options.Select(o => new VotingOptionInput(o.OptionText, o.SortOrder)).ToArray(), s.MinimumTurnoutPercent), s.CreatedAt);
         x.VotingSessionId = s.VotingSessionId; x.Status = s.Status; x.EligibilitySnapshottedAt = s.EligibilitySnapshottedAt; x.ClosedAt = s.ClosedAt; x.PublishedAt = s.PublishedAt;
+        x.EligibilitySnapshotFailures = s.EligibilitySnapshotFailures; x.EligibilitySnapshotFailedAt = s.EligibilitySnapshotFailedAt; x.EligibilitySnapshotError = s.EligibilitySnapshotError;
         foreach (var (a,b) in x.Options.Zip(s.Options)) { a.VotingOptionId = b.VotingOptionId; a.VotingSessionId = s.VotingSessionId; }
         return x;
     }
@@ -34,6 +35,8 @@ internal sealed class VotingStore : IVotingStore, IVotingBallotStore, IVotingRes
     public int ReadLocks { get; private set; }
     public Guid? LastMembership { get; private set; }
     public Action? BeforeLock { get; set; }
+    /// <summary>Thrown once after the locked work, like a failed SaveChanges/commit: everything the work did is rolled back.</summary>
+    public Exception? FailNextSave { get; set; }
     public VotingResultData? Result { get; set; }
     public void Seed(VotingSession session, bool snapshot = true)
     {
@@ -47,7 +50,7 @@ internal sealed class VotingStore : IVotingStore, IVotingBallotStore, IVotingRes
     {
         BeforeLock?.Invoke(); var s = Find(tenantId, sessionId); var working = s is null ? null : VotingData.Clone(s); var ec = Eligibility.Count; var pc = Participation.Count; var bc = Ballots.Count;
         var prior = Participation.Select(p => (p, p.HasVoted, p.VotedAt)).ToArray();
-        try { var result = await action(working); if (s is not null) Sessions[Sessions.IndexOf(s)] = working!; Saves++; return result; }
+        try { var result = await action(working); if (FailNextSave is { } failure) { FailNextSave = null; throw failure; } if (s is not null) Sessions[Sessions.IndexOf(s)] = working!; Saves++; return result; }
         catch { Eligibility.RemoveRange(ec, Eligibility.Count - ec); Participation.RemoveRange(pc, Participation.Count - pc); Ballots.RemoveRange(bc, Ballots.Count - bc); foreach (var (p,v,t) in prior) { p.HasVoted = v; p.VotedAt = t; } throw; }
     }
     public Task<T> WithReadLockAsync<T>(Guid tenantId, Guid sessionId, Func<VotingSession?, Task<T>> query, CancellationToken ct) { ReadLocks++; var s = Find(tenantId, sessionId); return query(s is null ? null : VotingData.Clone(s)); }
@@ -57,7 +60,7 @@ internal sealed class VotingStore : IVotingStore, IVotingBallotStore, IVotingRes
     {
         LastMembership = membershipId;
         var rows = Sessions.Where(s => s.TenantId == tenantId && (status is null || s.Status.ToString() == status) && (membershipId is null || Eligibility.Any(e => e.VotingSessionId == s.VotingSessionId && e.MembershipId == membershipId))).ToArray();
-        return Task.FromResult(new PageResult<VotingSummary>(rows.Skip(page.Offset).Take(page.PageSize).Select(session => new VotingSummary(session.VotingSessionId, session.Title, session.Status, session.OpensAt, session.ClosesAt, ClosedAt: session.ClosedAt)).ToArray(), rows.Length, page.Page, page.PageSize));
+        return Task.FromResult(new PageResult<VotingSummary>(rows.Skip(page.Offset).Take(page.PageSize).Select(session => new VotingSummary(session.VotingSessionId, session.Title, session.Status, session.OpensAt, session.ClosesAt, ClosedAt: session.ClosedAt) { Phase = VotingSessionRules.Phase(session, now) }).ToArray(), rows.Length, page.Page, page.PageSize));
     }
     public Task<PageResult<VotingParticipant>> ParticipantsAsync(Guid tenant, Guid sessionId, PageRequest page, bool? hasVoted, CancellationToken ct)
     {

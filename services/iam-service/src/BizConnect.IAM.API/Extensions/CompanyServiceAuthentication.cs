@@ -1,19 +1,28 @@
-using System.Security.Claims;
-using System.Text.Encodings.Web;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
+using BizConnect.Auth;
+using BizConnect.IAM.Application.Common;
+using Microsoft.AspNetCore.Http;
 
 namespace BizConnect.IAM.API.Extensions;
 
 /// <summary>Company/Membership: owner lookups bind a tenant; owner access and representative reads bind a company.</summary>
-public sealed class CompanyServiceAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
-    UrlEncoder encoder, IConfiguration configuration) : MachineAuthentication(options, logger, encoder, configuration)
+public static class CompanyServiceAuthentication
 {
     public const string SchemeName = "CompanyService";
-    private bool Lookup => Request.Path == "/api/internal/company/owner-lookup" || Request.Path == "/api/internal/company/association-admins";
-    protected override string Section => "CompanyServiceAuthentication";
-    protected override string Service => "company-membership-service";
-    protected override bool HasScope(string scope) => scope == (Lookup ? "iam.company-owner.lookup" : "iam.company-owner.manage");
-    protected override Claim[]? Bind(JsonWebToken token) => IdClaim(token, Lookup ? "tenant_id" : "company_id") is { } claim ? [claim] : null;
+
+    private static bool Lookup(HttpContext context)
+        => context.Request.Path == "/api/internal/company/owner-lookup" || context.Request.Path == "/api/internal/company/association-admins";
+
+    public static void Configure(ServiceTokenAuthenticationOptions options)
+    {
+        options.Section = "CompanyServiceAuthentication";
+        options.Audience = "iam-service";
+        options.Subject = "company-membership-service";
+        options.ScopeSelector = context => Lookup(context) ? "iam.company-owner.lookup" : "iam.company-owner.manage";
+        options.BindingSelector = context => Lookup(context)
+            ? [new ServiceTokenBinding { SourceClaim = "tenant_id", OutputClaim = "tenant_id", Kind = ServiceTokenBindingKind.Guid }]
+            : [new ServiceTokenBinding { SourceClaim = "company_id", OutputClaim = "company_id", Kind = ServiceTokenBindingKind.Guid }];
+        options.EmitScopeClaim = false;
+        options.BindingFailureMessage = "A signed scope binding is required.";
+        options.TrustFailureException = static () => new IamException("SERVICE_TRUST_NOT_CONFIGURED", ErrorKind.Unavailable);
+    }
 }

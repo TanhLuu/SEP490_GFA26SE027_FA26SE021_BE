@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BizConnect.Http;
 using BizConnect.Contracts.Billing.V1;
 using Grpc.Core;
 using Grpc.Net.Client;
@@ -15,7 +16,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
     private Uri Destination(string path = "")
     {
         var authority = allowedAuthority ?? "localhost:5600";
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+        if (!TrustedEndpoint.TryResolve(baseUrl, authority, TrustedEndpointOptions.HttpsOnly, out var uri))
             throw new BusinessException(503, "BILLING_DEPENDENCY_NOT_CONFIGURED");
         return string.IsNullOrEmpty(path) ? uri : new(uri, path);
     }

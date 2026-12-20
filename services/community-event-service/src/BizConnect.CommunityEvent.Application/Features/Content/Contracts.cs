@@ -9,8 +9,8 @@ public sealed record ArticleFileView(Guid FileId, string FileName, string Conten
 public sealed record ArticleFileDownload(string FileName, string ContentType, byte[] Content);
 public sealed record ArticleRevisionView(Guid RevisionId, long Version, DateTimeOffset SavedAt, Guid EditedByAccountId, ArticleResponse Content);
 public sealed record ArticleRevisionSummary(Guid RevisionId, long Version, DateTimeOffset SavedAt, Guid EditedByAccountId);
-/// <param name="MemberCount">Owner accounts of the association's active member companies (the read-rate denominator); null when unavailable.</param>
-public sealed record ArticleStatistics(long UniqueReaders, DateTimeOffset? LastReadAt, int? MemberCount = null);
+/// <param name="UniqueReaders">Accounts that opened the article, each counted once.</param>
+public sealed record ArticleStatistics(long UniqueReaders, DateTimeOffset? LastReadAt);
 public interface IArticleFileStore
 {
     Task AddFileAsync(ArticleFile file, byte[] content, CancellationToken ct);
@@ -23,7 +23,9 @@ public interface IArticleFileStore
 public interface IArticleRevisionStore
 {
     void AddRevision(ArticleRevision revision);
-    Task<IReadOnlyList<ArticleRevisionSummary>> RevisionsAsync(Guid article, int page, CancellationToken ct);
+    /// <summary>Newest first, <see cref="RevisionPageSize"/> per page, with the total so the last page is known.</summary>
+    Task<PageResult<ArticleRevisionSummary>> RevisionsAsync(Guid article, int page, CancellationToken ct);
+    const int RevisionPageSize = 20;
     Task<ArticleRevisionView?> RevisionAsync(Guid article, Guid revision, CancellationToken ct);
 }
 

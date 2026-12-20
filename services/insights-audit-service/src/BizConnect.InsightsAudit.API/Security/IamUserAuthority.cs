@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using BizConnect.Contracts.Iam.V1;
+using BizConnect.Http;
 using BizConnect.InsightsAudit.Domain.Rules;
 using Grpc.Core;
 using Grpc.Net.Client;
@@ -86,11 +87,12 @@ public sealed class IamUserAuthority(HttpClient http, IConfiguration config)
     }
     private Uri Destination(string path)
     {
-        var local = config["InsightsUserAuthentication:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(config["InsightsUserAuthentication:IamBaseUrl"], UriKind.Absolute, out var uri) ||
-            !string.Equals(uri.Authority, config["InsightsUserAuthentication:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) ||
-            uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            (uri.Scheme != "https" && !(local && uri.Scheme == "http" && (uri.IsLoopback || uri.Host == "iam-service")))) throw Unavailable();
+        if (!TrustedEndpoint.TryResolve(config["InsightsUserAuthentication:IamBaseUrl"], config["InsightsUserAuthentication:AllowedAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config["InsightsUserAuthentication:AllowLocalHttp"] == "true",
+                IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+                LocalHosts = ["iam-service"]
+            }, out var uri)) throw Unavailable();
         return new(uri, path);
     }
     private static InsightsFailure Unavailable() => new(InsightsFailureKind.Unavailable, "IAM_DEPENDENCY_UNAVAILABLE");

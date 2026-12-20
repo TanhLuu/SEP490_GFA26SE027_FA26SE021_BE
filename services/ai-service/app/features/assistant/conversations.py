@@ -41,13 +41,16 @@ from app.features.assistant.assistant_documents import (planning_documents,
 from app.features.assistant.assistant_language import language_instruction, generation_question, retrieval_queries
 from app.core.vietnamese_policy import DOCUMENT_CODE, is_vietnamese_prose
 from app.features.assistant.table_evidence import list_request, role_followup, roster_request
-from app.features.assistant.lookup_evidence import direct_fact_question, field_question, inventory_subject, standalone_lookup
+from app.features.assistant.lookup_evidence import numbered_explanation, duration_pair, direct_fact_question, field_question, inventory_subject, selected_fact_question, standalone_lookup
 from app.features.assistant.reference_evidence import reference_request, table_followup, table_request
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
 from app.features.assistant.document_workflow import read_documents
-from app.features.assistant.location_measures import comparison, budget_question
+from app.features.assistant.location_measures import comparison
+from app.features.assistant.requested_fact import requested_fact
+from app.features.assistant.bilingual_fields import field_lookup
+from app.features.assistant.compound_evidence import multipart, paired_fields
 from app.features.assistant.document_reading import verify_hits
-from app.features.assistant.question_focus import expand_question, resolve_focus
+from app.features.assistant.question_focus import expand_question, recalled_field, resolve_focus
 from app.features.assistant.document_sections import SectionClarification, section_request
 from app.features.assistant.policy_evidence import current_event_question, policy_question
 
@@ -343,10 +346,16 @@ class ConversationService:
         explicit_choice = explicit_document_choice(state, documents) if not focused else None
         used_reference = bool(context.get('grounded_reference')) and needs_previous_context(message)
         previous_documents = reference_documents(state, documents) if used_reference else ()
-        resolved_cell = None
-        if (len(previous_documents) == 1 and not context.get('pending_question')
-                and tuple(request.document_selection_ids or previous_documents) == tuple(previous_documents)):
-            resolved_cell = table_followup(message, context.get('topic_hint'))
+        # A short "còn … thì sao?" can refer to another subject. Only use
+        # the last cited field inside a single, still-authorized document.
+        recalled = resolved_cell = None
+        scope = tuple(request.document_selection_ids or previous_documents)
+        if len(scope) == 1 and not context.get('pending_question'):
+            if history_count and not explicit_choice and not focused:
+                current = next((d for d in documents if d['document_id'] == scope[0]), None)
+                recalled = recalled_field(message, history, current)
+            if scope == tuple(previous_documents):
+                resolved_cell = table_followup(message, context.get('topic_hint'))
         expired_reference = (used_reference and bool(context['grounded_reference'].get('document_ids'))
             and not previous_documents and not explicit_choice and not all_documents_requested(message))
         # A whole-message greeting/thanks/goodbye needs no planner call; small models misread casual forms
@@ -355,8 +364,24 @@ class ConversationService:
         overview = overview_plan(state, request.document_selection_ids)
         if explicit_personal_lookup(message):
             plan, planning = TurnPlan('OUT_OF_SCOPE'), ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif recalled:
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif (not focused and not explicit_choice and not resolved_cell and not resolved_role
+              and not expired_reference and not context.get('pending_question')
+              and len(scope) == 1 and scope == tuple(previous_documents)
+              and paired_fields(message)):
+            # Use the authorized document as the reference, then locate the new facts afresh.
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif (not focused and request.document_selection_ids and not used_reference
+              and (not history or not explicit_choice) and not context.get('pending_question')
+              and (multipart(message) or field_lookup(message))):
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,
+                            operation='SUMMARIZE_DOCUMENT' if 'tóm tắt' in message.casefold() else 'ANSWER')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif not used_reference and not context.get('pending_question') and (
-                comparison(message) or budget_question(message)):
+                comparison(message) or (not history and not focused and (requested_fact(message) or duration_pair(message)))):
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,
                             operation='COMPARE' if comparison(message) else 'ANSWER')
             planning = ExecutionResult(None, 'SUCCEEDED', None, None)
@@ -372,10 +397,15 @@ class ConversationService:
         elif resolved_role:
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (resolved_role,), subject=resolved_role, document_scope='SEARCH')
             planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+        elif (not history and not used_reference and not context.get('pending_question')
+              and len(documents) == 1 and numbered_explanation(message)):
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, operation='EXPLAIN')
+            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
         elif overview is not None:
             plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
         elif (len(documents) == 1 and not used_reference and not context.get('pending_question')
-              and (direct_fact_question(message) or inventory_subject(message) or (
+              and (direct_fact_question(message) or inventory_subject(message)
+                   or (not history and request.document_selection_ids and selected_fact_question(message)) or (
                   normalized_phrase(message).startswith('noi dung ') and section_request(message)))):
             # Both operation and document are explicit. Preserve the original lookup verbatim.
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message)
@@ -489,7 +519,7 @@ class ConversationService:
             topic_question = context.get('topic_hint') if previous_documents else None
             answer,source_hits=await read_documents(
                 grounded, command, queries, focused or resolved_cell or resolved_role or expanded, summary, operation=plan.operation,
-                topic_question=topic_question, search_hint=search_hint)
+                topic_question=topic_question, search_hint=search_hint, recalled=recalled)
         except SectionClarification as error:
             result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
                 CachedAnswer(error.message, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')

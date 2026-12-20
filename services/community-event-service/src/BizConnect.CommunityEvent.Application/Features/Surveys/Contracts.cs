@@ -6,6 +6,15 @@ using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Domain.Surveys;
 
 namespace BizConnect.CommunityEvent.Application.Features.Surveys;
+
+public static class SurveyCodes
+{
+    public const string RoleNotAllowed = "SURVEY_ROLE_NOT_ALLOWED";
+    public const string CompanyUnavailable = "SURVEY_COMPANY_UNAVAILABLE";
+    public const string MembershipRequired = "SURVEY_MEMBERSHIP_REQUIRED";
+    public const string NotInAudience = "SURVEY_NOT_IN_AUDIENCE";
+    public const string AnonymousResponses = "SURVEY_ANONYMOUS_RESPONSES";
+}
 public sealed record SurveyWriteRequest(string Title, string? Description = null, bool AnonymousResponse = false, DateTimeOffset? OpensAt = null, DateTimeOffset? ClosesAt = null, IReadOnlyList<SurveyAudienceInput>? Audiences = null, IReadOnlyList<SurveyQuestionInput>? Questions = null);
 public sealed record SurveySubmitRequest(IReadOnlyList<SurveyAnswerInput> Answers);
 public sealed record SurveyOptionDto(Guid OptionId, string OptionText, int SortOrder);

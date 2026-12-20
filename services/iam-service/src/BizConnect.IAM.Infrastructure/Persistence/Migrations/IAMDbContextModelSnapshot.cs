@@ -447,6 +447,10 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                     b.HasKey("EventId")
                         .HasName("pk_inbox_message");
 
+                    b.HasIndex("EventType", "AggregateId")
+                        .HasDatabaseName("ix_inbox_message_processed_type_aggregate")
+                        .HasFilter("status = 'PROCESSED'");
+
                     b.HasIndex("Status", "ReceivedAt")
                         .HasDatabaseName("ix_inbox_message_status_received_at");
 
@@ -597,11 +601,18 @@ namespace BizConnect.IAM.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("payload_version");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
                     b.HasKey("EventId")
                         .HasName("pk_outbox_message");
 
                     b.HasIndex("AggregateId", "OccurredAt")
                         .HasDatabaseName("ix_outbox_message_aggregate_occurred_at");
+
+                    b.HasIndex("TenantId", "OccurredAt", "EventId")
+                        .HasDatabaseName("ix_outbox_message_tenant_occurred_at");
 
                     b.ToTable("outbox_message", null, t =>
                         {

@@ -31,7 +31,7 @@ internal sealed class ContentStore : IContentStore, IArticleFileStore, IArticleR
     public Task<PageResult<ArticleSummary>> ArticlesAsync(Guid tenantId, ContentQuery filter, PageRequest page, ContentReaderContext? reader, CancellationToken ct)
     {
         LastReader = reader; Lists++;
-        var rows = Filter(tenantId, filter).Where(a => reader is null || ContentReadPolicy.CanRead(a, reader)).OrderByDescending(a => a.CreatedAt).ThenBy(a => a.ArticleId).ToArray();
+        var rows = Filter(tenantId, filter).Where(a => reader is null || ContentReadPolicy.CanRead(a, reader)).OrderByDescending(a => reader is null ? a.CreatedAt : a.PublishedAt).ThenBy(a => a.ArticleId).ToArray();
         return Task.FromResult(new PageResult<ArticleSummary>(rows.Skip(page.Offset).Take(page.PageSize).Select(a => new ArticleSummary(a.ArticleId, a.TenantId, a.Title, a.Summary, a.Status, a.Visibility, a.PublishedAt, a.CreatedAt, a.Version)).ToArray(), rows.Length, page.Page, page.PageSize));
     }
     public Task AddFileAsync(ArticleFile file, byte[] content, CancellationToken ct) { file.Size = content.Length; file.ObjectKey = file.FileId.ToString("D"); Files.Add(file.FileId, (file, content.ToArray())); return Task.CompletedTask; }
@@ -40,7 +40,11 @@ internal sealed class ContentStore : IContentStore, IArticleFileStore, IArticleR
     public Task<ArticleFileDownload?> FileAsync(Guid tenant, Guid id, CancellationToken ct) => Task.FromResult(Files.TryGetValue(id, out var x) && x.File.TenantId == tenant ? new ArticleFileDownload(x.File.FileName, x.File.ContentType, x.Bytes.ToArray()) : null);
     public Task<bool> OwnFileAsync(Guid tenant, Guid id, Guid actor, CancellationToken ct) => Task.FromResult(Files.TryGetValue(id, out var x) && x.File.TenantId == tenant && x.File.UploadedByAccountId == actor);
     public void AddRevision(ArticleRevision revision) => Revisions.Add(revision);
-    public Task<IReadOnlyList<ArticleRevisionSummary>> RevisionsAsync(Guid article, int page, CancellationToken ct) => Task.FromResult<IReadOnlyList<ArticleRevisionSummary>>(Revisions.Where(r => r.ArticleId == article).OrderByDescending(r => r.Version).Skip((page - 1) * 20).Take(20).Select(r => new ArticleRevisionSummary(r.RevisionId, r.Version, r.SavedAt, r.EditedByAccountId)).ToArray());
+    public Task<PageResult<ArticleRevisionSummary>> RevisionsAsync(Guid article, int page, CancellationToken ct)
+    {
+        var rows = Revisions.Where(r => r.ArticleId == article).OrderByDescending(r => r.Version).ToArray();
+        return Task.FromResult(new PageResult<ArticleRevisionSummary>(rows.Skip((page - 1) * 20).Take(20).Select(r => new ArticleRevisionSummary(r.RevisionId, r.Version, r.SavedAt, r.EditedByAccountId)).ToArray(), rows.Length, page, 20));
+    }
     public Task<ArticleRevisionView?> RevisionAsync(Guid article, Guid revision, CancellationToken ct)
     {
         var r = Revisions.SingleOrDefault(r => r.ArticleId == article && r.RevisionId == revision);

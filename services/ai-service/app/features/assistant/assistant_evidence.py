@@ -92,4 +92,4 @@ def needs_previous_context(message, *, same_subject_only=False):
         or bool(re.fullmatch(r'(?:(?:bang|sang|in|into) )?(?:tieng anh|tieng viet|english|vietnamese)',context_text))
         or bool(re.fullmatch(r'(?:tom tat|giai thich|viet|noi) lai',context_text)))
     return (referring or _only_aspect_terms(context_text) or rewrite_request(message) or short_reply(message)
-            or (not same_subject_only and context_text.endswith(' thi sao')))
+            or (not same_subject_only and bool(re.search(r'\bthi sao(?: a| nhi)?$', context_text))))

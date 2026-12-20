@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using BizConnect.Http;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 using BizConnect.InsightsAudit.Domain.Rules;
 using Microsoft.Extensions.Configuration;
@@ -17,9 +18,14 @@ public sealed class EngagementAlertNotifier(HttpClient http, OwnerProjectionSync
     public async Task NotifyAsync(Guid tenant, DateOnly period, IReadOnlyList<string> companyNames, int count, CancellationToken ct)
     {
         var key = config["NotificationInApp:KeyId"]; var credential = config["NotificationInApp:Credential"];
-        Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var root);
-        ReportingRules.Require(root is not null && root.Scheme == "https" && root.AbsolutePath == "/"
-            && string.Equals(root.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase)
+        // This check never rejected user-info, query or fragment; kept as it was (see refactor report).
+        var destination = TrustedEndpoint.TryResolve(config["NotificationInApp:BaseUrl"], config["NotificationInApp:AllowedAuthority"], new TrustedEndpointOptions
+        {
+            RejectUserInfo = false,
+            RejectQuery = false,
+            RejectFragment = false
+        }, out var root);
+        ReportingRules.Require(destination
             && key is { Length: > 0 and <= 50 } && credential is { Length: >= 32 and <= 512 } && !credential.Any(char.IsWhiteSpace),
             "NOTIFICATION_NOT_CONFIGURED", InsightsFailureKind.Unavailable);
         var administrators = await owners.GetAsync<Administrators>("iam-service", tenant,
@@ -28,7 +34,7 @@ public sealed class EngagementAlertNotifier(HttpClient http, OwnerProjectionSync
             && administrators.AccountIds.All(x => x != Guid.Empty), "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
         if (administrators.AccountIds.Length == 0) return;
         var names = companyNames.Count == 0 ? "" : " gồm " + string.Join(", ", companyNames) + (count > companyNames.Count ? "…" : "");
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root!, "/api/internal/notifications/in-app"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root, "/api/internal/notifications/in-app"));
         request.Headers.Add("X-Insights-Delivery-KeyId", key);
         request.Headers.Add("X-Insights-Delivery-Credential", credential);
         request.Content = JsonContent.Create(new

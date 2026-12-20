@@ -1,6 +1,7 @@
 using BizConnect.Storage;
 using BizConnect.CommunityEvent.Domain.Enums;
 using System.Text.Json;
+using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Domain.Content;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +18,24 @@ public sealed class ArticleWorkspaceStore(CommunityEventDbContext db, IPrivateFi
         db.ArticleFiles.Add(file);
     }
 
+    /// <summary>
+    /// Deletes files older than the cutoff that nothing can show any more: no article attaches them (a duplicate
+    /// shares its source's files, so each copy keeps them) and no saved revision lists them. That covers uploads
+    /// never attached, files of deleted articles, and files a later edit removed once their history goes with the
+    /// article. Readers can only download files their article currently attaches.
+    /// </summary>
     public async Task<int> CleanupFilesAsync(DateTimeOffset cutoff, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var expired = await db.ArticleFiles.FromSqlInterpolated($"SELECT * FROM article_files WHERE NOT retained AND created_at < {cutoff} ORDER BY created_at LIMIT 500 FOR UPDATE SKIP LOCKED").ToArrayAsync(ct);
+        var expired = await db.ArticleFiles.FromSqlInterpolated($"""
+            SELECT f.* FROM article_files f
+            WHERE f.created_at < {cutoff}
+              AND NOT EXISTS (SELECT 1 FROM article_media m WHERE lower(m.object_key) = f.file_id::text)
+              AND NOT EXISTS (
+                  SELECT 1 FROM article_revisions r CROSS JOIN LATERAL jsonb_array_elements(r.snapshot -> 'Media') AS item(media)
+                  WHERE lower(item.media ->> 'ObjectKey') = f.file_id::text)
+            ORDER BY f.created_at LIMIT 500 FOR UPDATE OF f SKIP LOCKED
+            """).ToArrayAsync(ct);
         db.ArticleFiles.RemoveRange(expired);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -39,9 +54,13 @@ public sealed class ArticleWorkspaceStore(CommunityEventDbContext db, IPrivateFi
     }
 
     public void AddRevision(ArticleRevision revision) => db.ArticleRevisions.Add(revision);
-    public async Task<IReadOnlyList<ArticleRevisionSummary>> RevisionsAsync(Guid article, int page, CancellationToken ct)
+    public async Task<PageResult<ArticleRevisionSummary>> RevisionsAsync(Guid article, int page, CancellationToken ct)
     {
-        return await db.ArticleRevisions.AsNoTracking().Where(x => x.ArticleId == article).OrderByDescending(x => x.Version).Skip((page - 1) * 20).Take(20).Select(x => new ArticleRevisionSummary(x.RevisionId, x.Version, x.SavedAt, x.EditedByAccountId)).ToArrayAsync(ct);
+        const int size = IArticleRevisionStore.RevisionPageSize;
+        var query = db.ArticleRevisions.AsNoTracking().Where(x => x.ArticleId == article);
+        var total = await query.LongCountAsync(ct);
+        var items = await query.OrderByDescending(x => x.Version).Skip((page - 1) * size).Take(size).Select(x => new ArticleRevisionSummary(x.RevisionId, x.Version, x.SavedAt, x.EditedByAccountId)).ToArrayAsync(ct);
+        return new(items, total, page, size);
     }
 
     public async Task<ArticleRevisionView?> RevisionAsync(Guid article, Guid revision, CancellationToken ct)
@@ -54,6 +73,6 @@ public sealed class ArticleWorkspaceStore(CommunityEventDbContext db, IPrivateFi
     public async Task<ArticleStatistics> StatisticsAsync(Guid article, CancellationToken ct)
     {
         var query = db.ArticleReads.AsNoTracking().Where(x => x.ArticleId == article);
-        return await query.GroupBy(x => x.ArticleId).Select(g => new ArticleStatistics(g.LongCount(), g.Max(x => (DateTimeOffset? )x.LastReadAt), null)).SingleOrDefaultAsync(ct) ?? new(0, null);
+        return await query.GroupBy(x => x.ArticleId).Select(g => new ArticleStatistics(g.LongCount(), g.Max(x => (DateTimeOffset? )x.LastReadAt))).SingleOrDefaultAsync(ct) ?? new(0, null);
     }
 }

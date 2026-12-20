@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.Auth;
 using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 // The deployment supplies private signing material externally. Never serialize configuration or tokens.
@@ -44,19 +45,14 @@ public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, 
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             if (cache.TryGetValue(cacheKey, out var old) && now >= old.Issued && now < old.Expires - 15)
                 return Task.FromResult(old.Token);
-            using var rsa = RSA.Create();
             try
             {
-                // Reject public-only material and weak keys before signing; RSA is disposed after this operation.
-                if (!pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))
-                    throw new CryptographicException();
-                rsa.ImportFromPem(pem);
-                if (rsa.KeySize < 2048)
-                    throw new CryptographicException();
+                // Reject public-only material and weak keys before signing.
+                var signing = SigningKeys.FromPem(pem, kid);
                 var token = new JsonWebTokenHandler
                 {
                     SetDefaultTimesOnTokenCreation = false
-                }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = "iam-service", TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["scope"] = scope, [lookup ? "tenant_id" : "company_id"] = companyId.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + ttl }, SigningCredentials = new SigningCredentials(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+                }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = "iam-service", TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["scope"] = scope, [lookup ? "tenant_id" : "company_id"] = companyId.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + ttl }, SigningCredentials = SigningKeys.Credentials(signing) });
                 if (cache.Count >= 32)
                     cache.Clear(); // Bounded process-memory cache, not an authentication database.
                 cache[cacheKey] = new(token, now, now + ttl);

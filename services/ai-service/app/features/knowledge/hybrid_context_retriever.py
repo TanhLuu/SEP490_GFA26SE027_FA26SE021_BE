@@ -16,7 +16,7 @@ from app.features.knowledge.context_embeddings import ContextEmbeddings, context
 
 class HybridContextRetriever(PostgresContextRetriever):
     """Association documents use pre-indexed rank fusion; legacy profile callers keep lazy indexing."""
-    async def retrieve(self, request, *, query_vectors=None):
+    async def retrieve(self, request, *, query_vectors=None, semantic_only=False):
         if self.database.sessions is None:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE)
         try:
@@ -43,10 +43,14 @@ class HybridContextRetriever(PostgresContextRetriever):
                         AiContextChunk.id).order_by(None).limit(1))).mappings().all()
                 return await embed_query() if usable else None
 
-            lexical = self.lexical_candidates(
+            lexical = None if semantic_only and association_only else self.lexical_candidates(
                 request, match_only=association_only, limit=self.settings.rag_candidate_pool_size,
             )
-            if association_only:
+            if lexical is None:
+                candidates, embedded = (), await embed_if_usable()
+                if embedded is None:
+                    return ()
+            elif association_only:
                 # Keyword search runs alongside the (filtered) query embedding, saving a round trip.
                 candidates, embedded = await asyncio.gather(lexical, embed_if_usable(), return_exceptions=True)
                 if isinstance(candidates, BaseException):
@@ -99,7 +103,7 @@ class HybridContextRetriever(PostgresContextRetriever):
                 AiContextChunk.document_id, AiContextChunk.chunk_index).limit(self.settings.rag_candidate_pool_size)
             async with self.database.sessions() as session:
                 rows = (await session.execute(statement)).mappings().all()
-                if not association_only:
+                if not association_only or semantic_only:
                     return tuple(ContextHit(**row) for row in rows[:request.top_k or self.settings.rag_default_top_k])
                 pool = fuse_hits(tuple(ContextHit(**row) for row in candidates),
                     tuple(ContextHit(**row) for row in rows), 2 * self.settings.rag_candidate_pool_size)

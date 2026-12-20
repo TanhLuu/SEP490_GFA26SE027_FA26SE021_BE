@@ -1,18 +1,53 @@
-using System.Security.Claims;
-using System.Text.Encodings.Web;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
+using BizConnect.Auth;
+using BizConnect.IAM.Application.Common;
 
 namespace BizConnect.IAM.API.Extensions;
 
-/// <summary>Platform/Tenant: tenant access, administrator provisioning and support recipients, bound to one tenant.</summary>
-public sealed class PlatformServiceAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
-    UrlEncoder encoder, IConfiguration configuration) : MachineAuthentication(options, logger, encoder, configuration)
+/// <summary>Platform/Tenant: tenant access and administrator provisioning, bound to one tenant.</summary>
+public static class PlatformServiceAuthentication
 {
     public const string SchemeName = "PlatformService";
-    protected override string Section => "PlatformServiceAuthentication";
-    protected override string Service => "platform-tenant-service";
-    protected override bool HasScope(string scope) => scope.Split(' ').Contains("iam.tenant-access.manage");
-    protected override Claim[]? Bind(JsonWebToken token) => IdClaim(token, "tenant_id") is { } claim ? [claim] : null;
+
+    public static void Configure(ServiceTokenAuthenticationOptions options)
+    {
+        options.Section = "PlatformServiceAuthentication";
+        options.Audience = "iam-service";
+        options.Subject = "platform-tenant-service";
+        options.Scope = "iam.tenant-access.manage";
+        options.ScopeIsSpaceSeparatedList = true;
+        options.EmitScopeClaim = false;
+        options.BindingFailureMessage = "A signed scope binding is required.";
+        options.TrustFailureException = static () => new IamException("SERVICE_TRUST_NOT_CONFIGURED", ErrorKind.Unavailable);
+        options.Bindings.Add(new ServiceTokenBinding
+        {
+            SourceClaim = "tenant_id",
+            OutputClaim = "tenant_id",
+            Kind = ServiceTokenBindingKind.Guid
+        });
+    }
+}
+
+/// <summary>Platform/Tenant: the read-only support recipient lookup, bound to the association or company asked about. Its
+/// own scope, so the token that only reads recipients cannot change tenant access, and the reverse.</summary>
+public static class PlatformSupportRecipientsAuthentication
+{
+    public const string SchemeName = "PlatformSupportRecipients";
+
+    public static void Configure(ServiceTokenAuthenticationOptions options)
+    {
+        options.Section = "PlatformServiceAuthentication";
+        options.Audience = "iam-service";
+        options.Subject = "platform-tenant-service";
+        options.Scope = "iam.support-recipients.read";
+        options.ScopeIsSpaceSeparatedList = true;
+        options.EmitScopeClaim = false;
+        options.BindingFailureMessage = "A signed scope binding is required.";
+        options.TrustFailureException = static () => new IamException("SERVICE_TRUST_NOT_CONFIGURED", ErrorKind.Unavailable);
+        options.Bindings.Add(new ServiceTokenBinding
+        {
+            SourceClaim = "tenant_id",
+            OutputClaim = "tenant_id",
+            Kind = ServiceTokenBindingKind.Guid
+        });
+    }
 }

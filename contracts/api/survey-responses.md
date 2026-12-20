@@ -2,7 +2,7 @@
 
 Gateway: `GET /community-event/api/tenants/{tenantId}/surveys/{surveyId}/responses?page=1&pageSize=20`.
 
-Chỉ AA/Staff có `COMMUNITY_SURVEY_READ` đúng tenant. Đây là API đọc lịch sử, không yêu cầu mua lại quyền lợi SURVEYS. Kiểm tra survey thuộc tenant và không ẩn danh trước khi đọc; khảo sát ẩn danh trả 403, sai survey/tenant trả 404 sau kiểm tra quyền. Không thay API tổng hợp hoặc text-answers cũ.
+Chỉ AA/Staff có `COMMUNITY_SURVEY_READ` đúng tenant. Đây là API đọc lịch sử, không yêu cầu mua lại quyền lợi SURVEYS. Kiểm tra survey thuộc tenant và không ẩn danh trước khi đọc; khảo sát ẩn danh trả 403 `SURVEY_ANONYMOUS_RESPONSES`, sai survey/tenant trả 404 sau kiểm tra quyền. Không thay API tổng hợp hoặc text-answers cũ.
 
 Response: `{items:[{responseId,accountId,companyId,submittedAt,companyName,accountName,answers:[{questionId,textValue,numberValue,optionIds}]}],totalCount,page,pageSize}`.
 

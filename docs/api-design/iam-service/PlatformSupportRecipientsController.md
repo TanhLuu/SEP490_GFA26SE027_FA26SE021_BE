@@ -27,7 +27,7 @@ Action: `Get`.
 | Route tại service | `/api/internal/platform-tenant/support-recipients` |
 | URL service (Compose Development) | `http://localhost:5101/api/internal/platform-tenant/support-recipients` |
 | URL Gateway | Không qua public Gateway; dùng địa chỉ service nội bộ |
-| Xác thực / permission | Yêu cầu xác thực; scheme: `PlatformService` |
+| Xác thực / permission | Yêu cầu xác thực; scheme: `PlatformSupportRecipients` (scope `iam.support-recipients.read`) |
 | Content-Type request | Không có body JSON |
 | HTTP thành công | 200 |
 | Response | JSON / DTO |

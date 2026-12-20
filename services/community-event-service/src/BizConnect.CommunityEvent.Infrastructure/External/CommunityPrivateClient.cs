@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
+using BizConnect.Auth;
 using BizConnect.CommunityEvent.Application.Common;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -16,6 +17,32 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
     {
         if (tenant == Guid.Empty || actor.AccountId is null || actor.TenantId != tenant)
             throw new ForbiddenException();
+        return GrpcContextCore(tenant, audience);
+    }
+
+    /// <summary>The voter-list lookup has no user identity when the lifecycle sweep takes the list at a session's start
+    /// time (the session was opened ahead of it). Callers authorize first: opening requires voting management, and the
+    /// sweep only acts on a session already stored under this association. Only this fixed, tenant-bound lookup of
+    /// company-membership-service may run without a user.</summary>
+    public (Uri Endpoint, string Token) GetVotingEligibilityContext(Guid tenant)
+    {
+        if (tenant == Guid.Empty)
+            throw new ForbiddenException();
+        return GrpcContextCore(tenant, "company-membership-service");
+    }
+
+    /// <summary>The same sweep first asks platform-tenant-service whether the association's package still includes voting,
+    /// so a session whose package lost voting before its start never invites members who could not vote. The answer is
+    /// one tenant-bound yes/no; user-facing callers authorize before asking it.</summary>
+    public (Uri Endpoint, string Token) GetVotingCapabilityContext(Guid tenant)
+    {
+        if (tenant == Guid.Empty)
+            throw new ForbiddenException();
+        return GrpcContextCore(tenant, "platform-tenant-service");
+    }
+
+    private (Uri Endpoint, string Token) GrpcContextCore(Guid tenant, string audience)
+    {
         var endpoint = audience switch
         {
             "platform-tenant-service" => CommunityHttp.Endpoint(config, environment, "PlatformCapabilities"),
@@ -32,15 +59,11 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         var kid = config["CommunityLookupServiceAuthentication:KeyId"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid))
             throw new ExternalDependencyUnavailableException();
-        using var rsa = RSA.Create();
+        RsaSecurityKey signing;
         try
         {
             var pem = config["CommunityLookupServiceAuthentication:PrivateKeyPem"] ?? "";
-            if (!pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))
-                throw new CryptographicException();
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048 || rsa.ExportParameters(true).D is null)
-                throw new CryptographicException();
+            signing = SigningKeys.FromPem(pem, kid);
         }
         catch (Exception e)when (e is ArgumentException or CryptographicException)
         {
@@ -51,7 +74,7 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         return new JsonWebTokenHandler
         {
             SetDefaultTimesOnTokenCreation = false
-        }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "community-event-service", ["service"] = "community-event-service", ["scope"] = scope, ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120 }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+        }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "community-event-service", ["service"] = "community-event-service", ["scope"] = scope, ["tenant_id"] = tenant.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120 }, SigningCredentials = SigningKeys.Credentials(signing) });
     }
 
     public async Task<JsonDocument> ReadAsync(Guid tenant, string audience, string path, object? body, CancellationToken ct, int maxBytes = 131072)

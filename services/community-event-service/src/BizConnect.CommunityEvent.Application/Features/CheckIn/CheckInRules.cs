@@ -1,3 +1,4 @@
+using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Domain.Events;
 
@@ -8,14 +9,16 @@ public static class CheckInRules
     {
         if (!actor.IsAuthenticated || actor.AccountId is null)
             throw new UnauthenticatedException();
-        if (tenant == Guid.Empty || actor.TenantId != tenant || actor.CompanyId is null || !(actor.Role == "BUSINESS_OWNER" || (actor.Role is "CUSTOM" or "ASSOCIATION_ADMIN" && actor.Permissions.Contains(CommunityPermissions.EVENT_REGISTER))))
+        if (tenant == Guid.Empty || actor.TenantId != tenant)
             throw new ForbiddenException();
+        if (actor.CompanyId is null || actor.Role != "BUSINESS_OWNER")
+            throw new ForbiddenException(EventCodes.RoleNotAllowed);
     }
 
     public static void Staff(ICommunityAccessAuthorizer authorizer, Guid tenant, bool read = false) => authorizer.EnsureTenantPermission(tenant, read ? CommunityPermissions.EVENT_ATTENDANCE_READ : CommunityPermissions.EVENT_CHECKIN);
     public static void Own(ICurrentActor actor, EventRegistration r)
     {
         if (r.AccountId != actor.AccountId || r.CompanyId != actor.CompanyId)
-            throw new ForbiddenException();
+            throw new ForbiddenException(EventCodes.RegistrationOwnerRequired);
     }
 }

@@ -13,34 +13,44 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
 {
     public async Task<bool> ProjectAsync(ClaimsPrincipal principal, CancellationToken ct)
     {
+        var bearer = accessor.HttpContext?.Request.Headers.Authorization.ToString();
+        if (!AuthenticationHeaderValue.TryParse(bearer, out var auth) || auth.Scheme != "Bearer" || string.IsNullOrWhiteSpace(auth.Parameter))
+            return false;
+        // The path is only a selector; IAM must confirm the exact tenant.
+        var path = accessor.HttpContext!.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var tenant = Selector(path, "tenants");
+        var company = Selector(path, "companies");
+        // The reads are independent, so they run together; they are still applied in order, and a read that is no longer
+        // needed (the profile is not active, or the caller is a Super Admin) is cancelled and its answer discarded.
+        using var speculative = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var profileRead = GetAsync(auth, "api/accounts/me", ct);
+        var globalRead = GetAsync(auth, "api/accounts/me/permissions?scopeType=PLATFORM", speculative.Token);
+        var tenantRead = tenant is { } t ? GetAsync(auth, "api/accounts/me/permissions?scopeType=TENANT&scopeId=" + t.ToString("D"), speculative.Token) : null;
+        var companyRead = company is { } c ? GetAsync(auth, "api/accounts/me/permissions?scopeType=COMPANY&scopeId=" + c.ToString("D"), speculative.Token) : null;
         try
         {
-            using var profile = await GetAsync("api/accounts/me", ct);
+            using var profile = await profileRead;
             if (profile is null)
                 return false;
             var root = profile.RootElement;
             if (!Guid.TryParse(principal.FindFirst("sub")?.Value, out var account) || root.GetProperty("accountId").GetGuid() != account || root.GetProperty("status").GetString() != "ACTIVE" || root.GetProperty("emailVerifiedAt").ValueKind != JsonValueKind.String || !root.GetProperty("emailVerifiedAt").TryGetDateTimeOffset(out _))
                 return false;
-            using var global = await GetAsync("api/accounts/me/permissions?scopeType=PLATFORM", ct);
+            using var global = await globalRead;
             if (global is null)
                 return false;
             var identity = (ClaimsIdentity)principal.Identity!;
             if (Project(global.RootElement, "PLATFORM", null, identity, onlySuperAdmin: true))
                 return true;
-            // The path is only a selector; IAM must confirm the exact tenant.
-            var path = accessor.HttpContext!.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
-            var position = Array.IndexOf(path, "tenants");
-            if (position >= 0 && path.Length > position + 1 && Guid.TryParse(path[position + 1], out var tenant))
+            if (tenantRead is not null)
             {
-                using var scoped = await GetAsync("api/accounts/me/permissions?scopeType=TENANT&scopeId=" + tenant.ToString("D"), ct);
+                using var scoped = await tenantRead;
                 if (scoped is not null)
                     Project(scoped.RootElement, "TENANT", tenant, identity, false);
             }
 
-            var companyAt = Array.IndexOf(path, "companies");
-            if (companyAt >= 0 && path.Length > companyAt + 1 && Guid.TryParse(path[companyAt + 1], out var company))
+            if (companyRead is not null)
             {
-                using var scoped = await GetAsync("api/accounts/me/permissions?scopeType=COMPANY&scopeId=" + company.ToString("D"), ct);
+                using var scoped = await companyRead;
                 if (scoped is not null)
                     Project(scoped.RootElement, "COMPANY", company, identity, false);
             }
@@ -51,6 +61,19 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
         {
             throw new ServiceUnavailableException("IAM authorization response is invalid.");
         }
+        finally
+        {
+            speculative.Cancel();
+            foreach (var read in new[] { globalRead, tenantRead, companyRead })
+                if (read is not null)
+                    try { (await read)?.Dispose(); } catch { } // already applied, failed or no longer needed
+        }
+    }
+
+    private static Guid? Selector(string[] path, string segment)
+    {
+        var at = Array.IndexOf(path, segment);
+        return at >= 0 && path.Length > at + 1 && Guid.TryParse(path[at + 1], out var id) ? id : null;
     }
 
     private bool Project(JsonElement root, string scope, Guid? tenant, ClaimsIdentity identity, bool onlySuperAdmin)
@@ -84,11 +107,8 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
         return superAdmin;
     }
 
-    private async Task<JsonDocument?> GetAsync(string path, CancellationToken ct)
+    private async Task<JsonDocument?> GetAsync(AuthenticationHeaderValue auth, string path, CancellationToken ct)
     {
-        var bearer = accessor.HttpContext?.Request.Headers.Authorization.ToString();
-        if (!AuthenticationHeaderValue.TryParse(bearer, out var auth) || auth.Scheme != "Bearer" || string.IsNullOrWhiteSpace(auth.Parameter))
-            return null;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(options.Value.IamBaseUrl), path));

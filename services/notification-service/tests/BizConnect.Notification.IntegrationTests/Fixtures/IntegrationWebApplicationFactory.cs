@@ -43,8 +43,13 @@ public sealed class TestBoundaries : ITrustedNotificationIdentity, IEmailTranspo
 public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) : WebApplicationFactory<Program>
 {
     public TestBoundaries External { get; } = new();
+    /// <summary>Stands in for Platform &amp; Tenant's machine signing key.</summary>
+    public static readonly System.Security.Cryptography.RSA PlatformKey = System.Security.Cryptography.RSA.Create(2048);
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("PlatformServiceAuthentication:Issuer", "integration-platform");
+        builder.UseSetting("PlatformServiceAuthentication:KeyId", "integration-platform-kid");
+        builder.UseSetting("PlatformServiceAuthentication:PublicKeyPem", PlatformKey.ExportSubjectPublicKeyInfoPem());
         builder.UseEnvironment("Testing"); builder.UseSetting("ConnectionStrings:DefaultConnection", fixture.ConnectionString);
         builder.UseSetting("Database:AutoMigrate", "true");
         foreach (var key in new[] { "Redis:Cache:Enabled", "Redis:Control:Enabled", "RabbitMQ:Enabled" }) builder.UseSetting(key, "false");

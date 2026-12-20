@@ -1138,6 +1138,8 @@ Action: `Close`.
 
 Thực hiện thao tác `Close` của `SurveysController`. Luồng được xử lý bởi `CloseSurveyCommand`.
 
+Đóng sớm không cần lý do và không gửi thông báo; hội viên chưa trả lời không trả lời được nữa và khảo sát không mở lại được.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1899,6 +1901,8 @@ Action: `Responses`.
 
 Đọc/tra cứu thao tác `Responses` của `SurveysController`. Luồng được xử lý bởi `GetSurveyResponsesQuery`.
 
+Khảo sát ẩn danh trả 403 `SURVEY_ANONYMOUS_RESPONSES`.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -2090,6 +2094,8 @@ Action: `Available`.
 ### Overview
 
 Đọc/tra cứu thao tác `Available` của `SurveysController`. Luồng được xử lý bởi `GetAvailableSurveysQuery`.
+
+Chỉ `BUSINESS_OWNER` có công ty. 403 có `code`: `SURVEY_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `SURVEY_COMPANY_UNAVAILABLE` (doanh nghiệp không còn hoạt động), `SURVEY_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực). Sai hiệp hội trả 403 không mã.
 
 ### API Specification
 
@@ -2288,6 +2294,8 @@ Action: `Participation`.
 ### Overview
 
 Đọc/tra cứu thao tác `Participation` của `SurveysController`. Luồng được xử lý bởi `GetSurveyParticipationQuery`.
+
+Chỉ `BUSINESS_OWNER` có công ty. 403 có `code`: `SURVEY_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `SURVEY_COMPANY_UNAVAILABLE` (doanh nghiệp không còn hoạt động), `SURVEY_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực), `SURVEY_NOT_IN_AUDIENCE` (doanh nghiệp không thuộc đối tượng). Sai hiệp hội trả 403 không mã.
 
 ### API Specification
 
@@ -2515,6 +2523,8 @@ Action: `Submit`.
 ### Overview
 
 Thực hiện thao tác `Submit` của `SurveysController`. Luồng được xử lý bởi `SubmitSurveyResponseCommand`.
+
+Chỉ `BUSINESS_OWNER` có công ty. 403 có `code`: `SURVEY_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `SURVEY_COMPANY_UNAVAILABLE` (doanh nghiệp không còn hoạt động), `SURVEY_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực), `SURVEY_NOT_IN_AUDIENCE`. Sai hiệp hội trả 403 không mã.
 
 ### API Specification
 

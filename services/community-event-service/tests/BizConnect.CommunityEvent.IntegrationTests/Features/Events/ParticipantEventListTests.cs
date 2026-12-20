@@ -105,7 +105,6 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         var meeting = Domain.Rules.EventRules.Create(tenant, Guid.NewGuid(),
             new("Online meeting", now.AddHours(1), now.AddHours(2), EventFormat: EventFormat.ONLINE, OnlineUrl: link), now);
         Domain.Rules.EventRules.Transition(meeting, "publish", now);
-        Domain.Rules.EventRules.Transition(meeting, "open", now);
         using var data = TenantData.ForTenant(tenant);
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();

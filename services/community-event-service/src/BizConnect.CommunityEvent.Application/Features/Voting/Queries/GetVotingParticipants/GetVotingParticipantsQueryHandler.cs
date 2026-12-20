@@ -7,7 +7,7 @@ public sealed class GetVotingParticipantsQueryHandler(IParticipantDirectory name
 {
     public async Task<PageResult<VotingParticipantView>> Handle(GetVotingParticipantsQuery request, CancellationToken ct)
     {
-        await VotingAccess.RequireManagementAsync(authorizer, feature, request.Tenant, CommunityPermissions.VOTING_READ, ct, historicalRead: true);
+        await VotingAccess.RequireManagementAsync(authorizer, feature, request.Tenant, CommunityPermissions.VOTING_READ, ct, requireFeature: false);
         if (await repository.FindAsync(request.Tenant, request.Id, ct)is null)
             throw new NotFoundException();
         var result = await repository.ParticipantsAsync(request.Tenant, request.Id, request.Page, request.HasVoted, ct);

@@ -11,7 +11,7 @@ public sealed class GetVotingSessionsQueryHandler(IVotingStore repository, TimeP
     {
         var tenant = message.Tenant;
         var page = message.Page;
-        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_READ, ct, historicalRead: true);
+        await VotingAccess.RequireManagementAsync(authorizer, feature, tenant, CommunityPermissions.VOTING_READ, ct, requireFeature: false);
         if ((message.Status is not null && !EnumText.IsDefined<VotingSessionStatus>(message.Status)))
             throw new ArgumentException("Invalid voting status.");
         return await repository.ListAsync(tenant, page, null, clock.GetUtcNow(), ct, status: message.Status);

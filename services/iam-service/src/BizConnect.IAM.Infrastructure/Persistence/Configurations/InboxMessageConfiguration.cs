@@ -29,5 +29,8 @@ public sealed class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMe
         builder.Property(x => x.RetryCount).HasColumnName("retry_count").HasColumnType("integer").IsRequired().HasDefaultValue(0);
         builder.Property(x => x.LastError).HasColumnName("last_error").HasColumnType("text");
         builder.HasIndex(x => new { x.Status, x.ReceivedAt }).HasDatabaseName("ix_inbox_message_status_received_at");
+        // Provisioning reads the processed commands of one type about one company, tenant or account.
+        builder.HasIndex(x => new { x.EventType, x.AggregateId }).HasFilter("status = 'PROCESSED'")
+            .HasDatabaseName("ix_inbox_message_processed_type_aggregate");
     }
 }

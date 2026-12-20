@@ -1,15 +1,14 @@
 using BizConnect.BillingPayment.Application.Common;
+using BizConnect.Auth;
+using BizConnect.Http;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.Contracts.Iam.V1;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace BizConnect.BillingPayment.Infrastructure.External;
 // IAM access tokens contain account/session/security-stamp identifiers, NOT role or scope claims.
@@ -17,34 +16,20 @@ namespace BizConnect.BillingPayment.Infrastructure.External;
 // Never cache session/RBAC responses or accept role/identity headers as authorization evidence.
 public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration configuration, IHttpContextAccessor context) : IBillingIdentityVerifier
 {
+    private static readonly IamUserTokenValidationOptions TokenOptions = new()
+    {
+        Section = "BillingUserAuthentication",
+        // This copy never enforced an upper bound on exp - iat; kept as it was.
+        MaximumLifetime = null,
+        Unconfigured = () => Unconfigured()
+    };
+
     public async Task<BillingIdentity?> VerifyAsync(string bearer, CancellationToken ct)
     {
-        var issuer = configuration["BillingUserAuthentication:Issuer"];
-        var audience = configuration["BillingUserAuthentication:Audience"];
-        var kid = configuration["BillingUserAuthentication:KeyId"];
-        var pem = configuration["BillingUserAuthentication:PublicKeyPem"];
         var endpoint = configuration["BillingUserAuthentication:IamBaseUrl"];
-        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem) || !Uri.TryCreate(endpoint, UriKind.Absolute, out var baseUri) || baseUri.Scheme != "https" || baseUri.AbsolutePath != "/" || baseUri.UserInfo.Length != 0 || baseUri.Query.Length != 0 || baseUri.Fragment.Length != 0)
+        if (!TrustedEndpoint.TryResolve(endpoint, null, TrustedEndpointOptions.HttpsOnlyWithoutAuthority, out var baseUri))
             throw Unconfigured();
-        using var rsa = RSA.Create();
-        try
-        {
-            if (!pem.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal))
-                throw new CryptographicException();
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048)
-                throw new CryptographicException();
-        }
-        catch (Exception error)when (error is ArgumentException or CryptographicException)
-        {
-            throw Unconfigured();
-        }
-
-        var validation = await new JsonWebTokenHandler
-        {
-            MaximumTokenSizeInBytes = 8192
-        }.ValidateTokenAsync(bearer, new TokenValidationParameters { RequireSignedTokens = true, RequireExpirationTime = true, ValidateIssuerSigningKey = true, IssuerSigningKey = new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, ValidateIssuer = true, ValidIssuer = issuer, ValidateAudience = true, ValidAudience = audience, ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30), ValidAlgorithms = [SecurityAlgorithms.RsaSha256], ValidTypes = ["JWT"], TryAllIssuerSigningKeys = false, IncludeTokenOnFailedValidation = false, LogTokenId = false });
-        if (!validation.IsValid || validation.SecurityToken is not JsonWebToken token || token.Kid != kid || !Id(token, "sub", out var accountId) || !Id(token, "sid", out _) || !Id(token, "sst", out _) || !Id(token, "jti", out _) || !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins) || !token.TryGetPayloadValue<long>("exp", out var expires) || begins != issued || expires <= issued || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 30)
+        if (await IamUserTokenValidator.ValidateAsync(bearer, configuration, TokenOptions, ct) is not { } accountId)
             return null;
         var query = context.HttpContext?.Request.Query;
         var scopeType = query?["iamScopeType"].ToString() ?? "";
@@ -104,12 +89,6 @@ public sealed class IamBillingIdentityVerifier(HttpClient http, IConfiguration c
         {
             throw Dependency();
         }
-    }
-
-    private static bool Id(JsonWebToken token, string claim, out Guid id)
-    {
-        id = Guid.Empty;
-        return token.TryGetPayloadValue<string>(claim, out var value) && Guid.TryParse(value, out id) && id != Guid.Empty;
     }
 
     private static BillingException Unconfigured() => new(503, "TRUSTED_IDENTITY_ADAPTER_NOT_CONFIGURED");

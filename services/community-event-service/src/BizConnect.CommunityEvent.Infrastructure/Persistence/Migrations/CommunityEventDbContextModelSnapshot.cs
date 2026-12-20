@@ -1303,6 +1303,19 @@ namespace BizConnect.CommunityEvent.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<string>("EligibilitySnapshotError")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("eligibility_snapshot_error");
+
+                    b.Property<DateTimeOffset?>("EligibilitySnapshotFailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eligibility_snapshot_failed_at");
+
+                    b.Property<int>("EligibilitySnapshotFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("eligibility_snapshot_failures");
+
                     b.Property<DateTimeOffset?>("EligibilitySnapshottedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("eligibility_snapshotted_at");

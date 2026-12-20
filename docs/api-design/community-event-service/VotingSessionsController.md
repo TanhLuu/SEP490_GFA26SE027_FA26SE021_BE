@@ -16,7 +16,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 5 | `POST` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/open` | `Open` | [Chi tiết](#5-post-apitenantstenantidvoting-sessionssessionidopen) |
 | 6 | `POST` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/close` | `Close` | [Chi tiết](#6-post-apitenantstenantidvoting-sessionssessionidclose) |
 | 7 | `POST` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/cancel` | `Cancel` | [Chi tiết](#7-post-apitenantstenantidvoting-sessionssessionidcancel) |
-| 8 | `POST` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/publish-results` | `Publish` | [Chi tiết](#8-post-apitenantstenantidvoting-sessionssessionidpublish-results) |
+| 8 | `POST` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/voter-list` | `TakeVoterList` | [Chi tiết](#8-post-apitenantstenantidvoting-sessionssessionidvoter-list) |
 | 9 | `GET` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/results` | `Results` | [Chi tiết](#9-get-apitenantstenantidvoting-sessionssessionidresults) |
 | 10 | `GET` | `/api/tenants/{tenantId}/voting-sessions/{sessionId}/participants` | `Participants` | [Chi tiết](#10-get-apitenantstenantidvoting-sessionssessionidparticipants) |
 | 11 | `GET` | `/api/tenants/{tenantId}/voting-sessions/available` | `Available` | [Chi tiết](#11-get-apitenantstenantidvoting-sessionsavailable) |
@@ -127,7 +127,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -153,6 +157,10 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
@@ -272,6 +280,8 @@ Action: `List`.
 
 Đọc/tra cứu thao tác `List` của `VotingSessionsController`. Luồng được xử lý bởi `GetVotingSessionsQuery`.
 
+Truy vấn đọc của người quản lý không yêu cầu tính năng `VOTING` của gói, để xem lại phiên cũ sau khi gói thay đổi.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -321,7 +331,8 @@ Schema `PageResult` (ví dụ):
       "opensAt": "2026-11-22T09:00:00+07:00",
       "closesAt": "2026-11-22T17:00:00+07:00",
       "closedAt": "2026-11-22T15:00:00+07:00",
-      "hasVoted": false
+      "hasVoted": false,
+      "phase": "CLOSED"
     }
   ],
   "totalCount": 1,
@@ -340,6 +351,7 @@ Schema `PageResult` (ví dụ):
 | `items[].closesAt` | Hạn nhận phiếu theo lịch | `string (ISO-8601)` | Không nullable theo kiểu | Sau `opensAt` | `"2026-11-22T17:00:00+07:00"` |
 | `items[].closedAt` | Thời điểm máy chủ ghi nhận đóng phiên | `string (ISO-8601)` | Cho phép null | Có thể khác `closesAt` | `"2026-11-22T15:00:00+07:00"` |
 | `items[].hasVoted` | Trường `HasVoted` của `PageResult` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
+| `items[].phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Cho phép null | Giá trị như `VotingDto.phase` | `"CLOSED"` |
 | `totalCount` | Tổng số phần tử | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -453,6 +465,8 @@ Action: `Get`.
 
 Đọc/tra cứu thao tác `Get` của `VotingSessionsController`. Luồng được xử lý bởi `GetVotingSessionQuery`.
 
+Truy vấn đọc của người quản lý không yêu cầu tính năng `VOTING` của gói, để xem lại phiên cũ sau khi gói thay đổi.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -514,7 +528,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -540,6 +558,10 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
@@ -746,7 +768,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -772,6 +798,10 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
@@ -901,6 +931,8 @@ Thực hiện thao tác `Open` của `VotingSessionsController`. Luồng đượ
 
 Mở phiên khóa cấu hình. Danh sách bỏ phiếu được chốt tại thời điểm bắt đầu (`opensAt`): nếu đã qua giờ bắt đầu thì chốt ngay, nếu chưa thì tiến trình nền chốt đúng lúc bắt đầu từ các hội viên còn hiệu lực khi đó; `eligibilitySnapshottedAt` là null cho đến lúc chốt. Thông báo mời bỏ phiếu (`VOTING_OPENED`) gửi khi chốt danh sách. Bản nháp đã quá thời điểm đóng không mở được (`COMMUNITY_TIME_EXPIRED`). Một ngày trước khi đóng, doanh nghiệp chưa bỏ phiếu nhận nhắc nhở (`VOTING_UPDATED`) nếu phiên kéo dài hơn một ngày.
 
+Mở trước `opensAt` chỉ khóa cấu hình (`phase = SCHEDULED`). Lúc `opensAt`, worker kiểm tra gói còn tính năng `VOTING` rồi chốt danh sách bằng token dịch vụ (không cần người đăng nhập) và gửi `VOTING_OPENED`. Gói đã tắt biểu quyết thì không chốt, không mời hội viên và ghi `VOTING_DISABLED` lên phiên. Chốt thất bại thì phiên ở `PREPARING`, lỗi được ghi lên phiên và người quản lý có thể chốt ngay qua mục 8; đến `closesAt` vẫn chưa chốt thì phiên tự hủy.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -969,7 +1001,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -995,6 +1031,10 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
@@ -1126,6 +1166,8 @@ Action: `Close`.
 
 Đóng phiên đang mở. Với `PUBLISHED_AFTER_CLOSE`, kết quả tổng hợp được công bố trong cùng giao dịch và `publishedAt` bằng `closedAt`. Với `INTERNAL_ONLY`, `publishedAt` là null. Worker áp dụng cùng quy tắc khi phiên hết giờ. Đóng trước `closesAt` (đóng sớm) phải có lý do: lý do lưu ở `closeReason` và gửi kèm thông báo `VOTING_UPDATED` cho hội viên đủ điều kiện. Phiên chưa đến giờ bắt đầu không đóng được, chỉ hủy.
 
+Không yêu cầu tính năng `VOTING` của gói: phiên đang mở vẫn kết thúc được khi gói thay đổi.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1196,7 +1238,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -1222,6 +1268,10 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
@@ -1344,6 +1394,8 @@ Thực hiện thao tác `Cancel` của `VotingSessionsController`. Luồng đư�
 
 Hủy bản nháp không cần lý do. Hủy phiên đang mở phải có lý do (`cancellationReason`): phiếu đã bỏ được giữ để đối chiếu nhưng kết quả không bao giờ được công bố; hội viên đủ điều kiện nhận thông báo `VOTING_UPDATED` kèm lý do.
 
+Không yêu cầu tính năng `VOTING` của gói: phiên đang mở vẫn kết thúc được khi gói thay đổi.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1414,7 +1466,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -1440,6 +1496,10 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
@@ -1551,22 +1611,24 @@ sequenceDiagram
 
 </details>
 
-## 8. POST /api/tenants/{tenantId}/voting-sessions/{sessionId}/publish-results
+## 8. POST /api/tenants/{tenantId}/voting-sessions/{sessionId}/voter-list
 
-Action: `Publish`.
+Action: `TakeVoterList`.
 
 ### Overview
 
-Công bố kết quả cho phiên `PUBLISHED_AFTER_CLOSE` đã đóng theo quy tắc cũ và còn `publishedAt = null`. Các phiên đóng theo quy tắc hiện tại tự công bố ngay khi đóng.
+Chốt danh sách cử tri ngay cho phiên đang mở đã đến `opensAt` nhưng chưa có danh sách (`phase = PREPARING`), ví dụ khi dịch vụ hội viên tạm lỗi lúc bắt đầu. Bình thường worker tự chốt lúc `opensAt` và thử lại khoảng 15 giây một lần; endpoint này cho người quản lý thử ngay thay vì chờ.
+
+Danh sách gồm mọi hội viên còn hiệu lực tại thời điểm chốt (tối đa 10.000). Chốt thành công gửi `VOTING_OPENED` cho đúng danh sách đã chốt. Endpoint dùng chung khóa phiên với worker: lần đến sau thấy danh sách đã có và trả phiên như hiện tại, không chốt lại và không gửi thông báo lần hai. Khi tra cứu hội viên thất bại, lỗi được ghi lên phiên (`eligibilitySnapshotFailures`, `eligibilitySnapshotFailedAt`, `eligibilitySnapshotError`) rồi trả về cho người gọi.
 
 ### API Specification
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | HTTP method | `POST` |
-| Route tại service | `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/publish-results` |
-| URL service (Compose Development) | `http://localhost:5401/api/tenants/{tenantId}/voting-sessions/{sessionId}/publish-results` |
-| URL Gateway | `http://localhost:5001/community-event/api/tenants/{tenantId}/voting-sessions/{sessionId}/publish-results` |
+| Route tại service | `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/voter-list` |
+| URL service (Compose Development) | `http://localhost:5401/api/tenants/{tenantId}/voting-sessions/{sessionId}/voter-list` |
+| URL Gateway | `http://localhost:5001/community-event/api/tenants/{tenantId}/voting-sessions/{sessionId}/voter-list` |
 | Xác thực / permission | Công khai theo metadata ASP.NET. |
 | Content-Type request | Không có body JSON |
 | HTTP thành công | 200 |
@@ -1576,20 +1638,21 @@ Kiểm tra quyền truy cập:
 | Quyền/điều kiện truy cập |
 | --- |
 | `COMMUNITY_VOTING_MANAGE` |
+| `Tính năng VOTING của gói nền tảng` |
 | `Quyền truy cập đúng hiệp hội` |
 
 ### Request sample
 
 ```http
-POST /api/tenants/11111111-1111-4111-8111-111111111111/voting-sessions/11111111-1111-4111-8111-111111111111/publish-results HTTP/1.1
+POST /api/tenants/11111111-1111-4111-8111-111111111111/voting-sessions/11111111-1111-4111-8111-111111111111/voter-list HTTP/1.1
 Host: localhost:5401
 Accept: application/json
 ```
 
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
 | --- | --- | --- | --- | --- |
-| `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/publish-results` |
-| `sessionId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/publish-results` |
+| `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/voter-list` |
+| `sessionId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/voting-sessions/{sessionId:guid}/voter-list` |
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
@@ -1620,7 +1683,11 @@ Schema `VotingDto` (ví dụ):
       "sortOrder": 1
     }
   ],
-  "minimumTurnoutPercent": null
+  "minimumTurnoutPercent": null,
+  "phase": "DRAFT",
+  "eligibilitySnapshotFailures": 0,
+  "eligibilitySnapshotFailedAt": null,
+  "eligibilitySnapshotError": null
 }
 ```
 
@@ -1646,37 +1713,30 @@ Schema `VotingDto` (ví dụ):
 | `options[].optionText` | Trường `OptionText` của `VotingDto` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `options[].sortOrder` | Trường `SortOrder` của `VotingDto` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `minimumTurnoutPercent` | Trường `MinimumTurnoutPercent` của `VotingDto` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SCHEDULED`, `PREPARING`, `VOTING`, `CLOSED`, `CANCELLED`; không xét `closesAt` | `"DRAFT"` |
+| `eligibilitySnapshotFailures` | Số lần chốt danh sách cử tri thất bại | `integer` | Không nullable theo kiểu | Từ 0; không tăng sau khi đã chốt | `0` |
+| `eligibilitySnapshotFailedAt` | Thời điểm lần chốt thất bại gần nhất | `string (ISO-8601)` | Cho phép null | Null khi chưa thất bại lần nào | `null` |
+| `eligibilitySnapshotError` | Mã lỗi của lần chốt thất bại gần nhất | `string` | Cho phép null | `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED` | `null` |
 
 ### Validation
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 404 | `NotFoundException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `CryptographicException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `CryptographicException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ExternalDependencyUnavailableException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `NotSupportedException` | A supported relational provider is required. |
-| Theo middleware | `UnauthenticatedException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `UnauthenticatedException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `VotingStateException` | Results cannot be published. |
+| 401 | `UnauthenticatedException` | Chưa đăng nhập. |
+| 403 | `ForbiddenException` | Thiếu `COMMUNITY_VOTING_MANAGE` hoặc sai hiệp hội. |
+| 403 | `VOTING_DISABLED` | Gói của hiệp hội hiện không có tính năng biểu quyết. |
+| 404 | `NotFoundException` | Không tìm thấy phiên trong hiệp hội. |
+| 409 | `VOTING_VOTER_LIST_NOT_DUE` | Phiên không đang mở, chưa đến `opensAt` hoặc đã qua `closesAt`. |
+| 503 | `ExternalDependencyUnavailableException` | Dịch vụ hội viên không phản hồi; ghi `MEMBERSHIP_DIRECTORY_UNAVAILABLE` lên phiên. |
+| 503 | `COMMUNITY_LOOKUP_TOO_LARGE` | Hiệp hội vượt 10.000 hội viên của một phiên; ghi cùng mã lên phiên. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
 {
-  "status": 403,
-  "title": "Access denied"
+  "status": 409,
+  "title": "Conflict",
+  "code": "VOTING_VOTER_LIST_NOT_DUE"
 }
 ```
 
@@ -1684,7 +1744,7 @@ Chi tiết shape/mapping lỗi chung theo middleware của service; một số n
 
 ### Activity Diagram
 
-![Activity Diagram](diagrams/VotingSessionsController-Publish-92e491481487-activity.svg)
+![Activity Diagram](diagrams/VotingSessionsController-TakeVoterList-9edc2b8562a7-activity.svg)
 
 <details><summary>Nguồn Mermaid</summary>
 
@@ -1695,9 +1755,9 @@ flowchart TD
     Start --> N0
     N1["ASP.NET: route và model binding"]
     N0 --> N1
-    N2["VotingSessionsController.Publish"]
+    N2["VotingSessionsController.TakeVoterList"]
     N1 --> N2
-    N3["PublishVotingResultsCommandHandler.Handle"]
+    N3["TakeVoterListCommandHandler.Handle"]
     N2 --> N3
     N4["Kiểm tra điều kiện nghiệp vụ"]
     N3 --> N4
@@ -1721,14 +1781,14 @@ flowchart TD
 
 ### Sequence Diagram
 
-![Sequence Diagram](diagrams/VotingSessionsController-Publish-92e491481487-sequence.svg)
+![Sequence Diagram](diagrams/VotingSessionsController-TakeVoterList-9edc2b8562a7-sequence.svg)
 
 Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
 
 | Thành phần | Method |
 | --- | --- |
-| VotingSessionsController | `Publish` |
-| PublishVotingResultsCommandHandler | `Handle` |
+| VotingSessionsController | `TakeVoterList` |
+| TakeVoterListCommandHandler | `Handle` |
 | VotingAccess | `WithLockAsync` |
 | VotingStore | `WithLockedAsync` |
 
@@ -1739,11 +1799,11 @@ sequenceDiagram
     autonumber
     participant P0 as Client
     participant P1 as VotingSessionsController
-    participant P2 as PublishVotingResultsCommandHandler
+    participant P2 as TakeVoterListCommandHandler
     participant P3 as VotingAccess
     participant P4 as VotingStore
     participant P5 as PostgreSQL
-    P0->>P1: POST Publish
+    P0->>P1: POST TakeVoterList
     P1->>P2: Handle
     P2->>P3: WithLockAsync
     P3->>P4: WithLockedAsync
@@ -1763,6 +1823,8 @@ Action: `Results`.
 ### Overview
 
 Đọc/tra cứu thao tác `Results` của `VotingSessionsController`. Luồng được xử lý bởi `GetVotingResultsQuery`.
+
+Truy vấn đọc của người quản lý không yêu cầu tính năng `VOTING` của gói, để xem lại phiên cũ sau khi gói thay đổi.
 
 ### API Specification
 
@@ -1959,6 +2021,8 @@ Action: `Participants`.
 
 Đọc/tra cứu thao tác `Participants` của `VotingSessionsController`. Luồng được xử lý bởi `GetVotingParticipantsQuery`.
 
+Truy vấn đọc của người quản lý không yêu cầu tính năng `VOTING` của gói, để xem lại phiên cũ sau khi gói thay đổi.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -2138,6 +2202,8 @@ Action: `Available`.
 
 Đọc/tra cứu thao tác `Available` của `VotingSessionsController`. Luồng được xử lý bởi `GetAvailableVotingSessionsQuery`.
 
+Chỉ `BUSINESS_OWNER` có công ty. 403 có `code`: `VOTING_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `VOTING_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực), `VOTING_DISABLED` (danh sách chờ bỏ phiếu khi gói không có biểu quyết). Sai hiệp hội trả 403 không mã.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -2181,7 +2247,8 @@ Schema `PageResult` (ví dụ):
       "opensAt": "2026-11-22T09:00:00+07:00",
       "closesAt": "2026-11-22T17:00:00+07:00",
       "closedAt": "2026-11-22T15:00:00+07:00",
-      "hasVoted": false
+      "hasVoted": false,
+      "phase": "CLOSED"
     }
   ],
   "totalCount": 1,
@@ -2200,6 +2267,7 @@ Schema `PageResult` (ví dụ):
 | `items[].closesAt` | Hạn nhận phiếu theo lịch | `string (ISO-8601)` | Không nullable theo kiểu | Sau `opensAt` | `"2026-11-22T17:00:00+07:00"` |
 | `items[].closedAt` | Thời điểm máy chủ ghi nhận đóng phiên | `string (ISO-8601)` | Cho phép null | Có thể khác `closesAt` | `"2026-11-22T15:00:00+07:00"` |
 | `items[].hasVoted` | Trường `HasVoted` của `PageResult` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
+| `items[].phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Cho phép null | Giá trị như `VotingDto.phase` | `"CLOSED"` |
 | `totalCount` | Tổng số phần tử | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -2329,6 +2397,8 @@ Action: `Participation`.
 
 Đọc/tra cứu thao tác `Participation` của `VotingSessionsController`. Luồng được xử lý bởi `GetVotingParticipationQuery`.
 
+Chỉ `BUSINESS_OWNER` có công ty. 403 có `code`: `VOTING_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `VOTING_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực), `VOTING_NOT_ELIGIBLE` (doanh nghiệp không có trong danh sách đã chốt). Sai hiệp hội trả 403 không mã.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -2384,7 +2454,8 @@ Schema `VotingParticipationDto` (ví dụ):
   "cancellationReason": null,
   "closeReason": "Đại hội kết thúc sớm.",
   "resultVisibility": "PUBLISHED_AFTER_CLOSE",
-  "publishedAt": "2026-11-22T15:00:00+07:00"
+  "publishedAt": "2026-11-22T15:00:00+07:00",
+  "phase": "CLOSED"
 }
 ```
 
@@ -2410,6 +2481,7 @@ Schema `VotingParticipationDto` (ví dụ):
 | `closeReason` | Lý do đóng sớm | `string` | Cho phép null | Đóng trước `closesAt` | `"Đại hội kết thúc sớm."` |
 | `resultVisibility` | Phạm vi xem kết quả | `enum (string)` | Cho phép null | `INTERNAL_ONLY` hoặc `PUBLISHED_AFTER_CLOSE` | `"PUBLISHED_AFTER_CLOSE"` |
 | `publishedAt` | Thời điểm công bố cho hội viên | `string (ISO-8601)` | Cho phép null | Để trống khi chưa công bố hoặc chỉ dùng nội bộ | `"2026-11-22T15:00:00+07:00"` |
+| `phase` | Giai đoạn do Backend tính tại thời điểm đọc | `enum (string)` | Cho phép null | Giá trị như `VotingDto.phase` | `"CLOSED"` |
 
 ### Validation
 
@@ -2536,6 +2608,8 @@ Action: `Cast`.
 ### Overview
 
 Thực hiện thao tác `Cast` của `VotingSessionsController`. Luồng được xử lý bởi `CastVoteCommand`.
+
+Chỉ `BUSINESS_OWNER` có công ty. 403 có `code`: `VOTING_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `VOTING_MEMBERSHIP_REQUIRED` (không có hội viên còn hiệu lực), `VOTING_DISABLED`, `VOTING_NOT_ELIGIBLE`. Sai hiệp hội trả 403 không mã.
 
 ### API Specification
 

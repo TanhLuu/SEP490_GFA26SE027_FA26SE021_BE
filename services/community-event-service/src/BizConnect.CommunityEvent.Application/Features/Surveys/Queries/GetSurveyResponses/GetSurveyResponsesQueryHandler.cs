@@ -14,7 +14,7 @@ public sealed class GetSurveyResponsesQueryHandler(ISurveyResultStore results, I
             if (survey is null) throw new NotFoundException();
             // Never expose identity, response links or precise submission times
             // of an anonymous survey, even if legacy rows have identity values.
-            if (survey.AnonymousResponse) throw new ForbiddenException();
+            if (survey.AnonymousResponse) throw new ForbiddenException(SurveyCodes.AnonymousResponses);
             return results.ResponsesAsync(request.TenantId, survey.SurveyId, request.Page, ct);
         }, ct);
         IReadOnlyList<ParticipantName> directory = [];

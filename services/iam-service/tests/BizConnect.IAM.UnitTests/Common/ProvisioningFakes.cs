@@ -13,8 +13,12 @@ public sealed class FakeLedger : IProvisioningLedger
     public Task<T> InLockAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct) => work(ct);
     public Task<T> WithSavepointAsync<T>(Func<CancellationToken, Task<T>> effects, Func<Exception, CancellationToken, Task> recordFailure, CancellationToken ct) => effects(ct);
     public Task<InboxMessage?> InboxAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Inbox.FirstOrDefault(m => m.EventId == eventId));
-    public Task<IReadOnlyList<InboxMessage>> ProcessedAsync(string eventType, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<InboxMessage>>(Inbox.Where(m => m.EventType == eventType && m.Status == InboxMessageStatus.PROCESSED).ToList());
+    public Task<IReadOnlyList<InboxMessage>> ProcessedForAggregateAsync(string eventType, Guid aggregateId, CancellationToken ct) =>
+        Processed(eventType, m => m.AggregateId == aggregateId);
+    public Task<IReadOnlyList<InboxMessage>> ProcessedForAccountAsync(string eventType, Guid accountId, CancellationToken ct) =>
+        Processed(eventType, m => m.Payload.RootElement.TryGetProperty("accountId", out var id) && id.GetGuid() == accountId);
+    private Task<IReadOnlyList<InboxMessage>> Processed(string eventType, Func<InboxMessage, bool> about) =>
+        Task.FromResult<IReadOnlyList<InboxMessage>>(Inbox.Where(m => m.EventType == eventType && m.Status == InboxMessageStatus.PROCESSED && about(m)).ToList());
     public void AddInbox(InboxMessage message) => Inbox.Add(message);
     public Task SaveAsync(CancellationToken ct) { Saves++; return Task.CompletedTask; }
 }

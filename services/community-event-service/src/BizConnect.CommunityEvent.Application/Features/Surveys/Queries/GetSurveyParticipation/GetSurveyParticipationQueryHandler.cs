@@ -20,7 +20,7 @@ public sealed class GetSurveyParticipationQueryHandler(ISender sender, ISurveySt
             throw new NotFoundException();
         var reader = await sender.Send(new ResolveSurveyReaderQuery(tenantId), ct);
         if (!SurveyWorkflowRules.Matches(survey, reader))
-            throw new ForbiddenException();
+            throw new ForbiddenException(SurveyCodes.NotInAudience);
         var companyId = reader.CompanyId!.Value;
         var now = clock.GetUtcNow();
         var status = SurveyRules.DisplayStatus(survey, now);

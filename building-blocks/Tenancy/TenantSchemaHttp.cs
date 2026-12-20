@@ -20,64 +20,61 @@ public sealed class PlatformStorageAuthenticationOptions : AuthenticationSchemeO
     public string Audience { get; set; } = "";
     /// <summary>The only accepted scope, e.g. <c>community.tenant-storage.manage</c>.</summary>
     public string Scope { get; set; } = "";
+    /// <summary>When false, a token without <c>tenant_id</c> is accepted for a call about the platform itself; a present
+    /// <c>tenant_id</c> must still be valid and becomes the <c>platform.tenant</c> claim. Default: required.</summary>
+    public bool RequireTenant { get; set; } = true;
+    /// <summary>Fixed claims added to every authenticated caller of this scheme, e.g. a producer name.</summary>
+    public IList<KeyValuePair<string, string>> Claims { get; } = [];
 }
 
-/// <summary>Platform machine trust for association storage provisioning only. Never accepts end-user or
+/// <summary>Platform machine trust: each scheme accepts exactly one scope (association storage provisioning by default,
+/// see <see cref="TenantSchemaHttp.AddPlatformServiceAuthentication"/> for others). Never accepts end-user or
 /// header-declared authority. Trust settings: <c>PlatformServiceAuthentication:Issuer|KeyId|PublicKeyPem</c>.</summary>
 public sealed class PlatformStorageAuthentication(IOptionsMonitor<PlatformStorageAuthenticationOptions> options, ILoggerFactory logger,
     UrlEncoder encoder, IConfiguration config) : AuthenticationHandler<PlatformStorageAuthenticationOptions>(options, logger, encoder)
 {
     public const string SchemeName = "PlatformService";
 
-    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var headers = Request.Headers.Authorization;
-        if (headers.Count == 0) return AuthenticateResult.NoResult();
-        if (headers.Count != 1 || !headers[0]!.StartsWith("Bearer ", StringComparison.Ordinal) || headers[0]!.Length > 8199)
-            return AuthenticateResult.Fail("Invalid service authentication.");
-        var issuer = config["PlatformServiceAuthentication:Issuer"];
-        var kid = config["PlatformServiceAuthentication:KeyId"];
-        var pem = config["PlatformServiceAuthentication:PublicKeyPem"];
-        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem) || string.IsNullOrWhiteSpace(Options.Audience) || string.IsNullOrWhiteSpace(Options.Scope))
-            return AuthenticateResult.Fail("Platform service trust is not configured.");
-        using var rsa = RSA.Create();
-        try
+        var shared = new BizConnect.Auth.ServiceTokenAuthenticationOptions
         {
-            if (!pem.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal)) throw new CryptographicException();
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048) throw new CryptographicException();
-        }
-        catch (Exception e) when (e is ArgumentException or CryptographicException)
-        { return AuthenticateResult.Fail("Invalid service trust."); }
-        var result = await new JsonWebTokenHandler { MaximumTokenSizeInBytes = 8192 }.ValidateTokenAsync(headers[0]![7..], new()
+            Section = "PlatformServiceAuthentication",
+            Audience = Options.Audience,
+            Subject = "platform-tenant-service",
+            Scope = Options.Scope,
+            ScopeIsSpaceSeparatedList = true,
+            EmitScopeClaim = true,
+            RequireTenant = Options.RequireTenant,
+            TrustNotConfiguredMessage = "Platform service trust is not configured.",
+            InvalidHeaderMessage = "Invalid service authentication.",
+            InvalidTrustMessage = "Invalid service trust.",
+            InvalidTokenMessage = "Invalid service authentication."
+        };
+        shared.Bindings.Add(new BizConnect.Auth.ServiceTokenBinding
         {
-            RequireSignedTokens = true, RequireExpirationTime = true, ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } },
-            ValidAlgorithms = [SecurityAlgorithms.RsaSha256], ValidTypes = ["JWT"], TryAllIssuerSigningKeys = false,
-            ValidateIssuer = true, ValidIssuer = issuer, ValidateAudience = true, ValidAudience = Options.Audience,
-            ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(15), IncludeTokenOnFailedValidation = false
+            SourceClaim = "tenant_id",
+            OutputClaim = "platform.tenant",
+            Kind = BizConnect.Auth.ServiceTokenBindingKind.OptionalTenant,
+            FailureMessage = "A signed tenant scope is required."
         });
-        if (!result.IsValid || result.SecurityToken is not JsonWebToken token || token.Kid != kid
-            || token.Subject != "platform-tenant-service" || !token.TryGetPayloadValue<string>("service", out var service) || service != token.Subject
-            || token.TryGetPayloadValue<string>("sid", out _) || token.TryGetPayloadValue<string>("sst", out _)
-            || !token.TryGetPayloadValue<string>("scope", out var scopes) || !scopes.Split(' ').Contains(Options.Scope)
-            || !token.TryGetPayloadValue<string>("jti", out var tokenId) || !Guid.TryParse(tokenId, out var id) || id == Guid.Empty
-            || !token.TryGetPayloadValue<long>("iat", out var issued) || !token.TryGetPayloadValue<long>("nbf", out var begins)
-            || !token.TryGetPayloadValue<long>("exp", out var expires) || issued != begins || expires <= issued || expires - issued > 300
-            || issued > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 15)
-            return AuthenticateResult.Fail("Invalid service authentication.");
-        if (!token.TryGetPayloadValue<string>("tenant_id", out var tenant) || !Guid.TryParse(tenant, out var tenantId) || tenantId == Guid.Empty)
-            return AuthenticateResult.Fail("A signed tenant scope is required.");
-        return AuthenticateResult.Success(new(new ClaimsPrincipal(new ClaimsIdentity(
-            [new("sub", service), new("scope", Options.Scope), new("platform.tenant", tenantId.ToString("D"))], SchemeName)), SchemeName));
+        foreach (var claim in Options.Claims)
+            shared.Claims.Add(claim);
+        return BizConnect.Auth.ServiceTokenAuthenticationCore.AuthenticateAsync(Context, config, shared, Scheme.Name, Logger);
     }
 }
 
 public static class TenantSchemaHttp
 {
     public static AuthenticationBuilder AddPlatformStorageAuthentication(this IServiceCollection services, string audience, string scope) =>
+        services.AddPlatformServiceAuthentication(PlatformStorageAuthentication.SchemeName, audience, scope);
+
+    /// <summary>Another Platform machine scheme with its own single scope, for an endpoint that must not accept the
+    /// storage scope (or vice versa): one scope per purpose, so a token for one purpose opens nothing else.</summary>
+    public static AuthenticationBuilder AddPlatformServiceAuthentication(this IServiceCollection services, string schemeName, string audience,
+        string scope, Action<PlatformStorageAuthenticationOptions>? configure = null) =>
         services.AddAuthentication().AddScheme<PlatformStorageAuthenticationOptions, PlatformStorageAuthentication>(
-            PlatformStorageAuthentication.SchemeName, options => { options.Audience = audience; options.Scope = scope; });
+            schemeName, options => { options.Audience = audience; options.Scope = scope; configure?.Invoke(options); });
 
     /// <summary><c>POST api/internal/tenant-storage/{tenantId}</c>: makes the association's storage ready. Idempotent:
     /// creates or upgrades the association's schema and answers READY only when complete.

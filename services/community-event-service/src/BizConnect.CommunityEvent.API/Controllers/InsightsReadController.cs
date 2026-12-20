@@ -1,5 +1,6 @@
 using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadEngagementSignals;
 using BizConnect.CommunityEvent.Application.Features.Insights;
+using BizConnect.Insights;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ namespace BizConnect.CommunityEvent.API.Controllers;
 [ApiController, Authorize(AuthenticationSchemes = "InsightsRead"), Route("api/internal/insights")]
 public sealed class InsightsReadController(ISender mediator) : ControllerBase
 {
-    private bool Scope(Guid? tenant) => User.FindFirst("insights.read.tenant")?.Value == (tenant?.ToString("D") ?? "PLATFORM");
+    private bool Scope(Guid? tenant) => InsightEvidenceRequests.MatchesScope(User, tenant);
     [HttpGet("engagement-signals/{companyId:guid}")]
     public async Task<IActionResult> EngagementSignals(Guid companyId, Guid tenantId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct, Guid? membershipId = null, [FromQuery] string? membershipPeriods = null)
     {
@@ -37,5 +38,5 @@ public sealed class InsightsReadController(ISender mediator) : ControllerBase
     }
 
     // Any policy window up to a year, in UTC, ending no later than now.
-    private static bool SignalWindow(Guid tenant, Guid company, DateTimeOffset start, DateTimeOffset end) => tenant != Guid.Empty && company != Guid.Empty && start.Offset == TimeSpan.Zero && end.Offset == TimeSpan.Zero && start < end && end - start <= TimeSpan.FromDays(366) && end <= DateTimeOffset.UtcNow.AddMinutes(1);
+    private static bool SignalWindow(Guid tenant, Guid company, DateTimeOffset start, DateTimeOffset end) => InsightEvidenceRequests.IsValidSignalWindow(tenant, company, start, end);
 }

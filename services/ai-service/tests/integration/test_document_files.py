@@ -207,3 +207,27 @@ async def test_rejected_uploads_never_write_context_or_call_models(
     assert response.json()["code"] == code, response.text
     assert (await stored(ai_host, tenant))[1] == (0, 0, 0)
     assert not ai_host.models.calls
+
+
+async def test_docx_limit_counts_file_bytes_without_multipart_headers(ai_host):
+    from io import BytesIO
+    from zipfile import ZipFile, ZIP_STORED
+
+    tenant = await ai_host.tenant()
+    document = Document()
+    document.add_paragraph(ANSWER)
+    data = docx_bytes(document)
+    limit = 10 * 1024 * 1024
+
+    def padded(size):
+        stream = BytesIO(data)
+        with ZipFile(stream, "a") as archive:
+            archive.writestr("word/media/photo.bin", bytes(size), ZIP_STORED)
+        return stream.getvalue()
+
+    remaining = limit - len(padded(0))
+    for extra in (0, 1):
+        payload = padded(remaining + extra)
+        assert len(payload) == limit + extra
+        response, _ = await upload(ai_host, tenant, payload, "full.docx", MIME)
+        assert response.status_code == (413 if extra else 200), response.text

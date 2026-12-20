@@ -114,6 +114,22 @@ public enum VotingSessionStatus
     CANCELLED
 }
 
+/// <summary>Where a session stands at a given moment. OPEN covers three of these, told apart by the start and the voter list;
+/// the stored status stays the lifecycle, this is only what it means now. Past the closing time an OPEN session keeps its
+/// phase until the system closes it (or cancels it without a voter list); clients stop taking votes at <c>closesAt</c>.</summary>
+[JsonConverter(typeof(CommunityStringEnumConverter<VotingPhase>))]
+public enum VotingPhase
+{
+    DRAFT,
+    /// <summary>Opened ahead of its start: configuration locked, nobody can vote yet.</summary>
+    SCHEDULED,
+    /// <summary>Started, but the voter list is not taken yet; nobody can vote until it is.</summary>
+    PREPARING,
+    VOTING,
+    CLOSED,
+    CANCELLED
+}
+
 [JsonConverter(typeof(CommunityStringEnumConverter<VotingResultVisibility>))]
 public enum VotingResultVisibility
 {

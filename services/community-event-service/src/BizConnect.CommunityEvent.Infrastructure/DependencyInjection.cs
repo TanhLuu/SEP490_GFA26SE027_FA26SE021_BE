@@ -118,7 +118,6 @@ internal static class IntegrationRegistration
         services.AddHttpClient(nameof(NoticeAudienceDirectory), http => http.Timeout = TimeSpan.FromSeconds(5)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["Authorization"]);
         services.AddScoped<NoticeAudienceDirectory>();
         services.AddScoped<Application.Features.Notices.INoticeAudienceDirectory>(sp => sp.GetRequiredService<NoticeAudienceDirectory>());
-        services.AddScoped<IMemberOwnerDirectory>(sp => sp.GetRequiredService<NoticeAudienceDirectory>());
         services.AddHttpClient(nameof(NoticeDeliveryClient), http => http.Timeout = TimeSpan.FromSeconds(15)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(["X-Community-Delivery-Credential"]);
         services.AddScoped<Application.Features.Notices.INoticeDeliveryClient, NoticeDeliveryClient>();
         services.AddHostedService<NoticeDeliveryWorker>();

@@ -154,3 +154,35 @@ def english_focus(hits, question):
             if len(found) > 4:
                 return ()
     return tuple(found.values())
+
+
+# Only translate a numbered label when the source and question agree on
+# both its meaning and ID. Never infer an entity type from the question.
+_RECORD_LABELS = {
+    "station": "trạm", "warehouse": "kho", "store": "cửa hàng",
+    "section": "mục", "chapter": "chương", "article": "điều",
+    "machine": "máy", "line": "dây chuyền", "room": "phòng",
+    "contract": "hợp đồng", "project": "dự án", "order": "đơn hàng",
+}
+
+
+def record_identifier(question, number):
+    """A requested warehouse number must not match a duration or another entity's ID."""
+    if number:
+        for english, label in _RECORD_LABELS.items():
+            if re.search(rf"\b{label} {number}\b", question, re.I):
+                return f"{english} {number}"
+    return None
+
+
+def translate_record_label(source, question, text):
+    match = re.match(r"([A-Za-z]+) (\d+)\b", source)
+    if not match:
+        return text
+    label = _RECORD_LABELS.get(match[1].lower())
+    if not label:
+        return text
+    target = f"{label} {match[2]}"
+    if not re.search(rf"\b{re.escape(target)}\b", question, re.I):
+        return text
+    return re.sub(rf"^{re.escape(match[0])}\b", target.capitalize(), text, flags=re.I)

@@ -40,6 +40,7 @@ async def test_live_finds_and_compares_late_policies_in_two_long_documents(live_
     body=await ask(live_host,tenant,[a,b],[a,b],
         'So sánh hội phí thường niên năm 2025 và năm 2026 trong tất cả tài liệu đã chọn, nêu rõ năm áp dụng.')
     sources={row['external_document_id']:row for row in body['citations']}
+    assert 'Bộ phận văn thư' not in body['content']
     assert set(sources)=={a,b},body['content']
     assert any('2025' in normalized(text) and '4000000' in normalized(text) for text in sources[a]['supports'])
     assert any('2026' in normalized(text) and '2000000' in normalized(text) for text in sources[b]['supports'])

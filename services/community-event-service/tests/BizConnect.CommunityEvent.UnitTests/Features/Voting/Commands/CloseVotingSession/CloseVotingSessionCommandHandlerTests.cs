@@ -80,6 +80,18 @@ public sealed class CloseVotingSessionCommandHandlerTests
     }
 
     [Fact]
+    public async Task ClosingEarlyStillWorksAfterThePackageDropsVoting()
+    {
+        var s = VotingData.Session(VotingSessionStatus.OPEN);
+        store.Seed(s);
+        boundary.Enabled = false;
+
+        var result = await Close(new(TestData.Tenant, s.VotingSessionId, "Gói đã hết hạn"));
+
+        Assert.Equal((VotingSessionStatus.CLOSED, VotingPhase.CLOSED), (result.Status, result.Phase));
+    }
+
+    [Fact]
     public Task UnknownSessionIsNotFound() =>
         Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => Close(new(TestData.Tenant, Guid.NewGuid())));
 }

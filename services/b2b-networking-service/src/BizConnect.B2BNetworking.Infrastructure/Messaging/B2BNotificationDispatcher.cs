@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using BizConnect.Http;
 using BizConnect.B2BNetworking.Application.Features.Meetings;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Rules;
@@ -20,9 +21,13 @@ public sealed class B2BNotificationSender(HttpClient client, IConfiguration conf
 {
     public async Task SendAsync(B2BNotice notice, CancellationToken ct)
     {
-        if (!Uri.TryCreate(configuration["NotificationInApp:BaseUrl"], UriKind.Absolute, out var root) ||
-            root.Scheme != "https" && !(environment.IsDevelopment() && root.Scheme == "http" && root.IsLoopback) ||
-            root.AbsolutePath != "/" || !string.IsNullOrEmpty(root.Query) || !string.IsNullOrEmpty(root.UserInfo))
+        if (!TrustedEndpoint.TryResolve(configuration["NotificationInApp:BaseUrl"], null, new TrustedEndpointOptions
+            {
+                RequireAllowedAuthority = false,
+                RejectFragment = false,
+                AllowLocalHttp = true,
+                IsDevelopment = environment.IsDevelopment()
+            }, out var root))
             throw new InvalidOperationException("B2B notification destination is not configured.");
         var key = configuration["NotificationInApp:KeyId"];
         var credential = configuration["NotificationInApp:Credential"];

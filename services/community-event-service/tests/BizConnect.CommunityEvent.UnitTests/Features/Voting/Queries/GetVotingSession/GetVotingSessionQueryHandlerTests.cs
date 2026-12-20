@@ -13,7 +13,7 @@ public sealed class GetVotingSessionQueryHandlerTests
     private readonly VotingBoundary boundary = new();
     private readonly TestAccess access = new();
 
-    private Task<VotingDto> Get(Guid id) => new GetVotingSessionQueryHandler(store, access, boundary).Handle(new(TestData.Tenant, id), default);
+    private Task<VotingDto> Get(Guid id) => new GetVotingSessionQueryHandler(store, access, boundary, new TestClock()).Handle(new(TestData.Tenant, id), default);
 
     [Fact]
     public async Task HistoryStaysReadableWhenVotingIsDisabled()

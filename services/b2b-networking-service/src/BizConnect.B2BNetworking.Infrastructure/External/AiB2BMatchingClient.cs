@@ -1,4 +1,6 @@
 using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using System.Collections.Concurrent;
@@ -173,12 +175,12 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
 
     private (Uri Root, string Token) Destination()
     {
-        var local = config["AiMatching:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(config["AiMatching:BaseUrl"], UriKind.Absolute, out var uri) ||
-            !string.Equals(uri.Authority, config["AiMatching:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) ||
-            uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            (uri.Scheme != "https" && !(local && uri.Scheme == "http" && (uri.IsLoopback || uri.Host == "ai-service"))))
-            throw NotConfigured();
+        if (!TrustedEndpoint.TryResolve(config["AiMatching:BaseUrl"], config["AiMatching:AllowedAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config["AiMatching:AllowLocalHttp"] == "true",
+                IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+                LocalHosts = ["ai-service"]
+            }, out var uri)) throw NotConfigured();
         var issuer = config["AiServiceAuthentication:Issuer"];
         var audience = config["AiServiceAuthentication:Audience"];
         var kid = config["AiServiceAuthentication:KeyId"];
@@ -187,8 +189,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
             || string.IsNullOrWhiteSpace(pem)) throw NotConfigured();
         try
         {
-            using var rsa = RSA.Create(); rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048) throw NotConfigured();
+            var signing = SigningKeys.FromPem(pem, kid);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             // Long enough for a first full pool sync of a large association.
             var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
@@ -196,8 +197,7 @@ public sealed class AiB2BMatchingClient(HttpClient http, IConfiguration config, 
                 Issuer = issuer, Audience = audience, TokenType = "JWT",
                 Claims = new Dictionary<string, object> { ["sub"] = Subject, ["service"] = Subject,
                     ["iat"] = now, ["nbf"] = now, ["exp"] = now + 300, ["jti"] = Guid.NewGuid().ToString("D") },
-                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } },
-                    SecurityAlgorithms.RsaSha256)
+                SigningCredentials = SigningKeys.Credentials(signing)
             });
             return (uri, token);
         }

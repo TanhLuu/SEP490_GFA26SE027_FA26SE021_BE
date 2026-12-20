@@ -51,8 +51,8 @@ builder.Services.AddAuthentication(NotificationAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, CompanyDeliveryAuthentication>(CompanyDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, B2BDeliveryAuthentication>(B2BDeliveryAuthentication.SchemeName, _ => { })
     .AddScheme<AuthenticationSchemeOptions, CommunityDeliveryAuthentication>(CommunityDeliveryAuthentication.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, InsightsDeliveryAuthentication>(InsightsDeliveryAuthentication.SchemeName, _ => { })
-    .AddScheme<AuthenticationSchemeOptions, PlatformDeliveryAuthentication>(PlatformDeliveryAuthentication.SchemeName, _ => { });
+    .AddScheme<AuthenticationSchemeOptions, InsightsDeliveryAuthentication>(InsightsDeliveryAuthentication.SchemeName, _ => { });
+builder.Services.AddPlatformDeliveryAuthentication();
 builder.Services.AddAuthorization(options =>
 {
     // Any active IAM account (live identity lookup), for its own inbox and notifications hub.

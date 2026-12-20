@@ -64,7 +64,7 @@ public sealed class BillingInvoiceWorker(IServiceScopeFactory scopes, RabbitMqOp
                         await ProcessAsync(envelope, ct);
                         await channel.BasicAckAsync(args.DeliveryTag, false, ct); // Only after domain or durable retry commit.
                     }
-                    catch (Exception error)when (error is JsonException or ApplicationValidationException or ConflictException)
+                    catch (Exception error)when (BizConnect.PlatformTenant.Application.Features.BillingInbox.Commands.ProcessBillingInbox.ProcessBillingInboxCommandHandler.IsPermanent(error))
                     {
                         await channel.BasicRejectAsync(args.DeliveryTag, false, ct);
                     }
@@ -74,8 +74,11 @@ public sealed class BillingInvoiceWorker(IServiceScopeFactory scopes, RabbitMqOp
                     }
                     catch (Exception)
                     {
+                        // Every other failure is already recorded for a durable retry; reaching here means even that record
+                        // could not be saved (the database is unavailable), so the message goes back to the queue rather
+                        // than to the dead-letter queue, which nothing replays.
                         await Task.Delay(TimeSpan.FromSeconds(2), ct);
-                        await channel.BasicNackAsync(args.DeliveryTag, false, !args.Redelivered, ct);
+                        await channel.BasicNackAsync(args.DeliveryTag, false, true, ct);
                     }
                 };
                 await channel.BasicConsumeAsync(options.InboxQueue, false, consumer, ct);

@@ -91,7 +91,7 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
                 waitlistClosed.Add(r.RegistrationId);
             }
 
-        // An event ends by itself at its end time, under the same rule as the organizer's "complete": no payment may
+        // An event ends only here, by itself at its end time (organizers have no "complete" action): no payment may
         // still be pending (a hold the provider is still processing waits for the next run).
         if (e.Status == EventStatus.CLOSED && now >= e.EndsAt && lifecycle.All(r => r.Status != EventRegistrationStatus.PENDING_PAYMENT))
         {

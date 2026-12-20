@@ -1,4 +1,6 @@
 using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using System.Net.Http.Headers;
@@ -18,17 +20,17 @@ public sealed class PrivateAuthorityClient(HttpClient http, IConfiguration confi
     internal DateTime Deadline => DateTime.UtcNow.Add(http.Timeout);
     public (Uri Endpoint, string Token) GetGrpcContext(string destination, string? scopeClaim = null, Guid? scopeId = null)
     {
-        var local = config["B2BAuthorities:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(config[$"B2BAuthorities:{destination}:BaseUrl"], UriKind.Absolute, out var uri) ||
-            !string.Equals(uri.Authority, config[$"B2BAuthorities:{destination}:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) ||
-            uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
-            (uri.Scheme != "https" && !(local && uri.Scheme == "http" && (uri.IsLoopback || uri.Host == destination)))) throw Unavailable();
+        if (!TrustedEndpoint.TryResolve(config[$"B2BAuthorities:{destination}:BaseUrl"], config[$"B2BAuthorities:{destination}:AllowedAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config["B2BAuthorities:AllowLocalHttp"] == "true",
+                IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+                LocalHosts = [destination]
+            }, out var uri)) throw Unavailable();
         var issuer = config["B2BServiceAuthentication:Issuer"]; var kid = config["B2BServiceAuthentication:KeyId"]; var pem = config["B2BServiceAuthentication:PrivateKeyPem"];
         if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(kid) || string.IsNullOrWhiteSpace(pem)) throw Unavailable();
         try
         {
-            using var rsa = RSA.Create(); rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048 || !(pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) || pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))) throw Unavailable();
+            var signing = SigningKeys.FromPem(pem, kid);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var claims = new Dictionary<string, object> { ["sub"] = "b2b-networking-service", ["service"] = "b2b-networking-service", ["scope"] = "b2b.lookup.read",
                 ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") };
@@ -36,7 +38,7 @@ public sealed class PrivateAuthorityClient(HttpClient http, IConfiguration confi
             var token = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(new SecurityTokenDescriptor
             {
                 Issuer = issuer, Audience = destination, TokenType = "JWT", Claims = claims,
-                SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256)
+                SigningCredentials = SigningKeys.Credentials(signing)
             });
             return (uri, token);
         }

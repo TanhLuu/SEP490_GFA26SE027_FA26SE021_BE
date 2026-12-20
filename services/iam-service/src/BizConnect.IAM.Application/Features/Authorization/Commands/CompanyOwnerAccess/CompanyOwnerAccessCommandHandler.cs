@@ -29,7 +29,7 @@ public sealed class CompanyOwnerAccessCommandHandler(IProvisioningLedger ledger,
                 || same.PayloadVersion != 1 || same.AggregateType != "Company" || same.AggregateId != command.CompanyId
                 || !JsonNode.DeepEquals(JsonNode.Parse(same.Payload.RootElement.GetRawText()), JsonNode.Parse(payload.RootElement.GetRawText()))))
                 throw new IamException("COMMAND_INTEGRITY_VIOLATION", ErrorKind.Conflict);
-            var previous = (await ledger.ProcessedAsync(EventType, cancel)).Where(x => x.AggregateId == command.CompanyId)
+            var previous = (await ledger.ProcessedForAggregateAsync(EventType, command.CompanyId, cancel))
                 .Select(x => x.Payload.Deserialize<CompanyOwnerAccessCommand>(Json)!).ToArray();
             if (previous.Any(x => x.AccountId != command.AccountId))
                 throw new IamException("COMPANY_OWNER_CONFLICT", ErrorKind.Conflict);
@@ -53,7 +53,7 @@ public sealed class CompanyOwnerAccessCommandHandler(IProvisioningLedger ledger,
                 if (!alreadyApplied)
                 {
                     // Respect existing Platform preparations; the account cannot occupy two SYSTEM contexts.
-                    var reservations = await ledger.ProcessedAsync(PlatformTenantAccessCommandHandler.EventType, effects);
+                    var reservations = await ledger.ProcessedForAccountAsync(PlatformTenantAccessCommandHandler.EventType, command.AccountId, effects);
                     if (reservations.Select(x => x.Payload.Deserialize<PlatformTenantAccessCommand>(Json)!)
                         .Where(x => x.AccountId == command.AccountId).GroupBy(x => x.TenantId)
                         .Any(g => g.MaxBy(x => x.LifecycleVersion)!.Action != "REVOKE"))

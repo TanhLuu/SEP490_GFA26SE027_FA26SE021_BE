@@ -29,9 +29,7 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseReadiness>("database", tags:
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CommunityEvent.API.GrpcServices.GrpcFaultInterceptor>());
-builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication>("InsightsRead", _ =>
-{
-});
+builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication.SchemeName, BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication.Configure);
 builder.Services.AddPlatformStorageAuthentication("community-event-service", "community.tenant-storage.manage");
 var app = builder.Build();
 if (args is ["tenant-schemas", ..])

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using BizConnect.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
@@ -18,10 +19,14 @@ public sealed class NotificationMembershipEventsClient(HttpClient client, IConfi
     {
         var key = config["NotificationMembership:KeyId"];
         var credential = config["NotificationMembership:Credential"];
-        var authority = config["NotificationMembership:AllowedAuthority"];
-        if (string.IsNullOrWhiteSpace(authority) || !Uri.TryCreate(config["NotificationMembership:BaseUrl"], UriKind.Absolute, out var uri) || uri.Scheme != "https" || !string.Equals(uri.Authority, authority, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 || key is not { Length: > 0 and <= 50 } || !key.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') || credential is not { Length: >= 32 and <= 512 } || credential.Any(char.IsWhiteSpace))
+        if (!TrustedEndpoint.TryResolve(config["NotificationMembership:BaseUrl"], config["NotificationMembership:AllowedAuthority"], TrustedEndpointOptions.HttpsOnly, out var uri) || key is not { Length: > 0 and <= 50 } || !key.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') || credential is not { Length: >= 32 and <= 512 } || credential.Any(char.IsWhiteSpace))
             throw new BusinessException(503, "MEMBERSHIP_NOTIFICATION_NOT_CONFIGURED");
-        if (!Uri.TryCreate(config["NotificationMembership:WebOrigin"], UriKind.Absolute, out var web) || !(web.Scheme == "https" || environment.IsDevelopment() && web.Scheme == "http" && web.IsLoopback) || web.AbsolutePath != "/" || web.UserInfo.Length != 0 || web.Query.Length != 0 || web.Fragment.Length != 0)
+        if (!TrustedEndpoint.TryResolve(config["NotificationMembership:WebOrigin"], null, new TrustedEndpointOptions
+            {
+                RequireAllowedAuthority = false,
+                AllowLocalHttp = true,
+                IsDevelopment = environment.IsDevelopment()
+            }, out var web))
             throw new BusinessException(503, "MEMBERSHIP_NOTIFICATION_NOT_CONFIGURED");
         return (uri, web, key, credential);
     }

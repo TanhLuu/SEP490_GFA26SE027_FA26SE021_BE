@@ -8,7 +8,7 @@ public sealed class RecordBallotCommandHandler(IVotingBallotStore ballots) : IRe
 {
     public async Task<bool> Handle(RecordBallotCommand request, CancellationToken ct)
     {
-        var eligibility = await ballots.EligibilityAsync(request.Session.VotingSessionId, request.MembershipId, ct) ?? throw new ForbiddenException();
+        var eligibility = await ballots.EligibilityAsync(request.Session.VotingSessionId, request.MembershipId, ct) ?? throw new ForbiddenException(VotingCodes.NotEligible);
         var ballot = BallotRules.Create(request.Session, request.OptionId, request.Now);
         if (!await ballots.TryMarkVotedAsync(eligibility, request.Now, ct))
             throw new ConflictException();

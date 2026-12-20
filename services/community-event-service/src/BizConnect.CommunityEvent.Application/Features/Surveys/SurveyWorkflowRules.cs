@@ -11,8 +11,10 @@ public static class SurveyWorkflowRules
     {
         if (!actor.IsAuthenticated || actor.AccountId is null)
             throw new UnauthenticatedException();
-        if (tenantId == Guid.Empty || actor.TenantId != tenantId || actor.CompanyId is null || !(actor.Role == "BUSINESS_OWNER" || (actor.Role is "CUSTOM" or "ASSOCIATION_ADMIN" && actor.Permissions.Contains(CommunityPermissions.SURVEY_RESPOND))))
+        if (tenantId == Guid.Empty || actor.TenantId != tenantId)
             throw new ForbiddenException();
+        if (actor.CompanyId is null || actor.Role != "BUSINESS_OWNER")
+            throw new ForbiddenException(SurveyCodes.RoleNotAllowed);
     }
 
     public static bool Matches(Survey survey, ContentReaderContext reader) => survey.TenantId == reader.TenantId && reader.CompanyId is not null && reader.CompanyUsable && reader.ActiveMembership && survey.Audiences.Any(a => a.AudienceType switch

@@ -11,7 +11,7 @@ _NUMBER = r'(?:[0-9]+(?:\.[0-9]+)*[a-z]?|[ivxlcdm]+)'
 _DOTTED_NUMBER = re.compile(r'(\d+(?:\.\d+)+[a-z]?)', re.I)
 _NUMBERED = re.compile(rf'({_KINDS}) ({_NUMBER})(?: (.+))?')
 _BARE_NUMBER = re.compile(rf'({_KINDS}) ({_NUMBER})')
-_REFERENCE = rf'(?P<reference>(?:phan|chuong|muc|dieu|(?:bai|lesson|chapter)(?= {_NUMBER}(?: |$))) .+?)'
+_REFERENCE = rf'(?P<reference>(?:phan|chuong|muc|dieu(?! phoi vien\b)|(?:bai|lesson|chapter)(?= {_NUMBER}(?: |$))) .+?)'
 _FILE = 'tai lieu|van ban|tep|file'
 _DOCUMENT = rf'(?:(?: trong| o| cua) (?:(?:cac|hai|ba|\d+) )?(?:{_FILE})(?: nay| dang chon| da chon)?)?'
 _INTRODUCTION = r'(?:hay )?(?:cho (?:toi|minh|em) biet|tom tat|giai thich|so sanh|doc)'

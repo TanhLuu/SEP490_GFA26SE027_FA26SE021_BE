@@ -11,7 +11,7 @@ public sealed class PlatformVotingClient(CommunityPrivateClient client, IHttpCon
     {
         try
         {
-            var(endpoint, token) = client.GetGrpcContext(tenant, "platform-tenant-service");
+            var(endpoint, token) = client.GetVotingCapabilityContext(tenant);
             using var channel = client.Channel(endpoint);
             var grpcClient = new PlatformCapabilityService.PlatformCapabilityServiceClient(channel);
             var headers = new Metadata
@@ -20,9 +20,9 @@ public sealed class PlatformVotingClient(CommunityPrivateClient client, IHttpCon
                     "Authorization",
                     $"Bearer {token}"}
             };
-            var correlation = CommunityHttp.Correlation(accessor);
-            if (!string.IsNullOrEmpty(correlation))
-                headers.Add("x-correlation-id", correlation);
+            // The lifecycle sweep asks outside any request: there is nothing to correlate with.
+            if (accessor.HttpContext is not null)
+                headers.Add("x-correlation-id", CommunityHttp.Correlation(accessor));
             var res = await grpcClient.GetVotingCapabilityAsync(new GetCapabilityRequest { TenantId = tenant.ToString("D") }, headers, deadline: client.Deadline, cancellationToken: ct);
             if (Guid.Parse(res.TenantId) != tenant || res.CapabilityCode != "VOTING" || !DateTimeOffset.TryParse(res.EvaluatedAt, out _))
                 throw new ExternalDependencyUnavailableException();

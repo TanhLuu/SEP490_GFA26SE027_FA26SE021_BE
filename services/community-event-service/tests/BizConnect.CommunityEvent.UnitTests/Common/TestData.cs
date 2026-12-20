@@ -24,8 +24,8 @@ internal static class TestData
     {
         var e = EventRules.Create(Tenant, Account, EventConfig() with { PaymentRequired = paid, FeeAmount = paid ? 150000m : null }, Now.AddDays(-1));
         e.Version = 1;
+        if (status == EventStatus.PUBLISHED) e.RegistrationOpensAt = Now.AddMinutes(5);
         if (status is EventStatus.PUBLISHED or EventStatus.OPEN or EventStatus.CLOSED or EventStatus.COMPLETED) EventRules.Transition(e, "publish", Now);
-        if (status is EventStatus.OPEN or EventStatus.CLOSED or EventStatus.COMPLETED) EventRules.Transition(e, "open", Now);
         if (status is EventStatus.CLOSED or EventStatus.COMPLETED) EventRules.Transition(e, "close", Now);
         if (status == EventStatus.COMPLETED) EventRules.Transition(e, "complete", e.EndsAt);
         if (status == EventStatus.CANCELLED) EventRules.Transition(e, "cancel", Now);

@@ -25,14 +25,30 @@ public sealed class PublishEventCommandHandlerTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Fact]
-    public async Task PersistsValidTransition()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public async Task RejectsExpiredRegistration(int minutes)
+    {
+        var e = _w.Store.SeedEvent();
+        e.RegistrationClosesAt = TestData.Now.AddMinutes(minutes);
+        var error = await Assert.ThrowsAsync<InputValidationException>(() => Publish(new(TestData.Tenant, e.EventId, new(e.Version))));
+        Assert.Equal("EVENT_REGISTRATION_EXPIRED", error.Code);
+        Assert.Equal(EventStatus.DRAFT, e.Status);
+        Assert.Empty(_w.Unit.Messages);
+    }
+
+    [Theory]
+    [InlineData(false, EventStatus.OPEN)]
+    [InlineData(true, EventStatus.PUBLISHED)]
+    public async Task PublishesOnceAndRespectsSchedule(bool scheduled, EventStatus expected)
     {
         var e = _w.Store.SeedEvent(EventStatus.DRAFT);
 
+        e.RegistrationOpensAt = scheduled ? TestData.Now.AddMinutes(10) : null;
         var result = await Publish(new(TestData.Tenant, e.EventId, new(1)));
 
-        Assert.Equal(EventStatus.PUBLISHED, result.Status);
+        Assert.Equal(expected, result.Status);
         Assert.Equal(2, result.Version);
         Assert.Equal(1, _w.Store.Flushes);
         Assert.Single(_w.Unit.Messages);

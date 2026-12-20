@@ -1,45 +1,27 @@
 using BizConnect.PlatformTenant.Application.Common;
-
 using Grpc.Core;
-using Grpc.Core.Interceptors;
 
 namespace BizConnect.PlatformTenant.API.GrpcServices;
 // Transport representation only; application authorization and lifecycle remain authoritative.
-public sealed class GrpcFaultInterceptor : Interceptor
+public sealed class GrpcFaultInterceptor : BizConnect.Grpc.GrpcFaultInterceptor
 {
-    public override async Task<TResponse> UnaryServerHandler<TRequest, TResponse>(TRequest request, ServerCallContext context, UnaryServerMethod<TRequest, TResponse> continuation)
+    protected override bool TryMap(Exception exception, out RpcException rpcException)
     {
-        try
+        Status? status = exception switch
         {
-            return await continuation(request, context);
-        }
-        catch (FormatException)
+            ForbiddenException => new Status(StatusCode.PermissionDenied, "FORBIDDEN"),
+            NotFoundException => new Status(StatusCode.NotFound, "NOT_FOUND"),
+            ConflictException => new Status(StatusCode.FailedPrecondition, "CONFLICT"),
+            ApplicationValidationException => new Status(StatusCode.InvalidArgument, "INVALID_REQUEST"),
+            ServiceUnavailableException => new Status(StatusCode.Unavailable, "DEPENDENCY_UNAVAILABLE"),
+            _ => null
+        };
+        if (status is { } mapped)
         {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_REQUEST"));
+            rpcException = new RpcException(mapped);
+            return true;
         }
-        catch (ArgumentException)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_REQUEST"));
-        }
-        catch (ForbiddenException)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, "FORBIDDEN"));
-        }
-        catch (NotFoundException)
-        {
-            throw new RpcException(new Status(StatusCode.NotFound, "NOT_FOUND"));
-        }
-        catch (ConflictException)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, "CONFLICT"));
-        }
-        catch (ApplicationValidationException)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_REQUEST"));
-        }
-        catch (ServiceUnavailableException)
-        {
-            throw new RpcException(new Status(StatusCode.Unavailable, "DEPENDENCY_UNAVAILABLE"));
-        }
+        rpcException = null!;
+        return false;
     }
 }

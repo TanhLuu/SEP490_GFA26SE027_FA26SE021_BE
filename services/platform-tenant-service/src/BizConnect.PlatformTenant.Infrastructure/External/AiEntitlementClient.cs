@@ -3,9 +3,10 @@ using Grpc.Net.Client;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.PlatformTenant.Application.Features.AiEntitlements;
 using System.Text.Json;
-using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using BizConnect.Contracts.Ai.V1;
@@ -16,10 +17,18 @@ namespace BizConnect.PlatformTenant.Infrastructure.External;
 public sealed class AiEntitlementClient(HttpClient client, IConfiguration config, TimeProvider clock, BizConnect.PlatformTenant.Application.Features.Tenants.ITenantStore? tenants = null) : IAiEntitlementClient
 {
     public const string Subject = "platform-tenant-service";
+    private static readonly TimeSpan ProfileResend = TimeSpan.FromMinutes(10);
+    // Per AI service and association: the last association profile it acknowledged, shared by every scoped client.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Authority, Guid TenantId), (string Fingerprint, DateTimeOffset SentAt)> Projected = new();
     public async Task SendAsync(AiEntitlementSnapshot snapshot, CancellationToken ct)
     {
-        var local = config.GetValue("AiEntitlement:AllowLocalHttp", false) && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(config["AiEntitlement:BaseUrl"], UriKind.Absolute, out var uri) || !string.Equals(uri.Authority, config["AiEntitlement:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 || (uri.Scheme != "https" && !(uri.Scheme == "http" && local && (uri.IsLoopback || uri.Host == "ai-service"))))
+        var local = new TrustedEndpointOptions
+        {
+            AllowLocalHttp = config.GetValue("AiEntitlement:AllowLocalHttp", false),
+            IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+            LocalHosts = ["ai-service"]
+        };
+        if (!TrustedEndpoint.TryResolve(config["AiEntitlement:BaseUrl"], config["AiEntitlement:AllowedAuthority"], local, out var uri))
             throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
         var issuer = config["AiServiceAuthentication:Issuer"];
         var audience = config["AiServiceAuthentication:Audience"];
@@ -29,18 +38,12 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
             throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
         try
         {
-            using var rsa = RSA.Create();
-            var pem = await File.ReadAllTextAsync(path, ct);
-            if (!pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))
-                throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048)
-                throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
+            var signing = await SigningKeys.LoadAsync(path, kid, ct);
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler
             {
                 SetDefaultTimesOnTokenCreation = false
-            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = Subject, ["service"] = Subject, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = Subject, ["service"] = Subject, ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = SigningKeys.Credentials(signing) });
             var correlation = Guid.NewGuid().ToString("D");
             async Task KnowledgeAsync()
             {
@@ -50,17 +53,28 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 if (result is null)
                     return;
                 var tenant = result.Tenant;
+                var profile = JsonSerializer.SerializeToUtf8Bytes(new { tenant_id = tenant.TenantId, tenant_version = tenant.Version, profile_version = tenant.Profile?.UpdatedAt.UtcTicks ?? tenant.CreatedAt.UtcTicks, eligible = tenant.Status == BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE, display_name = tenant.Profile?.DisplayName ?? tenant.LegalName, description = tenant.Profile?.Description });
+                var fingerprint = Convert.ToHexString(SHA256.HashData(profile));
+                var sentAt = clock.GetUtcNow();
+                // The profile is sent when it changed, and again every few minutes in case the AI service lost it.
+                if (Projected.TryGetValue((uri.Authority, tenant.TenantId), out var last) && last.Fingerprint == fingerprint && sentAt - last.SentAt < ProfileResend)
+                    return;
                 using var knowledge = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/internal/ai/association-profiles"));
                 knowledge.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 knowledge.Headers.Add("X-Correlation-Id", correlation);
-                knowledge.Content = JsonContent.Create(new { tenant_id = tenant.TenantId, tenant_version = tenant.Version, profile_version = tenant.Profile?.UpdatedAt.UtcTicks ?? tenant.CreatedAt.UtcTicks, eligible = tenant.Status == BizConnect.PlatformTenant.Domain.Enums.TenantStatus.ACTIVE, display_name = tenant.Profile?.DisplayName ?? tenant.LegalName, description = tenant.Profile?.Description });
+                knowledge.Content = new ByteArrayContent(profile) { Headers = { ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" } } };
                 using var projected = await client.SendAsync(knowledge, ct);
                 if (!projected.IsSuccessStatusCode)
+                {
+                    Projected.TryRemove((uri.Authority, tenant.TenantId), out _);
                     throw new InvalidOperationException("AI_SYNC_REJECTED");
+                }
+                if (Projected.Count >= 10000)
+                    Projected.Clear();
+                Projected[(uri.Authority, tenant.TenantId)] = (fingerprint, sentAt);
             }
 
-            var grpcRoot = config["AiEntitlement:GrpcBaseUrl"];
-            if (!Uri.TryCreate(grpcRoot, UriKind.Absolute, out var grpcUri) || !string.Equals(grpcUri.Authority, config["AiEntitlement:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase) || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0 || (grpcUri.Scheme != "https" && !(grpcUri.Scheme == "http" && local && (grpcUri.IsLoopback || grpcUri.Host == "ai-service"))))
+            if (!TrustedEndpoint.TryResolve(config["AiEntitlement:GrpcBaseUrl"], config["AiEntitlement:AllowedGrpcAuthority"], local, out var grpcUri))
                 throw new InvalidOperationException("AI_SYNC_NOT_CONFIGURED");
             var channelOptions = new GrpcChannelOptions
             {

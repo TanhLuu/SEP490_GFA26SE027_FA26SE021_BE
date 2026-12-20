@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.Contracts.Ai.V1;
 using Grpc.Core;
 using Grpc.Net.Client;
@@ -14,8 +16,12 @@ public sealed class AiMembershipProjectionClient(HttpClient client, IConfigurati
     private static BusinessException Missing() => new(503, "AI_SYNC_NOT_CONFIGURED");
     public async Task SendAsync(AiMembershipSnapshot snapshot, CancellationToken ct)
     {
-        var localHttp = config["AiContext:AllowLocalHttp"] == "true" && config["ASPNETCORE_ENVIRONMENT"] == "Development";
-        if (!Uri.TryCreate(config["AiContext:GrpcBaseUrl"], UriKind.Absolute, out var grpcUri) || !string.Equals(grpcUri.Authority, config["AiContext:AllowedGrpcAuthority"], StringComparison.OrdinalIgnoreCase) || grpcUri.AbsolutePath != "/" || grpcUri.UserInfo.Length != 0 || grpcUri.Query.Length != 0 || grpcUri.Fragment.Length != 0 || (grpcUri.Scheme != "https" && !(grpcUri.Scheme == "http" && localHttp && (grpcUri.IsLoopback || grpcUri.Host == "ai-service"))))
+        if (!TrustedEndpoint.TryResolve(config["AiContext:GrpcBaseUrl"], config["AiContext:AllowedGrpcAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config["AiContext:AllowLocalHttp"] == "true",
+                IsDevelopment = config["ASPNETCORE_ENVIRONMENT"] == "Development",
+                LocalHosts = ["ai-service"]
+            }, out var grpcUri))
             throw Missing();
         var issuer = config["AiServiceAuthentication:Issuer"];
         var audience = config["AiServiceAuthentication:Audience"];
@@ -25,17 +31,12 @@ public sealed class AiMembershipProjectionClient(HttpClient client, IConfigurati
             throw Missing();
         try
         {
-            using var rsa = RSA.Create();
-            if (!pem.StartsWith("-----BEGIN PRIVATE KEY-----", StringComparison.Ordinal) && !pem.StartsWith("-----BEGIN RSA PRIVATE KEY-----", StringComparison.Ordinal))
-                throw Missing();
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048)
-                throw Missing();
+            var signing = SigningKeys.FromPem(pem, kid);
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler
             {
                 SetDefaultTimesOnTokenCreation = false
-            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = SigningKeys.Credentials(signing) });
             var correlation = Guid.NewGuid().ToString("D");
             using var channel = GrpcChannel.ForAddress(grpcUri, new GrpcChannelOptions { HttpClient = client, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(client.MaxResponseContentBufferSize, 1048576) });
             var aiClient = new AiInternalService.AiInternalServiceClient(channel);

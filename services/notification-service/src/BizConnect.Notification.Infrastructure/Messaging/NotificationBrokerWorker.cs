@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BizConnect.Messaging;
 using BizConnect.Notification.Application.Common;
 using BizConnect.Notification.Application.Features.EmailDeliveries;
 using BizConnect.Notification.Application.Features.EmailDeliveries.Commands.DeliverEmail;
@@ -33,7 +34,7 @@ public sealed class NotificationBrokerWorker(IServiceScopeFactory scopes, IConfi
         {
             try
             {
-                await using var connection = await NotificationBrokerConnection.Factory(config, environment, "notification-service").CreateConnectionAsync(ct);
+                await using var connection = await RabbitMqNotificationBroker.Factory(config, environment, "notification-service").CreateConnectionAsync(ct);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
                 await channel.ExchangeDeclareAsync("bizconnect.events.v1", ExchangeType.Topic, true, false, cancellationToken: ct);
                 await channel.ExchangeDeclareAsync("bizconnect.dlx.v1", ExchangeType.Topic, true, false, cancellationToken: ct);

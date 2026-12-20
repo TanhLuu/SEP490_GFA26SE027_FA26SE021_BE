@@ -19,7 +19,7 @@ public sealed class VenueCheckInCommandHandler(IEventRegistrationStore registrat
         CheckInRules.Participant(actor, message.Tenant);
         var secret = key.Key ?? throw new EventStateException("Venue check-in is not configured.");
         if (!VenueCodes.Verify(secret, message.Request?.Code, message.Tenant, message.EventId, clock.GetUtcNow()))
-            throw new ForbiddenException();
+            throw new ForbiddenException(EventCodes.InvalidVenueCode);
         var participant = await sender.Send(new ResolveEventParticipantQuery(message.Tenant), ct);
         return await WithEventLockAsync(message.Tenant, message.EventId, async e =>
         {
@@ -28,7 +28,7 @@ public sealed class VenueCheckInCommandHandler(IEventRegistrationStore registrat
             CheckInRules.Own(actor, r);
             var at = clock.GetUtcNow();
             if (!VenueCodes.Verify(secret, message.Request?.Code, message.Tenant, message.EventId, at))
-                throw new ForbiddenException();
+                throw new ForbiddenException(EventCodes.InvalidVenueCode);
             return await sender.Send(new RecordAttendanceCommand(e, r, AttendanceMethod.QR, null, at), ct);
         }, ct);
     }

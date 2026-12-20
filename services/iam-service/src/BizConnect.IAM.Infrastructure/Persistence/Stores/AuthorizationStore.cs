@@ -44,10 +44,18 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     }
     public async Task<AuthorizationSubject> SubjectAsync(Guid accountId, Guid sessionId, CancellationToken ct)
     {
-        var active = await db.Accounts.AsNoTracking().AnyAsync(a => a.AccountId == accountId && a.Status == AccountStatus.ACTIVE && a.EmailVerifiedAt != null, ct);
-        var session = await db.Sessions.AsNoTracking().SingleOrDefaultAsync(s => s.SessionId == sessionId && s.AccountId == accountId, ct);
-        if (session?.DeviceId is { } device && !await db.Devices.AsNoTracking().AnyAsync(d => d.DeviceId == device && d.AccountId == accountId && d.RevokedAt == null, ct)) active = false;
-        return new(active, session);
+        // One round trip on every authorization check. A session always has its account (fk_session_account_id).
+        var row = await (from a in db.Accounts.AsNoTracking()
+            where a.AccountId == accountId
+            from s in db.Sessions.AsNoTracking().Where(s => s.SessionId == sessionId && s.AccountId == accountId).DefaultIfEmpty()
+            select new
+            {
+                Active = a.Status == AccountStatus.ACTIVE && a.EmailVerifiedAt != null,
+                Session = s,
+                DeviceRevoked = s != null && s.DeviceId != null
+                    && !db.Devices.Any(d => d.DeviceId == s.DeviceId && d.AccountId == accountId && d.RevokedAt == null)
+            }).SingleOrDefaultAsync(ct);
+        return row is null ? new(false, null) : new(row.Active && !row.DeviceRevoked, row.Session);
     }
     public async Task<IReadOnlyList<AuthorizationPath>> PathsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
     {

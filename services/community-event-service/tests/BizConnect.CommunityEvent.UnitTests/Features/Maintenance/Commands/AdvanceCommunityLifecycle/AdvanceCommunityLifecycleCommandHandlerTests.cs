@@ -1,3 +1,5 @@
+using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Domain.Voting;
 using BizConnect.CommunityEvent.Application.Features.Maintenance;
 using BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceCommunityLifecycle;
 using BizConnect.CommunityEvent.Application.Features.Voting;
@@ -81,7 +83,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
         var unit = new TestUnit();
         var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, unit, store, clock,
-            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new SlowDirectory(clock, session.ClosesAt));
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new SlowDirectory(clock, session.ClosesAt), new VotingBoundary());
 
         await handler.Handle(new(), default);
         await handler.Handle(new(), default);
@@ -106,7 +108,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueEvents.AddRange([new(TestData.Tenant, first), new(TestData.Tenant, second)]);
         store.FailedEvent = first;
 
-        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary());
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary());
         var result = await handler.Handle(new(), default);
 
         Assert.Equal(3, result);
@@ -131,7 +133,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var start = new TestClock { Now = s.OpensAt };
         var logger = new RecordingLogger<AdvanceCommunityLifecycleCommandHandler>();
 
-        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, start, logger, new VotingBoundary()).Handle(new(), default);
+        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, start, logger, new VotingBoundary(), new VotingBoundary()).Handle(new(), default);
 
         Assert.Equal((VotingSessionStatus.OPEN, s.OpensAt), (voting.Sessions[0].Status, voting.Sessions[0].EligibilitySnapshottedAt));
         Assert.Contains("VOTING_OPENED", Assert.Single(outbox.Messages).Payload);
@@ -155,7 +157,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
         var logger = new RecordingLogger<AdvanceCommunityLifecycleCommandHandler>();
         var failure = new VotingEligibilityCapacityExceededException();
-        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock, logger, new FailingDirectory(failure));
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock, logger, new FailingDirectory(failure), new VotingBoundary());
 
         await handler.Handle(new(), default);
 
@@ -169,6 +171,8 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         Assert.Equal(nameof(VotingEligibilityCapacityExceededException), warning.Values["ErrorType"]);
         Assert.Equal(VotingEligibilityCapacityExceededException.ErrorCode, warning.Values["ErrorCode"]);
         Assert.True((long)warning.Values["ElapsedMilliseconds"]! >= 0);
+        var recorded = voting.Sessions.Single();
+        Assert.Equal((1, session.OpensAt, "COMMUNITY_LOOKUP_TOO_LARGE"), (recorded.EligibilitySnapshotFailures, recorded.EligibilitySnapshotFailedAt, recorded.EligibilitySnapshotError));
     }
 
     [Fact]
@@ -183,10 +187,11 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
         var directory = new RetryDirectory();
         var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock,
-            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory);
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory, new VotingBoundary());
 
         await handler.Handle(new(), default);
         Assert.Null(voting.Sessions.Single().EligibilitySnapshottedAt);
+        Assert.Equal((1, "MEMBERSHIP_DIRECTORY_UNAVAILABLE"), (voting.Sessions.Single().EligibilitySnapshotFailures, voting.Sessions.Single().EligibilitySnapshotError));
         await handler.Handle(new(), default);
 
         Assert.Equal(2, directory.Calls);
@@ -205,7 +210,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var outbox = new TestUnit();
         var late = new TestClock { Now = s.ClosesAt.AddMinutes(5) };
 
-        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, late, NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary()).Handle(new(), default);
+        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, late, NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary()).Handle(new(), default);
 
         var session = voting.Sessions[0];
         Assert.Equal((VotingSessionStatus.CANCELLED, VotingSessionRules.MissedStartReason, (DateTimeOffset?)null), (session.Status, session.CancellationReason, session.EligibilitySnapshottedAt));
@@ -224,7 +229,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var ballot = new CommunityReminder("VOTING_SESSION", TestData.Tenant, Guid.NewGuid(), "Bầu ban chấp hành", TestData.Now.AddHours(10));
         store.DueReminders.AddRange([meetup, ballot]);
         store.Registrants = [TestData.Account];
-        var handler = new AdvanceCommunityLifecycleCommandHandler(store, new VotingStore(), outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary());
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, new VotingStore(), outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary());
 
         await handler.Handle(new(), default);
         store.Registrants = [];
@@ -258,10 +263,82 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueVoting.Add(new(TestData.Tenant, s.VotingSessionId));
 
         var outbox = new TestUnit();
-        var result = await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary()).Handle(new(), default);
+        var result = await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary()).Handle(new(), default);
 
         Assert.Equal(1, result);
         Assert.Equal(VotingSessionStatus.OPEN, voting.Sessions[0].Status);
         Assert.Empty(outbox.Messages);
+    }
+
+    private static (MaintenanceStore Store, VotingStore Voting, VotingSession Session, TestClock Clock) StartedWithoutVoterList()
+    {
+        var store = new MaintenanceStore();
+        var voting = new VotingStore();
+        var session = VotingData.Session(VotingSessionStatus.OPEN);
+        session.EligibilitySnapshottedAt = null;
+        voting.Seed(session, snapshot: false);
+        store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
+        return (store, voting, session, new TestClock { Now = session.OpensAt });
+    }
+
+    [Fact]
+    public async Task PackageWithoutVotingAtTheStart_TakesNoVoterListAndInvitesNobody()
+    {
+        var (store, voting, session, clock) = StartedWithoutVoterList();
+        var outbox = new TestUnit();
+        var directory = new RetryDirectory();
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, clock,
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory, new VotingBoundary { Enabled = false });
+
+        await handler.Handle(new(), default);
+
+        var recorded = voting.Sessions.Single();
+        Assert.Equal((VotingSessionStatus.OPEN, (DateTimeOffset?)null), (recorded.Status, recorded.EligibilitySnapshottedAt));
+        Assert.Equal((1, "VOTING_DISABLED"), (recorded.EligibilitySnapshotFailures, recorded.EligibilitySnapshotError));
+        Assert.Equal(0, directory.Calls);
+        Assert.Empty(voting.Eligibility);
+        Assert.Empty(outbox.Messages);
+
+        // Still without voting at the closing time: cancelled like any session that never got its voter list.
+        clock.Now = session.ClosesAt;
+        await handler.Handle(new(), default);
+        Assert.Equal(VotingSessionStatus.CANCELLED, voting.Sessions.Single().Status);
+        Assert.Empty(voting.Eligibility);
+    }
+
+    [Fact]
+    public async Task UnansweredPlatform_IsRecordedApartFromTheMembershipDirectory()
+    {
+        var (store, voting, _, clock) = StartedWithoutVoterList();
+        var directory = new RetryDirectory();
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock,
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory,
+            new VotingBoundary { Failure = new ExternalDependencyUnavailableException() });
+
+        await handler.Handle(new(), default);
+
+        Assert.Equal(0, directory.Calls);
+        Assert.Equal("VOTING_CAPABILITY_UNAVAILABLE", voting.Sessions.Single().EligibilitySnapshotError);
+        Assert.Null(voting.Sessions.Single().EligibilitySnapshottedAt);
+    }
+
+    [Fact]
+    public async Task VoterListThatFailsToSave_IsRecordedAsAFailureAndRetried()
+    {
+        var (store, voting, session, clock) = StartedWithoutVoterList();
+        voting.FailNextSave = new InvalidOperationException("save failed");
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, new TestUnit(), store, clock,
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary());
+
+        await handler.Handle(new(), default);
+
+        var failed = voting.Sessions.Single();
+        Assert.Null(failed.EligibilitySnapshottedAt);
+        Assert.Empty(voting.Eligibility);
+        Assert.Equal((1, "VOTER_LIST_FAILED"), (failed.EligibilitySnapshotFailures, failed.EligibilitySnapshotError));
+
+        await handler.Handle(new(), default);
+        Assert.Equal(session.OpensAt, voting.Sessions.Single().EligibilitySnapshottedAt);
+        Assert.Single(voting.Eligibility);
     }
 }

@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using BizConnect.Http;
 using BizConnect.CommunityEvent.Application.Features.Notices;
 using BizConnect.CommunityEvent.Infrastructure.Messaging;
 using Microsoft.Extensions.Configuration;
@@ -30,9 +31,7 @@ public sealed class NoticeDeliveryClient(IHttpClientFactory clients, IConfigurat
 
     private Uri NotificationEndpoint()
     {
-        if (!Uri.TryCreate(config["NotificationInApp:BaseUrl"], UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.AbsolutePath != "/" ||
-            uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0 ||
-            !string.Equals(uri.Authority, config["NotificationInApp:AllowedAuthority"], StringComparison.OrdinalIgnoreCase))
+        if (!TrustedEndpoint.TryResolve(config["NotificationInApp:BaseUrl"], config["NotificationInApp:AllowedAuthority"], TrustedEndpointOptions.HttpsOnly, out var uri))
             throw new HttpRequestException();
         return uri;
     }

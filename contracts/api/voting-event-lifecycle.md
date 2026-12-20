@@ -2,7 +2,7 @@
 
 ## Biểu quyết
 
-- AA/nhân sự có `COMMUNITY_VOTING_MANAGE` tạo, sửa nháp, mở, đóng hoặc hủy phiên. Quyền thao tác phụ thuộc tính năng `VOTING` của gói nền tảng.
+- AA/nhân sự có `COMMUNITY_VOTING_MANAGE` tạo, sửa nháp, mở, chốt danh sách, đóng hoặc hủy phiên. Tạo, sửa, mở và chốt danh sách cần tính năng `VOTING` của gói nền tảng; đóng, hủy và các truy vấn quản trị (chi tiết, danh sách, kết quả, người tham gia) không cần, để phiên đang mở vẫn kết thúc được khi gói đổi.
 - `POST /api/tenants/{tenant}/voting-sessions/{id}/open` nhận `{}`. Không nhận bộ lọc gói hội viên. Company chốt mọi doanh nghiệp ACTIVE có hội viên ACTIVE, chưa hết hạn trong hiệp hội; tối đa 10.000 hội viên mỗi phiên.
 - `minimumTurnoutPercent` mặc định 50, nhận giá trị lớn hơn 0 đến 100, tối đa hai chữ số thập phân. Chỉ sửa khi còn nháp. Ngưỡng phiếu tối thiểu = làm tròn lên `totalEligible × minimumTurnoutPercent / 100`.
 - Kết quả bổ sung `minimumTurnoutPercent`, `requiredVotes`, `quorumReached`, `recognized`. Không đủ tỷ lệ: vẫn xem số phiếu, không công nhận kết quả. Quy tắc chọn phương án tính riêng trên số phiếu đã bỏ. Kết quả đang mở là tạm thời.
@@ -13,7 +13,7 @@
 - `VotingSummary` và `VotingParticipationDto` trả `closesAt` (hạn nhận phiếu theo lịch) và `closedAt` (giờ đóng thực tế, có thể null). Nếu đã đến `closesAt` và tiến trình nền chưa chốt phiên, API có thể vẫn trả `OPEN`. Mobile ngừng nhận phiếu, kiểm tra lại chi tiết một lần khi đến hạn và cho phép kéo xuống để làm mới.
 - Khi người quản lý đóng phiên hoặc worker đóng phiên hết giờ, `PUBLISHED_AFTER_CLOSE` công bố kết quả tổng hợp cho danh sách hội viên đã chốt. `publishedAt` bằng `closedAt`. Với `INTERNAL_ONLY`, kết quả chỉ hiển thị trong trang quản trị và `publishedAt` là null.
 - Việc công bố ghi một thông báo `VOTING_RESULTS_PUBLISHED` cùng giao dịch với phiên. In-app/FCM dùng luồng Notification hiện có. Thông báo mở phiên được gửi khi chốt danh sách (tại `opensAt`) cho đúng danh sách đã chốt.
-- Phiên `PUBLISHED_AFTER_CLOSE` đã đóng trước khi áp dụng quy tắc tự động và còn `publishedAt = null` vẫn chờ người quản lý công bố qua `POST .../{id}/publish-results`.
+- Không còn công bố kết quả thủ công: `POST .../{id}/publish-results` đã bị xóa (20/12/2026). Migration `PublishPendingVotingResults` đặt `publishedAt = coalesce(closedAt, closesAt)` cho các phiên `CLOSED`, `PUBLISHED_AFTER_CLOSE` còn `publishedAt = null`; không gửi thông báo bổ sung.
 - Phiên cũ có `minimum_turnout_percent = NULL`: giữ nguyên quy tắc cũ, không tự áp 50%.
 
 ## Sự kiện
@@ -26,7 +26,7 @@
 - Tạo checkout và hủy dùng chung khóa hóa đơn. PayOS nhận `expiredAt` cho hóa đơn sự kiện. Chuyển hướng trình duyệt không chứng minh đã thanh toán.
 - Hủy sự kiện kiểm tra cả lịch sử hóa đơn của các đăng ký, không chỉ đăng ký đang hoạt động. Khi hủy thành công, hủy các đăng ký còn hiệu lực và gửi thông báo. Hóa đơn sự kiện không được hủy riêng qua API quản trị hóa đơn.
 - Có thể đăng ký lại sau hủy khi còn thời gian. Dùng registration ID mới; giữ bản ghi và chứng từ cũ. Chỉ mục unique chỉ áp dụng các đăng ký khác CANCELLED.
-- Worker tự đóng đăng ký ở hạn chót/thời điểm bắt đầu, và từ 13/12/2026 tự hoàn tất sự kiện (CLOSED → COMPLETED) ngay khi đến giờ kết thúc, không có thời gian chờ; CLOSED khác COMPLETED. Chỉ hoàn tất sau giờ kết thúc và sau khi xử lý hết đăng ký còn chờ thanh toán (khoản đang xử lý thì chờ lượt chạy sau). AA vẫn có thể bấm hoàn tất thủ công sau giờ kết thúc.
+- Worker tự đóng đăng ký ở hạn chót/thời điểm bắt đầu, và từ 13/12/2026 tự hoàn tất sự kiện (CLOSED → COMPLETED) ngay khi đến giờ kết thúc, không có thời gian chờ; CLOSED khác COMPLETED. Chỉ hoàn tất sau giờ kết thúc và sau khi xử lý hết đăng ký còn chờ thanh toán (khoản đang xử lý thì chờ lượt chạy sau). Từ 20/12/2026 không còn thao tác hoàn tất thủ công: worker là đường duy nhất.
 - AA xem tên người đăng ký, doanh nghiệp, trạng thái đăng ký và điểm danh. API danh sách đăng ký/điểm danh bổ sung `companyName`, `accountName`; thiếu tên hiển thị thông báo phù hợp, không dùng ID làm tên.
 - Hội viên dùng camera Mobile quét QR của sự kiện; Web hiển thị hướng dẫn và kết quả. Không phát QR cá nhân cho người tham dự. Giữ điểm danh thủ công/ngoại tuyến cho nhân sự có quyền. Người tham dự phải có đăng ký CONFIRMED; kiểm tra thời gian, đúng sự kiện và chống trùng.
 - Phạm vi chỉ còn `MEMBERS_ONLY`, `PUBLIC`. Trạng thái đăng ký chỉ còn `PENDING_PAYMENT`, `CONFIRMED`, `WAITLISTED`, `CANCELLED`. `REJECTED` của thao tác đồng bộ điểm danh ngoại tuyến vẫn là một kết quả hợp lệ riêng, không phải trạng thái đăng ký.
@@ -41,7 +41,7 @@ Biểu quyết:
 - `VotingDto`, `VotingParticipationDto` thêm `cancellationReason`, `closeReason`.
 
 Sự kiện:
-- PUBLISHED tự mở đăng ký lúc `registrationOpensAt`; sự kiện chưa mở đăng ký tự CLOSED khi bắt đầu rồi COMPLETED khi kết thúc. Khi đóng đăng ký (tay hoặc tự động), đăng ký WAITLISTED kết thúc (CANCELLED) kèm thông báo hết chỗ.
+- PUBLISHED tự mở đăng ký lúc `registrationOpensAt` (từ 20/12/2026 không có `registrationOpensAt` thì công bố mở đăng ký ngay, xem mục cập nhật bên dưới); sự kiện chưa mở đăng ký tự CLOSED khi bắt đầu rồi COMPLETED khi kết thúc. Khi đóng đăng ký (tay hoặc tự động), đăng ký WAITLISTED kết thúc (CANCELLED) kèm thông báo hết chỗ.
 - `PUT /events/{id}` nhận cả sự kiện đã công bố đến khi kết thúc: sửa nội dung, địa điểm, lịch trình, sức chứa (≥ số chỗ đã giữ: `EVENT_CAPACITY_BELOW_TAKEN`); thời gian chỉ sửa trước giờ bắt đầu (`EVENT_STARTED_TIMES_LOCKED`); phí và đối tượng giữ nguyên (`EVENT_PUBLISHED_TERMS_LOCKED`). Đổi thời gian/địa điểm gửi `EVENT_REGISTRATION_UPDATED` cho người giữ chỗ và danh sách chờ.
 - `POST /events/{id}/cancel` nhận `{version, reason}`; sự kiện đã công bố bắt buộc có lý do (`cancellationReason`), gửi kèm thông báo cho người đăng ký. Sau giờ bắt đầu, sự kiện đã có người điểm danh không hủy được (409 `EVENT_ALREADY_HELD`). `EventDto` thêm `attendedCount`, `cancellationReason`.
 - Bản nháp có giờ bắt đầu đã qua không công bố được (`EVENT_TIME_INVALID`); Web gắn nhãn "Đã quá thời gian – cần sửa lại thời gian".
@@ -91,3 +91,34 @@ Sự kiện:
 - GET `events/{eventId}` với doanh nghiệp: `onlineUrl` chỉ trả khi đăng ký đã `CONFIRMED`; ngược lại `onlineUrl = null`, `onlineUrlHidden = true`. Ban tổ chức luôn thấy đường dẫn.
 - Điểm danh thủ công lần đầu gửi `EVENT_REGISTRATION_UPDATED` cho tài khoản của đăng ký; điểm danh lặp lại không gửi thêm.
 - Không thêm bảng, cột hay migration.
+
+## Cập nhật 20/12/2026
+
+Biểu quyết:
+- Chỉ `BUSINESS_OWNER` có công ty mới bỏ phiếu. Ba quyền `COMMUNITY_SURVEY_RESPOND`, `COMMUNITY_VOTING_CAST`, `COMMUNITY_EVENT_REGISTER` đã bị xóa khỏi IAM (migration IAM `RemoveMemberActionPermissions` gỡ chúng khỏi vai trò CUSTOM và tăng `role.version`); nhân sự hiệp hội không bỏ phiếu, trả lời khảo sát hay đăng ký sự kiện.
+- Worker chốt danh sách cử tri lúc `opensAt` không cần người đăng nhập: Community gọi Company (`CheckVotingEligibility`) và Platform (`GetVotingCapability`) bằng token dịch vụ ràng buộc tenant. Trước đây lời gọi đòi tài khoản người dùng nên mọi phiên mở trước giờ bắt đầu không được chốt và bị hủy lúc `closesAt`.
+- Trước khi chốt, worker kiểm tra tính năng `VOTING`. Gói đã tắt biểu quyết: không chốt, không gửi `VOTING_OPENED`; phiên chờ đến khi gói bật lại, AA hủy, hoặc tự hủy lúc `closesAt`.
+- `VotingDto`, `VotingSummary`, `VotingParticipationDto` thêm `phase` do Backend tính: `DRAFT`, `SCHEDULED` (đã mở, chưa đến `opensAt`), `PREPARING` (đã đến `opensAt`, chưa chốt danh sách), `VOTING` (đã chốt), `CLOSED`, `CANCELLED`. `phase` không xét `closesAt`: phiên `OPEN` quá hạn vẫn là `VOTING`/`PREPARING` đến khi worker đóng/hủy; Web hiển thị "Đã hết thời gian bỏ phiếu", Mobile tự chặn theo `closesAt`.
+- `VotingDto` thêm `eligibilitySnapshotFailures`, `eligibilitySnapshotFailedAt`, `eligibilitySnapshotError` (lần chốt thất bại gần nhất). Mã lỗi: `MEMBERSHIP_DIRECTORY_UNAVAILABLE`, `COMMUNITY_LOOKUP_TOO_LARGE`, `VOTER_LIST_ACCESS_DENIED`, `VOTING_DISABLED`, `VOTING_CAPABILITY_UNAVAILABLE`, `VOTER_LIST_FAILED`.
+- `POST .../voting-sessions/{id}/voter-list` (không body, cần `COMMUNITY_VOTING_MANAGE` và tính năng `VOTING`): AA chốt danh sách ngay khi phiên đang `PREPARING`. Đã chốt thì trả phiên như hiện tại; chưa đến `opensAt` hoặc đã qua `closesAt` trả 409 `VOTING_VOTER_LIST_NOT_DUE`. Dùng chung khóa với worker nên chỉ chốt một lần và chỉ gửi một `VOTING_OPENED`.
+- 403 có `code`: `VOTING_DISABLED`, `VOTING_ROLE_NOT_ALLOWED`, `VOTING_MEMBERSHIP_REQUIRED`, `VOTING_NOT_ELIGIBLE`. Sai hiệp hội vẫn trả 403 không mã.
+
+Sự kiện:
+- Công bố khi không có `registrationOpensAt`: `DRAFT → OPEN` ngay (vẫn gửi thông báo công bố). Có `registrationOpensAt`: `DRAFT → PUBLISHED`, worker mở đúng giờ. Công bố khi `registrationClosesAt` đã qua trả 400 `EVENT_REGISTRATION_EXPIRED`.
+- Sửa sự kiện `PUBLISHED` và xóa giờ mở đã hẹn (khi còn trước giờ bắt đầu và hạn đăng ký): mở đăng ký ngay. Sự kiện `PUBLISHED` cũ chưa từng hẹn giờ mở không tự mở; Web cảnh báo AA chọn giờ mở đăng ký.
+- Đã xóa `POST /events/{id}/open` và `POST /events/{id}/complete`. Giữ `POST /events/{id}/close` (đóng đăng ký sớm).
+- 403 có `code`: `EVENT_ROLE_NOT_ALLOWED`, `EVENT_COMPANY_UNAVAILABLE`, `EVENT_MEMBERS_ONLY`, `EVENT_REGISTRATION_OWNER_REQUIRED`, `EVENT_INVALID_VENUE_CODE`, `EVENT_REVOKE_ADMIN_ONLY`. Sai hiệp hội vẫn trả 403 không mã.
+
+Database:
+- Community: `RecordVoterListFailures` (thêm `voting_sessions.eligibility_snapshot_failures` mặc định 0, `eligibility_snapshot_failed_at`, `eligibility_snapshot_error varchar(64)`), `PublishPendingVotingResults` (chỉ cập nhật dữ liệu). IAM: `RemoveMemberActionPermissions` (chỉ xóa dữ liệu). Hai migration dữ liệu có `Down` rỗng: sao lưu DB trước khi triển khai.
+
+## Hoàn phí sự kiện đã hủy và hủy điểm danh thủ công (20/12/2026)
+
+Tài liệu chi tiết: `docs/api-design/community-event-service/EventsController.md` (mục 14–17) và `CheckInController.md` (mục 7) trong repo BE.
+
+- `GET /events/{id}/fee-refunds?page&pageSize` (`COMMUNITY_EVENT_READ`): các khoản đã thu (hóa đơn `PAID`, số tiền > 0) của sự kiện có phí đã `CANCELLED`, mỗi dòng là `EventRegistrationDto` có `payment` (hóa đơn và `refund` đang hiệu lực). Sự kiện chưa hủy hoặc miễn phí trả trang rỗng. `payment` chỉ có giá trị ở API này; các API đăng ký khác luôn trả `payment: null`.
+- `GET /events/{id}/registrations/{registrationId}/refund-history` (`COMMUNITY_EVENT_READ`): mọi ghi nhận, mới nhất trước; ghi nhận đã rút có `status = REVOKED`, `revokedBy`, `revokedAt`, `revokeReason`.
+- `POST .../registrations/{registrationId}/refund` `{refundedOn, note}`: chỉ `ASSOCIATION_ADMIN` (403 `EVENT_FEE_REFUND_ADMIN_ONLY`). Hoàn toàn bộ số đã thu; `note` là mã giao dịch ngân hàng, bắt buộc, tối đa 500 ký tự; `refundedOn` không sau hôm nay (giờ Việt Nam), không trước ngày thanh toán. Mỗi hóa đơn có tối đa một ghi nhận còn hiệu lực (409 `EVENT_FEE_REFUND_ALREADY_RECORDED`). Người đăng ký nhận thông báo kèm số tiền, ngày và mã giao dịch.
+- `POST .../registrations/{registrationId}/refund/revoke` `{eventFeeRefundId, reason}`: chỉ `ASSOCIATION_ADMIN`; `eventFeeRefundId` phải là ghi nhận đang hiệu lực, nếu không trả 409 `EVENT_FEE_REFUND_CHANGED` (tải lại). Người đăng ký nhận thông báo kèm lý do.
+- Sự kiện không phải sự kiện có phí đã hủy trả 409 `EVENT_NOT_CANCELLED_PAID_EVENT`. Mã lỗi Billing chuyển tiếp (400/404/409) nằm trong `title` của ProblemDetails, không có trường `code`; Web đọc `code` rồi lùi về `title` (Mobile không gọi các API này).
+- `POST .../registrations/{registrationId}/check-in/manual/{attendanceId}/revoke` `{reason}` → 204: chỉ `ASSOCIATION_ADMIN` có `COMMUNITY_EVENT_CHECKIN` (403 `EVENT_REVOKE_ADMIN_ONLY`), chỉ lượt thủ công đang hiệu lực trong giờ sự kiện. Lý do bắt buộc, tối đa 500 ký tự (400 `INVALID_REVOCATION_REASON`). `attendanceId` lệch lượt hiện tại hoặc ngoài giờ trả 409 `CHECK_IN_REVOCATION_CONFLICT`. Danh sách `attendance/registrations` trả `attendanceId`; riêng quản trị hiệp hội nhận thêm `revocations`.

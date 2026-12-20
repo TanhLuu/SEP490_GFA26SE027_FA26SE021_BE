@@ -13,9 +13,8 @@ namespace BizConnect.CommunityEvent.Infrastructure.External;
 /// membership end date. Each owner comes with its company so a manager can see which companies have not read a notice.
 /// </summary>
 public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, CommunityPrivateClient tokens, IConfiguration config, IHostEnvironment environment)
-    : INoticeAudienceDirectory, IMemberOwnerDirectory
+    : INoticeAudienceDirectory
 {
-    private const int MaxCountPages = 100;
 
     public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct)
     {
@@ -28,28 +27,6 @@ public sealed class NoticeAudienceDirectory(IHttpClientFactory clients, Communit
             _ => throw new ExternalDependencyUnavailableException()
         };
         return ReadAsync(notice.TenantId, page, after, filter, ct);
-    }
-
-    public async Task<int?> CountAsync(Guid tenant, CancellationToken ct)
-    {
-        try
-        {
-            var total = 0;
-            Guid? after = null;
-            for (var page = 1; page <= MaxCountPages; page++)
-            {
-                var found = await ReadAsync(tenant, page, after, "", ct);
-                total += found.Owners.Select(x => x.AccountId).Distinct().Count();
-                if (!found.HasMore)
-                    return total;
-                after = found.NextAfter;
-            }
-            return null;
-        }
-        catch (ExternalDependencyUnavailableException)
-        {
-            return null;
-        }
     }
 
     private async Task<NoticeAudiencePage> ReadAsync(Guid tenant, int page, Guid? after, string filter, CancellationToken ct)

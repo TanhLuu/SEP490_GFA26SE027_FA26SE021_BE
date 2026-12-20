@@ -1,38 +1,18 @@
-using Grpc.Core;
-using Grpc.Core.Interceptors;
-
 using BizConnect.CompanyMembership.Application.Common;
+using Grpc.Core;
+
 namespace BizConnect.CompanyMembership.API.GrpcServices;
 // Transport representation only; application authorization and lifecycle remain authoritative.
-public sealed class GrpcFaultInterceptor : Interceptor
+public sealed class GrpcFaultInterceptor : BizConnect.Grpc.GrpcFaultInterceptor
 {
-    public override async Task<TResponse> UnaryServerHandler<TRequest, TResponse>(TRequest request, ServerCallContext context, UnaryServerMethod<TRequest, TResponse> continuation)
+    protected override bool TryMap(Exception exception, out RpcException rpcException)
     {
-        try
+        if (exception is BusinessException error)
         {
-            return await continuation(request, context);
+            rpcException = new RpcException(new Status(FromHttpStatus(error.Status), error.Code));
+            return true;
         }
-        catch (FormatException)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_REQUEST"));
-        }
-        catch (ArgumentException)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "INVALID_REQUEST"));
-        }
-        catch (BusinessException error)
-        {
-            throw new RpcException(new Status(error.Status switch
-            {
-                401 => StatusCode.Unauthenticated,
-                403 => StatusCode.PermissionDenied,
-                404 => StatusCode.NotFound,
-                409 => StatusCode.FailedPrecondition,
-                400 or 422 => StatusCode.InvalidArgument,
-                429 => StatusCode.ResourceExhausted,
-                503 => StatusCode.Unavailable,
-                _ => StatusCode.Internal
-            }, error.Code));
-        }
+        rpcException = null!;
+        return false;
     }
 }

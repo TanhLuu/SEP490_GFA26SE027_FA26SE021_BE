@@ -17,6 +17,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 6 | `GET` | `/api/tenants/{tenantId}/articles/{articleId}/revisions` | `Revisions` | [Chi tiết](#6-get-apitenantstenantidarticlesarticleidrevisions) |
 | 7 | `GET` | `/api/tenants/{tenantId}/articles/{articleId}/revisions/{revisionId}` | `Revision` | [Chi tiết](#7-get-apitenantstenantidarticlesarticleidrevisionsrevisionid) |
 | 8 | `GET` | `/api/tenants/{tenantId}/articles/{articleId}/statistics` | `Statistics` | [Chi tiết](#8-get-apitenantstenantidarticlesarticleidstatistics) |
+| 9 | `GET` | `/api/tenants/{tenantId}/articles/{articleId}/revisions/{revisionId}/files/{fileId}` | `RevisionFile` | [Chi tiết](#9-get-apitenantstenantidarticlesarticleidrevisionsrevisionidfilesfileid) |
 
 ## 1. POST /api/tenants/{tenantId}/articles/uploads
 
@@ -512,6 +513,8 @@ Action: `Restore`.
 
 Thực hiện thao tác `Restore` của `ArticleWorkspaceController`. Luồng được xử lý bởi `RestoreArticleCommand`.
 
+Bài `ARCHIVED` trở lại `PUBLISHED` với nội dung hiện tại, kể cả phần đã sửa trong lúc lưu trữ; giữ `publishedAt` và không gửi lại thông báo.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -839,6 +842,8 @@ Action: `Revisions`.
 
 Đọc/tra cứu thao tác `Revisions` của `ArticleWorkspaceController`. Luồng được xử lý bởi `GetArticleRevisionsQuery`.
 
+Trả một trang 20 phiên bản trước, mới nhất trước, kèm `totalCount` để biết chính xác số trang (bài có đúng 20 hoặc 40 phiên bản không sinh thêm trang trống). `page` từ 1 đến 10.000.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -875,24 +880,33 @@ Không có body theo chữ ký action; dùng path/query/header trong bảng trê
 
 ### Response sample
 
-Schema `array<ArticleRevisionSummary>` (ví dụ):
+Schema `PageResult<ArticleRevisionSummary>` (ví dụ):
 ```json
-[
-  {
-    "revisionId": "11111111-1111-4111-8111-111111111111",
-    "version": 1,
-    "savedAt": "2026-11-22T09:00:00+07:00",
-    "editedByAccountId": "11111111-1111-4111-8111-111111111111"
-  }
-]
+{
+  "items": [
+    {
+      "revisionId": "11111111-1111-4111-8111-111111111111",
+      "version": 1,
+      "savedAt": "2026-11-22T09:00:00+07:00",
+      "editedByAccountId": "11111111-1111-4111-8111-111111111111"
+    }
+  ],
+  "totalCount": 1,
+  "page": 1,
+  "pageSize": 20
+}
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `[].revisionId` | Trường `RevisionId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].version` | Trường `Version` của `IReadOnlyList` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].savedAt` | Trường `SavedAt` của `IReadOnlyList` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].editedByAccountId` | Trường `EditedByAccountId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items` | Phiên bản của trang, mới nhất trước | `array<ArticleRevisionSummary>` | Không nullable theo kiểu | Tối đa 20 phần tử | `[…]` |
+| `items[].revisionId` | ID phiên bản | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].version` | Phiên bản của bài trước lần sửa | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].savedAt` | Thời điểm lưu phiên bản | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].editedByAccountId` | Tài khoản thực hiện lần sửa | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `totalCount` | Tổng số phiên bản của bài | `integer (int64)` | Không nullable theo kiểu | Số trang = ceil(totalCount / pageSize) | `1` |
+| `page` | Trang hiện tại | `integer` | Không nullable theo kiểu | Từ 1 | `1` |
+| `pageSize` | Số phiên bản mỗi trang | `integer` | Không nullable theo kiểu | Luôn 20 | `20` |
 
 ### Validation
 
@@ -1029,6 +1043,8 @@ Action: `Revision`.
 ### Overview
 
 Đọc/tra cứu thao tác `Revision` của `ArticleWorkspaceController`. Luồng được xử lý bởi `GetArticleRevisionQuery`.
+
+Trả đầy đủ nội dung bài tại phiên bản đó (`content`: tiêu đề, tóm tắt, nội dung, phạm vi, trạng thái, ảnh bìa và `media`). Ảnh và tệp của phiên bản tải qua mục 9, kể cả tệp đã bị gỡ ở lần sửa sau.
 
 ### API Specification
 
@@ -1267,6 +1283,8 @@ Action: `Statistics`.
 
 Đọc/tra cứu thao tác `Statistics` của `ArticleWorkspaceController`. Luồng được xử lý bởi `GetArticleStatisticsQuery`.
 
+Trả số tài khoản đã mở bài và lần đọc gần nhất. Lượt đọc chỉ được ghi nhận khi doanh nghiệp mở bài trên ứng dụng di động (`POST /content/feed/{articleId}/read`); Web không ghi nhận. Mỗi tài khoản tính một lần. Không có tỷ lệ theo số hội viên: người đọc là mọi tài khoản được phép mở bài, không cùng nhóm với số chủ doanh nghiệp hội viên hiện tại.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1306,8 +1324,7 @@ Schema `ArticleStatistics` (ví dụ):
 ```json
 {
   "uniqueReaders": 1,
-  "lastReadAt": null,
-  "memberCount": null
+  "lastReadAt": null
 }
 ```
 
@@ -1315,7 +1332,6 @@ Schema `ArticleStatistics` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `uniqueReaders` | Trường `UniqueReaders` của `ArticleStatistics` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `lastReadAt` | Trường `LastReadAt` của `ArticleStatistics` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `memberCount` | Trường `MemberCount` của `ArticleStatistics` | `integer` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 
@@ -1433,6 +1449,169 @@ sequenceDiagram
     P3-->>P2: Trả kết quả / lỗi
     P2-->>P1: Trả kết quả / lỗi
     P1-->>P0: HTTP 200
+```
+
+</details>
+
+## 9. GET /api/tenants/{tenantId}/articles/{articleId}/revisions/{revisionId}/files/{fileId}
+
+Action: `RevisionFile`.
+
+### Overview
+
+Tải ảnh hoặc tệp mà một phiên bản lịch sử của bài liệt kê, kể cả tệp đã bị gỡ ở lần sửa sau. Web dùng API này khi mở một phiên bản trong popup Lịch sử chỉnh sửa để hiện ảnh bìa, ảnh trong bài và tệp đính kèm của phiên bản đó.
+
+Cùng quyền với đọc phiên bản (mục 7): người quản lý/đọc tin tức của đúng hiệp hội. Chỉ phục vụ tệp `IMAGE`/`FILE` có trong `media` của phiên bản (so khớp mã tệp không phân biệt hoa thường); tệp khác trả 404. Tệp còn được giữ chừng nào còn phiên bản lịch sử liệt kê nó (tiến trình dọn tệp không xóa).
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `GET` |
+| Route tại service | `/api/tenants/{tenantId:guid}/articles/{articleId:guid}/revisions/{revisionId:guid}/files/{fileId:guid}` |
+| URL service (Compose Development) | `http://localhost:5401/api/tenants/{tenantId}/articles/{articleId}/revisions/{revisionId}/files/{fileId}` |
+| URL Gateway | `http://localhost:5001/community-event/api/tenants/{tenantId}/articles/{articleId}/revisions/{revisionId}/files/{fileId}` |
+| Xác thực / permission | Bearer token của người dùng; quyền kiểm tra trong handler (bảng dưới). |
+| Content-Type request | Không có body JSON |
+| HTTP thành công | 200 |
+| Response | JSON / DTO |
+
+Kiểm tra quyền truy cập:
+| Quyền/điều kiện truy cập |
+| --- |
+| `COMMUNITY_CONTENT_READ` |
+| `Quyền truy cập đúng hiệp hội` |
+
+### Request sample
+
+```http
+GET /api/tenants/11111111-1111-4111-8111-111111111111/articles/11111111-1111-4111-8111-111111111111/revisions/11111111-1111-4111-8111-111111111111/files/11111111-1111-4111-8111-111111111111 HTTP/1.1
+Host: localhost:5401
+Accept: application/json
+Authorization: Bearer EXAMPLE_ACCESS_TOKEN
+```
+
+| Field | Vị trí | Data type | Default/null | Ràng buộc |
+| --- | --- | --- | --- | --- |
+| `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/articles/{articleId:guid}/revisions/{revisionId:guid}/files/{fileId:guid}` |
+| `articleId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/articles/{articleId:guid}/revisions/{revisionId:guid}/files/{fileId:guid}` |
+| `revisionId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/articles/{articleId:guid}/revisions/{revisionId:guid}/files/{fileId:guid}` |
+| `fileId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/articles/{articleId:guid}/revisions/{revisionId:guid}/files/{fileId:guid}` |
+
+Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+
+### Response sample
+
+Schema `ArticleFileDownload` (ví dụ):
+```json
+{
+  "fileName": "quy-che-2025.pdf",
+  "contentType": "application/pdf",
+  "content": "JVBERi0="
+}
+```
+
+| Field | Description | Data type | Null/required | Ràng buộc | Example |
+| --- | --- | --- | --- | --- | --- |
+| `fileName` | Tên tệp khi tải xuống (header `Content-Disposition`) | `string` | Không nullable theo kiểu | Tối đa 200 ký tự | `"quy-che-2025.pdf"` |
+| `contentType` | Kiểu nội dung của tệp (header `Content-Type`) | `string` | Không nullable theo kiểu | Ảnh PNG/JPEG/WebP hoặc tài liệu PDF/DOCX/XLSX | `"application/pdf"` |
+| `content` | Nội dung tệp | `binary` | Không nullable theo kiểu | Tối đa 10 MiB | `"JVBERi0="` |
+
+Thực tế API trả nội dung tệp nhị phân (không phải JSON) với `Content-Type` của tệp, `Content-Disposition` chứa tên tệp và `X-Content-Type-Options: nosniff`; bảng trên mô tả DTO nội bộ. Response không được cache.
+
+### Validation
+
+| Status code | Code / loại | Description |
+| --- | --- | --- |
+| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
+| 401 | `UnauthenticatedException` | Chưa đăng nhập. |
+| 403 | `ForbiddenException` | Không có quyền đọc tin tức của hiệp hội. |
+| 404 | `NotFoundException` | Không có bài viết, không có phiên bản này của bài, phiên bản không liệt kê tệp, hoặc tệp không còn trong kho. |
+
+Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
+```json
+{
+  "status": 404,
+  "title": "Not Found"
+}
+```
+
+Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
+
+### Activity Diagram
+
+![Activity Diagram](diagrams/ArticleWorkspaceController-RevisionFile-7768d8e7b3da-activity.svg)
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+flowchart TD
+    Start(("Start"))
+    N0["Tiếp nhận request"]
+    Start --> N0
+    N1["ASP.NET: route và model binding"]
+    N0 --> N1
+    N2["ArticleWorkspaceController.RevisionFile"]
+    N1 --> N2
+    N3["GetArticleRevisionFileQueryHandler.Handle"]
+    N2 --> N3
+    N4["Kiểm tra điều kiện nghiệp vụ"]
+    N3 --> N4
+    N5["ReadArticleQuery (quyền quản lý)"]
+    N4 --> N5
+    N6["ArticleWorkspaceStore.RevisionAsync"]
+    N5 --> N6
+    N7["Kiểm tra tệp có trong media của phiên bản"]
+    N6 --> N7
+    N8["ArticleWorkspaceStore.FileAsync + kho tệp riêng"]
+    N7 --> N8
+    N9["Trả HTTP 200"]
+    N8 --> N9
+    Failure["Trả lỗi theo Validation"]
+    N1 -->|Lỗi| Failure
+    N4 -->|Không thỏa điều kiện| Failure
+    End(("End"))
+    N9 --> End
+    Failure --> End
+```
+
+</details>
+
+### Sequence Diagram
+
+![Sequence Diagram](diagrams/ArticleWorkspaceController-RevisionFile-7768d8e7b3da-sequence.svg)
+
+Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
+
+| Thành phần | Method |
+| --- | --- |
+| ArticleWorkspaceController | `RevisionFile` |
+| GetArticleRevisionFileQueryHandler | `Handle` |
+| ArticleWorkspaceStore | `RevisionAsync` |
+| ArticleWorkspaceStore | `FileAsync` |
+
+<details><summary>Nguồn Mermaid</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P0 as Client
+    participant P1 as ArticleWorkspaceController
+    participant P2 as GetArticleRevisionFileQueryHandler
+    participant P3 as ArticleWorkspaceStore
+    participant P4 as PostgreSQL
+    participant P5 as PrivateFileStorage
+    P0->>P1: GET RevisionFile
+    P1->>P2: Handle
+    P2->>P3: RevisionAsync
+    P3->>P4: Đọc snapshot phiên bản
+    P3-->>P2: Phiên bản và media
+    P2->>P3: FileAsync
+    P3->>P5: ReadAsync (kiểm checksum)
+    P5-->>P3: Nội dung tệp
+    P3-->>P2: Trả kết quả / lỗi
+    P2-->>P1: Trả kết quả / lỗi
+    P1-->>P0: HTTP 200 (tệp)
 ```
 
 </details>

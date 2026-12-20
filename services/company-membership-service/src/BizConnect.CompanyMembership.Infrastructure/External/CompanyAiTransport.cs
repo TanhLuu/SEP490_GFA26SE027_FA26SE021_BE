@@ -6,18 +6,23 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
+using BizConnect.Auth;
+using BizConnect.Http;
 using BizConnect.CompanyMembership.Application.Common;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 internal static class CompanyAiTransport
 {
     public static HttpRequestMessage Request(IConfiguration config, IHostEnvironment environment, TimeProvider clock, Guid tenant, string path, HttpContent content)
     {
-        var local = environment.IsDevelopment() && config.GetValue<bool>("AiContext:AllowLocalHttp");
-        if (!Uri.TryCreate(config["AiContext:BaseUrl"], UriKind.Absolute, out var root) || !string.Equals(root.Authority, config["AiContext:AllowedAuthority"], StringComparison.OrdinalIgnoreCase) || root.AbsolutePath != "/" || root.UserInfo.Length != 0 || root.Query.Length != 0 || root.Fragment.Length != 0 || (root.Scheme != "https" && !(root.Scheme == "http" && local && (root.IsLoopback || root.Host == "ai-service"))))
+        if (!TrustedEndpoint.TryResolve(config["AiContext:BaseUrl"], config["AiContext:AllowedAuthority"], new TrustedEndpointOptions
+            {
+                AllowLocalHttp = config.GetValue<bool>("AiContext:AllowLocalHttp"),
+                IsDevelopment = environment.IsDevelopment(),
+                LocalHosts = ["ai-service"]
+            }, out var root))
             throw new BusinessException(503, "AI_SYNC_NOT_CONFIGURED");
         try
         {
-            using var rsa = RSA.Create();
             var pem = config["AiServiceAuthentication:PrivateKeyPem"];
             var issuer = config["AiServiceAuthentication:Issuer"];
             var audience = config["AiServiceAuthentication:Audience"];
@@ -30,14 +35,12 @@ internal static class CompanyAiTransport
                 kid
             }.Any(string.IsNullOrWhiteSpace))
                 throw new BusinessException(503, "AI_SYNC_NOT_CONFIGURED");
-            rsa.ImportFromPem(pem);
-            if (rsa.KeySize < 2048)
-                throw new BusinessException(503, "AI_SYNC_NOT_CONFIGURED");
+            var signing = SigningKeys.FromPem(pem!, kid!);
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             var token = new JsonWebTokenHandler
             {
                 SetDefaultTimesOnTokenCreation = false
-            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["tenant_id"] = tenant.ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = new(new RsaSecurityKey(rsa) { KeyId = kid, CryptoProviderFactory = new() { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256) });
+            }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = audience, TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["tenant_id"] = tenant.ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + 120, ["jti"] = Guid.NewGuid().ToString("D") }, SigningCredentials = SigningKeys.Credentials(signing) });
             var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root, "internal/ai/" + path))
             {
                 Content = content

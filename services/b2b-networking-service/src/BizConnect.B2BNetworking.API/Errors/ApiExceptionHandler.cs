@@ -1,4 +1,5 @@
 using BizConnect.B2BNetworking.Application.Common;
+using BizConnect.Http;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,18 +14,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problems, ILogger
         var code = failure?.Code ?? "UNEXPECTED_ERROR";
         // Never pass exception objects, SQL, credentials or payloads to application logs.
         logger.LogWarning("Request failed {Code} {TraceId}", code, context.TraceIdentifier);
-        context.Response.StatusCode = status;
-        await problems.WriteAsync(new ProblemDetailsContext
-        {
-            HttpContext = context,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = status,
-                Title = code,
-                Extensions = { ["code"] = code, ["traceId"] = context.TraceIdentifier }
-            }
-        });
+        await ProblemResponses.WriteAsync(problems, context, ProblemResponses.Problem(status, code, code: code, traceId: context.TraceIdentifier));
         return true;
     }
 }
-

@@ -79,7 +79,8 @@ class OpenAiCompatibleTransport:
             # Bound the whole operation as well as HTTPX's per-I/O timeouts.
             # TLS verification stays enabled. No redirects, proxy inheritance,
             # automatic retry, protocol/header/body logging or plaintext cache.
-            async with self.capacity.hold(provider_key(selection), selection.server_slots), asyncio.timeout(self.timeout):
+            async with self.capacity.hold(provider_key(selection), selection.server_slots,
+                                          model=selection.provider_model_name), asyncio.timeout(self.timeout):
                 async with _client(self.timeout, self.http_transport) as client:
                     if on_delta is not None and not embedding and response_schema is None:
                         streamed = await self._stream_chat(client, selection, payload, on_delta)

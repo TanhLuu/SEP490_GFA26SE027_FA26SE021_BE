@@ -60,6 +60,8 @@ async def test_comparison_preserves_conflicting_fees_with_each_original_source(a
     body=response.json()
     assert '2000000' in body['content'] and '3000000' in body['content']
     sources={row['external_document_id']:row for row in body['citations']}
+    for index, citation in enumerate(body['citations'], 1):
+        assert any(f'Nguồn {index} —' in text for text in citation['supports'])
     assert set(sources)=={a,b}
     assert all('2000000' in row for row in sources[a]['supports'])
     assert all('3000000' in row for row in sources[b]['supports'])

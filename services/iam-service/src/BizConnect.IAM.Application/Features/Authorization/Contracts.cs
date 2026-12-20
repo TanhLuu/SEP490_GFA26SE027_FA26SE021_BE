@@ -101,13 +101,10 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("COMMUNITY_CONTENT_MANAGE", "Quản lý tin tức", "Đăng, sửa và gỡ tin tức, thông báo.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_SURVEY_READ", "Xem khảo sát", "Xem khảo sát và kết quả.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_SURVEY_MANAGE", "Quản lý khảo sát", "Tạo, mở và đóng khảo sát.", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_SURVEY_RESPOND", "Trả lời khảo sát", "Gửi câu trả lời cho khảo sát.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_VOTING_READ", "Xem biểu quyết", "Xem biểu quyết và kết quả.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_VOTING_MANAGE", "Quản lý biểu quyết", "Tạo, mở và đóng biểu quyết.", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_VOTING_CAST", "Bỏ phiếu biểu quyết", "Bỏ phiếu trong biểu quyết.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_EVENT_READ", "Xem sự kiện", "Xem sự kiện của hiệp hội.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_EVENT_MANAGE", "Quản lý sự kiện", "Tạo, sửa, công bố và hủy sự kiện.", true, ScopeType.TENANT),
-        new PermissionDefinition("COMMUNITY_EVENT_REGISTER", "Đăng ký sự kiện", "Đăng ký tham gia sự kiện.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_EVENT_CHECKIN", "Check-in sự kiện", "Xác nhận người tham dự tại sự kiện.", true, ScopeType.TENANT),
         new PermissionDefinition("COMMUNITY_EVENT_ATTENDANCE_READ", "Xem danh sách tham dự", "Xem người đăng ký và người đã check-in.", true, ScopeType.TENANT),
     });

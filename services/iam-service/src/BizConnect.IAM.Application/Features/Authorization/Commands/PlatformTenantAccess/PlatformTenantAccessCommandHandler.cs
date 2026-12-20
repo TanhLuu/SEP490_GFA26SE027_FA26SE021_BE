@@ -32,8 +32,7 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
                     throw new IamException("COMMAND_INTEGRITY_VIOLATION", ErrorKind.Conflict);
                 return new PlatformTenantAccessResult(State(command.Action), true);
             }
-            var processed = await ledger.ProcessedAsync(EventType, cancel);
-            var commands = processed.Where(x => x.AggregateId == command.TenantId)
+            var commands = (await ledger.ProcessedForAggregateAsync(EventType, command.TenantId, cancel))
                 .Select(x => x.Payload.Deserialize<PlatformTenantAccessCommand>(Json)!).ToArray();
             if (commands.Any(x => x.AccountId != command.AccountId)) throw new IamException("TENANT_ADMIN_OWNERSHIP_CONFLICT", ErrorKind.Conflict);
             var latest = commands.OrderByDescending(x => x.LifecycleVersion).FirstOrDefault();
@@ -50,7 +49,7 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
                     if (await lookups.HasActiveAssignmentAsync(command.AccountId, clock.GetUtcNow(), cancel))
                         throw new IamException("ROLE_ALREADY_ASSIGNED", ErrorKind.Conflict);
                     // A durable preparation cannot reserve this account for a second tenant concurrently.
-                    if (processed.Where(x => x.AggregateId != command.TenantId)
+                    if ((await ledger.ProcessedForAccountAsync(EventType, command.AccountId, cancel)).Where(x => x.AggregateId != command.TenantId)
                         .Select(x => x.Payload.Deserialize<PlatformTenantAccessCommand>(Json)!)
                         .Where(x => x.AccountId == command.AccountId).GroupBy(x => x.TenantId)
                         .Any(g => g.MaxBy(x => x.LifecycleVersion)!.Action != "REVOKE"))

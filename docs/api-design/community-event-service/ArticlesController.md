@@ -241,6 +241,8 @@ Action: `List`.
 
 Đọc/tra cứu thao tác `List` của `ArticlesController`. Luồng được xử lý bởi `GetArticlesQuery`.
 
+Danh sách quản lý gồm mọi trạng thái, sắp xếp theo `createdAt` mới nhất. `search` tìm trong tiêu đề, không phân biệt dấu tiếng Việt, chữ hoa/thường và khoảng trắng; lọc trong SQL trước khi đếm và phân trang.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -272,7 +274,7 @@ Accept: application/json
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/tenants/{tenantId:guid}/articles` |
 | `page` | query | `integer` | Theo kiểu dữ liệu | Xem Validation |
 | `pageSize` | query | `integer` | Theo kiểu dữ liệu | Xem Validation |
-| `search` | query | `string` | Cho phép null | Xem Validation |
+| `search` | query | `string` | Cho phép null | Tối đa 200 ký tự; tìm trong tiêu đề, không phân biệt dấu tiếng Việt (Đ/đ = d), chữ hoa/thường và khoảng trắng |
 | `status` | query | `string` | Cho phép null | Xem Validation |
 | `visibility` | query | `string` | Cho phép null | Xem Validation |
 | `publishedFrom` | query | `string (ISO-8601)` | Cho phép null | Xem Validation |
@@ -603,6 +605,8 @@ Action: `Update`.
 
 Cập nhật thao tác `Update` của `ArticlesController`. Luồng được xử lý bởi `UpdateArticleCommand`.
 
+Sửa được bài `DRAFT`, `PUBLISHED` và `ARCHIVED`; trạng thái giữ nguyên. Bài lưu trữ vẫn ẩn với hội viên trong lúc sửa và chỉ hiển thị lại khi được khôi phục. Mỗi lần sửa lưu phiên bản trước vào lịch sử và không gửi lại thông báo.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -742,9 +746,7 @@ Schema `ArticleResponse` (ví dụ):
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ForbiddenException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 404 | `NotFoundException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ContentStateException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ContentStateException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `ContentStateException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| Theo middleware | `ContentStateException` | `version` không khớp phiên bản hiện tại của bài viết. |
 | Theo middleware | `InputValidationException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `UnauthenticatedException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 

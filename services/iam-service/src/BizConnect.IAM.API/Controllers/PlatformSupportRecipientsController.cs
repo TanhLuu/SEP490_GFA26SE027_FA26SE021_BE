@@ -8,7 +8,7 @@ namespace BizConnect.IAM.API.Controllers;
 
 // Machine-only account IDs. No emails, credentials or cross-tenant profiles are exposed.
 [ApiController, Route("api/internal/platform-tenant/support-recipients")]
-[Authorize(AuthenticationSchemes = PlatformServiceAuthentication.SchemeName)]
+[Authorize(AuthenticationSchemes = PlatformSupportRecipientsAuthentication.SchemeName)]
 public sealed class PlatformSupportRecipientsController(ISender mediator) : ControllerBase
 {
     [HttpGet]
@@ -18,7 +18,7 @@ public sealed class PlatformSupportRecipientsController(ISender mediator) : Cont
         var subject = tenantId ?? companyId;
         if (subject is null || subject == Guid.Empty || tenantId is not null && companyId is not null
             || User.FindFirst("tenant_id")?.Value != subject.Value.ToString("D") || side is not ("AA" or "SA") || side == "AA" && tenantId is null)
-            return Forbid(PlatformServiceAuthentication.SchemeName);
+            return Forbid(PlatformSupportRecipientsAuthentication.SchemeName);
         return Ok(new { accountIds = await mediator.Send(new GetSupportRecipientsQuery(side, tenantId), ct) });
     }
 }
