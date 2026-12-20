@@ -8,6 +8,10 @@ using BizConnect.CompanyMembership.Application.Features.Companies.Commands.Updat
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Companies.Commands.UpdateCompanyProfile;
 
+/// <summary>
+/// Owners may change only free profile fields with valid lengths. Legal identity values remain controlled by the verification flow.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateCompanyProfileCommandHandlerTests
 {
     private readonly CompaniesWorld _w = new();
@@ -15,6 +19,7 @@ public sealed class UpdateCompanyProfileCommandHandlerTests
     private Task<CompanyView> Update(long version = 3, string description = "Updated company description") =>
         new UpdateCompanyProfileCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, new() { Version = version, Description = description }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task UpdatesFreeFieldsAndRecordsAudit()
     {
@@ -27,6 +32,7 @@ public sealed class UpdateCompanyProfileCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OtherOwnerCannotEdit()
     {

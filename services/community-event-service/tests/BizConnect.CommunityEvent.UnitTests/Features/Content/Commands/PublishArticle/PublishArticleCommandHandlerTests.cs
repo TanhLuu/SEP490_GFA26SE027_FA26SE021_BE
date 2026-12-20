@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands.PublishArticle;
 
+/// <summary>Only eligible drafts may be published and announced.</summary>
+[Trait("Scope", "Core")]
 public sealed class PublishArticleCommandHandlerTests
 {
     private readonly ContentStore store = new();
@@ -17,6 +19,7 @@ public sealed class PublishArticleCommandHandlerTests
     private Task<ArticleResponse> Publish(PublishArticleCommand request, CancellationToken ct = default) =>
         new PublishArticleCommandHandler(store, unit, unit, access, clock).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task TransitionsAndPersists()
     {
@@ -31,6 +34,7 @@ public sealed class PublishArticleCommandHandlerTests
         Assert.Single(unit.Messages);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsStaleVersion()
     {

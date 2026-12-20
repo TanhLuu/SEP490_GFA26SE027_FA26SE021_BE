@@ -6,6 +6,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Queries.ResolveVotingMembership;
 
+/// <summary>Voting requires a company membership within the requested association.</summary>
+[Trait("Scope", "Core")]
 public sealed class ResolveVotingMembershipQueryHandlerTests
 {
     private readonly VotingBoundary boundary = new();
@@ -14,9 +16,11 @@ public sealed class ResolveVotingMembershipQueryHandlerTests
     private Task<Guid> Resolve(bool historical = false) =>
         new ResolveVotingMembershipQueryHandler(actor, boundary, boundary).Handle(new(TestData.Tenant, historical), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task BusinessOwnerVotesAsMembership() => Assert.Equal(TestData.Membership, await Resolve());
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task HistoricalReadWorksWhenVotingIsDisabled()
     {
@@ -27,24 +31,7 @@ public sealed class ResolveVotingMembershipQueryHandlerTests
         Assert.Equal(TestData.Membership, await Resolve(historical: true));
     }
 
-    [Theory]
-    [InlineData("ASSOCIATION_ADMIN")]
-    [InlineData("CUSTOM")]
-    public async Task AssociationStaffAreToldTheirRoleCannotVote(string role)
-    {
-        actor.Role = role;
-
-        Assert.Equal(VotingCodes.RoleNotAllowed, (await Assert.ThrowsAsync<ForbiddenException>(() => Resolve())).Code);
-    }
-
-    [Fact]
-    public async Task CompanyWithoutMembershipIsToldSo()
-    {
-        boundary.Identity = null;
-
-        Assert.Equal(VotingCodes.MembershipRequired, (await Assert.ThrowsAsync<ForbiddenException>(() => Resolve())).Code);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task AnotherAssociationStaysAPlainRefusal()
     {

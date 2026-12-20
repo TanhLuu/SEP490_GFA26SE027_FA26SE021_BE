@@ -17,6 +17,7 @@ public sealed class RevokeRoleAssignmentCommandHandlerTests
     private Task<AssignmentView> Revoke(Guid assignment, string reason = "Nghỉ việc", long? version = 0) =>
         new RevokeRoleAssignmentCommandHandler(H.Rbac, _w.Roles(), H.Scopes, H.Clock).Handle(new(assignment, new RevokeRoleRequest { Reason = reason, Version = version }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokesStaffAccess()
     {
@@ -25,6 +26,7 @@ public sealed class RevokeRoleAssignmentCommandHandlerTests
         Assert.Equal("REVOKED", (await _w.RevokeAssignment(created.AssignmentId)).Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleRevokeIsRejected()
     {
@@ -33,6 +35,7 @@ public sealed class RevokeRoleAssignmentCommandHandlerTests
         await Expect.Failure(() => Revoke(created.AssignmentId, version: 1), "CONCURRENCY_CONFLICT");
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RevokeNeedsVersion()
     {
@@ -40,5 +43,4 @@ public sealed class RevokeRoleAssignmentCommandHandlerTests
 
         await Expect.Failure(() => Revoke(created.AssignmentId, version: null), "VERSION_REQUIRED");
     }
-
 }

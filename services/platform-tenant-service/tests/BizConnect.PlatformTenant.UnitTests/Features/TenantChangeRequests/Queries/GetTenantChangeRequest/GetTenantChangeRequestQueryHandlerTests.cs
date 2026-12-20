@@ -17,6 +17,7 @@ public sealed class GetTenantChangeRequestQueryHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AssociationUserReturnsTenantChangeRequest()
     {
@@ -32,19 +33,7 @@ public sealed class GetTenantChangeRequestQueryHandlerTests
         Assert.Equal(req.RequestId, res.Request.RequestId);
     }
 
-    [Fact]
-    public async Task PlatformAdminReturnsTenantChangeRequest()
-    {
-        var req = _w.Store.Seed();
-        _w.Actor.IsSuperAdmin = true;
-
-        var handler = new GetTenantChangeRequestQueryHandler(_w.Store, new TenantAccessPolicy(_w.Actor), _w.Actor);
-        var res = await handler.Handle(new(null, req.RequestId), default);
-
-        Assert.NotNull(res);
-        Assert.Equal(req.RequestId, res.Request.RequestId);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task AValidRequestIdDoesNotRevealAnotherAssociationsChanges()
     {

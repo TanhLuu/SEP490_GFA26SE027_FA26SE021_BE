@@ -10,6 +10,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Queries.GetSurveyParticipation;
 
+/// <summary>Anonymous participation reveals submission status without retrieving individual answers.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetSurveyParticipationQueryHandlerTests
 {
     private readonly SurveyStore store = new();
@@ -26,6 +28,7 @@ public sealed class GetSurveyParticipationQueryHandlerTests
     private void Participated(Survey survey) =>
         store.Participations.Add(SurveyParticipationRules.Record(survey.SurveyId, TestData.Company));
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task OpenSurveyShowsQuestionnaire()
     {
@@ -37,6 +40,7 @@ public sealed class GetSurveyParticipationQueryHandlerTests
         Assert.Single(view.Questions);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AnonymousAnswersAreNotReadBack()
     {

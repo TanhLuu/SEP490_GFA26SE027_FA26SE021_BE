@@ -7,14 +7,28 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPromotions.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPromotions.Commands.SavePromotion;
 
+/// <summary>
+/// Promotion terms and periods must be valid and non-overlapping. A running promotion cannot be repriced.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SavePromotionCommandHandlerTests
 {
     private readonly MembershipPromotionsWorld _w = new();
-    private PromotionInput Input(Guid package,decimal discount=10) => new() { PackageId=package,Name="Seasonal offer",DiscountType=PromotionDiscountType.PERCENT,DiscountValue=discount,AppliesToNewPurchase=true,AppliesToRenewal=true,EndsAt=TestData.Now.AddDays(7) };
+    private PromotionInput Input(Guid package, decimal discount = 10) => new()
+    {
+        PackageId = package,
+        Name = "Seasonal offer",
+        DiscountType = PromotionDiscountType.PERCENT,
+        DiscountValue = discount,
+        AppliesToNewPurchase = true,
+        AppliesToRenewal = true,
+        EndsAt = TestData.Now.AddDays(7)
+    };
 
     private Task<PromotionView> Save(Guid package, Guid? id = null, decimal discount = 10) =>
         new SavePromotionCommandHandler(_w.Actions()).Handle(new(TestData.TenantId, id, Input(package, discount)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesPromotionWithValidatedTerms()
     {
@@ -27,6 +41,7 @@ public sealed class SavePromotionCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RunningPromotionTermsCannotBeRepriced()
     {
@@ -38,6 +53,7 @@ public sealed class SavePromotionCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OverlappingPromotionIsRejected()
     {
@@ -47,5 +63,4 @@ public sealed class SavePromotionCommandHandlerTests
         await Expect.Failure(() => Save(package.PackageId), "PROMOTION_PERIOD_OVERLAP");
         Assert.Single(_w.Store.Rows<MembershipPackagePromotion>());
     }
-
 }

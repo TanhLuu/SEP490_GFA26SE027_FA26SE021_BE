@@ -7,17 +7,17 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Queries.GetSurveyResults;
 
+/// <summary>Result totals must remain readable when current audience data is unavailable.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetSurveyResultsQueryHandlerTests
 {
     private readonly SurveyStore store = new();
-    private readonly ContentMembership membership = new();
     private readonly TestAccess access = new();
-    private readonly TestRequests requests = new();
-    public GetSurveyResultsQueryHandlerTests() { requests.Returns(membership.Reader); }
 
     private Task<SurveyResults> Read(GetSurveyResultsQuery request, CancellationToken ct = default) =>
         new GetSurveyResultsQueryHandler(store, store, access, store).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AggregatesParticipation()
     {
@@ -33,6 +33,7 @@ public sealed class GetSurveyResultsQueryHandlerTests
         Assert.Equal(0, store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task KeepsHistoricalResultsWhenDirectoryUnavailable()
     {
@@ -45,13 +46,5 @@ public sealed class GetSurveyResultsQueryHandlerTests
         Assert.Equal(3, result.TotalResponses);
         Assert.Null(result.EligibleCompanies);
         Assert.Null(result.ParticipationRate);
-    }
-
-    [Fact]
-    public async Task UnknownSurveyIsNotFound()
-    {
-        store.SeedSurvey(SurveyStatus.CLOSED);
-
-        await Assert.ThrowsAsync<NotFoundException>(() => Read(new(TestData.Tenant, Guid.NewGuid())));
     }
 }

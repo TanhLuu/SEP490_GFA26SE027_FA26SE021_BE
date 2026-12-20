@@ -19,6 +19,7 @@ public sealed class SelectInitialSubscriptionPlanCommandHandlerTests
     private Task<Guid> Select() =>
         new SelectInitialSubscriptionPlanCommandHandler(_store, _actor, new TestClock()).Handle(new(_store.Registration!.AssociationRegistrationId, _store.Version!.PlanVersionId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SelectsInitialPlanAndReplaysWithoutSecondInvoice()
     {
@@ -34,6 +35,7 @@ public sealed class SelectInitialSubscriptionPlanCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AnotherAccountCannotSelect()
     {
@@ -43,6 +45,7 @@ public sealed class SelectInitialSubscriptionPlanCommandHandlerTests
         Assert.Empty(_store.Added);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OperatingTenantCannotBuyInitialTerm()
     {

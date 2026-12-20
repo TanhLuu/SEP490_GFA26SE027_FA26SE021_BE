@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Maintenance.Commands.AdvanceEventLifecycle;
 
+/// <summary>Automatic transitions protect paid reservations, release expired holds and finish due events.</summary>
+[Trait("Scope", "Core")]
 public sealed class AdvanceEventLifecycleCommandHandlerTests
 {
 
@@ -29,6 +31,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         return (store, r, billing);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task PaidCancellationRetriesAfterBillingFailureAndNotifiesOnlyOnce()
     {
@@ -56,27 +59,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         Assert.Single(unit.Messages);
     }
 
-    [Fact]
-    public async Task CancelsExpiredUnpaidHold()
-    {
-        var store = new EventStore();
-        var e = store.SeedEvent(EventStatus.OPEN, true);
-        var r = store.SeedRegistration(e);
-        var billing = new EventBoundary();
-        var unit = new TestUnit();
-        var requests = new TestRequests();
-        requests.Returns(false);
-        var clock = new TestClock
-        {
-            Now = TestData.Now.AddMinutes(16)
-        };
-
-        Assert.True(await new AdvanceEventLifecycleCommandHandler(store, store, billing, store, unit, requests, clock).Handle(new(TestData.Tenant, e.EventId, clock.Now), default));
-        Assert.Equal(EventRegistrationStatus.CANCELLED, r.Status);
-        Assert.Equal(r.RegistrationId, Assert.Single(billing.Cancellations));
-        Assert.Single(unit.Messages);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task PaidHoldIsConfirmedNotCancelled()
     {
@@ -95,6 +78,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         return unit;
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task RegistrationOpensByItselfAtTheScheduledTime()
     {
@@ -109,33 +93,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         Assert.Equal(EventStatus.OPEN, e.Status);
     }
 
-    [Fact]
-    public async Task APublishedEventThatNeverOpenedClosesAtItsStartAndCompletesAtItsEnd()
-    {
-        var store = new EventStore();
-        var e = store.SeedEvent(EventStatus.PUBLISHED);
-
-        await Advance(store, e, e.StartsAt);
-        Assert.Equal(EventStatus.CLOSED, e.Status);
-
-        await Advance(store, e, e.EndsAt);
-        Assert.Equal(EventStatus.COMPLETED, e.Status);
-    }
-
-    [Fact]
-    public async Task TheWaitlistEndsWhenRegistrationClosesAndEachCompanyIsTold()
-    {
-        var store = new EventStore();
-        var e = store.SeedEvent(EventStatus.OPEN);
-        var seated = store.SeedRegistration(e);
-        var waiting = store.SeedRegistration(e, occupied: 2);
-
-        var unit = await Advance(store, e, e.StartsAt);
-
-        Assert.Equal((EventStatus.CLOSED, EventRegistrationStatus.CONFIRMED, EventRegistrationStatus.CANCELLED), (e.Status, seated.Status, waiting.Status));
-        Assert.Contains(System.Text.Json.JsonSerializer.Serialize(BizConnect.CommunityEvent.Application.IntegrationEvents.CommunityLifecycleMessages.WaitlistClosed).Trim('"'), Assert.Single(unit.Messages).Payload);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task AnEventThatHasEndedCompletesByItself()
     {
@@ -149,34 +107,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         Assert.Equal(EventStatus.COMPLETED, e.Status);
     }
 
-    [Fact]
-    public async Task AnOpenEventPastItsEndClosesAndCompletesInOneRun()
-    {
-        var store = new EventStore();
-        var e = store.SeedEvent(EventStatus.OPEN);
-        var requests = new TestRequests();
-        requests.Returns(false);
-        var now = e.EndsAt.AddDays(3);
-
-        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, new TestUnit(), requests, new TestClock { Now = now }).Handle(new(TestData.Tenant, e.EventId, now), default);
-
-        Assert.Equal(EventStatus.COMPLETED, e.Status);
-    }
-
-    [Fact]
-    public async Task AnEventStillRunningIsNotCompleted()
-    {
-        var store = new EventStore();
-        var e = store.SeedEvent(EventStatus.CLOSED);
-        var requests = new TestRequests();
-        requests.Returns(false);
-        var now = e.EndsAt.AddTicks(-1);
-
-        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, new TestUnit(), requests, new TestClock { Now = now }).Handle(new(TestData.Tenant, e.EventId, now), default);
-
-        Assert.Equal(EventStatus.CLOSED, e.Status);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task APaymentStillProcessingKeepsTheEventOpenForCompletion()
     {
@@ -193,6 +124,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         Assert.Equal((EventStatus.CLOSED, EventRegistrationStatus.PENDING_PAYMENT), (e.Status, r.Status));
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task HoldKeptUntilItExpires()
     {

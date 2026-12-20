@@ -20,6 +20,7 @@ public sealed class SuspendOverdueAssociationLegalCommandHandlerTests
     private Task<AssociationLegalView> Suspend(LegalCase row) =>
         new SuspendOverdueAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(row.VerificationId, new() { Version = row.Version }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SuspendsOverdueAssociationOnce()
     {
@@ -33,19 +34,11 @@ public sealed class SuspendOverdueAssociationLegalCommandHandlerTests
         Assert.Equal("platform.tenant.status_changed.v1", Assert.Single(_w.Store.Outbox).EventType);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task NonSuperAdminThrowsForbidden()
     {
         var row = Overdue();
         await Assert.ThrowsAsync<ForbiddenException>(() => Suspend(row));
     }
-
-    [Fact]
-    public async Task MissingVerificationBoundaryThrows()
-    {
-        _w.Actor.IsSuperAdmin = true;
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            new SuspendOverdueAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(Guid.Empty, new() { Version = 1 }), default));
-    }
-
 }

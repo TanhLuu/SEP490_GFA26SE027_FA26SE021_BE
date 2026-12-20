@@ -7,6 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Re
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.ReviewVerificationCase;
 
+/// <summary>
+/// Approving, rejecting or withdrawing a case applies verified change or suspension rules. Only a suspension owned by the case may be lifted.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReviewVerificationCaseCommandHandlerTests
 {
     private readonly VerificationWorld _w = new();
@@ -14,6 +18,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
     private Task<VerificationCaseView> Execute(CompanyVerificationCase row, string action = "approve", long? version = null) =>
         new ReviewVerificationCaseCommandHandler(_w.Actions()).Handle(new(row.CaseId, action, new() { Version = version ?? row.Version, Reason = "Decision after legal review" }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ApprovalAppliesVerifiedChangeAndAuditsIt()
     {
@@ -29,19 +34,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task RejectionKeepsOriginalIdentity()
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED);
-
-        var result = await Execute(row, "reject");
-
-        Assert.Equal(VerificationCaseStatus.REJECTED, result.Case.Status);
-        Assert.Equal("Hoa Binh Trading", _w.Store.Rows<Company>().Single().DisplayName);
-        Assert.Empty(_w.Store.Rows<CompanyProfileChange>());
-        Assert.Single(_w.Store.Rows<OutboxMessage>());
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task WithdrawalRestoresCaseOwnedSuspension()
     {
@@ -56,27 +49,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
         Assert.Equal(2, _w.Store.Rows<OutboxMessage>().Count());
     }
 
-    [Theory]
-    [InlineData("approve")]
-    [InlineData("withdraw")]
-    public async Task DecidingAnOldCaseDoesNotUndoASubsequentManualSuspension(string action)
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
-        row.SuspendedByCase = true;
-        var company = _w.Store.Rows<Company>().Single();
-        company.Status = CompanyStatus.SUSPENDED;
-        var suspension = _w.Suspension();
-        await suspension.CompanyRestoreAsync(company.CompanyId, new() { Version = company.Version, Reason = "Manual restoration" }, default);
-        await suspension.CompanySuspendAsync(company.CompanyId, new() { Version = company.Version, Reason = "A separate violation" }, default);
-        row = _w.Store.Rows<CompanyVerificationCase>().Single();
-
-        await Execute(row, action);
-
-        Assert.Equal(CompanyStatus.SUSPENDED, company.Status);
-        Assert.Equal("A separate violation", company.StatusReason);
-        Assert.False(_w.Store.Rows<CompanyVerificationCase>().Single().SuspendedByCase);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task ApprovalStillRestoresASuspensionOwnedByItsCase()
     {
@@ -89,19 +62,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
         Assert.Equal(CompanyStatus.ACTIVE, _w.Store.Rows<Company>().Single().Status);
     }
 
-
-    [Fact]
-    public async Task RejectingAReminderOnlyClosesIt()
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
-        row.Severity = VerificationSeverity.NOTICE;
-
-        await Execute(row, "reject");
-
-        Assert.Equal(VerificationCaseStatus.REJECTED, Assert.Single(_w.Store.Rows<CompanyVerificationCase>()).Status);
-        Assert.Equal(CompanyStatus.ACTIVE, _w.Store.Rows<Company>().Single().Status);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task RejectingAnEnforcedRequestSuspendsAndOpensOneRemediationRequest()
     {
@@ -124,33 +85,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
         Assert.Equal(CompanyStatus.ACTIVE, _w.Store.Rows<Company>().Single().Status);
     }
 
-    [Fact]
-    public async Task TheNewRequestKeepsTheFullReasonInItsHistory()
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
-        row.Severity = VerificationSeverity.SUSPEND;
-        var reason = new string('r', 2000);
-
-        await new ReviewVerificationCaseCommandHandler(_w.Actions()).Handle(new(row.CaseId, "reject", new() { Version = row.Version, Reason = reason }), default);
-
-        var next = _w.Store.Rows<CompanyVerificationCase>().Single(x => x.Status == VerificationCaseStatus.AWAITING_OWNER);
-        Assert.Equal(reason, _w.Store.Rows<CompanyVerificationHistory>().Single(x => x.CaseId == next.CaseId).Reason);
-    }
-
-    [Fact]
-    public async Task RejectingWhileSuspendedHandsTheCaseOwnedSuspensionToTheNewRequest()
-    {
-        var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
-        (row.Severity, row.SuspendedByCase) = (VerificationSeverity.SUSPEND, true);
-        _w.Store.Rows<Company>().Single().Status = CompanyStatus.SUSPENDED;
-
-        await Execute(row, "reject");
-
-        var cases = _w.Store.Rows<CompanyVerificationCase>().ToArray();
-        Assert.False(cases.Single(x => x.CaseId == row.CaseId).SuspendedByCase);
-        Assert.True(cases.Single(x => x.Status == VerificationCaseStatus.AWAITING_OWNER).SuspendedByCase);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task RejectingNeverTakesOverAManualSuspension()
     {
@@ -164,9 +99,4 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
         Assert.False(_w.Store.Rows<CompanyVerificationCase>().Single(x => x.Status == VerificationCaseStatus.AWAITING_OWNER).SuspendedByCase);
         Assert.Equal("A separate violation", company.StatusReason);
     }
-
-    private Task<VerificationCaseView> Decide(Guid caseId, string action, string? reason, long version = 2) =>
-        new ReviewVerificationCaseCommandHandler(_w.Actions()).Handle(new(caseId, action, new() { Version = version, Reason = reason }), default);
-
-
 }

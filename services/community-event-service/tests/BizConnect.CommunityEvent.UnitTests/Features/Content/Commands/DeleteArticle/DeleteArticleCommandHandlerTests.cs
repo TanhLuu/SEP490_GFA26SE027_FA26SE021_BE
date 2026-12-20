@@ -1,14 +1,13 @@
 using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Content.Commands.DeleteArticle;
-using BizConnect.CommunityEvent.Application.Features.Content.Commands.DuplicateArticle;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Exceptions;
-using BizConnect.CommunityEvent.Domain.ValueObjects;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands.DeleteArticle;
-/// <summary>A published article is copied into a new draft to republish edited content, and any article can be deleted.</summary>
+/// <summary>Deletion accepts any article state but must reject an outdated version.</summary>
+[Trait("Scope", "Core")]
 public sealed class DeleteArticleCommandHandlerTests
 {
     private readonly ContentStore store = new();
@@ -18,28 +17,32 @@ public sealed class DeleteArticleCommandHandlerTests
     private Task Delete(DeleteArticleCommand request, CancellationToken ct = default) =>
         new DeleteArticleCommandHandler(store, unit, access).Handle(request, ct);
 
-    [Fact]
-    public async Task DeletesDraftAndPublishedArticle()
+    [Trait("Type", "N")]
+    [Theory]
+    [InlineData(ArticleStatus.DRAFT)]
+    [InlineData(ArticleStatus.PUBLISHED)]
+    [InlineData(ArticleStatus.ARCHIVED)]
+    public async Task DeletesTheSelectedArticleOnly(ArticleStatus status)
     {
-        var draft = store.SeedArticle();
-        var published = store.SeedArticle(ArticleStatus.PUBLISHED);
+        var target = store.SeedArticle(status);
+        var other = store.SeedArticle();
 
-        await Delete(new(TestData.Tenant, draft.ArticleId, 1));
-        await Delete(new(TestData.Tenant, published.ArticleId, 1));
+        await Delete(new(TestData.Tenant, target.ArticleId, target.Version));
 
-        Assert.Empty(store.Articles);
-        Assert.Equal(2, unit.Saves);
+        Assert.Same(other, Assert.Single(store.Articles));
+        Assert.Equal(1, unit.Saves);
     }
 
-    [Theory]
-    [InlineData(ArticleStatus.PUBLISHED)]
-    public async Task PublishedAndArchivedArticlesCanBeDeleted(ArticleStatus status)
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task StaleVersionCannotDeleteANewerRevision()
     {
-        var article = store.SeedArticle(status);
+        var article = store.SeedArticle(ArticleStatus.PUBLISHED);
 
-        await new DeleteArticleCommandHandler(store, unit, access).Handle(new(TestData.Tenant, article.ArticleId, 1), default);
+        await Assert.ThrowsAsync<ContentStateException>(() =>
+            Delete(new(TestData.Tenant, article.ArticleId, article.Version + 1)));
 
-        Assert.Empty(store.Articles);
-        Assert.Equal(1, unit.Saves);
+        Assert.Same(article, Assert.Single(store.Articles));
+        Assert.Equal(0, unit.Saves);
     }
 }

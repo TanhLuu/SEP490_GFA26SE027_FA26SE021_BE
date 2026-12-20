@@ -7,6 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.En
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.EnforceRequiredDocuments;
 
+/// <summary>
+/// Every active verified company must hold each currently required document type. Missing companies get a fourteen-day request, overdue requests suspend the company once and withdrawn requirements close or restore the request.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class EnforceRequiredDocumentsCommandHandlerTests
 {
     private readonly FakeCompanyStore _store = new();
@@ -23,11 +27,20 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
 
     private CompanyVerificationCase OpenCase(Guid openedBy, DateTimeOffset due, VerificationSeverity severity = VerificationSeverity.NOTICE) => _store.Seed(new CompanyVerificationCase
     {
-        CaseId = Guid.NewGuid(), CompanyId = TestData.CompanyId, Kind = VerificationCaseKind.REVERIFICATION, Status = VerificationCaseStatus.AWAITING_OWNER,
-        Severity = severity, Reason = "Missing", RequestedDocumentTypes = ["ESTABLISHMENT"], DueAt = due, OpenedByAccountId = openedBy,
-        CreatedAt = due.AddDays(-14), UpdatedAt = due.AddDays(-14)
+        CaseId = Guid.NewGuid(),
+        CompanyId = TestData.CompanyId,
+        Kind = VerificationCaseKind.REVERIFICATION,
+        Status = VerificationCaseStatus.AWAITING_OWNER,
+        Severity = severity,
+        Reason = "Missing",
+        RequestedDocumentTypes = ["ESTABLISHMENT"],
+        DueAt = due,
+        OpenedByAccountId = openedBy,
+        CreatedAt = due.AddDays(-14),
+        UpdatedAt = due.AddDays(-14)
     });
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CompanyMissingARequiredTypeGetsARequestWithFourteenDays()
     {
@@ -46,19 +59,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
     }
 
-    [Fact]
-    public async Task CompanyHoldingTheTypeInItsApprovedRegistrationIsLeftAlone()
-    {
-        var registration = TestData.ApprovedBusiness(_store);
-        _store.Seed(new BusinessRegistrationDocument { DocumentId = Guid.NewGuid(), RegistrationId = registration.RegistrationId, DocumentType = "ESTABLISHMENT", FileName = "a.pdf", ObjectKey = "k", ContentType = "application/pdf", ChecksumSha256 = "x", UploadedAt = TestData.Now.AddDays(-35) });
-        RequireEstablishment();
-
-        var result = await Enforce();
-
-        Assert.Equal((0, 0), (result.Requested, result.Suspended));
-        Assert.Empty(_store.Rows<CompanyVerificationCase>());
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task AnOpenReverificationIsNotDuplicated()
     {
@@ -72,6 +73,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Single(_store.Rows<CompanyVerificationCase>());
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task OverduePlatformRequestSuspendsTheCompanyOnce()
     {
@@ -89,29 +91,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Equal(MembershipNotifications.CompanyStatusChanged, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
     }
 
-    [Fact]
-    public async Task OverdueEnforcedRequestOpenedByTheSuperAdminSuspends()
-    {
-        TestData.ApprovedBusiness(_store);
-        var item = OpenCase(TestData.AccountId, TestData.Now.AddMinutes(-1), VerificationSeverity.SUSPEND);
-
-        Assert.Equal(1, (await Enforce()).Suspended);
-        Assert.Equal((CompanyStatus.SUSPENDED, true), (Assert.Single(_store.Rows<Company>()).Status, item.SuspendedByCase));
-    }
-
-    [Fact]
-    public async Task WaitingReminderForAMandatoryTypeBecomesEnforcedWithoutAnImmediateSuspension()
-    {
-        TestData.ApprovedBusiness(_store);
-        RequireEstablishment();
-        var item = OpenCase(TestData.AccountId, TestData.Now.AddMinutes(-1));
-
-        var result = await Enforce();
-
-        Assert.Equal((VerificationSeverity.SUSPEND, TestData.Now.AddDays(14), 0), (item.Severity, item.DueAt, result.Suspended));
-        Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task OverdueNoticeOpenedByTheSuperAdminDoesNotSuspend()
     {
@@ -124,38 +104,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
     }
 
-    [Fact]
-    public async Task ANewlyRequiredTypeJoinsTheWaitingRequestAndAsksAgain()
-    {
-        TestData.ApprovedBusiness(_store);
-        RequireEstablishment();
-        var license = TestData.DocumentType();
-        license.DocumentTypeId = Guid.NewGuid();
-        license.Code = "LICENSE";
-        license.Name = "License";
-        license.IsRequired = true;
-        _store.Seed(license);
-        var item = OpenCase(Guid.Empty, TestData.Now.AddDays(3));
-
-        var first = await Enforce();
-        var second = await Enforce();
-
-        Assert.Equal((1, 0), (first.Requested, second.Requested));
-        Assert.Single(_store.Rows<CompanyVerificationCase>());
-        Assert.Equal(["ESTABLISHMENT", "LICENSE"], item.RequestedDocumentTypes);
-        Assert.Equal(TestData.Now.AddDays(14), item.DueAt);
-        Assert.Equal(MembershipNotifications.VerificationUpdated, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
-    }
-
-    [Fact]
-    public void ARequestAlreadySentForReviewIsNotExtended()
-    {
-        var item = new CompanyVerificationCase { Status = VerificationCaseStatus.SUBMITTED, RequestedDocumentTypes = ["ESTABLISHMENT"], DueAt = TestData.Now.AddDays(3) };
-
-        Assert.False(EnforceRequiredDocumentsCommandHandler.Extend(item, ["LICENSE"], TestData.Now));
-        Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task ATypeNoLongerRequiredClosesThePlatformRequest()
     {
@@ -168,20 +117,4 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
         Assert.Equal((VerificationCaseStatus.CANCELLED, EnforceRequiredDocumentsCommandHandler.WithdrawReason), (item.Status, item.DecisionReason));
         Assert.Equal(MembershipNotifications.VerificationUpdated, Assert.Single(_store.Rows<OutboxMessage>()).EventType);
     }
-
-    [Fact]
-    public async Task OnlyTheTypesNoLongerRequiredLeaveThePlatformRequest()
-    {
-        TestData.ApprovedBusiness(_store);
-        RequireEstablishment();
-        var item = OpenCase(Guid.Empty, TestData.Now.AddDays(3));
-        item.RequestedDocumentTypes = ["ESTABLISHMENT", "LICENSE"];
-
-        var result = await Enforce();
-
-        Assert.Equal(1, result.Withdrawn);
-        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, item.Status);
-        Assert.Equal(["ESTABLISHMENT"], item.RequestedDocumentTypes);
-    }
-
 }

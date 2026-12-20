@@ -20,6 +20,7 @@ public sealed class SetTenantSubdomainCommandHandlerTests
     private Task<TenantSubdomainView> Save(string label = " HBBA ", long? version = null) =>
         new SetTenantSubdomainCommandHandler(_store, _store, _clock, _store).Handle(new(TestData.TenantId, new(label, version ?? _store.Row!.Version)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task NormalizesAndPersistsLabel()
     {
@@ -33,6 +34,7 @@ public sealed class SetTenantSubdomainCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OccupiedLabelDoesNotReplaceCurrentSite()
     {
@@ -45,6 +47,7 @@ public sealed class SetTenantSubdomainCommandHandlerTests
         Assert.Equal(0, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionLeavesSiteUnchanged()
     {

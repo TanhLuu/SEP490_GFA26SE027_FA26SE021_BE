@@ -18,6 +18,7 @@ public sealed class RevokeMyDeviceCommandHandlerTests
 
     private Task RevokeDevice(Guid account, Guid device) => new RevokeMyDeviceCommandHandler(_h.SessionActions()).Handle(new(account, device), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokeDeviceClosesItsSessions()
     {
@@ -31,6 +32,7 @@ public sealed class RevokeMyDeviceCommandHandlerTests
         Assert.NotNull(_h.Auth.Sessions[pair.SessionId].RevokedAt);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokingRevokedDeviceIsHarmless()
     {
@@ -44,6 +46,7 @@ public sealed class RevokeMyDeviceCommandHandlerTests
         Assert.Empty(_h.Accounts.Events);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownDeviceIsNotFound()
     {

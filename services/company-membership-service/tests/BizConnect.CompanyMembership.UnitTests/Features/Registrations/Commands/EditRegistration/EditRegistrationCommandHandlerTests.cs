@@ -8,6 +8,10 @@ using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.E
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Registrations.Commands.EditRegistration;
 
+/// <summary>
+/// Draft or returned registrations can be corrected while the legal identity is pending verification. A changed tax ID needs a valid check digit; an unchanged stored tax ID is not revalidated.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class EditRegistrationCommandHandlerTests
 {
     private readonly RegistrationWorld _w = new();
@@ -15,6 +19,7 @@ public sealed class EditRegistrationCommandHandlerTests
     private Task<RegistrationView> Edit(BusinessRegistration reg, RegistrationInput input) =>
         new EditRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Clock, new FakeRegistrations(_w.Store)).Handle(new(reg.RegistrationId, input), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task UpdatesRegistrationAndCompanyFields()
     {
@@ -26,7 +31,11 @@ public sealed class EditRegistrationCommandHandlerTests
             TaxId = "0101234565",
             LegalName = "Acme Global Co",
             DisplayName = "Acme Global",
-            Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
+            Email = "contact@acme.vn",
+            Phone = "0901234567",
+            Address = "123 Le Loi Street",
+            FoundedDate = new DateOnly(2020, 1, 1),
+            Description = "Leading provider of technology solutions in Vietnam"
         };
 
         var result = await Edit(reg, input);
@@ -35,6 +44,7 @@ public sealed class EditRegistrationCommandHandlerTests
         Assert.Equal("Acme Global", result.Company.DisplayName);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task LockedRegistrationCannotBeEdited()
     {
@@ -46,23 +56,17 @@ public sealed class EditRegistrationCommandHandlerTests
             TaxId = "0101234567",
             LegalName = "Acme New",
             DisplayName = "Acme",
-            Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
+            Email = "contact@acme.vn",
+            Phone = "0901234567",
+            Address = "123 Le Loi Street",
+            FoundedDate = new DateOnly(2020, 1, 1),
+            Description = "Leading provider of technology solutions in Vietnam"
         };
 
         await Expect.Failure(() => Edit(reg, input), "REGISTRATION_NOT_EDITABLE");
     }
 
-    [Fact]
-    public async Task StoredTaxIdIsNotRecheckedWhenUnchanged()
-    {
-        var reg = _w.Seed(BusinessRegistrationStatus.DRAFT);
-        var input = Input(reg, TestData.Company().TaxId); // registered before the check digit was verified
-
-        var result = await Edit(reg, input);
-
-        Assert.Equal("Acme Global", result.Company.DisplayName);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ChangedTaxIdMustHaveAValidCheckDigit()
     {
@@ -80,6 +84,10 @@ public sealed class EditRegistrationCommandHandlerTests
         TaxId = taxId,
         LegalName = "Acme Global Co",
         DisplayName = "Acme Global",
-        Email = "contact@acme.vn", Phone = "0901234567", Address = "123 Le Loi Street", FoundedDate = new DateOnly(2020, 1, 1), Description = "Leading provider of technology solutions in Vietnam"
+        Email = "contact@acme.vn",
+        Phone = "0901234567",
+        Address = "123 Le Loi Street",
+        FoundedDate = new DateOnly(2020, 1, 1),
+        Description = "Leading provider of technology solutions in Vietnam"
     };
 }

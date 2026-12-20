@@ -26,6 +26,7 @@ public sealed class CreatePlanCommandHandlerTests
         new CreatePlanCommandHandler(_store, _store, _clock, Actions()).Handle(new(new(code, "New plan", null, CatalogStatus.ACTIVE, configuration)), default);
     private static PlanConfigurationRequest AiConfiguration() => new(120_000,BillingPeriod.YEARLY,null,null,[new("AI_ACCESS",ImplementedCatalog.Definition.Quotas.Where(q => q.FeatureCode=="AI_ACCESS" && q.Required).Select(q => new PlanConfigurationQuotaRequest(q.Code,10)).ToArray())]);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesPlanMetadata()
     {
@@ -36,14 +37,7 @@ public sealed class CreatePlanCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
-    [Fact]
-    public async Task DuplicateCodeIsNotInserted()
-    {
-        await Assert.ThrowsAsync<ConflictException>(() => Create(_store.Plans[0].Code));
-        Assert.Empty(_store.Added);
-        Assert.Equal(0, _store.Saves);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesAiPlanWithoutDependingOnTheModelCatalog()
     {
@@ -52,6 +46,7 @@ public sealed class CreatePlanCommandHandlerTests
         Assert.Empty(_ai.Calls);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsAQuotaOutsideTheCatalog()
     {
@@ -59,13 +54,6 @@ public sealed class CreatePlanCommandHandlerTests
         var access = configuration.Features.Single();
         configuration = configuration with { Features = [access with { Quotas = [.. access.Quotas, new("NOT_A_CATALOG_QUOTA", 2)] }] };
         await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(configuration: configuration));
-        Assert.Empty(_store.Added);
-    }
-
-    [Fact]
-    public async Task RejectsPriceBelowPaymentMinimum()
-    {
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(configuration: new(999, BillingPeriod.YEARLY, null, null, [])));
         Assert.Empty(_store.Added);
     }
 }

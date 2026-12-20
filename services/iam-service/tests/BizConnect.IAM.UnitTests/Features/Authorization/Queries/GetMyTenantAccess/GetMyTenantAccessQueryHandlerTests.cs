@@ -21,6 +21,7 @@ public sealed class GetMyTenantAccessQueryHandlerTests
     private Task<EffectivePermissions?> Access() =>
         new GetMyTenantAccessQueryHandler(_h.Rbac, _me, _h.Authorization, _h.Clock).Handle(new GetMyTenantAccessQuery(), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AdministratorSeesOwnAssociation()
     {
@@ -33,6 +34,7 @@ public sealed class GetMyTenantAccessQueryHandlerTests
         Assert.Equal(_tenant, access.ScopeId);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task StaffSeesAssociationOfItsCustomRole()
     {

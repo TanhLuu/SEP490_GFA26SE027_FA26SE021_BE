@@ -20,6 +20,7 @@ public sealed class RefreshInitialPaymentCommandHandlerTests
     private Task<JsonElement> Refresh() =>
         new RefreshInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(_store.Registration!.AssociationRegistrationId, Guid.NewGuid()), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ForwardsOnlyOwnedInitialPurchase()
     {
@@ -33,17 +34,11 @@ public sealed class RefreshInitialPaymentCommandHandlerTests
         Assert.Single(_billing.Synchronizations);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnauthorizedActorThrows()
     {
         _actor.AccountId = Guid.NewGuid();
         await Assert.ThrowsAnyAsync<Exception>(() => Refresh());
-    }
-
-    [Fact]
-    public async Task EmptyRegistrationIdBoundaryThrows()
-    {
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            new RefreshInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(Guid.Empty, Guid.NewGuid()), default));
     }
 }

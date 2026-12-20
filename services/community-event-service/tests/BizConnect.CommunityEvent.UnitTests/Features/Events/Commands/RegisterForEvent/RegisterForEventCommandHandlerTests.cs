@@ -2,11 +2,14 @@ using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Events.Commands.RegisterForEvent;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Domain.Enums;
+using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.RegisterForEvent;
 
+/// <summary>Registration respects capacity, payment terms and duplicate prevention.</summary>
+[Trait("Scope", "Core")]
 public sealed class RegisterForEventCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -14,6 +17,7 @@ public sealed class RegisterForEventCommandHandlerTests
     private Task<EventRegistrationDto> Register(RegisterForEventCommand request, CancellationToken ct = default) =>
         new RegisterForEventCommandHandler(_w.Store, _w.Requests, _w.Unit, _w.Clock, _w.Boundary, _w.Store).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ConfirmsFreeRegistration()
     {
@@ -27,6 +31,7 @@ public sealed class RegisterForEventCommandHandlerTests
         Assert.Empty(_w.Boundary.Provisions);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsDuplicateRegistration()
     {
@@ -38,6 +43,7 @@ public sealed class RegisterForEventCommandHandlerTests
         Assert.Equal(0, _w.Store.Flushes);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task WaitlistsAtCapacity()
     {
@@ -55,4 +61,40 @@ public sealed class RegisterForEventCommandHandlerTests
         Assert.Equal(1, await _w.Store.OccupiedAsync(e.EventId, default));
     }
 
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task PaidRegistrationReservesOneSeatAndRequestsOneInvoice()
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN, paid: true);
+
+        var result = await Register(new(TestData.Tenant, e.EventId));
+
+        Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, result.Status);
+        var hold = Assert.Single(_w.Store.Registrations);
+        Assert.Equal(_w.Clock.Now.AddMinutes(15), hold.HoldExpiresAt);
+        var requestId = Assert.Single(_w.Boundary.Provisions);
+        Assert.Single(_w.Unit.Messages, m => m.EventId == requestId);
+        Assert.Equal(1, _w.Store.Flushes);
+    }
+
+    [Trait("Type", "B")]
+    [Fact]
+    public Task RegistrationAtClosingInstantCannotReserveOrCharge() => ClosedRegistrationCannotReserveASeatOrCharge(EventStatus.OPEN);
+
+    [Trait("Type", "A")]
+    [Fact]
+    public Task ClosedEventCannotReserveOrCharge() => ClosedRegistrationCannotReserveASeatOrCharge(EventStatus.CLOSED);
+
+    private async Task ClosedRegistrationCannotReserveASeatOrCharge(EventStatus status)
+    {
+        var e = _w.Store.SeedEvent(status, true);
+        // The worker may not have closed the event yet at the exact deadline.
+        e.RegistrationClosesAt = status == EventStatus.OPEN ? _w.Clock.Now : _w.Clock.Now.AddMinutes(5);
+
+        await Assert.ThrowsAsync<EventStateException>(() => Register(new(TestData.Tenant, e.EventId)));
+
+        Assert.Empty(_w.Store.Registrations);
+        Assert.Empty(_w.Boundary.Provisions);
+        Assert.Equal(0, _w.Store.Flushes);
+    }
 }

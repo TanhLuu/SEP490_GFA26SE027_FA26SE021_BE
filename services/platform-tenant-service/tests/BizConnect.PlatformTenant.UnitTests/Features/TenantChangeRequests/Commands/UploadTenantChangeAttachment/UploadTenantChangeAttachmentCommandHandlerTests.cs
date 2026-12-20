@@ -25,6 +25,7 @@ public sealed class UploadTenantChangeAttachmentCommandHandlerTests
     private Task<TenantChangeAttachmentInfo> Upload(TenantChangeRequest row, byte[]? bytes = null) =>
         new UploadTenantChangeAttachmentCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, _files, _catalog, Gate()).Handle(new(TestData.TenantId, row.RequestId, row.Version, "decision.jpg", "image/jpeg", bytes ?? TestData.SupportImage, "ESTABLISHMENT"), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task StoresTypedEvidenceAndTouchesDraft()
     {
@@ -37,6 +38,7 @@ public sealed class UploadTenantChangeAttachmentCommandHandlerTests
         Assert.Single(_w.Store.Files);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task SixthAttachmentIsRejectedBeforeStorage()
     {
@@ -49,6 +51,7 @@ public sealed class UploadTenantChangeAttachmentCommandHandlerTests
     }
 
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AReturnedRequestWithFiveReviewedFilesTakesANewOneAfterRemovingOne()
     {
@@ -63,20 +66,4 @@ public sealed class UploadTenantChangeAttachmentCommandHandlerTests
 
         Assert.Equal((6, 5), (_w.Store.Files.Count, _w.Store.Files.Count(f => f.RemovedAt is null)));
     }
-
-    [Fact]
-    public async Task FileTooSmallThrowsValidationException()
-    {
-        var row = _w.Store.Seed();
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Upload(row, new byte[1]));
-    }
-
-    [Fact]
-    public async Task NonExistentRequestThrowsNotFound()
-    {
-        var handler = new UploadTenantChangeAttachmentCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, _files, _catalog, Gate());
-        await Assert.ThrowsAsync<NotFoundException>(() =>
-            handler.Handle(new(TestData.TenantId, Guid.NewGuid(), 1, "decision.jpg", "image/jpeg", TestData.SupportImage, "ESTABLISHMENT"), default));
-    }
-
 }

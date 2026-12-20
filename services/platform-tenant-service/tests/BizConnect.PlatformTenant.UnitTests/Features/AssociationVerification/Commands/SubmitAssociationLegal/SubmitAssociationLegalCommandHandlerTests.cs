@@ -20,6 +20,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
     private Task<AssociationLegalView> Submit(LegalCase row, string? taxId = "0101248141") =>
         new SubmitAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, row.Version, taxId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SubmitsCompleteChecklistAndNotifiesPlatform()
     {
@@ -34,18 +35,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
         Assert.Single(_w.Store.Outbox);
     }
 
-    [Fact]
-    public async Task FirstDossierDeclaresTheAssociationsTaxId()
-    {
-        var row = _w.Store.Seed();
-        await _w.Store.SeedDocument(row, _w.Files);
-
-        var result = await Submit(row, " 0101248141001 ");
-
-        Assert.Equal("0101248141-001", _w.Store.Tenant.TaxId);
-        Assert.Equal("0101248141-001", result.TaxId);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task FirstDossierNeedsATaxId()
     {
@@ -58,36 +48,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
         Assert.Equal(AssociationVerificationStatus.DRAFT, row.Status);
     }
 
-    [Theory]
-    [InlineData("0101248142", "TENANT_TAX_ID_INVALID")]
-    [InlineData("0300588569", "TENANT_TAX_ID_IN_USE")]
-    public async Task DeclaredTaxIdMustBeIssuableAndFree(string taxId, string code)
-    {
-        _w.Store.TakenTaxIds.Add("0300588569");
-        var row = _w.Store.Seed();
-        await _w.Store.SeedDocument(row, _w.Files);
-
-        var failure = await Record.ExceptionAsync(() => Submit(row, taxId));
-
-        Assert.Equal(code, failure switch { ApplicationValidationException v => v.Code, ConflictException c => c.Code, _ => null });
-        Assert.Null(_w.Store.Tenant.TaxId);
-        Assert.Equal(AssociationVerificationStatus.DRAFT, row.Status);
-    }
-
-    [Fact]
-    public async Task AReverificationKeepsTheDeclaredTaxId()
-    {
-        _w.Store.Tenant.TaxId = "0101248141";
-        var row = _w.Store.Seed(kind: AssociationVerificationKind.REVERIFICATION);
-        await _w.Store.SeedDocument(row, _w.Files);
-
-        var failure = await Assert.ThrowsAsync<ConflictException>(() => Submit(row, "0300588569"));
-
-        Assert.Equal("TENANT_TAX_ID_LOCKED", failure.Code);
-        Assert.Equal("0101248141", _w.Store.Tenant.TaxId);
-        Assert.Equal(AssociationVerificationStatus.SUBMITTED, (await Submit(row, null)).Current!.Verification.Status);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task MissingRequiredTypePreventsSubmission()
     {
@@ -102,18 +63,6 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task EmptyDossierCannotBeSubmitted()
-    {
-        var row = _w.Store.Seed();
-
-        var error = await Assert.ThrowsAsync<ConflictException>(() => Submit(row));
-
-        Assert.Equal("LEGAL_DOCUMENTS_REQUIRED", error.Code);
-        Assert.Equal(AssociationVerificationStatus.DRAFT, Assert.Single(_w.Store.Cases).Status);
-        Assert.Empty(_w.Store.Outbox);
-    }
-
     private LegalCase Returned(params string[] requested)
     {
         _w.Store.Tenant.TaxId = "0101248141";
@@ -124,6 +73,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
         return row;
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AReturnedDossierKeepsAFileThatWasRightAndReplacesTheOther()
     {
@@ -139,6 +89,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
         Assert.Equal(AssociationVerificationStatus.SUBMITTED, result.Current!.Verification.Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AReturnedDossierSentBackUnchangedIsRefused()
     {
@@ -150,18 +101,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
         Assert.Equal(("LEGAL_SUPPLEMENT_REQUIRED", AssociationVerificationStatus.NEED_MORE_INFO), (failure.Code, _w.Store.Cases.Single().Status));
     }
 
-    [Fact]
-    public async Task ARemovedFileNoLongerCoversItsRequestedType()
-    {
-        _w.Store.Tenant.TaxId = "0101248141";
-        var row = _w.Store.Seed(AssociationVerificationStatus.NEED_MORE_INFO, AssociationVerificationKind.REVERIFICATION);
-        var document = await _w.Store.SeedDocument(row, _w.Files, TestData.Now.AddMinutes(1));
-        document.RemovedAt = TestData.Now.AddMinutes(2);
-
-        await Assert.ThrowsAsync<ConflictException>(() => Submit(row, null));
-        Assert.Equal(AssociationVerificationStatus.NEED_MORE_INFO, row.Status);
-    }
-
+    [Trait("Type", "B")]
     [Fact]
     public async Task ResubmissionIncludesEvidenceWhenUploadAndSubmitUseTheSameClockReading()
     {

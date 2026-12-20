@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.CloseEvent;
 
+/// <summary>Closing registration ends the waiting list without ending the event.</summary>
+[Trait("Scope", "Core")]
 public sealed class CloseEventCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -14,6 +16,7 @@ public sealed class CloseEventCommandHandlerTests
     private Task<EventDto> Close(CloseEventCommand request, CancellationToken ct = default) =>
         new CloseEventCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PersistsValidTransition()
     {
@@ -26,6 +29,7 @@ public sealed class CloseEventCommandHandlerTests
         Assert.Equal(1, _w.Store.Flushes);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ClosingRegistrationEndsTheWaitlistWithANotice()
     {
@@ -38,6 +42,7 @@ public sealed class CloseEventCommandHandlerTests
         Assert.Contains(System.Text.Json.JsonSerializer.Serialize(BizConnect.CommunityEvent.Application.IntegrationEvents.CommunityLifecycleMessages.WaitlistClosed).Trim('"'), Assert.Single(_w.Unit.Messages).Payload);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsStaleVersion()
     {

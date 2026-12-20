@@ -12,6 +12,7 @@ public sealed class GetAdminAssociationLegalQueryHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReturnsDossierAndChecklist()
     {
@@ -27,6 +28,7 @@ public sealed class GetAdminAssociationLegalQueryHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SentFilesListsOnlyReviewedFilesAndMarksRemovedOnes()
     {

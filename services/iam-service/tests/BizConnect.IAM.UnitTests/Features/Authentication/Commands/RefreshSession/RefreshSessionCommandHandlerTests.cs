@@ -13,6 +13,7 @@ public sealed class RefreshSessionCommandHandlerTests
 {
     private readonly IamHarness _h = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RefreshIssuesNewTokens()
     {
@@ -25,6 +26,7 @@ public sealed class RefreshSessionCommandHandlerTests
         Assert.False(string.IsNullOrEmpty(next.AccessToken));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task SignedOutSessionCannotRefresh()
     {
@@ -35,6 +37,7 @@ public sealed class RefreshSessionCommandHandlerTests
         await Expect.Failure(() => _h.Refresh(pair.RefreshToken), "INVALID_REFRESH_TOKEN");
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RefreshTokenWorksOnce()
     {

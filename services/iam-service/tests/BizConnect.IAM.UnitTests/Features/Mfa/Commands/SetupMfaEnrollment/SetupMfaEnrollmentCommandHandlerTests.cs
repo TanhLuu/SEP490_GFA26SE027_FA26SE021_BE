@@ -19,6 +19,7 @@ public sealed class SetupMfaEnrollmentCommandHandlerTests
     private Task<MfaSetupResult> Setup(string challengeToken) =>
         new SetupMfaEnrollmentCommandHandler(_h.MfaActions(), _h.Challenges).Handle(new(new MfaEnrollRequest { ChallengeToken = challengeToken }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RequiredEnrollmentStartsPendingAuthenticator()
     {

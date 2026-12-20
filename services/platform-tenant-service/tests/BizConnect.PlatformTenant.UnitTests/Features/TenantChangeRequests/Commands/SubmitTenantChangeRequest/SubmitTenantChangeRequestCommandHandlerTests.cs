@@ -24,6 +24,7 @@ public sealed class SubmitTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Submit(TenantChangeRequest row, long? version = null) =>
         new SubmitTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, row.RequestId, new TenantChangeVersion(version ?? row.Version)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ChangesRequestWithCurrentVersion()
     {
@@ -36,11 +37,11 @@ public sealed class SubmitTenantChangeRequestCommandHandlerTests
     }
 
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionThrowsConflict()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.AWAITING_TENANT);
         await Assert.ThrowsAsync<ConflictException>(() => Submit(row, row.Version - 1));
     }
-
 }

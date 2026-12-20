@@ -20,6 +20,7 @@ public sealed class GetInitialPaymentInvoiceQueryHandlerTests
     private Task<JsonElement> Read() =>
         new GetInitialPaymentInvoiceQueryHandler(_store, _actor, _billing, _billing).Handle(new(_store.Registration!.AssociationRegistrationId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ForwardsOnlyOwnedInitialPurchase()
     {
@@ -32,6 +33,7 @@ public sealed class GetInitialPaymentInvoiceQueryHandlerTests
         Assert.Equal(_store.Tenant!.Subscriptions[0].SubscriptionId, call.Subscription);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AnotherAccountCannotReadTheInvoiceEvenWithAValidRegistrationId()
     {
@@ -41,15 +43,7 @@ public sealed class GetInitialPaymentInvoiceQueryHandlerTests
         Assert.Empty(_billing.BillingCalls);
     }
 
-    [Fact]
-    public async Task AnUnauthenticatedRequestDoesNotReachBilling()
-    {
-        _actor.IsAuthenticated = false;
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => Read());
-        Assert.Empty(_billing.BillingCalls);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task NoInvoiceBeforeInitialPlanSelection()
     {

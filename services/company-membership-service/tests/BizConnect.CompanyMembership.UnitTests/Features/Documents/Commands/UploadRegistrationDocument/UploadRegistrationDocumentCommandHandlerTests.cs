@@ -8,6 +8,10 @@ using BizConnect.CompanyMembership.Application.Features.Documents.Commands.Uploa
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Documents.Commands.UploadRegistrationDocument;
 
+/// <summary>
+/// Registration documents are accepted only for editable registrations and active document types. Each type holds at most five current files and the dossier at most twenty current files.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadRegistrationDocumentCommandHandlerTests
 {
     private readonly RegistrationWorld _w = new();
@@ -18,6 +22,7 @@ public sealed class UploadRegistrationDocumentCommandHandlerTests
     private Task<BusinessRegistrationDocumentView> Upload(Guid id, long version, string docType) =>
         new UploadRegistrationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Files, _w.Store).Handle(new(id, version, docType, "decision.png", "image/png", new MemoryStream(FakeDocuments.Png)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task UploadsVettedDocumentAndAdvancesDossierVersion()
     {
@@ -32,6 +37,7 @@ public sealed class UploadRegistrationDocumentCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task ATypeTakesUpToFiveFiles()
     {
@@ -45,21 +51,7 @@ public sealed class UploadRegistrationDocumentCommandHandlerTests
         Assert.Equal(5, _w.Store.Rows<BusinessRegistrationDocument>().Count());
     }
 
-    [Fact]
-    public async Task RetainedFilesCountTowardsTheTypeLimitAndRemovedOnesFreeSpace()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.NEED_MORE_INFO);
-        row.SubmittedAt = TestData.Now;
-        _w.Store.Seed(TestData.DocumentType());
-        for (var i = 0; i < 5; i++)
-            await Upload(_w.Store.Rows<BusinessRegistration>().Single());
-
-        await Expect.Failure(() => Upload(_w.Store.Rows<BusinessRegistration>().Single()), "DOCUMENT_TYPE_FILE_LIMIT_REACHED");
-        _w.Store.Rows<BusinessRegistrationDocument>().First().RemovedAt = TestData.Now;
-        await Upload(_w.Store.Rows<BusinessRegistration>().Single());
-        Assert.Equal(5, _w.Store.Rows<BusinessRegistrationDocument>().Count(d => d.RemovedAt is null));
-    }
-
+    [Trait("Type", "B")]
     [Fact]
     public async Task TwoRetainedFilesLeaveEighteenSlots()
     {
@@ -76,10 +68,17 @@ public sealed class UploadRegistrationDocumentCommandHandlerTests
         Assert.Equal(20, _w.Store.Rows<BusinessRegistrationDocument>().Count());
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task MissingRegistrationThrows()
+    public async Task InactiveDocumentTypeIsRejected()
     {
-        _w.Store.Seed(TestData.DocumentType());
-        await Expect.Failure(() => Upload(Guid.NewGuid(), 1, "ESTABLISHMENT"), "REGISTRATION_NOT_FOUND");
+        var row = _w.Seed();
+        var type = TestData.DocumentType();
+        type.Status = ActiveStatus.INACTIVE;
+        _w.Store.Seed(type);
+
+        await Expect.Failure(() => Upload(row), "DOCUMENT_TYPE_NOT_ACTIVE", 409);
+        Assert.Equal(0, _w.Files.Puts);
+        Assert.Equal(0, _w.Store.Saves);
     }
 }

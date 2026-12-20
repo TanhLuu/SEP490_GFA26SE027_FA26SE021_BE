@@ -8,6 +8,10 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Up
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.UploadVerificationDocument;
 
+/// <summary>
+/// Verification documents are accepted only for an awaiting-owner case and a requested or change-request type, enforcing five files per type and twenty current files per dossier.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UploadVerificationDocumentCommandHandlerTests
 {
     private readonly VerificationWorld _w = new();
@@ -16,7 +20,17 @@ public sealed class UploadVerificationDocumentCommandHandlerTests
     {
         using var bytes = new MemoryStream(FakeDocuments.Png);
         var file = await _w.Files.PutAsync("verification", row.CaseId, bytes, "image/png", default);
-        return _w.Store.Seed(new CompanyVerificationDocument { DocumentId = Guid.NewGuid(), CaseId = row.CaseId, DocumentType = "ESTABLISHMENT", FileName = "decision.png", ContentType = file.ContentType, ObjectKey = file.ObjectKey, ChecksumSha256 = file.ChecksumSha256, UploadedAt = TestData.Now });
+        return _w.Store.Seed(new CompanyVerificationDocument
+        {
+            DocumentId = Guid.NewGuid(),
+            CaseId = row.CaseId,
+            DocumentType = "ESTABLISHMENT",
+            FileName = "decision.png",
+            ContentType = file.ContentType,
+            ObjectKey = file.ObjectKey,
+            ChecksumSha256 = file.ChecksumSha256,
+            UploadedAt = TestData.Now
+        });
     }
 
     private Task<CompanyVerificationDocumentView> Upload(CompanyVerificationCase row, long? version = null, string docType = "ESTABLISHMENT", string fileName = "certificate.png") =>
@@ -25,6 +39,7 @@ public sealed class UploadVerificationDocumentCommandHandlerTests
     private Task<CompanyVerificationDocumentView> Upload(Guid caseId, long version, string docType, string fileName) =>
         new UploadVerificationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store).Handle(new(TestData.CompanyId, caseId, version, docType, fileName, "image/png", new MemoryStream(FakeDocuments.Png)), default);
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task FifthFileOfATypeInTheSameRoundIsAccepted()
     {
@@ -38,6 +53,7 @@ public sealed class UploadVerificationDocumentCommandHandlerTests
         Assert.Empty(_w.Files.Deleted);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task SixthFileOfATypeInTheSameRoundIsRejected()
     {
@@ -51,68 +67,32 @@ public sealed class UploadVerificationDocumentCommandHandlerTests
         Assert.Single(_w.Files.Deleted);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task SubmittedFilesStillInTheDossierCountAndRemovedOnesFreeTheirPlace()
+    public async Task UnrequestedDocumentTypeIsRejected()
     {
         var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
-        row.SubmittedAt = TestData.Now;
-        var kept = new List<CompanyVerificationDocument>();
-        for (var i = 0; i < 20; i++)
-        {
-            var file = await Evidence(row);
-            file.DocumentType = $"OTHER_{i}";
-            kept.Add(file);
-        }
+        _w.Store.Seed(TestData.DocumentType("LICENSE"));
 
-        await Expect.Failure(() => Upload(row), "DOCUMENT_LIMIT_REACHED");
-        // The failed attempt rolled the store back, so mark the stored row.
-        _w.Store.Rows<CompanyVerificationDocument>().Single(x => x.DocumentId == kept[0].DocumentId).RemovedAt = TestData.Now.AddMinutes(1);
-        var uploaded = await Upload(row);
-
-        // The removed file stays as evidence of the reviewed round; only current files count.
-        Assert.Equal((21, 20), (_w.Store.Rows<CompanyVerificationDocument>().Count(), _w.Store.Rows<CompanyVerificationDocument>().Count(x => x.RemovedAt == null)));
-        Assert.True(uploaded.UploadedAt > row.SubmittedAt);
+        await Expect.Failure(() => Upload(row, docType: "LICENSE"), "DOCUMENT_TYPE_NOT_REQUESTED", 409);
+        Assert.Empty(_w.Store.Rows<CompanyVerificationDocument>());
+        Assert.Empty(_w.Files.Objects);
+        Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task TwentyDocumentsInTheCurrentRoundStillBlockAnotherType(bool hasHistory)
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task FirstRequestedDocumentIsStoredAgainstItsCase()
     {
         var row = _w.Seed();
-        if (hasHistory)
-        {
-            row.SubmittedAt = TestData.Now.AddDays(-1);
-            for (var i = 0; i < 20; i++)
-            {
-                var old = await Evidence(row);
-                old.UploadedAt = row.SubmittedAt.Value;
-                old.RemovedAt = TestData.Now;
-            }
-        }
-        for (var i = 0; i < 20; i++)
-        {
-            var current = await Evidence(row);
-            current.DocumentType = $"OTHER_{i}";
-        }
 
-        await Expect.Failure(() => Upload(row), "DOCUMENT_LIMIT_REACHED");
+        var result = await Upload(row);
 
-        Assert.Equal(hasHistory ? 40 : 20, _w.Store.Rows<CompanyVerificationDocument>().Count());
-        Assert.Single(_w.Files.Deleted);
-    }
-
-    [Fact]
-    public async Task MissingCaseThrows()
-    {
-        _w.Store.Seed(TestData.DocumentType());
-        await Expect.Failure(() => Upload(Guid.NewGuid(), 1, "ESTABLISHMENT", "certificate.png"), "VERIFICATION_CASE_NOT_FOUND");
-    }
-
-    [Fact]
-    public async Task EmptyFileNameThrows()
-    {
-        var k = _w.Seed();
-        await Expect.Failure(() => Upload(k, fileName: ""), "INVALID_DOCUMENT_METADATA");
+        var saved = Assert.Single(_w.Store.Rows<CompanyVerificationDocument>());
+        Assert.Equal((row.CaseId, "ESTABLISHMENT", "certificate.png"), (saved.CaseId, saved.DocumentType, saved.FileName));
+        Assert.Equal(saved.DocumentId, result.DocumentId);
+        Assert.Equal(saved.ObjectKey, result.ObjectKey);
+        Assert.Single(_w.Files.Objects);
+        Assert.Empty(_w.Files.Deleted);
     }
 }

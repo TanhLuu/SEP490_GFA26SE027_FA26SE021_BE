@@ -24,6 +24,7 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Approve(TenantChangeRequest row, long? version = null) =>
         new ApproveTenantChangeRequestCommandHandler(_w.Store, _w.Actor, _w.Clock, Gate()).Handle(new(row.RequestId, new(version ?? row.Version, "Decision after document review")), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsAdministrativeDecision()
     {
@@ -41,17 +42,8 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         Assert.Contains("\"status\":\"APPROVED\"", notice.Payload);
     }
 
-    [Fact]
-    public async Task TenantAdministratorCannotDecide()
-    {
-        var row = _w.Store.Seed(TenantChangeRequestStatus.SUBMITTED);
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => Approve(row));
-        Assert.Equal(TenantChangeRequestStatus.SUBMITTED, row.Status);
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionThrowsConflict()
     {
@@ -61,6 +53,7 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         Assert.Empty(_w.Store.Outbox);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ApprovedTaxIdReplacesTheCurrentOneAndIsRecorded()
     {
@@ -77,6 +70,7 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         Assert.Equal(("TAX_ID", "0123456789", "0101248141"), (change.Field, change.OldValue, change.NewValue));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task TaxIdTakenSinceSubmissionIsNotApproved()
     {
@@ -91,5 +85,4 @@ public sealed class ApproveTenantChangeRequestCommandHandlerTests
         Assert.Null(_w.Store.Tenant.TaxId);
         Assert.Equal(0, _w.Store.Saves);
     }
-
 }

@@ -69,7 +69,7 @@ dotnet test services/iam-service/tests/BizConnect.IAM.UnitTests
 
 ## Chạy riêng nghiệp vụ chính
 
-Từ thư mục dự án Unit Test, chạy `dotnet test -c Release --filter "Scope=Core"`. Hiện toàn bộ lớp kiểm thử đều thuộc phạm vi này.
+Chạy `dotnet test -c Release` để kiểm tra 114 ca trên 41 handler. Mỗi ca có nhãn `Type` gồm N (hợp lệ), A (bất thường) hoặc B (giá trị biên).
 
 Nhãn `[Trait("Scope", "Core")]` áp dụng cho cả lớp test của một handler. Phạm vi gồm vòng đời tài khoản, phiên đăng nhập, MFA, phân quyền và nhân sự. Giữ cả lệnh nội bộ nếu lệnh trực tiếp cấp hoặc thu hồi quyền. Ba truy vấn được chọn kiểm tra quyền doanh nghiệp, quyền trong hiệp hội và giới hạn quyền được giao cho nhân sự.
 

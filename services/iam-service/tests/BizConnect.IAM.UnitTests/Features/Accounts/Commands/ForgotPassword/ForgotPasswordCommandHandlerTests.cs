@@ -16,6 +16,7 @@ public sealed class ForgotPasswordCommandHandlerTests
 
     private Task Forgot(string email) => new ForgotPasswordCommandHandler(_h.AccountActions()).Handle(new(new EmailRequest { Email = email }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnknownEmailIsSilent()
     {
@@ -24,6 +25,7 @@ public sealed class ForgotPasswordCommandHandlerTests
         Assert.Empty(_h.Sender.Sent);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ActiveAccountSendsResetToken()
     {
@@ -33,14 +35,5 @@ public sealed class ForgotPasswordCommandHandlerTests
         Assert.Equal(account.AccountId, delivery.AccountId);
         Assert.Equal(BizConnect.IAM.Domain.Enums.AccountActionTokenPurpose.PASSWORD_RESET, delivery.Purpose);
         Assert.Single(_h.Accounts.Tokens);
-    }
-
-    [Fact]
-    public async Task EmptyEmailCompletesWithoutIssuingResetCode()
-    {
-        await Forgot("");
-
-        Assert.Empty(_h.Accounts.Tokens);
-        Assert.Empty(_h.Sender.Sent);
     }
 }

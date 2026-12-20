@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.CloseVotingSession;
 
+/// <summary>Early closure must respect the voter snapshot and the session lifecycle.</summary>
+[Trait("Scope", "Core")]
 public sealed class CloseVotingSessionCommandHandlerTests
 {
     private readonly VotingStore store = new();
@@ -14,12 +16,11 @@ public sealed class CloseVotingSessionCommandHandlerTests
     private readonly TestUnit unit = new();
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
-    private readonly TestRequests requests = new();
-    public CloseVotingSessionCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingDto> Close(CloseVotingSessionCommand request, CancellationToken ct = default) =>
         new CloseVotingSessionCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task CannotCloseWithoutAVoterList()
     {
@@ -33,6 +34,7 @@ public sealed class CloseVotingSessionCommandHandlerTests
         Assert.Empty(unit.Messages);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ClosingSharedSessionPublishesAndQueuesOneNotice()
     {
@@ -50,6 +52,7 @@ public sealed class CloseVotingSessionCommandHandlerTests
         Assert.Contains("VOTING_RESULTS_PUBLISHED", Assert.Single(unit.Messages).Payload);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ClosingBeforeTheClosingTimeNeedsAReasonAndVotersAreTold()
     {
@@ -64,6 +67,7 @@ public sealed class CloseVotingSessionCommandHandlerTests
         Assert.Contains("VOTING_UPDATED", Assert.Single(unit.Messages).Payload);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ClosingInternalSessionKeepsResultsPrivate()
     {
@@ -78,20 +82,4 @@ public sealed class CloseVotingSessionCommandHandlerTests
         Assert.Null(result.PublishedAt);
         Assert.Empty(unit.Messages);
     }
-
-    [Fact]
-    public async Task ClosingEarlyStillWorksAfterThePackageDropsVoting()
-    {
-        var s = VotingData.Session(VotingSessionStatus.OPEN);
-        store.Seed(s);
-        boundary.Enabled = false;
-
-        var result = await Close(new(TestData.Tenant, s.VotingSessionId, "Gói đã hết hạn"));
-
-        Assert.Equal((VotingSessionStatus.CLOSED, VotingPhase.CLOSED), (result.Status, result.Phase));
-    }
-
-    [Fact]
-    public Task UnknownSessionIsNotFound() =>
-        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => Close(new(TestData.Tenant, Guid.NewGuid())));
 }

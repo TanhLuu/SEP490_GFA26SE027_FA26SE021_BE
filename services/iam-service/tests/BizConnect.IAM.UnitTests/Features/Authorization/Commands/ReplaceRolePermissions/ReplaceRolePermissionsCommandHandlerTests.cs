@@ -21,6 +21,7 @@ public sealed class ReplaceRolePermissionsCommandHandlerTests
     private Task<RoleView> Permissions(params string[] codes) =>
         new ReplaceRolePermissionsCommandHandler(H.Rbac, _w.Roles(), H.Clock).Handle(new(Editor, new RolePermissionsRequest { PermissionCodes = codes.ToList(), Version = 0 }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ReplacingCustomPermissionsRejectsAdministrationEvenWithLegacyCatalogFlags()
     {
@@ -37,9 +38,11 @@ public sealed class ReplaceRolePermissionsCommandHandlerTests
         }
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task PlatformPermissionCannotBeDelegated() => Expect.Failure(() => Permissions("iam.accounts.manage"), "PERMISSION_NOT_ASSIGNABLE");
 
+    [Trait("Type", "A")]
     [Fact]
     public Task AtMost100Permissions() => Expect.Failure(() => Permissions(Enumerable.Range(0, 101).Select(i => $"P{i}").ToArray()), "INVALID_PERMISSIONS");
 }

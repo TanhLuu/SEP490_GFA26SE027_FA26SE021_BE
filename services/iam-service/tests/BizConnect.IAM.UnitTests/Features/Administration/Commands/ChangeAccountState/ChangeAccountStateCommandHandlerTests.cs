@@ -24,6 +24,7 @@ public sealed class ChangeAccountStateCommandHandlerTests
         new ChangeAccountStateCommandHandler(_h.Rbac, Store, _h.Accounts, _h.LastAdmin, _h.AdminActions(_sa), _h.Clock)
             .Handle(new(id, action, new AdminActionRequest { Reason = reason, Version = version }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task Suspends()
     {
@@ -38,6 +39,7 @@ public sealed class ChangeAccountStateCommandHandlerTests
         Assert.Equal("Vi phạm điều khoản", target.StatusReason);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AlreadyLockedIsRejected()
     {
@@ -48,6 +50,7 @@ public sealed class ChangeAccountStateCommandHandlerTests
         Assert.Empty(_h.Accounts.Events);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task StaleVersion()
     {

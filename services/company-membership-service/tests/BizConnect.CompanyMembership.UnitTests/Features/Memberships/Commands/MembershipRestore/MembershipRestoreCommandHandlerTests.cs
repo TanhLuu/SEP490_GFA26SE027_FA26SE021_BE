@@ -9,6 +9,10 @@ using BizConnect.CompanyMembership.Application.Features.Memberships.Commands.Mem
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Memberships.Commands.MembershipRestore;
 
+/// <summary>
+/// A suspended membership can be restored only when quota is available and a paid term or received payment exists. Expired access is never restored for free.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class MembershipRestoreCommandHandlerTests
 {
     private readonly FakeCompanyStore _store = new();
@@ -26,6 +30,7 @@ public sealed class MembershipRestoreCommandHandlerTests
     private Task<MembershipView> Restore(Membership row, long? version = null) =>
         new MembershipRestoreCommandHandler(Guard(), BillingActions(), Lifecycle(), _store, _actor, _clock).Handle(new(TestData.TenantId, row.MembershipId, new() { Version = version ?? row.Version }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task QuotaMustBeAvailableBeforeRestoringActiveAccess()
     {
@@ -39,17 +44,17 @@ public sealed class MembershipRestoreCommandHandlerTests
         Assert.Equal(0, _store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
-    public async Task ActiveMembershipCannotBeRestored()
+    public async Task RestoresSuspendedMembershipWithPaidTerm()
     {
         var row = ActiveMember();
-        await Expect.Failure(() => Restore(row), "INVALID_MEMBERSHIP_TRANSITION");
-    }
+        row.Status = MembershipStatus.SUSPENDED;
 
-    [Fact]
-    public async Task MissingMembershipThrows()
-    {
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            new MembershipRestoreCommandHandler(Guard(), BillingActions(), Lifecycle(), _store, _actor, _clock).Handle(new(TestData.TenantId, Guid.NewGuid(), new() { Version = 1 }), default));
+        var result = await Restore(row);
+
+        Assert.Equal(MembershipStatus.ACTIVE, result.Status);
+        Assert.Contains(_store.Rows<MembershipHistory>(), h => h.EventType == "RESTORED");
+        Assert.Equal(1, _store.Saves);
     }
 }

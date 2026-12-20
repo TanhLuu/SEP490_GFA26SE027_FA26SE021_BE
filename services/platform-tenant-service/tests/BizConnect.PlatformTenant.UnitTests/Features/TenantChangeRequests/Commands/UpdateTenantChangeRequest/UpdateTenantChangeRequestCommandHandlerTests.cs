@@ -24,6 +24,7 @@ public sealed class UpdateTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Update(TenantChangeRequest row, long? version = null) =>
         new UpdateTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, row.RequestId, new TenantChangeRequestUpdate(version ?? row.Version, "New trading identity", DisplayName: "Revised name")), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ChangesRequestWithCurrentVersion()
     {
@@ -36,11 +37,11 @@ public sealed class UpdateTenantChangeRequestCommandHandlerTests
     }
 
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionThrowsConflict()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.AWAITING_TENANT);
         await Assert.ThrowsAsync<ConflictException>(() => Update(row, row.Version - 1));
     }
-
 }

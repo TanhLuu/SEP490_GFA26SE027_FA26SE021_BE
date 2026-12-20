@@ -24,6 +24,7 @@ public sealed class SetTenantFeatureSettingCommandHandlerTests
             world.Actions(), NullLogger<SetTenantFeatureSettingCommandHandler>.Instance)
             .Handle(new(tenant ?? TestData.TenantId, code, new(enabled)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task StoresCanonicalTenantPreference()
     {
@@ -42,6 +43,7 @@ public sealed class SetTenantFeatureSettingCommandHandlerTests
         Assert.Equal(2, world.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task PreferenceCannotGrantUnpurchasedFeature()
     {
@@ -52,6 +54,7 @@ public sealed class SetTenantFeatureSettingCommandHandlerTests
         Assert.Equal(0, world.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task CoreMembershipCannotBeDisabled()
     {

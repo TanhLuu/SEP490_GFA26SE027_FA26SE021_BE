@@ -12,10 +12,6 @@ using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Integration;
 using BizConnect.CommunityEvent.Domain.Rules;
 namespace BizConnect.CommunityEvent.UnitTests.Common;
-internal static class AnnouncementData
-{
-    public static OutboxMessage Pending(string kind, object payload, Guid aggregate) => OutboxMessageRules.CreatePending(new(Guid.NewGuid(), kind, 1, JsonSerializer.Serialize(payload), TestData.Now, "CommunityObject", aggregate));
-}
 internal sealed class AnnouncementStore : IAnnouncementDeliveryStore, IAnnouncementObjectStore
 {
     internal Survey SeedSurvey(SurveyStatus status = SurveyStatus.DRAFT, bool anonymous = false)

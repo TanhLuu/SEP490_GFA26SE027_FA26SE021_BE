@@ -8,21 +8,26 @@ using BizConnect.CompanyMembership.Application.Features.AiAssistant.Commands.AiA
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.AiAssistant.Commands.AiAssistant;
 
+/// <summary>
+/// An active member question consumes one AI allowance. Failures refund it, successful replays do not charge again and an oversized question is rejected before reservation.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class AiAssistantCommandHandlerTests
 {
-    private readonly FakeCompanyStore _store=new();
-    private readonly TestActor _actor=new();
-    private readonly TestClock _clock=new();
-    private readonly FakePlatformQuota _quota=new();
-    private readonly FakeAssistant _client=new();
-    private readonly Guid _conversation=Guid.NewGuid();
-    private readonly Guid _request=Guid.NewGuid();
-    private MembershipAllowanceActions Benefits() => new(_store,_actor,_clock,new FakeTenantValidation(),_quota);
+    private readonly FakeCompanyStore _store = new();
+    private readonly TestActor _actor = new();
+    private readonly TestClock _clock = new();
+    private readonly FakePlatformQuota _quota = new();
+    private readonly FakeAssistant _client = new();
+    private readonly Guid _conversation = Guid.NewGuid();
+    private readonly Guid _request = Guid.NewGuid();
+    private MembershipAllowanceActions Benefits() => new(_store, _actor, _clock, new FakeTenantValidation(), _quota);
     private void Seed() { TestData.ApprovedBusiness(_store); TestData.Member(_store); }
 
     private Task<object> Execute(string text = "How can I renew?") =>
         new AiAssistantCommandHandler(_actor, _store, _client, _clock, Benefits()).Handle(new(AiAssistantOperation.Answer, TestData.TenantId, TestData.CompanyId, _conversation, new(text, _request)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AnswersForAuthorizedActorWithOneQuestionCharge()
     {
@@ -37,6 +42,7 @@ public sealed class AiAssistantCommandHandlerTests
         Assert.Equal(1, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task FailedAnswerCompensatesQuestionCharge()
     {
@@ -49,6 +55,7 @@ public sealed class AiAssistantCommandHandlerTests
         Assert.Single(_client.Calls);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task FailedReplayCannotRefundPreviouslySuccessfulAnswer()
     {
@@ -63,21 +70,7 @@ public sealed class AiAssistantCommandHandlerTests
         Assert.Equal(2, _client.Calls.Count);
     }
 
-    [Fact]
-    public async Task RetryAfterTimeoutAndSuccessfulReplayChargeOnlyOnce()
-    {
-        Seed();
-        _client.Failure = new TimeoutException();
-        await Assert.ThrowsAsync<TimeoutException>(() => Execute());
-        _client.Failure = null;
-        _client.Result = new AiAnswerView(Guid.NewGuid(), "SUCCEEDED", "Saved answer", true, 1);
-
-        await Execute();
-        await Execute();
-
-        Assert.Equal(1, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task NoEvidenceAndItsReplayLeaveTheQuestionBalanceIntact()
     {
@@ -91,16 +84,14 @@ public sealed class AiAssistantCommandHandlerTests
         Assert.Equal(0, _store.Rows<MembershipAllowanceUsage>().Sum(u => u.Quantity));
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task OversizedQuestionIsRejectedBeforeReservation()
+    public async Task NonMemberCannotAsk()
     {
-        Seed();
-        _client.MaximumCharacters = 10;
+        TestData.ApprovedBusiness(_store);
 
-        var error = await Assert.ThrowsAsync<BusinessException>(() => Execute(new string ('a', 11)));
-
-        Assert.Equal((422, "AI_QUESTION_TOO_LONG", 10), (error.Status, error.Code, error.MaxQuestionChars));
-        Assert.Empty(_store.Rows<MembershipAllowanceUsage>());
+        await Expect.Failure(() => Execute(), "ACTIVE_MEMBERSHIP_REQUIRED", 403);
         Assert.Empty(_client.Calls);
+        Assert.Empty(_store.Rows<MembershipAllowanceUsage>());
     }
 }

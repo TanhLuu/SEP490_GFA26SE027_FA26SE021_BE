@@ -11,6 +11,7 @@ public sealed class RegenerateRecoveryCodesCommandHandlerTests
 {
 
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RegenerateReplacesCodes()
     {

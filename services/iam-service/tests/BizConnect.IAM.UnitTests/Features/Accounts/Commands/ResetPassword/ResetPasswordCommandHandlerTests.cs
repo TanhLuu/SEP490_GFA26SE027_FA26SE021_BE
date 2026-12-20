@@ -20,6 +20,7 @@ public sealed class ResetPasswordCommandHandlerTests
         new ResetPasswordCommandHandler(_h.Accounts, _h.Policy, _h.AccountActions(), _h.Clock)
             .Handle(new(new ResetPasswordRequest { Email = email, Code = code, NewPassword = password }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ResetReplacesPassword()
     {
@@ -35,6 +36,7 @@ public sealed class ResetPasswordCommandHandlerTests
         Assert.Contains(account.AccountId, _h.Accounts.SessionRevocations);
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task CodeExpiresAfter30Minutes()
     {
@@ -46,6 +48,7 @@ public sealed class ResetPasswordCommandHandlerTests
         Assert.Equal("H:Password1!", _h.Accounts.Credentials[account.AccountId].PasswordHash);
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task FiveWrongCodesLockTheCode()
     {

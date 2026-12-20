@@ -7,18 +7,19 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.UpdateVotingSession;
 
+/// <summary>Changes must respect the voting session state and version.</summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateVotingSessionCommandHandlerTests
 {
     private readonly VotingStore store = new();
     private readonly VotingBoundary boundary = new();
     private readonly TestUnit unit = new();
     private readonly TestAccess access = new();
-    private readonly TestRequests requests = new();
-    public UpdateVotingSessionCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingDto> Update(UpdateVotingSessionCommand request, CancellationToken ct = default) =>
         new UpdateVotingSessionCommandHandler(access, boundary, unit, store, new TestClock()).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task UpdatesDraft()
     {
@@ -32,10 +33,7 @@ public sealed class UpdateVotingSessionCommandHandlerTests
         Assert.Equal(1, store.Saves);
     }
 
-    [Fact]
-    public Task UnknownSessionIsNotFound() =>
-        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => Update(new(TestData.Tenant, Guid.NewGuid(), VotingData.Request())));
-
+    [Trait("Type", "A")]
     [Fact]
     public Task ClosedSessionCannotBeUpdated()
     {

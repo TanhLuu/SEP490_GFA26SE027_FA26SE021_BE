@@ -13,6 +13,7 @@ public sealed class GetTenantSubscriptionQueryHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OtherAssociationIsForbidden()
     {

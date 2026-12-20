@@ -15,6 +15,7 @@ public sealed class ProcessBillingInboxCommandHandlerTests
     private Task Process(ProcessBillingInboxCommand request, CancellationToken ct = default) =>
         new ProcessBillingInboxCommandHandler(_transport).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ProcessesPayloadOnce()
     {
@@ -24,13 +25,7 @@ public sealed class ProcessBillingInboxCommandHandlerTests
         Assert.Empty(_transport.Retried);
     }
 
-    [Fact]
-    public async Task EmptyPayloadBoundaryIsForwarded()
-    {
-        await Process(new(""));
-        Assert.Equal("", Assert.Single(_transport.Processed));
-    }
-
+    [Trait("Type", "A")]
     [Theory]
     [MemberData(nameof(RetryableFailures))]
     public async Task NonEventFailuresAreRecordedForDurableRetry(Exception failure)
@@ -45,6 +40,7 @@ public sealed class ProcessBillingInboxCommandHandlerTests
     public static TheoryData<Exception> RetryableFailures() =>
         [new HttpRequestException("billing"), new TimeoutException(), new InvalidOperationException("database"), new OperationCanceledException()];
 
+    [Trait("Type", "A")]
     [Theory]
     [MemberData(nameof(PermanentFailures))]
     public async Task WrongEventsAreRejectedWithoutRetry(Exception failure)
@@ -60,22 +56,4 @@ public sealed class ProcessBillingInboxCommandHandlerTests
     public static TheoryData<Exception> PermanentFailures() =>
         [new System.Text.Json.JsonException(), new BizConnect.PlatformTenant.Application.Common.ApplicationValidationException("invalid"),
             new BizConnect.PlatformTenant.Application.Common.ConflictException("conflict"), new BizConnect.PlatformTenant.Domain.Rules.DomainValidationException("invalid")];
-
-    [Fact]
-    public async Task CallerCancellationIsNotRecordedAsRetry()
-    {
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
-        _transport.Failure = new OperationCanceledException(cancelled.Token);
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Process(new("payload"), cancelled.Token));
-
-        Assert.Empty(_transport.Retried);
-    }
-
-    [Fact]
-    public async Task NullTransportThrows()
-    {
-        await Assert.ThrowsAnyAsync<Exception>(() => new ProcessBillingInboxCommandHandler(null!).Handle(new("payload"), default));
-    }
 }

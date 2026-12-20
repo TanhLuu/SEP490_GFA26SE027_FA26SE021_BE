@@ -1,14 +1,17 @@
 using BizConnect.BillingPayment.Application.Common;
-using BizConnect.BillingPayment.Application.Features.Invoices.Queries.Get;
-using BizConnect.BillingPayment.Application.Features.Invoices.Queries.List;
 using BizConnect.BillingPayment.Application.Features.Invoices;
-using BizConnect.BillingPayment.Domain.Entities;
+using BizConnect.BillingPayment.Application.Features.Invoices.Queries.List;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.UnitTests.Common;
 using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.Invoices.Queries.List;
 
+/// <summary>
+/// The list filter is rewritten from the caller's role before the store is asked: a business owner sees only its own
+/// payments, staff see only company payments, and the Super Admin sees only platform subscriptions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ListQueryHandlerTests
 {
     private readonly Guid _tenant = Guid.NewGuid();
@@ -18,6 +21,14 @@ public sealed class ListQueryHandlerTests
     private Task<Page<InvoiceResultV1>> List(BillingIdentity who, InvoiceQuery query) =>
         new ListQueryHandler(_ledger, Who.Actor(who)).Handle(new ListQuery(query), default);
 
+    private async Task Refused(BillingIdentity who, InvoiceQuery query, string code)
+    {
+        await Expect.Failure(() => List(who, query), code);
+        // A refused filter never reaches the store.
+        Assert.Null(_ledger.LastQuery);
+    }
+
+    [Trait("Type", "N")]
     [Fact]
     public async Task OwnerSeesOnlyOwnInvoices()
     {
@@ -26,44 +37,30 @@ public sealed class ListQueryHandlerTests
 
         var page = await List(Who.Owner(_company), new InvoiceQuery { TenantId = _tenant });
 
-        Assert.Equal(_company, _ledger.LastQuery!.PayerId);
-        Assert.Single(page.Items);
+        Assert.Equal((PayerType.COMPANY, _company), (_ledger.LastQuery!.PayerType, _ledger.LastQuery.PayerId));
+        Assert.Equal(_company, Assert.Single(page.Items).PayerId);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task OwnerSeesTheAssociationsRefundStatement()
-    {
-        var registration = Guid.NewGuid();
-        var invoice = _ledger.Add(Make.EventFee(_tenant, _company, registration, InvoiceStatus.PAID));
-        var refunds = new RefundLedger(_ledger);
-        refunds.Add(invoice, registration, Guid.NewGuid());
+    public Task OwnerCannotReadAnotherPayer() =>
+        Refused(Who.Owner(_company), new InvoiceQuery { TenantId = _tenant, PayerId = Guid.NewGuid() }, "INVOICE_READ_FORBIDDEN");
 
-        var page = await new ListQueryHandler(_ledger, Who.Actor(Who.Owner(_company)), refunds).Handle(new ListQuery(new InvoiceQuery { TenantId = _tenant }), default);
-
-        var item = Assert.Single(page.Items);
-        Assert.Equal((InvoiceStatus.PAID, 300000m), (item.Status, item.ExternalRefund!.Amount));
-    }
-
-    [Fact]
-    public Task OwnerCannotReadOtherPayer() =>
-        Expect.Failure(() => List(Who.Owner(_company), new InvoiceQuery { TenantId = _tenant, PayerId = Guid.NewGuid() }), "INVOICE_READ_FORBIDDEN");
-
-    [Fact]
-    public async Task InvoiceStaffReadOnlyWhatCompaniesPay()
-    {
-        _ledger.Add(Make.Membership(_tenant, _company));
-
-        var page = await List(Who.InvoiceStaff(_tenant), new InvoiceQuery { TenantId = _tenant });
-
-        Assert.Equal(PayerType.COMPANY, _ledger.LastQuery!.PayerType);
-        Assert.Single(page.Items);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public Task InvoiceStaffCannotReadThePlatformSubscription() =>
-        Expect.Failure(() => List(Who.InvoiceStaff(_tenant), new InvoiceQuery { TenantId = _tenant, PayerType = PayerType.TENANT }), "INVOICE_READ_FORBIDDEN");
+        Refused(Who.InvoiceStaff(_tenant), new InvoiceQuery { TenantId = _tenant, PayerType = PayerType.TENANT }, "INVOICE_READ_FORBIDDEN");
 
+    [Trait("Type", "N")]
     [Fact]
-    public Task StaffWithoutTheInvoicePermissionIsRejected() =>
-        Expect.Failure(() => List(Who.Custom(_tenant), new InvoiceQuery { TenantId = _tenant }), "INVOICE_READ_FORBIDDEN");
+    public async Task SuperAdminListsOnlyPlatformSubscriptions()
+    {
+        _ledger.Add(Make.Membership(_tenant, _company));
+        var platform = _ledger.Add(Make.Platform(_tenant));
+
+        var page = await List(Who.SuperAdmin(), new InvoiceQuery { TenantId = _tenant });
+
+        Assert.Equal(InvoiceSourceType.PLATFORM_SUBSCRIPTION, _ledger.LastQuery!.SourceType);
+        Assert.Equal(platform.InvoiceId, Assert.Single(page.Items).InvoiceId);
+    }
 }

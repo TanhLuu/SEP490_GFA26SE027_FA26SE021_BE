@@ -11,6 +11,7 @@ public sealed class ReverifyMfaCommandHandlerTests
 {
     private readonly MfaFlow _f = new();
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task CodeCannotBeReplayed()
     {
@@ -20,6 +21,7 @@ public sealed class ReverifyMfaCommandHandlerTests
         await Expect.Failure(() => _f.Reverify("123456"), "MFA_CODE_REPLAYED");
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ValidCodeUpdatesMfaVerifiedAt()
     {
@@ -28,6 +30,7 @@ public sealed class ReverifyMfaCommandHandlerTests
         Assert.Equal(FixedClock.T0, _f.Session.MfaVerifiedAt);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task InvalidCodeIsRejected()
     {

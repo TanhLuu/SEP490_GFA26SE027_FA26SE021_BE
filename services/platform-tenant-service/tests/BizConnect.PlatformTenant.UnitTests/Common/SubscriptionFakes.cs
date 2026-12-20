@@ -100,7 +100,23 @@ public sealed class FakeSubscriptions : ISubscriptionReadStore, ISubscriptionDet
         return Task.CompletedTask;
     }
     public Task<Guid[]> DueTenantsAsync(DateTimeOffset now, int batch, CancellationToken ct) => Task.FromResult(Row is not null && Row.Status != TenantStatus.CLOSED && Row.Subscriptions.Any(s => (s.Status == TenantSubscriptionStatus.ACTIVE || s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId is not null && s.Operation != SubscriptionOperation.INITIAL) && (s.EndsAt <= now || s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.StartsAt <= now)) ? new[] { Row.TenantId } : []);
-    public Task<SubscriptionCandidate[]> OverdueAsync(DateTimeOffset now, DateTimeOffset cutoff, int batch, CancellationToken ct) => Task.FromResult<SubscriptionCandidate[]>((Row is null || Row.Status is TenantStatus.CLOSED or TenantStatus.SUSPENDED) ? [] : Row.Subscriptions.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId is null && s.CreatedAt <= cutoff && Outbox.Any(m => m.AggregateId == s.SubscriptionId && m.EventType == SubscriptionInvoiceRequest.EventType && PaymentDue(m, s) <= now)).OrderBy(s => s.CreatedAt).Take(batch).Select(s => new SubscriptionCandidate(s.TenantId, s.SubscriptionId)).ToArray());
+    // A candidate can be stale by the time the handler locks the subscription.
+    public SubscriptionCandidate[]? OverdueCandidates { get; set; }
+    public Task<SubscriptionCandidate[]> OverdueAsync(DateTimeOffset now, DateTimeOffset cutoff, int batch, CancellationToken ct)
+    {
+        if (OverdueCandidates is not null) return Task.FromResult(OverdueCandidates);
+        if (Row is null || Row.Status is TenantStatus.CLOSED or TenantStatus.SUSPENDED)
+            return Task.FromResult(Array.Empty<SubscriptionCandidate>());
+
+        var candidates = Row.Subscriptions
+            .Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId is null && s.CreatedAt <= cutoff)
+            .Where(s => Outbox.Any(m => m.AggregateId == s.SubscriptionId
+                && m.EventType == SubscriptionInvoiceRequest.EventType && PaymentDue(m, s) <= now))
+            .OrderBy(s => s.CreatedAt).Take(batch)
+            .Select(s => new SubscriptionCandidate(s.TenantId, s.SubscriptionId)).ToArray();
+        return Task.FromResult(candidates);
+    }
+
     private static DateTimeOffset PaymentDue(OutboxMessage message, TenantSubscription term)
     {
         using var payload = JsonDocument.Parse(message.Payload);

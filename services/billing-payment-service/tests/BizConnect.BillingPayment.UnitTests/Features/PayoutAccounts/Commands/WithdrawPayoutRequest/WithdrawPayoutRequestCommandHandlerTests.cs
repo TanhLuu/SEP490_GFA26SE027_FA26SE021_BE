@@ -1,55 +1,60 @@
 using BizConnect.BillingPayment.Application.Common;
-using BizConnect.BillingPayment.Application.Features.Payments;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.DeactivatePayoutAccount;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.ReviewPayoutAccount;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.SavePayoutAccount;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.WithdrawPayoutRequest;
 using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
-using BizConnect.BillingPayment.Application.IntegrationEvents;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.WithdrawPayoutRequest;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.UnitTests.Common;
 using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.PayoutAccounts.Commands.WithdrawPayoutRequest;
 
+/// <summary>
+/// The Association Admin withdraws the account still waiting for review; the approved account keeps receiving.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class WithdrawPayoutRequestCommandHandlerTests
 {
     private readonly Guid _tenant = Guid.NewGuid();
     private readonly PayoutStore _store = new();
-    private readonly FakeWebhooks _webhooks = new();
-    private readonly FakeProbe _probe = new();
-    private readonly FakeStepUp _stepUp = new();
 
-    private Task<PayoutSetupView> Save(BillingIdentity who, Guid? tenant, string merchant = "MERCHANT-T1", Guid? expected = null, string number = "0123 456 789", string? proof = "ok") =>
-        new SavePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(who)), _store, new FakeCipher(), new FixedClock(), _webhooks, _probe, _stepUp)
-            .Handle(new SavePayoutAccountCommand(tenant, new PayoutAccountInput
-            {
-                MerchantId = merchant, ApiKey = "api", ChecksumKey = "checksum", ExpectedVersion = expected,
-                BankBin = "970436", BankName = "Vietcombank", AccountNumber = number, AccountHolder = "Hiệp hội Doanh nghiệp", StepUpToken = proof
-            }), default);
+    private Task<PayoutSetupView> Withdraw(Guid? expected) =>
+        new WithdrawPayoutRequestCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
+            .Handle(new WithdrawPayoutRequestCommand(_tenant, expected), default);
 
+    [Trait("Type", "N")]
     [Fact]
-    public async Task WithdrawsPendingRequest()
+    public async Task WithdrawsThePendingRequest()
     {
-        var saved = await Save(Who.Association(_tenant), _tenant);
+        var request = Make.Request(_tenant, "MERCHANT-T2");
+        _store.Add(request);
 
-        var view = await new WithdrawPayoutRequestCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
-            .Handle(new WithdrawPayoutRequestCommand(_tenant, saved.Version), default);
+        var view = await Withdraw(request.Version);
 
         Assert.Null(view.Request);
-        Assert.Equal(PayoutReviewStatus.WITHDRAWN, Assert.Single(_store.Accounts).ReviewStatus);
+        Assert.Equal(PayoutReviewStatus.WITHDRAWN, request.ReviewStatus);
+        Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public Task MissingPendingRequestIsRejected() =>
-        Assert.ThrowsAsync<BillingException>(() => new WithdrawPayoutRequestCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
-            .Handle(new WithdrawPayoutRequestCommand(_tenant, Guid.NewGuid()), default));
-
-    [Fact]
-    public async Task StaleExpectedVersionIsRejected()
+    public async Task NothingPendingIsRejected()
     {
-        await Save(Who.Association(_tenant), _tenant);
-        await Assert.ThrowsAsync<BillingException>(() => new WithdrawPayoutRequestCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
-            .Handle(new WithdrawPayoutRequestCommand(_tenant, Guid.NewGuid()), default));
+        var active = Make.Account(_tenant, "MERCHANT-T1");
+        _store.Add(active);
+
+        await Expect.Failure(() => Withdraw(active.Version), "PAYOUT_REQUEST_NOT_PENDING");
+
+        Assert.Equal((PayoutReviewStatus.APPROVED, 0), (active.ReviewStatus, _store.Saves));
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task StaleVersionIsRejected()
+    {
+        var request = Make.Request(_tenant, "MERCHANT-T2");
+        _store.Add(request);
+
+        await Expect.Failure(() => Withdraw(Guid.NewGuid()), "MERCHANT_CONFIGURATION_CHANGED");
+
+        Assert.Equal((PayoutReviewStatus.PENDING, 0), (request.ReviewStatus, _store.Saves));
     }
 }

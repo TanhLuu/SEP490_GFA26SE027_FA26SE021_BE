@@ -23,6 +23,7 @@ public sealed class ReactivateTenantCommandHandlerTests
     private Task<TenantLifecycleResponse> Execute() =>
         new ReactivateTenantCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AppliesLifecycleAndEmitsAccessEventOnlyOnce()
     {
@@ -39,5 +40,4 @@ public sealed class ReactivateTenantCommandHandlerTests
         Assert.Equal(version, _store.Row.Version);
         Assert.Single(_store.Added.OfType<OutboxMessage>());
     }
-
 }

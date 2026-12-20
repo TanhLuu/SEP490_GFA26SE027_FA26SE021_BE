@@ -16,6 +16,7 @@ public sealed class CreateStaffAccountCommandHandlerTests
 
     private readonly AssociationWorld _w = new();
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task EmptyRoleDoesNotCreateAnAccount()
     {
@@ -25,6 +26,7 @@ public sealed class CreateStaffAccountCommandHandlerTests
         Assert.Equal(before, _w.H.Accounts.Accounts.Count);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesStaffWithTemporaryPasswordAndRole()
     {
@@ -40,6 +42,7 @@ public sealed class CreateStaffAccountCommandHandlerTests
         Assert.True(result.EmailSent);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RoleWithAdministrationGrantsIsRejected()
     {
@@ -53,6 +56,23 @@ public sealed class CreateStaffAccountCommandHandlerTests
         }
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public Task EmailMustBeNew() => Expect.Failure(() => _w.CreateStaff("aa@hiephoi.vn"), "EMAIL_ALREADY_REGISTERED");
+    public async Task AdminCannotCreateStaffInAnotherTenant()
+    {
+        var before = _w.H.Accounts.Accounts.Count;
+        await Expect.Failure(() => _w.CreateStaff(tenant: Guid.NewGuid()), "ASSOCIATION_ADMIN_REQUIRED");
+        Assert.Equal(before, _w.H.Accounts.Accounts.Count);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task AdminCannotDelegateMissingContentPermission()
+    {
+        var w = new AssociationWorld(grantContentPermission: false);
+        var before = w.H.Accounts.Accounts.Count;
+        await Expect.Failure(() => w.CreateStaff(), "FORBIDDEN");
+        Assert.Equal(before, w.H.Accounts.Accounts.Count);
+        Assert.Null(w.H.StaffSender.LastPassword);
+    }
 }

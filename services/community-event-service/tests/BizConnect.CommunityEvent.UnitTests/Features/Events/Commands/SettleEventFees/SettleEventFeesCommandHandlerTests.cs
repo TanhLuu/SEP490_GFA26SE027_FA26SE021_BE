@@ -5,11 +5,14 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.SettleEventFees;
 
+/// <summary>Reconciliation matches invoices to registrations and emits stable payment outcomes.</summary>
+[Trait("Scope", "Core")]
 public sealed class SettleEventFeesCommandHandlerTests
 {
     private readonly AnnouncementStore store = new();
     private readonly AnnouncementClient client = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SendsDeterministicPaidOutcome()
     {
@@ -31,6 +34,7 @@ public sealed class SettleEventFeesCommandHandlerTests
         Assert.Equal(registration, first.Notice.RegistrationId);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task IgnoresUnmatchedInvoice()
     {

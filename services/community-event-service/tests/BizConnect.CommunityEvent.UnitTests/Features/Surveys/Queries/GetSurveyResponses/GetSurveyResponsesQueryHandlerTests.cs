@@ -8,6 +8,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Queries.GetSurveyResponses;
 
+/// <summary>Anonymous surveys must never disclose respondents even when legacy data contains identities.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetSurveyResponsesQueryHandlerTests
 {
     private readonly SurveyStore store = new();
@@ -16,6 +18,7 @@ public sealed class GetSurveyResponsesQueryHandlerTests
     private Task<PageResult<SurveyResponseDetail>> Read(Guid tenant, Guid survey, PageRequest? page = null) =>
         new GetSurveyResponsesQueryHandler(store, store, access, names).Handle(new(tenant, survey, page ?? new()), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task IdentifiedResponseIncludesSenderCompanyTimeAndAnswers()
     {
@@ -33,6 +36,7 @@ public sealed class GetSurveyResponsesQueryHandlerTests
         Assert.Equal("Useful", Assert.Single(result.Answers).TextValue);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AnonymousSurveyRejectsIdentityReadEvenWithLegacyIdentifiedRows()
     {

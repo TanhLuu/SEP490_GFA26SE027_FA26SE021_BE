@@ -20,6 +20,7 @@ public sealed class ResendVerificationCommandHandlerTests
 
     private Task Resend(string email) => new ResendVerificationCommandHandler(_h.AccountActions()).Handle(new(new EmailRequest { Email = email }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ResendIssuesNewCode()
     {
@@ -32,6 +33,7 @@ public sealed class ResendVerificationCommandHandlerTests
         Assert.NotNull(_h.Accounts.Tokens[0].InvalidatedAt);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ResendTooSoonIsSilent()
     {
@@ -43,6 +45,7 @@ public sealed class ResendVerificationCommandHandlerTests
         Assert.Single(_h.Sender.Sent);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnknownEmailIsSilent()
     {

@@ -29,6 +29,7 @@ public sealed class CompleteTenantProvisioningCommandHandlerTests
     private Task<TenantActivationResult> Complete() =>
         new CompleteTenantProvisioningCommandHandler(Actions()).Handle(new(TestData.TenantId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ActivatesPreparedTenantAndReplaysWithoutSecondEvent()
     {
@@ -44,6 +45,4 @@ public sealed class CompleteTenantProvisioningCommandHandlerTests
         Assert.Single(_store.Added.OfType<OutboxMessage>());
         Assert.Equal(1, _store.Saves);
     }
-
-
 }

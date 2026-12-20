@@ -8,19 +8,19 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.CheckIn.Queries.GetVenueCode;
 
+/// <summary>Venue codes require staff access, a signing key and an open attendance window.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetVenueCodeQueryHandlerTests
 {
     private readonly EventStore events = new();
-    private readonly CheckInStore store;
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
-    private readonly TestRequests requests = new();
     private readonly VenueKey key = new();
-    public GetVenueCodeQueryHandlerTests() { store = new(events); requests.Returns(false); requests.Returns(new CheckInReceipt(true, TestData.Now.AddHours(2), false)); requests.Returns(new EventParticipantContext(TestData.Tenant, TestData.Account, TestData.Company, true, TestData.Membership, true)); }
 
     private Task<VenueCodeDto> Read(GetVenueCodeQuery request, CancellationToken ct = default) =>
         new GetVenueCodeQueryHandler(events, key, clock, access).Handle(request, ct);
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task RejectsBeforeStartAndAtEnd()
     {
@@ -31,6 +31,7 @@ public sealed class GetVenueCodeQueryHandlerTests
         await Assert.ThrowsAsync<EventStateException>(() => Read(new(TestData.Tenant, e.EventId)));
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task IssuesRotatingCodeForStaff()
     {
@@ -45,6 +46,7 @@ public sealed class GetVenueCodeQueryHandlerTests
         Assert.Single(access.Calls);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsMissingSigningKey()
     {

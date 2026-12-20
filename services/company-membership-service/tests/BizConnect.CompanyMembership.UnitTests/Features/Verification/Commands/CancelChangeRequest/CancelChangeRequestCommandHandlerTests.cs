@@ -7,10 +7,15 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Ca
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.CancelChangeRequest;
 
+/// <summary>
+/// Only the owner own open change request can be cancelled. Reverifications and decided cases are not owner-cancellable.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelChangeRequestCommandHandlerTests
 {
     private readonly VerificationWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task MovesOwnedChangeRequest()
     {
@@ -26,6 +31,7 @@ public sealed class CancelChangeRequestCommandHandlerTests
     private Task<VerificationCaseView> Cancel(CompanyVerificationCase row, long? version = null) =>
         new CancelChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = version ?? row.Version }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task DecidedRequestCannotBeWithdrawn()
     {
@@ -36,12 +42,14 @@ public sealed class CancelChangeRequestCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task StaleWithdrawalIsRejected()
+    public async Task OwnerCannotCancelAReverification()
     {
-        var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER);
+        var row = _w.Seed(VerificationCaseStatus.AWAITING_OWNER, VerificationCaseKind.REVERIFICATION);
 
-        await Expect.Failure(() => Cancel(row, 1), "CONCURRENCY_CONFLICT", 409);
-        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, row.Status);
+        await Expect.Failure(() => Cancel(row), "INVALID_VERIFICATION_TRANSITION", 409);
+        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, _w.Store.Rows<CompanyVerificationCase>().Single().Status);
+        Assert.Equal(0, _w.Store.Saves);
     }
 }

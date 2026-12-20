@@ -9,6 +9,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands.OpenSurvey;
 
+/// <summary>Opening requires a valid audience and an unchanged survey.</summary>
+[Trait("Scope", "Core")]
 public sealed class OpenSurveyCommandHandlerTests
 {
     private readonly SurveyStore store = new();
@@ -16,12 +18,11 @@ public sealed class OpenSurveyCommandHandlerTests
     private readonly TestUnit unit = new();
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
-    private readonly TestRequests requests = new();
-    public OpenSurveyCommandHandlerTests() { requests.Returns(membership.Reader); }
 
     private Task<SurveyDto> Open(OpenSurveyCommand request, CancellationToken ct = default) =>
         new OpenSurveyCommandHandler(unit, store, access, clock, membership).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PersistsLifecycleTransition()
     {
@@ -35,6 +36,7 @@ public sealed class OpenSurveyCommandHandlerTests
         Assert.Single(unit.Messages);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnknownSurveyIsNotFound()
     {

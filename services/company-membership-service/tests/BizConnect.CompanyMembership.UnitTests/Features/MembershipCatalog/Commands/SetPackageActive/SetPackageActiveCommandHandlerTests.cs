@@ -7,10 +7,15 @@ using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipCatalog.Commands.SetPackageActive;
 
+/// <summary>
+/// Only the owning association may activate or deactivate a package; the current offer version stays unchanged.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SetPackageActiveCommandHandlerTests
 {
     private readonly MembershipCatalogWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DeactivatesCatalogWithoutChangingOffer()
     {
@@ -24,6 +29,7 @@ public sealed class SetPackageActiveCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OtherAssociationCannotDeactivatePackage()
     {

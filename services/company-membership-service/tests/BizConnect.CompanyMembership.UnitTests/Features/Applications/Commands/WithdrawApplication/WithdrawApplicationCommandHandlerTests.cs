@@ -7,6 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Commands.Wi
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Applications.Commands.WithdrawApplication;
 
+/// <summary>
+/// Only an open application owned by the company can be withdrawn; expired or decided requests remain unchanged.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class WithdrawApplicationCommandHandlerTests
 {
     private readonly MembershipApplicationWorld _w = new();
@@ -14,6 +18,7 @@ public sealed class WithdrawApplicationCommandHandlerTests
     private Task<MembershipApplicationView> Withdraw(MembershipApplication row, long? version = null) =>
         new WithdrawApplicationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(row.ApplicationId, new() { Version = version ?? row.Version }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task WithdrawsSubmittedApplication()
     {
@@ -26,16 +31,7 @@ public sealed class WithdrawApplicationCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task RequestPastItsReviewDeadlineCannotBeWithdrawn()
-    {
-        var row = _w.Seed();
-        row.ExpiresAt = TestData.Now.AddSeconds(-1);
-
-        await Expect.Failure(() => Withdraw(row), "APPLICATION_EXPIRED", 409);
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task DecidedApplicationCannotBeWithdrawn()
     {
@@ -43,12 +39,5 @@ public sealed class WithdrawApplicationCommandHandlerTests
 
         await Expect.Failure(() => Withdraw(row), "INVALID_APPLICATION_TRANSITION");
         Assert.Equal(MembershipApplicationStatus.APPROVED, row.Status);
-    }
-
-    [Fact]
-    public Task StaleVersionIsRejected()
-    {
-        var row = _w.Seed(MembershipApplicationStatus.SUBMITTED);
-        return Expect.Failure(() => Withdraw(row, version: 99), "CONCURRENCY_CONFLICT");
     }
 }

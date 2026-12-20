@@ -4,9 +4,9 @@
 
 Chạy từ thư mục chứa dự án Unit Test.
 
-Chạy `dotnet test -c Release` để kiểm tra toàn bộ 82 handler nghiệp vụ chính trong Application/Features. Không cần bộ lọc.
+Chạy `dotnet test -c Release` để kiểm tra 153 ca trên 58 handler. Mỗi ca có nhãn `Type` gồm N (hợp lệ), A (bất thường) hoặc B (giá trị biên).
 
-Chọn handler theo rủi ro. Ưu tiên xử lý hồ sơ pháp lý, phân quyền giữa các hiệp hội, hạn mức, thanh toán, cấp quyền, vòng đời gói, xử lý yêu cầu hỗ trợ và quản lý tên miền con. Giữ tác vụ nội bộ khi quyết định trạng thái hoặc xử lý lặp có thể ảnh hưởng đến quyền và tiền. Cấu hình trang giới thiệu, màu sắc và ảnh nhận diện, đọc nội dung tệp hồ sơ pháp lý, truy vấn danh sách đơn giản và thao tác chỉ chuyển tiếp nằm ngoài nhóm chính.
+Chọn handler theo rủi ro. Ưu tiên xử lý hồ sơ pháp lý, phân quyền giữa các hiệp hội, hạn mức, thanh toán, cấp quyền, vòng đời gói và quản lý tên miền con. Giữ tác vụ nội bộ khi quyết định trạng thái hoặc xử lý lặp có thể ảnh hưởng đến quyền và tiền. Cấu hình trang giới thiệu, màu sắc và ảnh nhận diện, đọc nội dung tệp hồ sơ pháp lý, truy vấn danh sách đơn giản và thao tác chỉ chuyển tiếp nằm ngoài nhóm chính.
 
 ## Khi thêm test
 

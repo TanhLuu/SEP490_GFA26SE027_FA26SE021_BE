@@ -15,6 +15,7 @@ public sealed class CheckAssociationLegalAccessCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AllowsOwnTenantProfileUpdate()
     {
@@ -25,6 +26,7 @@ public sealed class CheckAssociationLegalAccessCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsStaffEvenWithTheProfilePermissions()
     {
@@ -35,6 +37,7 @@ public sealed class CheckAssociationLegalAccessCommandHandlerTests
         await Assert.ThrowsAsync<ForbiddenException>(() => new CheckAssociationLegalAccessCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, false), default));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsCrossTenantAccess()
     {

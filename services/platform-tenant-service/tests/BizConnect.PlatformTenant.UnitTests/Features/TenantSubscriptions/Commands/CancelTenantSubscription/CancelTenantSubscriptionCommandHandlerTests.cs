@@ -18,6 +18,7 @@ public sealed class CancelTenantSubscriptionCommandHandlerTests
     private Task<SubscriptionResponse> Cancel(Guid id) =>
         new CancelTenantSubscriptionCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, id), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CancelsBillingBeforeCommittingUnpaidTerm()
     {
@@ -30,6 +31,7 @@ public sealed class CancelTenantSubscriptionCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task VerifiedPaymentCannotBeCancelledAsUnpaid()
     {
@@ -40,6 +42,7 @@ public sealed class CancelTenantSubscriptionCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task BillingFailureRollsBackPlatformCancellation()
     {

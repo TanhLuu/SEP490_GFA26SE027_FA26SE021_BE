@@ -9,6 +9,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Queries.GetPublishedVotingResults;
 
+/// <summary>Only eligible participants can read results after authorized publication.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetPublishedVotingResultsQueryHandlerTests
 {
     private readonly VotingStore store = new();
@@ -27,6 +29,7 @@ public sealed class GetPublishedVotingResultsQueryHandlerTests
     private Task<VotingResults> Read(Guid session) =>
         new GetPublishedVotingResultsQueryHandler(requests, store, store).Handle(new(TestData.Tenant, session), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task EligibleMemberSeesPublishedResults()
     {
@@ -40,6 +43,7 @@ public sealed class GetPublishedVotingResultsQueryHandlerTests
         Assert.Equal(1, store.ReadLocks);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnpublishedResultsAreNotFound() => Assert.ThrowsAsync<NotFoundException>(() => Read(Closed(published: false).VotingSessionId));
 }

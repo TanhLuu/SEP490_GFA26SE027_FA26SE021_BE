@@ -27,13 +27,7 @@ public sealed class VerifyEmailCommandHandlerTests
 
     public VerifyEmailCommandHandlerTests() => _sa = new FakeCurrent(_h.Accounts.Seed("sa@bizconnect.test").AccountId, Guid.NewGuid());
 
-    private void Grant(string permission) => _h.Authorization.Allow(permission, new(ScopeType.PLATFORM, null));
-    private FakeAdminStore Store => new(_h.Accounts);
-
-    private Task<AdminAccountView> Change(Guid id, string action, string reason = "Vi phạm điều khoản", long version = 0) =>
-        new ChangeAccountStateCommandHandler(_h.Rbac, Store, _h.Accounts, _h.LastAdmin, _h.AdminActions(_sa), _h.Clock)
-            .Handle(new(id, action, new AdminActionRequest { Reason = reason, Version = version }), default);
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task CodeWorksOnce()
     {
@@ -44,6 +38,7 @@ public sealed class VerifyEmailCommandHandlerTests
         await Expect.Failure(() => Verify(token), "INVALID_VERIFICATION_CODE");
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task CodeExpiresAfter24Hours()
     {
@@ -54,6 +49,7 @@ public sealed class VerifyEmailCommandHandlerTests
         Assert.Equal(AccountStatus.PENDING_VERIFICATION, _h.Accounts.Accounts[registered.AccountId].Status);
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task FiveWrongCodesLockTheCode()
     {
@@ -66,5 +62,4 @@ public sealed class VerifyEmailCommandHandlerTests
         await Expect.Failure(() => Verify(code), "INVALID_VERIFICATION_CODE");
         Assert.Equal(AccountStatus.PENDING_VERIFICATION, _h.Accounts.Accounts[registered.AccountId].Status);
     }
-
 }

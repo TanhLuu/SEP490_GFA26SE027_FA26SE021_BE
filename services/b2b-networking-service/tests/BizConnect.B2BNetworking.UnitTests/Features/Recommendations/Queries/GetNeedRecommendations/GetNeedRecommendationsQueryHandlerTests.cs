@@ -1,9 +1,6 @@
-using BizConnect.B2BNetworking.Application.Common;
-using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Application.Features.Matching;
-using BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.SweepRecommendations;
-using BizConnect.B2BNetworking.Application.Features.Recommendations.Queries.GetNeedRecommendations;
 using BizConnect.B2BNetworking.Application.Features.Recommendations;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Queries.GetNeedRecommendations;
 using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.B2BNetworking.UnitTests.Common;
@@ -11,68 +8,122 @@ using Xunit;
 
 namespace BizConnect.B2BNetworking.UnitTests.Features.Recommendations.Queries.GetNeedRecommendations;
 
+/// <summary>
+/// Reads the stored partner list for an owner's effective need without calling the AI Service. The handler validates
+/// TopK and need readability, hides stale or unverified evidence, drops ineligible or dismissed partners, labels basic
+/// lists, binds latest feedback and preserves the requesting top K limit.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetNeedRecommendationsQueryHandlerTests
 {
-    private readonly World _world = new();
-    private readonly Recommendations _store = new();
+    private readonly RecommendationWorld _w = new();
 
-    private sealed class World : IMatchingContextStore
+    private MatchingCompany OtherCompany()
     {
-        public Guid Tenant = Guid.NewGuid(), PostId = Guid.NewGuid();
-        public BusinessNeed Need = new() { BusinessNeedId = Guid.NewGuid(), CompanyId = Guid.NewGuid(),
-            Status = BusinessNeedStatus.ACTIVE, NeedType = NeedType.BUY, Version = 1, ExpiresAt = TestData.T0.AddDays(1) };
-        public MatchingCompany Partner;
-        public World()
-        {
-            Need.Scopes.Add(new() { TenantId = Tenant });
-            Partner = new(Guid.NewGuid(), "Partner", "", 1, [], [new(PostId, "SELL", "Supply", "", SourceVersion: 2)]);
-        }
-        public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => Task.FromResult<BusinessNeed?>(Need);
-        public Task<BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct) => Task.FromResult<BusinessNeed?>(Need);
-        public Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) => Task.FromResult(true);
-        public Task<IReadOnlyList<MatchingCompany>> TenantCandidatesAsync(Guid tenant, MatchingLimits limits, IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct) => Task.FromResult<IReadOnlyList<MatchingCompany>>([Partner]);
-        public Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
-        public Task<IReadOnlyDictionary<Guid, MatchingUnit>> UnitsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, MatchingUnit>>(new Dictionary<Guid, MatchingUnit>());
-    }
-    private sealed class Recommendations : IRecommendationStore
-    {
-        public StoredRecommendationSet? Set;
-        public RecommendationSetVersions? Version { get; set; }
-        public HashSet<Guid> Active = [];
-        public List<RecommendationKey> Marked = [];
-        public Task<StoredRecommendationSet?> NeedSetAsync(Guid need, Guid tenant, CancellationToken ct) => Task.FromResult(Set);
-        public Task<IReadOnlyList<RecommendationSetVersions>> VersionsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSetVersions>>(Version is null ? [] : [Version]);
-        public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(Active);
-        public Task<IReadOnlyList<RecommendationSubjectCandidate>> MissingSetsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSubjectCandidate>>([]);
-        public Task<int> CreateAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => Task.FromResult(0);
-        public Task<int> MarkDirtyAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) { Marked.AddRange(keys); return Task.FromResult(keys.Count); }
-        public Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, RecommendationFeedbackState>>(new Dictionary<Guid, RecommendationFeedbackState>());
-        public Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId, IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task DeleteAsync(RecommendationKey key, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<RecommendationKey>> DueAsync(DateTimeOffset now, int limit, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> ClaimAsync(RecommendationKey key, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => throw new NotSupportedException();
-        public Task FailAsync(RecommendationKey key, string code, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkNeedDirtyAsync(Guid need, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> RecordRecommendedAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task SetDismissedAsync(Guid need, Guid company, bool dismissed, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkSeenAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct) => throw new NotSupportedException();
+        var company = new MatchingCompany(Guid.NewGuid(), "Công ty khác", "", 3, [],
+            [new(Guid.NewGuid(), "SELL", "Bán bao bì", "", SourceVersion: 3)]);
+        _w.ExtraCandidates.Add(company);
+        return company;
     }
 
+    private static RecommendedCompany Item(MatchingCompany company, double score = 0.8, string scoreKind = "LEXICAL_FTS",
+        long? matchedVersion = null)
+    {
+        var post = company.Posts!.First(x => x.Direction == "SELL");
+        return new(company.CompanyId, score, company.SourceVersion, scoreKind, post.BusinessNeedId,
+            matchedVersion ?? post.SourceVersion);
+    }
+
+    private void Store(string? candidateVersion, DateTimeOffset? generatedAt, IReadOnlyList<RecommendedCompany> items,
+        DateTimeOffset? dirtySince = null, string? lastError = null, long? subjectVersion = null)
+    {
+        _w.Store.Set = new(dirtySince, lastError, generatedAt, items, subjectVersion ?? _w.Need.Version, candidateVersion);
+    }
+
+    private Task<StoredRecommendationsView> Get(int? topK = null, Guid? need = null, Guid? tenant = null) =>
+        new GetNeedRecommendationsQueryHandler(_w.Builder(), _w.Limits, _w.Recommendations())
+            .Handle(new(_w.Owner, need ?? _w.Need.BusinessNeedId, tenant ?? _w.Tenant, topK), default);
+
+    [Trait("Type", "N")]
     [Fact]
-    public async Task ReadingStaleRecommendationsHidesOldEvidenceWithoutMarkingOrSaving()
+    public async Task VerifiedListReturnsRankedItemsWithNewAndSeenFeedback()
     {
-        _store.Set = new(null, null, TestData.T0, [new(_world.Partner.CompanyId, 0.8, 1,
-            MatchedPostId: _world.PostId, MatchedPostVersion: 1)], _world.Need.Version, MatchingText.RecommendationVersionPrefix + "current");
-        var actor = TestActor.Owner(_world.Need.CompanyId);
-        var limits = new MatchingLimits();
-        var reader = new RecommendationActions(_world, _store, limits, actor, new FixedClock());
-        var handler = new GetNeedRecommendationsQueryHandler(new(_world, actor, limits, new FixedClock()), limits, reader);
+        var other = OtherCompany();
+        Store(MatchingText.RecommendationVersionPrefix + "current", TestData.T0,
+            [Item(_w.Partner, 0.8), Item(other, 0.7)]);
+        _w.Store.FeedbackStates[_w.Partner.CompanyId] = new(TestData.T0.AddDays(-1), TestData.T0);
+        _w.Store.FeedbackStates[other.CompanyId] = new(TestData.T0.AddHours(-1), null);
 
-        var view = await handler.Handle(new(_world.Need.CompanyId, _world.Need.BusinessNeedId, _world.Tenant), default);
+        var view = await Get();
+
+        Assert.Equal((RecommendationActions.Method, "READY", false), (view.RankingMethod, view.Status, view.Refreshing));
+        Assert.Collection(view.Items,
+            first =>
+            {
+                Assert.Equal((_w.Partner.CompanyId, 1, 0.8, false, TestData.T0.AddDays(-1)),
+                    (first.CompanyId, first.Rank, first.LexicalScore, first.IsNew, first.FirstRecommendedAt));
+                Assert.Equal(_w.Partner.Posts!.Single().BusinessNeedId, first.RelatedPost?.BusinessNeedId);
+            },
+            second =>
+            {
+                Assert.Equal((other.CompanyId, 2, 0.7, true, TestData.T0.AddHours(-1)),
+                    (second.CompanyId, second.Rank, second.LexicalScore, second.IsNew, second.FirstRecommendedAt));
+            });
+        Assert.Equal(0, _w.Ai.Calls);
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task DismissedPartnerIsHidden()
+    {
+        Store(MatchingText.RecommendationVersionPrefix + "current", TestData.T0, [Item(_w.Partner)]);
+        _w.Store.FeedbackStates[_w.Partner.CompanyId] = new(TestData.T0, null, TestData.T0);
+
+        var view = await Get();
 
         Assert.Empty(view.Items);
-        Assert.Equal("PENDING", view.Status);
-        Assert.Empty(_store.Marked);
+        Assert.Equal(("READY", false), (view.Status, view.Refreshing));
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task IneligibleOrRemovedPartnerIsDropped()
+    {
+        var other = OtherCompany();
+        Store(MatchingText.RecommendationVersionPrefix + "current", TestData.T0, [Item(_w.Partner, 0.8), Item(other, 0.7)]);
+        _w.IneligibleCandidates.Add(_w.Partner.CompanyId);
+
+        var view = await Get();
+
+        Assert.Equal(other.CompanyId, Assert.Single(view.Items).CompanyId);
+        Assert.Equal(("READY", false), (view.Status, view.Refreshing));
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task StalePostEvidenceHidesItemsAndMarksPending()
+    {
+        Store(MatchingText.RecommendationVersionPrefix + "current", TestData.T0, [Item(_w.Partner, matchedVersion: 1)]);
+
+        var view = await Get();
+
+        Assert.Empty(view.Items);
+        Assert.Equal(("PENDING", true, (SupplyPlanView?)null), (view.Status, view.Refreshing, view.SupplyPlan));
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task TopKIsValidatedAndLimitsReturnedItems()
+    {
+        var other = OtherCompany();
+        Store(MatchingText.RecommendationVersionPrefix + "current", TestData.T0, [Item(_w.Partner, 0.8), Item(other, 0.7)]);
+
+        Assert.Equal(_w.Partner.CompanyId, Assert.Single((await Get(topK: 1)).Items).CompanyId);
+        Assert.Equal(2, (await Get(topK: 5)).Items.Count);
+        var reads = _w.Store.NeedSetReads;
+
+        await Expect.Failure(() => Get(topK: 0), "INVALID_MATCHING_TOP_K", 400);
+        await Expect.Failure(() => Get(topK: 21), "INVALID_MATCHING_TOP_K", 400);
+        Assert.Equal(reads, _w.Store.NeedSetReads);
     }
 }

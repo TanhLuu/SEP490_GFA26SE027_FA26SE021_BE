@@ -29,6 +29,7 @@ public sealed class PlatformTenantAccessCommandHandlerTests
         new PlatformTenantAccessCommandHandler(_ledger, _lookups, _h.Accounts, _grants, _h.Clock)
             .Handle(new(commandId ?? Guid.NewGuid(), account ?? _admin, _tenant, version, action), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PrepareReservesAdministratorWithoutGrantingRole()
     {
@@ -38,6 +39,7 @@ public sealed class PlatformTenantAccessCommandHandlerTests
         Assert.Empty(_grants.Granted);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ActivateAfterPrepareGrantsAssociationAdmin()
     {
@@ -50,6 +52,7 @@ public sealed class PlatformTenantAccessCommandHandlerTests
         Assert.Equal(("ASSOCIATION_ADMIN", ScopeType.TENANT, _tenant), (grant.RoleCode, grant.TargetScopeType, grant.TargetScopeId!.Value));
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokeRemovesActiveAdministrator()
     {
@@ -62,6 +65,7 @@ public sealed class PlatformTenantAccessCommandHandlerTests
         Assert.Single(_grants.Revoked);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OlderLifecycleVersionKeepsLatestState()
     {
@@ -73,18 +77,4 @@ public sealed class PlatformTenantAccessCommandHandlerTests
         Assert.Equal(("ACTIVE", true), (result.State, result.AlreadyApplied));
         Assert.Single(_grants.Granted);
     }
-
-    [Fact]
-    public async Task SameCommandIsAppliedOnce()
-    {
-        var id = Guid.NewGuid();
-        await Send("PREPARE", 1, commandId: id);
-
-        var replay = await Send("PREPARE", 1, commandId: id);
-
-        Assert.True(replay.AlreadyApplied);
-        Assert.Single(_ledger.Inbox);
-    }
-
-
 }

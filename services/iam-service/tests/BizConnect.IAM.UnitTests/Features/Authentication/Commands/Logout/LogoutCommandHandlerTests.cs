@@ -12,6 +12,7 @@ public sealed class LogoutCommandHandlerTests
 {
     private readonly IamHarness _h = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SignOutClosesCurrentSessionOnly()
     {
@@ -25,6 +26,7 @@ public sealed class LogoutCommandHandlerTests
         Assert.Null(s2.RevokedAt);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownSessionIsNotFound()
     {
@@ -32,6 +34,7 @@ public sealed class LogoutCommandHandlerTests
         return Expect.Failure(() => new LogoutCommandHandler(_h.SessionActions()).Handle(new(account.AccountId, Guid.NewGuid()), default), "RESOURCE_NOT_FOUND");
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RepeatingLogoutKeepsSessionRevoked()
     {

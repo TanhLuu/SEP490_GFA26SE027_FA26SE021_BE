@@ -22,6 +22,7 @@ public sealed class ActivateTenantSubscriptionNowCommandHandlerTests
     private Task<SubscriptionResponse> Activate(Guid id, bool consent = true) =>
         new ActivateTenantSubscriptionNowCommandHandler(_store, _store, Access(), _clock).Handle(new(TestData.TenantId, id, new(consent)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AppliesPaidReplacementWithoutRewritingPurchasedPeriod()
     {
@@ -36,6 +37,7 @@ public sealed class ActivateTenantSubscriptionNowCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnpaidTermCannotReplaceCurrent()
     {
@@ -46,6 +48,7 @@ public sealed class ActivateTenantSubscriptionNowCommandHandlerTests
         Assert.Equal(0, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task MissingConsentDoesNotAcquireWriteLock()
     {

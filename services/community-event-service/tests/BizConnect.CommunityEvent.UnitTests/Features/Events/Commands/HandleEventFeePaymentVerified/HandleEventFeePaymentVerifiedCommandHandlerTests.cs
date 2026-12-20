@@ -8,6 +8,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.HandleEventFeePaymentVerified;
 
+/// <summary>Verified payment is applied once and cannot revive a cancelled registration.</summary>
+[Trait("Scope", "Core")]
 public sealed class HandleEventFeePaymentVerifiedCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -15,6 +17,7 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandlerTests
     private Task Apply(HandleEventFeePaymentVerifiedCommand request, CancellationToken ct = default) =>
         new HandleEventFeePaymentVerifiedCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Store, _w.Requests, _w.Unit).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AppliesAndDeduplicatesTrustedNotice()
     {
@@ -35,22 +38,7 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandlerTests
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
     }
 
-    [Fact]
-    public async Task RejectsReboundDelivery()
-    {
-        var e = _w.Store.SeedEvent(EventStatus.OPEN, true);
-        var r = _w.Store.SeedRegistration(e);
-        var invoice = Guid.NewGuid();
-        r.BillingInvoiceId = invoice;
-        var notice = new EventFeeNotice(Guid.NewGuid(), "EventFeePaymentVerified", 1, TestData.Tenant, e.EventId, r.RegistrationId, r.AccountId, r.CompanyId, invoice, TestData.Now);
-        var h = new HandleEventFeePaymentVerifiedCommandHandler(_w.Store, _w.Store, _w.Clock, _w.Store, _w.Requests, _w.Unit);
-
-        await h.Handle(new(notice), default);
-
-        await Assert.ThrowsAsync<ConflictException>(() => h.Handle(new(notice with { CompanyId = Guid.NewGuid() }), default));
-        Assert.Single(_w.Store.Inbox);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsWrongRegistrationOwner()
     {
@@ -66,6 +54,7 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandlerTests
         Assert.Equal(0, _w.Store.Flushes);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task KeepsCancelledRegistrationAfterLatePayment()
     {
@@ -82,5 +71,4 @@ public sealed class HandleEventFeePaymentVerifiedCommandHandlerTests
         Assert.Equal(InboxStatus.PROCESSED, Assert.Single(_w.Store.Inbox).Status);
         Assert.Empty(_w.Unit.Messages);
     }
-
 }

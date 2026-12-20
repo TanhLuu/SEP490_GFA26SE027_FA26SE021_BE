@@ -21,27 +21,42 @@ public sealed class MessagingWorld
 
     public MessagingActions Actions() => new(Network.Actor, Network.Messaging, Network.Work, Network.Clock);
 
-    /// <summary>A text message sent by <paramref name="company"/> at T0.</summary>
+    /// <summary>A text message sent by <paramref name="company"/> at T0 with the next conversation sequence.</summary>
     public Message Sent(Guid company, string text = "Chào anh, bên em cần báo giá thùng carton")
     {
         var message = MessageRules.Send(Conversation.ConversationId, Guid.NewGuid(), company, "TEXT", text, 0, 10_000, TestData.T0);
-        Network.Messaging.Messages.Add(message);
+        Network.Messaging.Add(message);
+        return message;
+    }
+
+    /// <summary>A second conversation between A and B on another connection is not needed; tests can add more connections.</summary>
+    public Message SentBy(Guid company, Guid account, string text = "Tin nhắn")
+    {
+        var message = MessageRules.Send(Conversation.ConversationId, account, company, "TEXT", text, 0, 10_000, TestData.T0);
+        Network.Messaging.Add(message);
         return message;
     }
 }
 
-/// <summary>Private attachment storage: accepts any upload, reports its real size, records deletions.</summary>
+/// <summary>Private attachment storage: accepts uploads, reports their real size/metadata, records opens and deletions.</summary>
 public sealed class AttachmentFiles : IPrivateMessageAttachmentStore
 {
     public readonly List<VerifiedAttachment> Saved = new();
+    public readonly List<VerifiedAttachment> Opened = new();
     public readonly List<VerifiedAttachment> Deleted = new();
+    public string Checksum { get; set; } = new('a', 64);
 
     public Task<VerifiedAttachment> SaveAsync(MessageFileUpload upload, CancellationToken ct)
     {
-        var file = new VerifiedAttachment(upload.FileName, "messages/" + Guid.NewGuid().ToString("N"), "application/pdf", upload.Content.Length, new string('a', 64));
+        var file = new VerifiedAttachment(upload.FileName, "messages/" + Guid.NewGuid().ToString("N"), "application/pdf",
+            upload.Content.Length, Checksum);
         Saved.Add(file);
         return Task.FromResult(file);
     }
-    public Task<Stream> OpenAsync(VerifiedAttachment file, CancellationToken ct) => Task.FromResult<Stream>(new MemoryStream([1, 2, 3]));
+    public Task<Stream> OpenAsync(VerifiedAttachment file, CancellationToken ct)
+    {
+        Opened.Add(file);
+        return Task.FromResult<Stream>(new MemoryStream([1, 2, 3]));
+    }
     public Task DeleteAsync(VerifiedAttachment file) { Deleted.Add(file); return Task.CompletedTask; }
 }

@@ -9,6 +9,10 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Commands.Cr
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Applications.Commands.CreateApplication;
 
+/// <summary>
+/// A verified company may apply to join an association. One open request is allowed and each request gets a thirty-day review deadline.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateApplicationCommandHandlerTests
 {
     private readonly MembershipApplicationWorld _w = new();
@@ -16,6 +20,7 @@ public sealed class CreateApplicationCommandHandlerTests
     private Task<MembershipApplicationView> Create() =>
         new CreateApplicationCommandHandler(_w.Actions(), _w.Store).Handle(new(TestData.CompanyId, new() { TenantId = TestData.TenantId }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SendsTheRequestWithAThirtyDayReviewDeadline()
     {
@@ -31,6 +36,7 @@ public sealed class CreateApplicationCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AnExpiredRequestDoesNotBlockANewOne()
     {
@@ -43,6 +49,7 @@ public sealed class CreateApplicationCommandHandlerTests
         Assert.Equal(MembershipApplicationStatus.SUBMITTED, result.Application.Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AWaitingRequestBlocksASecondOne()
     {

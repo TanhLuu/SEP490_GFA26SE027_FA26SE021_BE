@@ -6,6 +6,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Queries.ResolveSurveyReader;
 
+/// <summary>An active membership is required to participate in association surveys.</summary>
+[Trait("Scope", "Core")]
 public sealed class ResolveSurveyReaderQueryHandlerTests
 {
     private readonly ContentMembership membership = new();
@@ -14,9 +16,11 @@ public sealed class ResolveSurveyReaderQueryHandlerTests
     private Task<ContentReaderContext> Resolve() =>
         new ResolveSurveyReaderQueryHandler(actor, membership).Handle(new(TestData.Tenant), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ActiveMemberIsReader() => Assert.Equal(TestData.Company, (await Resolve()).CompanyId);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ExpiredMembershipIsRefused()
     {

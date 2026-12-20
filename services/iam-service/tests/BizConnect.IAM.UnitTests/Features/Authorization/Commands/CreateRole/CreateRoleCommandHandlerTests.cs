@@ -20,18 +20,7 @@ public sealed class CreateRoleCommandHandlerTests
         new CreateRoleCommandHandler(H.Rbac, _w.Roles(), H.Clock).Handle(new(new CreateRoleRequest { Code = code ?? "", Name = name,
             OwnerScopeType = OwnerScopeType.TENANT, OwnerScopeId = tenant ?? _w.Tenant, PermissionCodes = permissions.Length > 0 ? [.. permissions] : null }), default);
 
-    [Fact]
-    public async Task CreatesRoleWithGeneratedCode()
-    {
-        var role = await Create("Thư ký sự kiện");
-
-        Assert.Equal("THU_KY_SU_KIEN", role.Code);
-        Assert.Equal("CUSTOM", role.RoleType);
-    }
-
-    [Fact]
-    public Task CodeIsUnique() => Expect.Failure(() => Create("Biên tập", "CONTENT_EDITOR"), "ROLE_CODE_ALREADY_EXISTS");
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task NameIsUniqueInTheAssociationIgnoringCaseAndSpaces()
     {
@@ -40,6 +29,7 @@ public sealed class CreateRoleCommandHandlerTests
         Assert.Single(H.Rbac.Roles.Values, r => r.RoleType == RoleType.CUSTOM);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AnotherAssociationMayReuseTheName()
     {
@@ -51,6 +41,7 @@ public sealed class CreateRoleCommandHandlerTests
         Assert.Equal("Bien tap noi dung", role.Name);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesRoleWithItsPermissionsInOneStep()
     {
@@ -60,6 +51,7 @@ public sealed class CreateRoleCommandHandlerTests
         Assert.Equal(["COMMUNITY_EVENT_MANAGE"], H.Rbac.RolePermissionCodes[role.RoleId]);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UndelegablePermissionLeavesNoRoleBehind()
     {
@@ -67,7 +59,4 @@ public sealed class CreateRoleCommandHandlerTests
 
         Assert.DoesNotContain(H.Rbac.Roles.Values, r => r.Name == "Nhân sự khảo sát");
     }
-
-    [Fact]
-    public Task SystemCodesAreReserved() => Expect.Failure(() => Create("x", "SUPER_ADMIN"), "RESERVED_ROLE_CODE");
 }

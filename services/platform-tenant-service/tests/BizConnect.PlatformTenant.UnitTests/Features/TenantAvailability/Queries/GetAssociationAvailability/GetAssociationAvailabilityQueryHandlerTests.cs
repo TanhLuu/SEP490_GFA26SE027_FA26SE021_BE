@@ -18,6 +18,7 @@ public sealed class GetAssociationAvailabilityQueryHandlerTests
     private Task<AssociationAvailabilityView?> Read(GetAssociationAvailabilityQuery request, CancellationToken ct = default) =>
         new GetAssociationAvailabilityQueryHandler(_store, _actor).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PublicCallerCannotSeeAdministrativeReason()
     {

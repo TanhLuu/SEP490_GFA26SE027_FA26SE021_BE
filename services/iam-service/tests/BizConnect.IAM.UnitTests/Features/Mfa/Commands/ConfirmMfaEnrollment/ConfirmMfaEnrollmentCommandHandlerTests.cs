@@ -17,6 +17,7 @@ public sealed class ConfirmMfaEnrollmentCommandHandlerTests
 {
     private readonly MfaFlow _f = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RequiredMfaIsEnrolledAtSignIn()
     {
@@ -25,11 +26,13 @@ public sealed class ConfirmMfaEnrollmentCommandHandlerTests
         var challenge = Assert.IsType<MfaChallengeResult>(await h.Login(Credentials()));
         Assert.Equal("MFA_ENROLL", challenge.AuthenticationStatus);
 
+        var identity = h.Challenges.Identity!;
         var mfa = h.MfaActions();
         var setup = await new SetupMfaEnrollmentCommandHandler(mfa, h.Challenges).Handle(new(new MfaEnrollRequest { ChallengeToken = challenge.MfaChallengeToken }), default);
         await new ConfirmMfaEnrollmentCommandHandler(mfa, h.Mfa, h.Challenges)
             .Handle(new(new MfaEnrollConfirmRequest { ChallengeToken = challenge.MfaChallengeToken, FactorId = setup.FactorId, Code = "123456" }), default);
 
+        Assert.Equal((identity.AccountId, identity.SessionId), Assert.Single(h.Mfa.OtherSessionRevocations));
         Assert.Equal(MfaFactorStatus.ACTIVE, h.Mfa.Factors.Single(f => f.FactorId == setup.FactorId).Status);
     }
 }

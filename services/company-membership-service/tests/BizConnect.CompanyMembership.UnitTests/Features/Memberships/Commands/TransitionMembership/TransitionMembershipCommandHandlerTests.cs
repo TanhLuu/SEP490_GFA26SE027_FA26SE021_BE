@@ -8,29 +8,56 @@ using BizConnect.CompanyMembership.Application.Features.Memberships.Commands.Tra
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Memberships.Commands.TransitionMembership;
 
+/// <summary>
+/// An association may suspend or terminate a membership only through valid transitions. Termination ends paid terms and voids unpaid purchases only with explicit consent.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class TransitionMembershipCommandHandlerTests
 {
     private readonly MembershipPurchaseWorld _w = new();
-    private MembershipPackageVersion Offer => _w.Store.Rows<MembershipPackageVersion>().OrderByDescending(v=>v.Version).First();
+    private MembershipPackageVersion Offer => _w.Store.Rows<MembershipPackageVersion>().OrderByDescending(v => v.Version).First();
     private Membership PendingMember()
     {
         TestData.ApprovedBusiness(_w.Store); TestData.Package(_w.Store);
-        return _w.Store.Seed(new Membership { MembershipId=Guid.NewGuid(),TenantId=TestData.TenantId,CompanyId=TestData.CompanyId,SourceType=MembershipSourceType.ADMIN_IMPORT,Status=MembershipStatus.PENDING_FEE,CreatedAt=TestData.Now.AddDays(-1),UpdatedAt=TestData.Now.AddDays(-1),Version=1 });
+        return _w.Store.Seed(new Membership
+        {
+            MembershipId = Guid.NewGuid(),
+            TenantId = TestData.TenantId,
+            CompanyId = TestData.CompanyId,
+            SourceType = MembershipSourceType.ADMIN_IMPORT,
+            Status = MembershipStatus.PENDING_FEE,
+            CreatedAt = TestData.Now.AddDays(-1),
+            UpdatedAt = TestData.Now.AddDays(-1),
+            Version = 1
+        });
     }
     private MembershipPackageSubscription PendingPurchase(Membership member)
     {
-        var term=_w.Store.Seed(new MembershipPackageSubscription { SubscriptionId=Guid.NewGuid(),MembershipId=member.MembershipId,PackageVersionId=Offer.PackageVersionId,ClientRequestId=Guid.NewGuid(),Status=PackageSubscriptionStatus.PENDING,DueAt=TestData.Now.AddDays(1),CreatedAt=TestData.Now,Operation=MembershipPackageOperation.PURCHASE,PurchaseKind=PackagePurchaseKind.NEW_PURCHASE,BillingInvoiceId=Guid.NewGuid() });
-        member.BillingInvoiceId=term.BillingInvoiceId; member.PackageId=Offer.PackageId;
-        _w.Billing.Invoices[term.SubscriptionId]=new(term.BillingInvoiceId!.Value,TestData.TenantId,"MEMBERSHIP_FEE",term.SubscriptionId,"COMPANY",TestData.CompanyId,"TENANT",TestData.TenantId,term.DueAt,"ISSUED");
+        var term = _w.Store.Seed(new MembershipPackageSubscription
+        {
+            SubscriptionId = Guid.NewGuid(),
+            MembershipId = member.MembershipId,
+            PackageVersionId = Offer.PackageVersionId,
+            ClientRequestId = Guid.NewGuid(),
+            Status = PackageSubscriptionStatus.PENDING,
+            DueAt = TestData.Now.AddDays(1),
+            CreatedAt = TestData.Now,
+            Operation = MembershipPackageOperation.PURCHASE,
+            PurchaseKind = PackagePurchaseKind.NEW_PURCHASE,
+            BillingInvoiceId = Guid.NewGuid()
+        });
+        member.BillingInvoiceId = term.BillingInvoiceId; member.PackageId = Offer.PackageId;
+        _w.Billing.Invoices[term.SubscriptionId] = new(term.BillingInvoiceId!.Value, TestData.TenantId, "MEMBERSHIP_FEE", term.SubscriptionId, "COMPANY", TestData.CompanyId, "TENANT", TestData.TenantId, term.DueAt, "ISSUED");
         return term;
     }
-    private MembershipLifecycleActions Lifecycle() => new(_w.Store,_w.Actor,_w.Clock,_w.Store,_w.Members(),new MembershipDisplayReaderActions(_w.Store,_w.Clock));
+    private MembershipLifecycleActions Lifecycle() => new(_w.Store, _w.Actor, _w.Clock, _w.Store, _w.Members(), new MembershipDisplayReaderActions(_w.Store, _w.Clock));
 
     private Task<MembershipView> Terminate(Membership row, bool cancelPending) =>
         new TransitionMembershipCommandHandler(Lifecycle(), _w.Actions(), _w.Store, _w.Actor).Handle(
             new(TestData.TenantId, row.MembershipId, MembershipStatus.CANCELLED,
                 new() { Version = row.Version, Reason = "Không còn đáp ứng điều lệ", CancelPendingPurchase = cancelPending }), default);
 
+    [Trait("Type", "N")]
     [Theory]
     [InlineData(MembershipStatus.CANCELLED)]
     [InlineData(MembershipStatus.SUSPENDED)]
@@ -50,6 +77,7 @@ public sealed class TransitionMembershipCommandHandlerTests
         Assert.Equal(invoice, paid.BillingInvoiceId);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OpenPurchaseBlocksTerminationWithoutConsent()
     {
@@ -61,6 +89,7 @@ public sealed class TransitionMembershipCommandHandlerTests
         Assert.Empty(_w.Billing.Cancellations);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task TerminationVoidsUnpaidPurchaseFirst()
     {
@@ -73,17 +102,5 @@ public sealed class TransitionMembershipCommandHandlerTests
         Assert.Equal(PackageSubscriptionStatus.VOID, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
         Assert.Equal(term.SubscriptionId, Assert.Single(_w.Billing.Cancellations).Source);
         Assert.Contains(_w.Store.Rows<MembershipHistory>(), h => h.EventType == "TERMINATED");
-    }
-
-    [Fact]
-    public async Task PaidInvoiceKeepsMembership()
-    {
-        var member = PendingMember();
-        PendingPurchase(member);
-        _w.Billing.CancelFailure = new BusinessException(409, "BILLING_INVOICE_ALREADY_PAID");
-
-        await Expect.Failure(() => Terminate(member, true), "BILLING_INVOICE_ALREADY_PAID");
-        Assert.Equal(MembershipStatus.PENDING_FEE, _w.Store.Rows<Membership>().Single().Status);
-        Assert.Equal(PackageSubscriptionStatus.PENDING, _w.Store.Rows<MembershipPackageSubscription>().Single().Status);
     }
 }

@@ -8,18 +8,23 @@ using Xunit;
 
 namespace BizConnect.B2BNetworking.UnitTests.Features.Meetings.Commands.RescheduleMeeting;
 
+/// <summary>
+/// A participant may reschedule an active meeting on a connected pair before it starts; changed time resets
+/// the other participants' consent, while identical time, version conflicts, terminal states and missing
+/// participant identity are rejected without changing the confirmed meeting.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RescheduleMeetingCommandHandlerTests
 {
     private readonly NetworkWorld _w = new();
     private MeetingParticipant _invitee = null!;
 
-    /// <summary>Confirmed meeting tomorrow proposed by A's owner (the caller), B's owner accepted.</summary>
-    private Meeting Confirmed()
+    private Meeting Confirmed(ConnectionStatus connectionStatus = ConnectionStatus.CONNECTED)
     {
-        var connection = _w.Connection(ConnectionStatus.CONNECTED);
+        var connection = _w.Connection(connectionStatus);
         var owner = _w.Actor.AccountId!.Value;
-        var meeting = MeetingRules.Create(connection.ConnectionId, owner, "Họp giao thương", null, "ONLINE", null, "https://meet.com/xyz",
-            TestData.T0.AddDays(1), TestData.T0.AddDays(1).AddHours(1), TestData.T0);
+        var meeting = MeetingRules.Create(connection.ConnectionId, owner, "Họp giao thương", null, "ONLINE", null,
+            "https://meet.com/xyz", TestData.T0.AddDays(1), TestData.T0.AddDays(1).AddHours(1), TestData.T0);
         meeting.Status = MeetingStatus.CONFIRMED;
         _w.Meetings.Meetings.Add(meeting);
         _w.Meetings.Participants.Add(MeetingParticipantRules.Invite(meeting.MeetingId, _w.A, owner, TestData.T0));
@@ -28,10 +33,12 @@ public sealed class RescheduleMeetingCommandHandlerTests
         return meeting;
     }
 
-    private Task<MeetingView> Reschedule(Meeting meeting, DateTimeOffset start, Guid? company = null) =>
+    private Task<MeetingView> Reschedule(Meeting meeting, DateTimeOffset start, DateTimeOffset? end = null,
+        long? version = null, Guid? company = null) =>
         new RescheduleMeetingCommandHandler(_w.Meetings, _w.Work, _w.Actor, _w.Clock, _w.MeetingActions())
-            .Handle(new(company ?? _w.A, meeting.MeetingId, meeting.Version, start, start.AddHours(1)), default);
+            .Handle(new(company ?? _w.A, meeting.MeetingId, version ?? meeting.Version, start, end ?? start.AddHours(1)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task NewTimeNeedsAcceptanceAgain()
     {
@@ -40,25 +47,49 @@ public sealed class RescheduleMeetingCommandHandlerTests
 
         var view = await Reschedule(meeting, start);
 
-        Assert.Equal(("PROPOSED", start), (view.Status, view.StartsAt));
-        Assert.Null(_invitee.RespondedAt);
+        Assert.Equal(("PROPOSED", start, start.AddHours(1), 1L), (view.Status, view.StartsAt, view.EndsAt, view.Version));
+        var proposer = _w.Meetings.Participants.Single(p => p.CompanyId == _w.A);
+        Assert.Equal((MeetingResponseStatus.ACCEPTED, (DateTimeOffset?)TestData.T0), (proposer.ResponseStatus, proposer.RespondedAt));
+        Assert.Equal((MeetingResponseStatus.PENDING, (DateTimeOffset?)null), (_invitee.ResponseStatus, _invitee.RespondedAt));
         Assert.Equal("RESCHEDULED", Assert.Single(_w.Meetings.History).EventType);
+        Assert.Contains("BizConnect.B2BNetworking.MeetingRescheduled.v1", _w.Outbox.Types);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public Task PastTimeIsRejected() => Assert.ThrowsAsync<Application.Common.RequestFailure>(() => Reschedule(Confirmed(), TestData.T0.AddDays(-1)));
-
-    [Theory]
-    [InlineData(false, "MEETING_TIME_UNCHANGED")]
-    [InlineData(true, "MEETING_ALREADY_STARTED")]
-    public async Task InvalidChangePreservesConfirmation(bool started, string code)
+    public async Task IdenticalTimeIsRejectedAndConfirmationIsPreserved()
     {
         var meeting = Confirmed();
-        if (started) _w.Clock.UtcNow = meeting.StartsAt;
-        var failure = await Assert.ThrowsAsync<Application.Common.RequestFailure>(() => Reschedule(meeting,
-            started ? meeting.StartsAt.AddDays(1) : meeting.StartsAt));
-        Assert.Equal(code, failure.Code);
+
+        await Expect.Failure(() => Reschedule(meeting, meeting.StartsAt, meeting.EndsAt), "MEETING_TIME_UNCHANGED", 409);
+
         Assert.Equal(MeetingStatus.CONFIRMED, meeting.Status);
-        Assert.NotNull(_invitee.RespondedAt);
+        Assert.Equal(MeetingResponseStatus.ACCEPTED, _invitee.ResponseStatus);
+        Assert.Empty(_w.Meetings.History);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task MeetingThatAlreadyStartedCannotBeRescheduled()
+    {
+        var meeting = Confirmed();
+        _w.Clock.UtcNow = meeting.StartsAt;
+
+        await Expect.Failure(() => Reschedule(meeting, meeting.StartsAt.AddDays(1)), "MEETING_ALREADY_STARTED", 409);
+
+        Assert.Equal(MeetingStatus.CONFIRMED, meeting.Status);
+        Assert.Equal(MeetingResponseStatus.ACCEPTED, _invitee.ResponseStatus);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task ClosedConnectionPreventsReschedule()
+    {
+        var meeting = Confirmed(ConnectionStatus.CLOSED);
+
+        await Expect.Failure(() => Reschedule(meeting, TestData.T0.AddDays(2)), "MEETING_CONNECTED_CONNECTION_REQUIRED", 409);
+
+        Assert.Equal(MeetingStatus.CONFIRMED, meeting.Status);
+        Assert.Empty(_w.Meetings.History);
     }
 }

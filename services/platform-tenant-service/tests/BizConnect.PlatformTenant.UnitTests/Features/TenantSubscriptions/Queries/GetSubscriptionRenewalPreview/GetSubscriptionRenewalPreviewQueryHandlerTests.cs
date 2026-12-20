@@ -18,6 +18,7 @@ public sealed class GetSubscriptionRenewalPreviewQueryHandlerTests
     private readonly TestClock _clock = new();
     private TenantAccessPolicy Access() => new(_actor);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ShowsLatestSelectableRenewalWithoutChangingCurrentTerm()
     {
@@ -29,5 +30,4 @@ public sealed class GetSubscriptionRenewalPreviewQueryHandlerTests
         Assert.True(result.PriceChanged);
         Assert.Equal(0, _store.Saves);
     }
-
 }

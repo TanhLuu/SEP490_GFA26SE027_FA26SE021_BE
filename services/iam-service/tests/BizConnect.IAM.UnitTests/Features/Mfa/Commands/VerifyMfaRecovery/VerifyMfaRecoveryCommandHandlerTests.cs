@@ -10,16 +10,7 @@ namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.VerifyMfaRecovery;
 public sealed class VerifyMfaRecoveryCommandHandlerTests
 {
 
-
-    [Fact]
-    public Task BlankRecoveryCodeIsRefused()
-    {
-        var f = new MfaFlow();
-        f.ActiveFactor();
-        f.ChallengeIssued();
-        return Expect.Failure(() => f.VerifyRecovery("   "), "MFA_RECOVERY_CODE_INVALID");
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task ValidRecoveryCodeCompletesSignIn()
     {
@@ -31,6 +22,7 @@ public sealed class VerifyMfaRecoveryCommandHandlerTests
         Assert.NotNull(pair.AccessToken);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownRecoveryCodeIsRejected()
     {

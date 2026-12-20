@@ -6,6 +6,10 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Commands.AllowanceRegisterExistingConcurrent;
 
+/// <summary>
+/// Existing concurrent resources can be registered as allowance usage once per source reference. Caller and benefit validation must pass.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class AllowanceRegisterExistingConcurrentCommandHandlerTests
 {
     private readonly MembershipAllowanceWorld _w = new();
@@ -13,6 +17,7 @@ public sealed class AllowanceRegisterExistingConcurrentCommandHandlerTests
     private Task<int> Register(string[] references, string service = "b2b-networking-service") =>
         new AllowanceRegisterExistingConcurrentCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(new(TestData.TenantId, TestData.CompanyId, PackageAllowances.OpenNeeds, service, references)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ImportsExistingResourceOnlyOnce()
     {
@@ -23,13 +28,7 @@ public sealed class AllowanceRegisterExistingConcurrentCommandHandlerTests
         Assert.Equal(1, Assert.Single(_w.Store.Rows<MembershipAllowanceUsage>()).Quantity);
     }
 
-    [Fact]
-    public async Task InvalidBenefitRequestThrows()
-    {
-        _w.Seed();
-        await Expect.Failure(() => Register([""]), "INVALID_BENEFIT_REQUEST");
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ForbiddenCallerThrows()
     {

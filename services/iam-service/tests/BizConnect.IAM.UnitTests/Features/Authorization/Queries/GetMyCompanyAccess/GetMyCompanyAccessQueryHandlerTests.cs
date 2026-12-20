@@ -26,6 +26,7 @@ public sealed class GetMyCompanyAccessQueryHandlerTests
     private Task<EffectivePermissions?> Access() =>
         new GetMyCompanyAccessQueryHandler(_h.Rbac, _me, _h.Authorization, _h.Clock).Handle(new GetMyCompanyAccessQuery(), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task OwnerSeesCompanyPermissions()
     {
@@ -37,6 +38,7 @@ public sealed class GetMyCompanyAccessQueryHandlerTests
         Assert.Equal((ScopeType.COMPANY, _company), (access.ScopeType, access.ScopeId!.Value));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AccountWithoutRoleHasNoCompanyAccess() => Assert.Null(await Access());
 }

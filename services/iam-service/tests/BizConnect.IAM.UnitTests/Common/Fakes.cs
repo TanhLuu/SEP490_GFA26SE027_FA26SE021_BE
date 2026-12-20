@@ -301,7 +301,12 @@ public sealed class InMemoryMfa : IMfaStore
         => Task.FromResult(Codes.Count(c => c.FactorId == factorId && c.UsedAt == null && c.ExpiresAt == null));
     public Task<bool> PromoteAsync(Guid accountId, Guid sessionId, DateTimeOffset now, DateTimeOffset idle, DateTimeOffset absolute, CancellationToken ct)
         => Task.FromResult(true);
-    public Task RevokeOtherSessionsAsync(Guid accountId, Guid keepSessionId, DateTimeOffset now, CancellationToken ct) => Task.CompletedTask;
+    public List<(Guid Account, Guid KeptSession)> OtherSessionRevocations { get; } = [];
+    public Task RevokeOtherSessionsAsync(Guid accountId, Guid keepSessionId, DateTimeOffset now, CancellationToken ct)
+    {
+        OtherSessionRevocations.Add((accountId, keepSessionId));
+        return Task.CompletedTask;
+    }
     public void Add(MfaFactor factor) => Factors.Add(factor);
     public void Add(MfaRecoveryCode code) => Codes.Add(code);
 

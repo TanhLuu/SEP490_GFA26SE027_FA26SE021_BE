@@ -11,6 +11,7 @@ public sealed class VerifyMfaLoginCommandHandlerTests
 {
     private readonly MfaFlow _f = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CodeCompletesSignIn()
     {
@@ -23,19 +24,12 @@ public sealed class VerifyMfaLoginCommandHandlerTests
         Assert.Equal(FixedClock.T0, _f.Session.MfaVerifiedAt);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task WrongCodeIsRejected()
     {
         _f.ActiveFactor();
         _f.ChallengeIssued();
         return Assert.ThrowsAnyAsync<Exception>(() => _f.VerifyLogin("000000"));
-    }
-
-    [Fact]
-    public Task BlankCodeIsRejected()
-    {
-        _f.ActiveFactor();
-        _f.ChallengeIssued();
-        return Assert.ThrowsAnyAsync<Exception>(() => _f.VerifyLogin("   "));
     }
 }

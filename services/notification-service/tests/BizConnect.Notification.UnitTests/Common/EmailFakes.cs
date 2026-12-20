@@ -42,15 +42,6 @@ public sealed class FakeCredentialCipher : ICredentialCipher
     public string Unprotect(byte[] ciphertext, string keyVersion, Guid configurationId) => throw new NotSupportedException();
 }
 
-/// <summary>A fixed key source for the real credential cipher.</summary>
-public sealed class FakeCredentialKeys : ICredentialKeySource
-{
-    private readonly Dictionary<string, byte[]> _keys = new() { ["k1"] = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray(),
-        ["k2"] = Enumerable.Range(101, 32).Select(i => (byte)i).ToArray() };
-    public string CurrentVersion { get; set; } = "k1";
-    public byte[] GetKey(string version) => _keys[version].ToArray();
-}
-
 /// <summary>SMTP transport double: returns a chosen category or throws.</summary>
 public sealed class FakeEmailTransport : IEmailTransport
 {

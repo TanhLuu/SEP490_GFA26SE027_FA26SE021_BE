@@ -22,6 +22,7 @@ public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
     private Task<SubscriptionChangeResponse> Change(bool consent = true) =>
         new ChangeTenantSubscriptionPlanCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, _w.Store.Target.PlanVersionId, SubscriptionOperation.CHANGE_PLAN, consent), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesChangeInstructionWithoutEndingUnpaidCurrentTerm()
     {
@@ -38,6 +39,7 @@ public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
         Assert.True(source.ActivateImmediately);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RequiresConsentBeforeCreatingAnything()
     {
@@ -46,6 +48,7 @@ public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task WarnsWhenUsageExceedsNewQuota()
     {

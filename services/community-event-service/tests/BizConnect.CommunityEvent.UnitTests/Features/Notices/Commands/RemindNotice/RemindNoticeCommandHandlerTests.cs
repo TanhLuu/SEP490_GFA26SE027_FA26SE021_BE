@@ -9,6 +9,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Notices.Commands.RemindNotice;
 
+/// <summary>Reminders target unread recipients and respect the cooldown.</summary>
+[Trait("Scope", "Core")]
 public sealed class RemindNoticeCommandHandlerTests
 {
     private readonly NoticeStore store = new();
@@ -26,6 +28,7 @@ public sealed class RemindNoticeCommandHandlerTests
         return notice;
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task RemindersAre24HoursApart()
     {
@@ -37,6 +40,7 @@ public sealed class RemindNoticeCommandHandlerTests
         Assert.Empty(unit.Messages);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task NothingToRemind() =>
         Assert.Equal("NOTICE_NOTHING_TO_REMIND", (await Assert.ThrowsAsync<InputValidationException>(() => Remind(Sent(readers: 3)))).Code);

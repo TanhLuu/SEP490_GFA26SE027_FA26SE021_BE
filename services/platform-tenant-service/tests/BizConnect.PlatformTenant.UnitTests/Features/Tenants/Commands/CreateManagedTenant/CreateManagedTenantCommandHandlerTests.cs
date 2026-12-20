@@ -23,6 +23,7 @@ public sealed class CreateManagedTenantCommandHandlerTests
     private Task<ManagedTenantCreated> Create(CreateManagedTenantRequest? request = null) =>
         new CreateManagedTenantCommandHandler(_store, _iam, _actor, new TestClock()).Handle(new(request ?? Request()), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesOnePendingTenantAcrossReplay()
     {
@@ -39,6 +40,7 @@ public sealed class CreateManagedTenantCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsReusedIdentityWithChangedDetails()
     {
@@ -49,6 +51,7 @@ public sealed class CreateManagedTenantCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsNonAdministratorBeforeProvisioning()
     {

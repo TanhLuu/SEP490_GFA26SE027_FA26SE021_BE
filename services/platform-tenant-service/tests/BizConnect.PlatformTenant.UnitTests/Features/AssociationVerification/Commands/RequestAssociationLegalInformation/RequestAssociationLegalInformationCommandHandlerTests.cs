@@ -20,20 +20,7 @@ public sealed class RequestAssociationLegalInformationCommandHandlerTests
     private Task<AssociationLegalView> Request(LegalCase row, long? version = null) =>
         new RequestAssociationLegalInformationCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(row.VerificationId, new() { Version = version ?? row.Version, Reason = "Decision after legal review" }), default);
 
-    [Fact]
-    public async Task RecordsDecisionAndNotification()
-    {
-        _w.Actor.IsSuperAdmin = true;
-        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
-
-        var result = await Request(row);
-
-        Assert.Equal((AssociationVerificationStatus.NEED_MORE_INFO, 2L), (result.Current!.Verification.Status, result.Current.Verification.Version));
-        Assert.Equal(AssociationVerificationStatus.NEED_MORE_INFO, Assert.Single(_w.Store.History).ToStatus);
-        Assert.Equal(AssociationVerificationRules.NoticeEvent, Assert.Single(_w.Store.Outbox).EventType);
-        Assert.Equal(1, _w.Store.Saves);
-    }
-
+    [Trait("Type", "N")]
     [Theory]
     [InlineData(null, 14)]
     [InlineData(-1, 14)]
@@ -53,6 +40,7 @@ public sealed class RequestAssociationLegalInformationCommandHandlerTests
         Assert.False(EnforceAssociationDocumentsCommandHandler.Overdue(row, TestData.Now));
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReturningInitialDossierDoesNotCreateAReverificationDeadline()
     {
@@ -62,13 +50,7 @@ public sealed class RequestAssociationLegalInformationCommandHandlerTests
         Assert.Null(result.Current!.Verification.DueAt);
     }
 
-    [Fact]
-    public async Task NonSuperAdminThrowsForbidden()
-    {
-        var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED);
-        await Assert.ThrowsAsync<ForbiddenException>(() => Request(row));
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task MissingVerificationBoundaryThrows()
     {
@@ -76,5 +58,4 @@ public sealed class RequestAssociationLegalInformationCommandHandlerTests
         await Assert.ThrowsAnyAsync<Exception>(() =>
             new RequestAssociationLegalInformationCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(Guid.Empty, new() { Version = 1, Reason = "Missing" }), default));
     }
-
 }

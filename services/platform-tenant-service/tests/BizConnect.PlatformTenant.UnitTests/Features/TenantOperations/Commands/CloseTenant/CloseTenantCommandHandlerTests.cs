@@ -24,6 +24,7 @@ public sealed class CloseTenantCommandHandlerTests
     private Task<TenantLifecycleResponse> Close() =>
         new CloseTenantCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AppliesLifecycleAndEmitsAccessEventOnlyOnce()
     {
@@ -40,6 +41,4 @@ public sealed class CloseTenantCommandHandlerTests
         Assert.Equal(version, _store.Row.Version);
         Assert.Single(_store.Added.OfType<OutboxMessage>());
     }
-
-
 }

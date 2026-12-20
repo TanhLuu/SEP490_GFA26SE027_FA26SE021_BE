@@ -18,6 +18,7 @@ public sealed class RenewTenantSubscriptionCommandHandlerTests
     private Task<SubscriptionChangeResponse> Renew(Guid? expectedVersion = null) =>
         new RenewTenantSubscriptionCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, new(expectedVersion ?? _w.Store.Target.PlanVersionId, _w.Store.Row!.Subscriptions[0].SubscriptionId)), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ExistingPendingPurchaseBlocksDuplicateInvoice()
     {
@@ -29,6 +30,7 @@ public sealed class RenewTenantSubscriptionCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task MissingPlanVersionDoesNotCreateAnInvoice()
     {

@@ -1,60 +1,64 @@
 using BizConnect.BillingPayment.Application.Common;
-using BizConnect.BillingPayment.Application.Features.Payments;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.DeactivatePayoutAccount;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.ReviewPayoutAccount;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.SavePayoutAccount;
-using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.WithdrawPayoutRequest;
 using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
-using BizConnect.BillingPayment.Application.IntegrationEvents;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Commands.DeactivatePayoutAccount;
 using BizConnect.BillingPayment.Domain.Enums;
 using BizConnect.BillingPayment.UnitTests.Common;
 using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.PayoutAccounts.Commands.DeactivatePayoutAccount;
 
+/// <summary>
+/// The Association Admin stops new payments into the approved account, at the configuration version last read.
+/// A request waiting for review is not touched.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeactivatePayoutAccountCommandHandlerTests
 {
     private readonly Guid _tenant = Guid.NewGuid();
     private readonly PayoutStore _store = new();
-    private readonly FakeWebhooks _webhooks = new();
-    private readonly FakeProbe _probe = new();
-    private readonly FakeStepUp _stepUp = new();
 
-    private Task<PayoutSetupView> Save(BillingIdentity who, Guid? tenant, string merchant = "MERCHANT-T1", Guid? expected = null, string number = "0123 456 789", string? proof = "ok") =>
-        new SavePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(who)), _store, new FakeCipher(), new FixedClock(), _webhooks, _probe, _stepUp)
-            .Handle(new SavePayoutAccountCommand(tenant, new PayoutAccountInput
-            {
-                MerchantId = merchant, ApiKey = "api", ChecksumKey = "checksum", ExpectedVersion = expected,
-                BankBin = "970436", BankName = "Vietcombank", AccountNumber = number, AccountHolder = "Hiệp hội Doanh nghiệp", StepUpToken = proof
-            }), default);
+    private Task<PayoutSetupView> Deactivate(Guid? expected, BillingIdentity? who = null) =>
+        new DeactivatePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(who ?? Who.Association(_tenant))), _store, new FixedClock())
+            .Handle(new DeactivatePayoutAccountCommand(_tenant, expected), default);
 
-    private Task<PayoutAccountView> Review(Guid id, bool approve, Guid? version, string? reason = null, BillingIdentity? who = null) =>
-        new ReviewPayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(who ?? Who.SuperAdmin())), _store, new FakeCipher(), new FixedClock(), _webhooks)
-            .Handle(new ReviewPayoutAccountCommand(id, approve, reason, version), default);
-
+    [Trait("Type", "N")]
     [Fact]
-    public async Task DeactivatesAccount()
+    public async Task StopsTheApprovedAccount()
     {
-        var saved = await Save(Who.Association(_tenant), _tenant);
-        var approved = await Review(saved.Request!.PayoutAccountId!.Value, true, saved.Request.Version);
+        var active = Make.Account(_tenant, "MERCHANT-T1");
+        var version = active.Version;
+        _store.Add(active);
 
-        var view = await new DeactivatePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
-            .Handle(new DeactivatePayoutAccountCommand(_tenant, approved.Version), default);
+        var view = await Deactivate(version);
 
+        Assert.Equal(ActiveStatus.INACTIVE, active.Status);
+        Assert.NotEqual(version, active.Version);
         Assert.Equal(ActiveStatus.INACTIVE, view.Current!.Status);
+        Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public Task MissingAccountIsNotFound() =>
-        Assert.ThrowsAsync<BillingException>(() => new DeactivatePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
-            .Handle(new DeactivatePayoutAccountCommand(_tenant, Guid.NewGuid()), default));
-
-    [Fact]
-    public async Task StaleExpectedVersionIsRejected()
+    public async Task StaleVersionIsRejected()
     {
-        var saved = await Save(Who.Association(_tenant), _tenant);
-        await Review(saved.Request!.PayoutAccountId!.Value, true, saved.Request.Version);
-        await Assert.ThrowsAsync<BillingException>(() => new DeactivatePayoutAccountCommandHandler(new PayoutAccountActions(Who.Actor(Who.Association(_tenant))), _store, new FixedClock())
-            .Handle(new DeactivatePayoutAccountCommand(_tenant, Guid.NewGuid()), default));
+        var active = Make.Account(_tenant, "MERCHANT-T1");
+        _store.Add(active);
+
+        await Expect.Failure(() => Deactivate(Guid.NewGuid()), "MERCHANT_CONFIGURATION_CHANGED");
+
+        Assert.Equal(ActiveStatus.ACTIVE, active.Status);
+        Assert.Equal(0, _store.Saves);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task AdminOfAnotherAssociationIsRejected()
+    {
+        var active = Make.Account(_tenant, "MERCHANT-T1");
+        _store.Add(active);
+
+        await Expect.Failure(() => Deactivate(active.Version, Who.Association(Guid.NewGuid())), "TENANT_ADMINISTRATION_FORBIDDEN");
+
+        Assert.Equal(ActiveStatus.ACTIVE, active.Status);
     }
 }

@@ -8,6 +8,10 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Commands.AllowanceConsume;
 
+/// <summary>
+/// Purchased membership allowances are consumed once per idempotency key. A request over the limit or from the wrong source service is not charged.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class AllowanceConsumeCommandHandlerTests
 {
     private readonly MembershipAllowanceWorld _w = new();
@@ -15,6 +19,7 @@ public sealed class AllowanceConsumeCommandHandlerTests
     private Task<AllowanceDecision> Consume(AllowanceConsumeInput? input = null) =>
         new AllowanceConsumeCommandHandler(_w.Actions()).Handle(new(input ?? _w.Input()), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ConsumesPurchasedAllowanceExactlyOnce()
     {
@@ -35,6 +40,7 @@ public sealed class AllowanceConsumeCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OverLimitDecisionDoesNotChargeUsage()
     {
@@ -48,15 +54,14 @@ public sealed class AllowanceConsumeCommandHandlerTests
         Assert.Equal(0, Assert.Single(_w.Store.Rows<MembershipAllowanceUsage>()).Quantity);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task WrongSourceServiceCannotConsumeBenefit()
     {
         _w.Seed();
 
-        await Expect.Failure(() => Consume(_w.Input()with { SourceService = "other-service" }), "BENEFIT_CALLER_FORBIDDEN", status: 403);
+        await Expect.Failure(() => Consume(_w.Input() with { SourceService = "other-service" }), "BENEFIT_CALLER_FORBIDDEN", status: 403);
         Assert.Empty(_w.Store.Rows<MembershipAllowanceUsage>());
         Assert.Equal(0, _w.Store.Saves);
     }
-
-
 }

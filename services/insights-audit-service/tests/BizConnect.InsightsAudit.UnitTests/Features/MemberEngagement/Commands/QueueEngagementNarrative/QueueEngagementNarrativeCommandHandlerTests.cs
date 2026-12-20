@@ -1,72 +1,85 @@
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.UnitTests.Common;
 using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands.QueueEngagementNarrative;
 
+/// <summary>
+/// "AI phân tích" first brings the member's classification up to date when it is stale, then queues the analysis from the
+/// same facts. Payment facts are included only for finance readers, and only the classification of the same membership
+/// is given to the AI. A newly queued job wakes the worker.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class QueueEngagementNarrativeCommandHandlerTests
 {
+    private readonly MemberRefreshWorld _world = new();
     private readonly FakeNarrativeJobs _jobs = new();
     private readonly EngagementNarrativeWakeup _wakeup = new();
 
-    private Task<EngagementNarrativeJobView> Queue(Guid company) =>
-        new QueueEngagementNarrativeCommandHandler(new TestActor(), _jobs, new FakePackagePolicy(), _wakeup)
-            .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, company, Guid.NewGuid()), default);
+    private Task<EngagementNarrativeJobView> Queue(Guid company, TestActor? actor = null, bool refresh = true, Guid? requestId = null) =>
+        new QueueEngagementNarrativeCommandHandler(actor ?? new TestActor(), _jobs, _world.Policy, _wakeup, _world.Facts, _world.Store,
+                refresh ? _world.Refresher() : null)
+            .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, company, requestId ?? Guid.NewGuid()), default);
 
-    private async Task<MemberAssessmentFacts> QueueWithFlag(Func<Guid, Domain.Entities.MemberEngagementFlag> flagFor)
-    {
-        var facts = new FakeFacts();
-        var company = facts.Add([0, 0, 0, 0], [3, 2, 1, 0], TestData.T0.AddDays(10));
-        var store = new FakeFlagStore();
-        store.Flags.Add(flagFor(company));
-        await new QueueEngagementNarrativeCommandHandler(new TestActor(), _jobs, new FakePackagePolicy(), _wakeup, facts, store)
-            .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, company, Guid.NewGuid()), default);
-        return MemberAssessmentContract.Facts(_jobs.Prepared!);
-    }
+    private MemberAssessmentFacts PreparedFacts() => MemberAssessmentContract.Facts(_jobs.Prepared!);
 
-    private static Domain.Entities.MemberEngagementFlag Flag(Guid company, Guid? membership = null) => new()
-    {
-        FlagId = Guid.NewGuid(), TenantId = TestData.Tenant, CompanyId = company, MembershipId = membership ?? Guid.Empty,
-        Classification = EngagementClassification.NEEDS_ATTENTION, Probability = 0.8m, EvaluatedAt = TestData.T0, PeriodDate = new(2026, 11, 1),
-        ReasonsJson = EngagementFlagJson.Write(new[] { new FlagReason("months_to_term_end", "RAISES", "Kỳ hội viên kết thúc sau 10 ngày.") })
-    };
-
-    private async Task<MemberAssessmentFacts> QueueWithFlagForSameMembership()
-    {
-        var facts = new SameMembershipFacts();
-        var store = new FakeFlagStore();
-        store.Flags.Add(Flag(facts.Company, facts.Membership));
-        await new QueueEngagementNarrativeCommandHandler(new TestActor(), _jobs, new FakePackagePolicy(), _wakeup, facts, store)
-            .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, facts.Company, Guid.NewGuid()), default);
-        return MemberAssessmentContract.Facts(_jobs.Prepared!);
-    }
-
-    private sealed class SameMembershipFacts : IEngagementAssessmentFacts
-    {
-        public Guid Company { get; } = Guid.NewGuid();
-        public Guid Membership { get; } = Guid.NewGuid();
-        public Task<MemberAssessmentFacts> ReadAsync(Guid tenant, Guid company, bool financialRead, Guid correlation, CancellationToken ct, DateTimeOffset? windowEnd = null) =>
-            Task.FromResult(new MemberAssessmentFacts(tenant, company, Membership, "Công ty A", [], TestData.T0.AddDays(-30), TestData.T0, TestData.T0.AddDays(10), false,
-                null, false, null, null, MemberAssessmentContract.Codes.Select(c => new MemberActivity(c, 0, null, true)).ToArray()));
-    }
-
+    [Trait("Type", "N")]
     [Fact]
-    public async Task QueuesAnalysisAndWakesWorker()
+    public async Task StaleMemberIsRefreshedAndTheAnalysisUsesTheNewClassification()
     {
+        var actor = new TestActor();
+        var request = Guid.NewGuid();
         var next = _wakeup.Next;
 
-        var job = await Queue(Guid.NewGuid());
+        var job = await Queue(_world.Quiet, actor, requestId: request);
 
         Assert.Equal(EngagementJobStatus.QUEUED, job.Status);
         Assert.True(next.IsCompleted);
+        Assert.Equal((_world.Quiet, actor.AccountId!.Value, request), (_jobs.Queued[0].Company, _jobs.Queued[0].Actor, _jobs.Queued[0].RequestId));
+        Assert.Equal((EngagementClassification.NEEDS_ATTENTION, TestData.T0), (_world.Latest(_world.Quiet).Classification, _world.Latest(_world.Quiet).EvaluatedAt));
+        Assert.Equal("NEEDS_ATTENTION", PreparedFacts().ModelClassification!.Result);
+        // The AI text is written from the facts the refresh just read: three windows, no fourth read.
+        Assert.Equal(3, _world.Facts.Reads);
     }
 
-    [Fact]
-    public async Task EmptyCompanyIsRejected()
+    [Trait("Type", "N")]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PaymentFactsReachTheAnalysisOnlyForFinanceReaders(bool finance)
     {
-        await Expect.Failure(() => Queue(Guid.Empty), 400, "INVALID_SUBJECT");
-        Assert.Empty(_jobs.Views);
+        var actor = finance ? new TestActor().With("INSIGHTS_FINANCIAL_READ") : new TestActor();
+
+        await Queue(_world.Quiet, actor);
+
+        Assert.Equal(finance, PreparedFacts().FinancialRead);
+        Assert.Equal(finance, _world.Facts.FinancialReads[0]);
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task RepeatedRequestForAJobAlreadyRunningDoesNotWakeTheWorker()
+    {
+        _jobs.QueueStatus = EngagementJobStatus.RUNNING;
+        var next = _wakeup.Next;
+
+        await Queue(_world.Quiet);
+
+        Assert.False(next.IsCompleted);
+    }
+
+    [Trait("Type", "A")]
+    [Theory]
+    [InlineData("company")]
+    [InlineData("request")]
+    public async Task MissingSubjectIsRejected(string missing)
+    {
+        await Expect.Failure(() => Queue(missing == "company" ? Guid.Empty : _world.Quiet, requestId: missing == "request" ? Guid.Empty : null),
+            400, "INVALID_SUBJECT");
+
+        Assert.Empty(_jobs.Queued);
+        Assert.Equal(0, _world.Facts.Reads);
     }
 }

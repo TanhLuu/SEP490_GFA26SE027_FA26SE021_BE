@@ -16,6 +16,7 @@ public sealed class GetOnboardingLegalTenantQueryHandlerTests
     private Task<Guid> Read() =>
         new GetOnboardingLegalTenantQueryHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(_w.Store.Registration.AssociationRegistrationId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ResolvesAssignedAdministratorsTenant()
     {
@@ -24,19 +25,12 @@ public sealed class GetOnboardingLegalTenantQueryHandlerTests
         Assert.Equal(TestData.TenantId, result);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AnotherAdministratorCannotDiscoverTheAssignedTenant()
     {
         _w.Actor.AccountId = Guid.NewGuid();
 
         await Assert.ThrowsAsync<NotFoundException>(() => Read());
-    }
-
-    [Fact]
-    public async Task PlatformAdministratorCannotUseTheOnboardingWorkspace()
-    {
-        _w.Actor.IsSuperAdmin = true;
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => Read());
     }
 }

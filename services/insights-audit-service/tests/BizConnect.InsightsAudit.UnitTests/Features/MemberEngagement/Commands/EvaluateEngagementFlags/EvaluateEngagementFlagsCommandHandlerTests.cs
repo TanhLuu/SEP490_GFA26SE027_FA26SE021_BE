@@ -1,125 +1,144 @@
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.EvaluateEngagementFlags;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSettings;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementSettings;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementTrainingData;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.EvaluateEngagementFlags;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Domain.Rules;
 using BizConnect.InsightsAudit.UnitTests.Common;
-using MediatR;
 using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands.EvaluateEngagementFlags;
 
+/// <summary>
+/// The association-wide classification. Members the model need not see are decided by rule, the others are classified
+/// with the association's threshold, an unavailable member keeps its earlier flag, and only members newly needing
+/// attention are alerted. A missing model collects facts without inventing a prediction.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class EvaluateEngagementFlagsCommandHandlerTests
 {
-    private readonly FakePackagePolicy policy = new();
-    private readonly FakeFacts facts = new();
-    private readonly FakeClassifier classifier = new();
-    private readonly FakeFlagStore store = new();
-    private readonly FakeAlerts alerts = new();
-    private readonly FixedClock clock = new(TestData.T0);
+    private readonly FakePackagePolicy _policy = new();
+    private readonly FakeFacts _facts = new();
+    private readonly FakeClassifier _classifier = new();
+    private readonly FakeFlagStore _store = new();
+    private readonly FakeAlerts _alerts = new();
+    private readonly FakeSettingsStore _settings = new();
+    private readonly FixedClock _clock = new(TestData.T0);
 
-    private EvaluateEngagementFlagsCommandHandler Handler() =>
-        new(policy, new FakeRoster(facts.Members.Keys.Select(id => new EngagementMember(TestData.Tenant, id, Guid.NewGuid())).ToArray()),
-            facts, classifier, store, alerts, clock);
-    private Task<EngagementEvaluationResult> Run() => Handler().Handle(new(TestData.Tenant), default);
-    private Guid Quiet() => facts.Add([0, 0, 0, 0], [3, 2, 1, 0], TestData.T0.AddDays(10));
-    private Guid Active() => facts.Add([2, 1, 1, 1], [1, 1, 0, 0], TestData.T0.AddDays(200));
+    private EvaluateEngagementFlagsCommandHandler Handler(IEngagementClassifier? model = null) =>
+        new(_policy, new FakeRoster(Roster(_facts)), _facts, model ?? _classifier, _store, _alerts, _clock, _settings);
+    private Task<EngagementEvaluationResult> Run(IEngagementClassifier? model = null) => Handler(model).Handle(new(TestData.Tenant), default);
+    private static EngagementMember[] Roster(FakeFacts facts) => facts.Members.Keys.Select(id => new EngagementMember(TestData.Tenant, id, id)).ToArray();
+    private Guid Quiet() => _facts.Add([0, 0, 0, 0], [3, 2, 1, 0], TestData.T0.AddDays(10));
+    private Guid Active() => _facts.Add([2, 1, 1, 1], [1, 1, 0, 0], TestData.T0.AddDays(200));
 
     private sealed class MissingModel : IEngagementClassifier
     {
         public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct) =>
-            throw new BizConnect.InsightsAudit.Domain.Rules.InsightsFailure(BizConnect.InsightsAudit.Domain.Rules.InsightsFailureKind.Unavailable, "AI_MODEL_NOT_READY");
+            throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_MODEL_NOT_READY");
     }
 
-    private RequestEngagementEvaluationCommandHandler Rerun(TestActor actor) => new(actor, store, new DirectSender(Handler()), clock);
-
-    private sealed class DirectSender(EvaluateEngagementFlagsCommandHandler handler) : ISender
-    {
-        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken ct = default) =>
-            request is EvaluateEngagementFlagsCommand command ? (Task<TResponse>)(object)handler.Handle(command, ct) : throw new NotSupportedException();
-        public Task Send<TRequest>(TRequest request, CancellationToken ct = default) where TRequest : IRequest => throw new NotSupportedException();
-        public Task<object?> Send(object request, CancellationToken ct = default) => throw new NotSupportedException();
-        public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken ct = default) => throw new NotSupportedException();
-        public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken ct = default) => throw new NotSupportedException();
-    }
-
-    private readonly FakeSettingsStore settings = new();
-
-    private Task<EngagementTenantSettingsView> Update(TestActor actor, bool share, double? threshold, int version = 0) =>
-        new UpdateEngagementSettingsCommandHandler(actor, settings, clock).Handle(new(TestData.Tenant, new(share, threshold, version)), default);
-    private static MemberEngagementFlag Flag(Guid tenant, Guid company, DateOnly day, DateOnly termEnd, bool renewed = false, int events = 0) => new()
-    {
-        FlagId = Guid.NewGuid(), TenantId = tenant, CompanyId = company, MembershipId = company, PeriodDate = day, EvaluatedAt = TestData.T0,
-        Classification = EngagementClassification.NORMAL,
-        FeaturesJson = EngagementFlagJson.Write(new FlagFeatures(MemberAssessmentContract.Codes.Select((c, i) => new FlagActivity(c, i == 0 ? events : 0, 1)).ToArray(),
-            4, termEnd.DayNumber - day.DayNumber, renewed))
-    };
-
-    private sealed class FakeSettingsStore : IEngagementTenantSettingsStore
-    {
-        private readonly Dictionary<Guid, EngagementTenantSettings> rows = new();
-        public Task<EngagementTenantSettings?> FindAsync(Guid tenant, CancellationToken ct) => Task.FromResult(rows.GetValueOrDefault(tenant));
-        public Task SaveAsync(EngagementTenantSettings settings, bool isNew, CancellationToken ct) { rows[settings.TenantId] = settings; return Task.CompletedTask; }
-        public Task<IReadOnlyList<Guid>> SharingTenantsAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<Guid>>(rows.Values.Where(r => r.ShareForTraining).Select(r => r.TenantId).ToArray());
-    }
-
+    [Trait("Type", "N")]
     [Fact]
-    public async Task UnavailableMemberIsSkipped()
+    public async Task ClassifiesEveryMemberAndAlertsTheNewlyFlaggedOnce()
     {
-        Active(); facts.Unavailable.Add(Quiet());
+        var quiet = Quiet();
+        Active();
 
         var result = await Run();
 
-        Assert.Equal((1, 1), (result.Skipped, store.Flags.Count));
+        Assert.Equal((2, 1, 0, 0, 1, "renewal-test"),
+            (result.Members, result.NeedsAttention, result.InsufficientData, result.Skipped, result.NewlyFlagged, result.ModelVersion));
+        var evaluation = Assert.Single(_store.Evaluations);
+        Assert.Equal((TestData.T0, 2, 1), (evaluation.EvaluatedAt, evaluation.Members, evaluation.NeedsAttention));
+        var flagged = Assert.Single(_store.Flags, f => f.Classification == EngagementClassification.NEEDS_ATTENTION);
+        Assert.Equal((quiet, 0.81m, evaluation.EvaluationId), (flagged.CompanyId, flagged.Probability, flagged.EvaluationId));
+        var alert = Assert.Single(_alerts.Sent);
+        Assert.Equal((1, "Công ty " + quiet.ToString()[..4]), (alert.Count, Assert.Single(alert.Names)));
+        Assert.Equal(flagged.FlagId, Assert.Single(_store.Alerted));
     }
 
-    [Fact]
-    public async Task ClassifierDownSavesNothing()
+    [Trait("Type", "B")]
+    [Theory]
+    [InlineData(6, false, EngagementClassification.INSUFFICIENT_DATA, "NEW_MEMBER")]
+    // A renewed member is fine even inside the first week.
+    [InlineData(6, true, EngagementClassification.NORMAL, "ALREADY_RENEWED")]
+    // From the seventh day the model decides.
+    [InlineData(7, false, EngagementClassification.NEEDS_ATTENTION, null)]
+    public async Task RenewalTakesPrecedenceOverTheObservationPeriod(int daysAsMember, bool renewed, EngagementClassification expected, string? reason)
     {
-        Quiet(); classifier.Down = true;
+        var company = _facts.Add([0, 0, 0, 0], [0, 0, 0, 0], TestData.T0.AddDays(20), renewed);
+        _facts.Joined[company] = TestData.T0.AddDays(-daysAsMember);
 
-        await Expect.Failure(Run, 503, "AI_CLASSIFIER_UNAVAILABLE");
-        Assert.Empty(store.Evaluations);
+        await Run();
+
+        var flag = Assert.Single(_store.Flags);
+        Assert.Equal(expected, flag.Classification);
+        if (reason is null)
+            Assert.Equal(company, Assert.Single(_classifier.Seen).CompanyId);
+        else
+        {
+            // Decided by rule: the model is not asked and no likelihood is claimed.
+            Assert.Empty(_classifier.Seen);
+            Assert.Null(flag.Probability);
+            Assert.Equal(reason, Assert.Single(EngagementFlagJson.Reasons(flag.ReasonsJson)).Code);
+        }
     }
 
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task ClassifierOutageSavesNothing()
+    {
+        Quiet();
+        _classifier.Down = true;
+
+        await Expect.Failure(() => Run(), 503, "AI_CLASSIFIER_UNAVAILABLE");
+
+        Assert.Empty(_store.Evaluations);
+        Assert.Empty(_store.Flags);
+        Assert.Empty(_alerts.Sent);
+    }
+
+    [Trait("Type", "A")]
     [Fact]
     public async Task MissingQualifiedModelStillCollectsFactsWithoutClaimingAPrediction()
     {
-        var company = Quiet();
-        var handler = new EvaluateEngagementFlagsCommandHandler(policy,
-            new FakeRoster([new EngagementMember(TestData.Tenant, company, Guid.NewGuid())]),
-            facts, new MissingModel(), store, alerts, clock);
-        var result = await handler.Handle(new(TestData.Tenant), default);
-        Assert.Equal((1, 0, 1, 0), (result.Members, result.NeedsAttention, result.InsufficientData, result.Skipped));
-        var flag = Assert.Single(store.Flags);
+        Quiet();
+
+        var result = await Run(new MissingModel());
+
+        Assert.Equal((1, 0, 1, 0, null), (result.Members, result.NeedsAttention, result.InsufficientData, result.Skipped, result.ModelVersion));
+        var flag = Assert.Single(_store.Flags);
         Assert.Null(flag.Probability);
         Assert.Equal(6, EngagementFlagJson.Features(flag.FeaturesJson)!.PreviousTotal);
-        Assert.Contains(EngagementFlagJson.Reasons(flag.ReasonsJson), r => r.Code == "MODEL_NOT_READY");
-        Assert.Empty(alerts.Sent);
+        Assert.Equal("MODEL_NOT_READY", Assert.Single(EngagementFlagJson.Reasons(flag.ReasonsJson)).Code);
+        Assert.Empty(_alerts.Sent);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task PackageWithoutAnalyticsIsRefused()
-    {
-        Quiet(); policy.Disabled = "ADVANCED_ANALYTICS";
-
-        await Expect.Failure(Run, 403, "PACKAGE_CAPABILITY_DISABLED");
-        Assert.Equal(0, classifier.Calls);
-    }
-
-    [Fact]
-    public async Task RerunTooSoonIsRefused()
+    public async Task FailedAlertKeepsTheSavedFlags()
     {
         Quiet();
-        await Run();
-        clock.Now = TestData.T0.AddMinutes(9);
+        _alerts.Down = true;
 
-        await Expect.Failure(() => Rerun(new TestActor()).Handle(new(TestData.Tenant), default), 429, "ENGAGEMENT_EVALUATION_TOO_SOON");
+        var result = await Run();
+
+        // The alert is not retried; the page still lists the member.
+        Assert.Equal(1, result.NewlyFlagged);
+        Assert.Single(_store.Flags);
+        Assert.Empty(_store.Alerted);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task PackageWithoutAnalyticsIsRefusedBeforeAnyRead()
+    {
+        Quiet();
+        _policy.Disabled = "ADVANCED_ANALYTICS";
+
+        await Expect.Failure(() => Run(), 403, "PACKAGE_CAPABILITY_DISABLED");
+
+        Assert.Equal((0, 0), (_facts.Reads, _classifier.Calls));
+        Assert.Empty(_store.Evaluations);
     }
 }

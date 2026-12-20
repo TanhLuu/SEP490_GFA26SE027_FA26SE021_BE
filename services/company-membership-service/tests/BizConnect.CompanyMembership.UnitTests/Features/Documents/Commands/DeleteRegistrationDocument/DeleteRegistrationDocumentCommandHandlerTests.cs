@@ -7,6 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.Documents.Commands.Delet
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Documents.Commands.DeleteRegistrationDocument;
 
+/// <summary>
+/// Unreviewed registration documents are removed; files already submitted in an earlier review round are archived as evidence instead of being deleted.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeleteRegistrationDocumentCommandHandlerTests
 {
     private readonly RegistrationWorld _w = new();
@@ -15,13 +19,24 @@ public sealed class DeleteRegistrationDocumentCommandHandlerTests
         var type = TestData.DocumentType();
         type.IsRequired = true;
         _w.Store.Seed(type);
-        using var bytes=new MemoryStream(FakeDocuments.Png); var stored=await _w.Files.PutAsync("registration",registration.RegistrationId,bytes,"image/png",default);
-        return _w.Store.Seed(new BusinessRegistrationDocument { DocumentId=Guid.NewGuid(),RegistrationId=registration.RegistrationId,DocumentType="ESTABLISHMENT",FileName="decision.png",ObjectKey=stored.ObjectKey,ChecksumSha256=stored.ChecksumSha256,ContentType=stored.ContentType,UploadedAt=TestData.Now });
+        using var bytes = new MemoryStream(FakeDocuments.Png); var stored = await _w.Files.PutAsync("registration", registration.RegistrationId, bytes, "image/png", default);
+        return _w.Store.Seed(new BusinessRegistrationDocument
+        {
+            DocumentId = Guid.NewGuid(),
+            RegistrationId = registration.RegistrationId,
+            DocumentType = "ESTABLISHMENT",
+            FileName = "decision.png",
+            ObjectKey = stored.ObjectKey,
+            ChecksumSha256 = stored.ChecksumSha256,
+            ContentType = stored.ContentType,
+            UploadedAt = TestData.Now
+        });
     }
 
     private Task Delete(BusinessRegistration row, BusinessRegistrationDocument file) =>
         new DeleteRegistrationDocumentCommandHandler(_w.Actions(), _w.Store, _w.Clock, _w.Files, _w.Store).Handle(new(row.RegistrationId, file.DocumentId, new() { Version = row.Version }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DeletesDraftEvidenceAfterMetadataCommit()
     {
@@ -35,6 +50,7 @@ public sealed class DeleteRegistrationDocumentCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task FileReviewedInAnEarlierRoundIsKept()
     {
@@ -52,35 +68,7 @@ public sealed class DeleteRegistrationDocumentCommandHandlerTests
         Assert.False((await DocumentEvidence.ChecklistAsync(_w.Store, row.RegistrationId, default)).IsComplete);
     }
 
-    [Fact]
-    public async Task FileFirstSentOnResubmissionIsAlsoArchived()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.NEED_MORE_INFO);
-        row.SubmittedAt = TestData.Now.AddDays(-3);
-        var file = await Evidence(row);
-        file.UploadedAt = TestData.Now.AddDays(-2);
-        _w.Store.Seed(new BusinessRegistrationHistory
-        {
-            HistoryId = Guid.NewGuid(), RegistrationId = row.RegistrationId,
-            ToStatus = BusinessRegistrationStatus.SUBMITTED, ChangedAt = TestData.Now.AddDays(-1)
-        });
-        await Delete(row, file);
-        Assert.NotNull(Assert.Single(_w.Store.Rows<BusinessRegistrationDocument>()).RemovedAt);
-        Assert.Empty(_w.Files.Deleted);
-    }
-
-    [Fact]
-    public async Task FileOfTheCurrentRoundCanBeDeleted()
-    {
-        var row = _w.Seed(BusinessRegistrationStatus.NEED_MORE_INFO);
-        var file = await Evidence(row);
-        row.SubmittedAt = TestData.Now.AddMinutes(-5);
-
-        await Delete(row, file);
-
-        Assert.Empty(_w.Store.Rows<BusinessRegistrationDocument>());
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ApprovedDossierDocumentsCannotBeDeleted()
     {

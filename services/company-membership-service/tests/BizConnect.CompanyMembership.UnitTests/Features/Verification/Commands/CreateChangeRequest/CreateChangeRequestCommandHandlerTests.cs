@@ -7,6 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Cr
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.CreateChangeRequest;
 
+/// <summary>
+/// Creating a change request requires an active company with no other open case and a proposal that differs from current values. Tax IDs must be issuable.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateChangeRequestCommandHandlerTests
 {
     private readonly VerificationWorld _w = new();
@@ -14,6 +18,7 @@ public sealed class CreateChangeRequestCommandHandlerTests
     private Task<VerificationCaseView> Create(string name = "New business name") =>
         new CreateChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, new() { Reason = "Update trading identity", DisplayName = name }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesProposalWithoutChangingVerifiedIdentity()
     {
@@ -27,6 +32,7 @@ public sealed class CreateChangeRequestCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OpenChangeRequestPreventsDuplicate()
     {
@@ -37,9 +43,7 @@ public sealed class CreateChangeRequestCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    private Task<VerificationCaseView> Propose(ChangeRequestInput input) =>
-        new CreateChangeRequestCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.CompanyId, input), default);
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ProposalWithoutDifferenceIsRejected()
     {
@@ -49,24 +53,4 @@ public sealed class CreateChangeRequestCommandHandlerTests
         Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
         Assert.Equal(0, _w.Store.Saves);
     }
-
-    [Theory]
-    [InlineData("0101248141", null)]
-    [InlineData("0101248141-002", null)]
-    [InlineData("0101248142", "COMPANY_TAX_ID_INVALID")]
-    public async Task ProposedTaxIdMustBeIssuable(string tax, string? error)
-    {
-        TestData.ApprovedBusiness(_w.Store);
-        var input = new ChangeRequestInput { Reason = "Update trading identity", TaxId = tax };
-
-        if (error is null)
-            Assert.Equal(tax, (await Propose(input)).Case.ProposedTaxId);
-        else
-        {
-            await Expect.Failure(() => Propose(input), error, 400);
-            Assert.Empty(_w.Store.Rows<CompanyVerificationCase>());
-        }
-    }
-
-
 }

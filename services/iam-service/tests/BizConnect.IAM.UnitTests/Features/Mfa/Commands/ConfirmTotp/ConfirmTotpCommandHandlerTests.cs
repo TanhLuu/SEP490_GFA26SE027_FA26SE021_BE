@@ -10,8 +10,8 @@ namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.ConfirmTotp;
 [Trait("Scope", "Core")]
 public sealed class ConfirmTotpCommandHandlerTests
 {
-    private readonly MfaFlow _f = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ResetReplacesAuthenticator()
     {
@@ -25,6 +25,7 @@ public sealed class ConfirmTotpCommandHandlerTests
         Assert.Equal(MfaFactorStatus.ACTIVE, f.H.Mfa.Factors.Single(x => x.FactorId == setup.FactorId).Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task WrongCodeKeepsOldAuthenticator()
     {
@@ -35,16 +36,4 @@ public sealed class ConfirmTotpCommandHandlerTests
         await Expect.Failure(() => f.Confirm(setup.FactorId, "000000", reset: true), "MFA_INVALID_CODE");
         Assert.Equal(MfaFactorStatus.ACTIVE, old.Status);
     }
-
-    [Fact]
-    public async Task WrongCodeIsRejected()
-    {
-        var setup = await _f.Setup();
-
-        await Expect.Failure(() => _f.Confirm(setup.FactorId, "000000"), "MFA_INVALID_CODE");
-        Assert.Equal(FixedClock.T0, _f.H.Accounts.States[_f.Id].LastMfaFailureAt);
-        Assert.Equal(MfaFactorStatus.PENDING, _f.H.Mfa.Factors.Single().Status);
-    }
-
-
 }

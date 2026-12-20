@@ -19,6 +19,7 @@ public sealed class CancelAssociationLegalCommandHandlerTests
     private Task<AssociationLegalView> Cancel(LegalCase row, long? version = null) =>
         new CancelAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(row.VerificationId, new() { Version = version ?? row.Version, Reason = "Decision after legal review" }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsDecisionAndNotification()
     {
@@ -33,19 +34,11 @@ public sealed class CancelAssociationLegalCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task NonSuperAdminThrowsForbidden()
     {
         var row = _w.Store.Seed(AssociationVerificationStatus.SUBMITTED, AssociationVerificationKind.REVERIFICATION);
         await Assert.ThrowsAsync<ForbiddenException>(() => Cancel(row));
     }
-
-    [Fact]
-    public async Task MissingVerificationBoundaryThrows()
-    {
-        _w.Actor.IsSuperAdmin = true;
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            new CancelAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(Guid.Empty, new() { Version = 1, Reason = "Missing" }), default));
-    }
-
 }

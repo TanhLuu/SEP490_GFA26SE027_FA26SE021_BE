@@ -13,6 +13,7 @@ public sealed class RevokeMySessionCommandHandlerTests
     private readonly IamHarness _h = new();
     private Task RevokeSession(Guid account, Guid session) => new RevokeMySessionCommandHandler(_h.SessionActions()).Handle(new(account, session), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public Task CannotRevokeForeignSession()
     {
@@ -21,6 +22,7 @@ public sealed class RevokeMySessionCommandHandlerTests
         return Expect.Failure(() => RevokeSession(me.AccountId, foreign.SessionId), "RESOURCE_NOT_FOUND");
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokesOwnSession()
     {
@@ -28,12 +30,5 @@ public sealed class RevokeMySessionCommandHandlerTests
         var own = _h.Auth.OpenSession(me.AccountId, FixedClock.T0);
         await RevokeSession(me.AccountId, own.SessionId);
         Assert.NotNull(own.RevokedAt);
-    }
-
-    [Fact]
-    public Task EmptySessionGuidIsNotFound()
-    {
-        var me = _h.Accounts.Seed();
-        return Expect.Failure(() => RevokeSession(me.AccountId, Guid.Empty), "RESOURCE_NOT_FOUND");
     }
 }

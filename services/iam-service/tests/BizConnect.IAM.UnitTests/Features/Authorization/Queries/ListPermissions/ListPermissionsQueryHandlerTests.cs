@@ -16,6 +16,7 @@ public sealed class ListPermissionsQueryHandlerTests
         "iam.role_permissions.manage", "iam.role_assignments.read", "iam.role_assignments.manage",
         "INSIGHTS_AUDIT_READ", "INSIGHTS_EXPORT", "TENANT_SUBSCRIPTION_MANAGE"];
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task TenantCatalogHidesAdministrationButKeepsBusinessPermissions()
     {

@@ -10,18 +10,29 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Op
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.OpenReverification;
 
+/// <summary>
+/// Only a Super Admin may open a reverification for a verified company. Deadlines are bounded, a mandatory document type is always enforced and only one case may be open.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class OpenReverificationCommandHandlerTests
 {
-    private readonly FakeCompanyStore _store=new();
-    private readonly TestActor _actor=new();
-    private readonly TestClock _clock=new();
-    private readonly FakeDocuments _files=new();
-    private CompanySuspensionActions Suspension() => new(new BillingInvoiceStatusHandlerActions(_store,_clock,new FakeBilling(),new FakeMemberships(_store)),_store,_actor,_clock);
-    private CompanyVerificationActions Actions() => new(Suspension(),_store,_actor,_clock,_files,_store,new FakeRegistrations(_store),new FakeVerifications(_store));
+    private readonly FakeCompanyStore _store = new();
+    private readonly TestActor _actor = new();
+    private readonly TestClock _clock = new();
+    private readonly FakeDocuments _files = new();
+    private CompanySuspensionActions Suspension() => new(new BillingInvoiceStatusHandlerActions(_store, _clock, new FakeBilling(), new FakeMemberships(_store)), _store, _actor, _clock);
+    private CompanyVerificationActions Actions() => new(Suspension(), _store, _actor, _clock, _files, _store, new FakeRegistrations(_store), new FakeVerifications(_store));
 
     private Task<VerificationCaseView> Open(int days = 14, VerificationSeverity severity = VerificationSeverity.NOTICE) =>
-        new OpenReverificationCommandHandler(Actions(), _store, _actor, _clock).Handle(new(TestData.CompanyId, new() { Reason = "Renew legal establishment evidence", DocumentTypes = ["ESTABLISHMENT"], DueDays = days, Severity = severity }), default);
+        new OpenReverificationCommandHandler(Actions(), _store, _actor, _clock).Handle(new(TestData.CompanyId, new()
+        {
+            Reason = "Renew legal establishment evidence",
+            DocumentTypes = ["ESTABLISHMENT"],
+            DueDays = days,
+            Severity = severity
+        }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task OpensRequestedChecklistAndDeadline()
     {
@@ -36,6 +47,7 @@ public sealed class OpenReverificationCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task DeadlineBeyondFourteenDaysIsRejected()
     {
@@ -44,18 +56,7 @@ public sealed class OpenReverificationCommandHandlerTests
         Assert.Equal(0, _store.Saves);
     }
 
-    [Fact]
-    public async Task EnforcedRequestDoesNotSuspendWhenOpened()
-    {
-        TestData.ApprovedBusiness(_store);
-        _store.Seed(TestData.DocumentType());
-
-        var result = await Open(severity: VerificationSeverity.SUSPEND);
-
-        Assert.Equal((VerificationSeverity.SUSPEND, false), (result.Case.Severity, result.Case.SuspendedByCase));
-        Assert.Equal(CompanyStatus.ACTIVE, _store.Rows<Company>().Single().Status);
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task MandatoryDocumentIsAlwaysEnforced()
     {
@@ -68,15 +69,12 @@ public sealed class OpenReverificationCommandHandlerTests
         Assert.Equal(VerificationSeverity.SUSPEND, result.Case.Severity);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task SecondOpenCaseIsRejected()
+    public async Task ZeroDayDeadlineIsRejected()
     {
-        TestData.ApprovedBusiness(_store);
-        _store.Seed(TestData.DocumentType());
-        await Open();
-
-        await Expect.Failure(() => Open(), "VERIFICATION_CASE_ALREADY_OPEN", 409);
-        Assert.Single(_store.Rows<CompanyVerificationCase>());
-        Assert.Equal(1, _store.Saves);
+        await Expect.Failure(() => Open(0), "VERIFICATION_DUE_DAYS_INVALID", 400);
+        Assert.Empty(_store.Rows<CompanyVerificationCase>());
+        Assert.Equal(0, _store.Saves);
     }
 }

@@ -3,12 +3,14 @@ using BizConnect.CommunityEvent.Application.Features.Content.Commands.CreateArti
 using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.UnitTests.Common;
-using BizConnect.CommunityEvent.Domain.Rules;
+using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Domain.ValueObjects;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands.CreateArticle;
 
+/// <summary>Creating a draft requires management permission and valid media within the shared file limit.</summary>
+[Trait("Scope", "Core")]
 public sealed class CreateArticleCommandHandlerTests
 {
     private readonly ContentStore store = new();
@@ -20,35 +22,51 @@ public sealed class CreateArticleCommandHandlerTests
     private Task<ArticleResponse> Create(CreateArticleCommand request, CancellationToken ct = default) =>
         new CreateArticleCommandHandler(store, unit, actor, access, clock, store).Handle(request, ct);
 
-    [Fact]
-    public void CoverAndDocumentsShareTenSlotsAndVideoLinksDoNotUseFileSlots()
+    private MediaMetadata Uploaded(int index)
     {
-        var files = Enumerable.Range(0, 10)
-            .Select(i => new MediaMetadata(i == 0 ? ArticleMediaType.IMAGE : ArticleMediaType.FILE, ObjectKey: Guid.NewGuid().ToString("D")))
-            .Append(new MediaMetadata(ArticleMediaType.VIDEO_LINK, ExternalUrl: "https://example.org/video"))
-            .ToArray();
-        var now = clock.GetUtcNow();
-        var article = ArticleRules.Create(TestData.Tenant, Guid.NewGuid(), "News", null, "Body", ContentVisibility.PUBLIC, files, now);
-        ArticleRules.Presentation(article, "MARKDOWN", files[0].ObjectKey);
-        ArticleRules.Publish(article, now);
-
-        Assert.Equal(11, article.Media.Count);
-        Assert.Throws<ArgumentException>(() => ArticleRules.Update(article, "Changed", null, "Body", ContentVisibility.PUBLIC,
-            [.. files, new MediaMetadata(ArticleMediaType.FILE, ObjectKey: Guid.NewGuid().ToString("D"))], now));
-        Assert.Equal("News", article.Title);
-        Assert.Equal(11, article.Media.Count);
+        var image = index == 0;
+        var file = new ArticleFile
+        {
+            FileId = Guid.NewGuid(), TenantId = TestData.Tenant, UploadedByAccountId = TestData.Account,
+            FileName = image ? "cover.png" : $"file-{index}.pdf", ContentType = image ? "image/png" : "application/pdf"
+        };
+        store.Files[file.FileId] = (file, [1, 2, 3, 4]);
+        return new(image ? ArticleMediaType.IMAGE : ArticleMediaType.FILE, ObjectKey: file.FileId.ToString("D"));
     }
 
+    [Trait("Type", "B")]
+    [Fact]
+    public async Task CoverAndDocumentsShareTenSlotsAndVideoLinksDoNotUseFileSlots()
+    {
+        var media = Enumerable.Range(0, 10).Select(Uploaded)
+            .Append(new MediaMetadata(ArticleMediaType.VIDEO_LINK, ExternalUrl: "https://example.org/video"))
+            .ToArray();
+
+        await Create(new(TestData.Tenant, new("News", "Body", ContentVisibility.PUBLIC,
+            Media: media, BodyFormat: "MARKDOWN", CoverObjectKey: media[0].ObjectKey)));
+
+        var article = Assert.Single(store.Articles);
+        Assert.Equal(media[0].ObjectKey, article.CoverObjectKey);
+        Assert.Equal(11, article.Media.Count);
+        Assert.All(store.Files.Values, item => Assert.True(item.File.Retained));
+        Assert.Equal(1, unit.Saves);
+    }
+
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsElevenFilesBeforeSavingDraft()
     {
-        var files = Enumerable.Range(0, 11)
-            .Select(_ => new MediaMetadata(ArticleMediaType.IMAGE, ObjectKey: Guid.NewGuid().ToString("D"))).ToArray();
-        await Assert.ThrowsAsync<ArgumentException>(() => Create(new(TestData.Tenant, new("News", "Body", ContentVisibility.PUBLIC, Media: files))));
+        // Every upload is valid so a missing file cannot mask a broken count check.
+        var files = Enumerable.Range(0, 11).Select(Uploaded).ToArray();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Create(new(TestData.Tenant,
+            new("News", "Body", ContentVisibility.PUBLIC, Media: files))));
+
         Assert.Empty(store.Articles);
         Assert.Equal(0, unit.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task StoresDraft()
     {
@@ -61,6 +79,7 @@ public sealed class CreateArticleCommandHandlerTests
         Assert.Equal(CommunityPermissions.CONTENT_MANAGE, Assert.Single(access.Calls).Permission);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task MemberWithoutManagePermissionIsRefused()
     {

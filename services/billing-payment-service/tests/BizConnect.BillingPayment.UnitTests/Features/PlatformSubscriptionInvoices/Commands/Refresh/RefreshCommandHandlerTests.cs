@@ -7,41 +7,59 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.PlatformSubscriptionInvoices.Commands.Refresh;
 
+/// <summary>
+/// Platform Tenant refreshes a checkout only through the subscription invoice it belongs to; PayOS's answer settles it.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RefreshCommandHandlerTests
 {
     private readonly PaymentWorld _w = new();
+    private int _queries;
 
-    private Task<PaymentIntentView> Refresh(Guid subscription, Guid invoice, Guid intent, BillingServiceActor? caller = null) =>
-        new RefreshCommandHandler(_w.Settlement(), _w.Ledger, caller ?? Services.Caller("platform-tenant-service", _w.Tenant, "billing.platform-subscription.pay"))
+    private Task<PaymentIntentView> Refresh(Guid subscription, Guid invoice, Guid intent) =>
+        new RefreshCommandHandler(_w.Settlement(), _w.Ledger, Services.Caller("platform-tenant-service", _w.Tenant, "billing.platform-subscription.pay"))
             .Handle(new(_w.Tenant, subscription, invoice, intent), default);
 
+    private void PayOsAnswers(string status, long paid = 0, string? reference = null) =>
+        _w.PayOs.Query = o => { _queries++; return Make.State(o, 2000000m, status, paid, reference); };
+
+    [Trait("Type", "N")]
     [Fact]
-    public async Task PaidCheckoutSettlesSubscriptionInvoice()
+    public async Task PaidCheckoutSettlesTheSubscriptionInvoice()
     {
         var (invoice, intent) = _w.PlatformCheckout();
-        _w.PayOs.Query = o => Make.State(o, 2000000m, "PAID", 2000000, "REF-PLAT");
+        PayOsAnswers("PAID", 2000000, "REF-PLAT");
 
         var view = await Refresh(invoice.SourceId, invoice.InvoiceId, intent.PaymentIntentId);
 
-        Assert.Equal(PaymentIntentStatus.SUCCEEDED, view.Status);
-        Assert.Equal(InvoiceStatus.PAID, invoice.Status);
+        Assert.Equal((PaymentIntentStatus.SUCCEEDED, InvoiceStatus.PAID), (view.Status, invoice.Status));
+        Assert.Single(_w.Ledger.Transactions);
     }
 
+    [Trait("Type", "N")]
     [Fact]
-    public Task CheckoutOfAnotherInvoiceIsRefused()
+    public async Task PendingCheckoutLeavesTheInvoiceOpen()
+    {
+        var (invoice, intent) = _w.PlatformCheckout();
+        PayOsAnswers("PENDING");
+
+        var view = await Refresh(invoice.SourceId, invoice.InvoiceId, intent.PaymentIntentId);
+
+        Assert.Equal((PaymentIntentStatus.PENDING, InvoiceStatus.ISSUED), (view.Status, invoice.Status));
+        Assert.Empty(_w.Ledger.Transactions);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task CheckoutOfAnotherInvoiceIsRefused()
     {
         var (invoice, _) = _w.PlatformCheckout();
-        var (_, otherIntent) = _w.PlatformCheckout();
-        return Expect.Failure(() => Refresh(invoice.SourceId, invoice.InvoiceId, otherIntent.PaymentIntentId), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
-    }
+        var (other, otherIntent) = _w.PlatformCheckout();
+        PayOsAnswers("PAID", 2000000, "REF-PLAT");
 
-    [Fact]
-    public async Task PendingCheckoutDoesNotSettleInvoice()
-    {
-        var (invoice, intent) = _w.PlatformCheckout();
-        _w.PayOs.Query = o => Make.State(o, 2000000m, "PENDING");
-        var view = await Refresh(invoice.SourceId, invoice.InvoiceId, intent.PaymentIntentId);
-        Assert.Equal(PaymentIntentStatus.PENDING, view.Status);
-        Assert.Equal(InvoiceStatus.ISSUED, invoice.Status);
+        await Expect.Failure(() => Refresh(invoice.SourceId, invoice.InvoiceId, otherIntent.PaymentIntentId), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
+
+        Assert.Equal(0, _queries);
+        Assert.Equal((InvoiceStatus.ISSUED, InvoiceStatus.ISSUED), (invoice.Status, other.Status));
     }
 }

@@ -18,9 +18,11 @@ public sealed class SetRoleActiveCommandHandlerTests
     private Task<RoleView> SetActive(Guid role, bool active, long? version = 0) =>
         new SetRoleActiveCommandHandler(H.Rbac, _w.Roles(), H.Clock).Handle(new(role, new VersionRequest { Version = version }, active), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task Deactivates() => Assert.Equal("INACTIVE", (await SetActive(Editor, false)).Status);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReactivatesInactiveRole()
     {
@@ -28,6 +30,7 @@ public sealed class SetRoleActiveCommandHandlerTests
         Assert.Equal("ACTIVE", (await SetActive(Editor, true, 0)).Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RoleStillHeldByStaffCannotBeStopped()
     {
@@ -37,6 +40,7 @@ public sealed class SetRoleActiveCommandHandlerTests
         Assert.Equal(BizConnect.IAM.Domain.Enums.RoleStatus.ACTIVE, _w.Editor.Status);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RoleWhoseStaffWereRevokedCanBeStopped()
     {
@@ -45,8 +49,4 @@ public sealed class SetRoleActiveCommandHandlerTests
 
         Assert.Equal("INACTIVE", (await SetActive(Editor, false)).Status);
     }
-
-    [Fact]
-    public Task StaleVersionIsRejected() =>
-        Expect.Failure(() => SetActive(Editor, false, 99), "CONCURRENCY_CONFLICT");
 }

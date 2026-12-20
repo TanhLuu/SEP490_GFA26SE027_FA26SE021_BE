@@ -17,6 +17,7 @@ public sealed class GetCurrentTenantSubscriptionQueryHandlerTests
     private readonly TestClock _clock = new();
     private TenantAccessPolicy Access() => new(_actor);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OverlappingActiveTermsFailVisibly()
     {

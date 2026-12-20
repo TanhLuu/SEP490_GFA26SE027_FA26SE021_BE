@@ -20,6 +20,7 @@ public sealed class DeleteAssociationLegalDocumentCommandHandlerTests
     private Task<AssociationLegalView> Delete(LegalCase row, AssociationVerificationDocument file) =>
         new DeleteAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, file.DocumentId, row.Version), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DeletesUnsubmittedEvidence()
     {
@@ -33,6 +34,7 @@ public sealed class DeleteAssociationLegalDocumentCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AReviewedFileLeavesTheDossierButStaysAsEvidence()
     {
@@ -48,12 +50,5 @@ public sealed class DeleteAssociationLegalDocumentCommandHandlerTests
         Assert.Empty(_w.Files.Deleted);
         // Already removed: it is no longer in the dossier to remove again.
         await Assert.ThrowsAnyAsync<Exception>(() => Delete(row, _w.Store.Documents[0]));
-    }
-
-    [Fact]
-    public async Task MissingDocumentBoundaryThrows()
-    {
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            new DeleteAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, Guid.Empty, 1), default));
     }
 }

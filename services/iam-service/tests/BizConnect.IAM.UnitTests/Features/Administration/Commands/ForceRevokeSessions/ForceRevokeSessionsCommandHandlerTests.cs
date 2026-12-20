@@ -24,6 +24,7 @@ public sealed class ForceRevokeSessionsCommandHandlerTests
     private Task<ForceRevokeResult> ForceRevoke(Guid id, string reason = "Nghi lộ tài khoản") =>
         new ForceRevokeSessionsCommandHandler(_h.Rbac, Store, _h.Accounts, _h.AdminActions(_sa), _h.Clock).Handle(new(id, new AdminActionRequest { Reason = reason }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SignsOutEverywhere()
     {
