@@ -21,8 +21,9 @@ public sealed class SweepRecommendationsCommandHandler(IRecommendationStore stor
         var members = new Dictionary<Guid, IReadOnlySet<Guid>>();
         async Task<bool> EligibleAsync(RecommendationKey key, RecommendationSubjectState subject)
         {
+            // A post whose delivery window has ended gets no list, and its stored one is refreshed away.
             if (subject.Status != "ACTIVE" || subject.ExpiresAt is null || subject.ExpiresAt <= now ||
-                subject.OwnerCompanyId is not { } owner) return false;
+                subject.RequiredUntil is { } until && until <= now || subject.OwnerCompanyId is not { } owner) return false;
             if (!members.TryGetValue(key.TenantId, out var active)) members[key.TenantId] = active = await store.ActiveMembersAsync(key.TenantId, ct);
             return active.Contains(owner);
         }

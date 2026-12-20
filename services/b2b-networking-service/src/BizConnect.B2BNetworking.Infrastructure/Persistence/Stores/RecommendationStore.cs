@@ -98,10 +98,10 @@ public sealed class RecommendationStore(B2BNetworkingDbContext db, IClock clock)
                            join scope in db.BusinessNeedScopes.AsNoTracking() on need.BusinessNeedId equals scope.BusinessNeedId
                            where need.Status == BusinessNeedStatus.ACTIVE &&
                                  !db.NeedRecommendationSets.Any(s => s.BusinessNeedId == scope.BusinessNeedId && s.TenantId == scope.TenantId)
-                           select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.Version, need.NeedType, need.ExpiresAt })
+                           select new { need.BusinessNeedId, scope.TenantId, need.CompanyId, need.Status, need.Version, need.NeedType, need.ExpiresAt, need.RequiredUntil })
             .ToListAsync(ct);
         return needs.Select(x => new RecommendationSubjectCandidate(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId),
-                new(x.CompanyId, x.Status.ToString(), x.Version, x.NeedType.ToString(), x.ExpiresAt)))
+                new(x.CompanyId, x.Status.ToString(), x.Version, x.NeedType.ToString(), x.ExpiresAt, x.RequiredUntil)))
             .ToArray();
     }
 
@@ -146,11 +146,12 @@ public sealed class RecommendationStore(B2BNetworkingDbContext db, IClock clock)
                                need.Status,
                                need.Version,
                                need.NeedType,
-                               need.ExpiresAt
+                               need.ExpiresAt,
+                               need.RequiredUntil
                            }).ToListAsync(ct);
         return needs.Select(x => new RecommendationSetVersions(new(RecommendationKey.Need, x.BusinessNeedId, x.TenantId), x.DirtySince is not null,
                 x.SubjectVersion, x.CandidateSetVersion, x.GeneratedAt,
-                new(x.CompanyId, x.Status.ToString(), x.Version, x.NeedType.ToString(), x.ExpiresAt)))
+                new(x.CompanyId, x.Status.ToString(), x.Version, x.NeedType.ToString(), x.ExpiresAt, x.RequiredUntil)))
             .ToArray();
     }
 

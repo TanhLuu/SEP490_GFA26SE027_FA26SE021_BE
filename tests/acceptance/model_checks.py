@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[1]
 sys.path.insert(0,str(ROOT/'services/ai-service'))
-from app.features.matching.product_relevance import product_fit_messages,ProductFitValidator
+from app.features.matching.product_relevance import product_fit_request,ProductFitValidator
 RUN=os.environ.get('ACCEPTANCE_RUN_ID','acceptance-20261120-system');OUT=HERE/'results'/RUN;OUT.mkdir(parents=True,exist_ok=True)
 tests=[]
 def save(): (OUT/'models.json').write_text(json.dumps(dict(runId=RUN,category='models',tests=tests),ensure_ascii=False,indent=2),encoding='utf-8')
@@ -29,13 +29,12 @@ async def main():
             pairs=[('Mực in gốc nước cho bao bì','Water based printing ink for packaging',True),('Mực in gốc nước cho bao bì','Cà phê nhân Robusta loại 1',False),('Cà phê nhân Robusta loại 1','Robusta green coffee beans grade 1',True),('Cà phê nhân Robusta loại 1','Máy rang cà phê công nghiệp',False)]
             rows=[]
             for buy,sell,expected in pairs:
-                payload=dict(subject=dict(direction='BUY',text=buy),candidates=[dict(direction='SELL',text=sell)])
-                messages=[m.model_dump() for m in product_fit_messages(payload)]
-                r=await client.post('/api/chat',json=dict(model='qwen2.5:3b',messages=messages,format=ProductFitValidator(1).schema,stream=False,options=dict(temperature=0,num_ctx=8192,num_predict=96)));r.raise_for_status()
-                checked=json.loads(ProductFitValidator(1).validate(r.json()['message']['content']))['compatible'][0]
+                messages=[m.model_dump() for m in product_fit_request(buy,sell)]
+                r=await client.post('/api/chat',json=dict(model='qwen2.5:3b',messages=messages,format=ProductFitValidator().schema,stream=False,options=dict(temperature=0,num_ctx=8192,num_predict=128)));r.raise_for_status()
+                checked=json.loads(ProductFitValidator().validate(r.json()['message']['content']))['fit']!='DIFFERENT'
                 rows.append(dict(buy=buy,sell=sell,expected=expected,actual=checked,passed=checked==expected))
             (OUT/'product-fit-cases.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf-8')
             assert all(r['passed'] for r in rows),f"{sum(r['passed'] for r in rows)}/{len(rows)} product pairs matched expected labels"
-            return dict(model='qwen2.5:3b',correct=len(rows),total=len(rows),prompt='recommendation.product-fit direct-product-v1',limitation='Small development acceptance set with fixed labels, not independent test accuracy; same product-fit prompt, not full recommendation execution.')
+            return dict(model='qwen2.5:3b',correct=len(rows),total=len(rows),prompt='recommendation.product-fit core-product-v4',limitation='Small development acceptance set with fixed labels, not independent test accuracy; same product-fit prompt, not full recommendation execution.')
         await test('AI-06','Real chat model product-fit decisions match four declared BUY SELL labels',fit)
 asyncio.run(main())

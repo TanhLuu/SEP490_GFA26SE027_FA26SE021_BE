@@ -43,7 +43,9 @@ public sealed record RecommendationSetVersions(RecommendationKey Key, bool Dirty
     DateTimeOffset? GeneratedAt, RecommendationSubjectState? Subject);
 
 /// <summary>Current subject facts needed to decide eligibility without loading the aggregate.</summary>
-public sealed record RecommendationSubjectState(Guid? OwnerCompanyId, string Status, long Version, string NeedType, DateTimeOffset? ExpiresAt = null);
+/// <param name="RequiredUntil">End of the post's delivery window: after it nobody can still trade on the post.</param>
+public sealed record RecommendationSubjectState(Guid? OwnerCompanyId, string Status, long Version, string NeedType, DateTimeOffset? ExpiresAt = null,
+    DateTimeOffset? RequiredUntil = null);
 
 public sealed record RecommendationSubjectCandidate(RecommendationKey Key, RecommendationSubjectState Subject);
 

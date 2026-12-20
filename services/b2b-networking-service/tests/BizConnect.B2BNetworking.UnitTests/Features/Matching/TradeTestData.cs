@@ -34,7 +34,7 @@ internal static class TradeTestData
     {
         var post = Post(subject.Classification == "BUY" ? "SELL" : "BUY", trade, "Bài của " + (name ?? $"Công ty {rank}"));
         return new(Guid.NewGuid(), name ?? $"Công ty {rank}", rank, post,
-            TradeConditions.Evaluate(subject.Classification, subject.Trade, subject.UnitName, post, Units));
+            TradeConditions.Evaluate(subject.Classification, subject.Trade, subject.UnitName, post, Units, subject.Title));
     }
 
     public static SupplyPlanView Plan(MatchingSubject subject, params SupplyCandidate[] partners) =>

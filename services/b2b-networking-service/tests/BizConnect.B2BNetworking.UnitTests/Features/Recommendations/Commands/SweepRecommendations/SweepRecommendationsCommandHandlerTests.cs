@@ -42,6 +42,30 @@ public sealed class SweepRecommendationsCommandHandlerTests
             .Handle(new(), default)).MarkedDirty;
     }
 
+    [Theory]
+    [InlineData(-1, 1)] // the delivery window ended an hour ago: the list is refreshed away
+    [InlineData(24, 0)] // still open: a fresh, current list stays
+    public async Task APostWhoseDeliveryWindowEndedLosesItsList(int hours, int dirty)
+    {
+        var expected = MatchingText.BasicVersion(MatchingText.CandidateSetVersion([Carton], new HashSet<Guid>()));
+        _store.Version = new(new(RecommendationKey.Need, Need, Tenant), false, 1, expected, TestData.T0.AddMinutes(-1),
+            new(Owner, "ACTIVE", 1, "BUY", TestData.T0.AddDays(1), TestData.T0.AddHours(hours)));
+        _store.Active.Add(Owner);
+
+        var result = await new SweepRecommendationsCommandHandler(_store, new MatchingStore(Carton), new(), _clock, new()).Handle(new(), default);
+
+        Assert.Equal(dirty, result.MarkedDirty);
+    }
+
+    [Fact]
+    public void MatchingRefusesAPostWhoseDeliveryWindowEnded()
+    {
+        var need = new BusinessNeed { Status = BusinessNeedStatus.ACTIVE, ExpiresAt = TestData.T0.AddDays(1), RequiredUntil = TestData.T0.AddHours(-1) };
+
+        var error = Assert.Throws<RequestFailure>(() => MatchingPolicy.Need(need, Tenant, true, TestData.T0));
+        Assert.Equal("MATCHING_NEED_NOT_EFFECTIVE", error.Code);
+    }
+
     private sealed class MatchingStore(params MatchingCompany[] companies) : IMatchingContextStore
     {
         public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => throw new NotSupportedException();

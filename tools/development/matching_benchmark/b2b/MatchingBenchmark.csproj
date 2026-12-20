@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Development tool: runs B2B's own matching code (projection text, trade conditions, response validation,
+       supply plans and the basic ranking) on benchmark cases. Not part of any service or solution. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\services\b2b-networking-service\src\BizConnect.B2BNetworking.Application\BizConnect.B2BNetworking.Application.csproj" />
+  </ItemGroup>
+</Project>

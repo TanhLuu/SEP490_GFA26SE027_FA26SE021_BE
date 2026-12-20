@@ -32,6 +32,15 @@ KEYWORD_WEIGHT = 0.2
 # Bonuses rank eligible categories; directed requests additionally filter known conflicting categories.
 CATEGORY_LEAF_WEIGHT = 0.15
 CATEGORY_PARENT_WEIGHT = 0.05
+# The public score divides the combined score plus the category bonus by its largest value instead of capping it at 1,
+# so two strong matches keep their order (capping left half of the benchmark's candidates tied at 1.0).
+SCORE_SCALE = 1 + CATEGORY_LEAF_WEIGHT
+
+
+def combined_score(similarity: float, keyword: float, top_keyword: float) -> float:
+    """Cosine similarity plus a bounded keyword bonus (keyword relevance relative to the best one of the ranking),
+    rescaled to 0..1 so the score keeps its cosine-like range."""
+    return min(1.0, max(0.0, (similarity + KEYWORD_WEIGHT * keyword / (top_keyword or 1.0)) / (1 + KEYWORD_WEIGHT)))
 
 
 def category_bonus(request, category_code, parent_category_code):
@@ -43,10 +52,14 @@ def category_bonus(request, category_code, parent_category_code):
 
 
 def category_score(score, request, category_code, parent_category_code):
-    if not (request.category_code or request.parent_category_code):
-        return score
-    # A bonus only lifts matching categories; other candidates keep their score. Capped to keep the public score in 0..1.
-    return min(1.0, max(0.0, score + category_bonus(request, category_code, parent_category_code)))
+    """Public relevance in 0..1: the combined score plus the category bonus (a bonus only lifts matching categories),
+    divided by SCORE_SCALE. Compare it with a configured minimum through `meets_minimum`."""
+    return min(1.0, max(0.0, (score + category_bonus(request, category_code, parent_category_code)) / SCORE_SCALE))
+
+
+def meets_minimum(score, min_score):
+    """AI_MATCH_SEMANTIC_MIN_SCORE keeps its meaning: the minimum of the combined score plus the bonus."""
+    return min_score is None or score >= min_score / SCORE_SCALE
 
 
 def _candidate_columns():
@@ -94,12 +107,16 @@ class MatchingService:
         opposite = complement(prepared.request.subject_direction)
         categories=[]
         if opposite:
+            # Same rule as product_relevance.category_compatible: the same category, another category of the same
+            # parent group (titles are checked after), or a missing category under a compatible parent.
             request=prepared.request
             parent=(or_(AiMatchUnit.parent_category_code==request.parent_category_code,
                         AiMatchUnit.parent_category_code.is_(None)) if request.parent_category_code else literal(True))
             if request.category_code:
+                same_group=(AiMatchUnit.parent_category_code==request.parent_category_code
+                            if request.parent_category_code else literal(False))
                 categories=[or_(AiMatchUnit.category_code==request.category_code,
-                    and_(AiMatchUnit.category_code.is_(None),parent))]
+                    and_(AiMatchUnit.category_code.is_(None),parent), same_group)]
             elif request.parent_category_code:
                 categories=[parent]
         return [AiMatchUnit.candidate_id == AiMatchCandidate.id, *self.candidate_filters(prepared), *categories,
@@ -153,7 +170,7 @@ class MatchingService:
         for row in rows:
             row = {**row, 'score': category_score(float(row['score']), prepared.request,
                 row.get('category_code'), row.get('parent_category_code'))}
-            if min_score is not None and row['score'] < min_score:
+            if not meets_minimum(row['score'], min_score):
                 continue
             current = best.get(row["candidate_id"])
             if current is None or (-row["score"], str(row.get("unit_id", ""))) < (-current["score"], str(current.get("unit_id", ""))):
@@ -202,7 +219,7 @@ class MatchingService:
                 ticket = await cache.ticket(prepared.request.tenant_id, 'matching', dict(
                     request=prepared.request.model_dump(mode='json', exclude={'idempotency_key'}),
                     query=prepared.query_text, top_k=prepared.top_k, pool=pool, units=[tuple(row) for row in units],
-                    models=manifest, algorithm='direct-product-v3', product_prompt=PRODUCT_FIT_PROMPT.version, weight=KEYWORD_WEIGHT,
+                    models=manifest, algorithm='core-product-v4', product_prompt=PRODUCT_FIT_PROMPT.version, weight=KEYWORD_WEIGHT,
                     category_weights=[CATEGORY_LEAF_WEIGHT, CATEGORY_PARENT_WEIGHT],
                     lexical_pool=LEXICAL_POOL, semantic_pool=SEMANTIC_POOL))
                 value = await cache.get(ticket)
@@ -282,9 +299,8 @@ class MatchingService:
                 rows += (await session.execute(scored.where(AiMatchUnit.id.in_(extra)))).mappings().all()
         # Similarity plus a bounded keyword bonus, rescaled to 0..1 so the score keeps its cosine-like range.
         top = max(keyword.values(), default=0.0) or 1.0
-        rows = [{**row, "score": min(1.0, max(0.0, (float(row["score"]) + KEYWORD_WEIGHT * keyword.get(row["unit_id"], 0.0) / top)
-                                              / (1 + KEYWORD_WEIGHT)))} for row in rows]
-        rows=[row for row in rows if category_score(float(row['score']),prepared.request,
-            row.get('category_code'),row.get('parent_category_code'))>=self.settings.match_semantic_min_score]
+        rows = [{**row, "score": combined_score(float(row["score"]), keyword.get(row["unit_id"], 0.0), top)} for row in rows]
+        rows=[row for row in rows if meets_minimum(category_score(float(row['score']),prepared.request,
+            row.get('category_code'),row.get('parent_category_code')),self.settings.match_semantic_min_score)]
         rows=await compatible_rows(self.database,self.settings,prepared,rows)
         return pool, self.best(rows, prepared, self.settings.match_semantic_min_score)

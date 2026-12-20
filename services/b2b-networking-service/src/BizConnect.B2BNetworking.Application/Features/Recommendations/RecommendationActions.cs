@@ -67,8 +67,11 @@ public sealed class RecommendationActions(IMatchingContextStore matching,
                 return (View: new StoredCompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                     company.Industries, index + 1, x.LexicalScore,
                     state?.FirstRecommendedAt, state is not null && state.SeenAt is null, x.ScoreKind, MatchingEvidence.View(related),
-                    TradeConditions.Evaluate(need.NeedType.ToString(), subjectView.Trade, subjectView.UnitName, related, units)), Post: related);
+                    TradeConditions.Evaluate(need.NeedType.ToString(), subjectView.Trade, subjectView.UnitName, related, units, subjectView.Title)), Post: related);
             }).ToArray();
+        // Of equally relevant partners, those meeting the trade terms come first; the score shown stays the relevance.
+        valid = TradeFit.Order(valid, x => x.View.LexicalScore, x => x.View.Conditions, TradeFit.IsService(subjectView))
+            .Select((x, index) => (View: x.View with { Rank = index + 1 }, x.Post)).ToArray();
         var items = valid.Take(k).Select(x => x.View).ToArray();
         var status = set.GeneratedAt is null || stale && items.Length == 0 ? "PENDING" : "READY";
         var plan = status == "PENDING" || basic ? null : SupplyPlans.Build(subjectView,

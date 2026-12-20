@@ -37,8 +37,12 @@ public static class MatchingResponseValidation
             var related = MatchingEvidence.ExactPost(x.MatchedPostId, x.MatchedPostVersion, original.Subject.Classification, company.Posts);
             return (View: new CompanyRecommendationView(company.CompanyId, company.DisplayName, company.Description,
                 company.Industries, x.Rank, x.LexicalScore, x.ScoreKind, MatchingEvidence.View(related),
-                TradeConditions.Evaluate(original.Subject.Classification, original.Subject.Trade, original.Subject.UnitName, related, original.UnitCatalog)), Post: related);
+                TradeConditions.Evaluate(original.Subject.Classification, original.Subject.Trade, original.Subject.UnitName, related, original.UnitCatalog,
+                    original.Subject.Title)), Post: related);
         }).ToArray();
+        // Of equally relevant partners, those meeting the trade terms come first; the score shown stays the relevance.
+        items = TradeFit.Order(items, x => x.View.LexicalScore, x => x.View.Conditions, TradeFit.IsService(original.Subject))
+            .Select((x, index) => (View: x.View with { Rank = index + 1 }, x.Post)).ToArray();
         var plan = !basic && supplyPlanCandidates is { } max ? SupplyPlans.Build(original.Subject,
             items.Where(x => x.Post is not null).Select(x => new SupplyCandidate(x.View.CompanyId, x.View.DisplayName, x.View.Rank, x.Post!, x.View.Conditions ?? [])),
             original.UnitCatalog, max) : null;
