@@ -9,6 +9,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.VerifyEmail;
 
+/// <summary>
+/// A verification code is single-use, expires after 24 hours and locks after five incorrect attempts.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class VerifyEmailCommandHandlerTests
 {
     private readonly IamHarness _h = new();

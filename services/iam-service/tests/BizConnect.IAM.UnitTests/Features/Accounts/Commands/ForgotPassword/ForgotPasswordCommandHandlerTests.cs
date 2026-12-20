@@ -5,6 +5,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.ForgotPassword;
 
+/// <summary>
+/// Unknown and invalid addresses complete silently to avoid exposing registered accounts. Only an eligible
+/// account receives a reset code.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ForgotPasswordCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -24,20 +29,18 @@ public sealed class ForgotPasswordCommandHandlerTests
     {
         var account = _h.Accounts.Seed();
         await Forgot(account.Email);
-        Assert.Single(_h.Sender.Sent);
+        var delivery = Assert.Single(_h.Sender.Sent);
+        Assert.Equal(account.AccountId, delivery.AccountId);
+        Assert.Equal(BizConnect.IAM.Domain.Enums.AccountActionTokenPurpose.PASSWORD_RESET, delivery.Purpose);
+        Assert.Single(_h.Accounts.Tokens);
     }
 
     [Fact]
-    public async Task EmptyEmailIsRejectedOrSilent()
+    public async Task EmptyEmailCompletesWithoutIssuingResetCode()
     {
-        try
-        {
-            await Forgot("");
-            Assert.Empty(_h.Sender.Sent);
-        }
-        catch (Exception)
-        {
-            Assert.Empty(_h.Sender.Sent);
-        }
+        await Forgot("");
+
+        Assert.Empty(_h.Accounts.Tokens);
+        Assert.Empty(_h.Sender.Sent);
     }
 }

@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ReissueTemporaryPassword;
 
+/// <summary>
+/// Only the original association can reissue credentials before the first sign-in.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReissueTemporaryPasswordCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

@@ -3,6 +3,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.ReverifyMfa;
 
+/// <summary>
+/// Only a fresh valid code can update the MFA verification time. Replayed codes are rejected.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReverifyMfaCommandHandlerTests
 {
     private readonly MfaFlow _f = new();

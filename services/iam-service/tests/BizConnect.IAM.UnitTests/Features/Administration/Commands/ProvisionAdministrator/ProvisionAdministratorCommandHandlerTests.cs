@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Administration.Commands.ProvisionAdministrator;
 
+/// <summary>
+/// A retry with the same command ID must not create another administrator or send another welcome email.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProvisionAdministratorCommandHandlerTests
 {
     private readonly IamHarness _h = new();

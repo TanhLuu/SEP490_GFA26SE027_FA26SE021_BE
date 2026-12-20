@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.CreateRole;
 
+/// <summary>
+/// Validate names within the association and reject reserved codes or non-delegable permissions before
+/// creating the role.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateRoleCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

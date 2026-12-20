@@ -4,6 +4,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.Logout;
 
+/// <summary>
+/// Sign out the current session only. Repeating the request must not reactivate it.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class LogoutCommandHandlerTests
 {
     private readonly IamHarness _h = new();

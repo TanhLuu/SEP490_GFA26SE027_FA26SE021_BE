@@ -3,6 +3,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.SetupTotp;
 
+/// <summary>
+/// Setup requires the password and must not create a second active authenticator.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SetupTotpCommandHandlerTests
 {
     private readonly MfaFlow _f = new();

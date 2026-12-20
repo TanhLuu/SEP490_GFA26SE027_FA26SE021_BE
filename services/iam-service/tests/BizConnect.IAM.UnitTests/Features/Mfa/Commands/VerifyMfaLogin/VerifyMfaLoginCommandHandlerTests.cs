@@ -3,6 +3,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.VerifyMfaLogin;
 
+/// <summary>
+/// A valid second factor completes the sign-in challenge. Blank or incorrect codes are rejected.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class VerifyMfaLoginCommandHandlerTests
 {
     private readonly MfaFlow _f = new();

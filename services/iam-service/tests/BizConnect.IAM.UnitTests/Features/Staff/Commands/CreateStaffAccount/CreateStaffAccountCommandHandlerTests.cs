@@ -4,6 +4,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.CreateStaffAccount;
 
+/// <summary>
+/// Create the account with a temporary password and an eligible role. Reject duplicate email or unusable
+/// roles.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateStaffAccountCommandHandlerTests
 {
     public static readonly string[] Reserved = ["iam.permissions.read", "iam.roles.read", "iam.roles.manage",

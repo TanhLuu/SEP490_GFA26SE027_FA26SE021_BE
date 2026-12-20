@@ -8,6 +8,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.CompleteInitialPassword;
 
+/// <summary>
+/// The first permanent password must meet policy and differ from the temporary password.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CompleteInitialPasswordCommandHandlerTests
 {
     private readonly IamHarness _h = new();

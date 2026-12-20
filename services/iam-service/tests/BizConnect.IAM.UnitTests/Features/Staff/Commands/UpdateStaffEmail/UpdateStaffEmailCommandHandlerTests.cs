@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.UpdateStaffEmail;
 
+/// <summary>
+/// Correct an unused account within its association and replace its temporary password. Reject an existing
+/// email.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateStaffEmailCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

@@ -8,6 +8,10 @@ using static BizConnect.IAM.UnitTests.Common.AuthFlow;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.SetupMfaEnrollment;
 
+/// <summary>
+/// Required enrolment creates a pending authenticator before confirmation.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SetupMfaEnrollmentCommandHandlerTests
 {
     private readonly IamHarness _h = new();

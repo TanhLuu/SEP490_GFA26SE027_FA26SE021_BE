@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.ResendVerification;
 
+/// <summary>
+/// Only an eligible address outside the resend cooldown receives another verification code.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ResendVerificationCommandHandlerTests
 {
     private readonly IamHarness _h = new();

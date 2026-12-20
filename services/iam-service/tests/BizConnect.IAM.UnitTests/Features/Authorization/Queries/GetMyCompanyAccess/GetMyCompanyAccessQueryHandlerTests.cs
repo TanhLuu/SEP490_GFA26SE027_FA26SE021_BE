@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Queries.GetMyCompanyAccess;
 
+/// <summary>
+/// Company access comes from the current owner assignment. An account without that role has no company
+/// permissions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetMyCompanyAccessQueryHandlerTests
 {
     private readonly IamHarness _h = new();

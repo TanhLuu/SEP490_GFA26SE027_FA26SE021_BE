@@ -9,6 +9,10 @@ using static BizConnect.IAM.UnitTests.Common.AuthFlow;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.ConfirmMfaEnrollment;
 
+/// <summary>
+/// Confirm required enrolment during sign-in using the pending authenticator.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ConfirmMfaEnrollmentCommandHandlerTests
 {
     private readonly MfaFlow _f = new();

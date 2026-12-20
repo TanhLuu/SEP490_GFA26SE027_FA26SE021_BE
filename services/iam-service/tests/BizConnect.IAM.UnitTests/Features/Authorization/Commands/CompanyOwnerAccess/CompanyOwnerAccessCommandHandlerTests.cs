@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.CompanyOwnerAccess;
 
+/// <summary>
+/// Grant ownership once per approval. Replaying an older approval must not restore revoked access.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CompanyOwnerAccessCommandHandlerTests
 {
     private readonly IamHarness _h = new();

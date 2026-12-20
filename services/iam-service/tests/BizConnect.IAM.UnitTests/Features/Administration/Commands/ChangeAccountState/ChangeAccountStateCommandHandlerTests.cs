@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Administration.Commands.ChangeAccountState;
 
+/// <summary>
+/// An administrator must act on the current account version. Reject conflicting changes and stale requests.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeAccountStateCommandHandlerTests
 {
     private readonly IamHarness _h = new();

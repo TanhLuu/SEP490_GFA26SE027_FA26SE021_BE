@@ -5,6 +5,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Queries.ListPermissions;
 
+/// <summary>
+/// The tenant permission catalogue must exclude administration privileges while retaining business
+/// permissions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ListPermissionsQueryHandlerTests
 {
     public static readonly string[] Reserved = ["iam.permissions.read", "iam.roles.read", "iam.roles.manage",

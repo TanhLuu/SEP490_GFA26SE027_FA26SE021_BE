@@ -7,6 +7,10 @@ using static BizConnect.IAM.UnitTests.Common.AuthFlow;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.RevokeMyDevice;
 
+/// <summary>
+/// Revoking a device also closes its sessions. A repeated revocation is harmless.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RevokeMyDeviceCommandHandlerTests
 {
     private readonly IamHarness _h = new();

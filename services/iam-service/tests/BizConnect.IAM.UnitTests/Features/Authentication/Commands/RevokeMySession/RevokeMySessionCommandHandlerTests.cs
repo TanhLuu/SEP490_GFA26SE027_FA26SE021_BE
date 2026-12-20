@@ -4,6 +4,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.RevokeMySession;
 
+/// <summary>
+/// Only the session owner may revoke it. Check foreign and missing session IDs.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RevokeMySessionCommandHandlerTests
 {
     private readonly IamHarness _h = new();

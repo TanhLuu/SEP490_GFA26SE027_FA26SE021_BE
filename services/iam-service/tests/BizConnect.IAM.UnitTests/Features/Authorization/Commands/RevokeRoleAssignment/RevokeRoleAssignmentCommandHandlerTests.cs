@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.RevokeRoleAssignment;
 
+/// <summary>
+/// Revocation requires the current assignment version so a stale request cannot revoke newer access.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RevokeRoleAssignmentCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

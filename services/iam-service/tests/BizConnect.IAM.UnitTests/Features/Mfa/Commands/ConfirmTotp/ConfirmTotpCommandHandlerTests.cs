@@ -4,6 +4,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.ConfirmTotp;
 
+/// <summary>
+/// Replace the previous authenticator only after a valid confirmation code.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ConfirmTotpCommandHandlerTests
 {
     private readonly MfaFlow _f = new();

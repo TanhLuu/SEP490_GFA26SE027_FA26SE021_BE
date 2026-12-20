@@ -5,6 +5,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.PlatformTenantAccess;
 
+/// <summary>
+/// Preparation reserves the administrator without granting access. A stale lifecycle message must not undo
+/// a later change.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class PlatformTenantAccessCommandHandlerTests
 {
     private readonly IamHarness _h = new();

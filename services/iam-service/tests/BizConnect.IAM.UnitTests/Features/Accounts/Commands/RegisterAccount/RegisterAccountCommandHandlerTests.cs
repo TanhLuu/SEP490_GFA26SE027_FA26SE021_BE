@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.RegisterAccount;
 
+/// <summary>
+/// Registration starts pending email verification. Email uniqueness ignores case and the phone number is
+/// optional.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RegisterAccountCommandHandlerTests
 {
     private readonly IamHarness _h = new();

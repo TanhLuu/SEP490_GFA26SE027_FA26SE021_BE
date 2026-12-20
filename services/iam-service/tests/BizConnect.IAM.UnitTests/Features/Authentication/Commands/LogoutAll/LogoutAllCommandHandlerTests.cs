@@ -4,6 +4,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.LogoutAll;
 
+/// <summary>
+/// Revoke every open session of this account, including the case where none remain.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class LogoutAllCommandHandlerTests
 {
     private readonly IamHarness _h = new();

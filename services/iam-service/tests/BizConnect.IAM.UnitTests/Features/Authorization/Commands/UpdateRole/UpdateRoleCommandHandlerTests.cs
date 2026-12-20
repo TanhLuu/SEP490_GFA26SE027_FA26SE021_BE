@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.UpdateRole;
 
+/// <summary>
+/// Validate the name length and association-level uniqueness while allowing the role to keep its own name.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateRoleCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

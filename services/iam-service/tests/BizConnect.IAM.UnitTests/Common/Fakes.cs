@@ -5,7 +5,6 @@ using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Mfa;
-using BizConnect.IAM.Application.Features.CompanyOwners;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 
@@ -472,18 +471,4 @@ public sealed class FakeStaffSender : IStaffWelcomeMessageSender
         LastPassword = temporaryPassword;
         return Task.FromResult(Accept);
     }
-}
-
-public sealed class FakeOwnerLookup : ICompanyOwnerLookup
-{
-    public readonly Dictionary<Guid, List<CompanyOwnerAccount>> Owners = new();
-    public readonly List<CompanyOwnerRecipient> Recipients = new();
-    public CompanyOwnerLookupInput? LastInput { get; private set; }
-    public Task<IReadOnlyList<CompanyOwnerRecipient>> LookupAsync(CompanyOwnerLookupInput input, CancellationToken ct)
-    {
-        LastInput = input;
-        return Task.FromResult<IReadOnlyList<CompanyOwnerRecipient>>(Recipients);
-    }
-    public Task<IReadOnlyList<CompanyOwnerAccount>> LookupCompanyAsync(Guid companyId, CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<CompanyOwnerAccount>>(Owners.GetValueOrDefault(companyId) ?? []);
 }

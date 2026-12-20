@@ -7,6 +7,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Administration.Commands.HandOverAccount;
 
+/// <summary>
+/// Handovers require management permission and a reason. Super administrator accounts are excluded.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class HandOverAccountCommandHandlerTests
 {
     private readonly IamHarness _h = new();

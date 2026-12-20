@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.SetRoleActive;
 
+/// <summary>
+/// An active staff assignment prevents role deactivation. Revoked assignments do not block it.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SetRoleActiveCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

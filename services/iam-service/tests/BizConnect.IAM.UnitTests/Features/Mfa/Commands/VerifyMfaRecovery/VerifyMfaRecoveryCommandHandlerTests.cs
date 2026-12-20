@@ -3,6 +3,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.VerifyMfaRecovery;
 
+/// <summary>
+/// A valid recovery code can complete sign-in. Missing or unknown codes cannot.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class VerifyMfaRecoveryCommandHandlerTests
 {
 

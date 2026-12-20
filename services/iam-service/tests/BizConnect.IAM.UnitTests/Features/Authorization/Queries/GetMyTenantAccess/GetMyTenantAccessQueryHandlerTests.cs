@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Queries.GetMyTenantAccess;
 
+/// <summary>
+/// Resolve association access for administrators and for staff with a tenant-specific custom role.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetMyTenantAccessQueryHandlerTests
 {
     private readonly IamHarness _h = new();

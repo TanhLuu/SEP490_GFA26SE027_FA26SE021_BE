@@ -3,6 +3,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.DisableTotp;
 
+/// <summary>
+/// Disabling an active factor requires recent MFA verification.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DisableTotpCommandHandlerTests
 {
 

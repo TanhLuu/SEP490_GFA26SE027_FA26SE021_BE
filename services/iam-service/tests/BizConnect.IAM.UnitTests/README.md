@@ -4,7 +4,7 @@ Unit test cho tầng **Application** (và quy tắc **Domain** nếu có) của 
 
 ## Cấu trúc: soi gương Application
 
-Mỗi handler (`*CommandHandler` / `*QueryHandler`) có **đúng một** file test, nằm ở thư mục tương ứng:
+Mỗi handler thuộc phạm vi nghiệp vụ chính (`*CommandHandler` / `*QueryHandler`) có **đúng một** file test, nằm ở thư mục tương ứng:
 
 ```
 src/BizConnect.IAM.Application/Features/Accounts/Commands/ChangePassword/ChangePasswordCommandHandler.cs
@@ -54,7 +54,6 @@ Fake riêng cho một handler (ví dụ reader chỉ dùng một chỗ) khai bá
 
 - `Features/Accounts/Commands/ChangePassword/ChangePasswordCommandHandlerTests.cs`: handler đơn giản.
 - `Features/Authorization/Commands/PlatformTenantAccess/PlatformTenantAccessCommandHandlerTests.cs`: nhiều trạng thái, phát lại lệnh, xung đột.
-- `Features/CompanyOwners/Queries/CompanyOwnerLookup/CompanyOwnerLookupQueryHandlerTests.cs`: kiểm tra biên và `[Theory]`.
 
 ## Chạy
 
@@ -67,3 +66,11 @@ dotnet test services/iam-service/tests/BizConnect.IAM.UnitTests
 1. Tạo thư mục test trùng đường dẫn handler, thêm `<Handler>Tests.cs`.
 2. Viết ca thành công, các ca lỗi chính, ca biên.
 3. Chạy `dotnet test`; build không được có cảnh báo mới.
+
+## Chạy riêng nghiệp vụ chính
+
+Từ thư mục dự án Unit Test, chạy `dotnet test -c Release --filter "Scope=Core"`. Hiện toàn bộ lớp kiểm thử đều thuộc phạm vi này.
+
+Nhãn `[Trait("Scope", "Core")]` áp dụng cho cả lớp test của một handler. Phạm vi gồm vòng đời tài khoản, phiên đăng nhập, MFA, phân quyền và nhân sự. Giữ cả lệnh nội bộ nếu lệnh trực tiếp cấp hoặc thu hồi quyền. Ba truy vấn được chọn kiểm tra quyền doanh nghiệp, quyền trong hiệp hội và giới hạn quyền được giao cho nhân sự.
+
+Các truy vấn tra cứu, cung cấp dữ liệu cho dịch vụ khác và thao tác khởi tạo hệ thống nằm ngoài phạm vi bộ Unit Test này. Khi bổ sung ca mới, kiểm tra cả kết quả trả về và tác động lên trạng thái trong fake, nhất là khi yêu cầu bị từ chối. Thời điểm trong kịch bản lấy từ `FixedClock`. Ngày thực thi lấy từ kết quả chạy test.

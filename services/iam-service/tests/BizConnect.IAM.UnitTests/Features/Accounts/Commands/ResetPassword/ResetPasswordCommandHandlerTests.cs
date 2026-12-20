@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.ResetPassword;
 
+/// <summary>
+/// A reset code expires after 30 minutes and locks after five incorrect attempts.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ResetPasswordCommandHandlerTests
 {
     private readonly IamHarness _h = new();

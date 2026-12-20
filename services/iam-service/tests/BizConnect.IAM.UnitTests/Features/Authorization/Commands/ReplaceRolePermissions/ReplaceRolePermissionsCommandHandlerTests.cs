@@ -5,6 +5,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.ReplaceRolePermissions;
 
+/// <summary>
+/// Association roles cannot inherit administration or platform privileges. Enforce the permission count
+/// limit.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReplaceRolePermissionsCommandHandlerTests
 {
     public static readonly string[] Reserved = ["iam.permissions.read", "iam.roles.read", "iam.roles.manage",

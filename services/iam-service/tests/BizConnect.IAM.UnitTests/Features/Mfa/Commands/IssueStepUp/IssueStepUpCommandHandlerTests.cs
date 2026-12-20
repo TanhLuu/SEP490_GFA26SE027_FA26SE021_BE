@@ -10,6 +10,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.IssueStepUp;
 
+/// <summary>
+/// A sensitive action requires password proof plus an authenticator code when MFA is enabled.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class IssueStepUpCommandHandlerTests
 {
     private sealed class Tokens : IStepUpTokenService

@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.UpdateMyProfile;
 
+/// <summary>
+/// Only an active account may update its own profile.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateMyProfileCommandHandlerTests
 {
     private readonly IamHarness _h = new();

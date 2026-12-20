@@ -5,6 +5,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.ChangePassword;
 
+/// <summary>
+/// Current credentials must match before the hash and credential version change. Check both password length
+/// boundaries.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangePasswordCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -25,7 +30,17 @@ public sealed class ChangePasswordCommandHandlerTests
     }
 
     [Fact]
-    public Task CurrentPasswordMustMatch() => Expect.Failure(() => Change(_h.Accounts.Seed().AccountId, "Wrong1!x", "NewPass2@"), "CURRENT_PASSWORD_INVALID");
+    public async Task CurrentPasswordMustMatch()
+    {
+        var id = _h.Accounts.Seed().AccountId;
+        var before = _h.Accounts.Credentials[id];
+        var original = (before.PasswordHash, before.CredentialVersion);
+
+        await Expect.Failure(() => Change(id, "Wrong1!x", "NewPass2@"), "CURRENT_PASSWORD_INVALID");
+
+        var after = _h.Accounts.Credentials[id];
+        Assert.Equal(original, (after.PasswordHash, after.CredentialVersion));
+    }
 
     [Theory]
     [InlineData("Aa1!xxx", "PASSWORD_TOO_SHORT")]           // 7 characters

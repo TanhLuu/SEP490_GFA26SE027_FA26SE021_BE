@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Administration.Commands.ForceRevokeSessions;
 
+/// <summary>
+/// Revocation applies to all sessions of the target account. Check both the reported count and the account
+/// sent to the store.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ForceRevokeSessionsCommandHandlerTests
 {
     private readonly IamHarness _h = new();

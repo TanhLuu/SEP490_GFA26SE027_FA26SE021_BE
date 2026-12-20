@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ReinstateStaff;
 
+/// <summary>
+/// Only former staff may regain access and the replacement role must grant permissions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReinstateStaffCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();

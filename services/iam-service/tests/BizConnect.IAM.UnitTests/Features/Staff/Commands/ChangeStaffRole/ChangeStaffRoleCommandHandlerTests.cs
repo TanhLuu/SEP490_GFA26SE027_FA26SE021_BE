@@ -8,6 +8,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ChangeStaffRole;
 
+/// <summary>
+/// Replace only the expected assignment in the current association. A stale tab cannot change a newer
+/// assignment.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeStaffRoleCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();
