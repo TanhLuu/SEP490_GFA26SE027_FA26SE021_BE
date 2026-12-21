@@ -1,37 +1,72 @@
+"""Evidence for partner recommendations. N = normal, A = abnormal, B = boundary."""
+
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ExecutionError
-from app.features.matching import handlers
+from app.features.advisory.schemas import ExplanationRequest
+from app.features.entitlement import service as entitlement
+from app.features.matching import recommendation_explanation as explanation
 from app.features.matching.commands import ExplainCommand
-from tests.common.fakes import database
+from app.features.matching.handlers import ExplainCommandHandler
+from tests.common.data import NOW
+from tests.common.fakes import FakeSession, database
+
+
+@pytest.fixture
+def evidence(monkeypatch):
+    body = ExplanationRequest(tenant_id=uuid4(), correlation_id="request-1", recommendation_run_id=uuid4(),
+                              recommendation_result_id=uuid4(), subject_text="Cần mua thùng carton")
+    run = SimpleNamespace(id=body.recommendation_run_id, query_sha256=explanation.sha(body.subject_text))
+    result = SimpleNamespace(id=body.recommendation_result_id, rank=1, score=0.81,
+                             score_kind="EMBEDDING_COSINE", reason_code="SEMANTIC_MATCH")
+    company = SimpleNamespace(id=uuid4(), display_name="Minh Phát", is_active=True, expires_at=None,
+                              profile_text="Cung cấp thùng carton", profile_sha256="a" * 64, source_version="1")
+    session = FakeSession(execute=SimpleNamespace(one_or_none=lambda: (run, result, company)))
+    state = SimpleNamespace(company=company, session=session, body=body,
+                            answer="Minh Phát cung cấp thùng carton phù hợp với nhu cầu của doanh nghiệp bạn.")
+
+    # Simulate model output but run the actual evidence validator and persistence callback.
+    async def generate(command, *, validator, success_writer, **options):
+        execution_id = uuid4()
+        await success_writer(session, execution_id, validator.validate(state.answer))
+        await session.flush()
+        return SimpleNamespace(execution_id=execution_id, duplicate=False)
+
+    state.execute = AsyncMock(side_effect=generate)
+    monkeypatch.setattr(entitlement, "require_entitlement", AsyncMock())
+    monkeypatch.setattr(explanation, "create_execution_service", lambda *_: state)
+    monkeypatch.setattr(explanation, "find_result", AsyncMock(side_effect=lambda *a, **kw: session.added[0]))
+    monkeypatch.setattr("app.db.base.utc_now", lambda: NOW)
+    state.handler = ExplainCommandHandler(database(session), Settings())
+    return state
 
 
 class TestExplainCommandHandler:
-    async def test_reason_for_a_recommended_partner_is_generated(self, stub_service):
-        body = SimpleNamespace(external_subject_id="post", external_candidate_id="company-2")
-        service = stub_service(handlers, "create_recommendation_explanation_service", "explain",
-                               result=SimpleNamespace(content="Doanh nghiệp này bán thùng carton 5 lớp."))
+    """Only explain current results with claims supported by the source."""
 
-        result = await handlers.ExplainCommandHandler(database(), Settings()).handle(ExplainCommand(body))
+    async def test_N_explanation_is_saved_for_the_right_result(self, evidence):
+        result = await evidence.handler.handle(ExplainCommand(evidence.body))
 
-        assert "carton" in result.content
-        service.explain.assert_awaited_once_with(body)
+        saved, = evidence.session.added
+        assert saved.recommendation_result_id == evidence.body.recommendation_result_id
+        assert saved.tenant_id == evidence.body.tenant_id
+        assert result.explanation_text == saved.explanation_text == evidence.answer
 
-    async def test_invented_figures_are_refused(self, stub_service):
-        stub_service(handlers, "create_recommendation_explanation_service", "explain",
-                     error=ExecutionError(ErrorCode.EXPLANATION_INVALID_RESPONSE))
-
+    async def test_A_invented_quantity_is_not_saved(self, evidence):
+        evidence.answer = "Minh Phát cung cấp được 500 thùng carton cho doanh nghiệp bạn."
         with pytest.raises(ExecutionError) as error:
-            await handlers.ExplainCommandHandler(database(), Settings()).handle(ExplainCommand(SimpleNamespace()))
+            await evidence.handler.handle(ExplainCommand(evidence.body))
         assert error.value.code == ErrorCode.EXPLANATION_INVALID_RESPONSE
+        assert not evidence.session.added
 
-    async def test_empty_explanation_content_is_returned(self, stub_service):
-        stub_service(handlers, "create_recommendation_explanation_service", "explain",
-                     result=SimpleNamespace(content=""))
-
-        result = await handlers.ExplainCommandHandler(database(), Settings()).handle(ExplainCommand(SimpleNamespace()))
-
-        assert result.content == ""
+    async def test_B_candidate_expires_at_the_current_instant(self, evidence):
+        evidence.company.expires_at = NOW
+        with pytest.raises(ExecutionError) as error:
+            await evidence.handler.handle(ExplainCommand(evidence.body))
+        assert error.value.code == ErrorCode.EXPLANATION_INVALID_INPUT
+        evidence.execute.assert_not_awaited()

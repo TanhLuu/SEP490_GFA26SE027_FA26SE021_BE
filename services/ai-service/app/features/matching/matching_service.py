@@ -17,7 +17,9 @@ from app.features.matching.match_units import complement
 from app.features.matching.match_units import fragments
 from app.features.knowledge.postgres_context_retriever import lexical_expression
 from app.providers.capacity import admitted
-from app.features.matching.product_relevance import PRODUCT_FIT_PROMPT, compatible_rows, product_label
+from app.features.matching.product_relevance import (
+    PRODUCT_FIT_PROMPT, compatible_rows, confirmed_score, product_label, product_query, specific_spelling,
+)
 
 # Units considered per ranking: the best keyword matches plus the nearest vectors over every eligible unit.
 LEXICAL_POOL = 60
@@ -38,9 +40,18 @@ SCORE_SCALE = 1 + CATEGORY_LEAF_WEIGHT
 
 
 def combined_score(similarity: float, keyword: float, top_keyword: float) -> float:
-    """Cosine similarity plus a bounded keyword bonus (keyword relevance relative to the best one of the ranking),
-    rescaled to 0..1 so the score keeps its cosine-like range."""
-    return min(1.0, max(0.0, (similarity + KEYWORD_WEIGHT * keyword / (top_keyword or 1.0)) / (1 + KEYWORD_WEIGHT)))
+    """An absent keyword hit is not negative evidence for a translated title."""
+    semantic = min(1.0, max(0.0, similarity))
+    overlap = min(1.0, max(0.0, keyword / (top_keyword or 1.0)))
+    return semantic + (1.0 - semantic) * KEYWORD_WEIGHT * overlap
+
+
+def trade_score(similarity, keyword, top_keyword, query, candidate):
+    # A verbatim item remains lexical evidence even if PostgreSQL tokenized
+    # accentless words differently. Product verification still runs afterwards.
+    if specific_spelling(query, candidate):
+        return combined_score(similarity, 1.0, 1.0)
+    return combined_score(similarity, keyword, top_keyword)
 
 
 def category_bonus(request, category_code, parent_category_code):
@@ -219,7 +230,7 @@ class MatchingService:
                 ticket = await cache.ticket(prepared.request.tenant_id, 'matching', dict(
                     request=prepared.request.model_dump(mode='json', exclude={'idempotency_key'}),
                     query=prepared.query_text, top_k=prepared.top_k, pool=pool, units=[tuple(row) for row in units],
-                    models=manifest, algorithm='core-product-v4', product_prompt=PRODUCT_FIT_PROMPT.version, weight=KEYWORD_WEIGHT,
+                    models=manifest, algorithm=PRODUCT_FIT_PROMPT.version, weight=KEYWORD_WEIGHT,
                     category_weights=[CATEGORY_LEAF_WEIGHT, CATEGORY_PARENT_WEIGHT],
                     lexical_pool=LEXICAL_POOL, semantic_pool=SEMANTIC_POOL))
                 value = await cache.get(ticket)
@@ -259,10 +270,10 @@ class MatchingService:
             lexical = self.lexical(prepared, LEXICAL_POOL)
             keyword = {row["unit_id"]: float(row["score"]) for row in (await session.execute(lexical)).mappings().all()}                 if lexical is not None else {}
         try:
-            # Recommendations are refreshed by the B2B worker, not awaited in a chat.
+            query_text = product_query(prepared.query_text) if prepared.request.subject_direction else prepared.query_text
             with admitted(tenant, background=True):
                 model, identity, query_vectors = await create_embedding_service(self.database, self.settings).embed_with_model(
-                    tenant, list(fragments(prepared.query_text)), with_identity=True)
+                    tenant, list(fragments(query_text)), with_identity=True)
             # One vector space for the complete question, without silently cutting its final requirements.
             query = [query_vector(query_vectors)]
         except ExecutionError as error:
@@ -299,8 +310,19 @@ class MatchingService:
                 rows += (await session.execute(scored.where(AiMatchUnit.id.in_(extra)))).mappings().all()
         # Similarity plus a bounded keyword bonus, rescaled to 0..1 so the score keeps its cosine-like range.
         top = max(keyword.values(), default=0.0) or 1.0
-        rows = [{**row, "score": combined_score(float(row["score"]), keyword.get(row["unit_id"], 0.0), top)} for row in rows]
-        rows=[row for row in rows if meets_minimum(category_score(float(row['score']),prepared.request,
-            row.get('category_code'),row.get('parent_category_code')),self.settings.match_semantic_min_score)]
-        rows=await compatible_rows(self.database,self.settings,prepared,rows)
+        def score(row):
+            args = float(row['score']), keyword.get(row['unit_id'], 0.0), top
+            if prepared.request.subject_direction:
+                return trade_score(*args, prepared.query_text, row['product_content'])
+            return combined_score(*args)
+
+        rows = [{**row, 'score': score(row)} for row in rows]
+
+        def can_qualify(row):
+            best_score = confirmed_score(row['score']) if prepared.request.subject_direction else row['score']
+            return meets_minimum(category_score(best_score, prepared.request,
+                row.get('category_code'), row.get('parent_category_code')), self.settings.match_semantic_min_score)
+
+        rows = [row for row in rows if can_qualify(row)]
+        rows = await compatible_rows(self.database, self.settings, prepared, rows, semantic=True)
         return pool, self.best(rows, prepared, self.settings.match_semantic_min_score)

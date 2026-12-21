@@ -5,19 +5,9 @@ using System.Text.RegularExpressions;
 namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
 /// <summary>
-/// Partner ranking without the AI Service, used while it is off, unreachable, too slow or answering invalid data.
-/// It compares the product words of the subject (title first, specification half, description far less) with each
-/// candidate's opposite post. A word used by many posts of the association (delivery, VAT, quality…) weighs little and
-/// cannot make a pair on its own: a pair needs a shared, distinctive product word. The subject's own title words are
-/// never boilerplate, even when most posts of the association trade the same product, and a word with digits
-/// ("150gsm") is a specification, not a product, so it cannot make a pair alone. The title and category rules shared
-/// with the AI Service (<see cref="ProductTitles"/>) apply, and two titles naming different grades ("PP" and "HDPE")
-/// are different items (<see cref="ProductTitles.GradesAgree"/>), as is something made for the item ("pin cho chuột",
-/// <see cref="ProductTitles.AccessoryMismatch"/>). Without a model it can still offer an item that only
-/// shares words with the subject ("lô điện thoại cũ" for "cục sạc điện thoại"): requiring both titles to lead with the
-/// same word was tried and rejected, since it lost six correct offers ("nhận kéo container", "hộp carton") of the
-/// matching benchmark for one wrong offer removed. Candidates are the context's own, so membership, association scope, exclusions and post validity were
-/// already applied; nothing here reads the database. Results are labelled <see cref="ScoreKind"/>, never as AI-verified.
+/// Offline ranking over opposite posts from the already scoped candidate pool.
+/// Require product evidence before using BM25 to refine weighted coverage.
+/// Keep only the strongest post per company, without labelling it as AI-verified.
 /// </summary>
 public static class BasicMatching
 {
@@ -25,6 +15,8 @@ public static class BasicMatching
     public const string RankingMethod = "BASIC_KEYWORD";
     /// <summary>Below this share of the subject's weighted product words a post is not offered.</summary>
     public const double MinScore = 0.35;
+    private const double RelevanceWeight = 0.2;
+    private const double TypoCoverage = 0.75;
     private const double LeafBonus = 0.2;
     private const double PhraseWeight = 1.5;
     private const double SpecificationWeight = 0.5;
@@ -46,22 +38,45 @@ public static class BasicMatching
         var empty = new AiMatchingResult(context.TenantId, subject.SubjectType, subject.SubjectId, []);
         var opposite = subject.Classification switch { "BUY" => "SELL", "SELL" => "BUY", _ => null };
         // The title names the product; a specification mostly adds sizes that a similar offer may state differently.
-        var title = Terms(subject.Title);
+        var subjectName = ProductTitles.ItemName(subject.Title);
+        var title = ProductTerms(subjectName);
         var specification = Terms(subject.Trade?.Specification);
         specification.ExceptWith(title);
         var product = title.Concat(specification).ToHashSet(StringComparer.Ordinal);
         if (opposite is null || product.Count == 0) return empty;
 
+        if (ProductTitles.HasControlInstruction(subject.Title) || ProductTitles.HasControlInstruction(subject.Description)
+            || ProductTitles.Excludes(subject.Description, subject.Title))
+            return empty;
+
+        // Reuse normalized text only within this request. Specifications can differ for identical titles.
+        var products = new Dictionary<(string Title, string? Spec), (string Name, HashSet<string> Terms)>();
         var posts = context.Candidates.SelectMany(company => (company.Posts ?? []).Where(post => post.Direction == opposite)
-            .Select(post => new Candidate(company.CompanyId, post, Terms($"{post.Title} {post.Trade?.Specification}"), Terms(post.Description))))
+            .Select(post =>
+            {
+                var key = (post.Title, Spec: post.Trade?.Specification);
+                if (!products.TryGetValue(key, out var normalized))
+                {
+                    var name = ProductTitles.ItemName(post.Title);
+                    products[key] = normalized = (name, ProductTerms(name, key.Spec));
+                }
+                return new Candidate(company.CompanyId, post, normalized.Name, normalized.Terms, Terms(post.Description));
+            }))
             .ToArray();
         if (posts.Length == 0) return empty;
 
         // How many opposite posts use each word: frequent words are boilerplate, rare ones identify the product.
         var frequency = new Dictionary<string, int>(StringComparer.Ordinal);
+        var described = Terms(subject.Description);
+        described.ExceptWith(product);
+        var queryTerms = product.Concat(described).ToHashSet(StringComparer.Ordinal);
         foreach (var post in posts)
-            foreach (var term in post.Product.Concat(post.Description).Distinct())
-                frequency[term] = frequency.GetValueOrDefault(term) + 1;
+        {
+            foreach (var term in post.Product)
+                if (queryTerms.Contains(term)) frequency[term] = frequency.GetValueOrDefault(term) + 1;
+            foreach (var term in post.Description)
+                if (queryTerms.Contains(term) && !post.Product.Contains(term)) frequency[term] = frequency.GetValueOrDefault(term) + 1;
+        }
         // The subject's own title words keep their full weight: frequent in the association does not make them boilerplate.
         double Weight(string term) => (term.Contains(' ') ? PhraseWeight : 1.0) *
             (Math.Log((posts.Length + 1.0) / ((title.Contains(term) ? 0 : frequency.GetValueOrDefault(term)) + 1.0)) + 1.0)
@@ -69,40 +84,78 @@ public static class BasicMatching
         bool Distinctive(string term) => term.Split(' ').Any(word => !word.Any(char.IsDigit)) &&
             (title.Contains(term) && term.Contains(' ') || posts.Length < 4 || frequency.GetValueOrDefault(term) * 2 <= posts.Length);
 
-        var described = Terms(subject.Description);
-        described.ExceptWith(product);
-        var total = product.Sum(Weight) + described.Sum(term => DescriptionWeight * Weight(term));
+        var bm25 = new Bm25(title, posts.Select(x => x.Product));
+        var weights = queryTerms.ToDictionary(term => term, Weight);
+        var distinctive = product.Where(Distinctive).ToHashSet(StringComparer.Ordinal);
+        // Background prose may refine a match, but must never outweigh the product itself.
+        var productWeight = product.Sum(Weight);
+        var describedWeight = described.Sum(Weight);
+        var descriptionWeight = Math.Min(DescriptionWeight, productWeight * 0.2 / Math.Max(1, describedWeight));
+        var total = productWeight + descriptionWeight * describedWeight;
 
-        var best = new Dictionary<Guid, (double Score, MatchingPost Post)>();
+        var service = TradeFit.IsService(subject);
+        var best = new Dictionary<Guid, ((int Tier, double Value) Key, double Score, MatchingPost Post)>();
         foreach (var candidate in posts)
         {
-            if (!ProductTitles.CategoryAdmits(subject, candidate.Post) || !ProductTitles.Related(subject.Title, candidate.Post.Title)
-                || !ProductTitles.GradesAgree(subject.Title, candidate.Post.Title)
-                || ProductTitles.AccessoryMismatch(subject.Title, candidate.Post.Title)) continue;
             double hit = 0;
             var productHit = false;
             foreach (var term in product)
             {
-                if (candidate.Product.Contains(term)) { hit += Weight(term); productHit |= Distinctive(term); }
-                else if (candidate.Description.Contains(term)) hit += DescriptionHitWeight * Weight(term);
+                if (candidate.Product.Contains(term)) { hit += weights[term]; productHit |= distinctive.Contains(term); }
+                else if (candidate.Description.Contains(term)) hit += DescriptionHitWeight * weights[term];
             }
-            if (!productHit) continue;
+            var typo = NearTitle.IsSingleTypo(subjectName, candidate.Name);
+            if (!productHit && !typo && !title.SetEquals(candidate.Product)) continue;
             foreach (var term in described)
-                if (candidate.Product.Contains(term) || candidate.Description.Contains(term)) hit += DescriptionWeight * Weight(term);
+                if (candidate.Product.Contains(term) || candidate.Description.Contains(term)) hit += descriptionWeight * weights[term];
             var sameLeaf = subject.CategoryCode is not null && subject.CategoryCode == candidate.Post.CategoryCode;
-            var score = Math.Min(1.0, hit / total + (sameLeaf ? LeafBonus : 0));
-            if (score < MinScore) continue;
-            // A company is offered through its best post; ties keep the lower post id, so reruns are stable.
-            if (!best.TryGetValue(candidate.CompanyId, out var current) || score > current.Score ||
-                score == current.Score && candidate.Post.BusinessNeedId.CompareTo(current.Post.BusinessNeedId) < 0)
-                best[candidate.CompanyId] = (score, candidate.Post);
+            var coverage = hit / total;
+            if (typo) coverage = Math.Max(coverage, TypoCoverage);
+            // A category or a high BM25 score cannot rescue insufficient product evidence.
+            if (coverage + (sameLeaf ? LeafBonus : 0) < MinScore) continue;
+            var (buy, sell, buyName, sellName) = subject.Classification == "BUY"
+                ? (subject.Title, candidate.Post.Title, subjectName, candidate.Name)
+                : (candidate.Post.Title, subject.Title, candidate.Name, subjectName);
+            if (!ProductTitles.CategoryAdmits(subject, candidate.Post) || ProductTitles.IntentMismatch(buy, sell, buyName, sellName)
+                || ProductTitles.HasControlInstruction(candidate.Post.Title) || ProductTitles.HasControlInstruction(candidate.Post.Description)
+                || ProductTitles.PastPurchaseOnly(subject.Classification == "BUY" ? subject.Description : candidate.Post.Description, buy, sell)
+                || ProductTitles.Excludes(candidate.Post.Description, candidate.Post.Title)
+                || ProductTitles.Excludes(candidate.Post.Description, subject.Title)
+                || ProductTitles.Excludes(subject.Description, candidate.Post.Title)
+                || !ProductTitles.GradesAgree(subject.Title, candidate.Post.Title)
+                || ProductTitles.AccessoryMismatch(subject.Title, candidate.Post.Title)) continue;
+            if (!typo && (!ProductTitles.SharesCore(subjectName, candidate.Name)
+                || !ProductTitles.Related(subjectName, candidate.Name))) continue;
+
+            var relevance = bm25.Relevance(candidate.Product);
+            var score = Math.Clamp((1 - RelevanceWeight) * coverage + RelevanceWeight * relevance + (sameLeaf ? LeafBonus : 0), MinScore, 1);
+            // Compare every eligible offer before selecting one per company and applying Top K.
+            // Round exactly as in the persisted recommendation so re-reading keeps the same order.
+            score = Math.Round(score, 4);
+            var conditions = TradeConditions.Evaluate(subject.Classification, subject.Trade, subject.UnitName,
+                candidate.Post, context.UnitCatalog, subject.Title);
+            var key = TradeFit.RankingKey(score, conditions, service);
+            if (!best.TryGetValue(candidate.CompanyId, out var current) || key.CompareTo(current.Key) > 0 ||
+                key == current.Key && candidate.Post.BusinessNeedId.CompareTo(current.Post.BusinessNeedId) < 0)
+                best[candidate.CompanyId] = (key, score, candidate.Post);
         }
 
-        var items = best.OrderByDescending(x => x.Value.Score).ThenBy(x => x.Key).Take(context.TopK)
-            .Select((x, index) => new AiCompanyRecommendation(x.Key, index + 1, Math.Round(x.Value.Score, 4), null, null,
+        var items = best.OrderByDescending(x => x.Value.Key).ThenBy(x => x.Key).Take(context.TopK)
+            .Select((x, index) => new AiCompanyRecommendation(x.Key, index + 1, x.Value.Score, null, null,
                 ScoreKind, x.Value.Post.BusinessNeedId, x.Value.Post.SourceVersion))
             .ToArray();
         return empty with { Items = items };
+    }
+
+    // Remove trade verbs before folding accents: "cần" is a verb but "cân" is a product.
+    private static HashSet<string> ProductTerms(string name, string? specification = null)
+    {
+        var terms = Terms(name);
+        var words = ProductTitles.Words(name);
+        terms.UnionWith(words);
+        for (var i = 1; i < words.Length; i++) terms.Add($"{words[i - 1]} {words[i]}");
+        if (!string.IsNullOrWhiteSpace(specification)) terms.UnionWith(Terms(specification));
+        return terms;
     }
 
     /// <summary>Lower-case words without Vietnamese marks, plus adjacent word pairs ("muc in" is not "muc ong").</summary>
@@ -115,7 +168,7 @@ public static class BasicMatching
         return terms;
     }
 
-    private static string Fold(string text)
+    internal static string Fold(string text)
     {
         var decomposed = text.ToLowerInvariant().Replace('đ', 'd').Normalize(NormalizationForm.FormD);
         var folded = new StringBuilder(decomposed.Length);
@@ -124,5 +177,5 @@ public static class BasicMatching
         return folded.ToString();
     }
 
-    private sealed record Candidate(Guid CompanyId, MatchingPost Post, HashSet<string> Product, HashSet<string> Description);
+    private sealed record Candidate(Guid CompanyId, MatchingPost Post, string Name, HashSet<string> Product, HashSet<string> Description);
 }

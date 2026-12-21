@@ -115,12 +115,13 @@ public static class MatchingText
 {
     public const string RecommendationVersionPrefix = "product1.";
     /// <summary>A list ranked by <see cref="BasicMatching"/> while the AI Service was unavailable, for the same candidate set.</summary>
-    public const string BasicVersionPrefix = "basic1.";
+    public const string BasicVersionPrefix = "basic2.";
 
     public static bool IsVerified(string? candidateSetVersion) =>
         candidateSetVersion?.StartsWith(RecommendationVersionPrefix, StringComparison.Ordinal) == true;
     public static bool IsBasic(string? candidateSetVersion) =>
-        candidateSetVersion?.StartsWith(BasicVersionPrefix, StringComparison.Ordinal) == true;
+        candidateSetVersion?.StartsWith(BasicVersionPrefix, StringComparison.Ordinal) == true ||
+        candidateSetVersion?.StartsWith("basic1.", StringComparison.Ordinal) == true;
     /// <summary>The basic list's version of a verified candidate-set version: same hash, so sweeps still detect changes.</summary>
     public static string? BasicVersion(string? verified) => IsVerified(verified)
         ? BasicVersionPrefix + verified![RecommendationVersionPrefix.Length..] : verified;
@@ -171,7 +172,7 @@ public static class MatchingText
     public static string CandidateSetVersion(IEnumerable<MatchingCompany> tenantCandidates, IEnumerable<Guid> excluded)
     {
         // Re-evaluate cached lists after changing trade normalization and pair verification.
-        var text = new StringBuilder("core-product-v4\n");
+        var text = new StringBuilder("core-product-v6\n");
         foreach (var company in tenantCandidates.OrderBy(x => x.CompanyId))
             text.Append(company.CompanyId.ToString("N")).Append(':').Append(ProfileVersion(company)).Append('\n');
         text.Append('|');

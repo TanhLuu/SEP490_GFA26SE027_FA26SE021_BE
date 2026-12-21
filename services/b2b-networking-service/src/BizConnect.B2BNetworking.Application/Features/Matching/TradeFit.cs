@@ -1,9 +1,8 @@
 namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
 /// <summary>
-/// Display order of recommendations: the content relevance (the AI or basic score, unchanged and shown as is) times a
-/// trade factor between <see cref="MinFactor"/> and 1 from the trade conditions, so of two partners offering the same
-/// product the one that covers the quantity, budget, time and place comes first, while relevance still dominates.
+/// Rank by price and time feasibility, then by relevance adjusted for the remaining trade terms.
+/// The displayed relevance is unchanged. Use the same order for new and saved recommendations.
 /// Computed when a list is read or validated, from the conditions already evaluated; nothing is stored.
 /// </summary>
 public static class TradeFit
@@ -49,11 +48,25 @@ public static class TradeFit
         MinFactor + (1 - MinFactor) * Fit(conditions, service);
 
     /// <summary>
-    /// Items by relevance × trade factor, highest first. Stable: equal values keep the incoming order (the AI's
+    /// Prefer offers meeting stated price and time constraints, then unknowns, then confirmed conflicts.
+    /// Within each group rank by adjusted relevance. Equal values keep the incoming order (the AI's
     /// ranking, or relevance then company id).
     /// </summary>
+    internal static (int Tier, double Value) RankingKey(double relevance, IReadOnlyList<TradeCondition>? terms, bool service)
+    {
+        var known = false;
+        var unknown = false;
+        foreach (var term in terms ?? [])
+        {
+            if (term.Code is not ("PRICE" or "TIME")) continue;
+            if (term.Status == TradeConditions.NotMet) return (-1, relevance * Factor(terms, service));
+            known = true;
+            unknown |= term.Status != TradeConditions.Met;
+        }
+        return (known && !unknown ? 1 : 0, relevance * Factor(terms, service));
+    }
+
     public static T[] Order<T>(IEnumerable<T> items, Func<T, double> relevance, Func<T, IReadOnlyList<TradeCondition>?> conditions,
         bool service) =>
-        items.Select(item => (Item: item, Value: relevance(item) * Factor(conditions(item), service)))
-            .OrderByDescending(x => x.Value).Select(x => x.Item).ToArray();
+        items.OrderByDescending(item => RankingKey(relevance(item), conditions(item), service)).ToArray();
 }

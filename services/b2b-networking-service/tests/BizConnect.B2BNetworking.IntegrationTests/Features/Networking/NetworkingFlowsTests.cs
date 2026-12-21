@@ -236,14 +236,17 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
         await SeedCompanyAsync(factory.Iam.Company, tenant); await SeedCompanyAsync(matching, tenant); await SeedCompanyAsync(unrelated, tenant);
         var need = await SeedNeedAsync(factory.Iam.Company, tenant, NeedType.BUY, "stainless steel bolts");
         await SeedNeedAsync(matching, tenant, NeedType.SELL, "stainless steel bolts");
+        // A second, misspelled post must not duplicate the recommended partner.
+        await SeedNeedAsync(matching, tenant, NeedType.SELL, "stainless steel blots");
         await SeedNeedAsync(unrelated, tenant, NeedType.SELL, "organic coffee beans");
+        await SeedNeedAsync(unrelated, tenant, NeedType.SELL, "Spare parts for stainless steel bolts");
         using var response = await client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/needs/{need.BusinessNeedId}/recommendations", new { tenantId = tenant, topK = 5 });
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync()); Assert.Equal(1, factory.External.AiCalls);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var item = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray()); Assert.Equal(matching, item.GetProperty("companyId").GetGuid());
         await WithDbAsync(async db => {
             var set = await db.NeedRecommendationSets.Include(x => x.Items).SingleAsync();
-            Assert.StartsWith("basic1.", set.CandidateSetVersion); Assert.Equal(matching, Assert.Single(set.Items).CompanyId);
+            Assert.StartsWith("basic2.", set.CandidateSetVersion); Assert.Equal(matching, Assert.Single(set.Items).CompanyId);
         });
     }
     [Fact]
