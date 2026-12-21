@@ -9,9 +9,9 @@ import pytest
 from sqlalchemy import update
 
 from app.models import AiProvider
-from tests.integration.test_assistant_live import MODEL, POLICY, live_host  # noqa: F401
+from benchmarks.test_assistant_live import MODEL, POLICY, live_host  # noqa: F401
 
-pytestmark = [pytest.mark.integration, pytest.mark.skipif(
+pytestmark = [pytest.mark.skipif(
     not MODEL or os.environ.get('BIZCONNECT_LIVE_LOAD') != '1', reason='Opt-in concurrent Ollama measurement')]
 
 QUESTIONS = (
@@ -45,8 +45,7 @@ async def test_concurrent_document_questions(live_host, users):  # noqa: F811 - 
     conversations = []
     for index in range(users):
         actor = f'load-business-{index}'
-        created = await live_host.client.post('/internal/ai/conversations', headers=live_host.headers(tenant),
-            json={'tenant_id': str(tenant), 'external_actor_id': actor})
+        created = await live_host.conversation(tenant, actor)
         assert created.status_code == 200, created.text
         conversations.append((actor, created.json()['conversation_id']))
     live_host.models.calls.clear()
@@ -58,11 +57,13 @@ async def test_concurrent_document_questions(live_host, users):  # noqa: F811 - 
         question, required = QUESTIONS[index % len(QUESTIONS)]
         await gate.wait()
         started = time.monotonic()
-        response = await live_host.client.post('/internal/ai/assistant/answer', headers=live_host.headers(tenant), json={
-            'tenant_id': str(tenant), 'external_actor_id': actor, 'conversation_id': identity,
-            'user_message': question, 'retrieval_query': question,
-            'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
-            'no_evidence_message': 'Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.'})
+        response = await live_host.ask(
+            tenant, [document],
+            question=question,
+            external_actor_id=actor,
+            conversation_id=identity,
+            no_evidence_message='Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.',
+        )
         payload = response.json()
         answer = payload.get('content', '').casefold()
         correct = response.status_code == 200 and bool(payload.get('citations')) and all(

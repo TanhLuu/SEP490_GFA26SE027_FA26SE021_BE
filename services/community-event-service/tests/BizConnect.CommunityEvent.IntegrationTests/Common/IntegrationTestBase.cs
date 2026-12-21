@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text.Json;
 using BizConnect.CommunityEvent.Domain.Content;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Events;
@@ -26,6 +24,16 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<TenantSchemaProvisioner>().EnsureAsync(tenant, CancellationToken.None);
         return tenant;
     }
+
+    protected async Task WithTenantDbAsync(Func<Guid, CommunityEventDbContext, DateTimeOffset, Task> run)
+    {
+        var tenant = await TenantAsync();
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        await run(tenant, db, Factory.Clock.GetUtcNow());
+    }
+
     protected void Authenticate(Guid tenant, bool owner = false)
     { Factory.Iam.Tenant = tenant; Factory.Iam.Owner = owner; Client.DefaultRequestHeaders.Authorization = new("Bearer", Factory.AccessToken()); }
     protected async Task<Event> SeedEventAsync(Guid tenant, bool paid = false, bool duringEvent = false)
@@ -52,7 +60,4 @@ public abstract class IntegrationTestBase : IAsyncLifetime
             AccountId = Factory.Iam.Account, DeliveredAt = now.AddDays(-3) });
         await db.SaveChangesAsync(); return notice;
     }
-    protected static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string? code = null)
-    { Assert.Equal(status, response.StatusCode); if (code is not null) { using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-      Assert.Equal(code, body.RootElement.GetProperty("code").GetString()); } }
 }

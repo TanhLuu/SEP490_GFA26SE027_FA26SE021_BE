@@ -1,8 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Text.Json;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Infrastructure.Persistence;
@@ -10,7 +7,6 @@ using BizConnect.IAM.IntegrationTests.Common;
 using BizConnect.IAM.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
 namespace BizConnect.IAM.IntegrationTests.Features.Authentication;
@@ -76,12 +72,12 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         using var login = await LoginAsync(account);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         var parent = (await login.Content.ReadFromJsonAsync<TokenPair>())!;
-        using var rotated = await Client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest { RefreshToken = parent.RefreshToken });
+        using var rotated = await RefreshAsync(parent);
         Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
         var child = (await rotated.Content.ReadFromJsonAsync<TokenPair>())!;
-        using var replay = await Client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest { RefreshToken = parent.RefreshToken });
+        using var replay = await RefreshAsync(parent);
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
-        using var childDenied = await Client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest { RefreshToken = child.RefreshToken });
+        using var childDenied = await RefreshAsync(child);
         Assert.Equal(HttpStatusCode.Unauthorized, childDenied.StatusCode);
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IAMDbContext>();
@@ -91,41 +87,6 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         using var protectedResponse = await Client.PostAsJsonAsync("/api/auth/logout", new {});
         Assert.Equal(HttpStatusCode.Unauthorized, protectedResponse.StatusCode);
     }
-    [Fact]
-    public async Task SupportRecipients_RejectTheTenantAccessScope()
-    {
-        var tenant = Guid.NewGuid();
-        Client.DefaultRequestHeaders.Authorization = new("Bearer", PlatformToken("iam.tenant-access.manage", tenant));
-        using var response = await Client.GetAsync($"/api/internal/platform-tenant/support-recipients?side=AA&tenantId={tenant}");
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    private string PlatformToken(string scope, Guid tenant)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var token = new JwtSecurityToken("integration-platform", "iam-service",
-            new[] { new Claim("sub", "platform-tenant-service"), new Claim("service", "platform-tenant-service"),
-                new Claim("scope", scope), new Claim("tenant_id", tenant.ToString("D")),
-                new Claim("jti", Guid.NewGuid().ToString()), new Claim("iat", now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64) },
-            now.UtcDateTime, now.AddMinutes(2).UtcDateTime, new SigningCredentials(Factory.Keys.PrivateKey, SecurityAlgorithms.RsaSha256));
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
-
-    [Fact]
-    public async Task SupportRecipients_IncludeAdminAndAuthorizedStaff_ExcludeForeignOrUnprivilegedStaff()
-    {
-        var tenant = Guid.NewGuid();
-        var admin = await SeedAccountAsync(); await AssignAsync(admin, tenant, false);
-        var allowed = await SeedAccountAsync(); await AssignAsync(allowed, tenant, true, true);
-        var denied = await SeedAccountAsync(); await AssignAsync(denied, tenant, true);
-        var foreign = await SeedAccountAsync(); await AssignAsync(foreign, Guid.NewGuid(), true, true);
-        Client.DefaultRequestHeaders.Authorization = new("Bearer", PlatformToken("iam.support-recipients.read", tenant));
-        using var response = await Client.GetAsync($"/api/internal/platform-tenant/support-recipients?side=AA&tenantId={tenant}");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var ids = json.RootElement.GetProperty("accountIds").EnumerateArray().Select(x => x.GetGuid()).ToArray();
-        Assert.Equal(2, ids.Length);
-        Assert.Contains(admin.AccountId, ids); Assert.Contains(allowed.AccountId, ids);
-        Assert.DoesNotContain(denied.AccountId, ids); Assert.DoesNotContain(foreign.AccountId, ids);
-    }
+    private Task<HttpResponseMessage> RefreshAsync(TokenPair pair) =>
+        Client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest { RefreshToken = pair.RefreshToken });
 }

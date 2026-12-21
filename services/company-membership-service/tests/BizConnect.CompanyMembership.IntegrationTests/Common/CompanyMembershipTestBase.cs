@@ -70,6 +70,15 @@ public abstract class CompanyMembershipTestBase : IAsyncLifetime
         """);
     }
 
+    protected async Task<(Guid Tenant, Guid Company)> SeedTenantCompanyAsync()
+    {
+        var tenant = Guid.NewGuid();
+        var company = Guid.NewGuid();
+        await ProvisionTenantAsync(tenant);
+        await SeedCompanyAsync(company);
+        return (tenant, company);
+    }
+
     protected async Task ProvisionTenantAsync(Guid tenantId)
     {
         using var scope = Factory.Services.CreateScope();

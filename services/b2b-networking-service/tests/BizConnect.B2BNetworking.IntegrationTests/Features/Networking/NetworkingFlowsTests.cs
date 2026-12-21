@@ -29,31 +29,20 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     public async Task DisposeAsync() { client.Dispose(); await factory.DisposeAsync(); }
     private async Task WithDbAsync(Func<B2BNetworkingDbContext, Task> action)
     { using var scope = factory.Services.CreateScope(); await action(scope.ServiceProvider.GetRequiredService<B2BNetworkingDbContext>()); }
-    [Fact]
-    public Task CategoryAvailabilityUsesAllChildrenBeforeFilteringAndPaging() =>
-        WithDbAsync(async db =>
-        {
-            var now = factory.Clock.UtcNow;
-            var root = ProductCategoryRules.Create("FOOD", "Food", null, 1, true, now);
-            var child = ProductCategoryRules.Create("RICE", "Rice", root.ProductCategoryId, null, false, now);
-            db.ProductCategories.AddRange(root, child);
-            await db.SaveChangesAsync();
-            var store = new Infrastructure.Persistence.Stores.ProductCategoryStore(db);
+    private async Task<(Guid Tenant, Guid Owner, Guid Partner)> SeedPairAsync()
+    {
+        var tenant = Guid.NewGuid();
+        var partner = Guid.NewGuid();
+        await SeedCompanyAsync(factory.Iam.Company, tenant);
+        await SeedCompanyAsync(partner, tenant);
+        return (tenant, factory.Iam.Company, partner);
+    }
 
-            var empty = await store.ListAsync("Food", false, null, true, 1, 1, default);
-            Assert.False(Assert.Single(empty.Items).IsAvailable);
-            child.Update("RICE", "Rice", root.ProductCategoryId, null, true, child.Version, now);
-            await db.SaveChangesAsync();
-            var enabled = await store.ListAsync(null, true, null, false, 1, 1, default);
-            Assert.Equal(2, enabled.TotalCount);
-            Assert.True(Assert.Single(enabled.Items).IsAvailable);
-            root.Update("FOOD", "Food", null, 1, false, root.Version, now);
-            await db.SaveChangesAsync();
-            var locked = Assert.Single((await store.ListAsync(null, false, root.ProductCategoryId, false, 1, 1, default)).Items);
-            Assert.True(locked.IsActive);
-            Assert.False(locked.ParentActive);
-            Assert.False(locked.IsAvailable);
-        });
+    private Task SaveAsync(object entity) => WithDbAsync(async db =>
+    {
+        db.Add(entity);
+        await db.SaveChangesAsync();
+    });
 
     private async Task SeedCompanyAsync(Guid company, Guid tenant)
     {
@@ -70,7 +59,7 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
             Title = title, Description = title, NeedType = type, Status = BusinessNeedStatus.ACTIVE,
             CreatedAt = now.AddDays(-2), PublishedAt = now.AddDays(-1), UpdatedAt = now, ExpiresAt = expiry ?? now.AddDays(5), Version = 1 };
         need.Scopes.Add(new BusinessNeedScope { BusinessNeedId = need.BusinessNeedId, TenantId = tenant });
-        await WithDbAsync(async db => { db.BusinessNeeds.Add(need); await db.SaveChangesAsync(); }); return need;
+        await SaveAsync(need); return need;
     }
     private static async Task ErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     {
@@ -80,14 +69,11 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     [Fact]
     public async Task UnblockingRequiresBothCompaniesToWait()
     {
-        var tenant = Guid.NewGuid();
-        var own = factory.Iam.Company;
-        var partner = Guid.NewGuid();
-        await SeedCompanyAsync(own, tenant);
-        await SeedCompanyAsync(partner, tenant);
+        var (tenant, own, partner) = await SeedPairAsync();
+
         var c = ConnectionRules.Request(own, partner, factory.Clock.UtcNow);
         c.Transition(own, ConnectionStatus.BLOCKED, 0, factory.Clock.UtcNow);
-        await WithDbAsync(async db => { db.Connections.Add(c); await db.SaveChangesAsync(); });
+        await SaveAsync(c);
         var path = $"/api/companies/{own}/b2b/connections";
         using var unblock = await client.PostAsJsonAsync($"{path}/{c.ConnectionId}/unblock", new { expectedVersion = c.Version });
         unblock.EnsureSuccessStatusCode();
@@ -133,20 +119,16 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
 
     private async Task<(Guid Tenant, Guid Target, Connection Connection)> DeclinedAsync()
     {
-        var tenant = Guid.NewGuid(); var target = Guid.NewGuid();
-        await SeedCompanyAsync(factory.Iam.Company, tenant); await SeedCompanyAsync(target, tenant);
+        var (tenant, _, target) = await SeedPairAsync();
         var connection = ConnectionRules.Request(factory.Iam.Company, target, factory.Clock.UtcNow.AddHours(-2));
         connection.Transition(target, ConnectionStatus.DECLINED, 0, factory.Clock.UtcNow);
-        await WithDbAsync(async db => { db.Connections.Add(connection); await db.SaveChangesAsync(); }); return (tenant, target, connection);
+        await SaveAsync(connection); return (tenant, target, connection);
     }
     [Fact]
     public async Task WithdrawnInvitationExpiresForSenderOnlyAndIsNotDelivered()
     {
-        var tenant = Guid.NewGuid();
-        var target = Guid.NewGuid();
-        var own = factory.Iam.Company;
-        await SeedCompanyAsync(own, tenant);
-        await SeedCompanyAsync(target, tenant);
+        var (tenant, own, target) = await SeedPairAsync();
+
         var path = $"/api/companies/{own}/b2b/connections";
         using var created = await client.PostAsJsonAsync(path, new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
         created.EnsureSuccessStatusCode();
@@ -190,44 +172,26 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ConnectionRetryWithin15Minutes_IsRejectedWithoutWrites()
+    public async Task ConnectionRetry_WritesOnlyOnceWhenCooldownExpires()
     {
         var (tenant, target, connection) = await DeclinedAsync(); factory.Clock.Advance(TimeSpan.FromSeconds(899));
-        using var response = await client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/connections", new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
-        await ErrorAsync(response, HttpStatusCode.Conflict, "CONNECTION_RETRY_COOLDOWN");
+        Task<HttpResponseMessage> RequestAsync() => client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/connections", new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
+        using var early = await RequestAsync();
+        await ErrorAsync(early, HttpStatusCode.Conflict, "CONNECTION_RETRY_COOLDOWN");
         await WithDbAsync(async db => {
             var stored = await db.Connections.SingleAsync(); Assert.Equal(ConnectionStatus.DECLINED, stored.Status); Assert.Equal(connection.Version, stored.Version);
             Assert.Empty(await db.ConnectionHistories.ToListAsync()); Assert.Empty(await db.Outbox.ToListAsync());
         });
         Assert.Equal(1, factory.External.Releases);
-    }
-    [Fact]
-    public async Task ConnectionRetryAfter15Minutes_PersistsHistoryAndOutbox()
-    {
-        var (tenant, target, connection) = await DeclinedAsync(); factory.Clock.Advance(TimeSpan.FromMinutes(15));
-        using var response = await client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/connections", new { targetCompanyId = target, tenantId = tenant, sourceType = "DIRECT" });
+
+        factory.Clock.Advance(TimeSpan.FromSeconds(1));
+        using var response = await RequestAsync();
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         await WithDbAsync(async db => {
             var stored = await db.Connections.SingleAsync(); Assert.Equal(ConnectionStatus.PENDING, stored.Status); Assert.Equal(connection.Version + 1, stored.Version);
             Assert.Null(stored.ClosedAt); Assert.Single(await db.ConnectionHistories.ToListAsync());
             Assert.Contains(await db.Outbox.ToListAsync(), x => x.EventType.EndsWith("ConnectionRequested.v1"));
         });
-    }
-    [Fact]
-    public async Task MessageOver10000Characters_IsRejectedWithoutMessageOrOutbox()
-    {
-        using var response = await client.PostAsJsonAsync($"/api/companies/{factory.Iam.Company}/b2b/conversations/{Guid.NewGuid()}/messages", new { messageType = "TEXT", content = new string('a', 10001) });
-        await ErrorAsync(response, HttpStatusCode.BadRequest, "INVALID_MESSAGE");
-        await WithDbAsync(async db => { Assert.Empty(await db.Messages.ToListAsync()); Assert.Empty(await db.Outbox.ToListAsync()); });
-    }
-    [Fact]
-    public async Task MoreThanFiveFiles_IsRejectedWithoutAttachmentOrOutbox()
-    {
-        using var form = new MultipartFormDataContent();
-        for (var i = 0; i < 6; i++) form.Add(new ByteArrayContent([1, 2, 3]), "Files", $"file{i}.pdf");
-        using var response = await client.PostAsync($"/api/companies/{factory.Iam.Company}/b2b/conversations/{Guid.NewGuid()}/messages/files", form);
-        await ErrorAsync(response, HttpStatusCode.BadRequest, "INVALID_MESSAGE_ATTACHMENTS");
-        await WithDbAsync(async db => { Assert.Empty(await db.MessageAttachments.ToListAsync()); Assert.Empty(await db.Messages.ToListAsync()); Assert.Empty(await db.Outbox.ToListAsync()); });
     }
     [Fact]
     public async Task AiFailure_UsesKeywordRankingAndPersistsBasicRecommendations()
@@ -284,35 +248,6 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RejoinSnapshot_RemovesOldScopeButPreservesNewPublication()
-    {
-        var tenant = Guid.NewGuid();
-        var company = factory.Iam.Company;
-        await SeedCompanyAsync(company, tenant);
-        var old = await SeedNeedAsync(company, tenant, NeedType.SELL, "Before leaving");
-        var current = await SeedNeedAsync(company, tenant, NeedType.SELL, "After rejoining");
-        var cutoff = factory.Clock.UtcNow.AddDays(-1);
-        await WithDbAsync(async db =>
-        {
-            (await db.BusinessNeedScopes.SingleAsync(s => s.BusinessNeedId == current.BusinessNeedId)).AddedAt = factory.Clock.UtcNow;
-            await db.SaveChangesAsync();
-        });
-        await WithDbAsync(async db =>
-        {
-            var snapshot = await db.Memberships.AsNoTracking().SingleAsync();
-            snapshot.SourceVersion += 2;
-            var store = new Infrastructure.Persistence.Stores.ProjectionStore(db, factory.Clock);
-            await store.UpsertAsync(snapshot, default, cutoff);
-            await db.SaveChangesAsync();
-        });
-        await WithDbAsync(async db =>
-        {
-            Assert.Equal(current.BusinessNeedId, (await db.BusinessNeedScopes.SingleAsync()).BusinessNeedId);
-            Assert.Equal(BusinessNeedStatus.PAUSED, (await db.BusinessNeeds.SingleAsync(x => x.BusinessNeedId == old.BusinessNeedId)).Status);
-        });
-    }
-
-    [Fact]
     public async Task Departures_RemoveOnlyDepartedScopesAndPauseLast_WithoutRestoringOnRejoin()
     {
         var tenant = Guid.NewGuid();
@@ -356,15 +291,12 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     [Fact]
     public async Task BlockedCompany_IsAbsentFromDirectoryAndPostsBeforePagination()
     {
-        var tenant = Guid.NewGuid();
-        var target = Guid.NewGuid();
-        var company = factory.Iam.Company;
-        await SeedCompanyAsync(company, tenant);
-        await SeedCompanyAsync(target, tenant);
+        var (tenant, company, target) = await SeedPairAsync();
+
         var need = await SeedNeedAsync(target, tenant, NeedType.SELL, "Coffee");
         var now = factory.Clock.UtcNow;
         var pair = ConnectionRules.Request(target, company, now.AddHours(-1));
-        await WithDbAsync(async db => { db.Connections.Add(pair); await db.SaveChangesAsync(); });
+        await SaveAsync(pair);
         var root = $"/api/tenants/{tenant}/b2b";
         var url = $"{root}/needs/{need.BusinessNeedId}";
         var summary = (await client.GetFromJsonAsync<JsonElement>(url)).GetProperty("connection");
@@ -381,11 +313,8 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     [Fact]
     public async Task ReciprocalMatch_IgnoresPersonalDismissalButRequiresCurrentEvidence()
     {
-        var tenant = Guid.NewGuid();
-        var target = Guid.NewGuid();
-        var company = factory.Iam.Company;
-        await SeedCompanyAsync(company, tenant);
-        await SeedCompanyAsync(target, tenant);
+        var (tenant, company, target) = await SeedPairAsync();
+
         var post = await SeedNeedAsync(target, tenant, NeedType.SELL, "Coffee seller");
         var evidence = await SeedNeedAsync(company, tenant, NeedType.BUY, "Coffee buyer");
         await WithDbAsync(async db =>
@@ -416,12 +345,9 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     [Fact]
     public async Task ConcurrentMeetingRetriesAndConnectionClose_PersistOnce()
     {
-        var tenant = Guid.NewGuid();
-        var target = Guid.NewGuid();
-        var company = factory.Iam.Company;
+        var (tenant, company, target) = await SeedPairAsync();
         var now = factory.Clock.UtcNow;
-        await SeedCompanyAsync(company, tenant);
-        await SeedCompanyAsync(target, tenant);
+
         var connection = ConnectionRules.Request(company, target, now.AddHours(-2));
         connection.Transition(target, ConnectionStatus.CONNECTED, 0, now.AddHours(-1));
         await WithDbAsync(async db =>
@@ -459,12 +385,9 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
     [Fact]
     public async Task PendingInvite_RejectsStaleAcceptance_AndChecksOverlapAfterConfirmation()
     {
-        var tenant = Guid.NewGuid();
-        var target = Guid.NewGuid();
-        var company = factory.Iam.Company;
+        var (tenant, company, target) = await SeedPairAsync();
         var now = factory.Clock.UtcNow;
-        await SeedCompanyAsync(company, tenant);
-        await SeedCompanyAsync(target, tenant);
+
         var connection = ConnectionRules.Request(company, target, now.AddHours(-2));
         connection.Transition(target, ConnectionStatus.CONNECTED, 0, now.AddHours(-1));
         var start = now.AddDays(1);

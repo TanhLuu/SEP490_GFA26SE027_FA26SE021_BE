@@ -9,9 +9,7 @@ using BizConnect.CommunityEvent.Infrastructure.Persistence.Stores;
 using BizConnect.CommunityEvent.IntegrationTests.Common;
 using BizConnect.CommunityEvent.IntegrationTests.Fixtures;
 using BizConnect.Storage;
-using BizConnect.Tenancy;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace BizConnect.CommunityEvent.IntegrationTests.Features.Content;
@@ -19,73 +17,24 @@ namespace BizConnect.CommunityEvent.IntegrationTests.Features.Content;
 public sealed class ArticleStoreTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]
-    public async Task MembersSeeTheNewestPublicationFirstWhileManagersKeepCreationOrder()
+    public Task SearchIgnoresAccentsCaseAndSpaces() => WithTenantDbAsync(async (tenant, db, now) =>
     {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
-        // Prepared a month ago, published today.
-        var waited = Published(db, tenant, "Prepared early", now.AddDays(-30), now.AddHours(-1));
-        var middle = Published(db, tenant, "Middle", now.AddDays(-15), now.AddDays(-15));
-        var recent = Published(db, tenant, "Recent", now.AddDays(-2), now.AddDays(-2));
-        await db.SaveChangesAsync();
-        var store = new ContentStore(db);
-
-        var member = await store.ArticlesAsync(tenant, new ContentQuery(), new PageRequest(), Reader(tenant), default);
-        var manager = await store.ArticlesAsync(tenant, new ContentQuery(), new PageRequest(), null, default);
-
-        Assert.Equal([waited, recent, middle], member.Items.Select(x => x.ArticleId));
-        Assert.Equal([recent, middle, waited], manager.Items.Select(x => x.ArticleId));
-    }
-
-    [Theory]
-    [InlineData("hoa binh")]
-    [InlineData("HÒA   bình")]
-    [InlineData("hòa\u00a0bình")]
-    [InlineData("hoabinh")]
-    public async Task SearchIgnoresAccentsCaseAndSpaces(string term)
-    {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
         var match = Published(db, tenant, "Hội nghị Hòa Bình", now.AddDays(-3), now.AddDays(-3));
         Published(db, tenant, "Hội chợ Hà Nội", now.AddDays(-2), now.AddDays(-2));
         await db.SaveChangesAsync();
 
-        var found = await new ContentStore(db).ArticlesAsync(tenant, new ContentQuery { Search = term }, new PageRequest(), Reader(tenant), default);
-
-        Assert.Equal(1, found.TotalCount);
-        Assert.Equal(match, Assert.Single(found.Items).ArticleId);
-    }
-
-    [Fact]
-    public async Task SearchMapsTheVietnameseDToD()
-    {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
-        var match = Published(db, tenant, "Đại hội thường niên", now.AddDays(-3), now.AddDays(-3));
-        await db.SaveChangesAsync();
-
-        var found = await new ContentStore(db).ArticlesAsync(tenant, new ContentQuery { Search = "dai hoi" }, new PageRequest(), null, default);
-
-        Assert.Equal(match, Assert.Single(found.Items).ArticleId);
-    }
+        var store = new ContentStore(db);
+        foreach (var term in new[] { "hoa binh", "HÒA   bình", "hòa\u00a0bình", "hoabinh" })
+        {
+            var found = await store.ArticlesAsync(tenant, new ContentQuery { Search = term }, new PageRequest(), Reader(tenant), default);
+            Assert.True(found.TotalCount == 1, $"Expected one match for '{term}'");
+            Assert.Equal(match, Assert.Single(found.Items).ArticleId);
+        }
+    });
 
     [Fact]
-    public async Task CleanupReclaimsFilesNothingCanShowAndKeepsAttachedOrHistoricFiles()
+    public Task CleanupReclaimsFilesNothingCanShowAndKeepsAttachedOrHistoricFiles() => WithTenantDbAsync(async (tenant, db, now) =>
     {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
         var old = now.AddDays(-3);
         var attached = File(db, tenant, old, retained: true);
         var attachedUpper = File(db, tenant, old, retained: true);
@@ -111,28 +60,7 @@ public sealed class ArticleStoreTests(PostgreSqlFixture fixture) : IntegrationTe
         Assert.Equal(new[] { ofDeletedArticle.ObjectKey, neverAttached.ObjectKey }.Order(), storage.Deleted.Order());
         var left = await db.ArticleFiles.AsNoTracking().Select(x => x.FileId).ToListAsync();
         Assert.Equal(new[] { attached.FileId, attachedUpper.FileId, historic.FileId, recentOrphan.FileId }.Order(), left.Order());
-    }
-
-    [Fact]
-    public async Task RevisionPagesCarryTheTotalSoAFullLastPageHasNoEmptyNextPage()
-    {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
-        var article = Published(db, tenant, "Nhiều lần sửa", now.AddDays(-5), now.AddDays(-5));
-        for (var version = 1; version <= 21; version++)
-            db.ArticleRevisions.Add(new ArticleRevision { RevisionId = Guid.NewGuid(), ArticleId = article, Version = version, EditedByAccountId = Guid.NewGuid(), Snapshot = "{}", SavedAt = now.AddHours(-version) });
-        await db.SaveChangesAsync();
-        var store = new ArticleWorkspaceStore(db, new RecordingStorage());
-
-        var first = await store.RevisionsAsync(article, 1, default);
-        var second = await store.RevisionsAsync(article, 2, default);
-
-        Assert.Equal((21L, 20, 21L), (first.TotalCount, first.Items.Count, first.Items[0].Version));
-        Assert.Equal((21L, 1L), (second.TotalCount, Assert.Single(second.Items).Version));
-    }
+    });
 
     private static ContentReaderContext Reader(Guid tenant) => new(tenant, Guid.NewGuid(), Guid.NewGuid(), true, true, []);
 

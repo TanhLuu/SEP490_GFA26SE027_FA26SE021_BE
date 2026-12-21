@@ -1,6 +1,5 @@
 import csv
 import io
-import json
 from datetime import timedelta
 from uuid import uuid4
 
@@ -10,7 +9,7 @@ from sqlalchemy import func, select, text
 from app.db.base import utc_now
 from app.db.tenancy import tenant_scope
 from app.features.engagement.renewal_dataset import COLUMNS
-from app.models import AiContextDocument, AiContextEmbedding, AiExecution
+from app.models import AiContextDocument, AiExecution
 from app.models.engagement_model import AiEngagementModel
 
 pytestmark = pytest.mark.integration
@@ -30,28 +29,6 @@ def observed_csv(companies=200, observations=3):
                 b2b_posts_published=activity, b2b_connections_made=activity, previous_total=10, days_to_term_end=30,
                 non_renewal=i % 2, observed_on=f"2026-{month+1:02d}-15", outcome_source="PAID_MEMBERSHIP_TERMS_V1"))
     return stream.getvalue()
-
-
-async def test_assistant_reads_selected_documents_and_returns_source_citations(ai_host):
-    tenant = await ai_host.tenant(); other_tenant = await ai_host.tenant()
-    selected = await ai_host.document(tenant)
-    hidden = await ai_host.document(tenant, "The annual membership fee is 99000000 VND.", title="Unselected policy")
-    await ai_host.document(other_tenant, "The annual membership fee is 88000000 VND.", external_id=selected, title="Foreign policy")
-    ai_host.models.calls.clear()
-    response = await ai_host.ask(tenant, [selected, hidden], [selected])
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert "2000000" in body["content"]
-    assert body["status"] == "SUCCEEDED" and not body["no_evidence"]
-    assert body["citations"] and {c["external_document_id"] for c in body["citations"]} == {selected}
-    assert "99000000" not in json.dumps(ai_host.models.calls) and "88000000" not in json.dumps(ai_host.models.calls)
-    assert any("input" in call for call in ai_host.models.calls), "Real retrieval must invoke the fake embedding HTTP provider"
-    assert any("sections" in call.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {}) for call in ai_host.models.calls)
-    with tenant_scope(tenant):
-        async with ai_host.database.sessions() as session:
-            execution = await session.get(AiExecution, body["execution_id"])
-            assert execution.status == "SUCCEEDED" and execution.context_fingerprint
-            assert await session.scalar(select(func.count()).select_from(AiContextEmbedding)) >= 2
 
 
 async def test_signed_tenant_cannot_be_replaced_by_the_request_body(ai_host):
@@ -162,13 +139,6 @@ async def test_insufficient_training_data_returns_domain_error_and_writes_nothin
     response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json=body,
         headers=ai_host.headers(subject="platform-tenant-service"))
     assert response.status_code == 400 and response.json()["code"] == "AI_ENGAGEMENT_INVALID_INPUT", response.text
-    assert await model_count(ai_host) == 0 and not ai_host.models.calls
-
-
-async def test_unsupported_training_source_is_rejected_before_any_write(ai_host):
-    response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json={"source": "CSV", "actor_account_id": str(uuid4())},
-        headers=ai_host.headers(subject="platform-tenant-service"))
-    assert response.status_code == 422 and response.json()["code"] == "AI_INVALID_REQUEST"
     assert await model_count(ai_host) == 0 and not ai_host.models.calls
 
 

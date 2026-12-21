@@ -4,20 +4,13 @@ import json
 import pytest
 from sqlalchemy import select,func
 
+from tests.documents.long_text import long_text
 from app.db.tenancy import tenant_scope
 from app.models import AiContextChunk,AiContextDocument
-from tests.integration.test_assistant_live import live_host as live_host,normalized,MODEL
-from tests.integration.test_assistant_multi_live import ask
+from benchmarks.test_assistant_live import live_host as live_host,normalized,MODEL
+from benchmarks.test_assistant_multi_live import ask
 
-pytestmark=[pytest.mark.integration,pytest.mark.skipif(not MODEL,reason='Opt-in local Ollama evaluation')]
-
-
-def long_text(facts,sections=80):
-    noise=('Bộ phận văn thư tổ chức lưu trữ biên bản và kiểm tra danh mục hồ sơ định kỳ. '
-        'Nhân sự cập nhật sổ theo dõi và chuyển thông tin đến đơn vị phụ trách. '
-        'Công tác tổ chức bảo đảm sự phối hợp giữa các đơn vị theo quy trình đã ban hành.')
-    return '\n\n'.join(f'Điều {i}. Quy trình vận hành\n'+facts.get(i,noise)
-        for i in range(1,sections+1))
+pytestmark=[pytest.mark.skipif(not MODEL,reason='Opt-in local Ollama evaluation')]
 
 
 async def assert_long_index(host,tenant,documents,min_chunks=60):

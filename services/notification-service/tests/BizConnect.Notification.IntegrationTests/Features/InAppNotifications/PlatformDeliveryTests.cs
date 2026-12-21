@@ -47,13 +47,15 @@ public sealed class PlatformDeliveryTests : IAsyncLifetime
     [Fact]
     public async Task ANoticeMustAddressTheAssociationItsTokenIsBoundTo()
     {
-        using var unbound = await SendAsync(Token("notification.in-app.deliver", null), Notice(Guid.NewGuid()));
-        using var foreign = await SendAsync(Token("notification.in-app.deliver", Guid.NewGuid()), Notice(Guid.NewGuid()));
-        using var widened = await SendAsync(Token("notification.in-app.deliver", Guid.NewGuid()), Notice(null));
+        await AssertForbiddenAsync(null, Guid.NewGuid());
+        await AssertForbiddenAsync(Guid.NewGuid(), Guid.NewGuid());
+        await AssertForbiddenAsync(Guid.NewGuid(), null);
+    }
 
-        Assert.Equal(HttpStatusCode.Forbidden, unbound.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, widened.StatusCode);
+    private async Task AssertForbiddenAsync(Guid? tokenTenant, Guid? targetTenant)
+    {
+        using var response = await SendAsync(Token("notification.in-app.deliver", tokenTenant), Notice(targetTenant));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]

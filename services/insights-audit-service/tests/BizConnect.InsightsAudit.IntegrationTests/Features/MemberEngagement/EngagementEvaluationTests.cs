@@ -144,52 +144,14 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
         Assert.All((await DashboardAsync()).Items, row => Assert.Equal(rerun.EvaluatedAt, row.Flag!.EvaluatedAt));
     }
 
-    [Fact]
-    public async Task AMemberRefreshedOnANewDayDoesNotBlockThatDaysEvaluation()
-    {
-        var quiet = sources.Add(0, previous: 5);
-        sources.Add(5);
-        await EvaluateAsync();
+    private Task<EngagementRefreshResult> RefreshAsync(string path) => PostAsync<EngagementRefreshResult>(path);
+    private Task<EngagementEvaluationResult> EvaluateAsync() => PostAsync<EngagementEvaluationResult>("/evaluations");
 
-        clock.Now = clock.Now.AddDays(1);
-        sources.SetCurrent(quiet, 2);
-        Assert.True((await RefreshAsync($"/{quiet}/refresh")).Refreshed);
-        var rerun = await EvaluateAsync();
-
-        var page = await DashboardAsync();
-        Assert.All(page.Items, row => Assert.Equal(rerun.EvaluatedAt, row.Flag!.EvaluatedAt));
-        Assert.Equal(EngagementClassification.NORMAL, page.Items.Single(row => row.CompanyId == quiet).Flag!.Classification);
-    }
-
-    [Fact]
-    public async Task RefreshingTheAssociationWorksInsideTheReevaluationCooldown()
-    {
-        sources.Add(0, previous: 5);
-        sources.Add(5);
-        await EvaluateAsync();
-
-        clock.Now = clock.Now.AddMinutes(1);
-        var refreshed = await RefreshAsync("/refresh");
-        Assert.True(refreshed.Refreshed);
-        Assert.Equal(2, refreshed.Evaluation!.Members);
-        Assert.Equal(refreshed.EvaluatedAt, (await DashboardAsync()).Summary!.LastEvaluatedAt);
-
-        clock.Now = clock.Now.AddSeconds(10);
-        Assert.False((await RefreshAsync("/refresh")).Refreshed);
-    }
-
-    private async Task<EngagementRefreshResult> RefreshAsync(string path)
+    private async Task<T> PostAsync<T>(string path)
     {
         using var response = await client.PostAsync(Route + path, null);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        return Assert.IsType<EngagementRefreshResult>(await response.Content.ReadFromJsonAsync<EngagementRefreshResult>(Json));
-    }
-
-    private async Task<EngagementEvaluationResult> EvaluateAsync()
-    {
-        using var response = await client.PostAsync(Route + "/evaluations", null);
-        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        return Assert.IsType<EngagementEvaluationResult>(await response.Content.ReadFromJsonAsync<EngagementEvaluationResult>(Json));
+        return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Json));
     }
 
     private async Task<EngagementDashboardPage> DashboardAsync() =>

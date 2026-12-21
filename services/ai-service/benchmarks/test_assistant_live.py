@@ -9,7 +9,7 @@ import pytest
 import pytest_asyncio
 
 MODEL=os.environ.get('BIZCONNECT_LIVE_MODEL','')
-pytestmark=[pytest.mark.integration,pytest.mark.skipif(not MODEL,reason='Opt-in local Ollama evaluation')]
+pytestmark=[pytest.mark.skipif(not MODEL,reason='Opt-in local Ollama evaluation')]
 
 POLICY='''Quy định gia nhập hội
 Doanh nghiệp xin gia nhập phải nộp giấy chứng nhận đăng ký doanh nghiệp và đơn gia nhập.
@@ -51,14 +51,9 @@ async def live_host(ai_host):
 
 
 async def ask(host,tenant,documents,question,conversation_id=None):
-    payload={'tenant_id':str(tenant),'user_message':question,'retrieval_query':question,
-        'source_types':['ASSOCIATION_DOCUMENT'],'association_document_ids':documents,
-        'no_evidence_message':'Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.'}
-    if conversation_id is not None:
-        payload.update(conversation_id=conversation_id,external_actor_id='live-evaluation')
-    response=await host.client.post('/internal/ai/assistant/answer',headers=host.headers(tenant),json=payload)
-    assert response.status_code==200,response.text
-    body=response.json()
+    context = {} if conversation_id is None else dict(conversation_id=conversation_id, external_actor_id='live-evaluation')
+    body = await host.answer(tenant, documents, question=question,
+                              no_evidence_message='Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.', **context)
     print(json.dumps({'model':MODEL,'question':question,'answer':body['content'],
         'citations':len(body['citations']),'no_evidence':body['no_evidence']},ensure_ascii=False),flush=True)
     return body
@@ -69,8 +64,7 @@ def normalized(text):
 
 
 async def conversation(host,tenant):
-    response=await host.client.post('/internal/ai/conversations',headers=host.headers(tenant),json={
-        'tenant_id':str(tenant),'external_actor_id':'live-evaluation'})
+    response=await host.conversation(tenant, 'live-evaluation')
     assert response.status_code==200,response.text
     return response.json()['conversation_id']
 
@@ -109,10 +103,7 @@ async def test_live_english_sentence_is_rejected_by_current_policy(live_host):
     tenant = await live_host.tenant()
     document = await live_host.document(tenant, POLICY)
     question = 'What documents are required to join?'
-    response = await live_host.client.post('/internal/ai/assistant/answer', headers=live_host.headers(tenant), json={
-        'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
-        'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
-    })
+    response = await live_host.ask(tenant, [document], question=question)
     assert (response.status_code, response.json()['code']) == (422, 'AI_ASSISTANT_VIETNAMESE_REQUIRED')
 
 

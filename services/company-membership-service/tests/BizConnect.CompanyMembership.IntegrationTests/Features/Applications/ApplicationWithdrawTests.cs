@@ -16,29 +16,15 @@ namespace BizConnect.CompanyMembership.IntegrationTests.Features.Applications;
 public sealed class ApplicationWithdrawTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]
-    public async Task WithdrawApplication_WhenSubmitted_TransitionsToWithdrawn()
+    public async Task WithdrawApplication_RejectsStaleVersionThenAcceptsCurrentVersion()
     {
-        // Arrange
-        var tenantId = Guid.NewGuid();
-        var companyId = Guid.NewGuid();
+        var (tenantId, companyId) = await SeedTenantCompanyAsync();
+        var application = await SeedApplicationAsync(tenantId, companyId, MembershipApplicationStatus.SUBMITTED);
+        using var stale = await WithdrawAsync(companyId, application, application.Version - 1);
+        await AssertErrorAsync(stale, HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT");
+        await AssertApplicationUnchangedAsync(application);
 
-        await ProvisionTenantAsync(tenantId);
-        await SeedCompanyAsync(companyId);
-
-        var application = await SeedApplicationAsync(tenantId, companyId, status: MembershipApplicationStatus.SUBMITTED);
-
-        var token = TestIamIdentity.RegisterBusinessOwner(companyId);
-        AuthenticateAs(token);
-
-        var request = new VersionCommand
-        {
-            Version = application.Version
-        };
-
-        // Act
-        var response = await Client.PostAsJsonAsync($"/api/membership-applications/{application.ApplicationId}/withdraw", request);
-
-        // Assert
+        using var response = await WithdrawAsync(companyId, application);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var dataScope = TenantData.ForTenant(tenantId);
@@ -54,53 +40,32 @@ public sealed class ApplicationWithdrawTests(PostgreSqlFixture fixture) : Compan
     [Fact]
     public async Task DifferentCompanyOwner_CannotWithdrawApplication()
     {
-        var tenant = Guid.NewGuid();
-        var company = Guid.NewGuid();
+        var (tenant, company) = await SeedTenantCompanyAsync();
         var otherCompany = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        await SeedCompanyAsync(company);
         await SeedCompanyAsync(otherCompany);
         var application = await SeedApplicationAsync(tenant, company);
-        AuthenticateAs(TestIamIdentity.RegisterBusinessOwner(otherCompany));
-
-        using var response = await Client.PostAsJsonAsync($"/api/membership-applications/{application.ApplicationId}/withdraw",
-            new VersionCommand { Version = application.Version });
+        using var response = await WithdrawAsync(otherCompany, application);
 
         await AssertErrorAsync(response, HttpStatusCode.Forbidden, "SYSTEM_ROLE_SCOPE_REQUIRED");
         await AssertApplicationUnchangedAsync(application);
     }
 
-    [Fact]
-    public async Task StaleVersion_CannotWithdrawApplication()
-    {
-        var tenant = Guid.NewGuid();
-        var company = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        await SeedCompanyAsync(company);
-        var application = await SeedApplicationAsync(tenant, company);
-        AuthenticateAs(TestIamIdentity.RegisterBusinessOwner(company));
-
-        using var response = await Client.PostAsJsonAsync($"/api/membership-applications/{application.ApplicationId}/withdraw",
-            new VersionCommand { Version = application.Version - 1 });
-
-        await AssertErrorAsync(response, HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT");
-        await AssertApplicationUnchangedAsync(application);
-    }
 
     [Fact]
     public async Task ApprovedApplication_CannotBeWithdrawn()
     {
-        var tenant = Guid.NewGuid();
-        var company = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        await SeedCompanyAsync(company);
+        var (tenant, company) = await SeedTenantCompanyAsync();
         var application = await SeedApplicationAsync(tenant, company, MembershipApplicationStatus.APPROVED);
-        AuthenticateAs(TestIamIdentity.RegisterBusinessOwner(company));
-
-        using var response = await Client.PostAsJsonAsync($"/api/membership-applications/{application.ApplicationId}/withdraw",
-            new VersionCommand { Version = application.Version });
+        using var response = await WithdrawAsync(company, application);
 
         await AssertErrorAsync(response, HttpStatusCode.Conflict, "INVALID_APPLICATION_TRANSITION");
         await AssertApplicationUnchangedAsync(application);
+    }
+
+    private Task<HttpResponseMessage> WithdrawAsync(Guid company, MembershipApplication application, long? version = null)
+    {
+        AuthenticateAs(TestIamIdentity.RegisterBusinessOwner(company));
+        return Client.PostAsJsonAsync($"/api/membership-applications/{application.ApplicationId}/withdraw",
+            new VersionCommand { Version = version ?? application.Version });
     }
 }

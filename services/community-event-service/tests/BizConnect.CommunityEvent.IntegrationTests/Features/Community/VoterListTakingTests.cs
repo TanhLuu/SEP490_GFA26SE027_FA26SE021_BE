@@ -67,13 +67,8 @@ public sealed class VoterListTakingTests(PostgreSqlFixture fixture) : Integratio
     }
 
     [Fact]
-    public async Task VoterListThatFailsToSave_IsRecordedAndDoesNotSpoilTheNextSessionInTheSweep()
+    public Task VoterListThatFailsToSave_IsRecordedAndDoesNotSpoilTheNextSessionInTheSweep() => WithTenantDbAsync(async (tenant, db, now) =>
     {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
         // The sweep handles sessions by start time: the broken one comes first.
         var broken = StartedWithoutVoterList(tenant, now.AddMinutes(-2), "Broken voter list");
         var healthy = StartedWithoutVoterList(tenant, now.AddMinutes(-1), "Healthy voter list");
@@ -96,5 +91,5 @@ public sealed class VoterListTakingTests(PostgreSqlFixture fixture) : Integratio
         Assert.Equal(0, taken.EligibilitySnapshotFailures);
         Assert.Single(await db.VoteEligibilities.AsNoTracking().Where(e => e.VotingSessionId == healthy.VotingSessionId).ToListAsync());
         Assert.Single(await OpenedNoticesAsync(db, healthy.VotingSessionId));
-    }
+    });
 }

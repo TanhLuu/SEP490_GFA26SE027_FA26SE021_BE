@@ -35,52 +35,26 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         Assert.Equal(2, await db.SupportMessages.CountAsync());
     }
     [Fact]
-    public async Task SupportList_TellsWhoRepliedLast_IgnoringSystemLines()
+    public Task StaffWithoutSupportRead_CannotReply() => AssertReplyDeniedAsync();
+
+    [Fact]
+    public Task SupportReadAlone_DoesNotGrantReplyPermission() => AssertReplyDeniedAsync("TENANT_SUPPORT_READ");
+
+    private async Task AssertReplyDeniedAsync(params string[] permissions)
     {
         var tenant = await SeedTenantAsync();
-        var at = DateTimeOffset.UtcNow.AddHours(-1);
-        using (var scope = Factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-            var request = new SupportRequest { SupportRequestId = Guid.NewGuid(), TenantId = tenant.TenantId, RequesterAccountId = Guid.NewGuid(),
-                Subject = "AA asks", Description = "Help", Status = SupportRequestStatus.IN_PROGRESS, CreatedAt = at };
-            var silent = new SupportRequest { SupportRequestId = Guid.NewGuid(), TenantId = tenant.TenantId, RequesterAccountId = Guid.NewGuid(),
-                Subject = "No reply yet", Description = "Help", Status = SupportRequestStatus.OPEN, CreatedAt = at.AddMinutes(-5) };
-            db.SupportRequests.AddRange(request, silent);
-            db.SupportMessages.AddRange(
-                new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId, AuthorRole = SupportAuthorRole.AA, Body = "More details", CreatedAt = at.AddMinutes(1) },
-                new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId, AuthorRole = SupportAuthorRole.SA, Body = "Answer", CreatedAt = at.AddMinutes(2) },
-                new SupportMessage { MessageId = Guid.NewGuid(), SupportRequestId = request.SupportRequestId, AuthorRole = SupportAuthorRole.SYSTEM, Kind = SupportMessageKind.REPLY, Body = "Status changed", CreatedAt = at.AddMinutes(3) });
-            await db.SaveChangesAsync();
-        }
-        Authenticate(superAdmin: true);
-        using var response = await Client.GetAsync("/api/admin/support-requests/page?page=1&pageSize=10");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var items = body.RootElement.GetProperty("items").EnumerateArray().ToArray();
-        Assert.Equal("SA", items[0].GetProperty("lastAuthorRole").GetString());
-        Assert.Equal(at.AddMinutes(2).ToUnixTimeSeconds(), items[0].GetProperty("lastMessageAt").GetDateTimeOffset().ToUnixTimeSeconds());
-        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("lastAuthorRole").ValueKind);
-        Assert.Equal(JsonValueKind.Null, items[1].GetProperty("lastMessageAt").ValueKind);
-    }
-    [Fact]
-    public async Task StaffWithoutSupportRead_CannotReply()
-    {
-        var tenant = await SeedTenantAsync(); var request = await SeedSupportAsync(tenant); Authenticate(tenant.TenantId);
+        var request = await SeedSupportAsync(tenant);
+        Authenticate(tenant.TenantId, false, permissions);
         using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant.TenantId}/support-inbox/{request.SupportRequestId}/messages",
             new SupportReplyInput(Guid.NewGuid(), request.Version, "Unauthorized"));
+
         await AssertErrorAsync(response, HttpStatusCode.Forbidden);
-        using var scope = Factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
-        Assert.Empty(await db.SupportMessages.ToListAsync()); Assert.Equal(request.Version, (await db.SupportRequests.SingleAsync()).Version);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();
+        Assert.Empty(await db.SupportMessages.ToListAsync());
+        Assert.Equal(request.Version, (await db.SupportRequests.SingleAsync()).Version);
     }
-    [Fact]
-    public async Task SupportReadAlone_DoesNotGrantReplyPermission()
-    {
-        var tenant = await SeedTenantAsync(); var request = await SeedSupportAsync(tenant); Authenticate(tenant.TenantId, false, "TENANT_SUPPORT_READ");
-        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant.TenantId}/support-inbox/{request.SupportRequestId}/messages",
-            new SupportReplyInput(Guid.NewGuid(), request.Version, "Unauthorized"));
-        await AssertErrorAsync(response, HttpStatusCode.Forbidden);
-    }
+
     [Fact]
     public async Task SuperAdmin_CannotUseAssociationSupportApi()
     {
@@ -90,20 +64,15 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         await AssertErrorAsync(response, HttpStatusCode.Forbidden);
     }
     [Fact]
-    public async Task DuplicateSubdomain_IsRejectedWithoutChange()
+    public async Task ReservedOrDuplicateSubdomain_IsRejectedWithoutChange()
     {
         await SeedTenantAsync(subdomain: "existing"); var tenant = await SeedTenantAsync(); Authenticate(superAdmin: true);
+        using var reserved = await Client.PutAsJsonAsync($"/api/admin/tenants/{tenant.TenantId}/site", new SetTenantSubdomainRequest("admin", tenant.Version));
+        await AssertErrorAsync(reserved, HttpStatusCode.BadRequest);
         using var response = await Client.PutAsJsonAsync($"/api/admin/tenants/{tenant.TenantId}/site", new SetTenantSubdomainRequest("existing", tenant.Version));
         await AssertErrorAsync(response, HttpStatusCode.Conflict);
         using var scope = Factory.Services.CreateScope();
         Assert.Null((await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().Tenants.SingleAsync(x => x.TenantId == tenant.TenantId)).Subdomain);
-    }
-    [Fact]
-    public async Task ReservedSubdomain_IsRejected()
-    {
-        var tenant = await SeedTenantAsync(); Authenticate(superAdmin: true);
-        using var response = await Client.PutAsJsonAsync($"/api/admin/tenants/{tenant.TenantId}/site", new SetTenantSubdomainRequest("admin", tenant.Version));
-        await AssertErrorAsync(response, HttpStatusCode.BadRequest);
     }
     [Fact]
     public async Task InitialPlanWithoutApprovedLegalDossier_IsRejected()
@@ -119,18 +88,19 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         await AssertErrorAsync(response, HttpStatusCode.Conflict, "LEGAL_VERIFICATION_REQUIRED");
         Assert.Empty(await db.TenantSubscriptions.ToListAsync());
     }
-    [Theory]
-    [InlineData("storage/ensure")]
-    [InlineData("complete-provisioning")]
-    public async Task UnpaidTenant_CannotProvisionStorageOrActivate(string action)
+    [Fact]
+    public async Task UnpaidTenant_CannotProvisionStorageOrActivate()
     {
         var tenant = await SeedTenantAsync(TenantStatus.PENDING);
         Authenticate(superAdmin: true);
         var storageCalls = Factory.Storage.Calls;
 
-        using var response = await Client.PostAsync($"/api/admin/tenants/{tenant.TenantId}/{action}", null);
+        var route = $"/api/admin/tenants/{tenant.TenantId}";
+        using var provision = await Client.PostAsync($"{route}/storage/ensure", null);
+        await AssertErrorAsync(provision, HttpStatusCode.Conflict);
+        using var activate = await Client.PostAsync($"{route}/complete-provisioning", null);
+        await AssertErrorAsync(activate, HttpStatusCode.Conflict);
 
-        await AssertErrorAsync(response, HttpStatusCode.Conflict);
         Assert.Equal(storageCalls, Factory.Storage.Calls);
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>();

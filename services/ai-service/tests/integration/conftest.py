@@ -80,7 +80,9 @@ class ModelHttp:
         if request.url.path.endswith("/embeddings"):
             return httpx.Response(200, json={"data": [{"index": i, "embedding": [1.0, .5, .25]} for i, _ in enumerate(body["input"])]})
         properties = body.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {})
-        if "operation" in properties:
+        if set(properties) == {"answer"} and self.answer_outputs:
+            content = self.answer_outputs.pop(0)
+        elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:
             original = json.loads(body["messages"][-1]["content"])["search_question"]
@@ -156,12 +158,28 @@ class AiTestHost:
                     await service.ingest_in_session(session, request)
         return identity
 
-    async def ask(self, tenant, allowed, selected=None, *, headers=None):
-        body = {"tenant_id": str(tenant), "retrieval_query": QUESTION, "user_message": QUESTION,
-            "source_types": ["ASSOCIATION_DOCUMENT"], "association_document_ids": allowed}
+    async def ask(self, tenant, allowed, selected=None, *, question=None, headers=None, **options):
+        message = QUESTION if question is None else question
+        body = {
+            "tenant_id": str(tenant),
+            "user_message": message,
+            "retrieval_query": message,
+            "source_types": ["ASSOCIATION_DOCUMENT"],
+            "association_document_ids": allowed,
+            **options,
+        }
         if selected is not None:
             body["document_selection_ids"] = selected
         return await self.client.post("/internal/ai/assistant/answer", json=body, headers=headers or self.headers(tenant))
+
+    async def answer(self, tenant, allowed, selected=None, **options):
+        response = await self.ask(tenant, allowed, selected, **options)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    async def conversation(self, tenant, actor):
+        return await self.client.post("/internal/ai/conversations", headers=self.headers(tenant),
+                                      json={"tenant_id": str(tenant), "external_actor_id": actor})
 
 
 @pytest_asyncio.fixture

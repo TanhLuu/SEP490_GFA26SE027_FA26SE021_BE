@@ -104,17 +104,14 @@ public sealed class InvoiceRlsTests(PostgreSqlFixture fixture) : BillingIntegrat
             ScopeType: "TENANT",
             ScopeId: tenantA));
 
-        // Act 1: Admin A attempts to read Tenant A's own invoice -> Succeeds 200 OK
-        var ownResponse = await Client.GetAsync($"/api/billing/invoices/{invoiceA.InvoiceId}?tenantId={tenantA}");
-        Assert.Equal(HttpStatusCode.OK, ownResponse.StatusCode);
+        await AssertReadAsync(invoiceA.InvoiceId, tenantA, HttpStatusCode.OK);
+        await AssertReadAsync(invoiceB.InvoiceId, tenantA, HttpStatusCode.NotFound);
+        await AssertReadAsync(invoiceB.InvoiceId, tenantB, HttpStatusCode.Forbidden);
+    }
 
-        // Act 2: Admin A attempts to read Tenant B's invoice within Tenant A's scope
-        // The HTTP path must respect the selected scope; direct RLS is checked separately above.
-        var crossTenantWithOwnScopeResponse = await Client.GetAsync($"/api/billing/invoices/{invoiceB.InvoiceId}?tenantId={tenantA}");
-        Assert.Equal(HttpStatusCode.NotFound, crossTenantWithOwnScopeResponse.StatusCode);
-
-        // Act 3: Admin A attempts to specify tenantId = Tenant B in query parameter -> 403 FORBIDDEN
-        var crossTenantWithTargetScopeResponse = await Client.GetAsync($"/api/billing/invoices/{invoiceB.InvoiceId}?tenantId={tenantB}");
-        Assert.Equal(HttpStatusCode.Forbidden, crossTenantWithTargetScopeResponse.StatusCode);
+    private async Task AssertReadAsync(Guid invoice, Guid tenant, HttpStatusCode expected)
+    {
+        using var response = await Client.GetAsync($"/api/billing/invoices/{invoice}?tenantId={tenant}");
+        Assert.Equal(expected, response.StatusCode);
     }
 }

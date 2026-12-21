@@ -19,8 +19,7 @@ async def test_follow_up_reuses_correct_document_and_switches_topics(ai_host):
     silver = await ai_host.document(tenant, f'{silver_fee}\n{silver_deadline}',
         external_id=UUID(int=2), title='Biểu phí dành cho hạng Bạc')
     actor = 'follow-up-test'
-    conversation = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
-        json={'tenant_id': str(tenant), 'external_actor_id': actor})
+    conversation = await ai_host.conversation(tenant, actor)
     assert conversation.status_code == 200, conversation.text
 
     async def ask(question, resolved, subject, indices, answer, *, invalid_rewrite=False, missing_review=False):
@@ -29,13 +28,12 @@ async def test_follow_up_reuses_correct_document_and_switches_topics(ai_host):
         ai_host.models.answer_outputs = [{'sections': [{'text': answer, 'sources': [1]}]}]
         ai_host.models.review_outputs = ([{'verdict': 'NO_EVIDENCE', 'passages': []}] if missing_review
             else [{'verdict': 'SUPPORTED', 'passages': [{'source': 1, 'quote': answer}]}])
-        response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
-            'tenant_id': str(tenant), 'conversation_id': conversation.json()['conversation_id'],
-            'external_actor_id': actor, 'user_message': question, 'retrieval_query': question,
-            'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [gold, silver],
-        })
-        assert response.status_code == 200, response.text
-        return response.json()
+        return await ai_host.answer(
+            tenant, [gold, silver],
+            question=question,
+            conversation_id=conversation.json()['conversation_id'],
+            external_actor_id=actor,
+        )
 
     first = await ask('Hội phí hạng Vàng là bao nhiêu?', 'Hội phí hạng Vàng là bao nhiêu?',
         'hạng Vàng', [1], gold_fee)
@@ -62,12 +60,12 @@ async def test_follow_up_reuses_correct_document_and_switches_topics(ai_host):
         await ContextIngestionService(ai_host.database, ai_host.settings).set_document_active(
             tenant, 'ASSOCIATION_DOCUMENT', str(tenant), silver, '1', False)
     before = len(ai_host.models.calls)
-    unavailable = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
-        'tenant_id': str(tenant), 'conversation_id': conversation.json()['conversation_id'],
-        'external_actor_id': actor, 'user_message': 'Vậy hạn đóng là khi nào?',
-        'retrieval_query': 'Vậy hạn đóng là khi nào?', 'source_types': ['ASSOCIATION_DOCUMENT'],
-        'association_document_ids': [gold, silver],
-    })
+    unavailable = await ai_host.ask(
+        tenant, [gold, silver],
+        question='Vậy hạn đóng là khi nào?',
+        conversation_id=conversation.json()['conversation_id'],
+        external_actor_id=actor,
+    )
     assert unavailable.status_code == 200, unavailable.text
     assert 'không còn trong các nguồn được phép đọc' in unavailable.json()['content']
     assert unavailable.json()['citations'] == []

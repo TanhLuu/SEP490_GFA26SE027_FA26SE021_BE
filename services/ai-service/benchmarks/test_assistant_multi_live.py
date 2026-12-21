@@ -4,19 +4,18 @@ import os
 
 import pytest
 
-from tests.integration.test_assistant_live import live_host as live_host,normalized,MODEL
+from benchmarks.test_assistant_live import live_host as live_host,normalized,MODEL
 
-pytestmark=[pytest.mark.integration,pytest.mark.skipif(not MODEL,reason='Opt-in local Ollama evaluation')]
+pytestmark=[pytest.mark.skipif(not MODEL,reason='Opt-in local Ollama evaluation')]
 
 
 async def ask(host,tenant,allowed,selected,question):
-    response=await host.client.post('/internal/ai/assistant/answer',headers=host.headers(tenant),json={
-        'tenant_id':str(tenant),'user_message':question,'retrieval_query':question,
-        'source_types':['ASSOCIATION_DOCUMENT'],'association_document_ids':allowed,
-        'document_selection_ids':selected,
-        'no_evidence_message':'Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.'})
-    assert response.status_code==200,response.text
-    body=response.json()
+    body = await host.answer(
+        tenant, allowed,
+        selected=selected,
+        question=question,
+        no_evidence_message='Tài liệu chưa cung cấp thông tin để trả lời câu hỏi này.',
+    )
     print(json.dumps({'case':question,'model':os.environ['BIZCONNECT_LIVE_MODEL'],'answer':body['content'],
         'citations':[(row['title'],row['external_document_id']) for row in body['citations']],
         'coverage':body.get('read_coverage')},ensure_ascii=False),flush=True)

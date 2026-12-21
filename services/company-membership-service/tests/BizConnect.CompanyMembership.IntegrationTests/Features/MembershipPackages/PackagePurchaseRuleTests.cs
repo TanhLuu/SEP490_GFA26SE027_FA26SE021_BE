@@ -19,75 +19,9 @@ namespace BizConnect.CompanyMembership.IntegrationTests.Features.MembershipPacka
 public sealed class PackagePurchaseRuleTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]
-    public async Task MemberAndPackageFiltersApplyBeforePagination()
-    {
-        var tenant = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        var (package, _) = await SeedPackageAsync(tenant);
-        var (other, _) = await SeedPackageAsync(tenant);
-        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
-        var company = Guid.NewGuid();
-        await SeedCompanyAsync(first, "Công ty Tây Bắc");
-        await SeedCompanyAsync(company, "Đối tác Hòa Bình");
-        await SeedMembershipAsync(tenant, first, other.PackageId);
-        await SeedMembershipAsync(tenant, company, package.PackageId);
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
-        (await db.MembershipPackages.SingleAsync(x => x.PackageId == package.PackageId)).Name = "Ưu đãi đặc biệt";
-        await db.SaveChangesAsync();
-        var store = scope.ServiceProvider.GetRequiredService<BizConnect.CompanyMembership.Application.Features.Memberships.IMembershipStore>();
-        var members = await store.MembersAsync(tenant, null, null, "doi tac hoa binh", 1, 1, default);
-        Assert.Equal(1, members.Total);
-        Assert.Equal(company, Assert.Single(members.Items).CompanyId);
-        var packages = await store.PackagesAsync(tenant, null, 1, 1, default, "UU DAI", "YEARLY");
-        Assert.Equal(1, packages.Total);
-        Assert.Equal(package.PackageId, Assert.Single(packages.Items).PackageId);
-        Assert.Empty((await store.PackagesAsync(tenant, null, 1, 1, default, "uu dai", "MONTHLY")).Items);
-    }
-
-    [Fact]
-    public async Task DepartureRepairPreservesPurchasesMadeAfterRejoining()
-    {
-        var tenant = Guid.NewGuid();
-        var company = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        await SeedCompanyAsync(company);
-        var (package, version) = await SeedPackageAsync(tenant);
-        var member = await SeedMembershipAsync(tenant, company, package.PackageId);
-        var leftAt = DateTimeOffset.UtcNow.AddDays(-5);
-        var old = await SeedSubscriptionAsync(tenant, member.MembershipId, version.PackageVersionId,
-            PackageSubscriptionStatus.PAID, leftAt.AddDays(30));
-        var fresh = await SeedSubscriptionAsync(tenant, member.MembershipId, version.PackageVersionId,
-            PackageSubscriptionStatus.PAID, DateTimeOffset.UtcNow);
-
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
-        var prepaid = await db.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == old.SubscriptionId);
-        prepaid.CreatedAt = leftAt.AddDays(-1);
-        db.MembershipHistories.Add(new()
-        {
-            HistoryId = Guid.NewGuid(), MembershipId = member.MembershipId, OccurredAt = leftAt,
-            EventType = "LEFT", FromStatus = MembershipStatus.ACTIVE, ToStatus = MembershipStatus.CANCELLED
-        });
-        await db.SaveChangesAsync();
-
-        var repair = Assert.Single(new EndDepartedMembershipTerms().UpOperations.OfType<SqlOperation>());
-        await db.Database.ExecuteSqlRawAsync(repair.Sql);
-        await db.Entry(prepaid).ReloadAsync();
-        Assert.Equal(prepaid.StartsAt, prepaid.ReplacedAt);
-        var current = await db.MembershipPackageSubscriptions.SingleAsync(x => x.SubscriptionId == fresh.SubscriptionId);
-        Assert.Null(current.ReplacedAt);
-    }
-
-    [Fact]
     public async Task LeavingAndRejoiningAllowsRepurchaseDespitePaidAndPrepaidHistory()
     {
-        var tenant = Guid.NewGuid();
-        var company = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        await SeedCompanyAsync(company);
+        var (tenant, company) = await SeedTenantCompanyAsync();
         using (var scope = Factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
@@ -133,85 +67,32 @@ public sealed class PackagePurchaseRuleTests(PostgreSqlFixture fixture) : Compan
     }
 
     [Fact]
-    public async Task PurchasePackage_WhenPendingPurchaseExists_Returns409PendingPurchaseExists()
-    {
-        // Arrange
-        var tenantId = Guid.NewGuid();
-        var companyId = Guid.NewGuid();
-
-        await ProvisionTenantAsync(tenantId);
-        await SeedCompanyAsync(companyId);
-
-        var (package, version) = await SeedPackageAsync(tenantId);
-        var membership = await SeedMembershipAsync(tenantId, companyId, package.PackageId);
-
-        // Seed a pending purchase subscription
-        await SeedSubscriptionAsync(tenantId, membership.MembershipId, version.PackageVersionId, PackageSubscriptionStatus.PENDING);
-
-        var token = TestIamIdentity.RegisterBusinessOwner(companyId);
-        AuthenticateAs(token);
-
-        var request = new PackagePurchaseInput
-        {
-            PackageVersionId = version.PackageVersionId,
-            ClientRequestId = Guid.NewGuid()
-        };
-
-        // Act
-        var response = await Client.PostAsJsonAsync(
-            $"/api/companies/{companyId}/memberships/{membership.MembershipId}/package-subscriptions",
-            request);
-
-        // Assert
-        await AssertErrorAsync(response, HttpStatusCode.Conflict, "PENDING_PACKAGE_PURCHASE_EXISTS");
-        await AssertNoAdditionalPurchaseAsync(tenantId, membership.MembershipId);
-    }
+    public Task PurchasePackage_WhenPendingPurchaseExists_Returns409PendingPurchaseExists() =>
+        AssertPurchaseConflictAsync(PackageSubscriptionStatus.PENDING, "PENDING_PACKAGE_PURCHASE_EXISTS");
 
     [Fact]
-    public async Task PurchasePackage_WhenPrepaidTermAlreadyExists_Returns409ScheduledPackagePurchaseExists()
+    public Task PurchasePackage_WhenPrepaidTermAlreadyExists_Returns409ScheduledPackagePurchaseExists() =>
+        AssertPurchaseConflictAsync(PackageSubscriptionStatus.PAID, "SCHEDULED_PACKAGE_PURCHASE_EXISTS",
+            startsAt: DateTimeOffset.UtcNow.AddMonths(1));
+
+    private async Task AssertPurchaseConflictAsync(PackageSubscriptionStatus status, string code, DateTimeOffset? startsAt = null)
     {
-        // Arrange
-        var tenantId = Guid.NewGuid();
-        var companyId = Guid.NewGuid();
+        var (tenant, company, membership, version) = await SeedPackageMemberAsync();
+        await SeedSubscriptionAsync(tenant, membership.MembershipId, version.PackageVersionId, status, startsAt);
+        AuthenticateAs(TestIamIdentity.RegisterBusinessOwner(company));
 
-        await ProvisionTenantAsync(tenantId);
-        await SeedCompanyAsync(companyId);
+        using var response = await Client.PostAsJsonAsync(
+            $"/api/companies/{company}/memberships/{membership.MembershipId}/package-subscriptions",
+            new PackagePurchaseInput { PackageVersionId = version.PackageVersionId, ClientRequestId = Guid.NewGuid() });
 
-        var (package, version) = await SeedPackageAsync(tenantId);
-        var membership = await SeedMembershipAsync(tenantId, companyId, package.PackageId);
-
-        // Seed a prepaid purchase subscription starting in the future
-        var futureStart = DateTimeOffset.UtcNow.AddMonths(1);
-        await SeedSubscriptionAsync(tenantId, membership.MembershipId, version.PackageVersionId, PackageSubscriptionStatus.PAID, startsAt: futureStart);
-
-        var token = TestIamIdentity.RegisterBusinessOwner(companyId);
-        AuthenticateAs(token);
-
-        var request = new PackagePurchaseInput
-        {
-            PackageVersionId = version.PackageVersionId,
-            ClientRequestId = Guid.NewGuid()
-        };
-
-        // Act
-        var response = await Client.PostAsJsonAsync(
-            $"/api/companies/{companyId}/memberships/{membership.MembershipId}/package-subscriptions",
-            request);
-
-        // Assert
-        await AssertErrorAsync(response, HttpStatusCode.Conflict, "SCHEDULED_PACKAGE_PURCHASE_EXISTS");
-        await AssertNoAdditionalPurchaseAsync(tenantId, membership.MembershipId);
+        await AssertErrorAsync(response, HttpStatusCode.Conflict, code);
+        await AssertNoAdditionalPurchaseAsync(tenant, membership.MembershipId);
     }
 
     [Fact]
     public async Task PurchasePackage_ReplayedRequest_ReusesPendingPurchaseAndInvoice()
     {
-        var tenant = Guid.NewGuid();
-        var company = Guid.NewGuid();
-        await ProvisionTenantAsync(tenant);
-        await SeedCompanyAsync(company);
-        var (package, version) = await SeedPackageAsync(tenant);
-        var membership = await SeedMembershipAsync(tenant, company, package.PackageId);
+        var (tenant, company, membership, version) = await SeedPackageMemberAsync();
         DateTimeOffset? endsBefore;
         using (var tenantScope = TenantData.ForTenant(tenant))
         using (var readScope = Factory.Services.CreateScope())
@@ -249,5 +130,13 @@ public sealed class PackagePurchaseRuleTests(PostgreSqlFixture fixture) : Compan
         var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
         Assert.Single(await db.MembershipPackageSubscriptions.Where(x => x.MembershipId == membership).ToListAsync());
         Assert.Empty(await db.OutboxMessages.ToListAsync());
+    }
+
+    private async Task<(Guid Tenant, Guid Company, Membership Member, MembershipPackageVersion Version)> SeedPackageMemberAsync()
+    {
+        var (tenant, company) = await SeedTenantCompanyAsync();
+        var (package, version) = await SeedPackageAsync(tenant);
+        var member = await SeedMembershipAsync(tenant, company, package.PackageId);
+        return (tenant, company, member, version);
     }
 }

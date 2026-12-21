@@ -9,9 +9,9 @@ from uuid import uuid4
 import pytest
 from docx import Document
 
-from tests.documents.files import docx_bytes, table_file, marked
+from tests.documents.files import docx_bytes
 from tests.integration.conftest import ANSWER
-from tests.integration.file_pipeline import upload, stored
+from tests.integration.file_pipeline import membership_fees_docx, upload, stored
 from tests.documents.word_structure import define_list, listed, reference
 
 
@@ -49,23 +49,10 @@ async def test_actual_file_upload_indexes_and_answers_with_original_document_cit
     ai_host.models.review_outputs = [
         {"verdict": "SUPPORTED", "passages": [{"source": 1, "quote": quote}]}
     ]
-    response = await ai_host.client.post(
-        "/internal/ai/assistant/answer",
-        headers=ai_host.headers(tenant),
-        json={
-            "tenant_id": str(tenant),
-            "user_message": "Hội phí gia nhập lần đầu là bao nhiêu?"
-            if kind == "doc"
-            else "Hội phí hằng năm là bao nhiêu?",
-            "retrieval_query": "Hội phí gia nhập lần đầu là bao nhiêu?"
-            if kind == "doc"
-            else "Hội phí hằng năm là bao nhiêu?",
-            "source_types": ["ASSOCIATION_DOCUMENT"],
-            "association_document_ids": [identity],
-        },
+    body = await ai_host.answer(
+        tenant, [identity],
+        question='Hội phí gia nhập lần đầu là bao nhiêu?' if kind == 'doc' else 'Hội phí hằng năm là bao nhiêu?',
     )
-    assert response.status_code == 200, response.text
-    body = response.json()
     assert answer in body["content"] and not body["no_evidence"]
     assert {row["external_document_id"] for row in body["citations"]} == {identity}
     assert quote in body["citations"][0]["excerpt"]
@@ -75,21 +62,7 @@ async def test_multirow_table_upload_retains_company_year_and_price_together_in_
     ai_host,
 ):
     tenant = await ai_host.tenant()
-    document, table = table_file(
-        [
-            ["Doanh nghiệp", "Hội phí", ""],
-            ["", "", ""],
-            ["An Bình", "2.000.000 đồng", "3.000.000 đồng"],
-            ["Hòa Phát", "4.000.000 đồng", "5.000.000 đồng"],
-        ]
-    )
-    table.cell(0, 1).merge(table.cell(0, 2)).text = "Hội phí"
-    table.cell(0, 0).merge(table.cell(1, 0)).text = "Doanh nghiệp"
-    table.cell(1, 1).text = "2025"
-    table.cell(1, 2).text = "2026"
-    marked(table.rows[0])
-    marked(table.rows[1])
-    response, _ = await upload(ai_host, tenant, docx_bytes(document), "fees.docx", MIME)
+    response, _ = await upload(ai_host, tenant, membership_fees_docx(), "fees.docx", MIME)
     assert response.status_code == 200, response.text
     text, counts = await stored(ai_host, tenant)
     assert counts[1] == counts[2] > 0
@@ -131,29 +104,28 @@ async def test_upload_retries_do_not_duplicate_chunks_and_new_version_supersedes
     assert "3000000" in response.json()["content"]
 
 
-@pytest.mark.parametrize(
-    "failure,status,code",
-    [
-        ("wrong_tenant", 403, "AI_AUTH_CALLER_FORBIDDEN"),
-        ("wrong_source", 403, "AI_AUTH_CALLER_FORBIDDEN"),
-        ("wrong_writer", 403, "AI_AUTH_CALLER_FORBIDDEN"),
-        ("pdf", 415, "AI_DOCUMENT_UNSUPPORTED_TYPE"),
-        ("mime", 415, "AI_DOCUMENT_UNSUPPORTED_TYPE"),
-        ("renamed_docx", 422, "AI_DOCUMENT_INVALID_FILE"),
-        ("corrupt_doc", 422, "AI_DOCUMENT_INVALID_FILE"),
-        ("empty", 422, "AI_DOCUMENT_TEXT_NOT_FOUND"),
-        ("pages", 413, "AI_DOCUMENT_TOO_MANY_PAGES"),
-        ("bytes", 413, "AI_DOCUMENT_FILE_TOO_LARGE"),
-        ("unknown_field", 400, "AI_DOCUMENT_INVALID_FILE"),
-        ("encoding", 422, "AI_DOCUMENT_INVALID_ENCODING"),
-        ("missing_note", 422, "AI_DOCUMENT_INVALID_FILE"),
-        ("unknown_numbering", 422, "AI_DOCUMENT_UNSUPPORTED_STRUCTURE"),
-    ],
-)
-async def test_rejected_uploads_never_write_context_or_call_models(
-    ai_host, failure, status, code
-):
+@pytest.mark.parametrize("failures,status,code", [
+    (("wrong_tenant", "wrong_source", "wrong_writer"), 403, "AI_AUTH_CALLER_FORBIDDEN"),
+    (("pdf", "mime"), 415, "AI_DOCUMENT_UNSUPPORTED_TYPE"),
+    (("renamed_docx", "corrupt_doc", "missing_note"), 422, "AI_DOCUMENT_INVALID_FILE"),
+    (("empty",), 422, "AI_DOCUMENT_TEXT_NOT_FOUND"),
+    (("pages",), 413, "AI_DOCUMENT_TOO_MANY_PAGES"),
+    (("bytes",), 413, "AI_DOCUMENT_FILE_TOO_LARGE"),
+    (("unknown_field",), 400, "AI_DOCUMENT_INVALID_FILE"),
+    (("encoding",), 422, "AI_DOCUMENT_INVALID_ENCODING"),
+    (("unknown_numbering",), 422, "AI_DOCUMENT_UNSUPPORTED_STRUCTURE"),
+], ids=lambda value: "-".join(value) if isinstance(value, tuple) else None)
+async def test_rejected_uploads_never_write_context_or_call_models(ai_host, failures, status, code):
     tenant = await ai_host.tenant()
+    for failure in failures:
+        response = await rejected_upload(ai_host, tenant, failure)
+        assert response.status_code == status, (failure, response.text)
+        assert response.json()["code"] == code, (failure, response.text)
+        assert (await stored(ai_host, tenant))[1] == (0, 0, 0), failure
+        assert not ai_host.models.calls, failure
+
+
+async def rejected_upload(ai_host, tenant, failure):
     metadata = {}
     headers = None
     data = ANSWER.encode()
@@ -203,10 +175,7 @@ async def test_rejected_uploads_never_write_context_or_call_models(
     response, _ = await upload(
         ai_host, tenant, data, name, mime, headers=headers, metadata=metadata
     )
-    assert response.status_code == status, response.text
-    assert response.json()["code"] == code, response.text
-    assert (await stored(ai_host, tenant))[1] == (0, 0, 0)
-    assert not ai_host.models.calls
+    return response
 
 
 async def test_docx_limit_counts_file_bytes_without_multipart_headers(ai_host):

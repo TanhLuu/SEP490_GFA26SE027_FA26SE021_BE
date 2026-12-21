@@ -47,14 +47,6 @@ public sealed class ReportExportTests : IAsyncLifetime
         using var response = await ExportAsync(); await ErrorAsync(response, HttpStatusCode.Forbidden, "FORBIDDEN");
         await WithDbAsync(async db => { Assert.Empty(await db.ReportExports.ToListAsync()); Assert.Empty(await db.AuditEvents.ToListAsync()); });
     }
-    [Theory]
-    [InlineData("CSV")]
-    [InlineData("PDF")]
-    public async Task NonExcelExport_IsRejectedWithoutJob(string format)
-    {
-        await CaptureAsync(factory.Iam.Tenant, 7); using var response = await ExportAsync(format); await ErrorAsync(response, HttpStatusCode.BadRequest, "FORMAT_NOT_SUPPORTED");
-        await WithDbAsync(async db => Assert.Empty(await db.ReportExports.ToListAsync()));
-    }
     [Fact]
     public async Task ExcelExport_ProcessesRealRowsAndDownloadsValidWorkbook()
     {

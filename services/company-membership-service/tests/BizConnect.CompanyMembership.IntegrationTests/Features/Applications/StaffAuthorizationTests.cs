@@ -14,11 +14,7 @@ public sealed class StaffAuthorizationTests(PostgreSqlFixture fixture) : Company
     public async Task StaffWithoutPermission_ApprovingApplication_Returns403()
     {
         // Arrange
-        var tenantId = Guid.NewGuid();
-        var companyId = Guid.NewGuid();
-
-        await ProvisionTenantAsync(tenantId);
-        await SeedCompanyAsync(companyId);
+        var (tenantId, companyId) = await SeedTenantCompanyAsync();
 
         var application = await SeedApplicationAsync(tenantId, companyId, status: MembershipApplicationStatus.SUBMITTED);
 

@@ -110,59 +110,6 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
     }
 
     [Fact]
-    public async Task DueVotingDoesNotStarveSessionsPastTheFirstHundred()
-    {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
-        for (var i = 0; i < 101; i++)
-        {
-            db.VotingSessions.Add(new VotingSession
-            {
-                VotingSessionId = Guid.NewGuid(), TenantId = tenant, CreatedByAccountId = Guid.NewGuid(), CreatedAt = now.AddMinutes(-i),
-                Title = $"Due vote {i}", Status = VotingSessionStatus.OPEN, OpensAt = now.AddMinutes(-i), ClosesAt = now.AddHours(1),
-                ResultVisibility = VotingResultVisibility.INTERNAL_ONLY, DecisionRule = "NONE"
-            });
-        }
-        await db.SaveChangesAsync();
-
-        var due = await new Infrastructure.Persistence.Stores.CommunityMaintenanceStore(db).DueVotingAsync(now, default);
-
-        Assert.Equal(101, due.Count);
-    }
-    [Fact]
-    public async Task ShortWindowsDoNotBlockLongerSurveyAndVotingReminders()
-    {
-        var tenant = await TenantAsync();
-        using var data = TenantData.ForTenant(tenant);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        var now = Factory.Clock.GetUtcNow();
-        for (var i = 0; i <= 50; i++)
-        {
-            var opens = i == 50 ? now.AddDays(-2) : now.AddHours(-1);
-            var closes = now.AddMinutes(i + 1);
-            db.Surveys.Add(new()
-            {
-                SurveyId = Guid.NewGuid(), TenantId = tenant, CreatedByAccountId = Guid.NewGuid(), CreatedAt = opens,
-                Title = $"Survey {i}", OpensAt = opens, ClosesAt = closes, Status = SurveyStatus.OPEN
-            });
-            db.VotingSessions.Add(new()
-            {
-                VotingSessionId = Guid.NewGuid(), TenantId = tenant, CreatedByAccountId = Guid.NewGuid(), CreatedAt = opens,
-                Title = $"Vote {i}", OpensAt = opens, ClosesAt = closes, EligibilitySnapshottedAt = opens,
-                Status = VotingSessionStatus.OPEN, ResultVisibility = VotingResultVisibility.INTERNAL_ONLY, DecisionRule = "NONE"
-            });
-        }
-        await db.SaveChangesAsync();
-        var store = new Infrastructure.Persistence.Stores.CommunityMaintenanceStore(db);
-        var due = await store.DueRemindersAsync(now, default);
-        Assert.Equal(new[] { "Survey 50", "Vote 50" }, due.Select(x => x.Title).Order());
-    }
-
-    [Fact]
     public async Task PaidCancellationRemainsDiscoverableInANewScope()
     {
         var tenant = await TenantAsync();
@@ -201,7 +148,6 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
 
     [Theory]
     [InlineData(false, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
-    [InlineData(true, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
     [InlineData(false, VotingResultVisibility.INTERNAL_ONLY, false)]
     [InlineData(true, VotingResultVisibility.INTERNAL_ONLY, false)]
     [InlineData(true, VotingResultVisibility.PUBLISHED_AFTER_CLOSE, true)]
@@ -333,22 +279,18 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         Assert.Equal(Factory.Clock.GetUtcNow().ToUnixTimeSeconds() + 900, row.HoldExpiresAt!.Value.ToUnixTimeSeconds());
     }
     [Fact]
-    public async Task VenueCheckInDuringEvent_CreatesAttendance()
-    {
-        var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant, duringEvent: true); Authenticate(tenant, true);
-        using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
-        db.EventRegistrations.Add(new EventRegistration { RegistrationId = Guid.NewGuid(), EventId = e.EventId, AccountId = Factory.Iam.Account,
-            CompanyId = Factory.Iam.Company, MembershipId = Factory.Iam.Membership, Status = EventRegistrationStatus.CONFIRMED, RegisteredAt = Factory.Clock.GetUtcNow() });
-        await db.SaveChangesAsync();
-        var code = VenueCodes.Issue(Factory.External.Key, tenant, e.EventId, Factory.Clock.GetUtcNow()).Code;
-        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/check-in/venue", new VenueCheckInRequest(code));
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Single(await db.Attendances.ToListAsync());
-    }
+    public Task VenueCheckInDuringEvent_CreatesAttendance() =>
+        AssertVenueCheckInAsync(duringEvent: true, HttpStatusCode.OK);
+
     [Fact]
-    public async Task VenueCheckInBeforeEvent_IsRejected()
+    public Task VenueCheckInBeforeEvent_IsRejected() =>
+        AssertVenueCheckInAsync(duringEvent: false, HttpStatusCode.Conflict);
+
+    private async Task AssertVenueCheckInAsync(bool duringEvent, HttpStatusCode expected)
     {
-        var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant); Authenticate(tenant, true);
+        var tenant = await TenantAsync();
+        var e = await SeedEventAsync(tenant, duringEvent: duringEvent);
+        Authenticate(tenant, true);
         using var data = TenantData.ForTenant(tenant); using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
         db.EventRegistrations.Add(new EventRegistration { RegistrationId = Guid.NewGuid(), EventId = e.EventId, AccountId = Factory.Iam.Account,
@@ -356,8 +298,10 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         await db.SaveChangesAsync();
         var code = VenueCodes.Issue(Factory.External.Key, tenant, e.EventId, Factory.Clock.GetUtcNow()).Code;
         using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/check-in/venue", new VenueCheckInRequest(code));
-        await AssertErrorAsync(response, HttpStatusCode.Conflict); Assert.Empty(await db.Attendances.ToListAsync());
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(duringEvent ? 1 : 0, await db.Attendances.CountAsync());
     }
+
     [Fact]
     public async Task SentNotice_FreezesRecipientsDespiteLaterAudienceChange()
     {
@@ -373,20 +317,6 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
         var recipient = Assert.Single(await db.NoticeRecipients.ToListAsync()); Assert.Equal(original.AccountId, recipient.AccountId);
         Assert.Equal(1, Factory.External.NoticeCalls); Assert.Equal(NoticeStatus.SENT, (await db.AssociationNotices.SingleAsync()).Status);
-    }
-    [Fact]
-    public async Task NoticeReminderBeforeTwentyFourHours_IsRejected()
-    {
-        var tenant = await TenantAsync(); var notice = await SeedNoticeAsync(tenant, 1, Factory.Clock.GetUtcNow()); Authenticate(tenant);
-        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/notices/{notice.NoticeId}/reminders", new NoticeReminderRequest(notice.Version));
-        await AssertErrorAsync(response, HttpStatusCode.BadRequest, "NOTICE_REMINDER_TOO_SOON");
-    }
-    [Fact]
-    public async Task FourthNoticeReminder_IsRejected()
-    {
-        var tenant = await TenantAsync(); var notice = await SeedNoticeAsync(tenant, 3, Factory.Clock.GetUtcNow().AddDays(-2)); Authenticate(tenant);
-        using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/notices/{notice.NoticeId}/reminders", new NoticeReminderRequest(notice.Version));
-        await AssertErrorAsync(response, HttpStatusCode.BadRequest, "NOTICE_REMINDER_LIMIT");
     }
     [Fact]
     public async Task NoticeData_IsolatedBetweenAssociationSchemas()

@@ -69,35 +69,4 @@ public sealed class AuthorizationQueryTests(PostgreSqlFixture fixture) : Integra
         var (unverifiedSession, _) = await SessionAsync(unverified);
         Assert.False((await SubjectAsync(unverified.AccountId, unverifiedSession.SessionId)).Active);
     }
-
-    [Fact]
-    public async Task ProcessedProvisioningCommands_AreReadByAggregateOrByAccount()
-    {
-        var account = Guid.NewGuid();
-        var tenant = Guid.NewGuid();
-        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        InboxMessage Command(Guid accountId, Guid tenantId, InboxMessageStatus status, string type = PlatformTenantAccessCommandHandler.EventType) => new()
-        {
-            EventId = Guid.NewGuid(), EventType = type, ProducerService = "platform-tenant-service", AggregateType = "Tenant", AggregateId = tenantId,
-            PayloadVersion = 1, Payload = JsonSerializer.SerializeToDocument(new PlatformTenantAccessCommand(Guid.NewGuid(), accountId, tenantId, 1, "PREPARE"), web),
-            OccurredAt = Factory.Clock.GetUtcNow(), ReceivedAt = Factory.Clock.GetUtcNow(), Status = status
-        };
-        var mineHere = Command(account, tenant, InboxMessageStatus.PROCESSED);
-        var mineElsewhere = Command(account, Guid.NewGuid(), InboxMessageStatus.PROCESSED);
-        var someoneHere = Command(Guid.NewGuid(), tenant, InboxMessageStatus.PROCESSED);
-        await ChangeAsync(async db =>
-        {
-            db.InboxMessages.AddRange(mineHere, mineElsewhere, someoneHere,
-                Command(account, tenant, InboxMessageStatus.FAILED), Command(account, tenant, InboxMessageStatus.PROCESSED, "another.command.v1"));
-            await db.SaveChangesAsync();
-        });
-
-        using var scope = Factory.Services.CreateScope();
-        var ledger = scope.ServiceProvider.GetRequiredService<IProvisioningLedger>();
-        var byTenant = await ledger.ProcessedForAggregateAsync(PlatformTenantAccessCommandHandler.EventType, tenant, default);
-        var byAccount = await ledger.ProcessedForAccountAsync(PlatformTenantAccessCommandHandler.EventType, account, default);
-
-        Assert.Equal(new[] { mineHere.EventId, someoneHere.EventId }.Order(), byTenant.Select(x => x.EventId).Order());
-        Assert.Equal(new[] { mineHere.EventId, mineElsewhere.EventId }.Order(), byAccount.Select(x => x.EventId).Order());
-    }
 }

@@ -40,6 +40,10 @@ public sealed class PayOsWebhookTests(PostgreSqlFixture fixture) : BillingIntegr
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await AssertSettledOnceAsync(invoice, intent);
+
+        using var replay = await Client.PostAsJsonAsync(Route, payload);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        await AssertSettledOnceAsync(invoice, intent);
     }
 
     [Fact]
@@ -47,11 +51,7 @@ public sealed class PayOsWebhookTests(PostgreSqlFixture fixture) : BillingIntegr
     {
         var (invoice, intent, payload) = await ArrangePaymentAsync(9002, 150000);
 
-        using var response = await Client.PostAsJsonAsync(Route, payload with { Signature = new string('0', 64) });
-
-        await AssertErrorAsync(response, HttpStatusCode.Unauthorized, "PAYOS_WEBHOOK_SIGNATURE_INVALID");
-        Assert.Equal(0, Factory.PayOsHandler.RequestCount);
-        await AssertUnchangedAsync(invoice, intent);
+        await AssertInvalidSignatureAsync(invoice, intent, payload with { Signature = new string('0', 64) });
     }
 
     [Fact]
@@ -60,11 +60,7 @@ public sealed class PayOsWebhookTests(PostgreSqlFixture fixture) : BillingIntegr
         var (invoice, intent, payload) = await ArrangePaymentAsync(9004);
         var changed = TestPayOsPayloads.Webhook(9004, 1, "TXN_9004");
 
-        using var response = await Client.PostAsJsonAsync(Route, changed with { Signature = payload.Signature });
-
-        await AssertErrorAsync(response, HttpStatusCode.Unauthorized, "PAYOS_WEBHOOK_SIGNATURE_INVALID");
-        Assert.Equal(0, Factory.PayOsHandler.RequestCount);
-        await AssertUnchangedAsync(invoice, intent);
+        await AssertInvalidSignatureAsync(invoice, intent, changed with { Signature = payload.Signature });
     }
 
     [Fact]
@@ -80,18 +76,6 @@ public sealed class PayOsWebhookTests(PostgreSqlFixture fixture) : BillingIntegr
         await AssertUnchangedAsync(invoice, intent);
     }
 
-    [Fact]
-    public async Task DuplicateWebhook_ProcessedOnlyOnce_DoesNotDuplicateReceiptOrTransaction()
-    {
-        var (invoice, intent, payload) = await ArrangePaymentAsync(9003, 300000);
-
-        using var first = await Client.PostAsJsonAsync(Route, payload);
-        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
-        using var second = await Client.PostAsJsonAsync(Route, payload);
-        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-
-        await AssertSettledOnceAsync(invoice, intent);
-    }
 
     [Fact]
     public async Task ConcurrentDuplicateWebhooks_SettleExactlyOnce()
@@ -123,6 +107,14 @@ public sealed class PayOsWebhookTests(PostgreSqlFixture fixture) : BillingIntegr
         using var retry = await Client.PostAsJsonAsync(Route, payload);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
         await AssertSettledOnceAsync(invoice, intent);
+    }
+
+    private async Task AssertInvalidSignatureAsync(Invoice invoice, PaymentIntent intent, TestWebhook payload)
+    {
+        using var response = await Client.PostAsJsonAsync(Route, payload);
+        await AssertErrorAsync(response, HttpStatusCode.Unauthorized, "PAYOS_WEBHOOK_SIGNATURE_INVALID");
+        Assert.Equal(0, Factory.PayOsHandler.RequestCount);
+        await AssertUnchangedAsync(invoice, intent);
     }
 
     private async Task AssertSettledOnceAsync(Invoice invoice, PaymentIntent intent)

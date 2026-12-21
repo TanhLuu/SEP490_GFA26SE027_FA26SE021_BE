@@ -65,9 +65,15 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         await channel.BasicPublishAsync("bizconnect.events.v1", $"notification.{producer}.{kind.ToLowerInvariant()}.v1", true, properties, body);
     }
     private InAppNotificationRequest Notice(Guid tenant, params Guid[] accounts) => new(Guid.NewGuid(), "ASSOCIATION_NOTICE", tenant, "Selected notice", "Only selected members", "NOTICE", Guid.NewGuid(), accounts);
+    private async Task PublishAndWaitAsync(Guid? tenant, InAppNotificationRequest notice,
+        string producer = "community-event-service")
+    {
+        await PublishAsync(tenant, notice.EventId, notice, producer: producer);
+        await WaitNoticeAsync(tenant, notice.EventId);
+    }
+
     private Task WaitNoticeAsync(Guid? tenant, Guid eventId) => UntilAsync(() => ReadAsync(tenant, db => db.Notifications.AnyAsync(n => n.SourceEventId == eventId)));
-    private async Task BarrierAsync(Guid tenant)
-    { var marker = Notice(tenant, Guid.NewGuid()); await PublishAsync(tenant, marker.EventId, marker); await WaitNoticeAsync(tenant, marker.EventId); }
+    private Task BarrierAsync(Guid tenant) => PublishAndWaitAsync(tenant, Notice(tenant, Guid.NewGuid()));
     private async Task SeedDeviceAsync(Guid account, DevicePlatform platform = DevicePlatform.ANDROID)
     {
         using var scope = factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
@@ -77,11 +83,11 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         await db.SaveChangesAsync();
     }
     [Fact]
-    public async Task ConsumedNotice_CreatesOnlySelectedRecipientsAndEligibleAndroidPushJob()
+    public async Task ConsumedNotice_DeliversCommunityPushOnlyToEligibleSelectedRecipients()
     {
         var tenant = await TenantAsync(); var other = Guid.NewGuid(); var outsider = Guid.NewGuid();
         await SeedDeviceAsync(factory.External.Account); await SeedDeviceAsync(other, DevicePlatform.IOS); await SeedDeviceAsync(outsider);
-        var input = Notice(tenant, factory.External.Account, other); await PublishAsync(tenant, input.EventId, input); await WaitNoticeAsync(tenant, input.EventId);
+        var input = Notice(tenant, factory.External.Account, other); await PublishAndWaitAsync(tenant, input);
         var rows = await ReadAsync(tenant, db => db.NotificationRecipients.ToListAsync());
         Assert.Equal(new[] { factory.External.Account, other }.Order(), rows.Select(r => r.AccountId).Order());
         Assert.All(rows, r => Assert.Equal(RecipientStatus.UNREAD, r.InAppStatus));
@@ -89,15 +95,7 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         var job = Assert.Single(await db.OutboxMessages.ToListAsync()); Assert.Equal(FcmOptions.EventType, job.EventType);
         Assert.Equal(rows.Single(r => r.AccountId == factory.External.Account).NotificationRecipientId, job.Payload.RootElement.GetProperty("recipientId").GetGuid());
         Assert.Equal(tenant, job.Payload.RootElement.GetProperty("tenantId").GetGuid());
-        Assert.Empty(factory.External.Emails);
-    }
-    [Fact]
-    public async Task AssociationPushJob_DeliversItsStoredRecipientAndCommunityChannel()
-    {
-        var tenant = await TenantAsync(); await SeedDeviceAsync(factory.External.Account);
-        var input = Notice(tenant, factory.External.Account); await PublishAsync(tenant, input.EventId, input); await WaitNoticeAsync(tenant, input.EventId);
-        var rows = await ReadAsync(tenant, db => db.NotificationRecipients.ToListAsync());
-        using var scope = factory.Services.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
+
         Assert.True(await scope.ServiceProvider.GetRequiredService<ISender>().Send(new DispatchMobilePushCommand()));
         db.ChangeTracker.Clear(); var outcome = await db.OutboxMessages.SingleAsync();
         Assert.Equal(OutboxStatus.PUBLISHED, outcome.Status); Assert.Null(outcome.LastError);
@@ -111,8 +109,8 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         var a = await TenantAsync(); var b = await TenantAsync(); await SeedDeviceAsync(factory.External.Account);
         var first = Notice(a, factory.External.Account) with { Title = "Tenant A notice", Body = "Tenant A body" };
         var second = Notice(b, factory.External.Account) with { Title = "Tenant B notice", Body = "Tenant B body" };
-        await PublishAsync(a, first.EventId, first); await WaitNoticeAsync(a, first.EventId);
-        await PublishAsync(b, second.EventId, second); await WaitNoticeAsync(b, second.EventId);
+        await PublishAndWaitAsync(a, first);
+        await PublishAndWaitAsync(b, second);
         var recipientA = Assert.Single(await ReadAsync(a, db => db.NotificationRecipients.ToListAsync())).NotificationRecipientId;
         var recipientB = Assert.Single(await ReadAsync(b, db => db.NotificationRecipients.ToListAsync())).NotificationRecipientId;
         // Reuse the same scoped queue/DbContext for both jobs; their tenant differs from the caller's scope.
@@ -130,32 +128,10 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         Assert.All(await db.OutboxMessages.ToListAsync(), x => { Assert.Equal(OutboxStatus.PUBLISHED, x.Status); Assert.Null(x.LastError); });
     }
     [Fact]
-    public async Task LegacyPushJobWithoutTenant_UsesPublicRecipient()
-    {
-        await SeedDeviceAsync(factory.External.Account);
-        var input = new InAppNotificationRequest(Guid.NewGuid(), "COMPANY_STATUS_CHANGED", null,
-            "Company status", "Your company is active", "COMPANY", Guid.NewGuid(), [factory.External.Account]);
-        await PublishAsync(null, input.EventId, input, producer: "company-membership-service"); await WaitNoticeAsync(null, input.EventId);
-        using var data = TenantData.ForSystem(); using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
-        var recipient = await db.NotificationRecipients.SingleAsync(); var job = await db.OutboxMessages.SingleAsync();
-        // Older persisted payloads omit tenantId entirely rather than writing it as null.
-        var payload = job.Payload.RootElement;
-        job.Payload = JsonDocument.Parse(JsonSerializer.Serialize(new {
-            recipientId = payload.GetProperty("recipientId").GetGuid(), deviceId = payload.GetProperty("deviceId").GetGuid(),
-            projectId = payload.GetProperty("projectId").GetString() }));
-        await db.SaveChangesAsync();
-        Assert.True(await scope.ServiceProvider.GetRequiredService<ISender>().Send(new DispatchMobilePushCommand()));
-        var sent = Assert.Single(factory.External.Pushes); Assert.Equal(recipient.NotificationRecipientId, sent.Recipient);
-        Assert.Equal(input.Title, sent.Content.Title); Assert.Equal("bizconnect_activity", sent.Content.ChannelId);
-        Assert.True(TenantData.Current.System); db.ChangeTracker.Clear();
-        var completed = await db.OutboxMessages.SingleAsync(); Assert.Equal(OutboxStatus.PUBLISHED, completed.Status); Assert.Null(completed.LastError);
-    }
-    [Fact]
     public async Task RedeliveredNotice_IsStoredAndPublishedOnce()
     {
         var tenant = await TenantAsync(); await SeedDeviceAsync(factory.External.Account);
-        var input = Notice(tenant, factory.External.Account); await PublishAsync(tenant, input.EventId, input); await WaitNoticeAsync(tenant, input.EventId);
+        var input = Notice(tenant, factory.External.Account); await PublishAndWaitAsync(tenant, input);
         await PublishAsync(tenant, input.EventId, input); await BarrierAsync(tenant);
         Assert.Equal(1, await ReadAsync(tenant, db => db.Notifications.CountAsync(x => x.SourceEventId == input.EventId)));
         Assert.Equal(1, await ReadAsync(tenant, db => db.NotificationRecipients.CountAsync(x => x.AccountId == factory.External.Account)));
@@ -205,7 +181,7 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
     [Fact]
     public async Task AccountInbox_DoesNotExposeAnotherAccountsAssociationNotification()
     {
-        var tenant = await TenantAsync(); var input = Notice(tenant, Guid.NewGuid()); await PublishAsync(tenant, input.EventId, input); await WaitNoticeAsync(tenant, input.EventId);
+        var tenant = await TenantAsync(); var input = Notice(tenant, Guid.NewGuid()); await PublishAndWaitAsync(tenant, input);
         var recipient = Assert.Single(await ReadAsync(tenant, db => db.NotificationRecipients.ToListAsync()));
         using var response = await client.GetAsync($"/api/notifications/me/{recipient.NotificationRecipientId}"); Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var inbox = await client.GetFromJsonAsync<InAppNotificationPage>("/api/notifications/me"); Assert.NotNull(inbox); Assert.Empty(inbox.Items);

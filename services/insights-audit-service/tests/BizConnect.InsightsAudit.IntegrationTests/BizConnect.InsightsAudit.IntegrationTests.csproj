@@ -23,4 +23,7 @@
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Domain/BizConnect.InsightsAudit.Domain.csproj" />
     <ProjectReference Include="../../src/BizConnect.InsightsAudit.Infrastructure/BizConnect.InsightsAudit.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../../../tests/Integration/PostgresTestDatabase.cs" Link="Fixtures/PostgresTestDatabase.cs" />
+  </ItemGroup>
 </Project>

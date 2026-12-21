@@ -64,7 +64,7 @@ From `services/ai-service`, with Docker and the named Ollama models already avai
 ```powershell
 $env:PYTHONUTF8='1'
 $env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
-.venv/Scripts/python.exe -B -m pytest tests/integration/test_assistant_live.py -q -s -p no:cacheprovider
+.venv/Scripts/python.exe -B -m pytest benchmarks/test_assistant_live.py -q -s -p no:cacheprovider
 Remove-Item Env:BIZCONNECT_LIVE_MODEL
 ```
 
@@ -120,7 +120,7 @@ Opt-in multi-document checks use the same local Ollama and isolated PostgreSQL s
 
 ```powershell
 $env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
-.venv/Scripts/python.exe -B -m pytest tests/integration/test_assistant_multi_live.py -q -s -p no:cacheprovider
+.venv/Scripts/python.exe -B -m pytest benchmarks/test_assistant_multi_live.py -q -s -p no:cacheprovider
 Remove-Item Env:BIZCONNECT_LIVE_MODEL
 ```
 
@@ -156,7 +156,7 @@ per scenario, facts at sections 41–79, a condition in the final section, and a
 
 ```powershell
 $env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
-.venv/Scripts/python.exe -B -m pytest tests/integration/test_assistant_long_live.py -q -s -p no:cacheprovider
+.venv/Scripts/python.exe -B -m pytest benchmarks/test_assistant_long_live.py -q -s -p no:cacheprovider
 Remove-Item Env:BIZCONNECT_LIVE_MODEL
 ```
 
@@ -187,7 +187,7 @@ every visual layout or distinguishing data from every unmarked textual header.
 ```powershell
 .venv/Scripts/python.exe -B -m pytest tests/documents tests/integration/test_document_files.py -q -p no:cacheprovider
 $env:BIZCONNECT_LIVE_MODEL='qwen3:4b-instruct-2507-q4_K_M'
-.venv/Scripts/python.exe -B -m pytest tests/integration/test_document_files_live.py -q -s -p no:cacheprovider
+.venv/Scripts/python.exe -B -m pytest benchmarks/test_document_files_live.py -q -s -p no:cacheprovider
 Remove-Item Env:BIZCONNECT_LIVE_MODEL
 ```
 

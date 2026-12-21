@@ -6,22 +6,21 @@ import pytest
 from docx import Document
 
 from tests.documents.files import docx_bytes, table_file, marked
-from tests.integration.file_pipeline import upload, stored
-from tests.integration.test_assistant_live import (
+from tests.integration.file_pipeline import membership_fees_docx, upload, stored
+from benchmarks.test_assistant_live import (
     live_host as live_host,
     normalized,
     MODEL,
 )
-from tests.integration.test_assistant_multi_live import ask
+from benchmarks.test_assistant_multi_live import ask
 from tests.documents.word_structure import reference, with_notes
 
 
 pytestmark = [
-    pytest.mark.integration,
     pytest.mark.skipif(not MODEL, reason="Opt-in local Ollama evaluation"),
 ]
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-DOC = Path(__file__).parents[1] / "fixtures/documents/membership-policy.doc"
+DOC = Path(__file__).parents[1] / "tests/fixtures/documents/membership-policy.doc"
 
 
 async def uploaded(host, tenant, data, name, mime, title):
@@ -30,6 +29,10 @@ async def uploaded(host, tenant, data, name, mime, title):
     text, counts = await stored(host, tenant, response.json()["document_id"])
     assert text and counts[1] == counts[2] > 0
     return identity, text
+
+
+async def ask_file(host, tenant, identity, question):
+    return await ask(host, tenant, [identity], [identity], question)
 
 
 async def test_live_txt_bom_refund_cutoff_is_preserved_through_actual_upload(live_host):
@@ -47,13 +50,7 @@ async def test_live_txt_bom_refund_cutoff_is_preserved_through_actual_upload(liv
         "text/plain",
         "Chính sách hoàn phí",
     )
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Hủy đúng ngày 20/12/2026 có được hoàn phí không?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Hủy đúng ngày 20/12/2026 có được hoàn phí không?")
     text = normalized(body["content"])
     assert "không" in text and "20/12/2026" in text, text
     assert body["citations"] and not body["no_evidence"]
@@ -71,13 +68,7 @@ async def test_live_genuine_binary_doc_distinguishes_program_lead_from_finance_l
         "application/msword",
         "Quy định hội viên Hòa Bình",
     )
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Ai phụ trách chương trình Cầu nối xanh?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Ai phụ trách chương trình Cầu nối xanh?")
     text = normalized(body["content"])
     assert "nguyễn thị lan" in text and "trần văn minh" not in text, text
     assert {row["external_document_id"] for row in body["citations"]} == {identity}
@@ -85,24 +76,10 @@ async def test_live_genuine_binary_doc_distinguishes_program_lead_from_finance_l
 
 async def test_live_multilevel_docx_table_keeps_company_year_and_price_bound(live_host):
     tenant = await live_host.tenant()
-    document, table = table_file(
-        [
-            ["Doanh nghiệp", "Hội phí", ""],
-            ["", "", ""],
-            ["An Bình", "2.000.000 đồng", "3.000.000 đồng"],
-            ["Hòa Phát", "4.000.000 đồng", "5.000.000 đồng"],
-        ]
-    )
-    table.cell(0, 1).merge(table.cell(0, 2)).text = "Hội phí"
-    table.cell(0, 0).merge(table.cell(1, 0)).text = "Doanh nghiệp"
-    table.cell(1, 1).text = "2025"
-    table.cell(1, 2).text = "2026"
-    marked(table.rows[0])
-    marked(table.rows[1])
     identity, text = await uploaded(
         live_host,
         tenant,
-        docx_bytes(document),
+        membership_fees_docx(),
         "fees.docx",
         MIME,
         "Hội phí theo doanh nghiệp và năm",
@@ -111,13 +88,7 @@ async def test_live_multilevel_docx_table_keeps_company_year_and_price_bound(liv
         "Doanh nghiệp: An Bình | Hội phí / 2025: 2.000.000 đồng | Hội phí / 2026: 3.000.000 đồng"
         in text
     )
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Doanh nghiệp An Bình đóng hội phí năm 2026 bao nhiêu?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Doanh nghiệp An Bình đóng hội phí năm 2026 bao nhiêu?")
     answer = normalized(body["content"])
     assert "an bình" in answer and "3000000" in answer, answer
     assert "5000000" not in answer, answer
@@ -138,13 +109,7 @@ async def test_live_headerless_docx_table_does_not_lose_first_company(live_host)
         "Hội phí doanh nghiệp năm 2026",
     )
     assert "Cột A: Công ty An Bình | Cột B: 2.000.000 đồng" in text
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Công ty An Bình đóng hội phí năm 2026 bao nhiêu?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Công ty An Bình đóng hội phí năm 2026 bao nhiêu?")
     answer = normalized(body["content"])
     assert "2000000" in answer and "3000000" not in answer, answer
     assert body["citations"] and not body["no_evidence"]
@@ -184,13 +149,7 @@ async def test_live_docx_table_near_end_of_long_file_remains_searchable(live_hos
         "Quy chế và hội phí doanh nghiệp",
     )
     assert (await stored(live_host, tenant))[1][1] >= 75
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Hội phí của doanh nghiệp An Bình năm 2026 là bao nhiêu?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Hội phí của doanh nghiệp An Bình năm 2026 là bao nhiêu?")
     answer = normalized(body["content"])
     assert "7000000" in answer and "9000000" not in answer, answer
     assert body["citations"] and not body["no_evidence"]
@@ -228,13 +187,7 @@ async def test_live_mixed_uploaded_formats_join_rules_without_losing_sources(liv
         "Hiệu lực hội viên",
     )
     ids = [a, b, c]
-    body = await ask(
-        live_host,
-        tenant,
-        ids,
-        ids,
-        "Tổng hợp từ tất cả tài liệu đã chọn: hồ sơ gia nhập cần giấy tờ gì, hội phí lần đầu bao nhiêu và khi nào hội viên có hiệu lực?",
-    )
+    body = await ask(live_host, tenant, ids, ids, "Tổng hợp từ tất cả tài liệu đã chọn: hồ sơ gia nhập cần giấy tờ gì, hội phí lần đầu bao nhiêu và khi nào hội viên có hiệu lực?")
     answer = normalized(body["content"])
     for value in (
         "đăng ký doanh nghiệp",
@@ -265,13 +218,7 @@ async def test_live_uploaded_table_does_not_invent_an_unknown_company_fee(live_h
         MIME,
         "Hội phí doanh nghiệp năm 2026",
     )
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Công ty Minh Long đóng hội phí năm 2026 bao nhiêu?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Công ty Minh Long đóng hội phí năm 2026 bao nhiêu?")
     assert body["no_evidence"] and not body["citations"], body["content"]
 
 
@@ -289,13 +236,7 @@ async def test_live_automatic_numbered_step_can_be_queried_by_its_number(live_ho
         live_host, tenant, docx_bytes(document), "steps.docx", MIME, "Các bước gia nhập"
     )
     assert "2. Thanh toán hội phí gia nhập lần đầu 2.000.000 đồng." in text
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Bước 2 của quy trình gia nhập yêu cầu làm gì và bao nhiêu tiền?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Bước 2 của quy trình gia nhập yêu cầu làm gì và bao nhiêu tiền?")
     answer = normalized(body["content"])
     assert "2000000" in answer and "thanh toán" in answer, answer
     assert body["citations"] and not body["no_evidence"]
@@ -317,13 +258,7 @@ async def test_live_refund_qualification_in_footnote_is_not_lost(live_host):
         live_host, tenant, data, "refund.docx", MIME, "Quy định hoàn phí và chú thích"
     )
     assert "[Chú thích:" in text and "không được hoàn phí" in text
-    body = await ask(
-        live_host,
-        tenant,
-        [identity],
-        [identity],
-        "Hủy đúng ngày 20/12/2026 có được hoàn phí không?",
-    )
+    body = await ask_file(live_host, tenant, identity, "Hủy đúng ngày 20/12/2026 có được hoàn phí không?")
     answer = normalized(body["content"])
     assert "không" in answer and "20/12/2026" in answer, answer
     assert body["citations"] and not body["no_evidence"]

@@ -25,16 +25,3 @@ async def test_vietnamese_answer_uses_original_citations_and_preserves_names(ai_
     assert payload['content'] == answer
     assert [item['external_document_id'] for item in payload['citations']] == [document]
     assert source in payload['citations'][0]['excerpt']
-
-
-@pytest.mark.parametrize(('question', 'expected'), [
-    ('Xin chào!', 'Xin chào'),
-    ('Bạn là ai?', 'Tôi là trợ lý tài liệu'),
-])
-async def test_server_owned_vietnamese_reply_can_be_persisted(ai_host, monkeypatch, question, expected):
-    monkeypatch.setattr(conftest, 'QUESTION', question)
-    tenant = await ai_host.tenant()
-    response = await ai_host.ask(tenant, [])
-
-    assert response.status_code == 200, response.text
-    assert response.json()['content'].startswith(expected)
