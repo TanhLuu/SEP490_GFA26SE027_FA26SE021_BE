@@ -55,7 +55,7 @@ public sealed record MatchingCompany(Guid CompanyId, string DisplayName, string 
 public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string Title, string Description, Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null, long SourceVersion = 0,
     string? PackContentUnitName = null, string? CategoryCode = null, string? CategoryName = null,
     string? ParentCategoryName = null, string? ParentCategoryCode = null);
-/// <param name="Specification">The partner's own product specification, shown beside the subject's; not compared.</param>
+/// <param name="Specification">The partner's own product specification, shown beside the subject's; its measured values are compared as the SPEC trade condition.</param>
 public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null, long SourceVersion = 0);
 /// <summary>A catalog unit with its standard conversion (one unit = <paramref name="FactorToBase"/> base units).</summary>
 public sealed record MatchingUnit(Guid UnitId, string Name, Guid? BaseUnitId = null, decimal? FactorToBase = null);
@@ -171,7 +171,7 @@ public static class MatchingText
     public static string CandidateSetVersion(IEnumerable<MatchingCompany> tenantCandidates, IEnumerable<Guid> excluded)
     {
         // Re-evaluate cached lists after changing trade normalization and pair verification.
-        var text = new StringBuilder("direct-product-v3\n");
+        var text = new StringBuilder("core-product-v4\n");
         foreach (var company in tenantCandidates.OrderBy(x => x.CompanyId))
             text.Append(company.CompanyId.ToString("N")).Append(':').Append(ProfileVersion(company)).Append('\n');
         text.Append('|');

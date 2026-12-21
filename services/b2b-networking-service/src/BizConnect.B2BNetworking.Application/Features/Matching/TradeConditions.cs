@@ -3,8 +3,9 @@ using static BizConnect.B2BNetworking.Application.Features.Matching.TradeFormat;
 
 namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
-/// <summary>One trade term of a recommendation compared with the related post: Code is PRICE, QUANTITY, MIN_ORDER or TIME; Status is MET, NOT_MET or UNKNOWN; Detail explains it in Vietnamese.</summary>
-public sealed record TradeCondition(string Code, string Status, string Detail);
+/// <summary>One trade term of a recommendation compared with the related post: Code is PRICE, QUANTITY, MIN_ORDER, TIME, LOCATION or SPEC; Status is MET, NOT_MET or UNKNOWN; Detail explains it in Vietnamese.</summary>
+/// <param name="Share">For a quantity NOT_MET, the share of the viewer's amount the partner covers (0..1); used for ordering (<see cref="TradeFit"/>).</param>
+public sealed record TradeCondition(string Code, string Status, string Detail, double? Share = null);
 
 /// <summary>
 /// Compares the structured trade terms of a post with the opposite-direction post of a recommended partner, from the
@@ -12,14 +13,16 @@ public sealed record TradeCondition(string Code, string Status, string Detail);
 /// the whole offer. Shown next to the content relevance, never merged into one "match percentage". Quantities and unit
 /// prices are converted through packaging and standard units (<see cref="UnitConversion"/>); values that still cannot be
 /// compared (missing data, a different pricing basis, units of another kind) are UNKNOWN, never NOT_MET. A lot price
-/// (TOTAL) is never split into a unit price. Places are not compared.
+/// (TOTAL) is never split into a unit price. Places are compared by province or city only (LOCATION). Measured
+/// specifications of the two posts are compared by <see cref="Specifications"/> (SPEC), only when both state a measure
+/// of the same kind.
 /// </summary>
 public static class TradeConditions
 {
     public const string Met = "MET", NotMet = "NOT_MET", Unknown = "UNKNOWN";
 
     public static IReadOnlyList<TradeCondition> Evaluate(string subjectDirection, BusinessNeedTradeDetails? subject,
-        string? subjectUnit, MatchingPost? post, IReadOnlyDictionary<Guid, MatchingUnit>? units = null)
+        string? subjectUnit, MatchingPost? post, IReadOnlyDictionary<Guid, MatchingUnit>? units = null, string? subjectTitle = null)
     {
         if (post is null || subjectDirection is not ("BUY" or "SELL")) return [];
         var catalog = units ?? UnitConversion.NoUnits;
@@ -27,6 +30,9 @@ public static class TradeConditions
         var conditions = new List<TradeCondition> { Price(view), Quantity(view) };
         if (MinOrder(view) is { } minimum) conditions.Add(minimum);
         conditions.Add(Time(view));
+        conditions.Add(Location(view));
+        if (Specifications.Compare(subjectTitle, subject?.Specification, post.Title, post.Trade?.Specification) is { } specification)
+            conditions.Add(specification);
         return conditions;
     }
 
@@ -98,13 +104,14 @@ public static class TradeConditions
             return new("QUANTITY", Unknown, view.UnitMismatch);
         var converted = theirs * ratio;
         var their = view.TheirAmount(theirs, ratio);
+        var share = mine > 0 ? (double)Math.Min(1m, converted / mine) : 0;
         if (view.Buying)
             return converted >= mine
                 ? new("QUANTITY", Met, $"Bên bán có {their}, đáp ứng nhu cầu {Amount(mine, view.MyUnit)}.")
-                : new("QUANTITY", NotMet, $"Bên bán có {their}, đáp ứng {Percent(converted, mine)}% nhu cầu {Amount(mine, view.MyUnit)}.");
+                : new("QUANTITY", NotMet, $"Bên bán có {their}, đáp ứng {Percent(converted, mine)}% nhu cầu {Amount(mine, view.MyUnit)}.", share);
         return converted >= mine
             ? new("QUANTITY", Met, $"Bên mua cần {their}, đủ để mua hết {Amount(mine, view.MyUnit)} của bạn.")
-            : new("QUANTITY", NotMet, $"Bên mua cần {their}; bạn bán được {Percent(converted, mine)}%, còn dư {Amount(mine - converted, view.MyUnit)}.");
+            : new("QUANTITY", NotMet, $"Bên mua cần {their}; bạn bán được {Percent(converted, mine)}%, còn dư {Amount(mine - converted, view.MyUnit)}.", share);
     }
 
     /// <summary>Only when the selling post states a minimum order; no UNKNOWN noise otherwise.</summary>
@@ -141,6 +148,29 @@ public static class TradeConditions
         return overlap
             ? new("TIME", Met, "Khoảng thời gian của hai bên có giao nhau.")
             : new("TIME", NotMet, "Khoảng thời gian của hai bên không giao nhau.");
+    }
+
+    /// <summary>
+    /// Same province or city: the last part of "Quận 7, TP. Hồ Chí Minh". Districts are not compared, since delivery
+    /// within one city is the norm for the association's members.
+    /// </summary>
+    private static TradeCondition Location(Sides view)
+    {
+        var (mine, theirs) = (Province(view.Mine?.Location), Province(view.Theirs?.Location));
+        if (mine is null || theirs is null)
+            return new("LOCATION", Unknown, Missing(mine is null, theirs is null, "khu vực"));
+        return mine.Value.Key == theirs.Value.Key
+            ? new("LOCATION", Met, $"Hai bên cùng ở {theirs.Value.Name}.")
+            : new("LOCATION", NotMet, $"Bài của bạn ở {mine.Value.Name}, bài của đối tác ở {theirs.Value.Name}.");
+    }
+
+    private static (string Key, string Name)? Province(string? location)
+    {
+        var name = location?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var key = string.Join(' ', ProductTitles.Words(name).Where(x => x is not ("tp" or "thanh" or "pho" or "tinh")));
+        if (key is "hcm" or "sai gon") key = "ho chi minh";
+        return key.Length == 0 ? null : (key, name);
     }
 
     /// <summary>Says whose post lacks the value, so the owner knows whether to complete their own post.</summary>

@@ -22,7 +22,9 @@ public static class MatchingPolicy
     public static void Need(BusinessNeed need, Guid tenant, bool eligibleOwner, DateTimeOffset now)
     {
         if (tenant == Guid.Empty) throw new RequestFailure(400, "MATCHING_TENANT_REQUIRED");
-        if (need.Status != BusinessNeedStatus.ACTIVE || need.ExpiresAt is null || need.ExpiresAt <= now)
+        // Partners are matched on the post's own delivery window too, as they are (MatchingContextStore).
+        if (need.Status != BusinessNeedStatus.ACTIVE || need.ExpiresAt is null || need.ExpiresAt <= now
+            || need.RequiredUntil is { } until && until <= now)
             throw new RequestFailure(409, "MATCHING_NEED_NOT_EFFECTIVE");
         if (!eligibleOwner || !need.Scopes.Any(x => x.TenantId == tenant))
             throw new RequestFailure(403, "MATCHING_NEED_TENANT_SCOPE_REQUIRED");

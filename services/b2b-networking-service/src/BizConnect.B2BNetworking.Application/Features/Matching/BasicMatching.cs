@@ -6,10 +6,17 @@ namespace BizConnect.B2BNetworking.Application.Features.Matching;
 
 /// <summary>
 /// Partner ranking without the AI Service, used while it is off, unreachable, too slow or answering invalid data.
-/// It compares the product words of the subject (title and specification first, description far less) with each
+/// It compares the product words of the subject (title first, specification half, description far less) with each
 /// candidate's opposite post. A word used by many posts of the association (delivery, VAT, quality…) weighs little and
-/// cannot make a pair on its own: a pair needs a shared, distinctive product word, and a known category conflict
-/// excludes it. Candidates are the context's own, so membership, association scope, exclusions and post validity were
+/// cannot make a pair on its own: a pair needs a shared, distinctive product word. The subject's own title words are
+/// never boilerplate, even when most posts of the association trade the same product, and a word with digits
+/// ("150gsm") is a specification, not a product, so it cannot make a pair alone. The title and category rules shared
+/// with the AI Service (<see cref="ProductTitles"/>) apply, and two titles naming different grades ("PP" and "HDPE")
+/// are different items (<see cref="ProductTitles.GradesAgree"/>), as is something made for the item ("pin cho chuột",
+/// <see cref="ProductTitles.AccessoryMismatch"/>). Without a model it can still offer an item that only
+/// shares words with the subject ("lô điện thoại cũ" for "cục sạc điện thoại"): requiring both titles to lead with the
+/// same word was tried and rejected, since it lost six correct offers ("nhận kéo container", "hộp carton") of the
+/// matching benchmark for one wrong offer removed. Candidates are the context's own, so membership, association scope, exclusions and post validity were
 /// already applied; nothing here reads the database. Results are labelled <see cref="ScoreKind"/>, never as AI-verified.
 /// </summary>
 public static class BasicMatching
@@ -20,6 +27,7 @@ public static class BasicMatching
     public const double MinScore = 0.35;
     private const double LeafBonus = 0.2;
     private const double PhraseWeight = 1.5;
+    private const double SpecificationWeight = 0.5;
     private const double DescriptionWeight = 0.3;
     private const double DescriptionHitWeight = 0.5;
 
@@ -37,7 +45,11 @@ public static class BasicMatching
         var subject = context.Subject;
         var empty = new AiMatchingResult(context.TenantId, subject.SubjectType, subject.SubjectId, []);
         var opposite = subject.Classification switch { "BUY" => "SELL", "SELL" => "BUY", _ => null };
-        var product = Terms($"{subject.Title} {subject.Trade?.Specification}");
+        // The title names the product; a specification mostly adds sizes that a similar offer may state differently.
+        var title = Terms(subject.Title);
+        var specification = Terms(subject.Trade?.Specification);
+        specification.ExceptWith(title);
+        var product = title.Concat(specification).ToHashSet(StringComparer.Ordinal);
         if (opposite is null || product.Count == 0) return empty;
 
         var posts = context.Candidates.SelectMany(company => (company.Posts ?? []).Where(post => post.Direction == opposite)
@@ -50,9 +62,12 @@ public static class BasicMatching
         foreach (var post in posts)
             foreach (var term in post.Product.Concat(post.Description).Distinct())
                 frequency[term] = frequency.GetValueOrDefault(term) + 1;
+        // The subject's own title words keep their full weight: frequent in the association does not make them boilerplate.
         double Weight(string term) => (term.Contains(' ') ? PhraseWeight : 1.0) *
-            (Math.Log((posts.Length + 1.0) / (frequency.GetValueOrDefault(term) + 1.0)) + 1.0);
-        bool Distinctive(string term) => posts.Length < 4 || frequency.GetValueOrDefault(term) * 2 <= posts.Length;
+            (Math.Log((posts.Length + 1.0) / ((title.Contains(term) ? 0 : frequency.GetValueOrDefault(term)) + 1.0)) + 1.0)
+            * (specification.Contains(term) ? SpecificationWeight : 1.0);
+        bool Distinctive(string term) => term.Split(' ').Any(word => !word.Any(char.IsDigit)) &&
+            (title.Contains(term) && term.Contains(' ') || posts.Length < 4 || frequency.GetValueOrDefault(term) * 2 <= posts.Length);
 
         var described = Terms(subject.Description);
         described.ExceptWith(product);
@@ -61,7 +76,9 @@ public static class BasicMatching
         var best = new Dictionary<Guid, (double Score, MatchingPost Post)>();
         foreach (var candidate in posts)
         {
-            if (CategoryConflict(subject, candidate.Post)) continue;
+            if (!ProductTitles.CategoryAdmits(subject, candidate.Post) || !ProductTitles.Related(subject.Title, candidate.Post.Title)
+                || !ProductTitles.GradesAgree(subject.Title, candidate.Post.Title)
+                || ProductTitles.AccessoryMismatch(subject.Title, candidate.Post.Title)) continue;
             double hit = 0;
             var productHit = false;
             foreach (var term in product)
@@ -87,11 +104,6 @@ public static class BasicMatching
             .ToArray();
         return empty with { Items = items };
     }
-
-    /// <summary>Different known product groups: different leaves under different (or unknown) parents.</summary>
-    private static bool CategoryConflict(MatchingSubject subject, MatchingPost post) =>
-        subject.CategoryCode is { } leaf && post.CategoryCode is { } other && leaf != other &&
-        (subject.ParentCategoryCode is null || post.ParentCategoryCode is null || subject.ParentCategoryCode != post.ParentCategoryCode);
 
     /// <summary>Lower-case words without Vietnamese marks, plus adjacent word pairs ("muc in" is not "muc ong").</summary>
     public static HashSet<string> Terms(string? text)
