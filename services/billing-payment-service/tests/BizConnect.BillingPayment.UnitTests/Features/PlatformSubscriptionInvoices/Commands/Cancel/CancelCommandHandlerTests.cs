@@ -8,36 +8,59 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.UnitTests.Features.PlatformSubscriptionInvoices.Commands.Cancel;
 
+/// <summary>
+/// Platform Tenant cancels an unpaid subscription invoice of its own source. Every checkout must be confirmed closed
+/// at PayOS first, so money sent at the last moment is never lost behind a voided invoice.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelCommandHandlerTests
 {
     private readonly PaymentWorld _w = new();
 
-    private Task<PaymentCancellationView> Cancel(Invoice invoice, Guid? subscription = null, string reason = "Đổi sang gói khác", BillingServiceActor? caller = null) =>
+    private Task<PaymentCancellationView> Cancel(Invoice invoice, Guid? subscription = null, BillingServiceActor? caller = null) =>
         new CancelCommandHandler(_w.Cancellation(null), caller ?? Services.Caller("platform-tenant-service", _w.Tenant, "billing.platform-subscription.cancel"))
-            .Handle(new(_w.Tenant, subscription ?? invoice.SourceId, invoice.InvoiceId, new(Guid.NewGuid(), reason)), default);
+            .Handle(new(_w.Tenant, subscription ?? invoice.SourceId, invoice.InvoiceId, new(Guid.NewGuid(), "Đổi sang gói khác")), default);
 
+    private void NothingWritten(Invoice invoice)
+    {
+        Assert.Equal(InvoiceStatus.ISSUED, invoice.Status);
+        Assert.Empty(_w.Ledger.History);
+        Assert.Equal(0, _w.Ledger.Saves);
+    }
+
+    [Trait("Type", "N")]
     [Fact]
     public async Task UnpaidSubscriptionInvoiceIsVoided()
     {
         var invoice = _w.Ledger.Add(Make.Platform(_w.Tenant));
 
-        Assert.Equal(InvoiceStatus.VOID, (await Cancel(invoice)).Status);
-        Assert.Equal(InvoiceStatus.VOID, invoice.Status);
+        var result = await Cancel(invoice);
+
+        Assert.Equal((InvoiceStatus.VOID, InvoiceStatus.VOID), (result.Status, invoice.Status));
+        Assert.Equal(("Đổi sang gói khác", ActorType.SYSTEM), (Assert.Single(_w.Ledger.History).Reason, _w.Ledger.History[0].ChangedByType));
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task OpenCheckoutIsCancelledAtPayOs()
+    public async Task CheckoutPaidAtPayOsKeepsTheInvoice()
     {
         var (invoice, intent) = _w.PlatformCheckout();
-        _w.PayOs.Query = o => Make.State(o, 2000000m, "PENDING");
-        _w.PayOs.Cancel = o => Make.State(o, 2000000m, "CANCELLED");
+        _w.PayOs.Query = o => Make.State(o, 2000000m, "PAID", 2000000, "REF-LATE");
 
-        await Cancel(invoice);
+        await Expect.Failure(() => Cancel(invoice), "SUBSCRIPTION_PAYMENT_ALREADY_COLLECTED");
 
-        Assert.Equal((PaymentIntentStatus.CANCELLED, InvoiceStatus.VOID), (intent.Status, invoice.Status));
+        Assert.Equal(PaymentIntentStatus.PENDING, intent.Status);
+        NothingWritten(invoice);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public Task WrongSubscriptionIsRefused() =>
-        Expect.Failure(() => Cancel(_w.Ledger.Add(Make.Platform(_w.Tenant)), Guid.NewGuid()), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
+    public async Task InvoiceOfAnotherSubscriptionIsRefused()
+    {
+        var invoice = _w.Ledger.Add(Make.Platform(_w.Tenant));
+
+        await Expect.Failure(() => Cancel(invoice, Guid.NewGuid()), "PLATFORM_PAYMENT_SOURCE_MISMATCH");
+
+        NothingWritten(invoice);
+    }
 }

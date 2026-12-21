@@ -4,10 +4,15 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.Logout;
 
+/// <summary>
+/// Sign out the current session only. Repeating the request must not reactivate it.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class LogoutCommandHandlerTests
 {
     private readonly IamHarness _h = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SignOutClosesCurrentSessionOnly()
     {
@@ -21,6 +26,7 @@ public sealed class LogoutCommandHandlerTests
         Assert.Null(s2.RevokedAt);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownSessionIsNotFound()
     {
@@ -28,6 +34,7 @@ public sealed class LogoutCommandHandlerTests
         return Expect.Failure(() => new LogoutCommandHandler(_h.SessionActions()).Handle(new(account.AccountId, Guid.NewGuid()), default), "RESOURCE_NOT_FOUND");
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RepeatingLogoutKeepsSessionRevoked()
     {

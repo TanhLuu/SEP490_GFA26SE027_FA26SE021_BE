@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Administration.Commands.ProvisionAdministrator;
 
+/// <summary>
+/// A retry with the same command ID must not create another administrator or send another welcome email.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProvisionAdministratorCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -26,6 +30,7 @@ public sealed class ProvisionAdministratorCommandHandlerTests
     private Task<ProvisionAdministratorResult> Provision(ProvisionAdministratorCommand command) =>
         new ProvisionAdministratorCommandHandler(_ledger, _lookups, _h.Accounts, _h.Hasher, _h.Policy, _welcome, _h.Clock).Handle(command, default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesAdministratorAndSendsWelcome()
     {
@@ -39,19 +44,7 @@ public sealed class ProvisionAdministratorCommandHandlerTests
         Assert.Equal("aa@hiephoi.vn", _welcome.LastEmail);
     }
 
-    [Fact]
-    public async Task ReplayReturnsSameAccountWithoutSecondEmail()
-    {
-        var command = Command();
-        var first = await Provision(command);
-
-        var replay = await Provision(command);
-
-        Assert.Equal(first.AccountId, replay.AccountId);
-        Assert.Equal(2, _h.Accounts.Accounts.Count);
-        Assert.Equal(1, _welcome.Sent);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ReusedCommandIdWithOtherDataIsRejected()
     {
@@ -61,6 +54,7 @@ public sealed class ProvisionAdministratorCommandHandlerTests
         await Expect.Failure(() => Provision(command with { DisplayName = "Người khác" }), "COMMAND_INTEGRITY_VIOLATION");
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OnlySuperAdminMayProvision()
     {

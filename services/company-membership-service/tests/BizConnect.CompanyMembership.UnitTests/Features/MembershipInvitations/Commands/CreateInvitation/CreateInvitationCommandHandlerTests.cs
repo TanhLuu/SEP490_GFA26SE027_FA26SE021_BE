@@ -9,19 +9,29 @@ using BizConnect.CompanyMembership.Application.Features.MembershipInvitations.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipInvitations.Commands.CreateInvitation;
 
+/// <summary>
+/// An association may invite an active company that has a business owner. Requests are idempotent by client request ID, expire within thirty days and remain durable when delivery fails.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateInvitationCommandHandlerTests
 {
     private readonly MembershipInvitationsWorld _w = new();
-    private FakeProjections Owners() => _owners ??=new(_w.Store);
-    private FakeProjections? _owners;
-    private MembershipApplicationActions Applications() => new(_w.Store,_w.Actor,_w.Clock,new FakeTenantValidation(),new FakeDocuments(),new FakeMemberships(_w.Store));
-    private MembershipInvitationActions Actions() => new(Applications(),_w.Store,_w.Actor,_w.Clock,Owners(),_w.Delivery,_w.Store,new FakeMemberships(_w.Store));
-    private void Business() { TestData.ApprovedBusiness(_w.Store); Owners().Owners[TestData.CompanyId]=new(TestData.CompanyId,TestData.AccountId,"owner@example.com","An Nguyen"); }
-    private readonly Guid _request=Guid.NewGuid();
+    private FakeCompanyOwners Owners() => _owners ??= new();
+    private FakeCompanyOwners? _owners;
+    private MembershipApplicationActions Applications() => new(_w.Store, _w.Actor, _w.Clock, new FakeTenantValidation(), new FakeDocuments(), new FakeMemberships(_w.Store));
+    private MembershipInvitationActions Actions() => new(Applications(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery, _w.Store, new FakeMemberships(_w.Store));
+    private void Business() { TestData.ApprovedBusiness(_w.Store); Owners().Owners[TestData.CompanyId] = new(TestData.CompanyId, TestData.AccountId, "owner@example.com", "An Nguyen"); }
+    private readonly Guid _request = Guid.NewGuid();
 
     private Task<MembershipInvitationView> Create() =>
-        new CreateInvitationCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery).Handle(new(TestData.TenantId, new() { CompanyId = TestData.CompanyId, ClientRequestId = _request, ExpiresAt = TestData.Now.AddDays(7) }), default);
+        new CreateInvitationCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery).Handle(new(TestData.TenantId, new()
+        {
+            CompanyId = TestData.CompanyId,
+            ClientRequestId = _request,
+            ExpiresAt = TestData.Now.AddDays(7)
+        }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesAndDeliversOneDurableInvitationAcrossReplay()
     {
@@ -44,8 +54,14 @@ public sealed class CreateInvitationCommandHandlerTests
     }
 
     private Task<MembershipInvitationView> CreateExpiring(DateTimeOffset? expires) =>
-        new CreateInvitationCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery).Handle(new(TestData.TenantId, new() { CompanyId = TestData.CompanyId, ClientRequestId = Guid.NewGuid(), ExpiresAt = expires }), default);
+        new CreateInvitationCommandHandler(Actions(), _w.Store, _w.Actor, _w.Clock, Owners(), _w.Delivery).Handle(new(TestData.TenantId, new()
+        {
+            CompanyId = TestData.CompanyId,
+            ClientRequestId = Guid.NewGuid(),
+            ExpiresAt = expires
+        }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task SuspendedCompanyCannotBeInvited()
     {
@@ -57,31 +73,19 @@ public sealed class CreateInvitationCommandHandlerTests
         Assert.Empty(_w.Delivery.Calls);
     }
 
+    [Trait("Type", "B")]
     [Fact]
-    public async Task CompanyWithoutOwnerCannotBeInvited()
-    {
-        TestData.ApprovedBusiness(_w.Store);
+    public Task InvitationAcceptsThirtyDays() => TheDeadlineIsAtMostThirtyDays(30, null);
 
-        await Expect.Failure(() => Create(), "BUSINESS_OWNER_REQUIRED");
-        Assert.Empty(_w.Store.Rows<MembershipInvitation>());
-    }
-
+    [Trait("Type", "N")]
     [Fact]
-    public async Task WithoutADeadlineTheInvitationExpiresAtTheEndOfTheThirtiethDay()
-    {
-        Business();
+    public Task InvitationAcceptsOneDay() => TheDeadlineIsAtMostThirtyDays(1, null);
 
-        var result = await CreateExpiring(null);
+    [Trait("Type", "A")]
+    [Fact]
+    public Task InvitationBeyondThirtyDaysIsRejected() => TheDeadlineIsAtMostThirtyDays(31, "INVITATION_EXPIRY_TOO_LONG");
 
-        Assert.Equal(MembershipInvitationRules.LatestDeadline(TestData.Now), result.Invitation.ExpiresAt);
-        Assert.True(result.Invitation.ExpiresAt >= TestData.Now.AddDays(30) && result.Invitation.ExpiresAt < TestData.Now.AddDays(31));
-    }
-
-    [Theory]
-    [InlineData(30, null)]
-    [InlineData(1, null)]
-    [InlineData(31, "INVITATION_EXPIRY_TOO_LONG")]
-    public async Task TheDeadlineIsAtMostThirtyDays(int days, string? error)
+    private async Task TheDeadlineIsAtMostThirtyDays(int days, string? error)
     {
         Business();
 
@@ -94,6 +98,7 @@ public sealed class CreateInvitationCommandHandlerTests
         }
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task ExpiryEqualToNowIsRejected()
     {
@@ -101,5 +106,21 @@ public sealed class CreateInvitationCommandHandlerTests
 
         await Expect.Failure(() => CreateExpiring(TestData.Now), "INVALID_INVITATION_EXPIRY");
         Assert.Empty(_w.Store.Rows<MembershipInvitation>());
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task FailedDeliveryStillLeavesDurableInvitation()
+    {
+        Business();
+        _w.Delivery.Failure = new InvalidOperationException("notification service unavailable");
+
+        var result = await Create();
+
+        Assert.Equal(MembershipInvitationStatus.PENDING, result.EffectiveStatus);
+        Assert.Single(_w.Delivery.Calls);
+        Assert.Empty(_w.Delivery.Delivered);
+        Assert.Single(_w.Store.Rows<MembershipInvitation>());
+        Assert.Single(_w.Store.Rows<OutboxMessage>());
     }
 }

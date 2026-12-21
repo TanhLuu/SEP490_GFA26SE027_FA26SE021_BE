@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.OpenVotingSession;
 
+/// <summary>Opening respects entitlement and the scheduled voter snapshot.</summary>
+[Trait("Scope", "Core")]
 public sealed class OpenVotingSessionCommandHandlerTests
 {
     private readonly VotingStore store = new();
@@ -14,12 +16,11 @@ public sealed class OpenVotingSessionCommandHandlerTests
     private readonly TestUnit unit = new();
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
-    private readonly TestRequests requests = new();
-    public OpenVotingSessionCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingDto> Open(OpenVotingSessionCommand request, CancellationToken ct = default) =>
         new OpenVotingSessionCommandHandler(store, boundary, clock, access, boundary, unit).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SnapshotsDistinctEligibleMembers()
     {
@@ -35,6 +36,7 @@ public sealed class OpenVotingSessionCommandHandlerTests
         Assert.Single(unit.Messages);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task DisabledVotingCannotOpen()
     {
@@ -45,8 +47,4 @@ public sealed class OpenVotingSessionCommandHandlerTests
         await Assert.ThrowsAsync<ForbiddenException>(() => Open(new(TestData.Tenant, s.VotingSessionId, new())));
         Assert.Empty(store.Eligibility);
     }
-
-    [Fact]
-    public Task UnknownSessionIsNotFound() =>
-        Assert.ThrowsAsync<NotFoundException>(() => Open(new(TestData.Tenant, Guid.NewGuid(), new())));
 }

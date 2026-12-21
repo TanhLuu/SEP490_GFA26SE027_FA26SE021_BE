@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Domain.Rules;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantStorage.Commands.EnsureTenantStorage;
 
+/// <summary>
+/// Do not provision storage before the initial payment has been verified.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class EnsureTenantStorageCommandHandlerTests
 {
     private readonly FakeStorageProvisioner _storage = new();
@@ -16,6 +20,7 @@ public sealed class EnsureTenantStorageCommandHandlerTests
     private Task<TenantStorageResponse> Ensure(EnsureTenantStorageCommand request, CancellationToken ct = default) =>
         new EnsureTenantStorageCommandHandler(_storage, _tenants).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task EnsuresAndReportsStorage()
     {
@@ -28,6 +33,7 @@ public sealed class EnsureTenantStorageCommandHandlerTests
         Assert.Equal(_storage.Result, result.Services);
     }
 
+    [Trait("Type", "A")]
     [Theory]
     [InlineData(TenantStatus.PENDING)]
     [InlineData(TenantStatus.PROVISIONING)]
@@ -38,6 +44,4 @@ public sealed class EnsureTenantStorageCommandHandlerTests
         Assert.Empty(_storage.Ensured);
         Assert.Empty(_storage.Inspected);
     }
-
-
 }

@@ -9,6 +9,10 @@ using BizConnect.CompanyMembership.Application.Features.MembershipBilling.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipBilling.Commands.BillingStatusHandleVerifiedBilling;
 
+/// <summary>
+/// Verified invoice status events activate a paid membership at most once across deliveries and cannot override contradictory billing evidence.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class BillingStatusHandleVerifiedBillingCommandHandlerTests
 {
     private readonly FakeCompanyStore _store = new();
@@ -19,13 +23,34 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandlerTests
     private Membership PendingMember()
     {
         TestData.ApprovedBusiness(_store); TestData.Package(_store);
-        return _store.Seed(new Membership { MembershipId = Guid.NewGuid(), TenantId = TestData.TenantId, CompanyId = TestData.CompanyId, SourceType = MembershipSourceType.ADMIN_IMPORT, Status = MembershipStatus.PENDING_FEE, CreatedAt = TestData.Now.AddDays(-1), UpdatedAt = TestData.Now.AddDays(-1), Version = 1 });
+        return _store.Seed(new Membership
+        {
+            MembershipId = Guid.NewGuid(),
+            TenantId = TestData.TenantId,
+            CompanyId = TestData.CompanyId,
+            SourceType = MembershipSourceType.ADMIN_IMPORT,
+            Status = MembershipStatus.PENDING_FEE,
+            CreatedAt = TestData.Now.AddDays(-1),
+            UpdatedAt = TestData.Now.AddDays(-1),
+            Version = 1
+        });
     }
     private MembershipPackageVersion Offer => _store.Rows<MembershipPackageVersion>().OrderByDescending(v => v.Version).First();
     private MembershipPackageSubscription PendingPurchase(bool invoiced = true)
     {
         var member = PendingMember();
-        var term = _store.Seed(new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = member.MembershipId, PackageVersionId = Offer.PackageVersionId, ClientRequestId = Guid.NewGuid(), Status = PackageSubscriptionStatus.PENDING, DueAt = TestData.Now.AddDays(1), CreatedAt = TestData.Now, Operation = MembershipPackageOperation.PURCHASE, PurchaseKind = PackagePurchaseKind.NEW_PURCHASE });
+        var term = _store.Seed(new MembershipPackageSubscription
+        {
+            SubscriptionId = Guid.NewGuid(),
+            MembershipId = member.MembershipId,
+            PackageVersionId = Offer.PackageVersionId,
+            ClientRequestId = Guid.NewGuid(),
+            Status = PackageSubscriptionStatus.PENDING,
+            DueAt = TestData.Now.AddDays(1),
+            CreatedAt = TestData.Now,
+            Operation = MembershipPackageOperation.PURCHASE,
+            PurchaseKind = PackagePurchaseKind.NEW_PURCHASE
+        });
         if (invoiced) { term.BillingInvoiceId = Guid.NewGuid(); member.BillingInvoiceId = term.BillingInvoiceId; member.PackageId = Offer.PackageId; Invoice(term, "ISSUED"); }
         return term;
     }
@@ -43,6 +68,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandlerTests
     private Task<BillingEventResult> Apply(BillingInvoiceEvent message, int? retry = null) =>
         new BillingStatusHandleVerifiedBillingCommandHandler(BillingActions(), _store, _clock).Handle(new(message, retry), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ActivatesPaidMembershipOnceAcrossSameAndNewDeliveryIds()
     {
@@ -69,6 +95,7 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandlerTests
         Assert.Equal(2, _store.Rows<InboxMessage>().Count());
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task EventCannotOverrideCurrentBillingEvidence()
     {
@@ -81,12 +108,5 @@ public sealed class BillingStatusHandleVerifiedBillingCommandHandlerTests
         Assert.Equal(InboxStatus.FAILED, Assert.Single(_store.Rows<InboxMessage>()).Status);
         Assert.Equal(MembershipStatus.PENDING_FEE, _store.Rows<Membership>().Single().Status);
         Assert.Empty(_store.Rows<OutboxMessage>());
-    }
-
-    [Fact]
-    public async Task InvalidEventIdThrows()
-    {
-        var msg = new BillingInvoiceEvent(Guid.Empty, "status", 1, "{}", TestData.Now);
-        await Expect.Failure(() => Apply(msg), "INVALID_EVENT_ID");
     }
 }

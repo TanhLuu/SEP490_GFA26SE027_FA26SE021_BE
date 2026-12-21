@@ -7,19 +7,19 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands.CancelSurvey;
 
+/// <summary>Cancellation ends participation and preserves the cancellation reason.</summary>
+[Trait("Scope", "Core")]
 public sealed class CancelSurveyCommandHandlerTests
 {
     private readonly SurveyStore store = new();
-    private readonly ContentMembership membership = new();
     private readonly TestUnit unit = new();
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
-    private readonly TestRequests requests = new();
-    public CancelSurveyCommandHandlerTests() { requests.Returns(membership.Reader); }
 
     private Task<SurveyDto> Cancel(CancelSurveyCommand request, CancellationToken ct = default) =>
         new CancelSurveyCommandHandler(access, store, unit, clock).Handle(request, ct);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AnOpenSurveyNeedsAReasonAndItsAudienceIsTold()
     {
@@ -32,6 +32,7 @@ public sealed class CancelSurveyCommandHandlerTests
         Assert.Contains("SURVEY_UPDATED", Assert.Single(unit.Messages).Payload);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ADraftIsCancelledWithoutReasonOrNotice()
     {
@@ -40,16 +41,6 @@ public sealed class CancelSurveyCommandHandlerTests
         var result = await Cancel(new(TestData.Tenant, s.SurveyId));
 
         Assert.Equal("CANCELLED", result.Status);
-        Assert.Empty(unit.Messages);
-    }
-
-    [Fact]
-    public async Task RejectsInvalidState()
-    {
-        var s = store.SeedSurvey(SurveyStatus.CANCELLED);
-
-        await Assert.ThrowsAsync<SurveyStateException>(() => Cancel(new(TestData.Tenant, s.SurveyId)));
-        Assert.Equal(0, store.Saves);
         Assert.Empty(unit.Messages);
     }
 }

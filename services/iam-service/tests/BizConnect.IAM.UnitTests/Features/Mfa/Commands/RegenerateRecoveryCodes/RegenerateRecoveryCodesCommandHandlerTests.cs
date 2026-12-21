@@ -3,10 +3,15 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.RegenerateRecoveryCodes;
 
+/// <summary>
+/// Replacing recovery codes must invalidate the previous set.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RegenerateRecoveryCodesCommandHandlerTests
 {
 
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RegenerateReplacesCodes()
     {

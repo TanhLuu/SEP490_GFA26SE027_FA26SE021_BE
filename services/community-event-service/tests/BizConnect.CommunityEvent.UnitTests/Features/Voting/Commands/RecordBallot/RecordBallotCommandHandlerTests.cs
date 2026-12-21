@@ -7,15 +7,16 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.RecordBallot;
 
+/// <summary>Only listed voters can cast a single ballot before the closing instant.</summary>
+[Trait("Scope", "Core")]
 public sealed class RecordBallotCommandHandlerTests
 {
     private readonly VotingStore store = new();
-    private readonly TestRequests requests = new();
-    public RecordBallotCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<bool> Record(RecordBallotCommand request, CancellationToken ct = default) =>
         new RecordBallotCommandHandler(store).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsSingleBallotAndParticipation()
     {
@@ -29,6 +30,7 @@ public sealed class RecordBallotCommandHandlerTests
         Assert.Single(store.Ballots);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsSecondVote()
     {
@@ -43,6 +45,7 @@ public sealed class RecordBallotCommandHandlerTests
         Assert.Single(store.Ballots);
     }
 
+    [Trait("Type", "B")]
     [Fact]
     public async Task RejectsAtClosingInstant()
     {
@@ -53,6 +56,4 @@ public sealed class RecordBallotCommandHandlerTests
         Assert.Empty(store.Ballots);
         Assert.False(store.Participation[0].HasVoted);
     }
-
-
 }

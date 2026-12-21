@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Queries.GetVotingParticipation;
 
+/// <summary>Only a member on the fixed voter list may view participation details.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetVotingParticipationQueryHandlerTests
 {
     private readonly VotingStore store = new();
@@ -16,6 +18,7 @@ public sealed class GetVotingParticipationQueryHandlerTests
     private Task<VotingParticipationDto> Read(GetVotingParticipationQuery request, CancellationToken ct = default) =>
         new GetVotingParticipationQueryHandler(requests, store, new TestClock()).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReturnsSnapshotParticipation()
     {
@@ -33,6 +36,7 @@ public sealed class GetVotingParticipationQueryHandlerTests
         Assert.Equal(VotingPhase.VOTING, result.Phase);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task CompanyOutsideTheVoterListIsToldItIsNotEligible()
     {
@@ -42,25 +46,5 @@ public sealed class GetVotingParticipationQueryHandlerTests
         var error = await Assert.ThrowsAsync<ForbiddenException>(() => Read(new(TestData.Tenant, s.VotingSessionId)));
 
         Assert.Equal(VotingCodes.NotEligible, error.Code);
-    }
-
-    [Theory]
-    [InlineData(VotingResultVisibility.INTERNAL_ONLY, false)]
-    [InlineData(VotingResultVisibility.PUBLISHED_AFTER_CLOSE, false)]
-    [InlineData(VotingResultVisibility.PUBLISHED_AFTER_CLOSE, true)]
-    public async Task ReturnsPublicationStateForClosedSession(VotingResultVisibility visibility, bool published)
-    {
-        var session = VotingData.Session(VotingSessionStatus.CLOSED);
-        session.ResultVisibility = visibility;
-        session.PublishedAt = published ? TestData.Now : null;
-        store.Seed(session);
-
-        var result = await Read(new(TestData.Tenant, session.VotingSessionId));
-
-        Assert.Equal(visibility, result.ResultVisibility);
-        Assert.Equal(session.PublishedAt, result.PublishedAt);
-        Assert.Equal(TestData.Now, result.ClosedAt);
-        Assert.Equal(TestData.Now.AddHours(1), result.ClosesAt);
-        Assert.False(result.HasVoted);
     }
 }

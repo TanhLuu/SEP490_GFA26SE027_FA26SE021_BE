@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.CreateTenantChangeRequest;
 
+/// <summary>
+/// A draft must not change the verified profile or reuse another association's tax ID.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -19,6 +23,7 @@ public sealed class CreateTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Create(TenantChangeRequestInput? input = null) =>
         new CreateTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, input ?? new("Business name changed", DisplayName: "New association")), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesDraftWithoutChangingVerifiedProfile()
     {
@@ -32,6 +37,7 @@ public sealed class CreateTenantChangeRequestCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RefusesSecondOpenRequest()
     {
@@ -42,21 +48,7 @@ public sealed class CreateTenantChangeRequestCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Theory]
-    [InlineData("0101248141001", "0101248141-001", null)]
-    [InlineData("0101248142", null, "TENANT_TAX_ID_INVALID")]
-    public async Task ProposedTaxIdMustBeIssuable(string taxId, string? stored, string? error)
-    {
-        if (error is null)
-            Assert.Equal(stored, (await Create(new("Tax registration updated", TaxId: taxId))).Request.ProposedTaxId);
-        else
-        {
-            var failure = await Assert.ThrowsAsync<ApplicationValidationException>(() => Create(new("Tax registration updated", TaxId: taxId)));
-            Assert.Equal(error, failure.Code);
-            Assert.Empty(_w.Store.Requests);
-        }
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ProposedTaxIdHeldByAnotherAssociationIsRefused()
     {

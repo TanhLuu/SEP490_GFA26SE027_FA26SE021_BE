@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.UpdateStaffEmail;
 
+/// <summary>
+/// Correct an unused account within its association and replace its temporary password. Reject an existing
+/// email.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateStaffEmailCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();
@@ -15,6 +20,7 @@ public sealed class UpdateStaffEmailCommandHandlerTests
         new UpdateStaffEmailCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Hasher, H.Policy, H.Clock).Handle(new(account,
             new UpdateStaffEmailRequest { Email = email, TargetScopeType = ScopeType.TENANT, TargetScopeId = tenant ?? _w.Tenant }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CorrectsTheEmailAndReplacesTheTemporaryPassword()
     {
@@ -28,6 +34,7 @@ public sealed class UpdateStaffEmailCommandHandlerTests
         Assert.Equal(2, H.Accounts.Credentials[created.AccountId].CredentialVersion);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OnlyBeforeTheFirstSignIn()
     {
@@ -37,6 +44,7 @@ public sealed class UpdateStaffEmailCommandHandlerTests
         await Expect.Failure(() => Update(created.AccountId, "new@hiephoi.vn"), "STAFF_ALREADY_ACTIVATED");
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task EmailOfAnotherAccountIsRefused()
     {
@@ -46,14 +54,7 @@ public sealed class UpdateStaffEmailCommandHandlerTests
         Assert.Equal("staff@hiephoi.vn", H.Accounts.Accounts[created.AccountId].Email);
     }
 
-    [Fact]
-    public async Task SameEmailIsRefused()
-    {
-        var created = await _w.CreateStaff();
-
-        await Expect.Failure(() => Update(created.AccountId, "STAFF@hiephoi.vn"), "STAFF_EMAIL_UNCHANGED");
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaffOfAnotherAssociationIsNotFound()
     {

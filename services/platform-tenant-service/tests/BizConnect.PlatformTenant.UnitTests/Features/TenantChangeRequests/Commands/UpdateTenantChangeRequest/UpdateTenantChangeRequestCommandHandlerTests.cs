@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.UpdateTenantChangeRequest;
 
+/// <summary>
+/// Check the current version before applying edits to the proposed profile.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -20,6 +24,7 @@ public sealed class UpdateTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Update(TenantChangeRequest row, long? version = null) =>
         new UpdateTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, row.RequestId, new TenantChangeRequestUpdate(version ?? row.Version, "New trading identity", DisplayName: "Revised name")), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ChangesRequestWithCurrentVersion()
     {
@@ -32,11 +37,11 @@ public sealed class UpdateTenantChangeRequestCommandHandlerTests
     }
 
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionThrowsConflict()
     {
         var row = _w.Store.Seed(TenantChangeRequestStatus.AWAITING_TENANT);
         await Assert.ThrowsAsync<ConflictException>(() => Update(row, row.Version - 1));
     }
-
 }

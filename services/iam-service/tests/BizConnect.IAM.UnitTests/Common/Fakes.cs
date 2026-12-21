@@ -5,7 +5,6 @@ using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Authentication;
 using BizConnect.IAM.Application.Features.Authorization;
 using BizConnect.IAM.Application.Features.Mfa;
-using BizConnect.IAM.Application.Features.CompanyOwners;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 
@@ -302,7 +301,12 @@ public sealed class InMemoryMfa : IMfaStore
         => Task.FromResult(Codes.Count(c => c.FactorId == factorId && c.UsedAt == null && c.ExpiresAt == null));
     public Task<bool> PromoteAsync(Guid accountId, Guid sessionId, DateTimeOffset now, DateTimeOffset idle, DateTimeOffset absolute, CancellationToken ct)
         => Task.FromResult(true);
-    public Task RevokeOtherSessionsAsync(Guid accountId, Guid keepSessionId, DateTimeOffset now, CancellationToken ct) => Task.CompletedTask;
+    public List<(Guid Account, Guid KeptSession)> OtherSessionRevocations { get; } = [];
+    public Task RevokeOtherSessionsAsync(Guid accountId, Guid keepSessionId, DateTimeOffset now, CancellationToken ct)
+    {
+        OtherSessionRevocations.Add((accountId, keepSessionId));
+        return Task.CompletedTask;
+    }
     public void Add(MfaFactor factor) => Factors.Add(factor);
     public void Add(MfaRecoveryCode code) => Codes.Add(code);
 
@@ -472,18 +476,4 @@ public sealed class FakeStaffSender : IStaffWelcomeMessageSender
         LastPassword = temporaryPassword;
         return Task.FromResult(Accept);
     }
-}
-
-public sealed class FakeOwnerLookup : ICompanyOwnerLookup
-{
-    public readonly Dictionary<Guid, List<CompanyOwnerAccount>> Owners = new();
-    public readonly List<CompanyOwnerRecipient> Recipients = new();
-    public CompanyOwnerLookupInput? LastInput { get; private set; }
-    public Task<IReadOnlyList<CompanyOwnerRecipient>> LookupAsync(CompanyOwnerLookupInput input, CancellationToken ct)
-    {
-        LastInput = input;
-        return Task.FromResult<IReadOnlyList<CompanyOwnerRecipient>>(Recipients);
-    }
-    public Task<IReadOnlyList<CompanyOwnerAccount>> LookupCompanyAsync(Guid companyId, CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<CompanyOwnerAccount>>(Owners.GetValueOrDefault(companyId) ?? []);
 }

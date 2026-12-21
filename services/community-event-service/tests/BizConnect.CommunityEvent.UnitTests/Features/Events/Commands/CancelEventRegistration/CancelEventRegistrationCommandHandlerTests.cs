@@ -8,6 +8,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.CancelEventRegistration;
 
+/// <summary>Cancellation releases a valid reservation and respects payment restrictions.</summary>
+[Trait("Scope", "Core")]
 public sealed class CancelEventRegistrationCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -15,6 +17,7 @@ public sealed class CancelEventRegistrationCommandHandlerTests
     private Task<EventRegistrationDto> Cancel(CancelEventRegistrationCommand request, CancellationToken ct = default) =>
         new CancelEventRegistrationCommandHandler(_w.Store, _w.Requests, _w.Boundary, _w.Clock, _w.Store, _w.Unit).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CancelsOwnPaidHold()
     {
@@ -28,6 +31,7 @@ public sealed class CancelEventRegistrationCommandHandlerTests
         Assert.Equal(1, _w.Store.Flushes);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task HidesOtherCompanyRegistration()
     {

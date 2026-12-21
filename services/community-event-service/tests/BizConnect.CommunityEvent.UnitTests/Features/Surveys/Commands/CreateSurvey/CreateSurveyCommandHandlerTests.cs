@@ -6,6 +6,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands.CreateSurvey;
 
+/// <summary>Survey creation validates the questionnaire and audience.</summary>
+[Trait("Scope", "Core")]
 public sealed class CreateSurveyCommandHandlerTests
 {
     private readonly SurveyStore store = new();
@@ -13,12 +15,11 @@ public sealed class CreateSurveyCommandHandlerTests
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
     private readonly TestActor actor = new() { Role = "BUSINESS_OWNER" };
-    private readonly TestRequests requests = new();
-    public CreateSurveyCommandHandlerTests() { requests.Returns(membership.Reader); }
 
     private Task<SurveyDto> Create(CreateSurveyCommand request, CancellationToken ct = default) =>
         new CreateSurveyCommandHandler(store, actor, access, clock, membership).Handle(request, ct);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ASurveyNeedsAClosingTime()
     {
@@ -28,6 +29,7 @@ public sealed class CreateSurveyCommandHandlerTests
         Assert.Empty(store.Surveys);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsForeignAudience()
     {

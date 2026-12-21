@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.RejectTenantChangeRequest;
 
+/// <summary>
+/// Record the administrative rejection only for the current request version.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RejectTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -19,6 +23,7 @@ public sealed class RejectTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Reject(TenantChangeRequest row, long? version = null) =>
         new RejectTenantChangeRequestCommandHandler(_w.Store, _w.Actor, _w.Clock, Gate()).Handle(new(row.RequestId, new(version ?? row.Version, "Decision after document review")), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsAdministrativeDecision()
     {
@@ -33,6 +38,7 @@ public sealed class RejectTenantChangeRequestCommandHandlerTests
     }
 
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionThrowsConflict()
     {
@@ -41,5 +47,4 @@ public sealed class RejectTenantChangeRequestCommandHandlerTests
         await Assert.ThrowsAsync<ConflictException>(() =>
             new RejectTenantChangeRequestCommandHandler(_w.Store, _w.Actor, _w.Clock, Gate()).Handle(new(row.RequestId, new(row.Version - 1, "Reason")), default));
     }
-
 }

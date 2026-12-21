@@ -8,6 +8,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Queries.ReadArticle;
 
+/// <summary>Article visibility depends on publication state and the reader's access.</summary>
+[Trait("Scope", "Core")]
 public sealed class ReadArticleQueryHandlerTests
 {
     private readonly ContentStore store = new();
@@ -18,6 +20,7 @@ public sealed class ReadArticleQueryHandlerTests
     private Task<Article> Read(ReadArticleQuery request, CancellationToken ct = default) =>
         new ReadArticleQueryHandler(requests, store, access, actor).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReadsPublishedPublicWithoutMembershipLookup()
     {
@@ -29,6 +32,7 @@ public sealed class ReadArticleQueryHandlerTests
         Assert.Empty(requests.Calls);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task VisitorCannotReadMembersOnlyArticle()
     {

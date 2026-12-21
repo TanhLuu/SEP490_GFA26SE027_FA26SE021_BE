@@ -5,10 +5,15 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Queries
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Queries.GetTenantSubscription;
 
+/// <summary>
+/// Reject subscription reads from a different association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetTenantSubscriptionQueryHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OtherAssociationIsForbidden()
     {

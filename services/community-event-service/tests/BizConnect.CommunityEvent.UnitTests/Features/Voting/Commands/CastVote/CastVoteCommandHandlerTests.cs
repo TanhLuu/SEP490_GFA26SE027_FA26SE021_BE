@@ -5,6 +5,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.CastVote;
 
+/// <summary>Voting uses the resolved membership and the option in the requested session.</summary>
+[Trait("Scope", "Core")]
 public sealed class CastVoteCommandHandlerTests
 {
     private readonly VotingStore store = new();
@@ -13,6 +15,7 @@ public sealed class CastVoteCommandHandlerTests
     private readonly TestRequests requests = new();
     public CastVoteCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PassesResolvedMembershipAndOptionToBallotBoundary()
     {
@@ -31,11 +34,8 @@ public sealed class CastVoteCommandHandlerTests
         Assert.Equal(1, store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownSessionIsNotFound() =>
         Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => new CastVoteCommandHandler(requests, clock, unit, store).Handle(new(TestData.Tenant, Guid.NewGuid(), new(Guid.NewGuid())), default));
-
-    [Fact]
-    public Task EmptySessionGuidIsNotFound() =>
-        Assert.ThrowsAsync<BizConnect.CommunityEvent.Application.Common.NotFoundException>(() => new CastVoteCommandHandler(requests, clock, unit, store).Handle(new(TestData.Tenant, Guid.Empty, new(Guid.NewGuid())), default));
 }

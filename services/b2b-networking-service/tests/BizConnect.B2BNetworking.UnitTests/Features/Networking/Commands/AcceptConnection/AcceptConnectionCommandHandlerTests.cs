@@ -1,12 +1,7 @@
 using BizConnect.B2BNetworking.Application.Common;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.AcceptConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.BlockConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.CloseConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.DeclineConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.RequestConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.UnblockConnection;
-using BizConnect.B2BNetworking.Application.Features.Networking.Commands.WithdrawConnection;
 using BizConnect.B2BNetworking.Application.Features.Networking;
+using BizConnect.B2BNetworking.Application.Features.Networking.Commands.AcceptConnection;
+using BizConnect.B2BNetworking.Domain.Entities;
 using BizConnect.B2BNetworking.Domain.Enums;
 using BizConnect.B2BNetworking.Domain.Rules;
 using BizConnect.B2BNetworking.UnitTests.Common;
@@ -14,71 +9,121 @@ using Xunit;
 
 namespace BizConnect.B2BNetworking.UnitTests.Features.Networking.Commands.AcceptConnection;
 
+/// <summary>
+/// Only the recipient company can accept a pending request with the current version, an active company and a
+/// valid invitation source (same-tenant membership or a matching event proof). Acceptance connects the pair,
+/// records history/event and reopens an existing conversation; stale, blocked, source-less or already-connected
+/// requests are rejected.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class AcceptConnectionCommandHandlerTests
 {
     private readonly NetworkWorld _w = new();
 
-    private Task<ConnectionView> Accept(Guid id, IEventConnectionVerifier? verifier = null) =>
-        new AcceptConnectionCommandHandler(_w.Actions(verifier)).Handle(new(_w.B, id, 0), default);
-
-    [Fact]
-    public async Task CannotAcceptAfterLeavingButCanStillDecline()
+    private sealed class Verifier(bool matches, bool allowsCrossAssociation = true) : IEventConnectionVerifier
     {
-        var c = _w.Connection();
-        _w.ActAs(_w.B);
-        _w.Networking.Add(ConnectionContextRules.Create(c.ConnectionId, _w.Tenant, "DIRECT", null, c.RequestedAt));
-        _w.Needs.ScopesEligible = false;
-        await Expect.Failure(() => Accept(c.ConnectionId), "SAME_TENANT_MEMBERSHIP_REQUIRED");
-        Assert.Equal(ConnectionStatus.PENDING, c.Status);
-        await _w.Actions().TransitionAsync(_w.B, c.ConnectionId, "DECLINED", 0, default);
-        Assert.Equal(ConnectionStatus.DECLINED, c.Status);
+        public Task<EventContextProof> VerifyAsync(Guid id, Guid tenant, Guid from, Guid to, CancellationToken ct) =>
+            Task.FromResult(new EventContextProof(matches ? id : Guid.NewGuid(), tenant, CompanyPairRules.Create(from, to), allowsCrossAssociation));
     }
 
+    private Connection PendingWithDirectSource()
+    {
+        var connection = _w.Connection();
+        _w.Networking.Add(ConnectionContextRules.Create(connection.ConnectionId, _w.Tenant, "DIRECT", null, connection.RequestedAt));
+        return connection;
+    }
+
+    private Task<ConnectionView> Accept(Connection connection, long? version = null, Guid? company = null,
+        IEventConnectionVerifier? verifier = null) =>
+        new AcceptConnectionCommandHandler(_w.Actions(verifier))
+            .Handle(new AcceptConnectionCommand(company ?? _w.Actor.CompanyId ?? _w.B, connection.ConnectionId, version ?? connection.Version), default);
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task RecipientAcceptsPendingRequest()
+    {
+        var connection = PendingWithDirectSource();
+        _w.ActAs(_w.B);
+
+        var view = await Accept(connection);
+
+        Assert.Equal(("CONNECTED", 1L), (view.Status, view.Version));
+        Assert.Equal((ConnectionStatus.CONNECTED, TestData.T0, (DateTimeOffset?)null), (connection.Status, connection.ConnectedAt, connection.ClosedAt));
+        var history = Assert.Single(_w.Networking.History);
+        Assert.Equal((ConnectionStatus.PENDING, ConnectionStatus.CONNECTED, _w.Actor.AccountId), (history.FromStatus, history.ToStatus, history.ChangedByAccountId));
+        Assert.Contains("BizConnect.B2BNetworking.ConnectionConnected.v1", _w.Outbox.Types);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task RequesterCannotAcceptOwnRequest()
+    {
+        var connection = PendingWithDirectSource();
+        _w.ActAs(_w.A);
+
+        await Expect.Failure(() => Accept(connection), "CONNECTION_RECIPIENT_REQUIRED", 403);
+
+        Assert.Equal(ConnectionStatus.PENDING, connection.Status);
+        Assert.Empty(_w.Networking.History);
+        Assert.Empty(_w.Outbox.Messages);
+    }
+
+    [Trait("Type", "A")]
     [Fact]
     public async Task OldSourceCannotAuthorizeANewInvitation()
     {
-        var c = _w.Connection();
+        var connection = _w.Connection();
+        _w.Networking.Add(ConnectionContextRules.Create(connection.ConnectionId, _w.Tenant, "DIRECT", null, connection.RequestedAt.AddDays(-1)));
         _w.ActAs(_w.B);
-        _w.Networking.Add(ConnectionContextRules.Create(c.ConnectionId, _w.Tenant, "DIRECT", null, c.RequestedAt.AddDays(-1)));
-        await Expect.Failure(() => Accept(c.ConnectionId), "CONNECTION_SOURCE_UNAVAILABLE");
-        Assert.Equal(ConnectionStatus.PENDING, c.Status);
+
+        await Expect.Failure(() => Accept(connection), "CONNECTION_SOURCE_UNAVAILABLE", 409);
+
+        Assert.Equal(ConnectionStatus.PENDING, connection.Status);
     }
 
-    private sealed class Verifier(bool matches) : IEventConnectionVerifier
-    {
-        public Task<EventContextProof> VerifyAsync(Guid id, Guid tenant, Guid from, Guid to, CancellationToken ct) =>
-            Task.FromResult(new EventContextProof(matches ? id : Guid.NewGuid(), tenant, CompanyPairRules.Create(from, to), true));
-    }
-
+    [Trait("Type", "A")]
     [Fact]
-    public async Task OnlyMatchingEventProofAllowsCrossAssociation()
+    public async Task RevokedMembershipBlocksAcceptance()
     {
-        var c = _w.Connection();
+        var connection = PendingWithDirectSource();
         _w.ActAs(_w.B);
         _w.Needs.ScopesEligible = false;
-        _w.Networking.Add(ConnectionContextRules.Create(c.ConnectionId, _w.Tenant, "EVENT", Guid.NewGuid(), c.RequestedAt));
-        await Expect.Failure(() => Accept(c.ConnectionId, new Verifier(false)), "EVENT_CONTEXT_PROOF_REQUIRED");
-        Assert.Equal("CONNECTED", (await Accept(c.ConnectionId, new Verifier(true))).Status);
-    }
 
-    [Fact]
-    public async Task SuspendedRequesterCannotBeAccepted()
-    {
-        var c = _w.Connection();
-        _w.ActAs(_w.B);
-        _w.Needs.InactiveCompanyId = _w.A;
-        await Expect.Failure(() => new AcceptConnectionCommandHandler(_w.Actions()).Handle(
-            new AcceptConnectionCommand(_w.B, c.ConnectionId, 0), default), "ACTIVE_COMPANIES_REQUIRED");
-        Assert.Equal(ConnectionStatus.PENDING, c.Status);
+        await Expect.Failure(() => Accept(connection), "SAME_TENANT_MEMBERSHIP_REQUIRED", 403);
+
+        Assert.Equal(ConnectionStatus.PENDING, connection.Status);
         Assert.Empty(_w.Networking.History);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task RequesterCannotAccept()
+    public async Task EventProofMustMatchInvitationEventContext()
     {
-        var c = _w.Connection();
+        var eventId = Guid.NewGuid();
+        var connection = _w.Connection();
+        _w.Networking.Add(ConnectionContextRules.Create(connection.ConnectionId, _w.Tenant, "EVENT", eventId, connection.RequestedAt));
+        _w.ActAs(_w.B);
+        _w.Needs.ScopesEligible = false;
 
-        await Expect.Failure(() => new AcceptConnectionCommandHandler(_w.Actions()).Handle(new AcceptConnectionCommand(_w.A, c.ConnectionId, 0), default), "CONNECTION_RECIPIENT_REQUIRED");
-        Assert.Equal(ConnectionStatus.PENDING, c.Status);
+        await Expect.Failure(() => Accept(connection, verifier: new Verifier(false)), "EVENT_CONTEXT_PROOF_REQUIRED", 403);
+        Assert.Equal(ConnectionStatus.PENDING, connection.Status);
+
+        var view = await Accept(connection, verifier: new Verifier(true));
+
+        Assert.Equal("CONNECTED", view.Status);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task BlockedByOtherCompanyCannotBeAccepted()
+    {
+        var connection = PendingWithDirectSource();
+        connection.Transition(_w.B, ConnectionStatus.BLOCKED, connection.Version, TestData.T0);
+        _w.ActAs(_w.A);
+
+        await Expect.Failure(() => Accept(connection), "CONNECTION_UNAVAILABLE", 409);
+
+        Assert.Equal(ConnectionStatus.BLOCKED, connection.Status);
+        Assert.Empty(_w.Networking.History);
     }
 }

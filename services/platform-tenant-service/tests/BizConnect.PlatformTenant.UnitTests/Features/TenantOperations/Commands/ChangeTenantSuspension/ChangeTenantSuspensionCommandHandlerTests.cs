@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.C
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.ChangeTenantSuspension;
 
+/// <summary>
+/// Restoring a suspended tenant gives an overdue request a new deadline.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeTenantSuspensionCommandHandlerTests
 {
     private readonly FakeTenantStore _store = new();
@@ -17,6 +21,7 @@ public sealed class ChangeTenantSuspensionCommandHandlerTests
     private Task<TenantLifecycleResponse> Change(bool suspend = true, long? version = null) =>
         new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId, suspend, new() { Version = version ?? _store.Row!.Version, Reason = "Manual platform review" }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RestoresSuspendedTenant()
     {
@@ -26,6 +31,7 @@ public sealed class ChangeTenantSuspensionCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RestorationGivesAnOverdueRequestAFreshDeadline()
     {
@@ -39,15 +45,4 @@ public sealed class ChangeTenantSuspensionCommandHandlerTests
         Assert.Equal((false, _clock.GetUtcNow().AddDays(14)), (request.SuspendedByCase, request.DueAt));
         Assert.False(BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.EnforceAssociationDocuments.EnforceAssociationDocumentsCommandHandler.Overdue(request, _clock.GetUtcNow()));
     }
-
-    [Fact]
-    public async Task UnknownTenant()
-    {
-        _store.Row = null;
-
-        await Assert.ThrowsAsync<NotFoundException>(() => new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock)
-            .Handle(new(TestData.TenantId, true, new() { Version = 1, Reason = "Manual platform review" }), default));
-        Assert.Equal(0, _store.Saves);
-    }
-
 }

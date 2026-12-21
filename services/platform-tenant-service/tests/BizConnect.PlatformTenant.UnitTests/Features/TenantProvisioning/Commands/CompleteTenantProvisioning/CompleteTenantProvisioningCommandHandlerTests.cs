@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantProvisioning.Commands.CompleteTenantProvisioning;
 
+/// <summary>
+/// A replay must not emit another activation event for a prepared association.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CompleteTenantProvisioningCommandHandlerTests
 {
     private readonly FakeActivation _store = new();
@@ -25,6 +29,7 @@ public sealed class CompleteTenantProvisioningCommandHandlerTests
     private Task<TenantActivationResult> Complete() =>
         new CompleteTenantProvisioningCommandHandler(Actions()).Handle(new(TestData.TenantId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ActivatesPreparedTenantAndReplaysWithoutSecondEvent()
     {
@@ -40,6 +45,4 @@ public sealed class CompleteTenantProvisioningCommandHandlerTests
         Assert.Single(_store.Added.OfType<OutboxMessage>());
         Assert.Equal(1, _store.Saves);
     }
-
-
 }

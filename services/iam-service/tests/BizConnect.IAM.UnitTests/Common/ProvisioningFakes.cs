@@ -84,19 +84,3 @@ public sealed class FakeWelcomeSender : IAdministratorWelcomeSender
         return Task.FromResult(true);
     }
 }
-
-/// <summary>Current holders per (role, scope id); records the last role asked for.</summary>
-public sealed class FakeRoleHolders : IRoleHolderReader
-{
-    public readonly Dictionary<(string Role, Guid? Scope), Guid[]> Holders = new();
-    public (string Role, ScopeType Scope, Guid? Id)? Asked { get; private set; }
-
-    public Task<Guid[]> ActiveHoldersAsync(string roleCode, ScopeType scope, Guid? scopeId, DateTimeOffset now, int limit, CancellationToken ct)
-    {
-        Asked = (roleCode, scope, scopeId);
-        return Task.FromResult(Holders.GetValueOrDefault((roleCode, scopeId)) ?? []);
-    }
-
-    public Task<Guid[]> PermissionHoldersAsync(string permissionCode, Guid tenantId, DateTimeOffset now, int limit, CancellationToken ct) =>
-        Task.FromResult(Holders.GetValueOrDefault((permissionCode, tenantId)) ?? []);
-}

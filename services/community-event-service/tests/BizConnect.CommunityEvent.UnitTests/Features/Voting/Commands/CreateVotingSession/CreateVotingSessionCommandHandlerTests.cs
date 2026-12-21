@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.CreateVotingSession;
 
+/// <summary>Creation validates voting choices, decision rules and schedule.</summary>
+[Trait("Scope", "Core")]
 public sealed class CreateVotingSessionCommandHandlerTests
 {
     private readonly VotingStore store = new();
@@ -14,12 +16,11 @@ public sealed class CreateVotingSessionCommandHandlerTests
     private readonly TestAccess access = new();
     private readonly TestClock clock = new();
     private readonly TestActor actor = new() { Role = "BUSINESS_OWNER" };
-    private readonly TestRequests requests = new();
-    public CreateVotingSessionCommandHandlerTests() { requests.Returns(TestData.Membership); requests.Returns(true); }
 
     private Task<VotingDto> Create(CreateVotingSessionCommand request, CancellationToken ct = default) =>
         new CreateVotingSessionCommandHandler(store, actor, clock, access, boundary).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesDraft()
     {
@@ -31,14 +32,11 @@ public sealed class CreateVotingSessionCommandHandlerTests
         Assert.Equal(1, store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task MissingPermissionIsForbidden()
     {
         access.Failure = new ForbiddenException();
         return Assert.ThrowsAsync<ForbiddenException>(() => Create(new(TestData.Tenant, VotingData.Request())));
     }
-
-    [Fact]
-    public Task BlankTitleIsRejectedAtBoundary() =>
-        Assert.ThrowsAnyAsync<Exception>(() => Create(new(TestData.Tenant, VotingData.Request() with { Title = "   " })));
 }

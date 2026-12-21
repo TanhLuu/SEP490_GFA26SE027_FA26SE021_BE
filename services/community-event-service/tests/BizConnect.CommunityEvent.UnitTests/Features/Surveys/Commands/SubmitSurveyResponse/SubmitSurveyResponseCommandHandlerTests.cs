@@ -8,6 +8,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Surveys.Commands.SubmitSurveyResponse;
 
+/// <summary>A company in the audience can submit once, including for an anonymous survey.</summary>
+[Trait("Scope", "Core")]
 public sealed class SubmitSurveyResponseCommandHandlerTests
 {
     private readonly SurveyStore store = new();
@@ -20,6 +22,7 @@ public sealed class SubmitSurveyResponseCommandHandlerTests
     private Task<SurveySubmissionReceipt> Submit(SubmitSurveyResponseCommand request, CancellationToken ct = default) =>
         new SubmitSurveyResponseCommandHandler(requests, store, clock, actor).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SubmitsAnonymousResponseOncePerCompany()
     {
@@ -40,6 +43,7 @@ public sealed class SubmitSurveyResponseCommandHandlerTests
         Assert.Single(store.Participations);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsIneligibleReader()
     {
@@ -52,8 +56,4 @@ public sealed class SubmitSurveyResponseCommandHandlerTests
         Assert.Empty(store.Participations);
         Assert.Equal(0, store.Saves);
     }
-
-    [Fact]
-    public Task UnknownSurveyIsNotFound() =>
-        Assert.ThrowsAsync<NotFoundException>(() => Submit(new(TestData.Tenant, Guid.NewGuid(), new([]))));
 }

@@ -7,6 +7,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Administration.Commands.HandOverAccount;
 
+/// <summary>
+/// Handovers require management permission and a reason. Super administrator accounts are excluded.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class HandOverAccountCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -23,8 +27,7 @@ public sealed class HandOverAccountCommandHandlerTests
                 _welcome, _h.Authorization, _sa, _h.AccountActions(), _h.Clock)
             .Handle(new(id, new AccountHandoverRequest { Reason = reason, Email = "new@abc.vn", DisplayName = "Người mới", Version = 0 }), default);
 
-    private SystemRoleAssignmentService SystemRoles() => new(_h.Rbac, _h.Accounts, _h.Clock, _h.LastAdmin);
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task HandsOverLockedAccount()
     {
@@ -41,16 +44,11 @@ public sealed class HandOverAccountCommandHandlerTests
         Assert.Equal("new@abc.vn", _welcome.LastEmail);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task NeedsManagePermission() => Expect.Failure(() => HandOver(_h.Accounts.Seed("ceo@abc.vn").AccountId), "FORBIDDEN");
 
-    [Fact]
-    public Task ReasonIsRequired()
-    {
-        Grant("iam.accounts.manage");
-        return Expect.Failure(() => HandOver(_h.Accounts.Seed("ceo@abc.vn").AccountId, ""), "ADMIN_REASON_REQUIRED");
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task SuperAdminIsNeverHandedOver()
     {

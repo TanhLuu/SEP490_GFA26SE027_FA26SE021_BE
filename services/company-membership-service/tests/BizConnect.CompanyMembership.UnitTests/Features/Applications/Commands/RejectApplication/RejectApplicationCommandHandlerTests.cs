@@ -8,6 +8,10 @@ using BizConnect.CompanyMembership.Application.Features.Applications.Commands.Re
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Applications.Commands.RejectApplication;
 
+/// <summary>
+/// Rejecting an application requires a reason, closes the request once and notifies the company owner.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RejectApplicationCommandHandlerTests
 {
     private readonly MembershipApplicationWorld _w = new();
@@ -15,6 +19,7 @@ public sealed class RejectApplicationCommandHandlerTests
     private Task<MembershipApplicationView> Reject(MembershipApplication row, string reason = "Not eligible for this association") =>
         new RejectApplicationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock).Handle(new(TestData.TenantId, row.ApplicationId, new() { Version = row.Version, Reason = reason }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RejectionStoresReasonAndOwnerNotice()
     {
@@ -27,6 +32,7 @@ public sealed class RejectApplicationCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectionNeedsReason()
     {
@@ -37,6 +43,7 @@ public sealed class RejectApplicationCommandHandlerTests
         Assert.Empty(_w.Store.Rows<OutboxMessage>());
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task DecidedApplicationCannotBeRejectedAgain()
     {

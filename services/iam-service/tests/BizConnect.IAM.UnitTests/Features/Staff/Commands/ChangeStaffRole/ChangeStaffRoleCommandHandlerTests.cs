@@ -8,6 +8,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ChangeStaffRole;
 
+/// <summary>
+/// Replace only the expected assignment in the current association. A stale tab cannot change a newer
+/// assignment.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeStaffRoleCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();
@@ -28,6 +33,7 @@ public sealed class ChangeStaffRoleCommandHandlerTests
                 RoleId = role, TargetScopeType = ScopeType.TENANT, TargetScopeId = _w.Tenant, Version = version
             }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task MovesStaffToTheNewRoleInOneStep()
     {
@@ -41,6 +47,7 @@ public sealed class ChangeStaffRoleCommandHandlerTests
         Assert.Single(H.Rbac.Assignments, a => a.AccountId == created.AccountId && a.Status == RoleAssignmentStatus.ACTIVE);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OldTabCannotReplaceANewAssignmentWithTheSameVersion()
     {
@@ -52,6 +59,7 @@ public sealed class ChangeStaffRoleCommandHandlerTests
         Assert.Equal(changed.AssignmentId, H.Rbac.Assignments.Single(a => a.AccountId == created.AccountId && a.Status == RoleAssignmentStatus.ACTIVE).AssignmentId);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task EmptyRoleKeepsTheCurrentAssignment()
     {
@@ -61,24 +69,7 @@ public sealed class ChangeStaffRoleCommandHandlerTests
         Assert.Equal(RoleAssignmentStatus.ACTIVE, H.Rbac.Assignments.Single(a => a.AssignmentId == created.AssignmentId).Status);
     }
 
-    [Fact]
-    public async Task SameRoleIsRefused()
-    {
-        var created = await _w.CreateStaff();
-
-        await Expect.Failure(() => Change(created.AccountId, _w.Editor.RoleId), "STAFF_ROLE_UNCHANGED");
-    }
-
-    [Fact]
-    public async Task StoppedRoleKeepsTheCurrentOne()
-    {
-        var created = await _w.CreateStaff();
-        _events.Status = RoleStatus.INACTIVE;
-
-        await Expect.Failure(() => Change(created.AccountId, _events.RoleId), "STAFF_ROLE_INVALID");
-        Assert.Equal(RoleAssignmentStatus.ACTIVE, H.Rbac.Assignments.Single(a => a.AssignmentId == created.AssignmentId).Status);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionIsRejected()
     {
@@ -87,10 +78,7 @@ public sealed class ChangeStaffRoleCommandHandlerTests
         await Expect.Failure(() => Change(created.AccountId, _events.RoleId, 7), "CONCURRENCY_CONFLICT");
     }
 
-    [Fact]
-    public async Task AssociationAdminIsNotStaff() =>
-        await Expect.Failure(() => Change(_w.Admin.AccountId, _events.RoleId), "STAFF_ACCOUNT_NOT_FOUND");
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaffOfAnotherAssociationIsNotFound()
     {

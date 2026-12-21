@@ -5,6 +5,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.PromoteEventWaitlist;
 
+/// <summary>The oldest waiting registration is promoted only when capacity permits.</summary>
+[Trait("Scope", "Core")]
 public sealed class PromoteEventWaitlistCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -12,6 +14,7 @@ public sealed class PromoteEventWaitlistCommandHandlerTests
     private Task<bool> Execute(PromoteEventWaitlistCommand request, CancellationToken ct = default) =>
         new PromoteEventWaitlistCommandHandler(_w.Store, _w.Store, _w.Unit, _w.Clock).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PromotesOldestWaitingEntry()
     {
@@ -27,6 +30,7 @@ public sealed class PromoteEventWaitlistCommandHandlerTests
         Assert.Equal(1, _w.Store.Flushes);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task LeavesWaitlistWhenFull()
     {

@@ -8,6 +8,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.CompleteInitialPassword;
 
+/// <summary>
+/// The first permanent password must meet policy and differ from the temporary password.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CompleteInitialPasswordCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -24,6 +28,7 @@ public sealed class CompleteInitialPasswordCommandHandlerTests
         new CompleteInitialPasswordCommandHandler(_h.Accounts, _h.Auth, _h.Challenges, _h.Hasher, _h.Policy, _h.AccountActions(), _h.Clock)
             .Handle(new(new InitialPasswordRequest { ChallengeToken = "challenge:PASSWORD_CHANGE", NewPassword = password }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SetsOwnPassword()
     {
@@ -35,6 +40,7 @@ public sealed class CompleteInitialPasswordCommandHandlerTests
         Assert.Equal("H:MyOwn2@pass", _h.Accounts.Credentials[account.AccountId].PasswordHash);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task TemporaryPasswordCannotBeKept()
     {
@@ -44,6 +50,7 @@ public sealed class CompleteInitialPasswordCommandHandlerTests
         Assert.True(_h.Accounts.Credentials[account.AccountId].MustChangePassword);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task WeakPasswordIsRejectedAtBoundary()
     {

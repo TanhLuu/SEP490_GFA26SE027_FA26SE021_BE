@@ -8,17 +8,21 @@ using BizConnect.PlatformTenant.Application.Features.PlatformCatalog.Commands.Up
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.PlatformCatalog.Commands.UpdatePlan;
 
+/// <summary>
+/// Editing plan metadata must preserve the terms previously purchased by associations.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdatePlanCommandHandlerTests
 {
     private readonly FakeCatalog _store = new();
     private readonly FakeTenantStore _tenant = new();
-    private readonly FakeAiAdministration _ai = new();
     private readonly TestClock _clock = new();
     private PlatformCatalogActions Actions() => new(_store, _store, _store, _store, _tenant, _clock, new TenantOperationsActions(_tenant));
 
     private Task<PlatformPlanResponse> Update(PlanConfigurationRequest? configuration = null) =>
         new UpdatePlanCommandHandler(_store, _store, _clock, Actions()).Handle(new(_store.Plans[0].PlanId, new("Renamed", "Description", CatalogStatus.ACTIVE, configuration)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task UpdatesMetadataWithoutReplacingPurchasedSnapshot()
     {
@@ -33,6 +37,7 @@ public sealed class UpdatePlanCommandHandlerTests
     }
 
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task NonExistentPlanThrowsNotFound()
     {
@@ -40,5 +45,4 @@ public sealed class UpdatePlanCommandHandlerTests
         await Assert.ThrowsAsync<NotFoundException>(
             () => handler.Handle(new(Guid.NewGuid(), new("Renamed", "Description", CatalogStatus.ACTIVE, null)), default));
     }
-
 }

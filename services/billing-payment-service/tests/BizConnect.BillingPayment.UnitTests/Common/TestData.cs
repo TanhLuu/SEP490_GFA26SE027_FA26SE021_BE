@@ -49,6 +49,14 @@ public static class Make
         CreatedAt = T0.AddDays(-3), UpdatedAt = T0.AddDays(-3), Version = Guid.NewGuid()
     };
 
+    /// <summary>Association account submitted for Super Admin review: not receiving yet.</summary>
+    public static PayoutAccount Request(Guid tenant, string merchant)
+    {
+        var account = Account(tenant, merchant, ActiveStatus.INACTIVE);
+        (account.ReviewStatus, account.SubmittedAt) = (PayoutReviewStatus.PENDING, T0.AddHours(-1));
+        return account;
+    }
+
     /// <summary>Membership fee invoice: company pays the association, version 2.</summary>
     public static Invoice Membership(Guid tenant, Guid company, decimal total = 500000m, InvoiceStatus status = InvoiceStatus.ISSUED, DateTimeOffset? due = null) => new()
     {

@@ -29,18 +29,31 @@ public sealed class NetworkWorld
 
     public TestActor ActAs(Guid company) => Actor = TestActor.Owner(company);
 
-    public NetworkingActions Actions(IEventConnectionVerifier? verifier = null) => new(Actor, Needs, Networking, Work, Outbox, Clock, Messaging, MeetingActions(), verifier ?? new DeferredEventConnectionVerifier());
-    public ConnectionRequestActions Requests() =>
-        new(Actor, new DeferredEventConnectionVerifier(), Networking, new ConnectionContextValidator(Needs, Networking), Work, Clock, Benefits.Gate, Actions());
-    public BusinessNeedActions NeedActions() => new(Actor, Needs, Work, Clock, Benefits.Gate);
-    public MeetingActions MeetingActions() => new(Meetings, Work, new Representation(), Actor, Clock, Outbox, Benefits.Gate);
+    public NetworkingActions Actions(IEventConnectionVerifier? verifier = null) =>
+        new(Actor, Needs, Networking, Work, Outbox, Clock, Messaging, MeetingActions(), verifier ?? new DeferredEventConnectionVerifier());
 
-    /// <summary>A connection requested by A at T0, moved to <paramref name="status"/> by B when not PENDING.</summary>
+    public ConnectionRequestActions Requests(NetworkingOptions? options = null, IEventConnectionVerifier? verifier = null) =>
+        new(Actor, verifier ?? new DeferredEventConnectionVerifier(), Networking, new ConnectionContextValidator(Needs, Networking),
+            Work, Clock, Benefits.Gate, Actions(verifier), options);
+
+    public BusinessNeedActions NeedActions() => new(Actor, Needs, Work, Clock, Benefits.Gate);
+
+    public MeetingActions MeetingActions(bool represents = true) =>
+        new(Meetings, Work, new Representation(represents), Actor, Clock, Outbox, Benefits.Gate);
+
+    /// <summary>A connection requested by A at T0, moved to <paramref name="status"/> when not PENDING.</summary>
     public Connection Connection(ConnectionStatus status = ConnectionStatus.PENDING)
     {
         var c = ConnectionRules.Request(A, B, TestData.T0);
-        if (status != ConnectionStatus.PENDING)
+        if (status == ConnectionStatus.CLOSED)
+        {
+            c.Transition(B, ConnectionStatus.CONNECTED, 0, TestData.T0);
+            c.Transition(A, ConnectionStatus.CLOSED, c.Version, TestData.T0);
+        }
+        else if (status != ConnectionStatus.PENDING)
+        {
             c.Transition(B, status, 0, TestData.T0);
+        }
         Networking.Connections.Add(c);
         Meetings.Connections.Add(c);
         return c;

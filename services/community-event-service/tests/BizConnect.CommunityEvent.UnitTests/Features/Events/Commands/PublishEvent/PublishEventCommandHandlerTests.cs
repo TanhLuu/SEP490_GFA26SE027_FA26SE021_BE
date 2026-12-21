@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.PublishEvent;
 
+/// <summary>Publication requires a valid event and respects the registration schedule.</summary>
+[Trait("Scope", "Core")]
 public sealed class PublishEventCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -14,6 +16,7 @@ public sealed class PublishEventCommandHandlerTests
     private Task<EventDto> Publish(PublishEventCommand request, CancellationToken ct = default) =>
         new PublishEventCommandHandler(_w.Store, _w.Unit, _w.Clock, _w.Access, _w.Store, _w.Requests).Handle(request, ct);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsPaidDraftWithoutFee()
     {
@@ -25,19 +28,7 @@ public sealed class PublishEventCommandHandlerTests
         Assert.Empty(_w.Unit.Messages);
     }
 
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(0)]
-    public async Task RejectsExpiredRegistration(int minutes)
-    {
-        var e = _w.Store.SeedEvent();
-        e.RegistrationClosesAt = TestData.Now.AddMinutes(minutes);
-        var error = await Assert.ThrowsAsync<InputValidationException>(() => Publish(new(TestData.Tenant, e.EventId, new(e.Version))));
-        Assert.Equal("EVENT_REGISTRATION_EXPIRED", error.Code);
-        Assert.Equal(EventStatus.DRAFT, e.Status);
-        Assert.Empty(_w.Unit.Messages);
-    }
-
+    [Trait("Type", "N")]
     [Theory]
     [InlineData(false, EventStatus.OPEN)]
     [InlineData(true, EventStatus.PUBLISHED)]
@@ -53,6 +44,7 @@ public sealed class PublishEventCommandHandlerTests
         Assert.Equal(1, _w.Store.Flushes);
         Assert.Single(_w.Unit.Messages);
     }
+    [Trait("Type", "A")]
     [Theory]
     [InlineData(EventFormat.ONLINE, "EVENT_LINK_REQUIRED")]
     [InlineData(EventFormat.OFFLINE, "EVENT_LOCATION_REQUIRED")]

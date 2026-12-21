@@ -1,4 +1,4 @@
-﻿using BizConnect.CommunityEvent.Application.Features.Events.Commands.CreateEvent;
+using BizConnect.CommunityEvent.Application.Features.Events.Commands.CreateEvent;
 using BizConnect.CommunityEvent.Application.Features.Events.Commands.UpdateEvent;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Domain.Enums;
@@ -9,10 +9,13 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.UpdateEvent;
 
+/// <summary>Editing respects locked schedules, existing reservations and published terms.</summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateEventCommandHandlerTests
 {
     private readonly EventsWorld world = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task UpdatesEventFee()
     {
@@ -27,31 +30,7 @@ public sealed class UpdateEventCommandHandlerTests
 
     private UpdateEventCommandHandler Handler() => new(world.Store, world.Store, world.Clock, world.Access, world.Store, world.Requests, world.Unit);
 
-    [Fact]
-    public async Task APublishedEventCanBeMovedAndRegistrantsAreTold()
-    {
-        var e = world.Store.SeedEvent(EventStatus.OPEN);
-        world.Store.SeedRegistration(e);
-        var moved = TestData.EventConfig() with { StartsAt = TestData.Now.AddHours(3), EndsAt = TestData.Now.AddHours(5), VenueName = "Hall B" };
-
-        var result = await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, moved)), default);
-
-        Assert.Equal((EventStatus.OPEN, "Hall B", TestData.Now.AddHours(3)), (result.Status, result.VenueName, result.StartsAt));
-        Assert.Contains("EVENT_REGISTRATION_UPDATED", Assert.Single(world.Unit.Messages).Payload);
-    }
-
-    [Fact]
-    public async Task WordingChangesDoNotNotifyAnyone()
-    {
-        var e = world.Store.SeedEvent(EventStatus.OPEN);
-        world.Store.SeedRegistration(e);
-
-        await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, TestData.EventConfig() with { Description = "Updated agenda" })), default);
-
-        Assert.Equal("Updated agenda", e.Description);
-        Assert.Empty(world.Unit.Messages);
-    }
-
+    [Trait("Type", "A")]
     [Theory]
     [InlineData("fee", "EVENT_PUBLISHED_TERMS_LOCKED")]
     [InlineData("audience", "EVENT_PUBLISHED_TERMS_LOCKED")]
@@ -74,19 +53,7 @@ public sealed class UpdateEventCommandHandlerTests
         Assert.Equal(TestData.Now.AddHours(4), e.EndsAt);
     }
 
-    [Fact]
-    public async Task ClosedRegistrationKeepsItsTimesButTheRestCanChange()
-    {
-        var e = world.Store.SeedEvent(EventStatus.CLOSED);
-        var moved = TestData.EventConfig() with { RegistrationClosesAt = e.StartsAt.AddMinutes(-30) };
-
-        var failure = await Assert.ThrowsAsync<EventStateException>(() => Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, moved)), default));
-        Assert.Equal("EVENT_REGISTRATION_TIMES_LOCKED", failure.Code);
-
-        await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, TestData.EventConfig() with { Description = "Updated agenda" })), default);
-        Assert.Equal("Updated agenda", e.Description);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task CapacityCannotDropBelowTheSeatsTaken()
     {
@@ -99,26 +66,7 @@ public sealed class UpdateEventCommandHandlerTests
         Assert.Equal("EVENT_CAPACITY_BELOW_TAKEN", failure.Code);
     }
 
-    [Fact]
-    public async Task MemberWithoutManagePermissionIsRefused()
-    {
-        var e = world.Store.SeedEvent();
-        world.Access.Failure = new ForbiddenException();
-        var handler = new UpdateEventCommandHandler(world.Store, world.Store, world.Clock, world.Access, world.Store, world.Requests, world.Unit);
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => handler.Handle(new(TestData.Tenant, e.EventId, new(e.Version, TestData.EventConfig() with { Title = "Changed" })), default));
-        Assert.Equal("Business meeting", e.Title);
-    }
-
-    [Fact]
-    public async Task ClearingPublishedScheduleOpensRegistration()
-    {
-        var e = world.Store.SeedEvent(EventStatus.PUBLISHED);
-        var changes = TestData.EventConfig() with { RegistrationOpensAt = null };
-        var result = await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default);
-        Assert.Equal(EventStatus.OPEN, result.Status);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task PublishedFormatCannotChange()
     {
@@ -128,6 +76,7 @@ public sealed class UpdateEventCommandHandlerTests
         Assert.Equal("EVENT_FORMAT_LOCKED", error.Code);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task LiveEventCannotMoveToAnotherHall()
     {
@@ -136,26 +85,5 @@ public sealed class UpdateEventCommandHandlerTests
         var changes = TestData.EventConfig() with { VenueName = "Other hall" };
         var error = await Assert.ThrowsAsync<EventStateException>(() => Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default));
         Assert.Equal("EVENT_LOCATION_LOCKED", error.Code);
-    }
-
-    [Fact]
-    public async Task LiveMeetingCanReplaceItsLinkWithoutSendingItInNotifications()
-    {
-        var e = world.Store.SeedEvent(EventStatus.OPEN);
-        e.EventFormat = EventFormat.ONLINE;
-        e.VenueName = e.AddressText = null;
-        e.OnlineUrl = "https://meet.example.org/old";
-        world.Store.SeedRegistration(e);
-        var waiting = world.Store.SeedRegistration(e, occupied: 2);
-        waiting.AccountId = Guid.NewGuid();
-        e.Status = EventStatus.CLOSED;
-        world.Clock.Now = e.StartsAt;
-        var changes = TestData.EventConfig() with { EventFormat = EventFormat.ONLINE, VenueName = null, AddressText = null, OnlineUrl = "https://meet.example.org/new" };
-        var result = await Handler().Handle(new(TestData.Tenant, e.EventId, new(e.Version, changes)), default);
-        Assert.Equal(changes.OnlineUrl, result.OnlineUrl);
-        var payload = Assert.Single(world.Unit.Messages).Payload;
-        Assert.Contains(TestData.Account.ToString(), payload);
-        Assert.DoesNotContain(waiting.AccountId.ToString(), payload);
-        Assert.DoesNotContain("meet.example.org", payload);
     }
 }

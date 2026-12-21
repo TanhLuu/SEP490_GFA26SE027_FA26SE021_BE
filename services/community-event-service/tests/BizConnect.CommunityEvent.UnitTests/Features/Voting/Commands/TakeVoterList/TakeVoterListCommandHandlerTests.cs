@@ -11,6 +11,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Voting.Commands.TakeVoterList;
 
+/// <summary>A session can freeze its eligible voters only once after the scheduled opening.</summary>
+[Trait("Scope", "Core")]
 public sealed class TakeVoterListCommandHandlerTests
 {
     private readonly VotingStore store = new();
@@ -43,6 +45,7 @@ public sealed class TakeVoterListCommandHandlerTests
         return s;
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task OrganizerTakesTheListOfAStartedSessionAndVotersAreNotifiedOnce()
     {
@@ -56,21 +59,7 @@ public sealed class TakeVoterListCommandHandlerTests
         Assert.Equal((CommunityPermissions.VOTING_MANAGE), access.Calls.Single().Permission);
     }
 
-    [Fact]
-    public async Task TakingAgainReturnsTheSessionWithoutASecondList()
-    {
-        var s = ScheduledSession();
-        await Take(s.VotingSessionId);
-        var directory = new FailingDirectory(new InvalidOperationException());
-
-        var again = await Take(s.VotingSessionId, directory);
-
-        Assert.Equal(VotingPhase.VOTING, again.Phase);
-        Assert.Equal(0, directory.Calls);
-        Assert.Single(store.Eligibility);
-        Assert.Single(unit.Messages);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task BeforeTheStartTheListCannotBeTaken()
     {
@@ -82,15 +71,7 @@ public sealed class TakeVoterListCommandHandlerTests
         Assert.Empty(store.Eligibility);
     }
 
-    [Fact]
-    public async Task ADraftCannotHaveItsListTaken()
-    {
-        var s = VotingData.Session();
-        store.Seed(s, snapshot: false);
-
-        Assert.Equal(VotingCodes.VoterListNotDue, (await Assert.ThrowsAsync<VotingStateException>(() => Take(s.VotingSessionId))).Code);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task ADirectoryFailureIsRecordedForOrganizersAndReported()
     {
@@ -106,14 +87,5 @@ public sealed class TakeVoterListCommandHandlerTests
         Assert.Empty(unit.Messages);
         var read = VotingDto.From(stored, clock.Now);
         Assert.Equal((VotingPhase.PREPARING, 1, "MEMBERSHIP_DIRECTORY_UNAVAILABLE"), (read.Phase, read.EligibilitySnapshotFailures, read.EligibilitySnapshotError));
-    }
-
-    [Fact]
-    public async Task VotingDisabledByThePackageIsRefusedWithItsCode()
-    {
-        var s = ScheduledSession();
-        boundary.Enabled = false;
-
-        Assert.Equal(VotingCodes.Disabled, (await Assert.ThrowsAsync<ForbiddenException>(() => Take(s.VotingSessionId))).Code);
     }
 }

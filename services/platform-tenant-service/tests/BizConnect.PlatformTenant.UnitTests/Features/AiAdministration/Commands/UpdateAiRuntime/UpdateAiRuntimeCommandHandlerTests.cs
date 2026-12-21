@@ -6,11 +6,17 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AiAdministration.Commands.UpdateAiRuntime;
 
+/// <summary>
+/// Only a super administrator may change the shared model pair. Preserve the configuration version and
+/// embedding confirmation.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateAiRuntimeCommandHandlerTests
 {
     private static AiRuntimeSelectionRequest Selection(bool confirmed) => new(
         new("ollama", "chat"), new("ollama", "embedding"), new string('a', 64), confirmed);
 
+    [Trait("Type", "N")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -26,6 +32,7 @@ public sealed class UpdateAiRuntimeCommandHandlerTests
         Assert.Equal("runtime-change", call.Correlation);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task NonSuperAdminCannotChangeTheSharedModelPair()
     {

@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.CancelTenantSubscription;
 
+/// <summary>
+/// Cancel billing before committing an unpaid cancellation. Roll back if billing fails.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelTenantSubscriptionCommandHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();
@@ -14,6 +18,7 @@ public sealed class CancelTenantSubscriptionCommandHandlerTests
     private Task<SubscriptionResponse> Cancel(Guid id) =>
         new CancelTenantSubscriptionCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, id), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CancelsBillingBeforeCommittingUnpaidTerm()
     {
@@ -26,6 +31,7 @@ public sealed class CancelTenantSubscriptionCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task VerifiedPaymentCannotBeCancelledAsUnpaid()
     {
@@ -36,6 +42,7 @@ public sealed class CancelTenantSubscriptionCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task BillingFailureRollsBackPlatformCancellation()
     {

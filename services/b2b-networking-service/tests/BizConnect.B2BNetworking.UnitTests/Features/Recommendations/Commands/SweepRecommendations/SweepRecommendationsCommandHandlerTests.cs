@@ -1,163 +1,112 @@
-using BizConnect.B2BNetworking.Application.Common;
-using BizConnect.B2BNetworking.Application.Features.Directory;
 using BizConnect.B2BNetworking.Application.Features.Matching;
-using BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.SweepRecommendations;
-using BizConnect.B2BNetworking.Application.Features.Recommendations.Queries.GetNeedRecommendations;
 using BizConnect.B2BNetworking.Application.Features.Recommendations;
+using BizConnect.B2BNetworking.Application.Features.Recommendations.Commands.SweepRecommendations;
 using BizConnect.B2BNetworking.Domain.Entities;
-using BizConnect.B2BNetworking.Domain.Enums;
-using BizConnect.B2BNetworking.Domain.Rules;
 using BizConnect.B2BNetworking.UnitTests.Common;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace BizConnect.B2BNetworking.UnitTests.Features.Recommendations.Commands.SweepRecommendations;
-/// <summary>Partner suggestions while the AI Service is off, slow or answering invalid data.</summary>
+
+/// <summary>
+/// The sweep creates lists for missing eligible subjects and marks existing lists dirty when their subject, owner
+/// membership, candidate set, exclusions, post evidence, age or AI-off policy requires a recompute. It skips already
+/// dirty lists, keeps current basic lists until the upgrade interval, and reports created and marked-dirty counts.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SweepRecommendationsCommandHandlerTests
 {
-    private static readonly Guid Tenant = Guid.NewGuid(), Need = Guid.NewGuid(), Owner = Guid.NewGuid();
-    private static readonly MatchingCompany Carton = Company("Bao Bì Minh Phát", "Bán thùng carton 5 lớp", "Giao hàng toàn quốc, có VAT");
-    private readonly Store _store = new();
-    private readonly FixedClock _clock = new();
-    private readonly MatchingAvailability _availability = new();
+    private readonly RecommendationWorld _w = new();
 
-    private static MatchingCompany Company(string name, string title, string description, string? category = null, string? parent = null) =>
-        new(Guid.NewGuid(), name, "", 1, [], [new(Guid.NewGuid(), "SELL", title, description, SourceVersion: 3, CategoryCode: category, ParentCategoryCode: parent)]);
+    private RecommendationKey Key => new(RecommendationKey.Need, _w.Need.BusinessNeedId, _w.Tenant);
 
-    private async Task<int> SweepBasicListAsync(int minutes)
-    {
-        var expected = MatchingText.CandidateSetVersion([Carton], new HashSet<Guid>());
-        _store.Version = new(new(RecommendationKey.Need, Need, Tenant), false, 1, MatchingText.BasicVersion(expected),
-            TestData.T0.AddMinutes(-minutes), new(Owner, "ACTIVE", 1, "BUY", TestData.T0.AddDays(1)));
-        _store.Active.Add(Owner);
-        return (await new SweepRecommendationsCommandHandler(_store, new MatchingStore(Carton), new(), _clock, new()).Handle(new(), default)).MarkedDirty;
-    }
+    private string Expected() => MatchingText.CandidateSetVersion([_w.Partner], []);
 
-    private async Task<int> SweepAsync(string? version, int minutes)
-    {
-        _store.Version = new(new(RecommendationKey.Need, Need, Tenant), false, 1, version,
-            TestData.T0.AddMinutes(-minutes), new(Owner, "ACTIVE", 1, "BUY", TestData.T0.AddDays(1)));
-        _store.Active.Add(Owner);
-        return (await new SweepRecommendationsCommandHandler(_store, new MatchingStore(Carton), new(), _clock, new(), _availability)
-            .Handle(new(), default)).MarkedDirty;
-    }
+    private RecommendationSetVersions Version(RecommendationKey key, string? candidateVersion, DateTimeOffset? generatedAt,
+        bool dirty = false, long? subjectVersion = 1, RecommendationSubjectState? subject = null, bool noSubject = false) =>
+        new(key, dirty, subjectVersion, candidateVersion, generatedAt,
+            noSubject ? null : subject ?? new RecommendationSubjectState(_w.Owner, "ACTIVE", 1, "BUY", _w.Need.ExpiresAt));
 
-    private sealed class MatchingStore(params MatchingCompany[] companies) : IMatchingContextStore
-    {
-        public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => throw new NotSupportedException();
-        public Task<BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) => Task.FromResult(true);
-        public Task<IReadOnlyList<MatchingCompany>> TenantCandidatesAsync(Guid tenant, MatchingLimits limits, IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<MatchingCompany>>(companies);
-        public Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
-        public Task<IReadOnlyDictionary<Guid, MatchingUnit>> UnitsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, MatchingUnit>>(new Dictionary<Guid, MatchingUnit>());
-    }
+    private Task<SweepRecommendationsResult> Sweep(IMatchingAvailability? availability = null,
+        RecommendationRefreshOptions? options = null) =>
+        new SweepRecommendationsCommandHandler(_w.Store, _w, _w.Limits, _w.Clock, options ?? new RecommendationRefreshOptions(), availability)
+            .Handle(new(), default);
 
-    private sealed class Store : IRecommendationStore
-    {
-        public StoredRecommendationSet? Set { get; set; }
-        public RecommendationSetVersions? Version;
-        public string? SavedVersion;
-        public HashSet<Guid> Active = [];
-        public Task<StoredRecommendationSet?> NeedSetAsync(Guid need, Guid tenant, CancellationToken ct) => Task.FromResult(Set);
-        public Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId, IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct)
-        {
-            SavedVersion = candidateSetVersion;
-            return Task.FromResult(true);
-        }
-        public Task<int> RecordRecommendedAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => Task.FromResult(0);
-        public Task<IReadOnlyList<RecommendationSetVersions>> VersionsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSetVersions>>(Version is null ? [] : [Version]);
-        public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(Active);
-        public Task<IReadOnlyList<RecommendationSubjectCandidate>> MissingSetsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSubjectCandidate>>([]);
-        public Task<int> CreateAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => Task.FromResult(0);
-        public Task<int> MarkDirtyAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => Task.FromResult(keys.Count);
-        public Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, RecommendationFeedbackState>>(new Dictionary<Guid, RecommendationFeedbackState>());
-        public Task DeleteAsync(RecommendationKey key, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<RecommendationKey>> DueAsync(DateTimeOffset now, int limit, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> ClaimAsync(RecommendationKey key, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => throw new NotSupportedException();
-        public Task FailAsync(RecommendationKey key, string code, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkNeedDirtyAsync(Guid need, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task SetDismissedAsync(Guid need, Guid company, bool dismissed, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkSeenAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct) => throw new NotSupportedException();
-    }
+    private void ActiveOwner() => _w.Store.ActiveMembers.Add(_w.Owner);
 
-    private readonly World _world = new();
-    private readonly Recommendations _recommendations = new();
-
-    private sealed class World : IMatchingContextStore
-    {
-        public Guid Tenant = Guid.NewGuid(), PostId = Guid.NewGuid();
-        public BusinessNeed Need = new() { BusinessNeedId = Guid.NewGuid(), CompanyId = Guid.NewGuid(),
-            Status = BusinessNeedStatus.ACTIVE, NeedType = NeedType.BUY, Version = 1, ExpiresAt = TestData.T0.AddDays(1) };
-        public MatchingCompany Partner;
-        public World()
-        {
-            Need.Scopes.Add(new() { TenantId = Tenant });
-            Partner = new(Guid.NewGuid(), "Partner", "", 1, [], [new(PostId, "SELL", "Supply", "", SourceVersion: 2)]);
-        }
-        public Task<BusinessNeed?> NeedAsync(Guid company, Guid id, CancellationToken ct) => Task.FromResult<BusinessNeed?>(Need);
-        public Task<BusinessNeed?> NeedByIdAsync(Guid id, CancellationToken ct) => Task.FromResult<BusinessNeed?>(Need);
-        public Task<bool> EligibleAsync(Guid tenant, Guid company, CancellationToken ct) => Task.FromResult(true);
-        public Task<IReadOnlyList<MatchingCompany>> TenantCandidatesAsync(Guid tenant, MatchingLimits limits, IReadOnlyCollection<Guid>? restrictTo, CancellationToken ct) => Task.FromResult<IReadOnlyList<MatchingCompany>>([Partner]);
-        public Task<IReadOnlySet<Guid>> ExcludedForNeedAsync(Guid owner, Guid need, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
-        public Task<IReadOnlyDictionary<Guid, MatchingUnit>> UnitsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, MatchingUnit>>(new Dictionary<Guid, MatchingUnit>());
-    }
-    private sealed class Recommendations : IRecommendationStore
-    {
-        public StoredRecommendationSet? Set;
-        public RecommendationSetVersions? Version;
-        public HashSet<Guid> Active = [];
-        public List<RecommendationKey> Marked = [];
-        public Task<StoredRecommendationSet?> NeedSetAsync(Guid need, Guid tenant, CancellationToken ct) => Task.FromResult(Set);
-        public Task<IReadOnlyList<RecommendationSetVersions>> VersionsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSetVersions>>(Version is null ? [] : [Version]);
-        public Task<IReadOnlySet<Guid>> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlySet<Guid>>(Active);
-        public Task<IReadOnlyList<RecommendationSubjectCandidate>> MissingSetsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RecommendationSubjectCandidate>>([]);
-        public Task<int> CreateAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) => Task.FromResult(0);
-        public Task<int> MarkDirtyAsync(IReadOnlyCollection<RecommendationKey> keys, DateTimeOffset now, CancellationToken ct) { Marked.AddRange(keys); return Task.FromResult(keys.Count); }
-        public Task<IReadOnlyDictionary<Guid, RecommendationFeedbackState>> FeedbackAsync(Guid need, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, RecommendationFeedbackState>>(new Dictionary<Guid, RecommendationFeedbackState>());
-        public Task<bool> SaveAsync(RecommendationKey key, long subjectVersion, string candidateSetVersion, Guid? runId, IReadOnlyList<RecommendedCompany> items, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task DeleteAsync(RecommendationKey key, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<RecommendationKey>> DueAsync(DateTimeOffset now, int limit, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> ClaimAsync(RecommendationKey key, DateTimeOffset now, TimeSpan lease, CancellationToken ct) => throw new NotSupportedException();
-        public Task FailAsync(RecommendationKey key, string code, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkNeedDirtyAsync(Guid need, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> RecordRecommendedAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task SetDismissedAsync(Guid need, Guid company, bool dismissed, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> MarkSeenAsync(Guid need, IReadOnlyCollection<Guid> companies, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PagedResult<BusinessNeed>> OwnScopedNeedsAsync(Guid company, Guid tenant, Pagination page, CancellationToken ct) => throw new NotSupportedException();
-    }
-
+    [Trait("Type", "N")]
     [Fact]
-    public async Task BasicListIsUpgradedLater()
+    public async Task MissingSetsCreateOnlyEligibleSubjects()
     {
-        Assert.Equal(0, await SweepBasicListAsync(14));
-        Assert.Equal(1, await SweepBasicListAsync(16));
+        ActiveOwner();
+        var expired = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        var paused = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        var noOwner = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        var notMember = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        var unbounded = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        _w.Store.Missing.AddRange(
+        [
+            new(Key, new(_w.Owner, "ACTIVE", 1, "BUY", TestData.T0.AddDays(1))),
+            new(expired, new(_w.Owner, "ACTIVE", 1, "BUY", TestData.T0)),
+            new(paused, new(_w.Owner, "PAUSED", 1, "BUY", TestData.T0.AddDays(1))),
+            new(noOwner, new(null, "ACTIVE", 1, "BUY", TestData.T0.AddDays(1))),
+            new(notMember, new(Guid.NewGuid(), "ACTIVE", 1, "BUY", TestData.T0.AddDays(1))),
+            new(unbounded, new(_w.Owner, "ACTIVE", 1, "BUY", null))
+        ]);
+
+        var result = await Sweep();
+
+        Assert.Equal(1, result.Created);
+        Assert.Equal(Key, Assert.Single(_w.Store.Created));
+        Assert.Equal(0, result.MarkedDirty);
+        Assert.Empty(_w.Store.MarkedDirty);
     }
 
+    [Trait("Type", "B")]
     [Fact]
-    public async Task SweepReplacesOnlyAiListsWhileOff()
+    public async Task ListAtMaxAgeBoundaryIsCleanAndOlderListIsDirty()
     {
-        await _availability.TurnedOffAsync(null, _clock.UtcNow, TimeSpan.FromSeconds(600), default);
-        var expected = MatchingText.CandidateSetVersion([Carton], new HashSet<Guid>());
+        ActiveOwner();
+        var generatedAt = TestData.T0.AddHours(-24);
+        _w.Store.Versions.Add(Version(Key, Expected(), generatedAt));
 
-        Assert.Equal(1, await SweepAsync(expected, 1));
-        Assert.Equal(0, await SweepAsync(MatchingText.BasicVersion(expected), 60));
+        Assert.Equal(0, (await Sweep()).MarkedDirty);
+
+        _w.Store.Versions[0] = Version(Key, Expected(), generatedAt.AddSeconds(-1));
+        Assert.Equal(1, (await Sweep()).MarkedDirty);
     }
 
+    [Trait("Type", "N")]
     [Fact]
-    public async Task SweepMarksStaleEvidenceEvenWhenSubjectAndCandidateHashAreUnchanged()
+    public async Task StalePostEvidenceMarksListDirtyDespiteMatchingHash()
     {
-        _recommendations.Set = new(null, null, TestData.T0, [new(_world.Partner.CompanyId, 0.8, 1,
-            MatchedPostId: _world.PostId, MatchedPostVersion: 1)], _world.Need.Version);
-        _recommendations.Version = new(new(RecommendationKey.Need, _world.Need.BusinessNeedId, _world.Tenant), false,
-            _world.Need.Version, MatchingText.CandidateSetVersion([_world.Partner], []), TestData.T0,
-            new(_world.Need.CompanyId, "ACTIVE", _world.Need.Version, "BUY", _world.Need.ExpiresAt));
-        _recommendations.Active.Add(_world.Need.CompanyId);
+        ActiveOwner();
+        var post = _w.Partner.Posts!.Single();
+        _w.Store.Set = new(null, null, TestData.T0,
+            [new RecommendedCompany(_w.Partner.CompanyId, 0.8, _w.Partner.SourceVersion, "LEXICAL_FTS", post.BusinessNeedId, 1)],
+            _w.Need.Version, Expected());
+        _w.Store.Versions.Add(Version(Key, Expected(), TestData.T0));
 
-        var result = await new SweepRecommendationsCommandHandler(_recommendations, _world, new(), new FixedClock(), new()).Handle(new(), default);
+        var result = await Sweep();
 
         Assert.Equal(1, result.MarkedDirty);
-        Assert.Equal(_world.Need.BusinessNeedId, Assert.Single(_recommendations.Marked).SubjectId);
+        Assert.Equal(Key, Assert.Single(_w.Store.MarkedDirty));
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task AiOffMarksVerifiedListsDirtyButKeepsBasicLists()
+    {
+        ActiveOwner();
+        var availability = new MatchingAvailability();
+        await availability.TurnedOffAsync(null, _w.Clock.UtcNow, TimeSpan.FromSeconds(600), default);
+        var verified = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        var basic = new RecommendationKey(RecommendationKey.Need, Guid.NewGuid(), _w.Tenant);
+        _w.Store.Versions.Add(Version(verified, Expected(), TestData.T0));
+        _w.Store.Versions.Add(Version(basic, MatchingText.BasicVersion(Expected()), TestData.T0));
+
+        var result = await Sweep(availability);
+
+        Assert.Equal(1, result.MarkedDirty);
+        Assert.Equal(verified, Assert.Single(_w.Store.MarkedDirty));
     }
 }

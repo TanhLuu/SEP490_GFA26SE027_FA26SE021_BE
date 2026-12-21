@@ -8,12 +8,15 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.DispatchEventFee;
 
+/// <summary>Only valid pending registrations may produce an invoice.</summary>
+[Trait("Scope", "Core")]
 public sealed class DispatchEventFeeCommandHandlerTests
 {
     private readonly AnnouncementStore store = new();
     private readonly TestUnit unit = new();
     private readonly TestClock clock = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsInvoiceAndCompletesDurableRequest()
     {
@@ -32,6 +35,7 @@ public sealed class DispatchEventFeeCommandHandlerTests
         Assert.Equal(OutboxStatus.PUBLISHED, m.Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RetainsRequestOnBillingFailure()
     {
@@ -50,6 +54,7 @@ public sealed class DispatchEventFeeCommandHandlerTests
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, r.Status);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DoesNotInvoiceCancelledRegistration()
     {

@@ -17,7 +17,7 @@ public sealed class AssociationWorld
     public readonly FakeCurrent Admin;
     public readonly Role Editor;
 
-    public AssociationWorld()
+    public AssociationWorld(bool grantContentPermission = true)
     {
         Scope = new Scope(ScopeType.TENANT, Tenant);
         var admin = H.Accounts.Seed("aa@hiephoi.vn");
@@ -25,8 +25,9 @@ public sealed class AssociationWorld
         H.Rbac.Assign(admin.AccountId, H.Rbac.SeedSystem("ASSOCIATION_ADMIN"), ScopeType.TENANT, Tenant);
         Editor = H.Rbac.SeedCustom(Tenant, permissions: "COMMUNITY_CONTENT_MANAGE");
         foreach (var p in new[] { "iam.role_assignments.manage", "iam.role_assignments.read", "iam.roles.read", "iam.roles.manage",
-                     "iam.role_permissions.manage", "iam.permissions.read", "COMMUNITY_CONTENT_MANAGE", "COMMUNITY_EVENT_MANAGE" })
+                     "iam.role_permissions.manage", "iam.permissions.read", "COMMUNITY_EVENT_MANAGE" })
             H.Authorization.Allow(p, Scope);
+        if (grantContentPermission) H.Authorization.Allow("COMMUNITY_CONTENT_MANAGE", Scope);
     }
 
     public StaffActions Staff => H.StaffActions(Admin);

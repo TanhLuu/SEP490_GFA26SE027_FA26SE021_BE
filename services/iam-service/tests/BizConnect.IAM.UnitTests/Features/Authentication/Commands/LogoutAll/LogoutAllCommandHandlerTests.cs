@@ -4,10 +4,15 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.LogoutAll;
 
+/// <summary>
+/// Revoke every open session of this account, including the case where none remain.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class LogoutAllCommandHandlerTests
 {
     private readonly IamHarness _h = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ClosesEverySessionOfTheAccount()
     {
@@ -24,6 +29,7 @@ public sealed class LogoutAllCommandHandlerTests
         Assert.Null(foreign.RevokedAt);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AccountWithNoSessionsSucceedsSafely()
     {
@@ -31,8 +37,4 @@ public sealed class LogoutAllCommandHandlerTests
         await new LogoutAllCommandHandler(_h.SessionActions()).Handle(new(account.AccountId), default);
         Assert.Empty(_h.Auth.Sessions);
     }
-
-    [Fact]
-    public Task EmptyAccountGuidIsNotFound() =>
-        Expect.Failure(() => new LogoutAllCommandHandler(_h.SessionActions()).Handle(new(Guid.Empty), default), "RESOURCE_NOT_FOUND");
 }

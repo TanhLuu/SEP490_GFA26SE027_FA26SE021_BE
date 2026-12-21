@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Queries.GetMyTenantAccess;
 
+/// <summary>
+/// Resolve association access for administrators and for staff with a tenant-specific custom role.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetMyTenantAccessQueryHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -17,6 +21,7 @@ public sealed class GetMyTenantAccessQueryHandlerTests
     private Task<EffectivePermissions?> Access() =>
         new GetMyTenantAccessQueryHandler(_h.Rbac, _me, _h.Authorization, _h.Clock).Handle(new GetMyTenantAccessQuery(), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AdministratorSeesOwnAssociation()
     {
@@ -29,6 +34,7 @@ public sealed class GetMyTenantAccessQueryHandlerTests
         Assert.Equal(_tenant, access.ScopeId);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task StaffSeesAssociationOfItsCustomRole()
     {

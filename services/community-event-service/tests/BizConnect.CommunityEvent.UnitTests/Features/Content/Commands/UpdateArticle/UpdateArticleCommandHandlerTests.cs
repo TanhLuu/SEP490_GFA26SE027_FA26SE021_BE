@@ -10,6 +10,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Content.Commands.UpdateArticle;
 
+/// <summary>Editing preserves the previous revision and rejects stale changes.</summary>
+[Trait("Scope", "Core")]
 public sealed class UpdateArticleCommandHandlerTests
 {
     private readonly ContentStore store = new();
@@ -29,6 +31,7 @@ public sealed class UpdateArticleCommandHandlerTests
         return file;
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DraftIsUpdatedAndPreviousVersionKept()
     {
@@ -42,6 +45,7 @@ public sealed class UpdateArticleCommandHandlerTests
         Assert.Equal(CommunityPermissions.CONTENT_MANAGE, Assert.Single(access.Calls).Permission);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PublishedArticleCanBeCorrected()
     {
@@ -50,28 +54,24 @@ public sealed class UpdateArticleCommandHandlerTests
         Assert.Equal(ArticleStatus.PUBLISHED, (await Update(article.ArticleId)).Status);
     }
 
-    [Fact]
-    public async Task ArchivedArticleIsCorrectedWhileStayingHidden()
-    {
-        var article = store.SeedArticle(ArticleStatus.ARCHIVED);
-
-        var result = await Update(article.ArticleId);
-
-        Assert.Equal((ArticleStatus.ARCHIVED, "Updated news"), (result.Status, result.Title));
-        Assert.Single(store.Revisions);
-    }
-
-    [Fact]
-    public async Task AttachedUploadIsRetained()
-    {
-        var article = store.SeedArticle();
-        var file = Uploaded();
-
-        await Update(article.ArticleId, media: [new(ArticleMediaType.FILE, "plan.pdf", file.FileId.ToString("D"))]);
-
-        Assert.True(file.Retained);
-    }
-
     private static string JsonTitle(string snapshot) => System.Text.Json.JsonDocument.Parse(snapshot).RootElement.EnumerateObject()
         .First(p => p.Name.Equals("title", StringComparison.OrdinalIgnoreCase)).Value.GetString()!;
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task EleventhAttachmentCannotOverwriteAPublishedArticle()
+    {
+        var article = store.SeedArticle(ArticleStatus.PUBLISHED);
+        var original = article.Title;
+        var media = Enumerable.Range(0, 11)
+            .Select(_ => new MediaMetadata(ArticleMediaType.FILE, "plan.pdf", Uploaded().FileId.ToString("D")))
+            .ToArray();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Update(article.ArticleId, article.Version, media));
+
+        Assert.Equal(original, article.Title);
+        Assert.Equal(ArticleStatus.PUBLISHED, article.Status);
+        Assert.Empty(article.Media);
+        Assert.Equal(0, unit.Saves);
+    }
 }

@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.RegisterAccount;
 
+/// <summary>
+/// Registration starts pending email verification. Email uniqueness ignores case and the phone number is
+/// optional.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RegisterAccountCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -14,6 +19,7 @@ public sealed class RegisterAccountCommandHandlerTests
         new RegisterAccountCommandHandler(_h.Accounts, _h.Hasher, _h.Policy, _h.AccountActions(), _h.Clock)
             .Handle(new(new RegisterRequest { Email = email, Password = password, DisplayName = "Trần Thị B", Phone = phone }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RegistersPendingAccount()
     {
@@ -25,6 +31,7 @@ public sealed class RegisterAccountCommandHandlerTests
         Assert.Contains("AccountRegistered", _h.Accounts.EventTypes);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task EmailIsUniqueIgnoringCase()
     {
@@ -34,6 +41,7 @@ public sealed class RegisterAccountCommandHandlerTests
         Assert.Single(_h.Accounts.Accounts);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task NullPhoneBoundaryStillRegistersAccount()
     {

@@ -89,29 +89,3 @@ internal sealed class NoticeStore : INoticeStore, INoticeRecipientStore, INotice
 }
 
 /// <summary>Audience pages served in order; <see cref="Failure"/> makes the directory unavailable.</summary>
-internal sealed class NoticeAudience : INoticeAudienceDirectory
-{
-    public List<NoticeAudiencePage> Pages { get; } = [];
-    public List<int> Requested { get; } = [];
-    public List<Guid?> RequestedAfter { get; } = [];
-    public Exception? Failure { get; set; }
-    public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct)
-    {
-        Requested.Add(page);
-        RequestedAfter.Add(after);
-        return Failure is not null ? Task.FromException<NoticeAudiencePage>(Failure) : Task.FromResult(Pages[page - 1]);
-    }
-}
-
-internal sealed class NoticeClient : INoticeDeliveryClient
-{
-    public List<(Guid Batch, string Title, string Body, IReadOnlyList<Guid> Accounts)> Sent { get; } = [];
-    public Exception? Failure { get; set; }
-    public Task NotifyAsync(Guid tenant, Guid notice, Guid batch, string title, string body, IReadOnlyList<Guid> accounts, CancellationToken ct)
-    {
-        if (Failure is not null)
-            return Task.FromException(Failure);
-        Sent.Add((batch, title, body, accounts));
-        return Task.CompletedTask;
-    }
-}

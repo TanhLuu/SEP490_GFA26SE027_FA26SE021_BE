@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.R
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantOperations.Commands.ReactivateTenant;
 
+/// <summary>
+/// Reactivation must emit the access change only once.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReactivateTenantCommandHandlerTests
 {
     private readonly FakeTenantStore _store = new();
@@ -19,6 +23,7 @@ public sealed class ReactivateTenantCommandHandlerTests
     private Task<TenantLifecycleResponse> Execute() =>
         new ReactivateTenantCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AppliesLifecycleAndEmitsAccessEventOnlyOnce()
     {
@@ -35,5 +40,4 @@ public sealed class ReactivateTenantCommandHandlerTests
         Assert.Equal(version, _store.Row.Version);
         Assert.Single(_store.Added.OfType<OutboxMessage>());
     }
-
 }

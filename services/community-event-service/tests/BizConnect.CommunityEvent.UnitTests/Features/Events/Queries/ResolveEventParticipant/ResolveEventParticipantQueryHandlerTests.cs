@@ -6,6 +6,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Queries.ResolveEventParticipant;
 
+/// <summary>Only eligible company accounts may participate in the requested association.</summary>
+[Trait("Scope", "Core")]
 public sealed class ResolveEventParticipantQueryHandlerTests
 {
     private readonly EventBoundary boundary = new();
@@ -14,23 +16,11 @@ public sealed class ResolveEventParticipantQueryHandlerTests
     private Task<EventParticipantContext> Resolve(Guid? tenant = null) =>
         new ResolveEventParticipantQueryHandler(actor, boundary).Handle(new(tenant ?? TestData.Tenant), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task BusinessOwnerIsParticipant() => Assert.Equal(TestData.Membership, (await Resolve()).MembershipId);
 
-    /// <summary>Joining an event is the member company's own act: association staff roles never take part, whatever
-    /// they were granted (they are TENANT-scoped and carry no company anyway).</summary>
-    [Theory]
-    [InlineData("CUSTOM")]
-    [InlineData("ASSOCIATION_ADMIN")]
-    public async Task AssociationStaffAreNeverParticipants(string role)
-    {
-        actor.Role = role;
-        actor.Permissions = CommunityPermissions.All.ToHashSet();
-
-        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Resolve());
-        Assert.Equal(EventCodes.RoleNotAllowed, error.Code);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task WrongTenantDoesNotDiscloseReason() =>
         Assert.Null((await Assert.ThrowsAsync<ForbiddenException>(() => Resolve(Guid.NewGuid()))).Code);

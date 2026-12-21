@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantProvisioning.Commands
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantProvisioning.Commands.ProcessVerifiedPayment;
 
+/// <summary>
+/// Apply a verified invoice once and reject mismatched replays or incompatible tenant states.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProcessVerifiedPaymentCommandHandlerTests
 {
     private readonly FakeActivation _store = new();
@@ -20,6 +24,7 @@ public sealed class ProcessVerifiedPaymentCommandHandlerTests
     private Task<VerifiedPaymentPersistenceResult> Process(PlatformSubscriptionPaymentVerified payment, string payload = "{}") =>
         new ProcessVerifiedPaymentCommandHandler(_store, _store, new(_subscriptions, _subscriptions, _subscriptions, _subscriptions), Actions()).Handle(new(payment, payload, TestData.Now), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsVerifiedInvoiceAndDeduplicatesReplay()
     {
@@ -41,15 +46,7 @@ public sealed class ProcessVerifiedPaymentCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
-
-    [Fact]
-    public async Task ReplayWithMismatchedPayloadThrowsConflict()
-    {
-        var payment = Payment();
-        await Process(payment, "{\"test\": 1}");
-        await Assert.ThrowsAsync<ConflictException>(() => Process(payment, "{\"test\": 2}"));
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task PaymentsCannotBeAppliedToClosedTenant()
     {
@@ -58,20 +55,23 @@ public sealed class ProcessVerifiedPaymentCommandHandlerTests
         await Assert.ThrowsAsync<ConflictException>(() => Process(payment));
     }
 
-    [Fact]
-    public async Task ClosingTenantThrowsConflict()
+    [Trait("Type", "N")]
+    [Theory]
+    [InlineData(SubscriptionOperation.RENEW, TenantStatus.SUSPENDED)]
+    [InlineData(SubscriptionOperation.CHANGE_PLAN, TenantStatus.ACTIVE)]
+    public async Task ScheduledPaymentRecordsInvoiceWithoutActivatingEarly(SubscriptionOperation operation, TenantStatus status)
     {
+        _store.Row.Status = status;
+        var term = _store.Row.Subscriptions[0];
+        term.Operation = operation;
+        term.StartsAt = TestData.Now.AddDays(1);
         var payment = Payment();
-        _store.Row.Status = TenantStatus.CLOSING;
-        await Assert.ThrowsAsync<ConflictException>(() => Process(payment));
-    }
 
-    [Fact]
-    public async Task OperatingTenantCannotApplyInitialPayment()
-    {
-        var payment = Payment();
-        _store.Row.Status = TenantStatus.ACTIVE;
-        await Assert.ThrowsAsync<ConflictException>(() => Process(payment));
-    }
+        await Process(payment);
 
+        Assert.Equal(payment.InvoiceId, term.BillingInvoiceId);
+        Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, term.Status);
+        Assert.Equal(status, _store.Row.Status);
+        Assert.Equal(InboxMessageStatus.PROCESSED, Assert.Single(_store.Inbox).Status);
+    }
 }

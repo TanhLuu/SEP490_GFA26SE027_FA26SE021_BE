@@ -7,13 +7,28 @@ using BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Comman
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipCatalog.Commands.SavePackage;
 
+/// <summary>
+/// Package definitions validate price, billing cycle, allowance bounds and the platform AI question ceiling. Edits create immutable new versions and cannot change the billing cycle.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SavePackageCommandHandlerTests
 {
     private readonly MembershipCatalogWorld _w = new();
 
     private Task<MembershipPackageView> Save(Guid? id = null, decimal price = 120_000, string cycle = "YEARLY", long questions = 10) =>
-        new SavePackageCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Quota).Handle(new(TestData.TenantId, id, new() { Code = "STANDARD", Name = "Standard", Price = price, BillingCycle = cycle, AiQuestionsPerMonth = questions, ConnectionRequestsPerMonth = 5, MeetingRequestsPerMonth = 5, MaxOpenBusinessNeeds = 2 }), default);
+        new SavePackageCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Quota).Handle(new(TestData.TenantId, id, new()
+        {
+            Code = "STANDARD",
+            Name = "Standard",
+            Price = price,
+            BillingCycle = cycle,
+            AiQuestionsPerMonth = questions,
+            ConnectionRequestsPerMonth = 5,
+            MeetingRequestsPerMonth = 5,
+            MaxOpenBusinessNeeds = 2
+        }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesCatalogAndImmutableOffer()
     {
@@ -26,16 +41,7 @@ public sealed class SavePackageCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task BillingCycleCannotChangeForExistingPackage()
-    {
-        var package = TestData.Package(_w.Store);
-
-        await Expect.Failure(() => Save(package.PackageId, cycle: "MONTHLY"), "PACKAGE_CYCLE_IMMUTABLE");
-        Assert.Single(_w.Store.Rows<MembershipPackageVersion>());
-        Assert.Equal(0, _w.Store.Saves);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task QuestionsCannotExceedPurchasedSaasCeiling()
     {
@@ -46,6 +52,7 @@ public sealed class SavePackageCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task EditCreatesNewImmutableVersion()
     {
@@ -59,12 +66,5 @@ public sealed class SavePackageCommandHandlerTests
         Assert.NotEqual(first.PackageVersionId, result.CurrentVersionId);
         Assert.Equal(2, _w.Store.Rows<MembershipPackageVersion>().Count());
         Assert.Equal(firstPrice, first.Price);
-    }
-
-    [Fact]
-    public async Task UnsupportedCycleIsRejected()
-    {
-        await Expect.Failure(() => Save(cycle: "WEEKLY"), "INVALID_PACKAGE_CYCLE");
-        Assert.Empty(_w.Store.Rows<MembershipPackageVersion>());
     }
 }

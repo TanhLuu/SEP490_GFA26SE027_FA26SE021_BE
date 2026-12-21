@@ -5,10 +5,15 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPromotions.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPromotions.Commands.DeletePromotion;
 
+/// <summary>
+/// Only an unused promotion that has not started may be deleted.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeletePromotionCommandHandlerTests
 {
     private readonly MembershipPromotionsWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DeletesUnusedScheduledPromotion()
     {
@@ -21,16 +26,18 @@ public sealed class DeletePromotionCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
-    public async Task MissingPromotionThrows()
+    public async Task StartedPromotionCannotBeDeleted()
     {
-        await Assert.ThrowsAnyAsync<Exception>(() => new DeletePromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, Guid.NewGuid()), default));
-    }
+        var package = TestData.Package(_w.Store);
+        var row = _w.Seed(package);
 
-    [Fact]
-    public async Task EmptyPromotionIdBoundaryThrows()
-    {
-        await Assert.ThrowsAnyAsync<Exception>(() => new DeletePromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, Guid.Empty), default));
+        await Expect.Failure(() =>
+            new DeletePromotionCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, row.PromotionId), default),
+            "PROMOTION_ALREADY_STARTED", 409);
+        Assert.Single(_w.Store.Rows<MembershipPackagePromotion>());
+        Assert.Empty(_w.Store.Removed);
+        Assert.Equal(0, _w.Store.Saves);
     }
-
 }

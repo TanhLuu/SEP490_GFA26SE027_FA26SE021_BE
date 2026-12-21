@@ -4,10 +4,15 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Que
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Queries.GetAdminAssociationLegal;
 
+/// <summary>
+/// Show only evidence submitted for review in the history, including a marker for removed files.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetAdminAssociationLegalQueryHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReturnsDossierAndChecklist()
     {
@@ -23,6 +28,7 @@ public sealed class GetAdminAssociationLegalQueryHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task SentFilesListsOnlyReviewedFilesAndMarksRemovedOnes()
     {

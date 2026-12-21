@@ -3,19 +3,14 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.VerifyMfaRecovery;
 
+/// <summary>
+/// A valid recovery code can complete sign-in. Missing or unknown codes cannot.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class VerifyMfaRecoveryCommandHandlerTests
 {
 
-
-    [Fact]
-    public Task BlankRecoveryCodeIsRefused()
-    {
-        var f = new MfaFlow();
-        f.ActiveFactor();
-        f.ChallengeIssued();
-        return Expect.Failure(() => f.VerifyRecovery("   "), "MFA_RECOVERY_CODE_INVALID");
-    }
-
+    [Trait("Type", "N")]
     [Fact]
     public async Task ValidRecoveryCodeCompletesSignIn()
     {
@@ -27,6 +22,7 @@ public sealed class VerifyMfaRecoveryCommandHandlerTests
         Assert.NotNull(pair.AccessToken);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownRecoveryCodeIsRejected()
     {

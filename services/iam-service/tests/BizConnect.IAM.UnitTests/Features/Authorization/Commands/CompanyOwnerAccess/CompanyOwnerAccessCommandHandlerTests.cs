@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Commands.CompanyOwnerAccess;
 
+/// <summary>
+/// Grant ownership once per approval. Replaying an older approval must not restore revoked access.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CompanyOwnerAccessCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -25,6 +29,7 @@ public sealed class CompanyOwnerAccessCommandHandlerTests
         new CompanyOwnerAccessCommandHandler(_ledger, _lookups, _grants, _h.Clock)
             .Handle(new(commandId ?? Guid.NewGuid(), account ?? _owner, _company, version, action), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ApprovalGrantsBusinessOwner()
     {
@@ -35,6 +40,7 @@ public sealed class CompanyOwnerAccessCommandHandlerTests
         Assert.Equal(("BUSINESS_OWNER", ScopeType.COMPANY, _company), (grant.RoleCode, grant.TargetScopeType, grant.TargetScopeId!.Value));
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReplayDoesNotGrantTwice()
     {
@@ -47,6 +53,7 @@ public sealed class CompanyOwnerAccessCommandHandlerTests
         Assert.Single(_grants.Granted);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RevokedOwnerIsNotRestoredByLaterReplay()
     {
@@ -59,6 +66,7 @@ public sealed class CompanyOwnerAccessCommandHandlerTests
         Assert.Single(_grants.Granted);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task CompanyKeepsOneOwnerAccount()
     {
@@ -66,6 +74,4 @@ public sealed class CompanyOwnerAccessCommandHandlerTests
 
         await Expect.Failure(() => Activate(_h.Accounts.Seed("other@abc.vn").AccountId), "COMPANY_OWNER_CONFLICT");
     }
-
-
 }

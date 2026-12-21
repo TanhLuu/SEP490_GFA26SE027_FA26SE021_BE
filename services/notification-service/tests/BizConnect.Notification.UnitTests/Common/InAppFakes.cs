@@ -68,11 +68,13 @@ public sealed class FakeInAppNotificationStore : IInAppNotificationStore
 public sealed class FakeInAppPublisher : IInAppNotificationPublisher
 {
     public Task InboxChangedAsync(Guid accountId, CancellationToken ct) => Task.CompletedTask;
+    public int PublishCalls { get; private set; }
     public List<CreatedInAppNotification> Published { get; } = [];
     public Exception? Failure { get; set; }
 
     public Task PublishAsync(IReadOnlyList<CreatedInAppNotification> created, CancellationToken ct)
     {
+        PublishCalls++;
         if (Failure is not null) throw Failure;
         Published.AddRange(created);
         return Task.CompletedTask;

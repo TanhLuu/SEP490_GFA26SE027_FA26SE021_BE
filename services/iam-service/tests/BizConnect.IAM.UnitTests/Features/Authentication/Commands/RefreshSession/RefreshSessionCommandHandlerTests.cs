@@ -5,10 +5,15 @@ using static BizConnect.IAM.UnitTests.Common.AuthFlow;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.RefreshSession;
 
+/// <summary>
+/// A refresh token is single-use and must stop working when the session is revoked.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RefreshSessionCommandHandlerTests
 {
     private readonly IamHarness _h = new();
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RefreshIssuesNewTokens()
     {
@@ -21,6 +26,7 @@ public sealed class RefreshSessionCommandHandlerTests
         Assert.False(string.IsNullOrEmpty(next.AccessToken));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task SignedOutSessionCannotRefresh()
     {
@@ -31,6 +37,7 @@ public sealed class RefreshSessionCommandHandlerTests
         await Expect.Failure(() => _h.Refresh(pair.RefreshToken), "INVALID_REFRESH_TOKEN");
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RefreshTokenWorksOnce()
     {

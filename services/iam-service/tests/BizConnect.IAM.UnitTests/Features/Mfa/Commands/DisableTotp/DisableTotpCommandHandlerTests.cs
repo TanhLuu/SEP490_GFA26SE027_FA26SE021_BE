@@ -3,10 +3,15 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Mfa.Commands.DisableTotp;
 
+/// <summary>
+/// Disabling an active factor requires recent MFA verification.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DisableTotpCommandHandlerTests
 {
 
 
+    [Trait("Type", "A")]
     [Fact]
     public Task StaleMfaMustBeRechecked()
     {
@@ -16,6 +21,7 @@ public sealed class DisableTotpCommandHandlerTests
         return Expect.Failure(() => f.Disable(), "MFA_REAUTHENTICATION_REQUIRED");
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecentMfaDisablesActiveFactor()
     {
@@ -25,6 +31,7 @@ public sealed class DisableTotpCommandHandlerTests
         Assert.NotEqual(BizConnect.IAM.Domain.Enums.MfaFactorStatus.ACTIVE, f.H.Mfa.Factors.Single().Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task NoActiveFactorIsRejected()
     {

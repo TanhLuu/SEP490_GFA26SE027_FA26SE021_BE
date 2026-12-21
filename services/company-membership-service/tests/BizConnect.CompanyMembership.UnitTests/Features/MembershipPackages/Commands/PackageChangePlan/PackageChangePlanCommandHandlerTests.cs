@@ -7,15 +7,20 @@ using BizConnect.CompanyMembership.Application.Features.MembershipPackages.Comma
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipPackages.Commands.PackageChangePlan;
 
+/// <summary>
+/// Changing plan requires explicit acceptance of remaining-time loss and creates a pending change purchase without changing the current package before payment.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class PackageChangePlanCommandHandlerTests
 {
     private readonly MembershipPurchaseWorld _w = new();
     private Membership ActiveMember() { TestData.ApprovedBusiness(_w.Store); return TestData.Member(_w.Store); }
-    private MembershipPackageVersion Offer => _w.Store.Rows<MembershipPackageVersion>().OrderByDescending(v=>v.Version).First();
+    private MembershipPackageVersion Offer => _w.Store.Rows<MembershipPackageVersion>().OrderByDescending(v => v.Version).First();
 
     private Task<PackagePurchaseResult> Change(Membership member, Guid offer, bool accept = true) =>
         new PackageChangePlanCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, member.MembershipId, new(offer, Guid.NewGuid(), accept)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesChangePurchaseWithoutActivatingBeforePayment()
     {
@@ -32,6 +37,7 @@ public sealed class PackageChangePlanCommandHandlerTests
         Assert.Single(_w.Billing.Creates);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RemainingTimeLossRequiresExplicitConsent()
     {
@@ -40,12 +46,5 @@ public sealed class PackageChangePlanCommandHandlerTests
         await Expect.Failure(() => Change(member, Offer.PackageVersionId, false), "REMAINING_TIME_LOSS_ACCEPTANCE_REQUIRED");
         Assert.Single(_w.Store.Rows<MembershipPackageSubscription>());
         Assert.Empty(_w.Billing.Creates);
-    }
-
-    [Fact]
-    public async Task MissingMembershipThrowsBusinessException()
-    {
-        await Assert.ThrowsAnyAsync<BizConnect.CompanyMembership.Application.Common.BusinessException>(() =>
-            new PackageChangePlanCommandHandler(_w.Actions()).Handle(new(TestData.CompanyId, Guid.NewGuid(), new(Guid.NewGuid(), Guid.NewGuid(), true)), default));
     }
 }

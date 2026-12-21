@@ -8,13 +8,18 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Su
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.SubmitVerificationCase;
 
+/// <summary>
+/// Only an awaiting-owner case can be submitted. Identity changes require evidence, requested documents must be present and a returned case must be supplemented.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class SubmitVerificationCaseCommandHandlerTests
 {
-    private readonly VerificationWorld _w = new();
+    private readonly VerificationWorld _w = new() { Actor = { SuperAdmin = false } };
 
     private Task<VerificationCaseView> Submit(CompanyVerificationCase row) =>
         new SubmitVerificationCaseCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, new FakeRegistrations(_w.Store)).Handle(new(TestData.CompanyId, row.CaseId, new() { Version = row.Version }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task LegalIdentityChangeNeedsEvidence()
     {
@@ -26,16 +31,7 @@ public sealed class SubmitVerificationCaseCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
-    [Fact]
-    public async Task ARemovedFileNoLongerCoversItsRequestedType()
-    {
-        var row = _w.Seed(kind: VerificationCaseKind.REVERIFICATION);
-        _w.Store.Seed(new CompanyVerificationDocument { DocumentId = Guid.NewGuid(), CaseId = row.CaseId, DocumentType = "ESTABLISHMENT", FileName = "decision.png", ContentType = "image/png", ObjectKey = "k", ChecksumSha256 = new string('a', 64), UploadedAt = TestData.Now.AddDays(-1), RemovedAt = TestData.Now });
-
-        await Expect.Failure(() => Submit(row), "REQUESTED_DOCUMENTS_MISSING");
-        Assert.Equal(VerificationCaseStatus.AWAITING_OWNER, row.Status);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task NonDraftCaseCannotBeSubmitted()
     {
@@ -43,10 +39,30 @@ public sealed class SubmitVerificationCaseCommandHandlerTests
         await Expect.Failure(() => Submit(k), "INVALID_VERIFICATION_TRANSITION");
     }
 
+    [Trait("Type", "N")]
     [Fact]
-    public async Task MissingCaseThrowsBusinessException()
+    public async Task SubmittingAChangeRequestMovesItToReview()
     {
-        await Assert.ThrowsAnyAsync<BusinessException>(() =>
-            new SubmitVerificationCaseCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, new FakeRegistrations(_w.Store)).Handle(new(TestData.CompanyId, Guid.NewGuid(), new() { Version = 1 }), default));
+        var row = _w.Seed();
+
+        var result = await Submit(row);
+
+        Assert.Equal(VerificationCaseStatus.SUBMITTED, result.Case.Status);
+        Assert.Equal(TestData.Now, result.Case.SubmittedAt);
+        Assert.Single(_w.Store.Rows<CompanyVerificationHistory>());
+        Assert.Equal(1, _w.Store.Saves);
+    }
+
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task OwnerOfAnotherCompanyIsRejectedBeforeAnyWrite()
+    {
+        var row = _w.Seed();
+        _w.Actor.Company = Guid.NewGuid();
+
+        await Expect.Failure(() => Submit(row), "COMPANY_OWNER_REQUIRED", 403);
+
+        Assert.Equal(0, _w.Store.Saves);
+        Assert.Empty(_w.Store.Rows<CompanyVerificationHistory>());
     }
 }

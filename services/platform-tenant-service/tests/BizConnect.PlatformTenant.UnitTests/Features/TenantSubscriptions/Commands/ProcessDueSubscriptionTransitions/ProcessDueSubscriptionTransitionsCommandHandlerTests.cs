@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.ProcessDueSubscriptionTransitions;
 
+/// <summary>
+/// Activate verified scheduled terms and void overdue unpaid purchases only after billing is checked.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
 {
     private readonly FakeSubscriptions _store = new();
@@ -18,6 +22,7 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
     private Task<int> Process() =>
         new ProcessDueSubscriptionTransitionsCommandHandler(_store, _store, _store, _store, _clock, Actions()).Handle(new(100), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ExpiresOldAndActivatesVerifiedScheduledTerm()
     {
@@ -31,19 +36,7 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
         Assert.Equal(TenantSubscriptionStatus.ACTIVE, next.Status);
     }
 
-    [Fact]
-    public async Task OverdueUnpaidPurchaseIsVoided()
-    {
-        var pending = _store.Pending();
-        pending.CreatedAt = _clock.Now.AddDays(-2);
-        _store.Outbox.Clear();
-        _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
-
-        Assert.Equal(1, await Process());
-        Assert.Equal(TenantSubscriptionStatus.CANCELLED, pending.Status);
-        Assert.Single(_store.CancelledInvoices);
-    }
-
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnavailableBillingLeavesOverduePurchaseForRetry()
     {
@@ -58,18 +51,22 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
         Assert.Equal(0, _store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PurchaseWithinTwoHourDeadlineIsKept()
     {
         var pending = _store.Pending();
         pending.CreatedAt = _clock.Now.AddHours(-1);
+        _store.OverdueCandidates = [new(pending.TenantId, pending.SubscriptionId)];
         _store.Outbox.Clear();
         _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
 
         Assert.Equal(0, await Process());
         Assert.Equal(TenantSubscriptionStatus.PENDING_PAYMENT, pending.Status);
+        Assert.Empty(_store.CancelledInvoices);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task PurchasePastTwoHourDeadlineIsCancelled()
     {

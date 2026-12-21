@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.Tenants.Commands.CreateMana
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.Tenants.Commands.CreateManagedTenant;
 
+/// <summary>
+/// A repeated request must reuse the pending association and administrator. Reject conflicting details.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateManagedTenantCommandHandlerTests
 {
     private readonly FakeOnboardingStore _store = new() { Tenant = null, Registration = null };
@@ -19,6 +23,7 @@ public sealed class CreateManagedTenantCommandHandlerTests
     private Task<ManagedTenantCreated> Create(CreateManagedTenantRequest? request = null) =>
         new CreateManagedTenantCommandHandler(_store, _iam, _actor, new TestClock()).Handle(new(request ?? Request()), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesOnePendingTenantAcrossReplay()
     {
@@ -35,6 +40,7 @@ public sealed class CreateManagedTenantCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsReusedIdentityWithChangedDetails()
     {
@@ -45,6 +51,7 @@ public sealed class CreateManagedTenantCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsNonAdministratorBeforeProvisioning()
     {

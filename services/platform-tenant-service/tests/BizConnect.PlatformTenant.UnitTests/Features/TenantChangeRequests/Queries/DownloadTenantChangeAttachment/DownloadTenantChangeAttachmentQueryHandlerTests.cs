@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Querie
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Queries.DownloadTenantChangeAttachment;
 
+/// <summary>
+/// Read owned evidence with integrity metadata and handle a missing file.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DownloadTenantChangeAttachmentQueryHandlerTests
 {
     private readonly FakeChangeRequests _store = new();
@@ -26,6 +30,7 @@ public sealed class DownloadTenantChangeAttachmentQueryHandlerTests
     private Task<TenantChangeAttachmentFile> Read(TenantChangeRequest row, TenantChangeAttachment file) =>
         new DownloadTenantChangeAttachmentQueryHandler(_store, Access(), _actor, _files).Handle(new(TestData.TenantId, row.RequestId, file.AttachmentId), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReadsOwnedEvidenceWithIntegrityMetadata()
     {
@@ -40,6 +45,7 @@ public sealed class DownloadTenantChangeAttachmentQueryHandlerTests
     }
 
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task NonExistentFileThrowsNotFound()
     {
@@ -48,5 +54,4 @@ public sealed class DownloadTenantChangeAttachmentQueryHandlerTests
         await Assert.ThrowsAsync<NotFoundException>(
             () => handler.Handle(new(TestData.TenantId, row.RequestId, Guid.NewGuid()), default));
     }
-
 }

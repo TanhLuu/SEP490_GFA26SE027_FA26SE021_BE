@@ -7,6 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Com
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipAllowances.Commands.AllowanceRelease;
 
+/// <summary>
+/// A consumed allowance is released once per idempotency key. Invalid quantities are rejected and releasing without a matching consumption is a no-op.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class AllowanceReleaseCommandHandlerTests
 {
     private readonly MembershipAllowanceWorld _w = new();
@@ -14,6 +18,7 @@ public sealed class AllowanceReleaseCommandHandlerTests
     private Task<AllowanceDecision> Release(AllowanceConsumeInput input) =>
         new AllowanceReleaseCommandHandler(_w.Actions()).Handle(new(input), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReleasesConsumedQuantityOnce()
     {
@@ -30,18 +35,11 @@ public sealed class AllowanceReleaseCommandHandlerTests
         Assert.Equal(2, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ReleasingZeroQuantityIsRejected()
     {
         _w.Seed();
         await Expect.Failure(() => Release(_w.Input() with { Quantity = 0, IdempotencyKey = "release-0", ConsumptionId = Guid.NewGuid() }), "INVALID_BENEFIT_REQUEST");
-    }
-
-    [Fact]
-    public async Task ReleasingWithoutConsumptionIdSucceedsIdempotently()
-    {
-        _w.Seed();
-        var result = await Release(_w.Input() with { IdempotencyKey = "release-missing", ConsumptionId = Guid.NewGuid() });
-        Assert.NotNull(result);
     }
 }

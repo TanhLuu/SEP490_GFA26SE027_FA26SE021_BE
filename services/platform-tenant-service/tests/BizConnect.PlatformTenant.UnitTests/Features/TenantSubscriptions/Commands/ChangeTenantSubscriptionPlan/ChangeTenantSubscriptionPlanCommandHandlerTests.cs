@@ -11,6 +11,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Command
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Commands.ChangeTenantSubscriptionPlan;
 
+/// <summary>
+/// Require consent and warn when current usage exceeds the proposed quota.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
 {
     private readonly TenantSubscriptionsWorld _w = new();
@@ -18,6 +22,7 @@ public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
     private Task<SubscriptionChangeResponse> Change(bool consent = true) =>
         new ChangeTenantSubscriptionPlanCommandHandler(_w.Access(), _w.Clock, _w.Actions()).Handle(new(TestData.TenantId, _w.Store.Target.PlanVersionId, SubscriptionOperation.CHANGE_PLAN, consent), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task CreatesChangeInstructionWithoutEndingUnpaidCurrentTerm()
     {
@@ -34,6 +39,7 @@ public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
         Assert.True(source.ActivateImmediately);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RequiresConsentBeforeCreatingAnything()
     {
@@ -42,6 +48,7 @@ public sealed class ChangeTenantSubscriptionPlanCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task WarnsWhenUsageExceedsNewQuota()
     {

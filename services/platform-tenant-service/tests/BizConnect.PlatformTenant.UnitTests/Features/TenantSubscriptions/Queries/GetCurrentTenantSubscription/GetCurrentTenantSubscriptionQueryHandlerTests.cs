@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Queries
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Queries.GetCurrentTenantSubscription;
 
+/// <summary>
+/// Overlapping active terms must be reported instead of silently selecting a subscription.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetCurrentTenantSubscriptionQueryHandlerTests
 {
     private readonly FakeSubscriptions _store = new();
@@ -13,6 +17,7 @@ public sealed class GetCurrentTenantSubscriptionQueryHandlerTests
     private readonly TestClock _clock = new();
     private TenantAccessPolicy Access() => new(_actor);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OverlappingActiveTermsFailVisibly()
     {

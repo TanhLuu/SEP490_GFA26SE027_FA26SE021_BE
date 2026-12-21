@@ -6,11 +6,13 @@ using BizConnect.InsightsAudit.Application.Features.Reports;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Domain.Rules;
+using MediatR;
 
 namespace BizConnect.InsightsAudit.UnitTests.Common;
 
 public static class TestData
 {
+    /// <summary>2026-11-01 07:00 in Vietnam.</summary>
     public static readonly DateTimeOffset T0 = new(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
     public static readonly Guid Tenant = Guid.NewGuid();
     public static PeriodFilter Month => new(T0, T0.AddDays(30));
@@ -27,7 +29,19 @@ public sealed class TestActor : ICurrentActor
         new HashSet<string> { "INSIGHTS_REPORT_READ", "INSIGHTS_EXPORT", "INSIGHTS_AUDIT_READ" };
 
     public static TestActor SuperAdmin() => new() { Role = "SUPER_ADMIN", TenantId = null };
+    /// <summary>Delegated association staff (custom role) holding only report read.</summary>
+    public static TestActor Staff() => new TestActor { Role = "CUSTOM" }.Only("INSIGHTS_REPORT_READ");
     public TestActor With(params string[] permissions) { Permissions = Permissions.Concat(permissions).ToHashSet(); return this; }
+    public TestActor Only(params string[] permissions) { Permissions = permissions.ToHashSet(); return this; }
+
+    /// <summary>Callers that member support must refuse: a Super Admin, another association's admin or a caller without report read.</summary>
+    public static TestActor Outsider(string kind) => kind switch
+    {
+        "super-admin" => SuperAdmin(),
+        "other-association" => new TestActor { TenantId = Guid.NewGuid() },
+        "no-report-read" => new TestActor().Only("INSIGHTS_EXPORT", "INSIGHTS_AUDIT_READ"),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
 }
 
 /// <summary>Association package check; can be told that a capability is not in the package.</summary>
@@ -47,9 +61,11 @@ public sealed class FakeAuditStore : IAuditStore
 {
     public List<AuditEvent> Events { get; } = [];
     public List<string> Privileged { get; } = [];
+    public int Searches { get; private set; }
 
     public Task<PageResult<AuditEvent>> SearchAsync(Guid? tenant, AuditFilter filter, CancellationToken ct)
     {
+        Searches++;
         var rows = Events.Where(e => tenant is null || e.TenantId == tenant).ToArray();
         return Task.FromResult(new PageResult<AuditEvent>(rows, filter.Page, filter.Size, rows.Length));
     }
@@ -67,12 +83,15 @@ public sealed class FakeAuditRefresh : IAuditRefresh
     public Task<AuditSynchronization> RefreshAsync(Guid? tenant, CancellationToken ct) { Calls++; return Task.FromResult(new AuditSynchronization("SYNCHRONIZED", TestData.T0)); }
 }
 
+/// <summary>One observed membership metric per report, or nothing when <see cref="HasData"/> is false.</summary>
 public sealed class FakeReportStore : IReportStore
 {
     public bool HasData { get; set; } = true;
+    public List<(Guid Tenant, string Code)> Reads { get; } = [];
 
     public Task<ReportResult> ReportAsync(Guid tenant, string code, PeriodFilter period, CancellationToken ct)
     {
+        Reads.Add((tenant, code));
         var rows = HasData ? new[] { new MetricRow("MEMBERSHIP_ACTIVE", "COUNT", "CURRENT_STATE_AT_CAPTURE", MetricDimensionType.NONE, null, null, 12, period.Start, period.End, period.End) } : [];
         return Task.FromResult(new ReportResult(code, tenant, period, rows, [], HasData ? "OBSERVED_DATA" : "NO_DATA"));
     }
@@ -80,92 +99,53 @@ public sealed class FakeReportStore : IReportStore
     public Task CaptureAsync(OwnerMetric metric, CancellationToken ct) => Task.CompletedTask;
 }
 
-/// <summary>Export jobs by id; Kind is the report family, or AUDIT.</summary>
+/// <summary>Export jobs owned by one account of one association, as the real store scopes them. Kind is the report family, or AUDIT.</summary>
 public sealed class FakeExportStore : IExportStore
 {
-    public Dictionary<Guid, ExportStatus> Jobs { get; } = new();
-    public int Queued { get; private set; }
+    private readonly Dictionary<Guid, (ExportStatus Job, Guid Owner)> _jobs = new();
+    public List<(Guid? Tenant, Guid Actor, ExportInput? Report, AuditFilter? Audit, Guid? Correlation, int Capacity)> Queued { get; } = [];
+    public int Lookups { get; private set; }
+    public List<Guid> Downloads { get; } = [];
 
-    public ExportStatus Add(string kind, ExportJobStatus status = ExportJobStatus.READY)
+    public ExportStatus Add(string kind, Guid owner)
     {
-        var job = new ExportStatus(Guid.NewGuid(), kind, status, "XLSX", TestData.T0, TestData.T0, TestData.T0.AddDays(7), "sha256");
-        Jobs[job.Id] = job;
+        var job = new ExportStatus(Guid.NewGuid(), kind, ExportJobStatus.READY, "XLSX", TestData.T0, TestData.T0, TestData.T0.AddDays(7), "sha256");
+        _jobs[job.Id] = (job, owner);
         return job;
     }
 
     public Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null, int capacity = 10)
     {
-        Queued++;
-        return Task.FromResult(Add(report?.ReportCode ?? "AUDIT", ExportJobStatus.QUEUED));
+        Queued.Add((tenant, actor, report, audit, correlation, capacity));
+        return Task.FromResult(new ExportStatus(Guid.NewGuid(), report?.ReportCode ?? "AUDIT", ExportJobStatus.QUEUED, report?.Format, TestData.T0, null, null, null));
     }
 
-    public Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct) => Task.FromResult(Jobs.GetValueOrDefault(id));
-
-    public Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct) =>
-        Task.FromResult(new ExportDownload([1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "report.xlsx", "sha256"));
-
-
-    public (Guid? Tenant, Guid Actor, int Limit)? Listed { get; private set; }
-
-    public Task<IReadOnlyList<ExportStatus>> ListAsync(Guid? tenant, Guid actor, int limit, CancellationToken ct)
+    public Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct)
     {
-        Listed = (tenant, actor, limit);
-        return Task.FromResult<IReadOnlyList<ExportStatus>>(Jobs.Values.OrderByDescending(x => x.RequestedAt).ToList());
+        Lookups++;
+        return Task.FromResult(_jobs.TryGetValue(id, out var row) && row.Owner == actor && (row.Job.Kind == "AUDIT") == audit ? row.Job : null);
+    }
+
+    public Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct)
+    {
+        Downloads.Add(id);
+        return Task.FromResult(new ExportDownload([1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "report.xlsx", "sha256"));
     }
 }
 
-public sealed class FakeMembers : IEngagementTenantMembers
+/// <summary>Stands in for MediatR when a handler delegates the association evaluation; records what was sent.</summary>
+public sealed class FakeSender(Exception? failure = null) : ISender
 {
-    public IReadOnlyList<EngagementMember> Members { get; } = [new(TestData.Tenant, Guid.NewGuid(), Guid.NewGuid())];
-    public Task<IReadOnlyList<EngagementMember>> InTenantAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Members);
-}
+    public static readonly EngagementEvaluationResult Result = new(TestData.Tenant, TestData.T0, 6, 2, 0, 0, 0, null);
+    public List<object> Sent { get; } = [];
 
-public sealed class FakeRiskStore : IEngagementRiskStore
-{
-    public IReadOnlyList<EngagementMember>? Roster { get; private set; }
-    public Task<EngagementDashboardPage> RisksAsync(Guid tenant, int page, int size, IReadOnlyList<EngagementMember> roster, CancellationToken ct,
-        EngagementQuery? query = null)
+    public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken ct = default)
     {
-        Roster = roster;
-        return Task.FromResult(new EngagementDashboardPage([], page, size, 0, TestData.T0));
+        Sent.Add(request);
+        return failure is not null ? Task.FromException<TResponse>(failure) : Task.FromResult((TResponse)(object)Result);
     }
-}
-
-/// <summary>AI analysis jobs; records how each job was settled.</summary>
-public sealed class FakeNarrativeJobs : IEngagementNarrativeJobs
-{
-    public Dictionary<Guid, EngagementNarrativeJobView> Views { get; } = new();
-    public (EngagementNarrativeView? Result, string? Error)? Completed { get; private set; }
-    public bool Deferred { get; private set; }
-
-    public EngagementNarrativeJobView Add(EngagementJobStatus status, bool financial = false)
-    {
-        var view = new EngagementNarrativeJobView(Guid.NewGuid(), TestData.Tenant, Guid.NewGuid(), status, TestData.T0, null, null, 0, null, null, financial);
-        Views[view.JobId] = view;
-        return view;
-    }
-
-    public EngagementNarrativePreparation? Prepared { get; private set; }
-    public Task<EngagementNarrativeJobView> QueueAsync(Guid tenant, Guid company, Guid actor, Guid requestId, CancellationToken ct, EngagementNarrativePreparation? preparation = null)
-    {
-        Prepared = preparation;
-        return Task.FromResult(Add(EngagementJobStatus.QUEUED));
-    }
-    public Task<EngagementNarrativeJobView?> GetAsync(Guid tenant, Guid actor, Guid jobId, CancellationToken ct) => Task.FromResult(Views.GetValueOrDefault(jobId));
-    public Task<EngagementNarrativeJob?> ClaimAsync(Guid leaseToken, CancellationToken ct) => Task.FromResult<EngagementNarrativeJob?>(null);
-    public Task<bool> RenewAsync(Guid jobId, Guid leaseToken, CancellationToken ct) => Task.FromResult(true);
-    public Task<bool> PrepareAsync(Guid jobId, Guid leaseToken, EngagementNarrativePreparation preparation, CancellationToken ct) => Task.FromResult(true);
-    public Task CompleteAsync(Guid jobId, Guid leaseToken, EngagementNarrativeView? result, string? error, CancellationToken ct) { Completed = (result, error); return Task.CompletedTask; }
-    public Task<bool> DeferAsync(Guid jobId, Guid leaseToken, TimeSpan delay, TimeSpan maxWait, CancellationToken ct) { Deferred = true; return Task.FromResult(true); }
-}
-
-/// <summary>AI narrative provider; can fail with a chosen error.</summary>
-public sealed class FakeNarrative : IEngagementNarrative
-{
-    public Exception? Failure { get; set; }
-
-    public Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct) =>
-        Task.FromResult(new EngagementNarrativePreparation("{}", "v1", "LOW"));
-    public Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct) =>
-        Failure is not null ? throw Failure : Task.FromResult(new EngagementNarrativeView(Guid.NewGuid(), "LOW", "Hoạt động thấp trong 30 ngày.", false));
+    public Task Send<TRequest>(TRequest request, CancellationToken ct = default) where TRequest : IRequest => throw new NotSupportedException();
+    public Task<object?> Send(object request, CancellationToken ct = default) => throw new NotSupportedException();
+    public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken ct = default) => throw new NotSupportedException();
+    public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken ct = default) => throw new NotSupportedException();
 }

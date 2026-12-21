@@ -7,6 +7,10 @@ using static BizConnect.IAM.UnitTests.Common.AuthFlow;
 
 namespace BizConnect.IAM.UnitTests.Features.Authentication.Commands.RevokeMyDevice;
 
+/// <summary>
+/// Revoking a device also closes its sessions. A repeated revocation is harmless.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RevokeMyDeviceCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -14,6 +18,7 @@ public sealed class RevokeMyDeviceCommandHandlerTests
 
     private Task RevokeDevice(Guid account, Guid device) => new RevokeMyDeviceCommandHandler(_h.SessionActions()).Handle(new(account, device), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokeDeviceClosesItsSessions()
     {
@@ -27,6 +32,7 @@ public sealed class RevokeMyDeviceCommandHandlerTests
         Assert.NotNull(_h.Auth.Sessions[pair.SessionId].RevokedAt);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RevokingRevokedDeviceIsHarmless()
     {
@@ -40,6 +46,7 @@ public sealed class RevokeMyDeviceCommandHandlerTests
         Assert.Empty(_h.Accounts.Events);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task UnknownDeviceIsNotFound()
     {

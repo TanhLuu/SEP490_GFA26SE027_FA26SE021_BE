@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using BizConnect.BillingPayment.Application.Common;
-using BizConnect.BillingPayment.Application.Features.FinanceWorkspace;
 using BizConnect.BillingPayment.Application.Features.FinancialLifecycle;
 using BizConnect.BillingPayment.Application.Features.Invoices;
 using BizConnect.BillingPayment.Application.Features.Payments;
@@ -13,7 +12,7 @@ namespace BizConnect.BillingPayment.UnitTests.Common;
 
 /// <summary>One in-memory ledger behind the invoice, payment and receipt ports, like the shared DbContext.</summary>
 public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPaymentSettlementStore, IEventFeeCancellationStore,
-    IInvoiceStore, IInvoiceSourceStore, IFinancialStore, IFinancialHistoryStore
+    IInvoiceStore, IInvoiceSourceStore, IFinancialStore
 {
     public readonly Dictionary<Guid, Invoice> Invoices = new();
     public readonly Dictionary<Guid, PaymentIntent> Intents = new();
@@ -22,7 +21,10 @@ public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPayment
     public readonly List<Receipt> Receipts = new();
     public readonly List<InvoiceStatusHistory> History = new();
     public readonly List<OutboxMessage> Events = new();
+    public readonly List<PaymentWebhookEvent> Webhooks = new();
     public InvoiceQuery? LastQuery;
+    /// <summary>Unit-of-work commits; a refused command must leave it unchanged.</summary>
+    public int Saves { get; private set; }
 
     public Invoice Add(Invoice invoice) { Invoices[invoice.InvoiceId] = invoice; return invoice; }
     public PaymentIntent Add(PaymentIntent intent) { Intents[intent.PaymentIntentId] = intent; return intent; }
@@ -47,15 +49,20 @@ public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPayment
     public Task<PayoutAccount?> ActiveAccountAsync(Guid? tenant, CancellationToken ct) =>
         Task.FromResult(Accounts.FirstOrDefault(a => a.TenantId == tenant && a.Status == ActiveStatus.ACTIVE));
     public Task<PaymentTransaction?> TransactionAsync(string providerId, CancellationToken ct) => Task.FromResult(Transactions.FirstOrDefault(t => t.ProviderTransactionId == providerId));
-    public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) => Task.FromResult<PaymentWebhookEvent?>(null);
+    public Task<PaymentWebhookEvent?> WebhookAsync(PaymentProvider provider, string eventId, CancellationToken ct) =>
+        Task.FromResult(Webhooks.FirstOrDefault(w => w.ProviderCode == provider && w.ProviderEventId == eventId));
     public Task<decimal> ReceivedAsync(Guid invoice, CancellationToken ct) => Task.FromResult(Transactions.Where(t => t.InvoiceId == invoice && t.TransactionType == TransactionType.PAYMENT && t.Status == PaymentTransactionStatus.SUCCEEDED).Sum(t => t.Amount));
     public Task<Receipt?> ReceiptByTransactionAsync(Guid transactionId, CancellationToken ct) => Task.FromResult(Receipts.FirstOrDefault(r => r.PaymentTransactionId == transactionId));
     public void AddReceipt(Receipt receipt) => Receipts.Add(receipt);
     public void AddIntent(PaymentIntent intent) => Intents[intent.PaymentIntentId] = intent;
     public void AddTransaction(PaymentTransaction transaction) => Transactions.Add(transaction);
-    public void AddWebhook(PaymentWebhookEvent webhook) { }
+    public void AddWebhook(PaymentWebhookEvent webhook) => Webhooks.Add(webhook);
     public void AddTransition(InvoiceStatusHistory history, OutboxMessage outgoing) { History.Add(history); Events.Add(outgoing); }
-    public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task SaveAsync(CancellationToken ct)
+    {
+        Saves++;
+        return Task.CompletedTask;
+    }
 
     // Invoices
     public Task<T> InSourceTransactionAsync<T>(InvoiceSourceType type, Guid source, Guid tenant, Func<Task<T>> operation, CancellationToken ct) => operation();
@@ -74,11 +81,8 @@ public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPayment
     public void AddHistory(InvoiceStatusHistory history) => History.Add(history);
     public void AddEvent(OutboxMessage message) => Events.Add(message);
 
-    // Receipts and history
+    // Receipts
     public Task<PaymentTransaction?> TransactionAsync(Guid id, CancellationToken ct) => Task.FromResult(Transactions.FirstOrDefault(t => t.PaymentTransactionId == id));
-    public readonly Dictionary<Guid, IReadOnlyList<PaymentAttemptView>> Attempts = new();
-    public Task<IReadOnlyList<PaymentAttemptView>> PaymentAttemptsAsync(Guid invoiceId, CancellationToken ct) => Task.FromResult(Attempts.GetValueOrDefault(invoiceId) ?? []);
-    public Task<Receipt?> InvoiceReceiptAsync(Guid invoiceId, CancellationToken ct) => Task.FromResult(Receipts.FirstOrDefault(r => r.InvoiceId == invoiceId));
     public void Add(object entity) { if (entity is Receipt r) Receipts.Add(r); }
 }
 
@@ -145,7 +149,12 @@ public sealed class PayoutStore : IPayoutAccountStore
     public void Add(PayoutAccount account) => Accounts.Add(account);
     public readonly List<OutboxMessage> Events = new();
     public void AddEvent(OutboxMessage message) => Events.Add(message);
-    public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
+    public int Saves { get; private set; }
+    public Task SaveAsync(CancellationToken ct)
+    {
+        Saves++;
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Reversible cipher: the "ciphertext" is the readable key pair.</summary>
@@ -188,19 +197,4 @@ public sealed class FakeWebhooks : IWebhookRegistrar
 {
     public int Calls { get; private set; }
     public Task<string> RegisterAsync(PaymentProvider provider, string merchant, MerchantSecrets keys, CancellationToken ct) { Calls++; return Task.FromResult(WebhookRegistration.Registered); }
-}
-
-public sealed class FinanceStore : IFinanceWorkspaceStore
-{
-    public FinanceInvoiceFilter? LastFilter;
-    public readonly Dictionary<Guid, FinanceInvoiceDetail> Details = new();
-
-    public Task<FinanceInvoicePage> ListAsync(FinanceInvoiceFilter filter, CancellationToken ct)
-    {
-        LastFilter = filter;
-        return Task.FromResult(new FinanceInvoicePage([], filter.Page, filter.PageSize, 0, new FinanceSummary(0, 0, 0, 0, 0, 0),
-            new Page<FinanceTransactionView>([], filter.UnlinkedPage, filter.PageSize, 0)));
-    }
-    public Task<FinanceInvoiceDetail?> DetailAsync(Guid invoiceId, CancellationToken ct) =>
-        Task.FromResult(Details.GetValueOrDefault(invoiceId));
 }

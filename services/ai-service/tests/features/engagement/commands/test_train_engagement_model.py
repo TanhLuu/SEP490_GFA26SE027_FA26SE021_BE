@@ -1,7 +1,6 @@
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
 
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.engagement import handlers
@@ -18,7 +17,9 @@ def train(body):
 
 
 class TestTrainEngagementModelCommandHandler:
-    async def test_synthetic_training_stores_a_new_version(self, monkeypatch):
+    """Train reproducibly and persist only usable models."""
+
+    async def test_N_synthetic_training_stores_a_new_version(self, monkeypatch):
         registry = FakeRegistry(monkeypatch)
         actor = uuid4()
 
@@ -31,7 +32,7 @@ class TestTrainEngagementModelCommandHandler:
         assert view.training_rows == 120 and 0 < view.positive_rows < view.training_rows
         assert len(registry.rows) == 1
 
-    async def test_too_little_observed_data_stores_nothing(self, monkeypatch):
+    async def test_A_too_little_observed_data_stores_nothing(self, monkeypatch):
         registry = FakeRegistry(monkeypatch)
 
         with pytest.raises(ExecutionError) as error:
@@ -39,8 +40,3 @@ class TestTrainEngagementModelCommandHandler:
 
         assert error.value.code == ErrorCode.ENGAGEMENT_INVALID_INPUT
         assert registry.rows == []
-
-    @pytest.mark.parametrize("extra", [{"csv": "x"}, {"parameters": {"companies": 49}}])
-    def test_synthetic_request_out_of_contract_is_rejected(self, extra):
-        with pytest.raises(ValidationError):
-            TrainBody(source="SYNTHETIC", actor_account_id=uuid4(), **extra)

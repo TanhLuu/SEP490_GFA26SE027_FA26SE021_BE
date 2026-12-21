@@ -10,6 +10,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.RecordEventFeeRefund;
 
+/// <summary>Only an authorized administrator can record a refund for a cancelled paid event.</summary>
+[Trait("Scope", "Core")]
 public sealed class RecordEventFeeRefundCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -32,6 +34,7 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         return (e, registration);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AdminRecordsTheRefundOfACancelledPaidEvent()
     {
@@ -50,6 +53,7 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         Assert.Equal(1, _w.Unit.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaffCannotRecordARefund()
     {
@@ -62,6 +66,7 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
         Assert.Empty(_refunds.Recorded);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task EventThatIsNotCancelledIsRejected()
     {
@@ -74,6 +79,4 @@ public sealed class RecordEventFeeRefundCommandHandlerTests
 
         Assert.Equal((409, "EVENT_NOT_CANCELLED_PAID_EVENT"), (error.Status, error.Code));
     }
-
-
 }

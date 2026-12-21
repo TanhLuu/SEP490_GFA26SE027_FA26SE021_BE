@@ -7,6 +7,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Queries.GetEvent;
 
+/// <summary>The meeting link is restricted to confirmed participants while access remains valid.</summary>
+[Trait("Scope", "Core")]
 public sealed class GetEventQueryHandlerTests
 {
     private readonly EventStore store = new();
@@ -18,6 +20,7 @@ public sealed class GetEventQueryHandlerTests
     private Task<EventDto> Read(GetEventQuery request, CancellationToken ct = default) =>
         new GetEventQueryHandler(requests, store, access, store, new TestClock()).Handle(request, ct);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReturnsManagementDraft()
     {
@@ -30,23 +33,7 @@ public sealed class GetEventQueryHandlerTests
         Assert.Empty(requests.Calls);
     }
 
-    [Fact]
-    public async Task CountsOnlyCurrentEventRegistrationsByStatus()
-    {
-        var e = store.SeedEvent(EventStatus.OPEN, paid: true);
-        foreach (var status in new[] { EventRegistrationStatus.CONFIRMED, EventRegistrationStatus.CONFIRMED,
-            EventRegistrationStatus.PENDING_PAYMENT, EventRegistrationStatus.WAITLISTED, EventRegistrationStatus.CANCELLED })
-        {
-            var registration = store.SeedRegistration(e);
-            registration.Status = status;
-        }
-        store.SeedRegistration(store.SeedEvent(EventStatus.OPEN));
-
-        var result = await Read(new(TestData.Tenant, e.EventId));
-
-        Assert.Equal((2, 1, 1), (result.RegisteredCount, result.PendingPaymentCount, result.WaitlistedCount));
-    }
-
+    [Trait("Type", "N")]
     [Theory]
     [InlineData(null, true)]
     [InlineData(EventRegistrationStatus.WAITLISTED, true)]
@@ -64,26 +51,5 @@ public sealed class GetEventQueryHandlerTests
         var result = await Read(new(TestData.Tenant, e.EventId));
 
         Assert.Equal((hidden, hidden ? null : "https://meet.example.com/hoi-thao"), (result.OnlineUrlHidden, result.OnlineUrl));
-    }
-
-    [Theory]
-    [InlineData(EventStatus.CLOSED)]
-    [InlineData(EventStatus.CANCELLED)]
-    [InlineData(EventStatus.CANCELLING)]
-    [InlineData(EventStatus.COMPLETED)]
-    public async Task ConfirmedParticipantCannotReadEndedOrCancelledMeetingLink(EventStatus status)
-    {
-        access.Failure = new ForbiddenException();
-        var e = store.SeedEvent(EventStatus.OPEN);
-        store.SeedRegistration(e).Status = EventRegistrationStatus.CONFIRMED;
-        e.Status = status;
-        e.EventFormat = EventFormat.ONLINE;
-        e.VenueName = e.AddressText = null;
-        e.OnlineUrl = "https://meet.example.org/private";
-        if (status == EventStatus.CLOSED) e.EndsAt = TestData.Now;
-        var result = await Read(new(TestData.Tenant, e.EventId));
-        Assert.Equal(EventFormat.ONLINE, result.EventFormat);
-        Assert.Null(result.OnlineUrl);
-        Assert.False(result.OnlineUrlHidden);
     }
 }

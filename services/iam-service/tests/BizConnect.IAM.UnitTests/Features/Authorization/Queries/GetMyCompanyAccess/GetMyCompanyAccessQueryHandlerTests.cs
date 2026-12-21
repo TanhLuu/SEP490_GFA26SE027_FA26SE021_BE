@@ -6,6 +6,11 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Authorization.Queries.GetMyCompanyAccess;
 
+/// <summary>
+/// Company access comes from the current owner assignment. An account without that role has no company
+/// permissions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetMyCompanyAccessQueryHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -21,6 +26,7 @@ public sealed class GetMyCompanyAccessQueryHandlerTests
     private Task<EffectivePermissions?> Access() =>
         new GetMyCompanyAccessQueryHandler(_h.Rbac, _me, _h.Authorization, _h.Clock).Handle(new GetMyCompanyAccessQuery(), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task OwnerSeesCompanyPermissions()
     {
@@ -32,6 +38,7 @@ public sealed class GetMyCompanyAccessQueryHandlerTests
         Assert.Equal((ScopeType.COMPANY, _company), (access.ScopeType, access.ScopeId!.Value));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task AccountWithoutRoleHasNoCompanyAccess() => Assert.Null(await Access());
 }

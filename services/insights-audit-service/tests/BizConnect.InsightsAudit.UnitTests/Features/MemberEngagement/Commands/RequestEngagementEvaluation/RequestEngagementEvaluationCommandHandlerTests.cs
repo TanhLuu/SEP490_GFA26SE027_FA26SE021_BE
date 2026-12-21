@@ -1,54 +1,72 @@
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.EvaluateEngagementFlags;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.UnitTests.Common;
-using MediatR;
 using Xunit;
 
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
 
+/// <summary>
+/// An administrator's "evaluate again" runs the association evaluation at most every ten minutes, because each run reads
+/// every member's sources, unless the association changed its classification settings since the last run.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class RequestEngagementEvaluationCommandHandlerTests
 {
-    private sealed class Evaluations : ISender
-    {
-        public List<object> Sent { get; } = [];
-        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken ct = default)
-        {
-            Sent.Add(request);
-            return Task.FromResult((TResponse)(object)new EngagementEvaluationResult(TestData.Tenant, TestData.T0, 1, 0, 0, 0, 0, null));
-        }
-        public Task Send<TRequest>(TRequest request, CancellationToken ct = default) where TRequest : IRequest => throw new NotSupportedException();
-        public Task<object?> Send(object request, CancellationToken ct = default) => throw new NotSupportedException();
-        public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken ct = default) => throw new NotSupportedException();
-        public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken ct = default) => throw new NotSupportedException();
-    }
-
-    private sealed class Settings(DateTimeOffset? changedAt) : IEngagementTenantSettingsStore
-    {
-        public Task<EngagementTenantSettings?> FindAsync(Guid tenant, CancellationToken ct) => Task.FromResult(changedAt is null ? null
-            : new EngagementTenantSettings { TenantId = tenant, UpdatedAt = changedAt.Value });
-        public Task SaveAsync(EngagementTenantSettings settings, bool isNew, CancellationToken ct) => Task.CompletedTask;
-        public Task<IReadOnlyList<Guid>> SharingTenantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([]);
-    }
-
     private readonly FakeFlagStore _flags = new();
-    private readonly Evaluations _evaluations = new();
+    private readonly FakeSettingsStore _settings = new();
+    private readonly FakeSender _sender = new();
 
     private void EvaluatedAgo(TimeSpan ago) =>
         _flags.Evaluations.Add(new EngagementEvaluation { EvaluationId = Guid.NewGuid(), TenantId = TestData.Tenant, EvaluatedAt = TestData.T0 - ago });
 
-    private Task<EngagementEvaluationResult> Request(TestActor? actor = null, DateTimeOffset? settingsChangedAt = null) =>
-        new RequestEngagementEvaluationCommandHandler(actor ?? new TestActor(), _flags, _evaluations, new FixedClock(TestData.T0), new Settings(settingsChangedAt))
+    private void SettingsChangedAgo(TimeSpan ago) =>
+        _settings.Rows[TestData.Tenant] = new EngagementTenantSettings { TenantId = TestData.Tenant, UpdatedAt = TestData.T0 - ago, Version = 1 };
+
+    private Task<Application.Features.MemberEngagement.EngagementEvaluationResult> Request(TestActor? actor = null) =>
+        new RequestEngagementEvaluationCommandHandler(actor ?? new TestActor(), _flags, _sender, new FixedClock(TestData.T0), _settings)
             .Handle(new(TestData.Tenant), default);
 
+    [Trait("Type", "N")]
     [Fact]
-    public async Task FirstRequestRunsEvaluation()
+    public async Task FirstRequestRunsTheEvaluationOfTheAssociation()
     {
-        await Request();
+        var result = await Request();
 
-        Assert.Equal(TestData.Tenant, Assert.IsType<EvaluateEngagementFlagsCommand>(Assert.Single(_evaluations.Sent)).TenantId);
+        Assert.Same(FakeSender.Result, result);
+        Assert.Equal(TestData.Tenant, Assert.IsType<EvaluateEngagementFlagsCommand>(Assert.Single(_sender.Sent)).TenantId);
     }
 
+    [Trait("Type", "B")]
+    [Theory]
+    [InlineData(599, false)]
+    [InlineData(600, true)]
+    public async Task ARerunWaitsTenMinutes(int secondsAgo, bool runs)
+    {
+        EvaluatedAgo(TimeSpan.FromSeconds(secondsAgo));
 
+        if (runs) await Request();
+        else await Expect.Failure(() => Request(), 429, "ENGAGEMENT_EVALUATION_TOO_SOON");
+
+        Assert.Equal(runs ? 1 : 0, _sender.Sent.Count);
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public Task SettingsChangedAfterEvaluationAllowImmediateRerun() => ChangedSettingsAllowAnImmediateRerun(30, true);
+
+    [Trait("Type", "A")]
+    [Fact]
+    public Task OlderSettingsCannotBypassEvaluationCooldown() => ChangedSettingsAllowAnImmediateRerun(90, false);
+
+    private async Task ChangedSettingsAllowAnImmediateRerun(int settingsChangedSecondsAgo, bool runs)
+    {
+        EvaluatedAgo(TimeSpan.FromSeconds(60));
+        SettingsChangedAgo(TimeSpan.FromSeconds(settingsChangedSecondsAgo));
+
+        if (runs) await Request();
+        else await Expect.Failure(() => Request(), 429, "ENGAGEMENT_EVALUATION_TOO_SOON");
+
+        Assert.Equal(runs ? 1 : 0, _sender.Sent.Count);
+    }
 }

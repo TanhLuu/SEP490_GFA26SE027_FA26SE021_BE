@@ -5,6 +5,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ReissueTemporaryPassword;
 
+/// <summary>
+/// Only the original association can reissue credentials before the first sign-in.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReissueTemporaryPasswordCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();
@@ -13,6 +17,7 @@ public sealed class ReissueTemporaryPasswordCommandHandlerTests
     private Task<StaffAccountResult> Reissue(Guid account, Guid? tenant = null) =>
         new ReissueTemporaryPasswordCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Hasher, H.Policy, H.Clock).Handle(new(account, _w.InTenant(tenant)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ReissuesTemporaryPassword()
     {
@@ -24,6 +29,7 @@ public sealed class ReissueTemporaryPasswordCommandHandlerTests
         Assert.Equal(2, H.Accounts.Credentials[created.AccountId].CredentialVersion);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task OnlyBeforeFirstSignIn()
     {
@@ -33,6 +39,7 @@ public sealed class ReissueTemporaryPasswordCommandHandlerTests
         await Expect.Failure(() => Reissue(created.AccountId), "STAFF_ALREADY_ACTIVATED");
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task WrongAssociation()
     {

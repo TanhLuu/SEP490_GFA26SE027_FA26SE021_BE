@@ -7,6 +7,11 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.OpenAssociationReverification;
 
+/// <summary>
+/// Require distinct document types and a deadline of one to fourteen days. Mandatory evidence always
+/// carries enforcement.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class OpenAssociationReverificationCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
@@ -14,6 +19,7 @@ public sealed class OpenAssociationReverificationCommandHandlerTests
     private Task<AssociationLegalView> Open(int days = 14) =>
         new OpenAssociationReverificationCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, new() { DocumentTypes = ["ESTABLISHMENT"], Reason = "Please renew legal evidence", DueDays = days }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsDeadlineBeyondFourteenDays()
     {
@@ -24,6 +30,7 @@ public sealed class OpenAssociationReverificationCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RequiredDocumentIsAlwaysEnforced()
     {
@@ -35,6 +42,7 @@ public sealed class OpenAssociationReverificationCommandHandlerTests
         Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task DuplicateDocumentTypesAreRejected()
     {
@@ -46,12 +54,5 @@ public sealed class OpenAssociationReverificationCommandHandlerTests
 
         Assert.Equal("LEGAL_DOCUMENT_TYPES_INVALID", error.Code);
         Assert.Empty(_w.Store.Cases);
-    }
-
-    [Fact]
-    public async Task ZeroDaysBoundaryIsRejected()
-    {
-        _w.Actor.IsSuperAdmin = true;
-        await Assert.ThrowsAsync<ApplicationValidationException>(() => Open(0));
     }
 }

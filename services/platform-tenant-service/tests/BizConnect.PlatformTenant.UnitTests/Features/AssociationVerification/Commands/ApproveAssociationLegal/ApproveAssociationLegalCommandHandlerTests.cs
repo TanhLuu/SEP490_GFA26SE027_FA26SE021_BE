@@ -9,6 +9,10 @@ using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Com
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.AssociationVerification.Commands.ApproveAssociationLegal;
 
+/// <summary>
+/// A stale approval must not restore access. Only the dossier that caused a suspension may lift it.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ApproveAssociationLegalCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
@@ -16,6 +20,7 @@ public sealed class ApproveAssociationLegalCommandHandlerTests
     private Task<AssociationLegalView> Approve(LegalCase row, long? version = null) =>
         new ApproveAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(row.VerificationId, new() { Version = version ?? row.Version, Reason = "Decision after legal review" }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RecordsDecisionAndNotification()
     {
@@ -30,6 +35,7 @@ public sealed class ApproveAssociationLegalCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsStaleDecision()
     {
@@ -42,6 +48,7 @@ public sealed class ApproveAssociationLegalCommandHandlerTests
         Assert.Equal(0, _w.Store.Saves);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task RestoresOnlySuspensionOwnedByThisDossier()
     {

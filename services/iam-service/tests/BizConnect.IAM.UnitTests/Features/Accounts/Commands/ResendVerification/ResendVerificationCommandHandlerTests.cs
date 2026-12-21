@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Accounts.Commands.ResendVerification;
 
+/// <summary>
+/// Only an eligible address outside the resend cooldown receives another verification code.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ResendVerificationCommandHandlerTests
 {
     private readonly IamHarness _h = new();
@@ -16,6 +20,7 @@ public sealed class ResendVerificationCommandHandlerTests
 
     private Task Resend(string email) => new ResendVerificationCommandHandler(_h.AccountActions()).Handle(new(new EmailRequest { Email = email }), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ResendIssuesNewCode()
     {
@@ -28,6 +33,7 @@ public sealed class ResendVerificationCommandHandlerTests
         Assert.NotNull(_h.Accounts.Tokens[0].InvalidatedAt);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ResendTooSoonIsSilent()
     {
@@ -39,6 +45,7 @@ public sealed class ResendVerificationCommandHandlerTests
         Assert.Single(_h.Sender.Sent);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnknownEmailIsSilent()
     {

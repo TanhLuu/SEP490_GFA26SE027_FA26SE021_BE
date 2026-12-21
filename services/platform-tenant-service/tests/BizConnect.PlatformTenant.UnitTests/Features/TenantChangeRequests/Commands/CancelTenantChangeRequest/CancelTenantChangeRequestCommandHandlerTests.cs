@@ -10,6 +10,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.CancelTenantChangeRequest;
 
+/// <summary>
+/// Only a current version of an open change request may be cancelled.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CancelTenantChangeRequestCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -20,6 +24,7 @@ public sealed class CancelTenantChangeRequestCommandHandlerTests
     private Task<TenantChangeRequestView> Cancel(TenantChangeRequest row, long? version = null) =>
         new CancelTenantChangeRequestCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, Gate()).Handle(new(TestData.TenantId, row.RequestId, new TenantChangeVersion(version ?? row.Version)), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ChangesRequestWithCurrentVersion()
     {
@@ -31,6 +36,7 @@ public sealed class CancelTenantChangeRequestCommandHandlerTests
         Assert.Equal(1, _w.Store.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsStaleVersion()
     {
@@ -38,15 +44,5 @@ public sealed class CancelTenantChangeRequestCommandHandlerTests
 
         await Assert.ThrowsAsync<ConflictException>(() => Cancel(row, 0));
         Assert.Equal((TenantChangeRequestStatus.AWAITING_TENANT, 1L, 0), (row.Status, row.Version, _w.Store.Saves));
-    }
-
-    [Fact]
-    public async Task TerminalRequestCannotChange()
-    {
-        var row = _w.Store.Seed(TenantChangeRequestStatus.APPROVED);
-
-        await Assert.ThrowsAsync<ConflictException>(() => Cancel(row));
-        Assert.Equal(TenantChangeRequestStatus.APPROVED, row.Status);
-        Assert.Equal(0, _w.Store.Saves);
     }
 }

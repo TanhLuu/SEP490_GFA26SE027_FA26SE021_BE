@@ -6,6 +6,10 @@ using Xunit;
 
 namespace BizConnect.IAM.UnitTests.Features.Staff.Commands.ReinstateStaff;
 
+/// <summary>
+/// Only former staff may regain access and the replacement role must grant permissions.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class ReinstateStaffCommandHandlerTests
 {
     private readonly AssociationWorld _w = new();
@@ -15,6 +19,7 @@ public sealed class ReinstateStaffCommandHandlerTests
         new ReinstateStaffCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Clock)
             .Handle(new(account, new ReinstateStaffRequest { RoleId = roleId ?? _w.Editor.RoleId, TargetScopeType = ScopeType.TENANT, TargetScopeId = _w.Tenant }), default);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task CannotReinstateWithEmptyRole()
     {
@@ -25,9 +30,11 @@ public sealed class ReinstateStaffCommandHandlerTests
         Assert.Null(await H.Rbac.ActiveAssignmentAsync(created.AccountId, default));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public Task OnlyFormerStaff() => Expect.Failure(() => Reinstate(H.Accounts.Seed("outsider@abc.vn").AccountId), "STAFF_ACCOUNT_NOT_FOUND");
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ActiveStaffIsNotDuplicated()
     {

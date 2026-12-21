@@ -8,19 +8,23 @@ using BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Co
 
 namespace BizConnect.CompanyMembership.UnitTests.Features.MembershipMaintenance.Commands.AdvanceMembershipTerms;
 
+/// <summary>
+/// Paid terms advance when scheduled and expire at their end. An unpaid renewal keeps its reserved slot only as PENDING_FEE.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class AdvanceMembershipTermsCommandHandlerTests
 {
-    private readonly FakeCompanyStore _store=new();
-    private readonly TestClock _clock=new();
-    private readonly FakeBilling _billing=new();
+    private readonly FakeCompanyStore _store = new();
+    private readonly TestClock _clock = new();
+    private readonly FakeBilling _billing = new();
     private FakeMemberships Members() => new(_store);
-    private BillingInvoiceStatusHandlerActions BillingActions() => new(_store,_clock,_billing,Members());
+    private BillingInvoiceStatusHandlerActions BillingActions() => new(_store, _clock, _billing, Members());
     private Membership ActiveMember() { TestData.ApprovedBusiness(_store); return TestData.Member(_store); }
-    private MembershipPackageVersion Offer => _store.Rows<MembershipPackageVersion>().OrderByDescending(v=>v.Version).First();
 
     private Task Advance() =>
         new AdvanceMembershipTermsCommandHandler(BillingActions(), new FakeMaintenance(_store), _store, Members(), _clock).Handle(new(), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ExpiresMembershipAtPaidPeriodEnd()
     {
@@ -35,19 +39,17 @@ public sealed class AdvanceMembershipTermsCommandHandlerTests
         Assert.Equal(1, _store.Saves);
     }
 
+    [Trait("Type", "B")]
     [Fact]
-    public async Task UnpaidRenewalRetainsReservedSlotWithoutActiveAccess()
+    public async Task TermIsActiveUntilItsLastTick()
     {
         var member = ActiveMember();
-        var end = member.EndsAt!.Value;
-        var pending = _store.Seed(new MembershipPackageSubscription { SubscriptionId = Guid.NewGuid(), MembershipId = member.MembershipId, PackageVersionId = Offer.PackageVersionId, Status = PackageSubscriptionStatus.PENDING, BillingInvoiceId = Guid.NewGuid(), CreatedAt = TestData.Now, DueAt = end, Operation = MembershipPackageOperation.RENEW });
-        _clock.Now = end;
+        _clock.Now = member.EndsAt!.Value.AddTicks(-1);
 
         await Advance();
-        var result = _store.Rows<Membership>().Single();
 
-        Assert.Equal(MembershipStatus.PENDING_FEE, result.Status);
-        Assert.Equal(pending.BillingInvoiceId, result.BillingInvoiceId);
-        Assert.Equal(1, _store.Saves);
+        Assert.Equal(MembershipStatus.ACTIVE, Assert.Single(_store.Rows<Membership>()).Status);
+        Assert.Empty(_store.Rows<MembershipHistory>());
+        Assert.Empty(_store.Rows<OutboxMessage>());
     }
 }

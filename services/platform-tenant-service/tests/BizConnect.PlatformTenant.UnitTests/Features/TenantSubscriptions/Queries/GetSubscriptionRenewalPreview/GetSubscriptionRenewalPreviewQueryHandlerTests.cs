@@ -7,6 +7,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions.Queries
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantSubscriptions.Queries.GetSubscriptionRenewalPreview;
 
+/// <summary>
+/// Preview the latest selectable renewal without changing the current term.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class GetSubscriptionRenewalPreviewQueryHandlerTests
 {
     private readonly FakeSubscriptions _store = new();
@@ -14,6 +18,7 @@ public sealed class GetSubscriptionRenewalPreviewQueryHandlerTests
     private readonly TestClock _clock = new();
     private TenantAccessPolicy Access() => new(_actor);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ShowsLatestSelectableRenewalWithoutChangingCurrentTerm()
     {
@@ -25,5 +30,4 @@ public sealed class GetSubscriptionRenewalPreviewQueryHandlerTests
         Assert.True(result.PriceChanged);
         Assert.Equal(0, _store.Saves);
     }
-
 }

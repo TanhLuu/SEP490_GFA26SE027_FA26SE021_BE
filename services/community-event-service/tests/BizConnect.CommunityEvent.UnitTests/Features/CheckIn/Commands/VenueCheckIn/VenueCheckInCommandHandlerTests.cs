@@ -9,6 +9,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.CheckIn.Commands.VenueCheckIn;
 
+/// <summary>QR check-in requires the participant's own registration and a valid rotating code.</summary>
+[Trait("Scope", "Core")]
 public sealed class VenueCheckInCommandHandlerTests
 {
     private readonly EventStore events = new();
@@ -23,6 +25,7 @@ public sealed class VenueCheckInCommandHandlerTests
     private Task<CheckInReceipt> Execute(VenueCheckInCommand request, CancellationToken ct = default) =>
         new VenueCheckInCommandHandler(events, requests, actor, key, clock, events, unit).Handle(request, ct);
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsPreviousCodeAtRotation()
     {
@@ -37,6 +40,7 @@ public sealed class VenueCheckInCommandHandlerTests
         Assert.Empty(requests.Calls.OfType<RecordAttendanceCommand>());
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ChecksOwnRegistrationWithValidVenueCode()
     {
@@ -55,6 +59,7 @@ public sealed class VenueCheckInCommandHandlerTests
         Assert.Null(q.Staff);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task RejectsOtherCompanyRegistration()
     {

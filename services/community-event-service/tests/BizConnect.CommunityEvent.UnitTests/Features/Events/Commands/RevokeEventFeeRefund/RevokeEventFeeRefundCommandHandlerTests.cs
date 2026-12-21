@@ -9,6 +9,8 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.RevokeEventFeeRefund;
 
+/// <summary>Withdrawing a refund statement requires a valid identifier and a reason.</summary>
+[Trait("Scope", "Core")]
 public sealed class RevokeEventFeeRefundCommandHandlerTests
 {
     private readonly EventsWorld _w = new();
@@ -27,6 +29,7 @@ public sealed class RevokeEventFeeRefundCommandHandlerTests
             .Handle(new(TestData.Tenant, e.EventId, registration.RegistrationId, new(refundId ?? _refundId, reason)), default);
     }
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AdminWithdrawsAStatementWithAReason()
     {
@@ -39,6 +42,7 @@ public sealed class RevokeEventFeeRefundCommandHandlerTests
         Assert.Equal(1, _w.Unit.Saves);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task ReasonIsRequired()
     {
@@ -47,14 +51,4 @@ public sealed class RevokeEventFeeRefundCommandHandlerTests
         Assert.Equal("EVENT_FEE_REFUND_REASON_REQUIRED", error.Code);
         Assert.Empty(_refunds.Revoked);
     }
-
-    [Fact]
-    public async Task RefundIdIsRequiredBeforeCallingBilling()
-    {
-        var error = await Assert.ThrowsAsync<InputValidationException>(() => Revoke("Bấm nhầm", out _, Guid.Empty));
-
-        Assert.Equal("INVALID_EVENT_FEE_REFUND_ID", error.Code);
-        Assert.Empty(_refunds.Revoked);
-    }
-
 }

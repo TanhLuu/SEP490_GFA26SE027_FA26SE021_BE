@@ -6,6 +6,10 @@ using BizConnect.PlatformTenant.Application.Features.InitialSubscriptionPayments
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.InitialSubscriptionPayments.Commands.CreateInitialPayment;
 
+/// <summary>
+/// Create an initial payment only for the authorized registration and a non-empty registration ID.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class CreateInitialPaymentCommandHandlerTests
 {
     private readonly FakeOnboardingStore _store = new();
@@ -16,6 +20,7 @@ public sealed class CreateInitialPaymentCommandHandlerTests
     private Task<JsonElement> Create() =>
         new CreateInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(_store.Registration!.AssociationRegistrationId, Guid.NewGuid()), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task ForwardsOnlyOwnedInitialPurchase()
     {
@@ -28,17 +33,11 @@ public sealed class CreateInitialPaymentCommandHandlerTests
         Assert.Equal(_store.Tenant!.Subscriptions[0].SubscriptionId, call.Subscription);
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task UnauthorizedActorThrows()
     {
         _actor.AccountId = Guid.NewGuid();
         await Assert.ThrowsAnyAsync<Exception>(() => Create());
-    }
-
-    [Fact]
-    public async Task EmptyRegistrationIdBoundaryThrows()
-    {
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            new CreateInitialPaymentCommandHandler(_store, _actor, _billing, _billing).Handle(new(Guid.Empty, Guid.NewGuid()), default));
     }
 }

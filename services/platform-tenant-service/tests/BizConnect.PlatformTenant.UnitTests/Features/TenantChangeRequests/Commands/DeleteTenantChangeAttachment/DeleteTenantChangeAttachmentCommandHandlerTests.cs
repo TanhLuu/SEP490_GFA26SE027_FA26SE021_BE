@@ -8,6 +8,10 @@ using BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Comman
 
 namespace BizConnect.PlatformTenant.UnitTests.Features.TenantChangeRequests.Commands.DeleteTenantChangeAttachment;
 
+/// <summary>
+/// Preserve reviewed evidence when removing a file and reject stale changes.
+/// </summary>
+[Trait("Scope", "Core")]
 public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
 {
     private readonly TenantChangeRequestsWorld _w = new();
@@ -25,6 +29,7 @@ public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
     private Task Delete(TenantChangeRequest row, TenantChangeAttachment file) =>
         new DeleteTenantChangeAttachmentCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, _files, Gate()).Handle(new(TestData.TenantId, row.RequestId, file.AttachmentId, row.Version), default);
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task DeletesDraftFileAndStoredObject()
     {
@@ -39,6 +44,7 @@ public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
     }
 
 
+    [Trait("Type", "N")]
     [Fact]
     public async Task AReviewedFileLeavesTheRequestButStaysAsEvidence()
     {
@@ -53,6 +59,7 @@ public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
         await Assert.ThrowsAnyAsync<Exception>(() => Delete(row, _w.Store.Files[0]));
     }
 
+    [Trait("Type", "A")]
     [Fact]
     public async Task StaleVersionThrowsConflict()
     {
@@ -61,5 +68,4 @@ public sealed class DeleteTenantChangeAttachmentCommandHandlerTests
         await Assert.ThrowsAsync<ConflictException>(() =>
             new DeleteTenantChangeAttachmentCommandHandler(_w.Store, Access(), _w.Actor, _w.Clock, _files, Gate()).Handle(new(TestData.TenantId, row.RequestId, file.AttachmentId, row.Version - 1), default));
     }
-
 }
