@@ -1,3 +1,4 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 
@@ -27,7 +28,10 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminAssociationVerificationsController(IMediator mediator) : ControllerBase
 {
     [HttpGet("api/admin/association-verifications")]
-    public async Task<IReadOnlyList<AssociationVerificationQueueItem>> Queue([FromQuery] string? status, CancellationToken ct) => await mediator.Send(new ListAssociationLegalQueueQuery(status), ct);
+    public Task<PagedResponse<AssociationVerificationQueueItem>> Queue(
+        [FromQuery] string? status, [FromQuery] DateTimeOffset? dueBy, CancellationToken ct,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        mediator.Send(new ListAssociationLegalQueueQuery(status, page, pageSize, dueBy), ct);
     [HttpGet("api/admin/tenants/{tenantId:guid}/legal-verification")]
     public async Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct) => await mediator.Send(new GetAdminAssociationLegalQuery(tenantId), ct);
     [ProtectedDocumentPages]
