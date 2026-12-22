@@ -143,7 +143,11 @@ SELECT 'ai-check plan active='||(t.status='ACTIVE')::text||' subscription='||(s.
          WHERE q.plan_version_id=s.plan_version_id AND d.code='AI_QUESTIONS_PER_MEMBER_MONTH'),0)
 FROM tenants t LEFT JOIN tenant_subscriptions s ON s.tenant_id=t.tenant_id AND s.status='ACTIVE' AND s.starts_at<=now() AND s.ends_at>now()
 WHERE encode(sha256(convert_to(t.tenant_id::text,'UTF8')),'hex')=:'selector';
+SELECT last_value AS revision FROM platform_ai_entitlement_revision_seq \gset
 \connect ai_db
+SELECT 'ai-check leases='||count(*)||' stale='||count(*) FILTER (WHERE effective_until<=now())||
+       ' ahead='||count(*) FILTER (WHERE source_revision > :revision)
+FROM ai_entitlement_projections WHERE capability_code='AI_ACCESS';
 SELECT 'ai-check projection matched='||count(*)||' granted='||count(*) FILTER (WHERE is_entitled)||
        ' valid='||count(*) FILTER (WHERE is_entitled AND source_evaluated_at<=now()+interval '15 seconds'
          AND (effective_from IS NULL OR effective_from<=now()) AND now()<effective_until)||
@@ -152,11 +156,18 @@ FROM ai_entitlement_projections WHERE capability_code='AI_ACCESS'
 AND encode(sha256(convert_to(tenant_id::text,'UTF8')),'hex')=:'selector';
 SQL
     ) || { log "ai-check unavailable"; return; }
-    printf '%s\n' "$output" | grep -E '^ai-check (plan active=(true|false) subscription=(true|false) feature=(true|false) ceiling=[0-9]+|projection matched=[0-9]+ granted=[0-9]+ valid=[0-9]+ stale=[0-9]+)$' || log "ai-check unavailable"
+    printf '%s\n' "$output" | grep -E '^ai-check (leases=[0-9]+ stale=[0-9]+ ahead=[0-9]+|plan active=(true|false) subscription=(true|false) feature=(true|false) ceiling=[0-9]+|projection matched=[0-9]+ granted=[0-9]+ valid=[0-9]+ stale=[0-9]+)$' || log "ai-check unavailable"
     timeout 10 docker compose --project-directory "$REPO_DIR" logs --since 1h --tail 20000 platform-tenant-service ai-service 2>/dev/null |
         awk '/AI entitlement auto-sync.*failed/ { failures++ }
+             /AI entitlement auto-sync: [0-9]+ tenants failed/ { for (i=1;i<NF;i++) if ($i=="tenants" && $(i-1) ~ /^[0-9]+$/) n=$(i-1)+0 }
+             /AI entitlement auto-sync failed \(/ { cycle++ }
+             /SyncEntitlements.*(200|OK)/ { rpc++ }
+             /SyncEntitlements.*(401|403|404|500|503)/ { rejected++ }
+             /AI_AUTH_|UNAUTHENTICATED|Unauthenticated/ { auth++ }
+             /AI_ENTITLEMENT_SOURCE_CONFLICT/ { conflict++ }
+             /Failed executing DbCommand/ { db++ }
              /assistant|conversations/ && /403/ { if ($0 ~ / 403( |$)/) denied++ }
-             END { printf "ai-check sync_warnings=%d assistant_http403=%d\n", failures, denied }' || log "ai-check errors unavailable"
+             END { printf "ai-check sync_warnings=%d assistant_http403=%d failed_last_cycle=%d cycle_errors=%d http_ok=%d http_error=%d auth=%d conflict=%d db=%d\n", failures, denied, n, cycle, rpc, rejected, auth, conflict, db }' || log "ai-check errors unavailable"
 }
 
 cmd_status() {
