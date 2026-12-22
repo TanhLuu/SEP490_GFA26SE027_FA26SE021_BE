@@ -54,23 +54,26 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
         return changes.Select(x => new AssociationChangeFile(x.a, x.Status.ToString())).ToArray();
     }
 
-    public async Task<AssociationVerificationQueueRow[]> QueueAsync(AssociationVerificationStatus[] statuses, CancellationToken ct)
+    public async Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct)
     {
-        var rows = await (
-            from v in db.AssociationVerifications.AsNoTracking()join t in db.Tenants.AsNoTracking()on v.TenantId equals t.TenantId
-            where statuses.Contains(v.Status)orderby v.SubmittedAt ?? v.UpdatedAt
-            select new
-            {
-                v,
-                t.LegalName,
-                t.Status
-            }
+        var query = from v in db.AssociationVerifications.AsNoTracking()
+                    join t in db.Tenants.AsNoTracking() on v.TenantId equals t.TenantId
+                    select new { v, t.LegalName, t.Status };
+        if (statuses is not null)
+            query = query.Where(x => statuses.Contains(x.v.Status));
+        if (dueBy is not null)
+            query = query.Where(x => x.v.DueAt <= dueBy);
 
-        ).Take(200).ToArrayAsync(ct);
-        var ids = rows.Select(x => x.v.VerificationId).ToArray();
-        // Files currently in each dossier; files removed after review are history only.
-        var counts = await db.AssociationVerificationDocuments.AsNoTracking().Where(x => ids.Contains(x.VerificationId) && x.RemovedAt == null).GroupBy(x => x.VerificationId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
-        return rows.Select(x => new AssociationVerificationQueueRow(x.v, x.LegalName, x.Status, counts.GetValueOrDefault(x.v.VerificationId))).ToArray();
+        var total = await query.CountAsync(ct);
+        var ordered = statuses is null
+            ? query.OrderByDescending(x => x.v.UpdatedAt)
+            : query.OrderBy(x => x.v.SubmittedAt ?? x.v.UpdatedAt);
+        var items = await ordered.ThenBy(x => x.v.VerificationId)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new AssociationVerificationQueueRow(x.v, x.LegalName, x.Status,
+                db.AssociationVerificationDocuments.Count(d => d.VerificationId == x.v.VerificationId && d.RemovedAt == null)))
+            .ToArrayAsync(ct);
+        return (items, total);
     }
 
     public async Task InLockAsync(Guid tenantId, Func<Tenant?, Task> work, CancellationToken ct)

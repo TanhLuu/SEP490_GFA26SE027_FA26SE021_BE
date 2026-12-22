@@ -43,7 +43,7 @@ Action: `Queue`.
 ### Request sample
 
 ```http
-GET /api/admin/association-verifications?status=ACTIVE HTTP/1.1
+GET /api/admin/association-verifications?status=ALL&page=1&pageSize=20 HTTP/1.1
 Host: localhost:5201
 Accept: application/json
 Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
@@ -51,44 +51,55 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
 | --- | --- | --- | --- | --- |
-| `status` | query | `string` | Default: Không khai báo | Xem Validation |
+| `status` | query | string | SUBMITTED | ALL, OPEN hoặc một trạng thái hồ sơ. OPEN gồm DRAFT, SUBMITTED, NEED_MORE_INFO. |
+| `page` | query | integer | 1 | Từ 1 |
+| `pageSize` | query | integer | 20 | 1–100 |
+| `dueBy` | query | ISO-8601 | tùy chọn | Chỉ lấy hồ sơ có hạn nộp không muộn hơn mốc này, kể cả đã quá hạn. |
+
+Lọc trước khi phân trang. ALL xếp theo lần cập nhật mới nhất. Các nhóm khác xếp theo thời điểm nộp tăng dần, dùng thời điểm cập nhật nếu chưa nộp. Khi trùng thời điểm, xếp theo mã hồ sơ tăng dần. Tổng số bản ghi và số trang tính trên toàn bộ kết quả đã lọc.
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
 ### Response sample
 
-Schema `array<AssociationVerificationQueueItem>` (ví dụ):
+Schema `PagedResponse<AssociationVerificationQueueItem>` (ví dụ):
 ```json
-[
-  {
-    "verificationId": "11111111-1111-4111-8111-111111111111",
-    "tenantId": "11111111-1111-4111-8111-111111111111",
-    "tenantName": "Ví dụ",
-    "tenantStatus": "ACTIVE",
-    "kind": "INITIAL",
-    "status": "APPROVED",
-    "submittedAt": null,
-    "dueAt": null,
-    "overdue": false,
-    "documentCount": 1,
-    "updatedAt": "2026-11-22T09:00:00+07:00"
-  }
-]
+{
+  "items": [
+    {
+      "verificationId": "11111111-1111-4111-8111-111111111111",
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "tenantName": "Ví dụ",
+      "tenantStatus": "ACTIVE",
+      "kind": "INITIAL",
+      "status": "APPROVED",
+      "submittedAt": null,
+      "dueAt": null,
+      "overdue": false,
+      "documentCount": 1,
+      "updatedAt": "2026-11-22T09:00:00+07:00"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `[].verificationId` | Trường `VerificationId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].tenantName` | Trường `TenantName` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `[].tenantStatus` | Trường `TenantStatus` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
-| `[].kind` | Trường `Kind` của `IReadOnlyList` | `enum (string)` | Không nullable theo kiểu | Giá trị: `INITIAL`, `REVERIFICATION` | `"INITIAL"` |
-| `[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `NEED_MORE_INFO`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
-| `[].submittedAt` | Trường `SubmittedAt` của `IReadOnlyList` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `[].dueAt` | Trường `DueAt` của `IReadOnlyList` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `[].overdue` | Trường `Overdue` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `[].documentCount` | Trường `DocumentCount` của `IReadOnlyList` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].verificationId` | Trường `VerificationId` của `AssociationVerificationQueueItem` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
+| `items[].tenantName` | Trường `TenantName` của `AssociationVerificationQueueItem` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `items[].tenantStatus` | Trường `TenantStatus` của `AssociationVerificationQueueItem` | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
+| `items[].kind` | Trường `Kind` của `AssociationVerificationQueueItem` | `enum (string)` | Không nullable theo kiểu | Giá trị: `INITIAL`, `REVERIFICATION` | `"INITIAL"` |
+| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `NEED_MORE_INFO`, `APPROVED`, `REJECTED`, `CANCELLED` | `"APPROVED"` |
+| `items[].submittedAt` | Trường `SubmittedAt` của `AssociationVerificationQueueItem` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].dueAt` | Trường `DueAt` của `AssociationVerificationQueueItem` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].overdue` | Trường `Overdue` của `AssociationVerificationQueueItem` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
+| `items[].documentCount` | Trường `DocumentCount` của `AssociationVerificationQueueItem` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
 
@@ -97,6 +108,7 @@ Schema `array<AssociationVerificationQueueItem>` (ví dụ):
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
+| 400 | `INVALID_PAGE` | Trang hoặc số dòng không hợp lệ. |
 | 400 | `INVALID_STATUS` | Unknown status. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 
