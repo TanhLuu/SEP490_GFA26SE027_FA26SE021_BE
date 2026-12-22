@@ -102,9 +102,39 @@ cmd_apk() {
     log "APK $revision update complete"
 }
 
+# Emit only fixed labels and counts. Never forward raw messages, identifiers or payloads.
+audit_counts() {
+    awk '
+    BEGIN { split("iam-service platform-tenant-service company-membership-service b2b-networking-service", owners, " ") }
+    /Insights tenant discovery failed;/ { worker["platform-tenant-service"]++ }
+    {
+        for (i in owners) {
+            owner = owners[i]
+            if (index($0, "Audit refresh failed for " owner " ")) {
+                refresh[owner]++
+                if ($0 ~ / (\(null\)|null)?; retained evidence remains available/) platform[owner]++
+            }
+            if (index($0, "Insights platform evidence sync failed for " owner ";")) worker[owner]++
+            if (index($0, "Insights evidence sync failed for " owner " ")) {
+                if ($0 ~ / (\(null\)|null)?; retry on next cycle/) worker[owner]++
+                else evidence[owner]++
+            }
+        }
+    }
+    END {
+        for (i in owners) {
+            owner = owners[i]
+            printf "audit-sync %s refresh=%d platform_refresh=%d platform_worker=%d evidence_worker=%d\n", owner, refresh[owner], platform[owner], worker[owner], evidence[owner]
+        }
+    }'
+}
+
 cmd_status() {
     BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh status
     echo "supports_web_only=yes"
+    echo "audit-sync failures in last 2h (up to 20000 log lines, current container)"
+    timeout 12 docker compose --project-directory "$REPO_DIR" logs --no-color --since 2h --tail 20000 insights-audit-service 2>/dev/null |
+        audit_counts || log "audit-sync counts unavailable"
     local ids
     ids=$(compose ps --status running -q)
     if [ -n "$ids" ]; then
