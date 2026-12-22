@@ -25,6 +25,15 @@ public partial class AddEventFormat : Migration
             UPDATE events SET event_format = 'ONLINE', venue_name = NULL, address_text = NULL,
                 online_url = trim(online_url) WHERE nullif(trim(online_url), '') IS NOT NULL;
             UPDATE events SET event_format = 'OFFLINE', online_url = NULL WHERE event_format IS NULL;
+            -- Older releases allowed incomplete locations. Preserve every supplied value
+            -- and mark only required blanks before validating the new constraint.
+            UPDATE events
+            SET venue_name = CASE WHEN nullif(trim(venue_name), '') IS NULL
+                                  THEN 'Chưa cập nhật địa điểm' ELSE venue_name END,
+                address_text = CASE WHEN nullif(trim(address_text), '') IS NULL
+                                    THEN 'Chưa cập nhật địa chỉ' ELSE address_text END
+            WHERE event_format = 'OFFLINE' AND status NOT IN ('DRAFT', 'CANCELLED')
+              AND (nullif(trim(venue_name), '') IS NULL OR nullif(trim(address_text), '') IS NULL);
             ALTER TABLE events ALTER COLUMN event_format SET NOT NULL;
             """);
         migrationBuilder.AddCheckConstraint("ck_events_format", "events", "(event_format = 'OFFLINE' AND online_url IS NULL AND (status IN ('DRAFT','CANCELLED') OR (length(trim(coalesce(venue_name,''))) > 0 AND length(trim(coalesce(address_text,''))) > 0))) OR (event_format = 'ONLINE' AND venue_name IS NULL AND address_text IS NULL AND (online_url IS NOT NULL OR status IN ('DRAFT','CANCELLED')))");
