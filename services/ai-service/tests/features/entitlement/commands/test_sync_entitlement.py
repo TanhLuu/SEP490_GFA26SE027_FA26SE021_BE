@@ -20,6 +20,24 @@ def snapshot(evaluated_at=None, **changes):
 
 
 class TestSyncEntitlementCommandHandler:
+    @pytest.mark.parametrize("limit", [60, 61])
+    async def test_retire_old_server_settings_preserves_purchased_analysis_limit(self, limit):
+        body = snapshot(capability_code="ADVANCED_ANALYTICS", source_plan_version_id=uuid4(),
+                        ai_usage_limits={"analyses_per_month": limit})
+        row = AiEntitlementProjection(**body.model_dump())
+        row.source_revision -= 1
+        row.ai_usage_limits = {"analyses_per_month": 60, "max_concurrent_requests": 3,
+                               "reserved_slots": 1, "priority_weight": 2}
+        handler = handlers.SyncEntitlementCommandHandler(database(FakeSession(row)), Settings())
+        if limit == 60:
+            await handler.handle(SyncEntitlementCommand(body))
+            assert row.ai_usage_limits == {"analyses_per_month": 60}
+        else:
+            with pytest.raises(ExecutionError) as error:
+                await handler.handle(SyncEntitlementCommand(body))
+            assert error.value.code == ErrorCode.ENTITLEMENT_SOURCE_CONFLICT
+            assert row.source_revision == 2
+
     @pytest.mark.parametrize("capability", ["AI_ACCESS", "B2B_NETWORKING"])
     async def test_new_lease_retires_unused_limits_without_granting_access(self, capability):
         body = snapshot(capability_code=capability, source_plan_version_id=uuid4())
