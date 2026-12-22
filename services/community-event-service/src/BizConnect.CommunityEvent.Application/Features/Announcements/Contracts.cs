@@ -16,13 +16,18 @@ using MediatR;
 namespace BizConnect.CommunityEvent.Application.Features.Announcements;
 public interface IAnnouncementDeliveryStore
 {
-    Task<T> WithEventAnnouncementAsync<T>(DateTimeOffset now, int maxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    /// <summary>The next step of an event's news: the publication or the opening of registration, or one batch of either.</summary>
+    Task<T> WithEventAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
+    /// <summary>Every publication message of the event, after waiting for one being sent right now; they stay locked until the step ends.</summary>
+    Task<IReadOnlyList<OutboxMessage>> LockPublicationsAsync(Guid eventId, CancellationToken ct);
     Task<T> WithArticleAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
     Task<T> WithSurveyAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
     Task<T> WithLifecycleNoticeAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
     Task<T> WithFeeRequestAsync<T>(DateTimeOffset now, Guid? request, int maxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct);
     Task<Event?> LockFeeEventAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<IReadOnlyList<PendingEventFee>> PendingFeesAsync(int batch, CancellationToken ct);
+    /// <summary>Whether the event changed again, in the same way, after the change told by <paramref name="original"/>.</summary>
+    Task<bool> NewerEventChangeAsync(Guid eventId, string kind, Guid original, DateTimeOffset changedAt, CancellationToken ct);
     /// <summary>Eligible memberships, page by page; <paramref name="pendingOnly"/> keeps those that have not voted.</summary>
     Task<Guid[]> VotingMembersAsync(Guid session, Guid? after, int take, CancellationToken ct, bool pendingOnly = false);
     /// <summary>The companies among <paramref name="companies"/> that have answered the survey.</summary>
@@ -60,6 +65,7 @@ public sealed class AnnouncementDeliveryException(string code) : Exception(code)
 public sealed class NotificationBrokerUnavailableException() : Exception("NOTIFICATION_BROKER_UNAVAILABLE");
 public interface IAnnouncementObjectStore
 {
+    Task<Event?> EventAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<BizConnect.CommunityEvent.Domain.Content.Article?> ArticleAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<BizConnect.CommunityEvent.Domain.Surveys.Survey?> SurveyAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<BizConnect.CommunityEvent.Domain.Voting.VotingSession?> VotingAsync(Guid tenant, Guid id, CancellationToken ct);

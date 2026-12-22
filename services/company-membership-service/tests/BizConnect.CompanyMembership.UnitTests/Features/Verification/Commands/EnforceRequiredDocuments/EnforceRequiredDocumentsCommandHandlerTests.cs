@@ -65,7 +65,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
     {
         TestData.ApprovedBusiness(_store);
         RequireEstablishment();
-        OpenCase(TestData.AccountId, TestData.Now.AddDays(3));
+        OpenCase(TestData.AccountId, TestData.Now.AddDays(3), VerificationSeverity.SUSPEND);
 
         var result = await Enforce();
 
@@ -93,14 +93,15 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
 
     [Trait("Type", "N")]
     [Fact]
-    public async Task OverdueNoticeOpenedByTheSuperAdminDoesNotSuspend()
+    public async Task OverdueNoticeClosesWithoutSuspending()
     {
         TestData.ApprovedBusiness(_store);
-        OpenCase(TestData.AccountId, TestData.Now.AddMinutes(-1));
+        var item = OpenCase(TestData.AccountId, TestData.Now.AddMinutes(-1));
 
         var result = await Enforce();
 
         Assert.Equal(0, result.Suspended);
+        Assert.Equal((VerificationCaseStatus.CANCELLED, EnforceRequiredDocumentsCommandHandler.ExpiredReason), (item.Status, item.DecisionReason));
         Assert.Equal(CompanyStatus.ACTIVE, Assert.Single(_store.Rows<Company>()).Status);
     }
 
@@ -109,7 +110,7 @@ public sealed class EnforceRequiredDocumentsCommandHandlerTests
     public async Task ATypeNoLongerRequiredClosesThePlatformRequest()
     {
         TestData.ApprovedBusiness(_store);
-        var item = OpenCase(Guid.Empty, TestData.Now.AddDays(3));
+        var item = OpenCase(Guid.Empty, TestData.Now.AddDays(3), VerificationSeverity.SUSPEND);
 
         var result = await Enforce();
 

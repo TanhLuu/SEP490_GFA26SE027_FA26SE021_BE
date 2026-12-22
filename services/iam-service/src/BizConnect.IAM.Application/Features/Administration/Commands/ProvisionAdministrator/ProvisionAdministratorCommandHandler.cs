@@ -12,7 +12,7 @@ public sealed class ProvisionAdministratorCommandHandler(IProvisioningLedger led
     IAccountLifecycleStore accounts, IPasswordHasher hasher, PasswordPolicy policy, IAdministratorWelcomeSender sender, TimeProvider clock)
     : IRequestHandler<ProvisionAdministratorCommand, ProvisionAdministratorResult>
 {
-    private const string EventType = "platform.association-administrator-created.v1";
+    public const string EventType = "platform.association-administrator-created.v1";
     private sealed record Evidence(ProvisionAdministratorCommand Command, Guid AccountId, bool EmailAccepted);
 
     public async Task<ProvisionAdministratorResult> Handle(ProvisionAdministratorCommand command, CancellationToken ct)

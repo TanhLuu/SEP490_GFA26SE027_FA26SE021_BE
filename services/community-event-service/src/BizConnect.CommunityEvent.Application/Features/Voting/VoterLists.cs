@@ -33,6 +33,19 @@ internal static class VoterLists
             throw new BlockedException(VotingCodes.Disabled);
     }
 
+    /// <summary>The status and interruptions of the association; an unanswered platform keeps its own code for organizers.</summary>
+    public static async Task<TenantStanding> StandingAsync(ICommunityPackagePolicy tenants, Guid tenant, CancellationToken ct)
+    {
+        try
+        {
+            return await tenants.StandingAsync(tenant, ct);
+        }
+        catch (ExternalDependencyUnavailableException)
+        {
+            throw new BlockedException("VOTING_CAPABILITY_UNAVAILABLE");
+        }
+    }
+
     /// <summary>Memberships valid now, from Company Membership. Called outside the session lock: the lookup can be slow.</summary>
     public static async Task<Guid[]> ResolveAsync(IVotingEligibilityProvider eligibility, Guid tenant, VotingEligibilityRequest request, CancellationToken ct)
     {
@@ -43,9 +56,11 @@ internal static class VoterLists
     }
 
     /// <summary>Stores the list on the locked session; the caller's <see cref="VotingAccess.WithLockAsync{T}"/> then notifies the voters.</summary>
-    public static int Take(IVotingStore repository, VotingSession session, Guid[] memberships, DateTimeOffset at)
+    /// <param name="now">Decides whether the list may still be taken.</param>
+    /// <param name="historyReadAt">Just before the interruptions of the association were read; recorded as the time of the list.</param>
+    public static int Take(IVotingStore repository, VotingSession session, Guid[] memberships, DateTimeOffset now, DateTimeOffset historyReadAt)
     {
-        var snapshot = VotingSessionRules.Snapshot(session, memberships, at);
+        var snapshot = VotingSessionRules.Snapshot(session, memberships, now, historyReadAt);
         repository.AddSnapshot(snapshot, snapshot.Select(e => VoteParticipationRules.Create(e.VoteEligibilityId)).ToArray());
         return snapshot.Count;
     }

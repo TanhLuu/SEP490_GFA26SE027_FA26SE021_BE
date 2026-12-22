@@ -13,7 +13,8 @@ namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification
 /// <summary>
 /// Rejects a submitted legal dossier. An enforced reverification also suspends an active association and, in the same
 /// lock, opens one new request for the same documents (14 days) that owns the suspension, so approving it restores the
-/// association. A reminder-level request, or an initial dossier, only closes. A suspension set by hand is never taken over.
+/// association. Only types still required count: with none left, and for an optional request or an initial dossier,
+/// rejecting only closes. A suspension set by hand is never taken over.
 /// </summary>
 public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<RejectAssociationLegalCommand, AssociationLegalView>
 {
@@ -26,6 +27,7 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
         Platform();
         var located = await reader.CaseAsync(verificationId, false, ct) ?? throw new NotFoundException("Legal dossier was not found.");
         var reason = Required(input.Reason);
+        var types = await catalog.ListAsync(ct);
         await WriteAsync(located.TenantId, async (tenant, now) =>
         {
             var current = (await reader.CaseAsync(verificationId, true, ct))!;
@@ -33,7 +35,8 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
                 throw Stale();
             if (current.Status != SUBMITTED)
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
-            var enforced = current.Kind == AssociationVerificationKind.REVERIFICATION && current.Severity == AssociationVerificationSeverity.SUSPEND;
+            var required = current.Kind == AssociationVerificationKind.REVERIFICATION && current.Severity == AssociationVerificationSeverity.SUSPEND ? RequiredTypes(current.RequestedDocumentTypes, types) : [];
+            var enforced = required.Length > 0;
             var owns = enforced && current.SuspendedByCase;
             if (enforced && tenant.Status == TenantStatus.ACTIVE)
             {
@@ -42,6 +45,8 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
                 owns = true;
             }
 
+            if (!enforced)
+                Restore(current, tenant, "Giấy tờ được yêu cầu không còn bắt buộc.", now);
             current.Status = REJECTED;
             current.DecisionReason = reason;
             current.DecidedAt = now;
@@ -60,8 +65,7 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
                 TenantId = current.TenantId,
                 Kind = AssociationVerificationKind.REVERIFICATION,
                 Status = DRAFT,
-                RequestedDocumentTypes = current.RequestedDocumentTypes,
-                // Keeps the original reason, so a request the platform raised by itself is still recognised as one.
+                RequestedDocumentTypes = required,
                 Reason = current.Reason,
                 DueAt = now.AddDays(DefaultDueDays),
                 Severity = AssociationVerificationSeverity.SUSPEND,
@@ -74,6 +78,6 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
             History(next, null, DRAFT, reason, now);
             Notice(next, "AA", now);
         }, ct);
-        return await ReadLegalViewAsync(located.TenantId, ct);
+        return await ViewAsync(located.TenantId, types, ct);
     }
 }

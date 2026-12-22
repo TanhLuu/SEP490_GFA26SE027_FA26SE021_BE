@@ -16,7 +16,7 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class AdminTenantChangeRequestsController(MediatR.IMediator service) : ControllerBase
 {
     [HttpGet("api/admin/tenant-change-requests")]
-    public Task<IReadOnlyList<TenantChangeRequestView>> Queue([FromQuery] Guid? tenantId, [FromQuery] string? status, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Queries.GetTenantChangeRequestQueue.GetTenantChangeRequestQueueQuery(tenantId, status), ct);
+    public Task<IReadOnlyList<TenantChangeRequestView>> Queue([FromQuery] Guid? tenantId, [FromQuery] string? status, CancellationToken ct, [FromQuery] bool reviewOverdue = false) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Queries.GetTenantChangeRequestQueue.GetTenantChangeRequestQueueQuery(tenantId, status, reviewOverdue), ct);
     [HttpGet("api/admin/tenant-change-requests/{requestId:guid}")]
     public Task<TenantChangeRequestView> Get(Guid requestId, CancellationToken ct) => service.Send(new BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Queries.GetTenantChangeRequest.GetTenantChangeRequestQuery(null, requestId), ct);
     [HttpPost("api/admin/tenant-change-requests/{requestId:guid}/approve")]

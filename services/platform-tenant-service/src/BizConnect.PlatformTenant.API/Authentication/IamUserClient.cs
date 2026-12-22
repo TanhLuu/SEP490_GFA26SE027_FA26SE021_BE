@@ -18,7 +18,8 @@ public sealed class IamUserClient(HttpClient http, IHttpContextAccessor accessor
             return false;
         // The path is only a selector; IAM must confirm the exact tenant.
         var path = accessor.HttpContext!.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var tenant = Selector(path, "tenants");
+        // The availability read is open to everyone, but only the association's own people get the reason it is suspended.
+        var tenant = Selector(path, "tenants") ?? (path is [.., "availability"] ? Selector(path, "associations") : null);
         var company = Selector(path, "companies");
         // The reads are independent, so they run together; they are still applied in order, and a read that is no longer
         // needed (the profile is not active, or the caller is a Super Admin) is cancelled and its answer discarded.

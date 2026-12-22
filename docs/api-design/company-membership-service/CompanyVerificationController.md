@@ -1535,6 +1535,7 @@ Schema `VerificationCaseView` (ví dụ):
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `VERIFICATION_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | 409 | `INVALID_VERIFICATION_TRANSITION` | Thông tin yêu cầu không hợp lệ. |
 | 409 | `INVALID_VERIFICATION_TRANSITION` | Thông tin yêu cầu không hợp lệ. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2089,6 +2090,7 @@ Schema `CompanyVerificationDocumentView` (ví dụ):
 | 409 | `REGISTRATION_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `UNIQUE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `VERIFICATION_CASE_ALREADY_OPEN` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `VERIFICATION_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | 409 | `VERIFICATION_CASE_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 413 | `DOCUMENT_TOO_LARGE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `DATABASE_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
@@ -2290,6 +2292,7 @@ Không có body JSON.
 | 409 | `REGISTRATION_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `UNIQUE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `VERIFICATION_CASE_ALREADY_OPEN` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `VERIFICATION_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | 409 | `VERIFICATION_CASE_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `DATABASE_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `DOCUMENT_STORAGE_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

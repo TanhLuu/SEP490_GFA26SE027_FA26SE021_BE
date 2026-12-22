@@ -33,14 +33,20 @@ public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnn
         return result;
     }
 
-    public Task<T> WithEventAnnouncementAsync<T>(DateTimeOffset now, int MaxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => WithMessageAsync($"""
-            SELECT * FROM outbox_messages WHERE event_type = {EventAnnouncements.Published}
-            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND (
-                 (last_error = 'NOTIFICATION_BROKER_UNAVAILABLE' AND next_attempt_at <= {now}) OR
-                 (last_error IS DISTINCT FROM 'NOTIFICATION_BROKER_UNAVAILABLE' AND retry_count < {MaxAttempts}
-                 AND occurred_at + make_interval(secs => 10 * (power(2, retry_count) - 1)) <= {now}))))
+    public Task<T> WithEventAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => WithMessageAsync($"""
+            SELECT * FROM outbox_messages WHERE event_type IN ({EventAnnouncements.Published}, {EventAnnouncements.RegistrationOpened})
+            AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()}
+                 AND last_error IS DISTINCT FROM {EventAnnouncements.Invalid} AND (next_attempt_at IS NULL OR next_attempt_at <= {now})))
             ORDER BY occurred_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, false, work, ct);
+
+    public async Task<IReadOnlyList<OutboxMessage>> LockPublicationsAsync(Guid eventId, CancellationToken ct)
+    {
+        // Read again once the locks are held: the step waited for may have added batches.
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM outbox_messages WHERE event_type = {EventAnnouncements.Published} AND aggregate_id = {eventId} ORDER BY occurred_at, event_id FOR UPDATE", ct);
+        return await db.OutboxMessages.AsNoTracking().Where(m => m.EventType == EventAnnouncements.Published && m.AggregateId == eventId).ToArrayAsync(ct);
+    }
+
     public Task<T> WithArticleAnnouncementAsync<T>(DateTimeOffset now, Func<OutboxMessage?, Task<T>> work, CancellationToken ct) => WithMessageAsync($"""
             SELECT * FROM outbox_messages WHERE event_type = 'CommunityArticlePublished'
             AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
@@ -65,6 +71,11 @@ public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnn
             AND (status = {OutboxStatus.PENDING.ToString()} OR (status = {OutboxStatus.FAILED.ToString()} AND next_attempt_at <= {now}))
             ORDER BY occurred_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, false, work, ct);
+    public Task<bool> NewerEventChangeAsync(Guid eventId, string kind, Guid original, DateTimeOffset changedAt, CancellationToken ct) => db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT 1 FROM outbox_messages WHERE event_type = {CommunityLifecycleMessages.Kind} AND aggregate_id = {eventId}
+            AND payload -> 'Condition' ->> 'Kind' = {kind} AND payload ->> 'OriginalEventId' <> {original.ToString("D")}
+            AND (payload ->> 'NotBefore')::timestamptz > {changedAt.ToUniversalTime()}) AS "Value"
+            """).SingleAsync(ct);
     public Task<T> WithFeeRequestAsync<T>(DateTimeOffset now, Guid? request, int MaxAttempts, Func<OutboxMessage?, Task<T>> work, CancellationToken ct)
     {
         if (request is { } requestId)

@@ -1,4 +1,6 @@
-# Thông báo hiệp hội
+# Thông báo từ hiệp hội
+
+Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/VONG-DOI-CONG-DONG.md).
 
 Gateway prefix `/community-event`. Khác tin tức (bài để đọc và lưu trữ), thông báo là tin ngắn hiệp hội cần **chắc chắn đúng hội viên nhận được**: chọn người nhận, biết ai đã đọc và nhắc lại người chưa đọc. Gửi bằng thông báo trong ứng dụng (topic `ASSOCIATION_NOTICE`, objectType `NOTICE`) và push do Notification sinh kèm; không chọn kênh, không gửi email.
 
@@ -19,10 +21,11 @@ Gateway prefix `/community-event`. Khác tin tức (bài để đọc và lưu t
 
 - `GET /api/tenants/{tenantId}/my-notices?page&pageSize` → `PageResult<MemberNoticeView>` `{noticeId, tenantId, title, body, priority, deliveredAt, readAt}`; thông báo quan trọng chưa đọc lên đầu, còn lại mới nhất trước.
 - `GET /api/tenants/{tenantId}/my-notices/{noticeId}` → `MemberNoticeView`. Chỉ người nhận thấy; người khác nhận 404.
-- `POST /api/tenants/{tenantId}/my-notices/{noticeId}/read` → 204. Chỉ lần mở đầu tiên được ghi.
+- `POST /api/tenants/{tenantId}/my-notices/{noticeId}/read` → 204. Chỉ lần mở đầu tiên được ghi. "Đọc tất cả" ở chuông thông báo không gọi API này, nên không được tính là đã đọc.
 
 ## DB và triển khai
 
 - Community migration `20261107161039_AddAssociationNotices`: bảng `association_notices`, `association_notice_recipients` (khóa `(notice_id, account_id)`), CHECK priority/status/audience/counts, bật row-level security như các bảng hiệp hội khác.
 - Notification migration `AllowAssociationNoticeTopic` (schema chung và schema hiệp hội): thêm `ASSOCIATION_NOTICE` vào CHECK `topic_code`; push xếp vào kênh Community.
 - Outbox `CommunityNoticeSent` (theo trang) và `CommunityNoticeReminder` (theo khóa tài khoản). Thông báo đi trước khi ghi DB và dùng mã lô ổn định, nên bước thử lại không mất hay nhân đôi thông báo.
+- Hiệp hội tạm đình chỉ: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại thông báo và lời nhắc đọc (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, không tính lần thử); hiệp hội `CLOSED` thì bỏ phần đẩy thông báo nhưng vẫn chốt danh sách người nhận, để thông báo còn trong `my-notices`, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/VONG-DOI-CONG-DONG.md) mục 8.

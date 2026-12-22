@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<IEventMutationStore>(sp => sp.GetRequiredService<EventStore>());
         services.AddScoped<IEventRegistrationStore>(sp => sp.GetRequiredService<EventStore>());
         services.AddScoped<IEventInboxStore>(sp => sp.GetRequiredService<EventStore>());
+        services.AddScoped<Application.Features.AssociationObligations.IAssociationObligationStore, AssociationObligationStore>();
         services.AddScoped<Application.Features.CheckIn.ICheckInStore, CheckInStore>();
         services.AddScoped<Application.IntegrationEvents.ICommunityUnitOfWork>(sp => sp.GetRequiredService<CommunityEventDbContext>());
         services.AddScoped<BizConnect.CommunityEvent.Application.Features.Insights.IInsightsStore, Persistence.Stores.InsightsStore>();

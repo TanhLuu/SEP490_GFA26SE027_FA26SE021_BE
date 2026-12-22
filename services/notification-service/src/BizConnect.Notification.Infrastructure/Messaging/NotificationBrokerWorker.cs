@@ -88,13 +88,13 @@ public sealed class NotificationBrokerWorker(IServiceScopeFactory scopes, IConfi
             {
                 var input = envelope.Payload.Deserialize<InAppNotificationRequest>(Json) ?? throw new JsonException();
                 if (input.EventId != envelope.EventId || input.TenantId != envelope.TenantId ||
-                    envelope.TenantId is null && input.TopicCode is not ("COMPANY_STATUS_CHANGED" or "COMPANY_VERIFICATION_UPDATED")) throw new JsonException();
+                    envelope.TenantId is null && input.TopicCode is not ("COMPANY_STATUS_CHANGED" or "COMPANY_VERIFICATION_UPDATED" or "BUSINESS_REGISTRATION_DECIDED")) throw new JsonException();
                 await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new CreateInAppNotificationCommand(envelope.Producer, input), ct);
             }
             else if (envelope.Kind == "COMPANY_EMAIL" && envelope.Producer == "company-membership-service" && envelope.TenantId is not null)
             {
                 var input = envelope.Payload.Deserialize<InternalEmailDelivery>(Json) ?? throw new JsonException();
-                if (input.RequestId != envelope.EventId || input.TemplateCode is not ("MEMBERSHIP_INVITATION" or "MEMBERSHIP_RENEWAL_REMINDER") ||
+                if (input.RequestId != envelope.EventId || input.TemplateCode != "MEMBERSHIP_RENEWAL_REMINDER" ||
                     input.CorrelationId is not { Length: > 0 and <= 64 } ||
                     !input.CorrelationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')) throw new JsonException();
                 var result = await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new DeliverEmailCommand(new(

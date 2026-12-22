@@ -22,6 +22,7 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
     public Task<LegalVerificationCase[]> CasesAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AsNoTracking().Where(x => x.TenantId == tenantId).OrderByDescending(x => x.CreatedAt).Take(20).ToArrayAsync(ct);
     public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.Where(x => x.TenantId == tenantId && x.Status == APPROVED).MaxAsync(x => (DateTimeOffset? )x.DecidedAt, ct);
     public Task<bool> ApprovedAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AnyAsync(x => x.TenantId == tenantId && x.Status == APPROVED, ct);
+    public Task<Guid[]> ApprovedIdsAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.Where(x => x.TenantId == tenantId && x.Status == APPROVED).Select(x => x.VerificationId).ToArrayAsync(ct);
     public Task<bool> TaxIdTakenAsync(string taxId, Guid exceptTenantId, CancellationToken ct)
     {
         var index = TenantConfiguration.Index(taxId);
@@ -54,7 +55,7 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
         return changes.Select(x => new AssociationChangeFile(x.a, x.Status.ToString())).ToArray();
     }
 
-    public async Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct)
+    public async Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct, DateTimeOffset? submittedBefore = null)
     {
         var query = from v in db.AssociationVerifications.AsNoTracking()
                     join t in db.Tenants.AsNoTracking() on v.TenantId equals t.TenantId
@@ -63,11 +64,15 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
             query = query.Where(x => statuses.Contains(x.v.Status));
         if (dueBy is not null)
             query = query.Where(x => x.v.DueAt <= dueBy);
+        // SubmittedAt is the latest submission, so a resubmission starts the wait again.
+        if (submittedBefore is not null)
+            query = query.Where(x => x.v.Status == AssociationVerificationStatus.SUBMITTED && x.v.SubmittedAt < submittedBefore);
 
         var total = await query.CountAsync(ct);
-        var ordered = statuses is null
-            ? query.OrderByDescending(x => x.v.UpdatedAt)
-            : query.OrderBy(x => x.v.SubmittedAt ?? x.v.UpdatedAt);
+        // Dossiers waiting for the platform come first, the longest wait on top; then the rest by latest activity.
+        var ordered = query.OrderBy(x => x.v.Status == AssociationVerificationStatus.SUBMITTED ? 0 : 1)
+            .ThenBy(x => x.v.Status == AssociationVerificationStatus.SUBMITTED ? x.v.SubmittedAt : null)
+            .ThenByDescending(x => x.v.UpdatedAt);
         var items = await ordered.ThenBy(x => x.v.VerificationId)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new AssociationVerificationQueueRow(x.v, x.LegalName, x.Status,

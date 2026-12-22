@@ -7,14 +7,14 @@ using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-public sealed class PlatformListStore(PlatformTenantDbContext db) : IPlatformListStore
+public sealed class PlatformListStore(PlatformTenantDbContext db, TimeProvider clock) : IPlatformListStore
 {
     public async Task<PagedResponse<AssociationRegistrationListItemResponse>> GetMyRegistrationsAsync(Guid accountId, int page, int pageSize, CancellationToken ct)
     {
         var query = db.AssociationRegistrations.AsNoTracking().Where(r => r.SubmittedByAccountId == accountId);
         var total = await query.CountAsync(ct);
         var rows = await query.Include(r => r.RequestedPlanVersion).ThenInclude(v => v!.Plan).OrderBy(r => r.AssociationRegistrationId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
-        var activation = await AssociationRegistrationStore.ReadActivationStatesAsync(db, accountId, rows.Select(r => r.AssociationRegistrationId).ToArray(), ct);
+        var activation = await AssociationRegistrationStore.ReadActivationStatesAsync(db, accountId, rows.Select(r => r.AssociationRegistrationId).ToArray(), clock.GetUtcNow(), ct);
         var items = rows.Select(r => new AssociationRegistrationListItemResponse(r.AssociationRegistrationId, r.SubmittedByAccountId, r.LegalName, r.ShortName, r.Status, r.RequestedPlanVersion is not { } v ? null : new RequestedPlanVersionResponse(v.PlanVersionId, v.PlanId, v.Plan.Code, v.Plan.Name, v.VersionNo, v.PriceAmount, v.BillingPeriod, v.EffectiveFrom, v.EffectiveTo), r.CreatedAt, r.UpdatedAt, r.Version, activation.GetValueOrDefault(r.AssociationRegistrationId))).ToArray();
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }

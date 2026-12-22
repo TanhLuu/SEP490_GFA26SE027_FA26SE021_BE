@@ -43,6 +43,7 @@ public sealed class IamOutboxDispatcher(IOutboxMessageRepository repository, IIa
                     IntegrationEventTypes.AssociationAdminAccessPreparationRequested => "PREPARE",
                     IntegrationEventTypes.AssociationAdminAccessActivationRequested => "ACTIVATE",
                     IntegrationEventTypes.AssociationAdminAccessRevocationRequested => "REVOKE",
+                    IntegrationEventTypes.AssociationAdminAccountReleaseRequested => "RELEASE",
                     _ => throw new InvalidOperationException("Unsupported IAM command.")};
                 await iamTenantAccessService.ExecuteAsync(command, action, cancellationToken);
             }

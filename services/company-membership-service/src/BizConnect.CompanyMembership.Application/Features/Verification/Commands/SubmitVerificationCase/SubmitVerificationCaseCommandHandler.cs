@@ -32,14 +32,15 @@ public sealed class SubmitVerificationCaseCommandHandler(CompanyVerificationActi
             else
             {
                 var missing = item.RequestedDocumentTypes.Where(type => documents.All(x => x.DocumentType != type)).ToArray();
-                Rules.Require(missing.Length == 0, 400, "REQUESTED_DOCUMENTS_MISSING");
+                // An optional request accepts whatever the owner has, at least one document.
+                Rules.Require(item.Severity == VerificationSeverity.SUSPEND ? missing.Length == 0 : missing.Length < item.RequestedDocumentTypes.Length, 400, "REQUESTED_DOCUMENTS_MISSING");
             }
 
             if (item.SubmittedAt is not null)
             {
                 // A case the platform returned (always with a reason) is submitted again only after the owner supplemented it;
                 // a request the owner recalled to edit can be sent again as it is.
-                var returns = await store.ListAsync<CompanyVerificationHistory>(x => x.CaseId == caseId && x.ToStatus == VerificationCaseStatus.AWAITING_OWNER && x.Reason != null, ct);
+                var returns = await store.ListAsync<CompanyVerificationHistory>(x => x.CaseId == caseId && x.FromStatus == VerificationCaseStatus.SUBMITTED && x.ToStatus == VerificationCaseStatus.AWAITING_OWNER && x.Reason != null, ct);
                 if (returns.Count > 0)
                 {
                     var returnedAt = returns.Max(x => x.ChangedAt);

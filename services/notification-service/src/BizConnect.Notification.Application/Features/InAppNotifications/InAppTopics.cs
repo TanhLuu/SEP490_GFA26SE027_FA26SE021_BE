@@ -14,6 +14,8 @@ public static class InAppTopics
         new Dictionary<string, (string, string)>(StringComparer.Ordinal)
         {
             ["MEMBERSHIP_STATUS_CHANGED"] = ("Cập nhật tư cách hội viên", "company-membership-service"),
+            // Told in the app only (bell and push); invitations are not e-mailed.
+            ["MEMBERSHIP_INVITATION"] = ("Lời mời gia nhập hiệp hội", "company-membership-service"),
             [MembershipJoinDecision] = ("Kết quả yêu cầu gia nhập", "company-membership-service"),
             [MembershipActivated] = ("Hội viên được kích hoạt", "company-membership-service"),
             [MembershipRenewalDue] = ("Nhắc gia hạn gói hội viên", "company-membership-service"),
@@ -22,6 +24,8 @@ public static class InAppTopics
             ["COMPANY_STATUS_CHANGED"] = ("Trạng thái hoạt động của doanh nghiệp", "company-membership-service"),
             // Platform-level: a verification case of the company needs the owner or was decided.
             ["COMPANY_VERIFICATION_UPDATED"] = ("Xác minh hồ sơ doanh nghiệp", "company-membership-service"),
+            // Platform-level: the review result of a business registration (e-mail; an approval also in the inbox).
+            ["BUSINESS_REGISTRATION_DECIDED"] = ("Kết quả xét duyệt hồ sơ doanh nghiệp", "company-membership-service"),
             [EventPublished] = ("Sự kiện mới của hiệp hội", "community-event-service"),
             ["VOTING_OPENED"] = ("Mời tham gia biểu quyết", "community-event-service"),
             ["VOTING_RESULTS_PUBLISHED"] = ("Đã công bố kết quả biểu quyết", "community-event-service"),
@@ -49,6 +53,6 @@ public static class InAppTopics
 public static class NotificationTopicCatalog
 {
     public static readonly IReadOnlySet<string> Codes=InAppTopics.Catalog.Keys.Concat(new[]{
-        "EMAIL_VERIFICATION","PASSWORD_RESET","MEMBERSHIP_INVITATION","ASSOCIATION_ADMIN_WELCOME","ASSOCIATION_STAFF_WELCOME"
+        "EMAIL_VERIFICATION","PASSWORD_RESET","ASSOCIATION_ADMIN_WELCOME","ASSOCIATION_STAFF_WELCOME"
     }).ToHashSet(StringComparer.Ordinal);
 }

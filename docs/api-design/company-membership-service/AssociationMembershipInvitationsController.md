@@ -117,8 +117,8 @@ Schema `MembershipInvitationView` (ví dụ):
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `INVALID_CLIENT_REQUEST_ID` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_COMPANY_ID` | Thông tin yêu cầu không hợp lệ. |
-| 400 | `INVALID_INVITATION_EMAIL_INTENT` | Thông tin yêu cầu không hợp lệ. |
-| 400 | `INVALID_INVITATION_EMAIL_INTENT` | Thông tin yêu cầu không hợp lệ. |
+| 400 | `INVALID_INVITATION_NOTICE` | Thông tin yêu cầu không hợp lệ. |
+| 400 | `INVALID_INVITATION_NOTICE` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_INVITATION_EXPIRY` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVITATION_EXPIRY_TOO_LONG` | Hạn phản hồi quá 30 ngày (sau cuối ngày thứ 30, giờ Việt Nam). |
 | 400 | `INVALID_OWNER_LOOKUP` | Thông tin yêu cầu không hợp lệ. |

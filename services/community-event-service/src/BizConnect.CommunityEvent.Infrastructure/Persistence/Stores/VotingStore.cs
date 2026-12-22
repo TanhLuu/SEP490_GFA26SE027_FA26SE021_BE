@@ -40,13 +40,12 @@ public sealed class VotingStore(CommunityEventDbContext db) : IVotingStore, IVot
             await transaction.CommitAsync(ct);
             return result;
         }
-        catch
+        finally
         {
-            // The transaction rolls back, but the context would keep the unsaved rows (a voter list, its outbox message)
-            // and save them again with the next change in this scope: the failure record, or the next session in the
-            // same lifecycle sweep. Forget them so the next change starts from the database.
+            // Nothing is lost here: a change is saved above or rolled back, and a read has none. The context would otherwise
+            // keep the session and return that old copy when the lifecycle sweep locks it again, hiding a cancellation made in
+            // between; after a failure it would also save the rolled back rows (a voter list, its outbox message) again.
             db.ChangeTracker.Clear();
-            throw;
         }
     }
 

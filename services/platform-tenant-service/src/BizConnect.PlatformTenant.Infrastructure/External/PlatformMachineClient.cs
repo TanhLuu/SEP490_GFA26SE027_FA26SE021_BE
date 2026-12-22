@@ -43,6 +43,21 @@ public sealed class PlatformMachineClient(HttpClient http, IConfiguration config
     public Task ActivateAssociationAdminAccessAsync(Guid commandId, Guid accountId, Guid tenantId, CancellationToken ct) => ExecuteAsync(new(commandId, accountId, tenantId), "ACTIVATE", ct);
     public async Task ExecuteAsync(AssociationAdminAccessCommand command, string action, CancellationToken ct)
     {
+        if (action == "RELEASE")
+        {
+            try
+            {
+                await SendAsync("Iam", HttpMethod.Post, "api/internal/platform-tenant/access/administrator/release", command.TenantId, "iam.tenant-access.manage",
+                    new { command.CommandId, command.AccountId, command.TenantId, command.LifecycleVersion }, ct);
+            }
+            catch (HttpRequestException error)when (error.StatusCode == HttpStatusCode.Conflict)
+            {
+                throw new BizConnect.PlatformTenant.Application.Common.IamCommandRejectedException("ADMIN_RELEASE_REFUSED");
+            }
+
+            return;
+        }
+
         if (action is not ("PREPARE" or "ACTIVATE" or "REVOKE"))
             throw new ArgumentException("Invalid tenant access action.", nameof(action));
         var address = GetEndpoint("Iam");

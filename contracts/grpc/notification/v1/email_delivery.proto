@@ -5,7 +5,6 @@ package bizconnect.notification.v1;
 option csharp_namespace = "BizConnect.Contracts.Notification.V1";
 
 service NotificationEmailService {
-  rpc DeliverMembershipInvitationEmail (DeliverEmailRequest) returns (DeliverEmailResponse);
   rpc DeliverEmail (DeliverEmailRequest) returns (DeliverEmailResponse);
 }
 

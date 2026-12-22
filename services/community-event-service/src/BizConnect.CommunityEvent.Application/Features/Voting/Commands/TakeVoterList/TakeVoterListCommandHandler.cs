@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BizConnect.CommunityEvent.Application.Features.Voting.Commands.TakeVoterList;
 public sealed class TakeVoterListCommandHandler(IVotingStore repository, IVotingEligibilityProvider eligibility, TimeProvider clock, ICommunityAccessAuthorizer authorizer,
-    IVotingFeatureGate feature, IOutboxStore outbox, ILogger<TakeVoterListCommandHandler> logger) : IRequestHandler<TakeVoterListCommand, VotingDto>
+    IVotingFeatureGate feature, IOutboxStore outbox, ICommunityPackagePolicy tenants, ILogger<TakeVoterListCommandHandler> logger) : IRequestHandler<TakeVoterListCommand, VotingDto>
 {
     private const string NotDueMessage = "Chỉ chốt được danh sách cử tri của phiên đang mở, đã đến giờ bắt đầu và chưa đến giờ đóng.";
 
@@ -34,6 +34,9 @@ public sealed class TakeVoterListCommandHandler(IVotingStore repository, IVoting
             throw;
         }
 
+        // Read after the lookup, which can be slow: the association may have been suspended and restored meanwhile.
+        var historyReadAt = clock.GetUtcNow();
+        var standing = await tenants.StandingAsync(tenant, ct);
         // Same lock as the sweep: whichever comes second sees the list already taken.
         return await VotingAccess.WithLockAsync(repository, outbox, tenant, id, s =>
         {
@@ -42,7 +45,8 @@ public sealed class TakeVoterListCommandHandler(IVotingStore repository, IVoting
             {
                 if (!VotingSessionRules.SnapshotDue(s, lockedAt))
                     throw new VotingStateException(NotDueMessage, VotingCodes.VoterListNotDue);
-                VoterLists.Take(repository, s, memberships, lockedAt);
+                VotingAccess.RequireUninterrupted(standing, s, lockedAt);
+                VoterLists.Take(repository, s, memberships, lockedAt, historyReadAt);
             }
 
             return Task.FromResult(VotingDto.From(s, lockedAt));

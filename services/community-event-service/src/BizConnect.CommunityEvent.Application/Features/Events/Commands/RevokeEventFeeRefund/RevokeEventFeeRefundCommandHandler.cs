@@ -18,7 +18,7 @@ public sealed class RevokeEventFeeRefundCommandHandler(IEventStore events, IEven
         var (e, registration) = await EventFeeRefundRules.PaidRegistrationAsync(events, registrations, command.TenantId, command.EventId, command.RegistrationId, ct);
         var payment = await refunds.RevokeAsync(command.TenantId, registration.RegistrationId, account, refundId, reason, ct);
         // The company is told of every withdrawal and its reason; it also stays in the invoice history.
-        outbox.Append(CommunityLifecycleMessages.RefundStatement(e, registration, EventFeeRefundRules.RevokedNotice(reason), clock.GetUtcNow()));
+        outbox.Append(CommunityLifecycleMessages.RefundStatement(e, registration, EventFeeRefundRules.RevokedNotice(reason, clock.GetUtcNow()), clock.GetUtcNow()));
         await unit.SaveChangesAsync(ct);
         return payment;
     }

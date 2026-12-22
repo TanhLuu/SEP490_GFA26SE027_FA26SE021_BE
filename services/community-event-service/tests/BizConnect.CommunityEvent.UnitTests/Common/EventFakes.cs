@@ -35,6 +35,8 @@ internal sealed class EventStore : IEventStore, IEventMutationStore, IEventRegis
     public int RegistrationCountReads { get; private set; }
     /// <summary>Check-ins recorded per event.</summary>
     public Dictionary<Guid, int> Attendance { get; } = [];
+    public Task<bool> AwaitingOutcomeAsync(Guid tenant, Guid eventId, CancellationToken ct) => Task.FromResult(false);
+    public void RecordOutcome(Event entity, string outcome, Guid? account, DateTimeOffset now) { }
     public Task<bool> AnyAttendanceAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Attendance.GetValueOrDefault(eventId) > 0);
     public Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct)
     {

@@ -15,6 +15,9 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 4 | `GET` | `/api/admin/business-registrations/{registrationId}/documents` | `Documents` | [Chi tiết](#4-get-apiadminbusiness-registrationsregistrationiddocuments) |
 | 5 | `POST` | `/api/admin/business-registrations/{registrationId}/request-more-info` | `MoreInfo` | [Chi tiết](#5-post-apiadminbusiness-registrationsregistrationidrequest-more-info) |
 | 6 | `POST` | `/api/admin/business-registrations/{registrationId}/approve` | `Approve` | [Chi tiết](#6-post-apiadminbusiness-registrationsregistrationidapprove) |
+| 7 | `POST` | `/api/admin/business-registrations/{registrationId}/cancel` | `Cancel` | [Chi tiết](#7-post-apiadminbusiness-registrationsregistrationidcancel) |
+
+Luồng tổng thể: [Vòng đời hồ sơ doanh nghiệp](../../VONG-DOI-HO-SO-DOANH-NGHIEP.md).
 
 ## 1. GET /api/admin/business-registrations
 
@@ -57,10 +60,13 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
 | --- | --- | --- | --- | --- |
-| `status` | query | `enum (string)` | Default: `null` | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` |
-| `search` | query | `string` | Default: `null` | Xem Validation |
+| `status` | query | `enum (string)` | Default: `null` | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` |
+| `search` | query | `string` | Default: `null` | Đúng mã số thuế, hoặc một phần tên doanh nghiệp. Có `search` mà không có `status` thì tìm ở mọi trạng thái, kể cả bản nháp; không có cả hai thì chỉ trả hồ sơ đang chờ xử lý |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
+| `reviewOverdue` | query | `boolean` | Default: `false` | `true`: chỉ hồ sơ `SUBMITTED` đã chờ duyệt quá 7 ngày kể từ lần nộp gần nhất |
+
+Hồ sơ chờ duyệt đứng trước, chờ lâu nhất ở trên cùng.
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
@@ -75,9 +81,11 @@ Schema `RegistrationPage` (ví dụ):
       "companyId": "11111111-1111-4111-8111-111111111111",
       "legalName": "Ví dụ",
       "displayName": "Ví dụ",
+      "taxId": "0100109106",
       "status": "APPROVED",
       "submittedAt": null,
-      "createdAt": "2026-11-22T09:00:00+07:00"
+      "createdAt": "2026-11-22T09:00:00+07:00",
+      "lastSubmittedAt": null
     }
   ],
   "page": 1,
@@ -93,8 +101,10 @@ Schema `RegistrationPage` (ví dụ):
 | `items[].companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].legalName` | Trường `LegalName` của `RegistrationPage` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` | `"APPROVED"` |
-| `items[].submittedAt` | Trường `SubmittedAt` của `RegistrationPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].taxId` | Mã số thuế | `string` | Không nullable theo kiểu | Xem Validation | `"0100109106"` |
+| `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` | `"APPROVED"` |
+| `items[].submittedAt` | Lần nộp đầu tiên | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].lastSubmittedAt` | Lần nộp gần nhất; mốc tính 7 ngày chờ duyệt | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -339,7 +349,7 @@ Schema `RegistrationView` (ví dụ):
 | `registration.registrationId` | Trường `RegistrationId` của `RegistrationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registration.applicantAccountId` | Trường `ApplicantAccountId` của `RegistrationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registration.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `registration.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` | `"APPROVED"` |
+| `registration.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` | `"APPROVED"` |
 | `registration.submittedAt` | Trường `SubmittedAt` của `RegistrationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registration.reviewedByAccountId` | Trường `ReviewedByAccountId` của `RegistrationView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `registration.reviewedAt` | Trường `ReviewedAt` của `RegistrationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
@@ -582,8 +592,8 @@ Schema `array<BusinessRegistrationHistoryView>` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `[].historyId` | Trường `HistoryId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `[].registrationId` | Trường `RegistrationId` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].fromStatus` | Trường `FromStatus` của `IReadOnlyList` | `enum (string)` | Cho phép null | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` | `null` |
-| `[].toStatus` | Trường `ToStatus` của `IReadOnlyList` | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` | `"APPROVED"` |
+| `[].fromStatus` | Trường `FromStatus` của `IReadOnlyList` | `enum (string)` | Cho phép null | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` | `null` |
+| `[].toStatus` | Trường `ToStatus` của `IReadOnlyList` | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` | `"APPROVED"` |
 | `[].reason` | Trường `Reason` của `IReadOnlyList` | `string` | Cho phép null | Xem Validation | `null` |
 | `[].changedByAccountId` | Trường `ChangedByAccountId` của `IReadOnlyList` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `[].changedAt` | Trường `ChangedAt` của `IReadOnlyList` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -1036,7 +1046,7 @@ Schema `RegistrationView` (ví dụ):
 | `registration.registrationId` | Trường `RegistrationId` của `RegistrationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registration.applicantAccountId` | Trường `ApplicantAccountId` của `RegistrationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registration.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `registration.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` | `"APPROVED"` |
+| `registration.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` | `"APPROVED"` |
 | `registration.submittedAt` | Trường `SubmittedAt` của `RegistrationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registration.reviewedByAccountId` | Trường `ReviewedByAccountId` của `RegistrationView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `registration.reviewedAt` | Trường `ReviewedAt` của `RegistrationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
@@ -1383,7 +1393,7 @@ Schema `RegistrationView` (ví dụ):
 | `registration.registrationId` | Trường `RegistrationId` của `RegistrationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registration.applicantAccountId` | Trường `ApplicantAccountId` của `RegistrationView` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `registration.companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `registration.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED` | `"APPROVED"` |
+| `registration.status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `NEED_MORE_INFO`, `APPROVED`, `CANCELLED` | `"APPROVED"` |
 | `registration.submittedAt` | Trường `SubmittedAt` của `RegistrationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registration.reviewedByAccountId` | Trường `ReviewedByAccountId` của `RegistrationView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `registration.reviewedAt` | Trường `ReviewedAt` của `RegistrationView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
@@ -1591,3 +1601,42 @@ sequenceDiagram
 ```
 
 </details>
+
+## 7. POST /api/admin/business-registrations/{registrationId}/cancel
+
+Action: `Cancel`.
+
+### Overview
+
+Super Admin hủy hồ sơ chưa duyệt khi đã xác minh hồ sơ giả mạo hoặc chiếm mã số thuế. Hồ sơ thiếu giấy tờ dùng `request-more-info`. Hệ thống lưu người hủy và thời điểm, rồi gửi email kèm lý do cho người nộp. Luồng được xử lý bởi `CancelRegistrationCommand`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `POST` |
+| Route tại service | `/api/admin/business-registrations/{registrationId:guid}/cancel` |
+| URL Gateway | `http://localhost:5001/company-membership/api/admin/business-registrations/{registrationId}/cancel` |
+| Xác thực / permission | `SUPER_ADMIN` tại `PLATFORM` |
+| Content-Type request | application/json |
+| HTTP thành công | 200 |
+| Response | `RegistrationView`, như `GET /api/admin/business-registrations/{registrationId}`; `registration.status` là `CANCELLED`, `documentChecklist` là `null` |
+
+### Request sample
+
+```json
+{
+  "version": 3,
+  "reason": "Mã số thuế thuộc doanh nghiệp khác"
+}
+```
+
+`version` lấy từ chi tiết hồ sơ. `reason` bắt buộc, tối đa 2000 ký tự; người nộp đọc được lý do này.
+
+### Validation
+
+| Status code | Code / loại | Description |
+| --- | --- | --- |
+| 400 | `REASON_REQUIRED` | Chưa nhập lý do |
+| 409 | `CONCURRENCY_CONFLICT` | Hồ sơ đã đổi (ví dụ vừa được duyệt); tải lại rồi xem lại |
+| 409 | `INVALID_REGISTRATION_TRANSITION` | Hồ sơ đã duyệt hoặc đã hủy |

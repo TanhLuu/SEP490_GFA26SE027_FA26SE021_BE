@@ -1,4 +1,6 @@
 using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.Features.AssociationObligations.Commands.CancelEventForAssociation;
+using BizConnect.CommunityEvent.Application.Features.AssociationObligations.Commands.RecordRefundForAssociation;
 using BizConnect.CommunityEvent.Application.Features.Content;
 using BizConnect.CommunityEvent.Application.Features.Content.Commands.ArchiveArticle;
 using BizConnect.CommunityEvent.Application.Features.Content.Commands.DeleteArticle;
@@ -28,6 +30,8 @@ public static class AdminActivityRules
         RecordEventFeeRefundCommand c => new("EventFeeRefund_RECORDED", "EventRegistration", c.RegistrationId, c.TenantId),
         RevokeEventFeeRefundCommand c => new("EventFeeRefund_REVOKED", "EventRegistration", c.RegistrationId, c.TenantId),
         RevokeManualCheckInCommand c => new("Attendance_REVOKED", "EventRegistration", c.RegistrationId, c.TenantId),
+        CancelEventForAssociationCommand c => new("Event_CANCELLED_BY_PLATFORM", "Event", c.EventId, c.TenantId),
+        RecordRefundForAssociationCommand c => new("EventFeeRefund_RECORDED_BY_PLATFORM", "EventRegistration", c.RegistrationId, c.TenantId),
         _ => null
     };
 }

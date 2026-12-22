@@ -7,8 +7,10 @@ public static class AssociationVerificationRules
     public const string StorageKind = "tenant-legal";
     public const string NoticeEvent = "platform.association.verification.v1";
     public const int MaximumDocuments = 20, MaximumFilesPerType = 5, MaximumFileBytes = 5 * 1024 * 1024;
-    /// <summary>Every document request gives at most 14 days (14 for automatic requests and after a return).</summary>
-    public const int DefaultDueDays = 14, MaximumDueDays = 14;
+    /// <summary>Every document request gives 14 days.</summary>
+    public const int DefaultDueDays = 14;
+    /// <summary>The codes that are document types every association must hold now, in the given order.</summary>
+    public static string[] RequiredTypes(string[] codes, IReadOnlyList<AssociationDocumentType> catalog) => codes.Where(code => catalog.Any(x => x.Required && x.Code == code)).ToArray();
     public static void Touch(LegalVerificationCase item, DateTimeOffset now)
     {
         item.UpdatedAt = now;

@@ -6,7 +6,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Queries.GetEvent;
-public sealed class GetEventQueryHandler(ISender sender, IEventStore repository, ICommunityAccessAuthorizer authorizer, IEventRegistrationStore registrations, TimeProvider clock) : IRequestHandler<GetEventQuery, EventDto>
+public sealed class GetEventQueryHandler(ISender sender, IEventStore repository, ICommunityAccessAuthorizer authorizer, IEventRegistrationStore registrations, TimeProvider clock, InactiveAssociationAccess? inactive = null) : IRequestHandler<GetEventQuery, EventDto>
 {
     public async Task<EventDto> Handle(GetEventQuery message, CancellationToken ct)
     {
@@ -18,6 +18,12 @@ public sealed class GetEventQueryHandler(ISender sender, IEventStore repository,
         var e = await repository.FindAsync(tenant, id, ct) ?? throw new NotFoundException();
         if (e.Status == EventStatus.DRAFT)
             throw new NotFoundException();
+        // The association does not operate: only a company with a registration of its own still sees the event, without the
+        // joining link. It need not be a member any more, as it may still be waiting for its refund.
+        if (inactive is { OwnRegistrationOnly: true })
+            return (await registrations.RegistrationAsync(e.EventId, context.AccountId, ct))?.CompanyId == context.CompanyId
+                ? await DetailAsync(e, ct) with { OnlineUrl = null, ReadOnly = true }
+                : throw new ForbiddenException("TENANT_NOT_ACTIVE");
         EventAccessRules.EnsureEligible(e, context);
         var detail = await DetailAsync(e, ct);
         // The joining link is for attendees: a company sees it once its registration is confirmed.
@@ -30,5 +36,6 @@ public sealed class GetEventQueryHandler(ISender sender, IEventStore repository,
     }
 
     private async Task<EventDto> DetailAsync(Event e, CancellationToken ct) =>
-        EventDto.From(e, await repository.RegistrationCountsAsync(e.TenantId, e.EventId, ct));
+        EventDto.From(e, await repository.RegistrationCountsAsync(e.TenantId, e.EventId, ct),
+            e.Status == EventStatus.CLOSED && await repository.AwaitingOutcomeAsync(e.TenantId, e.EventId, ct));
 }

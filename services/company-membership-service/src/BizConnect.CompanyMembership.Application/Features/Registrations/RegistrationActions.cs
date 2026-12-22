@@ -34,7 +34,7 @@ public sealed class RegistrationActions(ICompanyDataStore store, IBusinessActor 
         var links = await store.ListAsync<CompanyIndustry>(x => x.CompanyId == company.CompanyId, ct);
         var ids = links.Select(x => x.IndustryId).ToArray();
         var industries = await store.ListAsync<Industry>(x => ids.Contains(x.IndustryId), ct);
-        return new(registration, company, industries.OrderBy(x => x.Name).Select(x => new IndustryView(x.IndustryId, x.Code, x.Name)).ToArray(), registration.Status == BusinessRegistrationStatus.APPROVED ? null : await DocumentEvidence.ChecklistAsync(store, registration.RegistrationId, ct));
+        return new(registration, company, industries.OrderBy(x => x.Name).Select(x => new IndustryView(x.IndustryId, x.Code, x.Name)).ToArray(), registration.Status is BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.CANCELLED ? null : await DocumentEvidence.ChecklistAsync(store, registration.RegistrationId, ct));
     }
 
     public async Task<bool> ApplyIndustriesAsync(Guid companyId, Guid[]? ids, CancellationToken ct)

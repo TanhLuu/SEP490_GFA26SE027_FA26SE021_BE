@@ -66,6 +66,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
 | `companyId` | query | `string (GUID)` | Default: `null` | Xem Validation |
 | `review` | query | `boolean` | Default: `false` | Xem Validation |
+| `reviewOverdue` | query | `boolean` | Default: `false` | `true`: chỉ hồ sơ `SUBMITTED` đã chờ duyệt quá 7 ngày kể từ lần nộp gần nhất |
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
@@ -86,6 +87,7 @@ Schema `VerificationCasePage` (ví dụ):
       "dueAt": null,
       "overdue": false,
       "submittedAt": null,
+      "decidedAt": null,
       "createdAt": "2026-11-22T09:00:00+07:00",
       "updatedAt": "2026-11-22T09:00:00+07:00",
       "proposedFields": [
@@ -111,7 +113,8 @@ Schema `VerificationCasePage` (ví dụ):
 | `items[].severity` | Trường `Severity` của `VerificationCasePage` | `enum (string)` | Cho phép null | Giá trị: `NOTICE`, `SUSPEND` | `null` |
 | `items[].dueAt` | Trường `DueAt` của `VerificationCasePage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].overdue` | Trường `Overdue` của `VerificationCasePage` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `items[].submittedAt` | Trường `SubmittedAt` của `VerificationCasePage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].submittedAt` | Lần nộp gần nhất | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].decidedAt` | Thời điểm duyệt, từ chối hoặc đóng | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].proposedFields` | Trường `ProposedFields` của `VerificationCasePage` | `array<string>` | Không nullable theo kiểu | Xem Validation | `["Ví dụ"]` |
@@ -909,6 +912,8 @@ Thực hiện thao tác `MoreInfo` của `AdminVerificationController`. Luồng 
 
 **Hạn nộp:** hồ sơ xác minh lại được trả về luôn có hạn mới 14 ngày tính từ lúc trả (BR65); request không còn trường `dueDays`.
 
+**Giấy tờ:** `documentTypes` là toàn bộ danh sách mong muốn, không phải phần thêm; để trống thì giữ nguyên. Các loại bắt buộc đang có trong yêu cầu luôn được giữ, tổng tối đa 10 loại; vượt thì 400 `VERIFICATION_DOCUMENT_TYPES_LIMIT`. Kết quả phải cùng một nhóm, nếu không trả 400 `VERIFICATION_DOCUMENT_GROUPS_MIXED`.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -960,7 +965,7 @@ Body `input` — `VerificationMoreInfoInput`:
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `VerificationMoreInfoInput` | `string` | Bắt buộc | Bắt buộc; Tối đa 2000 ký tự/phần tử; Tối thiểu 5 ký tự | `"Ví dụ"` |
-| `documentTypes` | Trường `DocumentTypes` của `VerificationMoreInfoInput`. Reverification only: replaces the requested document types and restarts the due date. | `array<string>` | Cho phép null | Tối đa 10 phần tử | `["Ví dụ"]` |
+| `documentTypes` | Trường `DocumentTypes` của `VerificationMoreInfoInput`. Reverification only: asked together with the mandatory types already in the request (10 in all); the request becomes the Super Admin's. | `array<string>` | Cho phép null | Tối đa 10 phần tử | `["Ví dụ"]` |
 | `version` | Trường `Version` của `VerificationMoreInfoInput` | `integer (int64)` | Bắt buộc | Bắt buộc; Từ 0 đến 9.223372036854776E+18 | `1` |
 
 ### Response sample
@@ -1471,9 +1476,7 @@ Body `input` — `ReverificationInput`:
   "reason": "Ví dụ",
   "documentTypes": [
     "Ví dụ"
-  ],
-  "dueDays": 1,
-  "severity": null
+  ]
 }
 ```
 
@@ -1481,8 +1484,8 @@ Body `input` — `ReverificationInput`:
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `ReverificationInput` | `string` | Bắt buộc | Bắt buộc; Tối đa 2000 ký tự/phần tử; Tối thiểu 10 ký tự | `"Ví dụ"` |
 | `documentTypes` | Trường `DocumentTypes` của `ReverificationInput` | `array<string>` | Bắt buộc | Bắt buộc; Tối thiểu 1 ký tự/phần tử; Tối đa 10 ký tự/phần tử | `["Ví dụ"]` |
-| `dueDays` | Trường `DueDays` của `ReverificationInput` | `integer` | Không nullable theo kiểu | Từ 1 đến 14; có loại giấy tờ bắt buộc thì luôn mức `SUSPEND`; mở yêu cầu không tự tạm đình chỉ | `1` |
-| `severity` | Trường `Severity` của `ReverificationInput` | `enum (string)` | Bắt buộc | Giá trị: `NOTICE`, `SUSPEND`; Bắt buộc | `null` |
+
+Hạn nộp luôn là 14 ngày. `documentTypes` phải toàn loại bắt buộc hoặc toàn loại không bắt buộc; response trả `severity` tương ứng là `SUSPEND` hoặc `NOTICE`. Mở yêu cầu không tạm đình chỉ ngay. Xem `contracts/api/required-document-enforcement.md`.
 
 ### Response sample
 
@@ -1630,8 +1633,7 @@ Schema `VerificationCaseView` (ví dụ):
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `INVALID_REQUEST` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `VERIFICATION_DOCUMENT_TYPES_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `VERIFICATION_DUE_DAYS_INVALID` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `VERIFICATION_SEVERITY_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
+| 400 | `VERIFICATION_DOCUMENT_GROUPS_MIXED` | Trộn giấy tờ bắt buộc và không bắt buộc trong một yêu cầu. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 401 | `UNAUTHORIZED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

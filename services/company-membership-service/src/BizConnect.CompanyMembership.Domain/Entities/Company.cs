@@ -23,6 +23,11 @@ public sealed class Company : IVersionedEntity
     public bool PublicShowAddress { get; set; }
     public bool PublicShowRepresentative { get; set; }
     public DateTimeOffset? VerifiedAt { get; set; }
+    /// <summary>Set when the registration was cancelled before approval: the record is history and no longer holds its tax ID.</summary>
+    public DateTimeOffset? RegistrationCancelledAt { get; set; }
+    /// <summary>Whether this company holds its tax ID: from the moment its registration is submitted until that registration is
+    /// cancelled. A draft holds nothing, so several drafts may carry one tax ID and the first to be submitted gets it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool TaxIdReserved { get; set; } = true;
     /// <summary>Reason the platform gave for the current status (suspension or restoration), when and by whom.</summary>
     public string? StatusReason { get; set; }
     public DateTimeOffset? StatusChangedAt { get; set; }

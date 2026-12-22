@@ -111,13 +111,13 @@ public sealed class SubscriptionStore(PlatformTenantDbContext db) : ISubscriptio
                 WHERE s.status = 'PENDING_PAYMENT' AND s.billing_invoice_id IS NULL
                   AND COALESCE((o.payload::jsonb ->> 'paymentDueAt')::timestamptz, s.created_at + interval '14 days') <= {now}
                 """).AsNoTracking();
-        var rows = await candidates.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId == null && s.CreatedAt <= cutoff && s.Tenant.Status != TenantStatus.CLOSED && s.Tenant.Status != TenantStatus.SUSPENDED).OrderBy(s => s.CreatedAt).Take(batchSize).Select(s => new SubscriptionCandidate(s.TenantId, s.SubscriptionId)).ToArrayAsync(ct);
+        var rows = await candidates.Where(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT && s.BillingInvoiceId == null && s.CreatedAt <= cutoff && s.Tenant.Status != TenantStatus.CLOSED).OrderBy(s => s.CreatedAt).Take(batchSize).Select(s => new SubscriptionCandidate(s.TenantId, s.SubscriptionId)).ToArrayAsync(ct);
         return rows;
     }
 
     public async Task<TenantSubscription[]> RenewalCandidatesAsync(DateTimeOffset now, int batchSize, CancellationToken ct)
     {
-        var terms = await db.TenantSubscriptions.AsNoTracking().Where(s => s.Status == TenantSubscriptionStatus.ACTIVE && s.Tenant.Status == TenantStatus.ACTIVE && s.EndsAt > now && s.EndsAt <= now.AddDays(7) && !db.TenantSubscriptions.Any(next => next.TenantId == s.TenantId && next.SubscriptionId != s.SubscriptionId && next.BillingInvoiceId != null && (next.Status == TenantSubscriptionStatus.ACTIVE || next.Status == TenantSubscriptionStatus.PENDING_PAYMENT) && next.StartsAt <= s.EndsAt && next.EndsAt > s.EndsAt) && !db.OutboxMessages.Any(m => m.AggregateId == s.SubscriptionId && m.EventType == SubscriptionRenewalNotice.EventType && m.AggregateType == (s.EndsAt <= now.AddDays(1) ? "SubscriptionRenewal1" : "SubscriptionRenewal7"))).OrderBy(s => s.EndsAt).Take(batchSize).ToArrayAsync(ct);
+        var terms = await db.TenantSubscriptions.AsNoTracking().Where(s => s.Status == TenantSubscriptionStatus.ACTIVE && (s.Tenant.Status == TenantStatus.ACTIVE || s.Tenant.Status == TenantStatus.SUSPENDED) && s.EndsAt > now && s.EndsAt <= now.AddDays(7) && !db.TenantSubscriptions.Any(next => next.TenantId == s.TenantId && next.SubscriptionId != s.SubscriptionId && next.BillingInvoiceId != null && (next.Status == TenantSubscriptionStatus.ACTIVE || next.Status == TenantSubscriptionStatus.PENDING_PAYMENT) && next.StartsAt <= s.EndsAt && next.EndsAt > s.EndsAt) && !db.OutboxMessages.Any(m => m.AggregateId == s.SubscriptionId && m.EventType == SubscriptionRenewalNotice.EventType && m.AggregateType == (s.EndsAt <= now.AddDays(1) ? "SubscriptionRenewal1" : "SubscriptionRenewal7"))).OrderBy(s => s.EndsAt).Take(batchSize).ToArrayAsync(ct);
         return terms;
     }
 }

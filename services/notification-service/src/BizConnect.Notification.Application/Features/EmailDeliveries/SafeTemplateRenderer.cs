@@ -46,7 +46,7 @@ public sealed class SafeTemplateRenderer(bool allowDevelopmentLoopbackHttp = fal
             return value;
         }
         if (name == "code" && !Regex.IsMatch(value, "^[0-9]{6}$")) Invalid();
-        if (value.Length > (name == "expiresAt" ? 120 : 256)) Invalid();
+        if (value.Length > (name switch { "expiresAt" => 120, "reason" => 2000, _ => 256 })) Invalid();
         return value;
     }
     public static void ValidateMarkup(string subject, string body)

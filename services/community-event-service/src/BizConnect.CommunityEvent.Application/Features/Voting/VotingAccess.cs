@@ -2,6 +2,8 @@ using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Enums;
+using BizConnect.CommunityEvent.Domain.Exceptions;
+using BizConnect.CommunityEvent.Domain.Rules;
 using BizConnect.CommunityEvent.Domain.Voting;
 
 namespace BizConnect.CommunityEvent.Application.Features.Voting;
@@ -24,6 +26,16 @@ internal static class VotingAccess
     {
         if (!await feature.IsEnabledAsync(tenantId, ct))
             throw new ForbiddenException(VotingCodes.Disabled);
+    }
+
+    /// <summary>The association stopped operating during the voting time: the lifecycle sweep cancels the session without a result.</summary>
+    public static bool Interrupted(TenantStanding standing, VotingSession session, DateTimeOffset now) =>
+        standing.Interruptions.Any(x => VotingSessionRules.Interrupted(session, x.From, x.To, now));
+
+    public static void RequireUninterrupted(TenantStanding standing, VotingSession session, DateTimeOffset now)
+    {
+        if (Interrupted(standing, session, now))
+            throw new VotingStateException("The association was suspended during the voting time.", VotingCodes.Interrupted);
     }
 
     /// <summary>Runs a change on the locked session and records the opening (when the voter list is taken) or result publication it causes.</summary>

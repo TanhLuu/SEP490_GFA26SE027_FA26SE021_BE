@@ -16,7 +16,8 @@ using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using BizConnect.CompanyMembership.Domain.Rules;
 using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
-public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipInvitationEmail email, TimeProvider clock, TenantFanOut tenants) : IMembershipInvitationDelivery, IInvitationOutboxPublisher
+/// <summary>Tells every owner of the invited company about the invitation in the app (bell and Android push); no e-mail is sent.</summary>
+public sealed class MembershipInvitationDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipNotificationSender sender, IAssociationNameLookup associations, TimeProvider clock, TenantFanOut tenants) : IMembershipInvitationDelivery, IInvitationOutboxPublisher
 {
     public async Task DeliverAsync(Guid invitationId, CancellationToken ct) => await DispatchOneAsync(ct, invitationId);
     public async Task<bool> DispatchOneAsync(CancellationToken ct, Guid? invitationId = null)
@@ -47,20 +48,24 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         try
         {
             if (message.PayloadVersion != 1 || message.AggregateType != "MembershipInvitation" || message.AggregateId is not { } id)
-                throw new BusinessException(400, "INVALID_INVITATION_EMAIL_INTENT");
+                throw new BusinessException(400, "INVALID_INVITATION_NOTICE");
             // The invitation lives with its association; read it there.
             using var association = TenantData.ForTenantOrCurrent(await tenants.MessageTenantAsync(message.Payload, token => db.MembershipInvitations.AnyAsync(x => x.InvitationId == id, token), ct));
             var invitation = await db.MembershipInvitations.AsNoTracking().SingleOrDefaultAsync(x => x.InvitationId == id, ct);
             var company = invitation is null ? null : await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == invitation.CompanyId, ct);
             if (invitation is null || company is null)
-                throw new BusinessException(400, "INVALID_INVITATION_EMAIL_INTENT");
-            if (company.Status == CompanyStatus.ACTIVE && MembershipInvitationRules.EffectiveStatus(invitation, clock.GetUtcNow()) == MembershipInvitationStatus.PENDING)
+                throw new BusinessException(400, "INVALID_INVITATION_NOTICE");
+            if (await StillOpenAsync(id, ct))
             {
                 var recipients = await owners.LookupAsync(invitation.TenantId, [company.CompanyId], ct);
                 Rules.Require(recipients.Count > 0, 503, "BUSINESS_OWNER_UNAVAILABLE");
+                var name = await associations.FindNameAsync(invitation.TenantId, ct);
                 if (message.LeaseUntil <= clock.GetUtcNow().AddSeconds(15))
                     return true;
-                await email.SendAsync(invitation, company, recipients, ct);
+                // The lookups above take time: the association may have withdrawn the invitation meanwhile.
+                // The invitation id is the event id: a retry never creates a second notification.
+                if (await StillOpenAsync(id, ct))
+                    await sender.SendInAppAsync(new InAppNotice(invitation.InvitationId, "MEMBERSHIP_INVITATION", invitation.TenantId, "Lời mời gia nhập hiệp hội", Text(name, company.DisplayName, invitation.ExpiresAt), "MEMBERSHIP_INVITATION", invitation.InvitationId, recipients.Select(x => x.AccountId).Distinct().ToArray()), ct);
             }
         }
         catch (OperationCanceledException)when (ct.IsCancellationRequested)
@@ -74,7 +79,7 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         }
         catch (JsonException)
         {
-            error = "INVALID_INVITATION_EMAIL_INTENT";
+            error = "INVALID_INVITATION_NOTICE";
             terminal = true;
         }
         catch (NotificationBrokerUnavailableException)
@@ -83,7 +88,7 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         }
         catch (Exception)
         {
-            error = "MEMBERSHIP_EMAIL_DELIVERY_FAILED";
+            error = "MEMBERSHIP_NOTIFICATION_FAILED";
         }
 
         // Compare ownership after I/O. A restarted worker may already own an expired lease.
@@ -100,9 +105,24 @@ public sealed class MembershipInvitationEmailDispatcher(CompanyMembershipDbConte
         db.ChangeTracker.Clear();
         return true;
     }
+
+    /// <summary>Reads the invitation and its company from the database now, not what was loaded earlier.</summary>
+    private async Task<bool> StillOpenAsync(Guid id, CancellationToken ct)
+    {
+        var invitation = await db.MembershipInvitations.AsNoTracking().SingleOrDefaultAsync(x => x.InvitationId == id, ct);
+        return invitation is not null
+            && MembershipInvitationRules.EffectiveStatus(invitation, clock.GetUtcNow()) == MembershipInvitationStatus.PENDING
+            && await db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == invitation.CompanyId && x.Status == CompanyStatus.ACTIVE, ct);
+    }
+
+    private static string Text(string? association, string company, DateTimeOffset expiresAt)
+    {
+        var text = $"{association ?? "Một hiệp hội"} mời {company} tham gia. Hãy xem và phản hồi trước {MembershipNotifications.Display(expiresAt)}.";
+        return new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+    }
 }
 
-public sealed class MembershipInvitationEmailWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<MembershipInvitationEmailWorker> logger) : BackgroundService
+public sealed class MembershipInvitationWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<MembershipInvitationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -126,7 +146,7 @@ public sealed class MembershipInvitationEmailWorker(IServiceScopeFactory scopes,
             }
             catch (Exception)
             {
-                logger.LogWarning("Membership invitation email outbox cycle failed; durable delivery will retry.");
+                logger.LogWarning("Membership invitation outbox cycle failed; durable delivery will retry.");
             }
 
             await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);

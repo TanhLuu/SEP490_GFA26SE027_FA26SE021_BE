@@ -19,7 +19,7 @@ public sealed class ChangeTenantSuspensionCommandHandlerTests
     private readonly TestClock _clock = new();
 
     private Task<TenantLifecycleResponse> Change(bool suspend = true, long? version = null) =>
-        new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId, suspend, new() { Version = version ?? _store.Row!.Version, Reason = "Manual platform review" }), default);
+        new ChangeTenantSuspensionCommandHandler(_store, _store, _actor, _clock, new FakeLifecycleFacts()).Handle(new(TestData.TenantId, suspend, new() { Version = version ?? _store.Row!.Version, Reason = "Manual platform review" }), default);
 
     [Trait("Type", "N")]
     [Fact]

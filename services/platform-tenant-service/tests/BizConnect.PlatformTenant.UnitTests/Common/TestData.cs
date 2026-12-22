@@ -20,7 +20,7 @@ public static class TestData
         if (status == TenantStatus.SUSPENDED) tenant.Suspend(AccountId, "Legal review", Now.AddDays(-1));
         // CLOSING is only left by the former two-step closing; no rule produces it any more.
         if (status == TenantStatus.CLOSING) tenant.Status = TenantStatus.CLOSING;
-        if (status == TenantStatus.CLOSED) tenant.Close(AccountId, Now);
+        if (status == TenantStatus.CLOSED) { tenant.Suspend(AccountId, "Legal review", Now.AddDays(-1)); tenant.Close(AccountId, "Association dissolved", Now); }
         tenant.Profile = TenantProfileRules.CreateInitial(tenant.TenantId, tenant.LegalName, "HBBA", "office@example.com", "0901234567", "Hoa Binh", Now);
         tenant.Profile.Tenant = tenant;
         return tenant;

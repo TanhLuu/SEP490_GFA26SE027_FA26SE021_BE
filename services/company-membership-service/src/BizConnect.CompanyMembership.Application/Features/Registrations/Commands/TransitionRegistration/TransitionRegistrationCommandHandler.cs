@@ -7,9 +7,10 @@ using BizConnect.CompanyMembership.Application.Features.Registrations;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Domain.Rules;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using System.Text.Json;
 namespace BizConnect.CompanyMembership.Application.Features.Registrations.Commands.TransitionRegistration;
-public sealed class TransitionRegistrationCommandHandler(RegistrationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, ICompanyQueryStore queries) : IRequestHandler<TransitionRegistrationCommand, RegistrationView>
+public sealed class TransitionRegistrationCommandHandler(RegistrationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IDocumentStorage storage, ICompanyQueryStore queries, IRegistrationStore registrationStore) : IRequestHandler<TransitionRegistrationCommand, RegistrationView>
 {
     public async Task<RegistrationView> Handle(TransitionRegistrationCommand request, CancellationToken cancellationToken)
     {
@@ -39,8 +40,15 @@ public sealed class TransitionRegistrationCommandHandler(RegistrationActions act
 
             if (target is BusinessRegistrationStatus.SUBMITTED or BusinessRegistrationStatus.APPROVED)
             {
-                Rules.Require(await queries.CountAsync<BusinessRegistration>(x => x.ApplicantAccountId == registration.ApplicantAccountId && x.RegistrationId != registration.RegistrationId, ct) == 0, 409, "REGISTRATION_ACCOUNT_CONFLICT");
+                Rules.Require(await queries.CountAsync<BusinessRegistration>(x => x.ApplicantAccountId == registration.ApplicantAccountId && x.RegistrationId != registration.RegistrationId && x.Status != BusinessRegistrationStatus.CANCELLED, ct) == 0, 409, "REGISTRATION_ACCOUNT_CONFLICT");
                 CompanyProfileRules.Validate(company, clock);
+                if (target == BusinessRegistrationStatus.SUBMITTED)
+                {
+                    // The tax ID belongs to the first registration submitted with it; the unique index decides a tie.
+                    Rules.Require(!await registrationStore.TaxIdInUseAsync(company.TaxId, company.CompanyId, ct), 409, "COMPANY_TAX_ID_IN_USE");
+                    company.TaxIdReserved = true;
+                }
+
                 await DocumentEvidence.RegistrationAsync(store, storage, id, ct);
             }
 
@@ -77,6 +85,9 @@ public sealed class TransitionRegistrationCommandHandler(RegistrationActions act
                 store.Add(new OutboxMessage { EventId = Guid.NewGuid(), EventType = "BusinessRegistrationApproved", AggregateType = "BusinessRegistration", AggregateId = id, PayloadVersion = 1, Payload = JsonSerializer.Serialize(new { registrationId = id, companyId = company.CompanyId, applicantAccountId = registration.ApplicantAccountId, approvedAt = now, lifecycleVersion = checked(company.Version + 1) }), OccurredAt = now, Status = OutboxStatus.PENDING });
             }
 
+            // The applicant learns the review result by e-mail even with the app closed; committed with the decision.
+            if (target is BusinessRegistrationStatus.APPROVED or BusinessRegistrationStatus.NEED_MORE_INFO)
+                store.Add(MembershipNotifications.Registration(registration, now));
             await store.SaveAsync(ct);
             return await actions.ViewAsync(registration, company, ct);
         }, ct);

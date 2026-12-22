@@ -31,6 +31,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.CommunityEvent.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthenticationOptions, BizConnect.Auth.ServiceTokenAuthentication>(BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication.SchemeName, BizConnect.CommunityEvent.API.Security.InsightsReadAuthentication.Configure);
 builder.Services.AddPlatformStorageAuthentication("community-event-service", "community.tenant-storage.manage");
+builder.Services.AddPlatformServiceAuthentication(BizConnect.CommunityEvent.API.Controllers.InternalTenantLifecycleController.PlatformReadScheme,
+    "community-event-service", BizConnect.CommunityEvent.API.Controllers.InternalTenantLifecycleController.PlatformReadScope);
 var app = builder.Build();
 if (args is ["tenant-schemas", ..])
 {

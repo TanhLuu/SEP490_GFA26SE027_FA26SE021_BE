@@ -1,5 +1,7 @@
 # Khảo sát hội viên
 
+Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/VONG-DOI-CONG-DONG.md).
+
 Service: Community & Event; Web/Mobile gọi qua Gateway `/community-event`.
 
 - AA/Staff có `COMMUNITY_SURVEY_MANAGE` tạo, sửa bản nháp, mở, đóng hoặc hủy khảo sát. Chỉ chọn `ALL_MEMBERS` (id null, đứng riêng) hoặc `MEMBERSHIP_PACKAGE` (id gói).
@@ -25,6 +27,8 @@ Prefix `/api/tenants/{tenantId}/surveys`:
 Tỷ lệ tham gia tính trên doanh nghiệp đủ điều kiện **hiện tại**, không phải danh sách đóng băng lúc mở. Nếu Company tạm không truy cập được hoặc vượt giới hạn 10.000 doanh nghiệp, các trường đủ điều kiện/tỷ lệ là null, phản hồi cũ vẫn đọc được. Phản hồi ẩn danh cũ không thể dựng lại doanh nghiệp đã tham gia.
 
 Khi mở thực tế, outbox `CommunitySurveyOpened` gửi topic `SURVEY_OPENED` cho chủ doanh nghiệp đúng đối tượng. Chạy lại không tạo thông báo trùng. Link chứa tenantId. Thông báo trong ứng dụng dùng SignalR và polling dự phòng. Khảo sát không gửi email; nhắc hạn tự động xem mục 13/12/2026.
+
+Hiệp hội tạm đình chỉ: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại lời mời và lời nhắc trả lời khảo sát (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, không tính lần thử); hiệp hội `CLOSED` thì bỏ, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/VONG-DOI-CONG-DONG.md) mục 8.
 
 Migration `HardenSurveyParticipation`: thêm survey_participations, thu hẹp constraint đối tượng, backfill từ phản hồi không ẩn danh và trigger bảo vệ RATING. Migration dừng nếu còn đối tượng COMPANY, khảo sát ẩn danh OPEN đã có phản hồi, hoặc điểm cũ không hợp lệ; không tự mở rộng đối tượng hoặc sửa nội dung phản hồi cũ.
 

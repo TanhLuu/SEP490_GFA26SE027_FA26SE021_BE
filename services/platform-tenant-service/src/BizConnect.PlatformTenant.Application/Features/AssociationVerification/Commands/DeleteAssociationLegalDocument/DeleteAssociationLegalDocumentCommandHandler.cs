@@ -23,6 +23,7 @@ public sealed class DeleteAssociationLegalDocumentCommandHandler(IAssociationVer
                 throw Stale();
             if (!current.IsEditable())
                 throw Rule("LEGAL_VERIFICATION_NOT_EDITABLE");
+            RequireNotExpired(current, now);
             var document = await files.FindAsync(documentId, current.VerificationId, null, true, ct);
             if (document is null || document.RemovedAt is not null)
                 throw new NotFoundException("Document was not found.");

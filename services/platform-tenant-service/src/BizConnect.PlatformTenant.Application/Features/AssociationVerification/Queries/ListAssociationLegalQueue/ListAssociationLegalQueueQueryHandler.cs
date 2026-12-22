@@ -29,8 +29,8 @@ public sealed class ListAssociationLegalQueueQueryHandler(IAssociationVerificati
         else
             throw new ApplicationValidationException("Unknown status.", "INVALID_STATUS");
         var now = clock.GetUtcNow();
-        var (rows, total) = await reader.QueueAsync(filter, request.DueBy?.ToUniversalTime(), request.Page, request.PageSize, ct);
-        var items = rows.Select(x => new AssociationVerificationQueueItem(x.Verification.VerificationId, x.Verification.TenantId, x.TenantName, x.TenantStatus.ToString(), x.Verification.Kind, x.Verification.Status, x.Verification.SubmittedAt, x.Verification.DueAt, x.Verification.IsOverdue(now), x.DocumentCount, x.Verification.UpdatedAt)).ToArray();
+        var (rows, total) = await reader.QueueAsync(filter, request.DueBy?.ToUniversalTime(), request.Page, request.PageSize, ct, PlatformReview.Cutoff(request.ReviewOverdue, now));
+        var items = rows.Select(x => new AssociationVerificationQueueItem(x.Verification.VerificationId, x.Verification.TenantId, x.TenantName, x.TenantStatus.ToString(), x.Verification.Kind, x.Verification.Status, x.Verification.SubmittedAt, x.Verification.DueAt, x.Verification.IsOverdue(now), x.DocumentCount, x.Verification.UpdatedAt, x.Verification.Severity, x.Verification.DecidedAt)).ToArray();
         return new(items, request.Page, request.PageSize, total, (int)Math.Ceiling(total / (double)request.PageSize));
     }
 }

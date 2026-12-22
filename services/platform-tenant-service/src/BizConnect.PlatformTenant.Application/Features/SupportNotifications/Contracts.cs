@@ -23,7 +23,8 @@ public interface ISupportNoticeReader
 {
     Task<TenantSubscription> SubscriptionAsync(Guid tenantId, Guid subscriptionId, CancellationToken ct);
     Task<TenantSubscription[]> SubscriptionsAsync(Guid tenantId, CancellationToken ct);
-    Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken ct);
+    /// <summary>Active or suspended: both may renew the package.</summary>
+    Task<bool> CanRenewAsync(Guid tenantId, CancellationToken ct);
     Task<Tenant> TenantAsync(Guid tenantId, CancellationToken ct);
     /// <summary>Administrators assigned to an association that is still being set up.</summary>
     Task<Guid[]> AssignedAdministratorsAsync(Guid tenantId, CancellationToken ct);
@@ -35,7 +36,12 @@ public interface ISupportNoticeRecipients
 {
     Task<Guid[]> ForTenantAsync(Guid tenantId, string side, CancellationToken ct);
     Task<Guid[]> ForCompanyAsync(Guid companyId, string side, CancellationToken ct);
+    /// <summary>Owners of the association's active member companies, one page at a time.</summary>
+    Task<MemberOwnerPage> MemberOwnersAsync(Guid tenantId, Guid? after, CancellationToken ct);
 }
+
+/// <param name="NextAfter">Pass it back to read the next page; null on the last one.</param>
+public sealed record MemberOwnerPage(Guid[] AccountIds, Guid? NextAfter);
 
 public interface IInAppNoticeSender
 {

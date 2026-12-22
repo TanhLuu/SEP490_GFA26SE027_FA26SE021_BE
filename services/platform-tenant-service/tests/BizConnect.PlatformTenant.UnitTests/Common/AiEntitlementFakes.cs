@@ -15,6 +15,9 @@ public sealed class FakeAiEntitlements : IAiEntitlementStore, IAiEntitlementSett
     public HashSet<Guid> FailedTenants { get; } = [];
     public Exception? Failure { get; set; }
     public Task<IReadOnlyList<Guid>> PageAsync(Guid? after, int size, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>(Tenants.Keys.Where(id => after is null || id.CompareTo(after.Value) > 0).Order().Take(size).ToArray());
+    public Task<AssociationVerification?> OpenDossierAsync(Guid tenant, CancellationToken ct) => Task.FromResult<AssociationVerification?>(null);
+    public Task<DateTimeOffset?> SuspendedAtAsync(Guid tenant, CancellationToken ct) => Task.FromResult<DateTimeOffset?>(null);
+    public Task<TenantOperation?> OperationAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantOperation?>(null);
     public Task<T> InLockAsync<T>(Guid tenant, Func<Task<T>> work, CancellationToken ct) => work();
     public Task<Tenant[]> LockedTenantAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Tenants.TryGetValue(tenant, out var state) && state.Row is not null ? new[] { state.Row } : []);
     public Task<TenantSubscription[]> LockedTermsAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Tenants[tenant].Row!.Subscriptions.ToArray());

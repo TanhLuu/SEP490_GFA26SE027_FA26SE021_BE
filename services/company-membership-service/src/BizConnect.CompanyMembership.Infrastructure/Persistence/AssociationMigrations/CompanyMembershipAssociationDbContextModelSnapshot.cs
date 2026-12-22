@@ -205,7 +205,8 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
 
                     b.HasIndex("ApplicantAccountId")
                         .IsUnique()
-                        .HasDatabaseName("UX_BusinessRegistration_ApplicantAccount");
+                        .HasDatabaseName("UX_BusinessRegistration_ApplicantAccount")
+                        .HasFilter("status <> 'CANCELLED'");
 
                     b.HasIndex("CompanyId");
 
@@ -213,7 +214,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
+                            t.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'CANCELLED')");
                         });
                 });
 
@@ -256,6 +257,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                     b.Property<Guid>("RegistrationId")
                         .HasColumnType("uuid")
                         .HasColumnName("registration_id");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("removed_at");
 
                     b.Property<DateTimeOffset>("UploadedAt")
                         .HasColumnType("timestamptz")
@@ -314,9 +319,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         {
                             t.ExcludeFromMigrations();
 
-                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
+                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_from_status", "\"from_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'CANCELLED')");
 
-                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
+                            t.HasCheckConstraint("CK_BusinessRegistrationHistory_to_status", "\"to_status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'CANCELLED')");
                         });
                 });
 
@@ -408,6 +413,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         .HasDefaultValue(false)
                         .HasColumnName("public_show_representative");
 
+                    b.Property<DateTimeOffset?>("RegistrationCancelledAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("registration_cancelled_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -440,6 +449,12 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         .HasColumnName("tax_id_index")
                         .IsFixedLength();
 
+                    b.Property<bool>("TaxIdReserved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("tax_id_reserved");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("updated_at");
@@ -458,7 +473,9 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                     b.HasKey("CompanyId");
 
                     b.HasIndex("TaxIdIndex")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Company_tax_id_index")
+                        .HasFilter("tax_id_reserved");
 
                     b.ToTable("Company", "public", t =>
                         {
@@ -727,6 +744,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)")
                         .HasColumnName("object_key");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("removed_at");
 
                     b.Property<DateTimeOffset>("UploadedAt")
                         .HasColumnType("timestamptz")
@@ -1122,6 +1143,10 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                         .HasColumnType("text")
                         .HasColumnName("decision_reason");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
                     b.Property<Guid?>("InvitationId")
                         .HasColumnType("uuid")
                         .HasColumnName("invitation_id");
@@ -1143,10 +1168,6 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.AssociationMig
                     b.Property<DateTimeOffset?>("SubmittedAt")
                         .HasColumnType("timestamptz")
                         .HasColumnName("submitted_at");
-
-                    b.Property<DateTimeOffset?>("ExpiresAt")
-                        .HasColumnType("timestamptz")
-                        .HasColumnName("expires_at");
 
                     b.Property<Guid>("SubmittedByAccountId")
                         .HasColumnType("uuid")

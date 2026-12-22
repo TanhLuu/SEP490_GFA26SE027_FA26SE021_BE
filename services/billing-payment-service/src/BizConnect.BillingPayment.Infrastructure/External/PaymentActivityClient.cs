@@ -18,7 +18,8 @@ public sealed class PaymentActivityClient(HttpClient http, IConfiguration config
     {
         var tenantStatus = await StatusAsync("Platform", "platform-tenant-service", "tenants", invoice.TenantId, ct);
         var platformPurchase = invoice.SourceType == InvoiceSourceType.PLATFORM_SUBSCRIPTION;
-        BillingActor.Require(tenantStatus == "ACTIVE" || platformPurchase && tenantStatus is "PENDING" or "PROVISIONING", 409, "TENANT_ON_HOLD");
+        // A suspended association may still pay for its own package; nobody pays the association until it is restored.
+        BillingActor.Require(tenantStatus == "ACTIVE" || platformPurchase && tenantStatus is "PENDING" or "PROVISIONING" or "SUSPENDED", 409, "TENANT_ON_HOLD");
         if (invoice.PayerType == PayerType.COMPANY)
             BillingActor.Require(await StatusAsync("Company", "company-membership-service", "companies", invoice.PayerId, ct) == "ACTIVE", 409, "PAYER_ON_HOLD");
     }

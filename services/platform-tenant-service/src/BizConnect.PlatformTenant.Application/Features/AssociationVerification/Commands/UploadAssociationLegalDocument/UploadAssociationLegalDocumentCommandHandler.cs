@@ -67,6 +67,7 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
                         throw Stale();
                     if (!current.IsEditable())
                         throw Rule("LEGAL_VERIFICATION_NOT_EDITABLE");
+                    RequireNotExpired(current, now);
                     Touch(current, now);
                 }
 
@@ -78,7 +79,7 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
                 if (await files.CountCurrentAsync(current.VerificationId, ct, type.Code) >= MaximumFilesPerType)
                     throw Rule("DOCUMENT_TYPE_FILE_LIMIT_REACHED");
                 document.VerificationId = current.VerificationId;
-                document.Required = type.Required || current.Kind == AssociationVerificationKind.REVERIFICATION;
+                document.Required = type.Required || current.Severity == AssociationVerificationSeverity.SUSPEND;
                 // Keep new evidence strictly after the immutable previous round, including equal clock readings.
                 document.UploadedAt = current.SubmittedAt is { } submitted && now <= submitted
                     ? submitted.AddTicks(10) : now;

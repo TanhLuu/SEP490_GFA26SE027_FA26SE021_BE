@@ -4,6 +4,7 @@ using BizConnect.Contracts.Iam.V1;
 using BizConnect.IAM.API.Extensions;
 using BizConnect.IAM.Application.Features.Accounts.Queries.GetMyProfile;
 using BizConnect.IAM.Application.Features.Authorization.Queries.GetEffectivePermissions;
+using BizConnect.IAM.Application.Features.Authorization.Queries.GetMyAssociationBinding;
 using BizConnect.IAM.Application.Features.Authorization.Queries.GetMyCompanyAccess;
 using BizConnect.IAM.Domain.Enums;
 using Grpc.Core;
@@ -97,7 +98,11 @@ public sealed class GrpcAccountService(IMediator mediator) : IamAccountService.I
         var access = await mediator.Send(new GetMyCompanyAccessQuery(), context.CancellationToken);
         if (access is null)
         {
-            return new CompanyAccessResponse { HasAccess = false };
+            return new CompanyAccessResponse
+            {
+                HasAccess = false,
+                AdministersAssociation = await mediator.Send(new GetMyAssociationBindingQuery(), context.CancellationToken)
+            };
         }
 
         var response = new CompanyAccessResponse

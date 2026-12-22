@@ -24,20 +24,23 @@ public sealed class SubmitAssociationLegalCommandHandler(IAssociationVerificatio
                 throw Stale();
             if (!current.IsEditable())
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
+            RequireNotExpired(current, now);
             await DeclareTaxIdAsync(tenant, current.Kind, request.taxId, now, ct);
             var documents = await files.DocumentsAsync([current.VerificationId], ct);
             if (documents.Length == 0)
                 throw Rule("LEGAL_DOCUMENTS_REQUIRED");
             var present = documents.Select(x => x.DocumentTypeCode).ToHashSet(StringComparer.Ordinal);
-            // An initial dossier needs every type the catalog requires now; a reverification needs every type asked for in
-            // the current dossier. Files that were already right can stay.
+            // An initial dossier needs every type the catalog requires now; a required reverification needs every type asked
+            // for in the current dossier, and an optional one at least one of them. Files that were already right can stay.
             var missing = current.Kind == AssociationVerificationKind.INITIAL ? types.Where(x => x.Required && !present.Contains(x.Code)).Select(x => x.Code).ToArray() : current.RequestedDocumentTypes.Where(code => !present.Contains(code)).ToArray();
+            if (current.Kind == AssociationVerificationKind.REVERIFICATION && current.Severity != AssociationVerificationSeverity.SUSPEND && missing.Length < current.RequestedDocumentTypes.Length)
+                missing = [];
             if (missing.Length > 0)
                 throw new ConflictException("Required documents are missing: " + string.Join(", ", missing), "LEGAL_DOCUMENTS_REQUIRED");
             // A reverification the platform returned goes back only after the association added, replaced or removed a file.
             if (current.Kind == AssociationVerificationKind.REVERIFICATION && current.Status == NEED_MORE_INFO)
             {
-                var returnedAt = (await files.HistoryAsync([current.VerificationId], ct)).Where(x => x.ToStatus == NEED_MORE_INFO).Max(x => (DateTimeOffset?)x.ChangedAt) ?? current.CreatedAt;
+                var returnedAt = (await files.HistoryAsync([current.VerificationId], ct)).Where(x => x.FromStatus == SUBMITTED && x.ToStatus == NEED_MORE_INFO).Max(x => (DateTimeOffset?)x.ChangedAt) ?? current.CreatedAt;
                 var everything = await files.DocumentsAsync([current.VerificationId], ct, includeRemoved: true);
                 if (!everything.Any(d => d.UploadedAt >= returnedAt || d.RemovedAt >= returnedAt))
                     throw Rule("LEGAL_SUPPLEMENT_REQUIRED");

@@ -51,18 +51,40 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
         Rules.Version(item.Version, version);
         // A suspended owner can still answer a reverification (that is how the suspension ends) but cannot change values.
         Rules.Require(company.Status == CompanyStatus.ACTIVE || company.Status == CompanyStatus.SUSPENDED && item.Kind == VerificationCaseKind.REVERIFICATION, 409, "COMPANY_NOT_ACTIVE");
+        // An optional request ends at its deadline, even in the minutes before the platform closes it.
+        Rules.Require(item.Severity == VerificationSeverity.SUSPEND || !CompanyVerificationRules.Overdue(item, clock.GetUtcNow()), 409, "VERIFICATION_REQUEST_EXPIRED");
         return (item, company);
     }
 
     public async Task<Company> CompanyAsync(Guid companyId, CancellationToken ct) => await store.FindAsync<Company>(x => x.CompanyId == companyId, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
     public Task<CompanyVerificationCase?> OpenCaseAsync(Guid companyId, VerificationCaseKind kind, CancellationToken ct) => store.FindAsync<CompanyVerificationCase>(x => x.CompanyId == companyId && x.Kind == kind && (x.Status == VerificationCaseStatus.AWAITING_OWNER || x.Status == VerificationCaseStatus.SUBMITTED), ct);
-    /// <summary>True when one of the codes is a document type every company must hold: such a request is always enforced.</summary>
-    public async Task<bool> MandatoryAsync(string[] codes, CancellationToken ct) =>
-        (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.IsRequired && x.ForBusiness && codes.Contains(x.Code), ct)).Count > 0;
+    /// <summary>One request holds one group: all mandatory (missing the deadline suspends the company) or all optional
+    /// (a reminder that closes by itself).</summary>
+    public async Task<VerificationSeverity> SeverityAsync(string[] codes, CancellationToken ct)
+    {
+        var mandatory = (await MandatoryTypesAsync(codes, ct)).Length;
+        Rules.Require(mandatory == 0 || mandatory == codes.Length, 400, "VERIFICATION_DOCUMENT_GROUPS_MIXED");
+        return mandatory > 0 ? VerificationSeverity.SUSPEND : VerificationSeverity.NOTICE;
+    }
+
+    /// <summary>The codes that are document types every company must hold now, in the given order.</summary>
+    public async Task<string[]> MandatoryTypesAsync(string[] codes, CancellationToken ct)
+    {
+        var mandatory = (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.IsRequired && x.ForBusiness && codes.Contains(x.Code), ct)).Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
+        return codes.Where(mandatory.Contains).ToArray();
+    }
+
+    /// <summary>Restores a company this request suspended; a suspension the Super Admin set by hand is left alone.</summary>
+    public async Task ReleaseSuspensionAsync(CompanyVerificationCase item, Company company, CancellationToken ct)
+    {
+        if (item.SuspendedByCase && company.Status == CompanyStatus.SUSPENDED)
+            await companySuspensionActions.CompanyRestoreLoadedAsync(company, "Giấy tờ được yêu cầu không còn bắt buộc.", ct);
+        item.SuspendedByCase = false;
+    }
 
     public async Task<string[]> DocumentTypesAsync(string[]? codes, CancellationToken ct)
     {
-        Rules.Require(codes is { Length: >= 1 and <= 10 } && codes.All(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 80) && codes.Distinct(StringComparer.Ordinal).Count() == codes.Length, 400, "VERIFICATION_DOCUMENT_TYPES_INVALID");
+        Rules.Require(codes is { Length: >= 1 and <= CompanyVerificationRules.MaximumRequestedTypes } && codes.All(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 80) && codes.Distinct(StringComparer.Ordinal).Count() == codes.Length, 400, "VERIFICATION_DOCUMENT_TYPES_INVALID");
         foreach (var code in codes!)
             await DocumentTypeCatalogActions.RequireActiveAsync(store, code, ct);
         return codes;
@@ -205,13 +227,15 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
     /// <summary>Formerly the internal request VerificationRejectCommand.</summary>
     /// <remarks>Rejecting an enforced reverification suspends an active company and, in the same transaction, opens one
     /// new request for the same documents (14 days) that owns the suspension, so approving it restores the company.
-    /// A reminder-level request only closes. A suspension the Super Admin set by hand is never taken over.</remarks>
+    /// Only types that are still mandatory count: with none left, and for an optional request, rejecting only closes.
+    /// A suspension the Super Admin set by hand is never taken over.</remarks>
     public Task<VerificationCaseView> VerificationRejectAsync(Guid caseId, VerificationDecisionInput input, CancellationToken ct){
         return DecideAsync(caseId, input.Version, async (item, company, now) =>
         {
             Rules.Require(item.Status == VerificationCaseStatus.SUBMITTED, 409, "INVALID_VERIFICATION_TRANSITION");
             var reason = CompanyVerificationActions.Text(input.Reason, 5, 2000, "VERIFICATION_REASON_REQUIRED");
-            var enforced = item.Kind == VerificationCaseKind.REVERIFICATION && item.Severity == VerificationSeverity.SUSPEND;
+            var mandatory = item.Kind == VerificationCaseKind.REVERIFICATION && item.Severity == VerificationSeverity.SUSPEND ? await MandatoryTypesAsync(item.RequestedDocumentTypes, ct) : [];
+            var enforced = mandatory.Length > 0;
             var owns = enforced && item.SuspendedByCase;
             if (enforced && company.Status == CompanyStatus.ACTIVE)
             {
@@ -219,6 +243,8 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
                 owns = true;
             }
 
+            if (!enforced)
+                await ReleaseSuspensionAsync(item, company, ct);
             item.SuspendedByCase = false;
             Move(item, VerificationCaseStatus.REJECTED, reason, now);
             item.DecisionReason = reason;
@@ -235,10 +261,9 @@ public sealed class CompanyVerificationActions(CompanySuspensionActions companyS
                 Status = VerificationCaseStatus.AWAITING_OWNER,
                 Severity = VerificationSeverity.SUSPEND,
                 Reason = item.Reason,
-                RequestedDocumentTypes = item.RequestedDocumentTypes,
+                RequestedDocumentTypes = mandatory,
                 DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays),
                 DecisionReason = reason,
-                // Keeps the origin, so a platform-raised request still follows the mandatory-type rules.
                 OpenedByAccountId = item.OpenedByAccountId,
                 SuspendedByCase = owns,
                 CreatedAt = now,

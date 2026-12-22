@@ -7,10 +7,11 @@ using BizConnect.PlatformTenant.Application.Common;
 namespace BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
 public static class SubscriptionRules
 {
-    public static void EnsureCanPurchase(Tenant tenant)
+    /// <summary>A suspended association may still renew, so its package does not lapse; the payment never lifts the suspension.</summary>
+    public static void EnsureCanPurchase(Tenant tenant, SubscriptionOperation operation)
     {
-        if (tenant.Status != TenantStatus.ACTIVE)
-            throw new ConflictException("Hiệp hội phải đang hoạt động để mua hoặc gia hạn gói.");
+        if (tenant.Status != TenantStatus.ACTIVE && !(tenant.Status == TenantStatus.SUSPENDED && operation == SubscriptionOperation.RENEW))
+            throw new ConflictException(tenant.Status == TenantStatus.SUSPENDED ? "Hiệp hội đang tạm đình chỉ: chỉ gia hạn được gói hiện tại, chưa đổi được gói." : "Hiệp hội phải đang hoạt động để mua hoặc gia hạn gói.");
         if (tenant.Subscriptions.Any(s => s.Status == TenantSubscriptionStatus.PENDING_PAYMENT))
             throw new ConflictException("Đã có kỳ đăng ký chờ xử lý. Thanh toán hoặc hủy yêu cầu chưa trả tiền trước khi mua tiếp.");
     }

@@ -29,7 +29,7 @@ public sealed class VerificationRejectionTests(PostgreSqlFixture fixture) : Comp
             var now = DateTimeOffset.UtcNow;
             db.Add(new CompanyVerificationCase { CaseId = caseId, CompanyId = companyId, Kind = VerificationCaseKind.REVERIFICATION,
                 Status = VerificationCaseStatus.SUBMITTED, Severity = VerificationSeverity.SUSPEND, Reason = "Giấy phép kinh doanh",
-                RequestedDocumentTypes = ["ESTABLISHMENT"], DueAt = now.AddDays(3), OpenedByAccountId = Guid.Empty, SubmittedAt = now.AddMinutes(-5),
+                RequestedDocumentTypes = ["BUSINESS_REGISTRATION_CERTIFICATE"], DueAt = now.AddDays(3), OpenedByAccountId = Guid.Empty, SubmittedAt = now.AddMinutes(-5),
                 CreatedAt = now.AddDays(-10), UpdatedAt = now.AddMinutes(-5) });
             await db.SaveChangesAsync();
         }

@@ -41,6 +41,10 @@ public sealed class FakeTenantStore : ITenantOperationsReader, ITenantOperations
     public Task<AssociationVerification[]> OwnedSuspensionsAsync(Guid id, CancellationToken ct) => Task.FromResult(Suspensions.Where(s => s.TenantId == id && s.SuspendedByCase).ToArray());
     public Task<AssociationVerification[]> OpenRequestsAsync(Guid id, CancellationToken ct) => Task.FromResult(Suspensions.Where(s => s.TenantId == id && s.Kind == AssociationVerificationKind.REVERIFICATION
         && s.Status is AssociationVerificationStatus.DRAFT or AssociationVerificationStatus.NEED_MORE_INFO).ToArray());
+    public Task<AssociationVerification?> OpenDossierAsync(Guid id, CancellationToken ct) => Task.FromResult<AssociationVerification?>(null);
+    public Task<DateTimeOffset?> SuspendedAtAsync(Guid id, CancellationToken ct) => Task.FromResult(Row?.Status == TenantStatus.SUSPENDED ? Row.StatusHistory.Last(h => h.ToStatus == TenantStatus.SUSPENDED).ChangedAt : (DateTimeOffset?)null);
+    public Task<TenantOperation?> OperationAsync(Guid id, CancellationToken ct) => Task.FromResult<TenantOperation?>(null);
+    public void AddDossierHistory(AssociationVerificationHistory history) => Added.Add(history);
     public Task<T> InSnapshotAsync<T>(Func<Task<T>> work, CancellationToken ct) => work();
     public async Task<T> InLockAsync<T>(Guid id, Func<Tenant?, Task<T>> work, CancellationToken ct)
     {
@@ -87,4 +91,16 @@ public sealed class FakeTenantStore : ITenantOperationsReader, ITenantOperations
         Reads++;
         return Task.FromResult((Row?.StatusHistory ?? []).Where(h => (tenant is null || h.TenantId == tenant) && (after is null || h.HistoryId.CompareTo(after.Value) > 0)).OrderBy(h => h.HistoryId).Take(size + 1).ToArray());
     }
+}
+
+/// <summary>The other services answer that nothing is open and that the administrator can sign in.</summary>
+public sealed class FakeLifecycleFacts : ITenantLifecycleFacts, IUnappliedPayments
+{
+    public Task<AssociationAdministratorState> AdministratorAsync(Guid tenant, Guid account, CancellationToken ct) => Task.FromResult(new AssociationAdministratorState(tenant, account, true, true, true));
+    public Task<TenantCommunityFacts?> CommunityAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantCommunityFacts?>(new(0, 0, 0, 0, 0, 0));
+    public Task<TenantBillingFacts?> BillingAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantBillingFacts?>(new(0, 0));
+    public Task<int?> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<int?>(0);
+    public Task<IReadOnlyList<UnappliedPayment>> ListAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlyList<UnappliedPayment>>([]);
+    public Task ApplyAsync(Guid tenant, Guid payment, CancellationToken ct) => Task.CompletedTask;
+    public Task SettleAsync(Guid tenant, Guid payment, Guid actor, string note, DateTimeOffset now, CancellationToken ct) => Task.CompletedTask;
 }

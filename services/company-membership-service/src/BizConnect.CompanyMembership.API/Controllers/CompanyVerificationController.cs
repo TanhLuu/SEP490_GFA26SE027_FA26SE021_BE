@@ -83,7 +83,7 @@ public sealed class CompanyVerificationController(IMediator mediator) : Controll
 public sealed class AdminVerificationController(IMediator mediator) : ControllerBase
 {
     [HttpGet("api/admin/verification-cases")]
-    public Task<VerificationCasePage> List(CancellationToken ct, [FromQuery] VerificationCaseKind? kind = null, [FromQuery] VerificationCaseStatus? status = null, [FromQuery] bool overdue = false, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? companyId = null, [FromQuery] bool review = false) => mediator.Send(new ListVerificationCasesQuery(kind, status, overdue, search, page, pageSize, companyId, review), ct);
+    public Task<VerificationCasePage> List(CancellationToken ct, [FromQuery] VerificationCaseKind? kind = null, [FromQuery] VerificationCaseStatus? status = null, [FromQuery] bool overdue = false, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? companyId = null, [FromQuery] bool review = false, [FromQuery] bool reviewOverdue = false) => mediator.Send(new ListVerificationCasesQuery(kind, status, overdue, search, page, pageSize, companyId, review, reviewOverdue), ct);
     [HttpGet("api/admin/verification-cases/{caseId:guid}")]
     public Task<VerificationCaseView> Get(Guid caseId, CancellationToken ct) => mediator.Send(new GetVerificationCaseQuery(caseId), ct);
     // "action" is a reserved route value in ASP.NET Core; the decision segment uses its own name.

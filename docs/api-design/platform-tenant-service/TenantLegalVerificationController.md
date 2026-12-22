@@ -686,6 +686,7 @@ Schema `AssociationLegalView` (ví dụ):
 | 503 | `ServiceUnavailableException` | The document catalog returned invalid data. |
 | 503 | `ServiceUnavailableException` | The document catalog is unavailable. |
 | Theo middleware | `DOCUMENT_TYPE_NOT_REQUESTED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| Theo middleware | `LEGAL_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | Theo middleware | `LEGAL_DOCUMENT_LIMIT_REACHED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `DOCUMENT_TYPE_FILE_LIMIT_REACHED` | Loại giấy tờ đã đủ 5 tệp đang có trong hồ sơ. |
 | Theo middleware | `LEGAL_VERIFICATION_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1478,6 +1479,7 @@ Schema `AssociationLegalView` (ví dụ):
 | 503 | `ServiceUnavailableException` | The document catalog returned invalid data. |
 | 503 | `ServiceUnavailableException` | The document catalog is unavailable. |
 | Theo middleware | `INVALID_LEGAL_VERIFICATION_TRANSITION` | Thông tin yêu cầu không hợp lệ. |
+| Theo middleware | `LEGAL_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | Theo middleware | `LEGAL_DOCUMENTS_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):

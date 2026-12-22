@@ -376,7 +376,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
 | --- | --- | --- | --- | --- |
-| `status` | query | `enum (string)` | Default: Không khai báo | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` |
+| `status` | query | `array<enum (string)>` | Default: Không khai báo (mọi trạng thái) | Lặp lại để lọc nhiều trạng thái, ví dụ `status=PENDING&status=PROVISIONING`. Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
 
@@ -406,7 +406,9 @@ Schema `PagedResponse` (ví dụ):
         "createdAt": "2026-11-22T09:00:00+07:00",
         "updatedAt": "2026-11-22T09:00:00+07:00",
         "version": 1
-      }
+      },
+      "activatedAt": "2026-11-22T09:00:00+07:00",
+      "onboarding": null
     }
   ],
   "page": 1,
@@ -436,6 +438,11 @@ Schema `PagedResponse` (ví dụ):
 | `items[].currentSubscription.createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].currentSubscription.updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].currentSubscription.version` | Trường `Version` của `PagedResponse` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
+| `items[].activatedAt` | Thời điểm hoạt động lần đầu; hiệp hội `CLOSED` mà trường này null là đã hủy khởi tạo | `string (ISO-8601)` | Cho phép null | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].onboarding` | Bước khởi tạo hiện tại, máy chủ tính khi đọc; null khi hiệp hội đã hoạt động, bị đình chỉ hoặc đã đóng | `OnboardingProgress` | Cho phép null | Chỉ để hiển thị | `Xem JSON mẫu` |
+| `items[].onboarding.step` | Bước hiện tại | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_DOCUMENTS`, `AWAITING_REVIEW`, `NEEDS_SUPPLEMENT`, `DOCUMENTS_REJECTED`, `AWAITING_PLAN`, `AWAITING_PAYMENT`, `ACTIVATING`, `ACTIVATION_DELAYED` | `"NEEDS_SUPPLEMENT"` |
+| `items[].onboarding.reason` | Lý do nền tảng yêu cầu bổ sung hoặc từ chối hồ sơ | `string` | Cho phép null | Chỉ có ở `NEEDS_SUPPLEMENT`, `DOCUMENTS_REJECTED` | `"Giấy phép bị mờ"` |
+| `items[].onboarding.paidAt` | Thời điểm xác nhận thanh toán kỳ đầu | `string (ISO-8601)` | Cho phép null | Chỉ có ở `ACTIVATING`, `ACTIVATION_DELAYED` | `null` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `totalCount` | Tổng số phần tử | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -623,6 +630,7 @@ Schema `TenantDetailResponse` (ví dụ):
   },
   "sourceAssociationRegistrationId": null,
   "taxId": "0101248141",
+  "onboarding": null,
   "statusHistory": [
     {
       "historyId": "11111111-1111-4111-8111-111111111111",
@@ -679,6 +687,10 @@ Schema `TenantDetailResponse` (ví dụ):
 | `currentSubscription.updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `currentSubscription.version` | Trường `Version` của `TenantDetailResponse` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `sourceAssociationRegistrationId` | Trường `SourceAssociationRegistrationId` của `TenantDetailResponse` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
+| `onboarding` | Bước khởi tạo hiện tại, máy chủ tính khi đọc; null khi hiệp hội đã hoạt động, bị đình chỉ hoặc đã đóng | `OnboardingProgress` | Cho phép null | Chỉ để hiển thị | `Xem JSON mẫu` |
+| `onboarding.step` | Bước hiện tại | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_DOCUMENTS`, `AWAITING_REVIEW`, `NEEDS_SUPPLEMENT`, `DOCUMENTS_REJECTED`, `AWAITING_PLAN`, `AWAITING_PAYMENT`, `ACTIVATING`, `ACTIVATION_DELAYED` | `"NEEDS_SUPPLEMENT"` |
+| `onboarding.reason` | Lý do nền tảng yêu cầu bổ sung hoặc từ chối hồ sơ | `string` | Cho phép null | Chỉ có ở `NEEDS_SUPPLEMENT`, `DOCUMENTS_REJECTED` | `"Giấy phép bị mờ"` |
+| `onboarding.paidAt` | Thời điểm xác nhận thanh toán kỳ đầu | `string (ISO-8601)` | Cho phép null | Chỉ có ở `ACTIVATING`, `ACTIVATION_DELAYED` | `null` |
 | `statusHistory` | Trường `StatusHistory` của `TenantDetailResponse` | `array<TenantStatusHistoryResponse>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `statusHistory[].historyId` | Trường `HistoryId` của `TenantDetailResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `statusHistory[].fromStatus` | Trường `FromStatus` của `TenantDetailResponse` | `enum (string)` | Cho phép null | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` | `null` |

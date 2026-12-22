@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Common;
 using Microsoft.Extensions.Logging;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantFeatureSettings.Commands.SetTenantFeatureSetting;
-public sealed class SetTenantFeatureSettingCommandHandler(ITenantOperationsReader reader, ITenantOperationsWriter writer, ICurrentAccount account, TimeProvider timeProvider, TenantOperationsActions tenantOperationsActions, ILogger<SetTenantFeatureSettingCommandHandler> logger) : TenantOperationsContext(reader, writer), IRequestHandler<SetTenantFeatureSettingCommand, EffectiveFeatureResponse>
+public sealed class SetTenantFeatureSettingCommandHandler(ITenantOperationsReader reader, ITenantOperationsWriter writer, ICurrentAccount account, TimeProvider timeProvider, TenantOperationsActions tenantOperationsActions, ILogger<SetTenantFeatureSettingCommandHandler> logger) : IRequestHandler<SetTenantFeatureSettingCommand, EffectiveFeatureResponse>
 {
     public async Task<EffectiveFeatureResponse> Handle(SetTenantFeatureSettingCommand message, CancellationToken cancellationToken)
     {

@@ -1,6 +1,6 @@
 # Platform-Tenant — nền tảng và hiệp hội
 
-37 controller; 161 endpoint.
+38 controller; 162 endpoint.
 
 URL service trong Compose Development: `http://localhost:5201`. Prefix Gateway: `/platform-tenant`.
 
@@ -13,7 +13,7 @@ URL service trong Compose Development: `http://localhost:5201`. Prefix Gateway: 
 | `AdminSupportRequestsController` | 6 | [Markdown](AdminSupportRequestsController.md) |
 | `AdminTenantChangeRequestsController` | 7 | [Markdown](AdminTenantChangeRequestsController.md) |
 | `AdminTenantFeatureSettingsController` | 2 | [Markdown](AdminTenantFeatureSettingsController.md) |
-| `AdminTenantOperationsController` | 4 | [Markdown](AdminTenantOperationsController.md) |
+| `AdminTenantOperationsController` | 10 | [Markdown](AdminTenantOperationsController.md) |
 | `AdminTenantSitesController` | 2 | [Markdown](AdminTenantSitesController.md) |
 | `AdminTenantStorageController` | 2 | [Markdown](AdminTenantStorageController.md) |
 | `AdminTenantsController` | 5 | [Markdown](AdminTenantsController.md) |
@@ -23,6 +23,7 @@ URL service trong Compose Development: `http://localhost:5201`. Prefix Gateway: 
 | `CommunityCapabilityController` | 2 | [Markdown](CommunityCapabilityController.md) |
 | `CompanySupportRequestsController` | 9 | [Markdown](CompanySupportRequestsController.md) |
 | `InitialSubscriptionPaymentsController` | 4 | [Markdown](InitialSubscriptionPaymentsController.md) |
+| `InternalAssociationNameController` | 1 | [Markdown](InternalAssociationNameController.md) |
 | `InternalFinanceTenantsController` | 1 | [Markdown](InternalFinanceTenantsController.md) |
 | `InternalPackageCapabilitiesController` | 1 | [Markdown](InternalPackageCapabilitiesController.md) |
 | `InternalQuotaController` | 1 | [Markdown](InternalQuotaController.md) |

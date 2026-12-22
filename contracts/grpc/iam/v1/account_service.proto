@@ -53,6 +53,8 @@ message CompanyAccessResponse {
   repeated RoleItem roles = 4;
   repeated string permissions = 5;
   bool mfa_verified = 6;
+  // The account administers an association (a closed one included), so it can never own a company.
+  bool administers_association = 7;
 }
 
 message VerifyRepresentationRequest {

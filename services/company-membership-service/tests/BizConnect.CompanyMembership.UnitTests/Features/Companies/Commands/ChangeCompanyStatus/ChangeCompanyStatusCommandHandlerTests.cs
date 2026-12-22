@@ -50,6 +50,7 @@ public sealed class ChangeCompanyStatusCommandHandlerTests
             CompanyId = TestData.CompanyId,
             Kind = VerificationCaseKind.REVERIFICATION,
             Status = VerificationCaseStatus.AWAITING_OWNER,
+            Severity = VerificationSeverity.SUSPEND,
             SuspendedByCase = true,
             DueAt = TestData.Now.AddDays(-1),
             Version = 1

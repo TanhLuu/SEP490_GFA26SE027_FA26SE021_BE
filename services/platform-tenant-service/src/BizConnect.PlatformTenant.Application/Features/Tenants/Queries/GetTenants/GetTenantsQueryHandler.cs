@@ -12,10 +12,9 @@ public sealed class GetTenantsQueryHandler(ITenantStore repository, TimeProvider
 {
     public async Task<PagedResponse<TenantSummaryResponse>> Handle(GetTenantsQuery message, CancellationToken cancellationToken)
     {
-        TenantStatus? status = message.Status;
         int page = message.Page;
         int pageSize = message.PageSize;
-        if (status.HasValue && !Enum.IsDefined(status.Value))
+        if (message.Statuses.Any(status => !Enum.IsDefined(status)))
         {
             throw new ApplicationValidationException("Status has an unsupported value.");
         }
@@ -26,11 +25,12 @@ public sealed class GetTenantsQueryHandler(ITenantStore repository, TimeProvider
         }
 
         if (message.Search?.Length > 255) throw new ApplicationValidationException("Search cannot exceed 255 characters.");
-        var result = await repository.GetPageAsync(status, page, pageSize, cancellationToken, message.Search);
-        return new PagedResponse<TenantSummaryResponse>(result.Items.Select(item => MapSummary(item.Tenant)).ToArray(), page, pageSize, result.TotalCount, (int)Math.Ceiling(result.TotalCount / (double)pageSize));
+        var result = await repository.GetPageAsync(message.Statuses, page, pageSize, cancellationToken, message.Search);
+        return new PagedResponse<TenantSummaryResponse>(result.Items.Select(MapSummary).ToArray(), page, pageSize, result.TotalCount, (int)Math.Ceiling(result.TotalCount / (double)pageSize));
     }
 
-    private TenantSummaryResponse MapSummary(Tenant tenant) => new(tenant.TenantId, tenant.TenantCode, tenant.LegalName, tenant.Status, tenant.CreatedAt, tenant.UpdatedAt, tenant.Version, MapCurrentSubscription(tenant));
+    private TenantSummaryResponse MapSummary(TenantReadResult item) => MapSummary(item.Tenant, OnboardingProgressRules.Of(item.Tenant.Status, item.Onboarding, timeProvider.GetUtcNow()));
+    private TenantSummaryResponse MapSummary(Tenant tenant, OnboardingProgress? onboarding) => new(tenant.TenantId, tenant.TenantCode, tenant.LegalName, tenant.Status, tenant.CreatedAt, tenant.UpdatedAt, tenant.Version, MapCurrentSubscription(tenant), tenant.ActivatedAt, onboarding);
     private TenantSubscriptionResponse? MapCurrentSubscription(Tenant tenant)
     {
         var subscription = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, timeProvider.GetUtcNow());

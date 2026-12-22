@@ -14,8 +14,11 @@ public static class TemplatePolicy
         "PASSWORD_RESET_EMAIL" => (["displayName", "code", "actionUrl", "expiresAt"], ["code", "actionUrl", "expiresAt"]),
         "ASSOCIATION_ADMIN_WELCOME_EMAIL" => (["displayName", "temporaryPassword", "actionUrl"], ["temporaryPassword", "actionUrl"]),
         "ASSOCIATION_STAFF_WELCOME_EMAIL" => (["displayName", "temporaryPassword", "actionUrl", "roleName", "inviterDisplayName"], ["temporaryPassword", "actionUrl"]),
-        "MEMBERSHIP_INVITATION_EMAIL" => (["displayName", "actionUrl", "companyName"], ["actionUrl", "companyName"]),
-        "MEMBERSHIP_RENEWAL_REMINDER_EMAIL" => (["displayName", "actionUrl", "companyName", "expiresAt"], ["actionUrl", "companyName", "expiresAt"]),
+        // Businesses renew in the mobile app: the link is optional, kept for templates a platform admin edited earlier.
+        "MEMBERSHIP_RENEWAL_REMINDER_EMAIL" => (["displayName", "actionUrl", "companyName", "expiresAt"], ["companyName", "expiresAt"]),
+        // Applicants use the mobile app, so registration results carry no Web link.
+        "BUSINESS_REGISTRATION_APPROVED_EMAIL" => (["displayName", "companyName"], ["companyName"]),
+        "BUSINESS_REGISTRATION_MORE_INFO_EMAIL" or "BUSINESS_REGISTRATION_CANCELLED_EMAIL" => (["displayName", "companyName", "reason"], ["companyName", "reason"]),
         "DEMO_NOTICE" => (["displayName"], []),
         _ => ([], [])
     };

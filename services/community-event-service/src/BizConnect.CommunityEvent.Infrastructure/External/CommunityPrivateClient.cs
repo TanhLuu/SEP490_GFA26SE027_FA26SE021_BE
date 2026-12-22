@@ -92,10 +92,10 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         return ReadCoreAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/operational", null, ct, 16384);
     }
 
-    public Task<JsonDocument> ReadCommunityTenantStatusAsync(Guid tenant, CancellationToken ct)
+    public Task<JsonDocument> ReadCommunityTenantStatusAsync(Guid tenant, bool interruptions, CancellationToken ct)
     {
         if (tenant == Guid.Empty) throw new ForbiddenException();
-        return ReadCoreAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/status", null, ct, 16384);
+        return ReadCoreAsync(tenant, "platform-tenant-service", $"api/internal/community/tenants/{tenant:D}/status{(interruptions ? "?interruptions=true" : "")}", null, ct, 16384);
     }
 
     private async Task<JsonDocument> ReadCoreAsync(Guid tenant, string audience, string path, object? body, CancellationToken ct, int maxBytes)
@@ -109,7 +109,8 @@ public sealed class CommunityPrivateClient(HttpClient http, IHttpContextAccessor
         var token = CreateMachineToken(tenant, audience);
         using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, new Uri(endpoint, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Add("X-Correlation-Id", CommunityHttp.Correlation(accessor));
+        // The lifecycle sweep asks for the association's status without a request of its own.
+        request.Headers.Add("X-Correlation-Id", accessor.HttpContext is null ? Guid.NewGuid().ToString("D") : CommunityHttp.Correlation(accessor));
         if (body is not null)
             request.Content = JsonContent.Create(body);
         try

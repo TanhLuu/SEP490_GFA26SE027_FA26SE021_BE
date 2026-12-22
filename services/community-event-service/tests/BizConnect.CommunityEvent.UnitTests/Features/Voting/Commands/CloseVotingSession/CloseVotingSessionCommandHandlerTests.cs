@@ -18,7 +18,7 @@ public sealed class CloseVotingSessionCommandHandlerTests
     private readonly TestClock clock = new();
 
     private Task<VotingDto> Close(CloseVotingSessionCommand request, CancellationToken ct = default) =>
-        new CloseVotingSessionCommandHandler(clock, access, boundary, unit, store).Handle(request, ct);
+        new CloseVotingSessionCommandHandler(clock, access, boundary, unit, store, new ActiveAssociation()).Handle(request, ct);
 
     [Trait("Type", "A")]
     [Fact]

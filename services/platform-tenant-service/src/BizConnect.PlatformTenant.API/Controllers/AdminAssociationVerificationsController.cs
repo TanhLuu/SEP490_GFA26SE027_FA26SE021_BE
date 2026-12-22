@@ -30,8 +30,8 @@ public sealed class AdminAssociationVerificationsController(IMediator mediator) 
     [HttpGet("api/admin/association-verifications")]
     public Task<PagedResponse<AssociationVerificationQueueItem>> Queue(
         [FromQuery] string? status, [FromQuery] DateTimeOffset? dueBy, CancellationToken ct,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        mediator.Send(new ListAssociationLegalQueueQuery(status, page, pageSize, dueBy), ct);
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] bool reviewOverdue = false) =>
+        mediator.Send(new ListAssociationLegalQueueQuery(status, page, pageSize, dueBy, reviewOverdue), ct);
     [HttpGet("api/admin/tenants/{tenantId:guid}/legal-verification")]
     public async Task<AssociationLegalView> Get(Guid tenantId, CancellationToken ct) => await mediator.Send(new GetAdminAssociationLegalQuery(tenantId), ct);
     [ProtectedDocumentPages]

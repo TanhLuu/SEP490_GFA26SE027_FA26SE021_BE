@@ -19,6 +19,8 @@ Action: `Deliver`.
 
 Thực hiện thao tác `Deliver` của `CompanyEmailDeliveriesController`. Luồng được xử lý bởi `DeliverEmailCommand`.
 
+`templateCode` nhận `MEMBERSHIP_RENEWAL_REMINDER`, `BUSINESS_REGISTRATION_APPROVED`, `BUSINESS_REGISTRATION_MORE_INFO`, `BUSINESS_REGISTRATION_CANCELLED`. Lời mời vào hiệp hội không còn gửi email (22/12/2026); tên route được giữ để không đổi cấu hình giữa các service. Email nhắc gia hạn mặc định không có liên kết: `actionUrl` là biến tùy chọn, dành cho mẫu SA đã tự sửa và trỏ tới trang `/mobile-app-only` của Web.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |

@@ -21,17 +21,19 @@ Trạng thái: `DRAFT → SUBMITTED → NEED_MORE_INFO → … → APPROVED | RE
 
 Phía hiệp hội (cả 2 cửa): `GET` (xem trạng thái, checklist, hồ sơ trước, toàn bộ giấy tờ đã nộp), `POST documents` (multipart `file`, `documentType`, `version` — bỏ `version` khi chưa có hồ sơ mở), `DELETE documents/{id}` `{version}`, `POST submit` `{version}`, `GET documents/{id}/view`.
 
-Phía SA: `GET api/admin/association-verifications?status=SUBMITTED|OPEN|…` (hàng đợi, cũ nhất trước), `POST …/{id}/approve|reject|request-more-info|cancel` `{version, reason?}` (từ chối, bổ sung, hủy cần lý do ≥ 5 ký tự), `POST api/admin/tenants/{tenantId}/legal-verification/reverification` `{documentTypes[1..10], reason, dueDays 1..90, severity NOTICE|SUSPEND}`, `POST …/{id}/suspend` `{version}` (chỉ khi xác minh lại có mức SUSPEND và đã quá hạn).
+Phía SA: `GET api/admin/association-verifications?status=SUBMITTED|OPEN|…&reviewOverdue=` (hàng đợi, chờ duyệt lâu nhất trước; `reviewOverdue=true` chỉ lấy hồ sơ chờ quá 7 ngày), `POST …/{id}/approve|reject|request-more-info|cancel` `{version, reason?}` (từ chối, bổ sung, hủy cần lý do ≥ 5 ký tự), `POST api/admin/tenants/{tenantId}/legal-verification/reverification` `{documentTypes[1..10], reason}` (hạn luôn 14 ngày; toàn loại bắt buộc hoặc toàn loại không bắt buộc, trộn thì 400 `LEGAL_DOCUMENT_GROUPS_MIXED`), `POST …/{id}/suspend` `{version}` (chỉ khi yêu cầu giấy tờ bắt buộc đã quá hạn).
 
 Quy tắc chính:
 
 - Tệp: PDF, PNG, JPEG đúng chữ ký nội dung, 12 byte–5 MB, tối đa 20 tệp mỗi hồ sơ; lưu ở kho tệp riêng `tenant-legal`, có SHA-256; SA và hiệp hội xem trong khung sandbox, không có nút tải.
 - Khi tải lên, mã, tên và mức bắt buộc của loại giấy tờ được chép vào hồ sơ: sửa/tắt danh mục sau đó không đổi lịch sử.
-- Gửi hồ sơ ban đầu cần đủ các loại đang bắt buộc với hiệp hội; xác minh lại cần đủ các loại SA yêu cầu, tải sau lần yêu cầu (hoặc sau lần "cần bổ sung" gần nhất).
+- Gửi hồ sơ ban đầu cần đủ các loại đang bắt buộc với hiệp hội; xác minh lại giấy tờ bắt buộc cần đủ các loại được yêu cầu, giấy tờ không bắt buộc cần ít nhất 1 tệp; tải sau lần yêu cầu (hoặc sau lần "cần bổ sung" gần nhất).
 - **Chặn mua gói:** chọn gói kỳ đầu trả `409 LEGAL_VERIFICATION_REQUIRED`; endpoint trạng thái thanh toán cho Billing trả `VERIFICATION_REQUIRED` với hiệp hội PENDING chưa được duyệt nên Billing từ chối tạo thanh toán (`TENANT_ON_HOLD`); hoàn tất khởi tạo cũng kiểm tra lại.
-- Xác minh lại quá hạn với mức `SUSPEND`: hệ thống tự tạm đình chỉ ở lần kiểm tra kế tiếp (10 phút một lần); SA vẫn có thể bấm tạm đình chỉ ngay (dùng luồng tạm đình chỉ hiện có, có lịch sử và thông báo).
+- Yêu cầu giấy tờ không bắt buộc quá hạn: hệ thống tự đóng, không đình chỉ, không nộp muộn được (409 `LEGAL_REQUEST_EXPIRED`).
+- Yêu cầu giấy tờ bắt buộc quá hạn: hệ thống tự tạm đình chỉ ở lần kiểm tra kế tiếp (2 phút một lần); SA vẫn có thể bấm tạm đình chỉ ngay (dùng luồng tạm đình chỉ hiện có, có lịch sử và thông báo).
 - Hiệp hội ACTIVE thiếu loại giấy tờ bắt buộc trong các hồ sơ đã APPROVED: hệ thống tự mở `REVERIFICATION` mức `SUSPEND`, hạn 14 ngày, đúng các loại còn thiếu (xem `required-document-enforcement.md`). Duyệt hoặc hủy yêu cầu đó thì khôi phục, nếu lần đình chỉ gần nhất đúng là do yêu cầu này.
 - Danh bạ hiệp hội `GET /platform-tenant/api/associations` có thêm `legalVerifiedAt`.
+- Khi đang khởi tạo, danh sách/chi tiết hiệp hội của SA (`onboarding`) và hồ sơ khởi tạo của AA (`activation.onboarding`) trả bước hiện tại, tính từ hồ sơ mới nhất đã gửi. `NEEDS_SUPPLEMENT` (sửa cùng hồ sơ) và `DOCUMENTS_REJECTED` (lập hồ sơ mới) kèm `reason`. Bản nháp hồ sơ mới chưa gửi không che kết quả lần trước. Xem [vòng đời hiệp hội](../../docs/VONG-DOI-HIEP-HOI.md).
 
 ## Yêu cầu thay đổi hồ sơ hiệp hội
 

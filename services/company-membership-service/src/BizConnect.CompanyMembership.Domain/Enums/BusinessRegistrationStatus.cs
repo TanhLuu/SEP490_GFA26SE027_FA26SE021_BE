@@ -8,5 +8,6 @@ public enum BusinessRegistrationStatus
     SUBMITTED,
     UNDER_REVIEW, // Historical records only.
     NEED_MORE_INFO,
-    APPROVED
+    APPROVED,
+    CANCELLED // Closed before approval; kept for history, never reopened.
 }

@@ -27,6 +27,5 @@
     <Protobuf Include="..\..\..\..\contracts\grpc\iam\v1\company_owner_access.proto" GrpcServices="Client" Link="Protos\company_owner_access.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\billing\v1\membership_fee.proto" GrpcServices="Client" Link="Protos\membership_fee.proto" />
     <Protobuf Include="..\..\..\..\contracts\grpc\ai\v1\ai_service.proto" GrpcServices="Client" Link="Protos\ai_service.proto" />
-    <Protobuf Include="..\..\..\..\contracts\grpc\notification\v1\email_delivery.proto" GrpcServices="Client" Link="Protos\email_delivery.proto" />
   </ItemGroup>
 </Project>

@@ -66,6 +66,9 @@ public sealed class NotificationSeedService(NotificationDbContext db, TimeProvid
                     target.ActivatedAt ??= now < target.CreatedAt ? target.CreatedAt : now;
                 }
             }
+            // Membership invitations are told in the app now; keep the old e-mail template and its history, but out of use.
+            foreach (var retired in await db.NotificationTemplates.Where(t => t.Code == "MEMBERSHIP_INVITATION_EMAIL" && t.Status == CatalogStatus.ACTIVE).ToListAsync(ct))
+                retired.Status = CatalogStatus.INACTIVE;
             // Never seed EmailConfiguration or a secret. Missing SMTP is an expected NOT_CONFIGURED state.
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);

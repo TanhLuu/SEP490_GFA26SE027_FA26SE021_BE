@@ -263,7 +263,8 @@ Schema `AssociationRegistrationResponse` (ví dụ):
     "tenantId": "11111111-1111-4111-8111-111111111111",
     "tenantStatus": "ACTIVE",
     "initialSubscriptionStatus": null,
-    "taxId": "0101248141"
+    "taxId": "0101248141",
+    "onboarding": null
   }
 }
 ```
@@ -307,6 +308,10 @@ Schema `AssociationRegistrationResponse` (ví dụ):
 | `activation.tenantStatus` | Trường `TenantStatus` của `AssociationRegistrationResponse` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` | `"ACTIVE"` |
 | `activation.initialSubscriptionStatus` | Trường `InitialSubscriptionStatus` của `AssociationRegistrationResponse` | `enum (string)` | Cho phép null | Giá trị: `PENDING_PAYMENT`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, `CANCELLED`, `EXPIRED` | `null` |
 | `activation.taxId` | Mã số thuế của hiệp hội do Super Admin nhập khi tạo (chỉ đọc) | `string` | Cho phép null | Xem Validation | `"0101248141"` |
+| `activation.onboarding` | Bước khởi tạo hiện tại, máy chủ tính khi đọc; null khi hiệp hội đã hoạt động, bị đình chỉ hoặc đã đóng | `OnboardingProgress` | Cho phép null | Chỉ để hiển thị | `Xem JSON mẫu` |
+| `activation.onboarding.step` | Bước hiện tại | `enum (string)` | Không nullable theo kiểu | Giá trị: `AWAITING_DOCUMENTS`, `AWAITING_REVIEW`, `NEEDS_SUPPLEMENT`, `DOCUMENTS_REJECTED`, `AWAITING_PLAN`, `AWAITING_PAYMENT`, `ACTIVATING`, `ACTIVATION_DELAYED` | `"NEEDS_SUPPLEMENT"` |
+| `activation.onboarding.reason` | Lý do nền tảng yêu cầu bổ sung hoặc từ chối hồ sơ | `string` | Cho phép null | Chỉ có ở `NEEDS_SUPPLEMENT`, `DOCUMENTS_REJECTED` | `"Giấy phép bị mờ"` |
+| `activation.onboarding.paidAt` | Thời điểm xác nhận thanh toán kỳ đầu | `string (ISO-8601)` | Cho phép null | Chỉ có ở `ACTIVATING`, `ACTIVATION_DELAYED` | `null` |
 
 ### Validation
 

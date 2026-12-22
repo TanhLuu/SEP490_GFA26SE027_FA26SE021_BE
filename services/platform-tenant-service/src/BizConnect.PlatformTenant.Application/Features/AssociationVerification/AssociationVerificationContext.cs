@@ -65,7 +65,7 @@ public abstract class AssociationVerificationContext(IAssociationVerificationRea
         var open = cases.FirstOrDefault(x => x.IsOpen());
         var current = open ?? cases.FirstOrDefault();
         var openDocuments = open is null ? [] : documents.Where(d => d.VerificationId == open.VerificationId && d.RemovedAt == null).ToArray();
-        var checklist = (open?.Kind == AssociationVerificationKind.REVERIFICATION ? open.RequestedDocumentTypes.Select(code => types.FirstOrDefault(t => t.Code == code) ?? new AssociationDocumentType(code, openDocuments.FirstOrDefault(d => d.DocumentTypeCode == code)?.DocumentTypeName ?? code, null, true)).Select(t => t with { Required = true }) : types).Select(t => new AssociationDocumentChecklistItem(t.Code, t.Name, t.Description, t.Required, openDocuments.Any(d => d.DocumentTypeCode == t.Code))).ToArray();
+        var checklist = (open?.Kind == AssociationVerificationKind.REVERIFICATION ? open.RequestedDocumentTypes.Select(code => types.FirstOrDefault(t => t.Code == code) ?? new AssociationDocumentType(code, openDocuments.FirstOrDefault(d => d.DocumentTypeCode == code)?.DocumentTypeName ?? code, null, true)).Select(t => t with { Required = open.Severity == AssociationVerificationSeverity.SUSPEND }) : types).Select(t => new AssociationDocumentChecklistItem(t.Code, t.Name, t.Description, t.Required, openDocuments.Any(d => d.DocumentTypeCode == t.Code))).ToArray();
         var verifiedAt = cases.Where(x => x.Status == APPROVED).Max(x => x.DecidedAt);
         // Everything the association has sent for review: dossier files, then evidence attached to its profile change
         // requests. Files not sent yet are left out; files removed after review stay, marked as removed.
@@ -85,7 +85,19 @@ public abstract class AssociationVerificationContext(IAssociationVerificationRea
             StatusNotice(tenant, reason, now);
     }
 
-    protected Task WriteAsync(Guid tenantId, Func<Tenant, DateTimeOffset, Task> work, CancellationToken ct) => writer.InLockAsync(tenantId, tenant => work(tenant ?? throw new NotFoundException("Association was not found."), clock.GetUtcNow()), ct);
+    /// <summary>An optional request ends at its deadline, even in the minutes before the platform closes it.</summary>
+    protected static void RequireNotExpired(LegalVerificationCase item, DateTimeOffset now)
+    {
+        if (item.Kind == AssociationVerificationKind.REVERIFICATION && item.Severity != AssociationVerificationSeverity.SUSPEND && item.IsOverdue(now))
+            throw Rule("LEGAL_REQUEST_EXPIRED");
+    }
+
+    protected Task WriteAsync(Guid tenantId, Func<Tenant, DateTimeOffset, Task> work, CancellationToken ct) => writer.InLockAsync(tenantId, tenant =>
+    {
+        if ((tenant ?? throw new NotFoundException("Association was not found.")).Status is TenantStatus.CLOSING or TenantStatus.CLOSED)
+            throw new ConflictException("Hiệp hội đã đóng nên hồ sơ pháp lý chỉ còn để xem.", "TENANT_CLOSED");
+        return work(tenant, clock.GetUtcNow());
+    }, ct);
     protected Task<LegalVerificationCase?> OpenAsync(Guid tenantId, CancellationToken ct, bool tracking = true) => reader.OpenAsync(tenantId, tracking, ct);
     protected Task<bool> IsApprovedAsync(Guid tenantId, CancellationToken ct) => reader.ApprovedAsync(tenantId, ct);
     protected async Task<AssociationLegalView> ReadLegalViewAsync(Guid tenantId, CancellationToken ct) => await ViewAsync(tenantId, await catalog.ListAsync(ct), ct);

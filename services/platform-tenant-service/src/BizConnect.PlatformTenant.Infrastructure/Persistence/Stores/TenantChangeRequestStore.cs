@@ -11,14 +11,20 @@ using BizConnect.PlatformTenant.Infrastructure.Persistence.Configurations;
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 public sealed class TenantChangeRequestStore(PlatformTenantDbContext db) : ITenantChangeRequestStore
 {
-    public async Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, TenantChangeRequestStatus? status, CancellationToken ct)
+    public async Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, TenantChangeRequestStatus? status, CancellationToken ct, DateTimeOffset? submittedBefore = null)
     {
         var query = db.TenantChangeRequests.AsNoTracking();
         if (tenantId is not null)
             query = query.Where(x => x.TenantId == tenantId);
         if (status is not null)
             query = query.Where(x => x.Status == status);
-        return await query.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.RequestId).Take(100).ToArrayAsync(ct);
+        // SubmittedAt is the latest submission, so a resubmission starts the wait again.
+        if (submittedBefore is not null)
+            query = query.Where(x => x.Status == TenantChangeRequestStatus.SUBMITTED && x.SubmittedAt < submittedBefore);
+        var ordered = tenantId is null
+            ? query.OrderBy(x => x.Status == TenantChangeRequestStatus.SUBMITTED ? 0 : 1).ThenBy(x => x.Status == TenantChangeRequestStatus.SUBMITTED ? x.SubmittedAt : null).ThenByDescending(x => x.UpdatedAt)
+            : query.OrderByDescending(x => x.UpdatedAt);
+        return await ordered.ThenBy(x => x.RequestId).Take(100).ToArrayAsync(ct);
     }
 
     public Task<TenantChangeRequest?> FindAsync(Guid requestId, CancellationToken ct) => db.TenantChangeRequests.AsNoTracking().SingleOrDefaultAsync(x => x.RequestId == requestId, ct);

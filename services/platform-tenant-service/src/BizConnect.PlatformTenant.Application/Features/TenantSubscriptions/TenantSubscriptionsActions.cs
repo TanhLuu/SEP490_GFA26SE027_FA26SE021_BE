@@ -19,8 +19,6 @@ public sealed class TenantSubscriptionsActions(ISubscriptionReadStore reads, ISu
             return await sessions.InTransactionAsync(async () =>
             {
                 var tenant = RequiredTenant(await writes.LockTenantAsync(tenantId, ct));
-                if (tenant.Status == TenantStatus.SUSPENDED)
-                    throw new ConflictException("Subscription changes are unavailable while the Tenant is suspended.");
                 var term = tenant.Subscriptions.SingleOrDefault(s => s.SubscriptionId == subscriptionId) ?? throw new NotFoundException("Subscription was not found in this Tenant.");
                 // Recheck after locking: a sweep must not cancel a term whose payment just activated it.
                 if (overdueOnly)
@@ -65,7 +63,7 @@ public sealed class TenantSubscriptionsActions(ISubscriptionReadStore reads, ISu
     public Task<SubscriptionChangeResponse> PurchaseSubscriptionAsync(Guid tenantId, Guid targetPlanVersionId, SubscriptionOperation operation, DateTimeOffset now, CancellationToken ct, bool activateImmediately, Guid? expectedSubscriptionId = null) => sessions.InTransactionAsync<SubscriptionChangeResponse>(async () =>
     {
         var tenant = RequiredTenant(await writes.LockTenantAsync(tenantId, ct));
-        EnsureCanPurchase(tenant);
+        EnsureCanPurchase(tenant, operation);
         var effective = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now);
         var current = effective ?? (operation == SubscriptionOperation.RENEW ? RenewalReference(tenant, now) : null) ?? throw new ConflictException("A current or completed subscription is required for renewal.");
         PlanVersion target;

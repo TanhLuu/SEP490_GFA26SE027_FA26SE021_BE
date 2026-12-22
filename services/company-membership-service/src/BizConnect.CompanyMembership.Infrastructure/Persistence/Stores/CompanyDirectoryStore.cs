@@ -32,7 +32,7 @@ public sealed class CompanyDirectoryStore(CompanyMembershipDbContext db, Company
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-            var taxIndex = CompanyPersonalData.Index(search.Trim());
+            var taxIndex = CompanyPersonalData.SearchIndex(search);
             query = query.Where(c => EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || EF.Functions.ILike(c.LegalName, pattern, "\\") || EF.Functions.ILike(c.DisplayName, pattern, "\\"));
         }
 

@@ -150,7 +150,7 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
             query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var taxIndex = CompanyPersonalData.Index(search.Trim());
+            var taxIndex = CompanyPersonalData.SearchIndex(search);
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId && (EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
         }
 

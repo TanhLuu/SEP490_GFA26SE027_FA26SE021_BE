@@ -10,9 +10,13 @@ public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimePro
         ? ReadTenantStatusAsync(tenant, ct)
         : concurrent.ReadAsync(tenant, () => ReadTenantStatusAsync(tenant, ct), ct);
 
-    private async Task<string> ReadTenantStatusAsync(Guid tenant, CancellationToken ct)
+    private async Task<string> ReadTenantStatusAsync(Guid tenant, CancellationToken ct) => (await ReadStandingAsync(tenant, false, ct)).Status;
+
+    public Task<TenantStanding> StandingAsync(Guid tenant, CancellationToken ct) => ReadStandingAsync(tenant, true, ct);
+
+    private async Task<TenantStanding> ReadStandingAsync(Guid tenant, bool interruptions, CancellationToken ct)
     {
-        using var body = await client.ReadCommunityTenantStatusAsync(tenant, ct);
+        using var body = await client.ReadCommunityTenantStatusAsync(tenant, interruptions, ct);
         try
         {
             var root = body.RootElement;
@@ -25,7 +29,12 @@ public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimePro
             var status = root.GetProperty("tenantStatus").GetString();
             if (status is not ("ACTIVE" or "SUSPENDED" or "PENDING" or "PROVISIONING" or "CLOSING" or "CLOSED" or "NOT_FOUND"))
                 throw new ExternalDependencyUnavailableException();
-            return status;
+            // An answer without the asked history is no answer: the caller must not take it for "never interrupted".
+            if (!interruptions)
+                return new(status, []);
+            return new(status, root.GetProperty("interruptions").EnumerateArray().Select(x => new TenantInterruption(x.GetProperty("from").GetDateTimeOffset(),
+                x.GetProperty("to") is { ValueKind: not JsonValueKind.Null } to ? to.GetDateTimeOffset() : null)).ToArray(),
+                root.GetProperty("lastClosedAt") is { ValueKind: not JsonValueKind.Null } closed ? closed.GetDateTimeOffset() : null);
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

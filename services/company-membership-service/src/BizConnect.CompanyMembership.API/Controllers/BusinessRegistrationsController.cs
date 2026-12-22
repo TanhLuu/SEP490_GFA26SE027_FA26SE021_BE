@@ -1,3 +1,4 @@
+using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.CancelRegistration;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.CreateRegistration;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.EditRegistration;
 using BizConnect.CompanyMembership.Application.Features.Registrations.Commands.TransitionRegistration;
@@ -37,6 +38,9 @@ public sealed class BusinessRegistrationsController(IMediator mediator) : Contro
     public Task<RegistrationView> Submit(Guid registrationId, VersionCommand input, CancellationToken ct) => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.SUBMITTED, new ReviewCommand { Version = input.Version }, false, false), ct);
     [HttpPost("{registrationId:guid}/resubmit")]
     public Task<RegistrationView> Resubmit(Guid registrationId, VersionCommand input, CancellationToken ct) => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.SUBMITTED, new ReviewCommand { Version = input.Version }, false, true), ct);
+    // The applicant withdraws a registration that is not approved yet; the tax ID and the account can register again.
+    [HttpPost("{registrationId:guid}/cancel")]
+    public Task<RegistrationView> Cancel(Guid registrationId, VersionCommand input, CancellationToken ct) => mediator.Send(new CancelRegistrationCommand(registrationId, new ReviewCommand { Version = input.Version }, false), ct);
     [HttpGet("{registrationId:guid}/history")]
     public Task<IReadOnlyList<BusinessRegistrationHistoryView>> History(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationHistoryQuery(registrationId, false), ct);
     [HttpGet("{registrationId:guid}/documents")]
@@ -48,7 +52,7 @@ public sealed class BusinessRegistrationsController(IMediator mediator) : Contro
 public sealed class AdminBusinessRegistrationsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
-    public Task<RegistrationPage> List(CancellationToken ct, [FromQuery] BusinessRegistrationStatus? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => mediator.Send(new ListRegistrationsQuery(status, search, page, pageSize), ct);
+    public Task<RegistrationPage> List(CancellationToken ct, [FromQuery] BusinessRegistrationStatus? status = null, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] bool reviewOverdue = false) => mediator.Send(new ListRegistrationsQuery(status, search, page, pageSize, reviewOverdue), ct);
     [HttpGet("{registrationId:guid}")]
     public Task<RegistrationView> Get(Guid registrationId, CancellationToken ct) => mediator.Send(new GetRegistrationQuery(registrationId, true), ct);
     [HttpGet("{registrationId:guid}/history")]
@@ -59,4 +63,7 @@ public sealed class AdminBusinessRegistrationsController(IMediator mediator) : C
     public Task<RegistrationView> MoreInfo(Guid registrationId, ReviewCommand input, CancellationToken ct) => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.NEED_MORE_INFO, input, true, false), ct);
     [HttpPost("{registrationId:guid}/approve")]
     public Task<RegistrationView> Approve(Guid registrationId, VersionCommand input, CancellationToken ct) => mediator.Send(new TransitionRegistrationCommand(registrationId, BusinessRegistrationStatus.APPROVED, new ReviewCommand { Version = input.Version }, true, false), ct);
+    // Only for a misused identity (for example a tax ID held by someone else); a reason is required.
+    [HttpPost("{registrationId:guid}/cancel")]
+    public Task<RegistrationView> Cancel(Guid registrationId, ReviewCommand input, CancellationToken ct) => mediator.Send(new CancelRegistrationCommand(registrationId, input, true), ct);
 }

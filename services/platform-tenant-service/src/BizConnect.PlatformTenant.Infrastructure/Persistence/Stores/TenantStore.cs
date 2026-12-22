@@ -15,12 +15,12 @@ public sealed partial class TenantStore(PlatformTenantDbContext dbContext) : ITe
                 tenant.Profile != null && tenant.Profile.DisplayName != "" ? tenant.Profile.DisplayName : tenant.LegalName))
             .ToArrayAsync(cancellationToken);
 
-    public async Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int pageSize, CancellationToken cancellationToken, string? search = null)
+    public async Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(IReadOnlyCollection<TenantStatus> statuses, int page, int pageSize, CancellationToken cancellationToken, string? search = null)
     {
         var query = TenantSummaryQuery();
-        if (status.HasValue)
+        if (statuses.Count > 0)
         {
-            query = query.Where(tenant => tenant.Status == status.Value);
+            query = query.Where(tenant => statuses.Contains(tenant.Status));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -44,7 +44,8 @@ public sealed partial class TenantStore(PlatformTenantDbContext dbContext) : ITe
         }
 
         var sourceRegistrationIds = await GetSourceRegistrationIdsAsync(pageItems.Select(tenant => tenant.TenantId).ToArray(), cancellationToken);
-        return (pageItems.Select(tenant => new TenantReadResult(tenant, sourceRegistrationIds.GetValueOrDefault(tenant.TenantId))).ToArray(), totalCount);
+        var onboarding = await OnboardingQueries.ReadAsync(dbContext, pageItems.Select(tenant => (tenant.TenantId, tenant.Status)), cancellationToken);
+        return (pageItems.Select(tenant => new TenantReadResult(tenant, sourceRegistrationIds.GetValueOrDefault(tenant.TenantId), onboarding.GetValueOrDefault(tenant.TenantId))).ToArray(), totalCount);
     }
 
     public async Task<TenantReadResult?> GetDetailsAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -56,7 +57,8 @@ public sealed partial class TenantStore(PlatformTenantDbContext dbContext) : ITe
         }
 
         var sourceRegistrationId = await dbContext.AssociationRegistrations.AsNoTracking().Where(registration => registration.ApprovedTenantId == tenantId).Select(registration => (Guid? )registration.AssociationRegistrationId).SingleOrDefaultAsync(cancellationToken);
-        return new TenantReadResult(tenant, sourceRegistrationId);
+        var onboarding = await OnboardingQueries.ReadAsync(dbContext, [(tenant.TenantId, tenant.Status)], cancellationToken);
+        return new TenantReadResult(tenant, sourceRegistrationId, onboarding.GetValueOrDefault(tenantId));
     }
 
     private async Task<Dictionary<Guid, Guid>> GetSourceRegistrationIdsAsync(IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken)

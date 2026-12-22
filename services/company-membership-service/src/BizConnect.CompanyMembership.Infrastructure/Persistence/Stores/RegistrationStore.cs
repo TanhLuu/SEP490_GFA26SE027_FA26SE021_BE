@@ -13,32 +13,43 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 /// <summary>Runs in the request's association scope held by <see cref="CompanyStore"/>.</summary>
 public sealed class RegistrationStore(CompanyMembershipDbContext db) : IRegistrationStore
 {
-    public async Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct)
+    public async Task<RegistrationPage> RegistrationsAsync(BusinessRegistrationStatus? status, string? search, int page, int pageSize, CancellationToken ct, DateTimeOffset? submittedBefore = null)
     {
         var query = db.BusinessRegistrations.AsNoTracking().AsQueryable();
         if (status is not null)
             query = query.Where(x => x.Status == status);
-        else
+        // Without a search this is the review queue; a search looks through every registration, drafts included,
+        // so a tax ID can be traced to whoever holds it and to every other registration that carries it.
+        else if (string.IsNullOrWhiteSpace(search))
             query = query.Where(x => x.Status == BusinessRegistrationStatus.SUBMITTED || x.Status == BusinessRegistrationStatus.NEED_MORE_INFO);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var taxIndex = CompanyPersonalData.Index(search.Trim());
-            query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId && (EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
+            var pattern = "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var taxIndex = CompanyPersonalData.SearchIndex(search);
+            query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId && (EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || EF.Functions.ILike(c.LegalName, pattern, "\\") || EF.Functions.ILike(c.DisplayName, pattern, "\\"))));
         }
 
-        var total = await query.CountAsync(ct);
+        // SubmittedAt is the first submission; the platform's wait counts from the latest one, kept in the history.
+        var waiting = query.Select(x => new
+        {
+            registration = x,
+            last = db.BusinessRegistrationHistories.Where(h => h.RegistrationId == x.RegistrationId && h.ToStatus == BusinessRegistrationStatus.SUBMITTED).Max(h => (DateTimeOffset?)h.ChangedAt) ?? x.SubmittedAt
+        });
+        if (submittedBefore is not null)
+            waiting = waiting.Where(x => x.registration.Status == BusinessRegistrationStatus.SUBMITTED && x.last < submittedBefore);
+        var total = await waiting.CountAsync(ct);
         var items = await (
-            from registration in query
-            join company in db.Companies.AsNoTracking()on registration.CompanyId equals company.CompanyId
-            orderby registration.CreatedAt descending, registration.RegistrationId
-            select new RegistrationItem(registration.RegistrationId, registration.CompanyId, company.LegalName, company.DisplayName, registration.Status, registration.SubmittedAt, registration.CreatedAt)).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
+            from row in waiting
+            join company in db.Companies.AsNoTracking()on row.registration.CompanyId equals company.CompanyId
+            orderby row.registration.Status == BusinessRegistrationStatus.SUBMITTED ? 0 : 1, row.registration.Status == BusinessRegistrationStatus.SUBMITTED ? row.last : null, row.registration.CreatedAt descending, row.registration.RegistrationId
+            select new RegistrationItem(row.registration.RegistrationId, row.registration.CompanyId, company.LegalName, company.DisplayName, company.TaxId, row.registration.Status, row.registration.SubmittedAt, row.registration.CreatedAt, row.last)).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
         return new(items, page, pageSize, total);
     }
 
     public Task<bool> TaxIdInUseAsync(string taxId, Guid? exceptCompanyId, CancellationToken ct)
     {
         var index = CompanyPersonalData.Index(taxId);
-        return db.Companies.AnyAsync(c => EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == index && (exceptCompanyId == null || c.CompanyId != exceptCompanyId), ct);
+        return db.Companies.AnyAsync(c => EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == index && c.TaxIdReserved && (exceptCompanyId == null || c.CompanyId != exceptCompanyId), ct);
     }
 
     public async Task<MyRegistrationPage> MyRegistrationsAsync(Guid applicantAccountId, BusinessRegistrationStatus? status, int page, int pageSize, CancellationToken ct)

@@ -17,7 +17,7 @@ public sealed class GetSubscriptionRenewalPreviewQueryHandler(ISubscriptionReadS
         return sessions.InTransactionAsync(async () =>
         {
             var tenant = await reads.TenantAsync(tenantId, ct) ?? throw new NotFoundException("Không tìm thấy hiệp hội.");
-            EnsureCanPurchase(tenant);
+            EnsureCanPurchase(tenant, Domain.Enums.SubscriptionOperation.RENEW);
             var current = RenewalReference(tenant, now);
             var target = RequiredRenewalTarget(await reads.RenewalTargetAsync(current.PlanVersion.PlanId, now, ct));
             var original = await reads.VersionDetailsAsync(current.PlanVersionId, ct);

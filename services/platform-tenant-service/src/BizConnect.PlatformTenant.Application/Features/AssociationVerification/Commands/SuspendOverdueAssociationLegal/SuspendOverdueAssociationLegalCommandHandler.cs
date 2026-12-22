@@ -10,13 +10,15 @@ using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.SuspendOverdueAssociationLegal;
 public sealed class SuspendOverdueAssociationLegalCommandHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<SuspendOverdueAssociationLegalCommand, AssociationLegalView>
 {
-    public Task<AssociationLegalView> Handle(SuspendOverdueAssociationLegalCommand request, CancellationToken ct)
+    public async Task<AssociationLegalView> Handle(SuspendOverdueAssociationLegalCommand request, CancellationToken ct)
     {
         var verificationId = request.verificationId;
         var input = request.input;
-        return DecideAsync(verificationId, new AssociationVerificationDecision { Version = input.Version }, (current, tenant, now) =>
+        Platform();
+        var types = await catalog.ListAsync(ct);
+        return await DecideAsync(verificationId, new AssociationVerificationDecision { Version = input.Version }, (current, tenant, now) =>
         {
-            if (current.Kind != AssociationVerificationKind.REVERIFICATION || current.Severity != AssociationVerificationSeverity.SUSPEND || !current.IsOverdue(now) || current.SuspendedByCase)
+            if (current.Kind != AssociationVerificationKind.REVERIFICATION || current.Severity != AssociationVerificationSeverity.SUSPEND || !current.IsOverdue(now) || current.SuspendedByCase || RequiredTypes(current.RequestedDocumentTypes, types).Length == 0)
                 throw Rule("LEGAL_VERIFICATION_NOT_OVERDUE");
             if (tenant.Status != TenantStatus.ACTIVE)
                 throw Rule("TENANT_NOT_ACTIVE");

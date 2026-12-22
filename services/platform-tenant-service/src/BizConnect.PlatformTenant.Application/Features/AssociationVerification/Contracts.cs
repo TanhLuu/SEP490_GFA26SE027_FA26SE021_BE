@@ -34,7 +34,7 @@ public sealed record AssociationVerificationView(LegalVerificationCase Verificat
 public sealed record AssociationSubmittedDocumentView(string Source, Guid SourceId, string SourceStatus, Guid FileId, string? DocumentTypeCode, string? DocumentTypeName, string FileName, string ContentType, int Size, DateTimeOffset UploadedAt, DateTimeOffset? RemovedAt = null);
 /// <summary>Everything an association (or the Super Admin) sees about its legal standing.</summary>
 public sealed record AssociationLegalView(Guid TenantId, string TenantName, string TenantStatus, DateTimeOffset? VerifiedAt, bool CanPurchase, AssociationVerificationView? Current, IReadOnlyList<AssociationDocumentChecklistItem> Checklist, IReadOnlyList<AssociationVerificationView> Previous, IReadOnlyList<AssociationSubmittedDocumentView> SubmittedDocuments, string? TaxId = null);
-public sealed record AssociationVerificationQueueItem(Guid VerificationId, Guid TenantId, string TenantName, string TenantStatus, AssociationVerificationKind Kind, AssociationVerificationStatus Status, DateTimeOffset? SubmittedAt, DateTimeOffset? DueAt, bool Overdue, int DocumentCount, DateTimeOffset UpdatedAt);
+public sealed record AssociationVerificationQueueItem(Guid VerificationId, Guid TenantId, string TenantName, string TenantStatus, AssociationVerificationKind Kind, AssociationVerificationStatus Status, DateTimeOffset? SubmittedAt, DateTimeOffset? DueAt, bool Overdue, int DocumentCount, DateTimeOffset UpdatedAt, AssociationVerificationSeverity? Severity = null, DateTimeOffset? DecidedAt = null);
 public sealed record AssociationLegalBadge(Guid TenantId, bool Verified, DateTimeOffset? VerifiedAt, bool ReverificationOverdue);
 public sealed record AssociationVerificationFile(string FileName, string ContentType, byte[] Content);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -66,6 +66,8 @@ public sealed class AssociationVerificationDecision
     public string? Reason { get; init; }
 }
 
+/// <summary>The deadline is always 14 days, and the documents decide whether missing it suspends the association: all
+/// required or all optional, never both.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class AssociationReverificationRequest
 {
@@ -74,10 +76,6 @@ public sealed class AssociationReverificationRequest
 
     [Required, StringLength(1000, MinimumLength = 5)]
     public string Reason { get; init; } = "";
-
-    [Range(1, 14)]
-    public int DueDays { get; init; } = 14;
-    public AssociationVerificationSeverity Severity { get; init; } = AssociationVerificationSeverity.NOTICE;
 }
 
 // Primitive persistence ports. Authorization, legal transitions, notices and file policy belong to handlers.
@@ -90,9 +88,11 @@ public interface IAssociationVerificationReader
     Task<LegalVerificationCase?> CaseAsync(Guid id, bool tracking, CancellationToken ct);
     Task<LegalVerificationCase?> OpenAsync(Guid tenantId, bool tracking, CancellationToken ct);
     Task<LegalVerificationCase[]> CasesAsync(Guid tenantId, CancellationToken ct);
-    Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct);
+    Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct, DateTimeOffset? submittedBefore = null);
     Task<DateTimeOffset?> VerifiedAtAsync(Guid tenantId, CancellationToken ct);
     Task<bool> ApprovedAsync(Guid tenantId, CancellationToken ct);
+    /// <summary>Every approved dossier, however many came after it (<see cref="CasesAsync"/> returns only recent ones).</summary>
+    Task<Guid[]> ApprovedIdsAsync(Guid tenantId, CancellationToken ct);
     /// <summary>Whether an association other than <paramref name="exceptTenantId"/> holds this (normalized) tax ID.</summary>
     Task<bool> TaxIdTakenAsync(string taxId, Guid exceptTenantId, CancellationToken ct);
 }

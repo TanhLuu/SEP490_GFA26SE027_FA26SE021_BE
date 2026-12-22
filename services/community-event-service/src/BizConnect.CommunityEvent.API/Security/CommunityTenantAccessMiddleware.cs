@@ -2,10 +2,12 @@ using BizConnect.CommunityEvent.Application.Common;
 
 namespace BizConnect.CommunityEvent.API.Security;
 
-/// <summary>Consumer content needs an active association; its staff retain historical reads.</summary>
+/// <summary>Consumer content needs an active association; its staff retain historical reads, and its admin the few
+/// changes marked <see cref="AllowWhileSuspendedAttribute"/>. A member keeps reading its own registrations
+/// (<see cref="AllowOwnRegistrationReadAttribute"/>).</summary>
 public sealed class CommunityTenantAccessMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context, ICurrentActor actor, ICommunityPackagePolicy policy)
+    public async Task InvokeAsync(HttpContext context, ICurrentActor actor, ICommunityPackagePolicy policy, InactiveAssociationAccess access)
     {
         var path = context.Request.Path;
         if (HttpMethods.IsOptions(context.Request.Method)
@@ -24,12 +26,21 @@ public sealed class CommunityTenantAccessMiddleware(RequestDelegate next)
         if (publicContent || actor.IsAuthenticated && actor.Role == "BUSINESS_OWNER")
         {
             context.Response.Headers.CacheControl = "no-store";
-            if (await policy.TenantStatusAsync(tenant, context.RequestAborted) != "ACTIVE")
-                throw new ForbiddenException("TENANT_NOT_ACTIVE");
+            var status = await policy.TenantStatusAsync(tenant, context.RequestAborted);
+            if (status != "ACTIVE")
+            {
+                if (publicContent || !read || status is not ("SUSPENDED" or "CLOSING" or "CLOSED")
+                    || context.GetEndpoint()?.Metadata.GetMetadata<AllowOwnRegistrationReadAttribute>() is null)
+                    throw new ForbiddenException("TENANT_NOT_ACTIVE");
+                access.LimitToOwnRegistration();
+            }
         }
         else if (management && !read)
         {
-            await policy.RequireOperationalAsync(tenant, context.RequestAborted);
+            var settling = actor.Role == "ASSOCIATION_ADMIN" && context.GetEndpoint()?.Metadata.GetMetadata<AllowWhileSuspendedAttribute>() is not null
+                && await policy.TenantStatusAsync(tenant, context.RequestAborted) == "SUSPENDED";
+            if (!settling)
+                await policy.RequireOperationalAsync(tenant, context.RequestAborted);
         }
 
         await next(context);

@@ -27,7 +27,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         requests.Returns(false);
         var clock = new TestClock { Now = now };
 
-        await new AdvanceEventLifecycleCommandHandler(store, store, billing, store, new TestUnit(), requests, clock).Handle(new(TestData.Tenant, e.EventId, now), default);
+        await new AdvanceEventLifecycleCommandHandler(store, store, billing, store, new TestUnit(), requests, clock, new ActiveAssociation()).Handle(new(TestData.Tenant, e.EventId, now), default);
         return (store, r, billing);
     }
 
@@ -43,7 +43,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         var unit = new TestUnit();
         var requests = new TestRequests();
         requests.Returns(false);
-        var handler = new AdvanceEventLifecycleCommandHandler(store, store, billing, store, unit, requests, new TestClock());
+        var handler = new AdvanceEventLifecycleCommandHandler(store, store, billing, store, unit, requests, new TestClock(), new ActiveAssociation());
         var command = new AdvanceEventLifecycleCommand(TestData.Tenant, e.EventId, TestData.Now);
 
         await Assert.ThrowsAsync<TimeoutException>(() => handler.Handle(command, default));
@@ -74,7 +74,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         var requests = new TestRequests();
         requests.Returns(false);
         var unit = new TestUnit();
-        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, unit, requests, new TestClock { Now = now }).Handle(new(TestData.Tenant, e.EventId, now), default);
+        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, unit, requests, new TestClock { Now = now }, new ActiveAssociation()).Handle(new(TestData.Tenant, e.EventId, now), default);
         return unit;
     }
 
@@ -102,7 +102,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         var requests = new TestRequests();
         requests.Returns(false);
 
-        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, new TestUnit(), requests, new TestClock { Now = e.EndsAt }).Handle(new(TestData.Tenant, e.EventId, e.EndsAt), default);
+        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, new TestUnit(), requests, new TestClock { Now = e.EndsAt }, new ActiveAssociation()).Handle(new(TestData.Tenant, e.EventId, e.EndsAt), default);
 
         Assert.Equal(EventStatus.COMPLETED, e.Status);
     }
@@ -119,7 +119,7 @@ public sealed class AdvanceEventLifecycleCommandHandlerTests
         requests.Returns(false);
         var now = e.EndsAt;
 
-        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, new TestUnit(), requests, new TestClock { Now = now }).Handle(new(TestData.Tenant, e.EventId, now), default);
+        await new AdvanceEventLifecycleCommandHandler(store, store, new EventBoundary(), store, new TestUnit(), requests, new TestClock { Now = now }, new ActiveAssociation()).Handle(new(TestData.Tenant, e.EventId, now), default);
 
         Assert.Equal((EventStatus.CLOSED, EventRegistrationStatus.PENDING_PAYMENT), (e.Status, r.Status));
     }

@@ -32,7 +32,7 @@ public sealed class TakeVoterListCommandHandlerTests
     }
 
     private Task<VotingDto> Take(Guid id, IVotingEligibilityProvider? directory = null) =>
-        new TakeVoterListCommandHandler(store, directory ?? boundary, clock, access, boundary, unit, NullLogger<TakeVoterListCommandHandler>.Instance).Handle(new(TestData.Tenant, id), default);
+        new TakeVoterListCommandHandler(store, directory ?? boundary, clock, access, boundary, unit, new ActiveAssociation(), NullLogger<TakeVoterListCommandHandler>.Instance).Handle(new(TestData.Tenant, id), default);
 
     /// <summary>Opened ahead of its start; <paramref name="started"/> moves the clock to the start time.</summary>
     private VotingSession ScheduledSession(bool started = true)

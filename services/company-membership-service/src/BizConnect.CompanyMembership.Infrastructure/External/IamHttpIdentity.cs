@@ -124,6 +124,8 @@ public sealed class IamHttpIdentity(HttpClient client, string? baseUrl, IConfigu
         try
         {
             var response = await iamClient.GetCompanyAccessAsync(new GetCompanyAccessRequest(), headers, deadline: DateTime.UtcNow.Add(client.Timeout), cancellationToken: ct);
+            // An association administrator's account stays bound to its association, so IAM would refuse it as an owner at approval.
+            Rules.Require(!response.AdministersAssociation, 409, "ACCOUNT_ADMINISTERS_ASSOCIATION");
             if (!response.HasAccess)
                 return false;
             if (response.ScopeType != "COMPANY" || !Guid.TryParse(response.ScopeId, out var companyId) || companyId == Guid.Empty)
