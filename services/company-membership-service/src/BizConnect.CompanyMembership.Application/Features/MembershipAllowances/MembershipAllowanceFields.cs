@@ -13,6 +13,8 @@ public static class MembershipAllowanceFields
         if (rule.IsConcurrent)
             return (member.CreatedAt, null);
         var month = BizConnect.Time.VietnamTime.Month(now);
-        return (month.Start, month.End);
+        // Approval clears ActivatedAt on rejoin. Payment sets it once, renewals preserve it.
+        var start = member.ActivatedAt is { } activated && activated > month.Start ? activated : month.Start;
+        return (start, month.End);
     }
 }
