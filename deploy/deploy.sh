@@ -231,7 +231,8 @@ initialize_stack() {
     for attempt in 1 2 3; do
         compose up -d --pull missing --remove-orphans --no-recreate && return 0
         # Retry only a transient readiness failure, never bad configuration.
-        if [ "$attempt" = 3 ] || ! compose ps --format '{{.Health}}' | grep -Fx unhealthy >/dev/null; then
+        # Autoheal can restart the dependency between Compose failing and ps.
+        if [ "$attempt" = 3 ] || ! compose ps -a --format '{{.Status}}' | grep -Ei 'unhealthy|health: starting|restarting' >/dev/null; then
             return 1
         fi
         log "unhealthy dependency during initialization, retrying in 20s (attempt $attempt/3)"

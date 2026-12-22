@@ -108,12 +108,24 @@ cmd_status() {
     local ids
     ids=$(compose ps --status running -q)
     if [ -n "$ids" ]; then
-        printf '%s\n' "$ids" | xargs docker inspect --format '{{.Name}} {{with .Config.Labels}}{{index . "org.opencontainers.image.revision"}}{{end}} {{.Image}}'
+        printf '%s\n' "$ids" | xargs docker inspect --format '{{.Name}} {{with .Config.Labels}}{{index . "org.opencontainers.image.revision"}}{{end}} {{.Image}} health={{if .State.Health}}{{.State.Health.Status}} failures={{.State.Health.FailingStreak}}{{else}}n/a{{end}} restarts={{.RestartCount}}'
     fi
     echo "running=$(compose ps --status running -q | wc -l)"
     local bad
-    bad=$(compose ps -a --format '{{.Service}} {{.Status}}' | grep -Ei 'unhealthy|restarting|exited \([1-9]' || true)
+    bad=$(compose ps -a --format '{{.Service}} {{.Status}}' | grep -Ei 'unhealthy|health: starting|restarting|exited \([1-9]' || true)
     if [ -n "$bad" ]; then printf 'problem: %s\n' "$bad"; else echo "problems=none"; fi
+    # Only diagnostic categories, never raw logs or tenant data.
+    if [[ "$bad" == *community-event-service* ]]; then
+        compose logs --no-color --since 15m --tail 400 community-event-service 2>/dev/null |
+            grep -Eo 'Review mixed event locations|Review non-HTTPS event links|tenant-schemas upgrade|[A-Za-z]+Exception( \(0x80004005\))?(: [0-9A-Z]{5})?:|[0-9]{14}_[A-Za-z]+|health check failed|Out of memory|Connection refused|ck_events_format' |
+            sort | uniq -c || true
+        # Aggregate the read-only schema report without exposing tenant IDs.
+        timeout 25 docker compose --project-directory "$REPO_DIR" exec -T community-event-service \
+            bash /run/demo-config/run dotnet BizConnect.CommunityEvent.API.dll tenant-schemas status 2>/dev/null |
+            awk '$2 == "READY" && $3 ~ /^[0-9]+\/[0-9]+$/ { counts[$3]++ }
+                 END { for (n in counts) print "community migrations=" n, "schemas=" counts[n] }' ||
+            log "Community schema status unavailable"
+    fi
 }
 
 main() {
