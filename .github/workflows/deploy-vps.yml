@@ -102,7 +102,9 @@ jobs:
           opts=(-i "$dir/key" -p "${VPS_SSH_PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes
                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts"
                 -o ConnectTimeout=20 -o ServerAliveInterval=30)
-          ssh "${opts[@]}" "$VPS_SSH_TARGET" "$REMOTE_COMMAND" < /dev/null
+          result=0
+          ssh "${opts[@]}" "$VPS_SSH_TARGET" "$REMOTE_COMMAND" < /dev/null || result=$?
           echo "--- Server status ---"
           ssh "${opts[@]}" "$VPS_SSH_TARGET" status < /dev/null | tee "$dir/status"
           { echo "### VPS after \`$REMOTE_COMMAND\`"; echo; echo '```text'; cat "$dir/status"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
