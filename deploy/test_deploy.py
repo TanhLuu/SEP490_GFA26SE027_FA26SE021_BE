@@ -89,8 +89,50 @@ class DeployTests(unittest.TestCase):
         self.assertTrue(ups)
         self.assertTrue(all('--pull missing' in line for line in ups), ups)
 
+    def test_web_only_does_not_update_backend_or_gateway(self):
+        result, pins, events = self.run_bash(FIXTURE.replace('cmd_update', 'latest=new; cmd_web'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('switch set-active --component web', events)
+        self.assertNotIn('gateway', events)
+        self.assertNotIn('GATEWAY_', pins)
+        self.assertNotIn('compose pull', events)
+        self.assertNotIn('git', events)
+
+    def test_refresh_excludes_infrastructure_and_slots(self):
+        result, _, events = self.run_bash(r'''
+source "$DEPLOY_SCRIPT"
+compose() { printf '%s\n' postgres redis-cache gateway-blue web-green ai-service apk platform-tenant-service; }
+run_timeout() { echo "$*" > "$REPO_DIR/events"; }
+pull_images
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(events.strip().endswith('pull -q ai-service apk platform-tenant-service'), events)
+
+    def test_initialization_retries_only_for_unhealthy_dependencies(self):
+        commands = r'''
+source "$DEPLOY_SCRIPT"
+sleep() { :; }
+count=0
+compose() {
+    if [ "$1" = ps ]; then echo "$HEALTH"; return; fi
+    echo attempt >> "$REPO_DIR/events"
+    count=$((count+1))
+    [ "$count" -ge "$READY_AT" ]
+}
+initialize_stack
+'''
+        for health, ready, attempts, success in [('unhealthy', '2', 2, True),
+                                                  ('unhealthy', '4', 3, False),
+                                                  ('healthy', '2', 1, False)]:
+            with self.subTest(health=health, ready=ready):
+                result, _, events = self.run_bash(commands, HEALTH=health, READY_AT=ready)
+                self.assertEqual(events.count('attempt'), attempts)
+                self.assertEqual(result.returncode == 0, success)
+
     def test_stalled_pull_finishes_run_and_keeps_serving_slots(self):
         result, pins, events = self.run_bash(FIXTURE, PULL_STALL='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('compose up', events)
         output = result.stdout + result.stderr
         self.assertIn('image pull exceeded', output)
         # The run must end (lock released) and never switch to an image it could not get.
