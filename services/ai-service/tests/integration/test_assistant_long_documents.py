@@ -1,6 +1,5 @@
 """Long-document evidence retrieval against isolated PostgreSQL, without real models."""
 import json
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -9,6 +8,7 @@ from sqlalchemy import select
 from app.db.tenancy import tenant_scope
 from app.models import AiContextChunk,AiContextDocument
 from app.features.assistant.document_reading import collect_document_evidence
+from app.features.execution.grounded_execution import create_grounded_execution_service
 from app.features.knowledge.schemas import GroundedExecutionRequest
 from tests.integration.test_assistant_long_live import long_text
 
@@ -22,8 +22,8 @@ async def test_overview_loads_every_chunk_in_order(ai_host):
     command=GroundedExecutionRequest(tenant_id=tenant,correlation_id='long-overview',capability='assistant.grounded',
         retrieval_query=question,source_types=('ASSOCIATION_DOCUMENT',),association_document_ids=(document,),
         messages=({'role':'user','content':question},))
-    grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
-        retriever=SimpleNamespace(retrieve=AsyncMock(side_effect=AssertionError('An overview reads original chunks'))))
+    grounded = create_grounded_execution_service(ai_host.database, ai_host.settings)
+    grounded.retriever.retrieve = AsyncMock(side_effect=AssertionError('An overview reads original chunks'))
     with tenant_scope(tenant):
         evidence=await collect_document_evidence(grounded,command,[question],True,'SUMMARIZE_DOCUMENT',question)
     hits=evidence.hits
@@ -96,7 +96,10 @@ async def test_focused_comparison_finds_late_facts_and_preserves_each_document(a
     assert '99000000' not in str(ai_host.models.calls)
 
 
-async def test_adjacent_exception_is_retrieved_with_the_same_active_tenant_filters(ai_host):
+async def test_adjacent_exception_is_retrieved_with_the_same_active_tenant_filters(ai_host, monkeypatch):
+    # Exercise retrieval and neighbour expansion independently of model-generated answers.
+    monkeypatch.setattr('app.features.assistant.structured_reading.structured_quotes', AsyncMock(return_value=()))
+    monkeypatch.setattr('app.features.assistant.document_reading.read_prose', AsyncMock(return_value=()))
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant,long_text({
         77:'Annual membership renewal requests qualify for the published refund policy.',
@@ -113,9 +116,11 @@ async def test_adjacent_exception_is_retrieved_with_the_same_active_tenant_filte
         from app.features.knowledge.schemas import ContextHit
         anchor=ContextHit(chunk.id,stored.id,stored.source_id,'ASSOCIATION_DOCUMENT',str(tenant),document,'1',
             stored.title,76,chunk.content,chunk.content_sha256,.5)
-        grounded=SimpleNamespace(settings=ai_host.settings,execution=SimpleNamespace(database=ai_host.database),
-            retriever=SimpleNamespace(retrieve=AsyncMock(return_value=(anchor,))))
+        grounded = create_grounded_execution_service(ai_host.database, ai_host.settings)
+        grounded.retriever.retrieve = AsyncMock(return_value=(anchor,))
         evidence=await collect_document_evidence(grounded,command,[question],False,'ANSWER',question)
     hits=evidence.hits
+    grounded.retriever.retrieve.assert_awaited()
+    assert [hit.chunk_index for hit in hits[:2]] == [76, 77]
     assert any('Exception:' in hit.content and 'not refunded' in hit.content for hit in hits)
     assert {hit.external_document_id for hit in hits}=={document}
