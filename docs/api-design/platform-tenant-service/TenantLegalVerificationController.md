@@ -16,6 +16,11 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 3 | `DELETE` | `/api/tenants/{tenantId}/legal-verification/documents/{documentId}` | `Delete` | [Chi tiết](#3-delete-apitenantstenantidlegal-verificationdocumentsdocumentid) |
 | 4 | `POST` | `/api/tenants/{tenantId}/legal-verification/submit` | `Submit` | [Chi tiết](#4-post-apitenantstenantidlegal-verificationsubmit) |
 | 5 | `GET` | `/api/tenants/{tenantId}/legal-verification/documents/{documentId}/view` | `View` | [Chi tiết](#5-get-apitenantstenantidlegal-verificationdocumentsdocumentidview) |
+| 6 | `POST` | `/api/tenants/{tenantId}/legal-verification/cancel` | `Cancel` | [Chi tiết](#6-post-apitenantstenantidlegal-verificationcancel) |
+
+`AssociationLegalView` có thêm `documents` (mọi loại giấy tờ: `code`, `name`, `required`, `approvedAt`, `approvedFiles`, `progress`, `canAdd`) và `selfSubmissionBlocked`; mỗi hồ sơ có thêm `selfSubmitted`. `POST documents` không kèm `verificationId` và `version` khi hiệp hội đã xác minh và chưa có hồ sơ mở sẽ bắt đầu hồ sơ tự bổ sung giấy tờ không bắt buộc, hạn gửi 14 ngày.
+
+`POST documents`, `POST submit` và `POST cancel` nhận `verificationId` cùng `version`: phiên bản của mọi hồ sơ đều bắt đầu từ 1, nên chỉ `version` thì không phân biệt được hồ sơ cũ và hồ sơ mới. Không khớp hồ sơ đang mở thì trả 409 `CONCURRENCY_CONFLICT`, không lưu gì. Kết quả của `POST documents` có `savedVerificationId` là hồ sơ đã nhận tệp, có thể khác `current` nếu hồ sơ vừa bị thay thế; khi tải nhiều tệp, client chỉ tải tiếp khi hai mã trùng nhau.
 
 ## 1. GET /api/tenants/{tenantId}/legal-verification
 
@@ -431,6 +436,7 @@ Content-Type: multipart/form-data; boundary=EXAMPLE_BOUNDARY
 Gửi multipart/form-data; file là nội dung file thực, các field scalar nằm trong form.
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
+| `verificationId` | Mã hồ sơ đang xem (`current.verification.verificationId`); bỏ trống cùng `version` khi chưa có hồ sơ mở | `string (GUID)` | Cho phép null | Phải khớp hồ sơ đang mở | `"11111111-1111-4111-8111-111111111111"` |
 | `version` | Field form-data | `integer (int64)` | Theo binding | Xem Validation | `1` |
 | `documentType` | Field form-data | `string` | Theo binding | Xem Validation | `Ví dụ` |
 | `file` | Field form-data | `file` | Theo binding | Xem Validation | `example.png` |
@@ -1178,6 +1184,8 @@ Action: `Submit`.
 
 Thực hiện thao tác `Submit` của `TenantLegalVerificationController`. Luồng được xử lý bởi `CheckAssociationLegalAccessCommand`, `SubmitAssociationLegalCommand`.
 
+Gửi giấy tờ bắt buộc từ `dueAt` trở đi vẫn được nhận, nhưng hiệp hội đang hoạt động bị tạm đình chỉ trong cùng giao dịch cho đến khi hồ sơ được duyệt.
+
 Với hồ sơ pháp lý lần đầu, hiệp hội khai mã số thuế của mình trong cùng yêu cầu gửi hồ sơ; Super Admin đối chiếu mã này với dữ liệu công khai của cơ quan thuế khi duyệt.
 
 ### API Specification
@@ -1215,6 +1223,7 @@ Content-Type: application/json
 Body `input` — `AssociationLegalSubmission`:
 ```json
 {
+  "verificationId": "11111111-1111-4111-8111-111111111111",
   "version": 1,
   "taxId": "0101248141"
 }
@@ -1222,6 +1231,7 @@ Body `input` — `AssociationLegalSubmission`:
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
+| `verificationId` | Mã hồ sơ đang xem (`current.verification.verificationId`) | `string (GUID)` | Bắt buộc | Phải khớp hồ sơ đang mở | `"11111111-1111-4111-8111-111111111111"` |
 | `version` | Phiên bản hồ sơ pháp lý đang mở | `integer (int64)` | Không nullable theo kiểu | Từ 1 đến 9.223372036854776E+18 | `1` |
 | `taxId` | Mã số thuế của hiệp hội, khai cùng hồ sơ pháp lý lần đầu; bỏ trống để giữ mã đã khai | `string` | Cho phép null | Bắt buộc với hồ sơ lần đầu nếu chưa khai; 10 chữ số, hoặc 13 chữ số dạng `0123456789-001`; đúng chữ số kiểm tra; không trùng hiệp hội khác. Hồ sơ xác minh lại không đổi được mã số thuế | `"0101248141"` |
 
@@ -1728,3 +1738,47 @@ sequenceDiagram
 ```
 
 </details>
+
+## 6. POST /api/tenants/{tenantId}/legal-verification/cancel
+
+Action: `Cancel`.
+
+### Overview
+
+AA hủy hồ sơ giấy tờ không bắt buộc do chính mình bổ sung, trước khi SA quyết định. Tệp và lịch sử được giữ. Xử lý bởi `CancelOwnAssociationLegalCommand`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `POST` |
+| URL Gateway | `http://localhost:5001/platform-tenant/api/tenants/{tenantId}/legal-verification/cancel` |
+| Quyền | Quản trị của đúng hiệp hội, có quyền ghi hồ sơ pháp lý |
+| Body | `{"verificationId": "11111111-1111-4111-8111-111111111111", "version": 3}` |
+| Response | `AssociationLegalView` |
+
+### Validation
+
+| Status code | Code | Description |
+| --- | --- | --- |
+| 403 | Authorization | Không phải quản trị của hiệp hội này |
+| 404 | Not found | Không có hồ sơ đang mở |
+| 409 | `CONCURRENCY_CONFLICT` | Hồ sơ vừa đổi hoặc đã bị thay bằng hồ sơ khác |
+| 409 | `LEGAL_VERIFICATION_NOT_OWN` | Hồ sơ do nền tảng, SA mở hoặc không rõ nguồn |
+
+### Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Web
+    participant A as TenantLegalVerificationController
+    participant H as CancelOwnAssociationLegalCommandHandler
+    participant D as PostgreSQL
+    C->>A: POST cancel (verificationId, version)
+    A->>H: Handle
+    H->>D: Khóa hiệp hội, đọc hồ sơ và người mở
+    H->>D: CANCELLED, ghi lịch sử
+    H-->>A: AssociationLegalView
+    A-->>C: HTTP 200
+```

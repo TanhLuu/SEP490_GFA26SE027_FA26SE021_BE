@@ -19,6 +19,8 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 8 | `POST` | `/api/admin/association-verifications/{verificationId}/cancel` | `Cancel` | [Chi tiết](#8-post-apiadminassociation-verificationsverificationidcancel) |
 | 9 | `POST` | `/api/admin/association-verifications/{verificationId}/suspend` | `Suspend` | [Chi tiết](#9-post-apiadminassociation-verificationsverificationidsuspend) |
 
+`GET` hồ sơ trả thêm `selfSubmitted` và, khi hồ sơ đang mở, `consequences`: hậu quả của từng thao tác, mỗi mục `{standing, next, code}`. Lệnh quyết định nhận thêm `consequence` (`code` SA đã đọc, không bắt buộc, tối đa 80 ký tự); hậu quả đã đổi thì trả 409 `LEGAL_CONSEQUENCE_CHANGED` và không lưu gì. Hồ sơ `selfSubmitted = true` không hủy được (`LEGAL_VERIFICATION_SELF_SUBMITTED`). Bảng giá trị: [hậu quả của thao tác SA](../../../contracts/api/required-document-enforcement.md#hậu-quả-của-thao-tác-sa).
+
 ## 1. GET /api/admin/association-verifications
 
 Action: `Queue`.

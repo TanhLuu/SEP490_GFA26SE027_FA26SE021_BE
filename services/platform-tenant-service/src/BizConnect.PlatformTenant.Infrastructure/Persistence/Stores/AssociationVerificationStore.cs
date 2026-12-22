@@ -20,9 +20,11 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
     public Task<LegalVerificationCase?> CaseAsync(Guid id, bool tracking, CancellationToken ct) => (tracking ? db.AssociationVerifications : db.AssociationVerifications.AsNoTracking()).SingleOrDefaultAsync(x => x.VerificationId == id, ct);
     public Task<LegalVerificationCase?> OpenAsync(Guid tenantId, bool tracking, CancellationToken ct) => (tracking ? db.AssociationVerifications : db.AssociationVerifications.AsNoTracking()).SingleOrDefaultAsync(x => x.TenantId == tenantId && (x.Status == DRAFT || x.Status == SUBMITTED || x.Status == NEED_MORE_INFO), ct);
     public Task<LegalVerificationCase[]> CasesAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AsNoTracking().Where(x => x.TenantId == tenantId).OrderByDescending(x => x.CreatedAt).Take(20).ToArrayAsync(ct);
-    public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.Where(x => x.TenantId == tenantId && x.Status == APPROVED).MaxAsync(x => (DateTimeOffset? )x.DecidedAt, ct);
+    public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenantId, CancellationToken ct) => AssociationLegalQueries.VerifiedAtAsync(db, tenantId, ct);
     public Task<bool> ApprovedAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AnyAsync(x => x.TenantId == tenantId && x.Status == APPROVED, ct);
-    public Task<Guid[]> ApprovedIdsAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.Where(x => x.TenantId == tenantId && x.Status == APPROVED).Select(x => x.VerificationId).ToArrayAsync(ct);
+    public Task<LegalVerificationCase[]> ApprovedCasesAsync(Guid tenantId, CancellationToken ct) => db.AssociationVerifications.AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == APPROVED).ToArrayAsync(ct);
+    public Task<Guid[]> SelfSubmittedAsync(Guid[] cases, CancellationToken ct) => AssociationLegalQueries.SelfSubmitted(db).Where(x => cases.Contains(x.VerificationId)).Select(x => x.VerificationId).ToArrayAsync(ct);
+    public Task<bool> AdministeredByAsync(Guid tenantId, Guid accountId, CancellationToken ct) => db.AssociationRegistrations.AnyAsync(x => x.ApprovedTenantId == tenantId && x.SubmittedByAccountId == accountId, ct);
     public Task<bool> TaxIdTakenAsync(string taxId, Guid exceptTenantId, CancellationToken ct)
     {
         var index = TenantConfiguration.Index(taxId);
@@ -68,6 +70,7 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
         if (submittedBefore is not null)
             query = query.Where(x => x.v.Status == AssociationVerificationStatus.SUBMITTED && x.v.SubmittedAt < submittedBefore);
 
+        var self = AssociationLegalQueries.SelfSubmitted(db);
         var total = await query.CountAsync(ct);
         // Dossiers waiting for the platform come first, the longest wait on top; then the rest by latest activity.
         var ordered = query.OrderBy(x => x.v.Status == AssociationVerificationStatus.SUBMITTED ? 0 : 1)
@@ -76,7 +79,7 @@ public sealed class AssociationVerificationStore(PlatformTenantDbContext db) : I
         var items = await ordered.ThenBy(x => x.v.VerificationId)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(x => new AssociationVerificationQueueRow(x.v, x.LegalName, x.Status,
-                db.AssociationVerificationDocuments.Count(d => d.VerificationId == x.v.VerificationId && d.RemovedAt == null)))
+                db.AssociationVerificationDocuments.Count(d => d.VerificationId == x.v.VerificationId && d.RemovedAt == null), self.Any(s => s.VerificationId == x.v.VerificationId)))
             .ToArrayAsync(ct);
         return (items, total);
     }

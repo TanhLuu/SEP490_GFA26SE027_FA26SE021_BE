@@ -15,6 +15,8 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 4 | `POST` | `/api/association-registrations/{registrationId}/legal-verification/submit` | `Submit` | [Chi tiết](#4-post-apiassociation-registrationsregistrationidlegal-verificationsubmit) |
 | 5 | `GET` | `/api/association-registrations/{registrationId}/legal-verification/documents/{documentId}/view` | `View` | [Chi tiết](#5-get-apiassociation-registrationsregistrationidlegal-verificationdocumentsdocumentidview) |
 
+`POST documents` và `POST submit` nhận `verificationId` cùng `version`: phiên bản của mọi hồ sơ đều bắt đầu từ 1, nên chỉ `version` thì không phân biệt được hồ sơ cũ và hồ sơ mới. Không khớp hồ sơ đang mở thì trả 409 `CONCURRENCY_CONFLICT`, không lưu gì. Kết quả của `POST documents` có `savedVerificationId` là hồ sơ đã nhận tệp, có thể khác `current` nếu hồ sơ vừa bị thay thế; khi tải nhiều tệp, client chỉ tải tiếp khi hai mã trùng nhau.
+
 ## 1. GET /api/association-registrations/{registrationId}/legal-verification
 
 Action: `Get`.
@@ -424,6 +426,7 @@ Content-Type: multipart/form-data; boundary=EXAMPLE_BOUNDARY
 Gửi multipart/form-data; file là nội dung file thực, các field scalar nằm trong form.
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
+| `verificationId` | Mã hồ sơ đang xem (`current.verification.verificationId`); bỏ trống cùng `version` khi chưa có hồ sơ mở | `string (GUID)` | Cho phép null | Phải khớp hồ sơ đang mở | `"11111111-1111-4111-8111-111111111111"` |
 | `version` | Field form-data | `integer (int64)` | Theo binding | Xem Validation | `1` |
 | `documentType` | Field form-data | `string` | Theo binding | Xem Validation | `Ví dụ` |
 | `file` | Field form-data | `file` | Theo binding | Xem Validation | `example.png` |
@@ -1207,6 +1210,7 @@ Content-Type: application/json
 Body `input` — `AssociationLegalSubmission`:
 ```json
 {
+  "verificationId": "11111111-1111-4111-8111-111111111111",
   "version": 1,
   "taxId": "0101248141"
 }
@@ -1214,6 +1218,7 @@ Body `input` — `AssociationLegalSubmission`:
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
+| `verificationId` | Mã hồ sơ đang xem (`current.verification.verificationId`) | `string (GUID)` | Bắt buộc | Phải khớp hồ sơ đang mở | `"11111111-1111-4111-8111-111111111111"` |
 | `version` | Phiên bản hồ sơ pháp lý đang mở | `integer (int64)` | Không nullable theo kiểu | Từ 1 đến 9.223372036854776E+18 | `1` |
 | `taxId` | Mã số thuế của hiệp hội, khai cùng hồ sơ pháp lý lần đầu; bỏ trống để giữ mã đã khai | `string` | Cho phép null | Bắt buộc với hồ sơ lần đầu nếu chưa khai; 10 chữ số, hoặc 13 chữ số dạng `0123456789-001`; đúng chữ số kiểm tra; không trùng hiệp hội khác. Hồ sơ xác minh lại không đổi được mã số thuế | `"0101248141"` |
 

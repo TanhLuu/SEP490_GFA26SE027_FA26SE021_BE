@@ -24,8 +24,9 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
     public const string ExtensionReason = "Hệ thống thêm giấy tờ bắt buộc cần nộp:";
     public const string WithdrawReason = "Nền tảng không còn bắt buộc giấy tờ đã yêu cầu.";
     public const string DropReason = "Hệ thống bỏ giấy tờ không bắt buộc khỏi yêu cầu:";
-    public const string ExpiredReason = "Đã quá hạn nộp nên hệ thống tự đóng yêu cầu. Doanh nghiệp không bị tạm đình chỉ.";
-    public const string ReplacedReason = "Hệ thống đóng yêu cầu này vì doanh nghiệp cần nộp giấy tờ bắt buộc trong một yêu cầu mới.";
+    public const string ExpiredReason = "Đã quá hạn nộp nên hệ thống tự đóng hồ sơ. Doanh nghiệp không bị tạm đình chỉ.";
+    public const string ReplacedReason = "Hệ thống đóng hồ sơ này vì doanh nghiệp cần nộp giấy tờ bắt buộc trong một yêu cầu mới.";
+    public const string ReplacedNote = "Hồ sơ giấy tờ không bắt buộc đang làm dở đã được đóng, tệp đã tải vẫn xem được trong lịch sử.";
 
     public async Task<RequiredDocumentsEnforcement> Handle(EnforceRequiredDocumentsCommand request, CancellationToken ct)
     {
@@ -37,24 +38,26 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
                 withdrawn++;
         }
 
-        var requested = 0;
-        if (required.Length > 0)
-        {
-            var companies = await store.ListAsync<Company>(x => x.VerifiedAt != null && x.Status == CompanyStatus.ACTIVE, ct);
-            var held = await HeldDocumentsAsync(null, ct);
-            foreach (var company in companies)
-            {
-                if (Missing(required, held, company.CompanyId).Length > 0 && await OpenAsync(company.CompanyId, required, ct))
-                    requested++;
-            }
-        }
-
+        // Overdue requests first: a document that became mandatory meanwhile must not give an overdue company more time. It
+        // is asked for once the company has answered the overdue request.
         var suspended = 0;
         var now = clock.GetUtcNow();
         foreach (var overdue in await store.ListAsync<CompanyVerificationCase>(x => x.Kind == VerificationCaseKind.REVERIFICATION && x.Severity == VerificationSeverity.SUSPEND && x.Status == VerificationCaseStatus.AWAITING_OWNER && !x.SuspendedByCase && x.DueAt != null && x.DueAt <= now, ct))
         {
             if (await SuspendAsync(overdue.CaseId, overdue.CompanyId, ct))
                 suspended++;
+        }
+
+        var requested = 0;
+        if (required.Length > 0)
+        {
+            var companies = await store.ListAsync<Company>(x => x.VerifiedAt != null && x.Status == CompanyStatus.ACTIVE, ct);
+            var held = await HeldDocumentsAsync(store, null, ct);
+            foreach (var company in companies)
+            {
+                if (Missing(required, held, company.CompanyId).Length > 0 && await OpenAsync(company.CompanyId, required, ct))
+                    requested++;
+            }
         }
 
         return new(requested, suspended, withdrawn);
@@ -79,18 +82,21 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
     }
 
     /// <summary>The document types every company must hold now.</summary>
-    private async Task<string[]> RequiredAsync(CancellationToken ct) => (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.IsRequired && x.ForBusiness, ct)).Select(x => x.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+    private Task<string[]> RequiredAsync(CancellationToken ct) => RequiredAsync(store, ct);
+    public static async Task<string[]> RequiredAsync(ICompanyDataStore store, CancellationToken ct) => (await store.ListAsync<RegistrationDocumentType>(x => x.Status == ActiveStatus.ACTIVE && x.IsRequired && x.ForBusiness, ct)).Select(x => x.Code).OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
     private static string[] Mandatory(CompanyVerificationCase item, string[] required) => item.RequestedDocumentTypes.Where(code => required.Contains(code, StringComparer.Ordinal)).ToArray();
 
     /// <summary>True when the request no longer matches its group: an enforced one asks for a type that is not mandatory,
-    /// or a waiting reminder asks for one that is, or has passed its deadline.</summary>
-    private static bool Outdated(CompanyVerificationCase item, string[] required, DateTimeOffset now) => item.Severity == VerificationSeverity.SUSPEND
+    /// or a waiting reminder asks for one that is, or has passed its deadline. A dossier the owner opened on their own only
+    /// expires: it gives way when the company really misses a mandatory document (<see cref="OpenAsync"/>), not because a
+    /// type it already holds became mandatory while a newer version was being prepared.</summary>
+    private static bool Outdated(CompanyVerificationCase item, string[] required, DateTimeOffset now, bool self = false) => item.Severity == VerificationSeverity.SUSPEND
         ? Mandatory(item, required).Length < item.RequestedDocumentTypes.Length
-        : item.Status == VerificationCaseStatus.AWAITING_OWNER && (Mandatory(item, required).Length > 0 || CompanyVerificationRules.Overdue(item, now));
+        : item.Status == VerificationCaseStatus.AWAITING_OWNER && (!self && Mandatory(item, required).Length > 0 || CompanyVerificationRules.Overdue(item, now));
 
     /// <summary>Document types each company holds in an approved registration or an approved reverification.</summary>
-    private async Task<ILookup<Guid, string>> HeldDocumentsAsync(Guid? companyId, CancellationToken ct)
+    private static async Task<ILookup<Guid, string>> HeldDocumentsAsync(ICompanyDataStore store, Guid? companyId, CancellationToken ct)
     {
         var registrations = await store.ListAsync<BusinessRegistration>(x => x.Status == BusinessRegistrationStatus.APPROVED && (companyId == null || x.CompanyId == companyId), ct);
         var registrationIds = registrations.Select(x => x.RegistrationId).ToArray();
@@ -107,13 +113,21 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
 
     public static string[] Missing(IReadOnlyList<string> required, ILookup<Guid, string> held, Guid companyId) => required.Where(code => !held[companyId].Contains(code, StringComparer.Ordinal)).ToArray();
 
+    /// <summary>The mandatory document types one company holds in no approved dossier now.</summary>
+    public static async Task<string[]> MissingAsync(ICompanyDataStore store, Guid companyId, CancellationToken ct)
+    {
+        return await MissingAsync(store, companyId, await RequiredAsync(store, ct), ct);
+    }
+
+    public static async Task<string[]> MissingAsync(ICompanyDataStore store, Guid companyId, string[] required, CancellationToken ct) => required.Length == 0 ? [] : Missing(required, await HeldDocumentsAsync(store, companyId, ct), companyId);
+
     private Task<bool> OpenAsync(Guid companyId, string[] required, CancellationToken ct) => LockedAsync(companyId, async () =>
     {
         // Everything is read again under the company lock: the platform or the owner may have acted since the list was read.
         var company = await store.FindAsync<Company>(x => x.CompanyId == companyId && x.VerifiedAt != null && x.Status == CompanyStatus.ACTIVE, ct);
         if (company is null)
             return false;
-        var missing = Missing(required, await HeldDocumentsAsync(companyId, ct), companyId);
+        var missing = Missing(required, await HeldDocumentsAsync(store, companyId, ct), companyId);
         if (missing.Length == 0)
             return false;
         var now = clock.GetUtcNow();
@@ -142,7 +156,7 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         return true;
     }, ct);
 
-    private async Task RequestAsync(Guid companyId, IEnumerable<string> types, DateTimeOffset now, CancellationToken ct)
+    private async Task RequestAsync(Guid companyId, IEnumerable<string> types, DateTimeOffset now, CancellationToken ct, string? note = null)
     {
         var item = new CompanyVerificationCase
         {
@@ -162,7 +176,7 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         };
         store.Add(item);
         store.Add(new CompanyVerificationHistory { HistoryId = Guid.NewGuid(), CaseId = item.CaseId, FromStatus = null, ToStatus = VerificationCaseStatus.AWAITING_OWNER, Reason = RequestReason, ChangedByAccountId = null, ChangedAt = now });
-        store.Add(MembershipNotifications.Verification(item, "REQUESTED", now));
+        store.Add(MembershipNotifications.Verification(item, "REQUESTED", now, reason: note is null ? null : $"{RequestReason} {note}"));
         await store.SaveAsync(ct);
     }
 
@@ -172,7 +186,7 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
     {
         Close(reminder, ReplacedReason, now);
         await store.SaveAsync(ct);
-        await RequestAsync(reminder.CompanyId, types, now, ct);
+        await RequestAsync(reminder.CompanyId, types, now, ct, ReplacedNote);
     }
 
     private void Close(CompanyVerificationCase item, string reason, DateTimeOffset now)
@@ -184,6 +198,8 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         store.Add(new CompanyVerificationHistory { HistoryId = Guid.NewGuid(), CaseId = item.CaseId, FromStatus = VerificationCaseStatus.AWAITING_OWNER, ToStatus = VerificationCaseStatus.CANCELLED, Reason = reason, ChangedByAccountId = null, ChangedAt = now });
     }
 
+    private async Task<bool> SelfSubmittedAsync(CompanyVerificationCase item, CancellationToken ct) => item.Severity == VerificationSeverity.NOTICE && await CompanyVerificationActions.SelfSubmittedAsync(store, item, ct);
+
     private const int MaximumRequested = CompanyVerificationRules.MaximumRequestedTypes;
 
     /// <summary>
@@ -191,11 +207,12 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
     /// again instead of only after it closes; the owner gets at least <see cref="CompanyVerificationRules.DefaultDueDays"/>
     /// days for the new document. A request already sent for review is left alone: the next pass after the decision
     /// asks for what is still missing. The Super Admin's own message (<see cref="CompanyVerificationCase.DecisionReason"/>)
-    /// is never replaced: the platform's update is a history line of its own.
+    /// is never replaced: the platform's update is a history line of its own. An overdue request is never extended: it
+    /// suspends first.
     /// </summary>
     public static bool Extend(CompanyVerificationCase open, IReadOnlyList<string> missing, DateTimeOffset now)
     {
-        if (open.Status != VerificationCaseStatus.AWAITING_OWNER || open.Severity != VerificationSeverity.SUSPEND)
+        if (open.Status != VerificationCaseStatus.AWAITING_OWNER || open.Severity != VerificationSeverity.SUSPEND || CompanyVerificationRules.Overdue(open, now))
             return false;
         var added = missing.Where(code => !open.RequestedDocumentTypes.Contains(code, StringComparer.Ordinal)).Take(Math.Max(0, MaximumRequested - open.RequestedDocumentTypes.Length)).ToArray();
         if (added.Length == 0)
@@ -225,15 +242,15 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
     {
         var now = clock.GetUtcNow();
         var item = await store.FindAsync<CompanyVerificationCase>(x => x.CaseId == caseId, ct);
-        if (item is null || !CompanyVerificationRules.IsOpen(item.Status) || !Outdated(item, required, now))
+        if (item is null || !CompanyVerificationRules.IsOpen(item.Status) || !Outdated(item, required, now, await SelfSubmittedAsync(item, ct)))
             return false;
         var company = await store.FindAsync<Company>(x => x.CompanyId == companyId, ct);
         var mandatory = Mandatory(item, required);
         if (item.Severity != VerificationSeverity.SUSPEND)
         {
-            if (mandatory.Length > 0)
+            if (mandatory.Length > 0 && !await SelfSubmittedAsync(item, ct))
             {
-                var missing = company?.Status == CompanyStatus.ACTIVE ? Missing(required, await HeldDocumentsAsync(companyId, ct), companyId) : [];
+                var missing = company?.Status == CompanyStatus.ACTIVE ? Missing(required, await HeldDocumentsAsync(store, companyId, ct), companyId) : [];
                 await ReplaceAsync(item, mandatory.Union(missing, StringComparer.Ordinal), now, ct);
                 return true;
             }
@@ -285,15 +302,25 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
 
     private Task<bool> SuspendAsync(Guid caseId, Guid companyId, CancellationToken ct) => LockedAsync(companyId, async () =>
     {
-        var now = clock.GetUtcNow();
         var item = await store.FindAsync<CompanyVerificationCase>(x => x.CaseId == caseId, ct);
         var company = await store.FindAsync<Company>(x => x.CompanyId == companyId, ct);
-        // Only a still unanswered request suspends, and only a company that is active now; a suspension for
-        // another reason is left alone, so approving these documents never lifts it.
-        if (item is null || company is null || item.Severity != VerificationSeverity.SUSPEND || !CompanyVerificationRules.Overdue(item, now) || item.SuspendedByCase || company.Status != CompanyStatus.ACTIVE)
+        if (item is null || company is null || !await SuspendOverdueAsync(store, item, company, clock.GetUtcNow(), ct))
             return false;
-        // The Super Admin may have made every requested type optional since the pass began.
-        if (Mandatory(item, await RequiredAsync(ct)).Length == 0)
+        await store.SaveAsync(ct);
+        return true;
+    }, ct);
+
+    /// <summary>Suspends the company for a mandatory request still unanswered at its deadline, under the company lock; the
+    /// caller saves. A late submission uses it too, so the result depends on when the owner sends the documents, never on
+    /// when a pass runs.</summary>
+    public static async Task<bool> SuspendOverdueAsync(ICompanyDataStore store, CompanyVerificationCase item, Company company, DateTimeOffset now, CancellationToken ct)
+    {
+        // Only a company that is active now: a suspension for another reason is left alone, so approving these documents
+        // never lifts it.
+        if (item.Severity != VerificationSeverity.SUSPEND || !CompanyVerificationRules.Overdue(item, now) || item.SuspendedByCase || company.Status != CompanyStatus.ACTIVE)
+            return false;
+        // The Super Admin may have made every requested type optional since the request was read.
+        if (Mandatory(item, await RequiredAsync(store, ct)).Length == 0)
             return false;
         company.Status = CompanyStatus.SUSPENDED;
         company.StatusReason = SuspensionReason;
@@ -304,7 +331,6 @@ public sealed class EnforceRequiredDocumentsCommandHandler(ICompanyDataStore sto
         item.SuspendedByCase = true;
         item.UpdatedAt = now;
         store.Touch(item);
-        await store.SaveAsync(ct);
         return true;
-    }, ct);
+    }
 }

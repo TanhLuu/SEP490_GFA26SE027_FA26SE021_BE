@@ -69,7 +69,7 @@ Mỗi doanh nghiệp có tối đa một yêu cầu đang mở. Doanh nghiệp �
 
 ## 5. Xác minh lại
 
-Người mở yêu cầu chỉ chọn giấy tờ. Hạn nộp luôn là 14 ngày, còn hậu quả do loại giấy tờ quyết định. Hiệp hội theo cùng quy tắc này.
+SA mở yêu cầu chỉ chọn giấy tờ. Hạn nộp luôn là 14 ngày, còn hậu quả do loại giấy tờ quyết định. Hiệp hội theo cùng quy tắc này.
 
 ```mermaid
 flowchart TD
@@ -91,13 +91,14 @@ flowchart TD
 
 | | Giấy tờ bắt buộc | Giấy tờ không bắt buộc |
 |---|---|---|
-| Ai mở yêu cầu | Hệ thống (khi thiếu) hoặc SA | Chỉ SA |
+| Ai mở | Hệ thống (khi thiếu) hoặc SA | SA, hoặc doanh nghiệp tự bổ sung |
 | Cần nộp | Đủ mọi loại được yêu cầu | Ít nhất 1 tệp |
 | Quá 14 ngày | Tạm đình chỉ, vẫn nộp tiếp được | Tự đóng, không nộp muộn được, không đình chỉ |
 | Bị từ chối | Tạm đình chỉ và nhận yêu cầu mới, hạn 14 ngày | Đóng yêu cầu, không đình chỉ |
 
 - **Mỗi yêu cầu chỉ có một nhóm:** toàn bắt buộc hoặc toàn không bắt buộc, từ 1 đến 10 loại. Mỗi doanh nghiệp có tối đa một yêu cầu đang mở.
-- **Đang chờ SA duyệt thì không bao giờ bị tính quá hạn nộp**, dù SA duyệt chậm.
+- **Nộp đúng hạn rồi chờ SA duyệt thì không bao giờ bị tính quá hạn nộp**, dù SA duyệt chậm.
+- **Nộp giấy tờ bắt buộc từ đúng giờ hết hạn trở đi:** hồ sơ vẫn được nhận, nhưng doanh nghiệp bị tạm đình chỉ ngay lúc nộp nếu chưa bị đình chỉ. Kết quả chỉ phụ thuộc giờ nộp, không phụ thuộc lúc hệ thống chạy kiểm tra. Duyệt đạt thì hoạt động lại. Hiệp hội áp dụng giống vậy.
 - **SA yêu cầu bổ sung:** hạn tính lại 14 ngày. Màn hình tick sẵn các giấy tờ đang yêu cầu; giấy tờ bắt buộc thì khóa. Bỏ tick không xóa tệp đã nộp.
 - **SA rút yêu cầu:** nếu doanh nghiệp vẫn thiếu giấy tờ bắt buộc, hệ thống tạo yêu cầu mới trong khoảng 10 phút.
 - Doanh nghiệp được nhắc khi còn 3 ngày. Mọi thông báo của phần này đều ở trong app, không gửi email.
@@ -107,18 +108,56 @@ flowchart TD
 | SA làm gì | Hệ thống làm gì |
 |---|---|
 | Thêm loại bắt buộc, hoặc đổi một loại thành bắt buộc | Doanh nghiệp đang hoạt động mà thiếu thì nhận yêu cầu, hạn 14 ngày. Hồ sơ đăng ký mới hoặc đang chờ duyệt cũng phải có loại này |
-| Như trên, doanh nghiệp đang có yêu cầu bắt buộc chờ nộp | Thêm vào yêu cầu đó; hạn còn dưới 14 ngày thì thành 14 ngày. Lời nhắn của SA giữ nguyên |
+| Như trên, doanh nghiệp đang có yêu cầu bắt buộc chờ nộp | Còn hạn: thêm vào yêu cầu đó; hạn còn dưới 14 ngày thì thành 14 ngày. Lời nhắn của SA giữ nguyên. Đã quá hạn: bị đình chỉ theo yêu cầu cũ trước; duyệt xong và hoạt động lại rồi mới nhận yêu cầu cho loại mới, đủ 14 ngày |
 | Như trên, doanh nghiệp đang có yêu cầu không bắt buộc chờ nộp | Đóng yêu cầu đó (tệp và lịch sử vẫn xem được), mở yêu cầu bắt buộc mới. Tệp cũ không chuyển sang, cần tải lại |
 | Bỏ bắt buộc một loại | Bỏ loại đó khỏi yêu cầu đang chờ nộp. Không còn loại nào thì đóng yêu cầu; doanh nghiệp bị đình chỉ vì chính yêu cầu đó thì hoạt động lại |
 
 - Hồ sơ đang chờ duyệt không bị đổi danh sách giấy tờ.
 - Mỗi bên (doanh nghiệp, hiệp hội) có tối đa 10 loại bắt buộc. Đã có nhiều hơn 10 thì vẫn dùng bình thường, chỉ không thêm được nữa.
 
+### Doanh nghiệp tự bổ sung giấy tờ không bắt buộc
+
+Doanh nghiệp đã xác minh nộp được giấy tờ không bắt buộc bất cứ lúc nào, không cần chờ SA yêu cầu. Khi SA thêm một loại không bắt buộc, loại đó chỉ xuất hiện trong danh sách giấy tờ: không tạo hồ sơ, không gửi thông báo hàng loạt, không ảnh hưởng hoạt động.
+
+Chỗ mở: Mobile **Doanh nghiệp → Xác minh & thay đổi thông tin**, mục "Giấy tờ của doanh nghiệp". Hiệp hội: Web **Hiệp hội → Hồ sơ pháp lý**, bảng "Giấy tờ của hiệp hội".
+
+```mermaid
+flowchart TD
+    A[Tải tệp đầu tiên] --> B[Có hồ sơ, 14 ngày để gửi]
+    B -->|Quá 14 ngày| X[Tự đóng, không đình chỉ]
+    B -->|Tự hủy| Y[Đã hủy]
+    B -->|Thiếu giấy tờ bắt buộc| Z[Tự đóng, hệ thống mở yêu cầu bắt buộc]
+    B -->|Gửi| C[Chờ SA duyệt, không bị quá hạn]
+    C -->|Duyệt| D[Giấy tờ mới thành bản hiện tại]
+    C -->|Yêu cầu bổ sung| B
+    C -->|Từ chối| E[Đóng, được nộp lại, không đình chỉ]
+    C -->|Tự hủy| Y
+```
+
+| Tình huống | Kết quả |
+|---|---|
+| Tệp đầu tiên tải lỗi | Không có hồ sơ nào được tạo |
+| Thêm, thay hoặc xóa tệp sau đó | Hạn 14 ngày không đổi |
+| Bản mới đang chờ duyệt, bị từ chối, bị hủy hoặc quá hạn | Bản đã duyệt trước đó vẫn có hiệu lực |
+| Đang thiếu giấy tờ bắt buộc, chưa xác minh hoặc bị đình chỉ | Không bắt đầu và không gửi được; màn hình nêu lý do |
+| Đang có yêu cầu xác minh lại khác chưa xong | Không mở hồ sơ thứ hai |
+| Đang soạn thì hệ thống cần giấy tờ bắt buộc | Hồ sơ đang soạn tự đóng, tệp và lịch sử còn; yêu cầu bắt buộc mở thay |
+| Đã gửi, đang chờ SA thì hệ thống cần giấy tờ bắt buộc | SA quyết định hồ sơ này trước, sau đó yêu cầu bắt buộc mới mở |
+| SA muốn yêu cầu giấy tờ không bắt buộc trong lúc doanh nghiệp đang tự bổ sung | SA được báo đang có hồ sơ mở; hồ sơ không bị tự đóng |
+
+- Chỉ người tự mở hồ sơ mới hủy được. Yêu cầu do SA hoặc hệ thống mở, hoặc không rõ nguồn, thì doanh nghiệp không hủy được. SA cũng không hủy hồ sơ tự bổ sung; SA duyệt, yêu cầu bổ sung hoặc từ chối.
+- Duyệt hồ sơ tự bổ sung không đổi ngày xác minh pháp lý và không mở lại tài khoản đang bị đình chỉ.
+- Yêu cầu đổi thông tin (phần 4) là luồng riêng, có thể mở song song.
+
+### SA thấy trước hậu quả của mỗi thao tác
+
+Hộp thoại Duyệt, Yêu cầu bổ sung, Từ chối và Rút/Hủy yêu cầu nói rõ: sau thao tác này bên nộp có hoạt động bình thường không, và phải làm gì tiếp. Backend tính nội dung này từ danh mục hiện tại và lý do đình chỉ; Web chỉ hiển thị. Nếu tình hình đổi trong lúc SA đang đọc, Backend chưa làm gì; SA đọc nội dung mới rồi xác nhận lại.
+
 ### SA duyệt trong 7 ngày
 
-- Hồ sơ chờ SA hiện "Đã chờ X ngày", tính từ lần nộp gần nhất. Quá 7 ngày thì hiện đỏ "Quá hạn xử lý · đã chờ X ngày".
+- Hồ sơ chờ SA hiện hạn duyệt và thời gian còn lại: "Hạn duyệt: 30/12/2026 09:30 · còn 4 ngày", tính từ lần nộp gần nhất. Còn từ 2 ngày trở xuống thì hiện màu cảnh báo; quá 7 ngày thì hiện đỏ "… · quá hạn 2 ngày".
 - Áp dụng cho mọi hàng chờ của SA: hồ sơ đăng ký, đổi thông tin và xác minh lại của doanh nghiệp; hồ sơ pháp lý và yêu cầu đổi thông tin của hiệp hội.
-- Hồ sơ chờ lâu nhất đứng đầu; SA lọc được riêng hồ sơ quá hạn xử lý. Trang chủ SA hiện số hồ sơ quá hạn của từng hàng chờ.
+- Hồ sơ chờ lâu nhất đứng đầu; SA lọc được riêng hồ sơ quá hạn duyệt. Trang chủ SA hiện số hồ sơ quá hạn của từng hàng chờ.
 - Đây chỉ là lời nhắc cho SA. Hệ thống không tự duyệt, không tự từ chối, và doanh nghiệp không thấy lời nhắc này.
 
 ## 6. Đình chỉ và khôi phục

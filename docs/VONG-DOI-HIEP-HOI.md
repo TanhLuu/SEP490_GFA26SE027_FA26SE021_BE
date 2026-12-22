@@ -41,6 +41,10 @@ Khi bị tạm đình chỉ, AA vẫn được:
 
 Nhân sự của hiệp hội không có các ngoại lệ về sự kiện này. Doanh nghiệp không thanh toán cho hiệp hội trong thời gian đình chỉ. Thời hạn gói vẫn tính và không được cộng bù.
 
+### Tự bổ sung giấy tờ không bắt buộc
+
+Hiệp hội đang hoạt động và đã được duyệt hồ sơ pháp lý tự nộp được giấy tờ không bắt buộc ở **Hiệp hội → Hồ sơ pháp lý**, bảng "Giấy tờ của hiệp hội". Chỉ AA thao tác được. Quy tắc giống doanh nghiệp: hồ sơ có từ tệp đầu tiên, 14 ngày để gửi, không bao giờ dẫn đến đình chỉ. Sơ đồ và bảng tình huống: [vòng đời hồ sơ doanh nghiệp, phần 5](VONG-DOI-HO-SO-DOANH-NGHIEP.md#5-xác-minh-lại).
+
 ## 3. Sơ đồ cho dev
 
 ```mermaid

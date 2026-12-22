@@ -130,24 +130,27 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         if (fact is null || fact.CaseId == Guid.Empty || fact.CompanyId == Guid.Empty)
             throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
         var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == fact.CompanyId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var recipients = await db.BusinessRegistrations.AsNoTracking().Where(x => x.CompanyId == company.CompanyId && x.Status == BusinessRegistrationStatus.APPROVED).Select(x => x.ApplicantAccountId).Distinct().ToArrayAsync(ct);
+        if (recipients.Length == 0)
+            return;
         var change = fact.Kind == nameof(VerificationCaseKind.CHANGE_REQUEST);
+        // Optional documents the owner added on their own: the platform never asked for them.
+        var self = !change && await db.CompanyVerificationCases.AsNoTracking().AnyAsync(x => x.CaseId == fact.CaseId && x.Severity == VerificationSeverity.NOTICE && recipients.Contains(x.OpenedByAccountId), ct);
+        var dossier = change ? "yêu cầu thay đổi thông tin" : self ? "giấy tờ tự bổ sung" : "hồ sơ xác minh lại";
         var due = fact.DueAt is { } at ? $" Hạn nộp: {MembershipNotifications.Display(at)}." : "";
         var(title, body) = fact.Action switch
         {
             "REQUESTED" => ("Yêu cầu xác minh lại hồ sơ doanh nghiệp", $"Quản trị nền tảng yêu cầu {company.DisplayName} nộp lại giấy tờ để xác minh.{due}"),
-            "MORE_INFO" => ("Hồ sơ cần bổ sung", $"Quản trị nền tảng yêu cầu bổ sung {(change ? "yêu cầu thay đổi thông tin" : "hồ sơ xác minh lại")} của {company.DisplayName}.{(change ? "" : due)}"),
-            "DUE_SOON" => ("Sắp hết hạn nộp hồ sơ xác minh", $"Hồ sơ xác minh lại của {company.DisplayName} chưa được nộp.{due}"),
-            "APPROVED" => (change ? "Yêu cầu thay đổi thông tin đã được duyệt" : "Hồ sơ xác minh lại đã được chấp nhận", change ? $"Thông tin mới của {company.DisplayName} đã được cập nhật." : $"Hồ sơ xác minh lại của {company.DisplayName} đã được chấp nhận."),
-            "REJECTED" => (change ? "Yêu cầu thay đổi thông tin không được duyệt" : "Hồ sơ xác minh lại không được chấp nhận", $"Quản trị nền tảng đã từ chối {(change ? "yêu cầu thay đổi thông tin" : "hồ sơ xác minh lại")} của {company.DisplayName}."),
+            "MORE_INFO" => ("Hồ sơ cần bổ sung", $"Quản trị nền tảng yêu cầu bổ sung {dossier} của {company.DisplayName}.{(change ? "" : due)}"),
+            "DUE_SOON" => ("Sắp hết hạn nộp hồ sơ xác minh", self ? $"Giấy tờ tự bổ sung của {company.DisplayName} chưa được gửi duyệt. Quá hạn, hồ sơ tự đóng và doanh nghiệp không bị ảnh hưởng.{due}" : $"Hồ sơ xác minh lại của {company.DisplayName} chưa được nộp.{due}"),
+            "APPROVED" => (change ? "Yêu cầu thay đổi thông tin đã được duyệt" : self ? "Giấy tờ tự bổ sung đã được duyệt" : "Hồ sơ xác minh lại đã được chấp nhận", change ? $"Thông tin mới của {company.DisplayName} đã được cập nhật." : self ? $"Giấy tờ mới của {company.DisplayName} đã được cập nhật vào hồ sơ." : $"Hồ sơ xác minh lại của {company.DisplayName} đã được chấp nhận."),
+            "REJECTED" => (change ? "Yêu cầu thay đổi thông tin không được duyệt" : self ? "Giấy tờ tự bổ sung không được duyệt" : "Hồ sơ xác minh lại không được chấp nhận", $"Quản trị nền tảng đã từ chối {dossier} của {company.DisplayName}.{(self ? " Doanh nghiệp không bị ảnh hưởng và có thể nộp lại." : "")}"),
             "CANCELLED" => ("Yêu cầu xác minh lại đã được rút", $"Quản trị nền tảng đã rút yêu cầu xác minh lại đối với {company.DisplayName}."),
-            "EXPIRED" => ("Yêu cầu bổ sung giấy tờ đã tự đóng", $"Yêu cầu bổ sung giấy tờ của {company.DisplayName} đã được đóng."),
+            "EXPIRED" => self ? ("Hồ sơ tự bổ sung giấy tờ đã tự đóng", $"Hồ sơ tự bổ sung giấy tờ của {company.DisplayName} đã được đóng.") : ("Yêu cầu bổ sung giấy tờ đã tự đóng", $"Yêu cầu bổ sung giấy tờ của {company.DisplayName} đã được đóng."),
             _ => throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT")};
         if (!string.IsNullOrWhiteSpace(fact.Reason) && fact.Action is not "DUE_SOON")
             body += $" Nội dung: {Clip(fact.Reason, 500)}";
         body = Clip(new string (body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
-        var recipients = await db.BusinessRegistrations.AsNoTracking().Where(x => x.CompanyId == company.CompanyId && x.Status == BusinessRegistrationStatus.APPROVED).Select(x => x.ApplicantAccountId).Distinct().ToArrayAsync(ct);
-        if (recipients.Length == 0)
-            return;
         await sender.SendInAppAsync(new InAppNotice(message.EventId, "COMPANY_VERIFICATION_UPDATED", null, title, body, "COMPANY_VERIFICATION", fact.CaseId, recipients), ct);
     }
 

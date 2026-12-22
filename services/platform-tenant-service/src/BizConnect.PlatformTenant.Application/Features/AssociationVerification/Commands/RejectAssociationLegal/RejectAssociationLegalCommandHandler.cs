@@ -35,6 +35,9 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
                 throw Stale();
             if (current.Status != SUBMITTED)
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
+            var self = await SelfSubmittedAsync(current, ct);
+            if (input.Consequence is not null)
+                RequireConsequence(input.Consequence, (await ConsequencesAsync(current, tenant, self, types, ct)).Reject);
             var required = current.Kind == AssociationVerificationKind.REVERIFICATION && current.Severity == AssociationVerificationSeverity.SUSPEND ? RequiredTypes(current.RequestedDocumentTypes, types) : [];
             var enforced = required.Length > 0;
             var owns = enforced && current.SuspendedByCase;
@@ -54,7 +57,7 @@ public sealed class RejectAssociationLegalCommandHandler(IAssociationVerificatio
             current.SuspendedByCase = false;
             Touch(current, now);
             History(current, SUBMITTED, REJECTED, reason, now);
-            Notice(current, "AA", now);
+            Notice(current, "AA", now, self);
             if (!enforced)
                 return;
             // The closed dossier leaves the one-open-dossier slot before the remediation request takes it.

@@ -1,4 +1,5 @@
 using BizConnect.CompanyMembership.Application.Features.MembershipInvitations;
+using BizConnect.CompanyMembership.Application.Features.Verification;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 
@@ -24,7 +25,12 @@ public sealed class MembershipDisplayReaderActions(ICompanyDataStore store, Time
         var paid = ids.Length == 0 ? [] : await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId) && x.Status == PackageSubscriptionStatus.PAID && x.ReplacedAt == null && x.StartsAt <= now && x.EndsAt > now, ct);
         var periods = paid.GroupBy(x => x.MembershipId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.StartsAt).First());
         var names = await NamesAsync(companies, page.Items.Where(x => x.PackageId.HasValue).Select(x => x.PackageId!.Value).Distinct().ToArray(), ct);
-        var reverifying = companies.Length == 0 ? [] : (await store.ListAsync<CompanyVerificationCase>(x => companies.Contains(x.CompanyId) && x.Kind == VerificationCaseKind.REVERIFICATION && (x.Status == VerificationCaseStatus.AWAITING_OWNER || x.Status == VerificationCaseStatus.SUBMITTED), ct)).Select(x => x.CompanyId).ToHashSet();
+        var open = companies.Length == 0 ? [] : (await store.ListAsync<CompanyVerificationCase>(x => companies.Contains(x.CompanyId) && x.Kind == VerificationCaseKind.REVERIFICATION && (x.Status == VerificationCaseStatus.AWAITING_OWNER || x.Status == VerificationCaseStatus.SUBMITTED), ct));
+        var reverifying = new HashSet<Guid>();
+        // Optional documents a company adds on its own are between the company and the platform: associations are not told.
+        foreach (var item in open)
+            if (!await CompanyVerificationActions.SelfSubmittedAsync(store, item, ct))
+                reverifying.Add(item.CompanyId);
         return new(page.Items.Select(x => new MembershipSummary(x, names.Companies.GetValueOrDefault(x.CompanyId), x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null, reverifying.Contains(x.CompanyId), periods.GetValueOrDefault(x.MembershipId)?.StartsAt, periods.GetValueOrDefault(x.MembershipId)?.EndsAt)).ToArray(), page.Page, page.PageSize, page.Total);
     }
 

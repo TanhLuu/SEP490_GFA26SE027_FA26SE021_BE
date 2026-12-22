@@ -67,6 +67,7 @@ public sealed class PlatformListStore(PlatformTenantDbContext db, TimeProvider c
     public async Task<PagedResponse<AssociationDirectoryItemResponse>> GetAssociationDirectoryAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
         var term = search?.Trim();
+        var verifying = AssociationLegalQueries.Verifying(db);
         var query =
             from t in db.Tenants.AsNoTracking()join p in db.TenantProfiles.AsNoTracking()on t.TenantId equals p.TenantId
             where t.Status == TenantStatus.ACTIVE
@@ -75,7 +76,7 @@ public sealed class PlatformListStore(PlatformTenantDbContext db, TimeProvider c
                 t.TenantId,
                 p.DisplayName,
                 p.ShortName,
-                LegalVerifiedAt = db.AssociationVerifications.Where(v => v.TenantId == t.TenantId && v.Status == BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus.APPROVED).Max(v => v.DecidedAt)
+                LegalVerifiedAt = verifying.Where(v => v.TenantId == t.TenantId).Max(v => v.DecidedAt)
             };
         if (!string.IsNullOrEmpty(term))
         {

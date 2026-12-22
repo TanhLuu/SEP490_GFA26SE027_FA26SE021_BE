@@ -13,7 +13,7 @@ public sealed class ApproveAssociationLegalCommandHandler(IAssociationVerificati
     {
         var verificationId = request.verificationId;
         var input = request.input;
-        return DecideAsync(verificationId, input, (current, tenant, now) =>
+        return DecideAsync(verificationId, input, x => x.Approve, (current, tenant, _, _, now) =>
         {
             if (current.Status != SUBMITTED)
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");

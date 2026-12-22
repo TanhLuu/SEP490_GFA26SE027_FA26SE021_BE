@@ -5,6 +5,7 @@ using MediatR;
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Registrations;
 using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Application.Features.Verification.Commands.EnforceRequiredDocuments;
 using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Commands.SubmitVerificationCase;
 public sealed class SubmitVerificationCaseCommandHandler(CompanyVerificationActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IRegistrationStore registrationStore) : IRequestHandler<SubmitVerificationCaseCommand, VerificationCaseView>
@@ -19,6 +20,8 @@ public sealed class SubmitVerificationCaseCommandHandler(CompanyVerificationActi
         {
             var(item, company) = await actions.LoadOwnedAsync(companyId, caseId, input.Version, ct);
             Rules.Require(item.Status == VerificationCaseStatus.AWAITING_OWNER, 409, "INVALID_VERIFICATION_TRANSITION");
+            if (await actions.SelfSubmittedAsync(item, ct))
+                await actions.RequireSelfSubmissionAsync(company, ct);
             var documents = await store.ListAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.RemovedAt == null, ct);
             if (item.Kind == VerificationCaseKind.CHANGE_REQUEST)
             {
@@ -49,6 +52,8 @@ public sealed class SubmitVerificationCaseCommandHandler(CompanyVerificationActi
             }
 
             var now = clock.GetUtcNow();
+            // Mandatory documents sent after the deadline are accepted, but the company is suspended until they are approved.
+            await EnforceRequiredDocumentsCommandHandler.SuspendOverdueAsync(store, item, company, now, ct);
             actions.Move(item, VerificationCaseStatus.SUBMITTED, null, now);
             item.SubmittedAt = documents.Select(x => x.UploadedAt).Append(now).Max();
             await store.SaveAsync(ct);

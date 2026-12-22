@@ -8,6 +8,7 @@ using static BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatu
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 using BizConnect.PlatformTenant.Application.Features.Tenants;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.EnforceAssociationDocuments;
 
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.SubmitAssociationLegal;
 public sealed class SubmitAssociationLegalCommandHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<SubmitAssociationLegalCommand, AssociationLegalView>
@@ -15,16 +16,17 @@ public sealed class SubmitAssociationLegalCommandHandler(IAssociationVerificatio
     public async Task<AssociationLegalView> Handle(SubmitAssociationLegalCommand request, CancellationToken ct)
     {
         var tenantId = request.tenantId;
-        var version = request.version;
         var types = await catalog.ListAsync(ct);
         await WriteAsync(tenantId, async (tenant, now) =>
         {
             var current = await OpenAsync(tenantId, ct) ?? throw new NotFoundException("No legal dossier is open.");
-            if (current.Version != version)
-                throw Stale();
+            RequireSame(current, request.verificationId, request.version);
             if (!current.IsEditable())
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
             RequireNotExpired(current, now);
+            var self = await SelfSubmittedAsync(current, ct);
+            if (self)
+                await RequireSelfSubmissionAsync(tenant, types, ct);
             await DeclareTaxIdAsync(tenant, current.Kind, request.taxId, now, ct);
             var documents = await files.DocumentsAsync([current.VerificationId], ct);
             if (documents.Length == 0)
@@ -45,12 +47,15 @@ public sealed class SubmitAssociationLegalCommandHandler(IAssociationVerificatio
                 if (!everything.Any(d => d.UploadedAt >= returnedAt || d.RemovedAt >= returnedAt))
                     throw Rule("LEGAL_SUPPLEMENT_REQUIRED");
             }
+            // Required documents sent after the deadline are accepted, but the association is suspended until they are approved.
+            if (RequiredTypes(current.RequestedDocumentTypes, types).Length > 0 && EnforceAssociationDocumentsCommandHandler.SuspendOverdue(tenant, current, now))
+                StatusNotice(tenant, EnforceAssociationDocumentsCommandHandler.SuspensionReason, now);
             var from = current.Status;
             current.Status = SUBMITTED;
             current.SubmittedAt = documents.Select(x => x.UploadedAt).Append(now).Max();
             Touch(current, now);
             History(current, from, SUBMITTED, null, now);
-            Notice(current, "SA", now);
+            Notice(current, "SA", now, self);
         }, ct);
         return await ViewAsync(tenantId, types, ct);
     }

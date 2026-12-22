@@ -18,7 +18,7 @@ public sealed class SubmitAssociationLegalCommandHandlerTests
     private readonly AssociationVerificationWorld _w = new();
 
     private Task<AssociationLegalView> Submit(LegalCase row, string? taxId = "0101248141") =>
-        new SubmitAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, row.Version, taxId), default);
+        new SubmitAssociationLegalCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, row.VerificationId, row.Version, taxId), default);
 
     [Trait("Type", "N")]
     [Fact]

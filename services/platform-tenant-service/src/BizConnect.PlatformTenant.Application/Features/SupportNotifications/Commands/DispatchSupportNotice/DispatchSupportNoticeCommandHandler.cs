@@ -74,13 +74,20 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
                 : await recipients.ForTenantAsync(fact.TenantId, fact.Side, ct));
             var (title, body) = (fact.Side, fact.Status) switch
             {
+                ("SA", _) when fact.SelfSubmitted => ("Có giấy tờ hiệp hội tự bổ sung cần duyệt", $"{tenant.LegalName} đã gửi giấy tờ không bắt buộc tự bổ sung. Mở hàng đợi hồ sơ để xem và duyệt."),
                 ("SA", _) => ("Có hồ sơ pháp lý hiệp hội cần duyệt", $"{tenant.LegalName} đã gửi hồ sơ pháp lý. Mở hàng đợi hồ sơ để xem và duyệt."),
+                (_, "APPROVED") when fact.SelfSubmitted => ("Giấy tờ tự bổ sung đã được duyệt", "Giấy tờ mới đã được cập nhật vào hồ sơ pháp lý của hiệp hội."),
+                (_, "REJECTED") when fact.SelfSubmitted => ("Giấy tờ tự bổ sung không được duyệt", "Mở Hồ sơ pháp lý để xem lý do. Hiệp hội không bị ảnh hưởng và có thể nộp lại."),
+                (_, "NEED_MORE_INFO") when fact.SelfSubmitted => ("Giấy tờ tự bổ sung cần bổ sung thêm", "Mở Hồ sơ pháp lý để xem nội dung cần bổ sung và hạn nộp."),
+                (_, "CANCELLED") when fact.SelfSubmitted && !string.IsNullOrWhiteSpace(fact.Note) => ("Hồ sơ tự bổ sung giấy tờ đã tự đóng", fact.Note),
+                // Only the first dossier leads to choosing a package.
+                (_, "APPROVED") when fact.Kind == nameof(AssociationVerificationKind.REVERIFICATION) => ("Hồ sơ xác minh lại đã được duyệt", "Giấy tờ hiệp hội nộp lại đã được nền tảng chấp nhận."),
                 (_, "APPROVED") => ("Hồ sơ pháp lý đã được duyệt", "Hiệp hội đã được xác minh pháp lý. Bạn có thể tiếp tục chọn gói và thanh toán."),
                 (_, "REJECTED") => ("Hồ sơ pháp lý bị từ chối", "Mở Hồ sơ pháp lý để xem lý do và nộp lại hồ sơ."),
                 (_, "NEED_MORE_INFO") => ("Hồ sơ pháp lý cần bổ sung", "Quản trị nền tảng yêu cầu bổ sung giấy tờ. Mở Hồ sơ pháp lý để xem nội dung cần bổ sung."),
                 (_, "CANCELLED") when !string.IsNullOrWhiteSpace(fact.Note) => ("Yêu cầu nộp giấy tờ đã đóng", fact.Note),
                 (_, "CANCELLED") => ("Yêu cầu xác minh lại đã hủy", "Quản trị nền tảng đã hủy yêu cầu xác minh lại hồ sơ pháp lý."),
-                _ => ("Yêu cầu xác minh lại hồ sơ pháp lý", "Quản trị nền tảng yêu cầu hiệp hội nộp lại giấy tờ. Mở Hồ sơ pháp lý để xem giấy tờ và hạn nộp.")
+                _ => ("Yêu cầu xác minh lại hồ sơ pháp lý", "Quản trị nền tảng yêu cầu hiệp hội nộp lại giấy tờ. Mở Hồ sơ pháp lý để xem giấy tờ và hạn nộp." + (string.IsNullOrWhiteSpace(fact.Note) ? "" : " " + fact.Note))
             };
             return new(notice.EventId, "TENANT_STATUS_CHANGED", fact.Side == "AA" && operating ? fact.TenantId : null, title, body,
                 "ASSOCIATION_VERIFICATION", fact.Side == "SA" ? fact.TenantId : fact.VerificationId, ids);
@@ -214,7 +221,7 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
 
     private sealed record RenewalFact(Guid TenantId, Guid SubscriptionId, DateTimeOffset EndsAt, int Days);
     private sealed record TenantFact(Guid TenantId, string Status, string Reason, string? PreviousStatus = null);
-    private sealed record LegalFact(Guid TenantId, Guid VerificationId, string Status, string Kind, string Side, string? Note = null);
+    private sealed record LegalFact(Guid TenantId, Guid VerificationId, string Status, string Kind, string Side, string? Note = null, bool SelfSubmitted = false);
     private sealed record SupportFact(Guid? TenantId, Guid RequestId, Guid MessageId, string Side, Guid? CompanyId = null,
         Guid? RecipientTenantId = null, Guid? RequesterAccountId = null);
 }

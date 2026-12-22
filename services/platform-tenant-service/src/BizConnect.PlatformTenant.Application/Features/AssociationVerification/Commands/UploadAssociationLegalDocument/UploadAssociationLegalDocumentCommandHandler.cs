@@ -13,6 +13,9 @@ using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
 public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<UploadAssociationLegalDocumentCommand, AssociationLegalView>
 {
+    /// <summary>Shown to people only; who opened the dossier is read from its first history line.</summary>
+    public const string StartReason = "Hiệp hội tự bổ sung giấy tờ không bắt buộc.";
+
     public async Task<AssociationLegalView> Handle(UploadAssociationLegalDocumentCommand request, CancellationToken ct)
     {
         var tenantId = request.tenantId;
@@ -41,13 +44,17 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
                 var current = await OpenAsync(tenantId, ct);
                 if (current is null)
                 {
-                    // Nothing open: an association that never had an approved dossier starts (or restarts) its initial one.
-                    if (version is not (null or 0))
+                    // Nothing open: an association that never had an approved dossier starts (or restarts) its initial one,
+                    // and a verified one adds optional documents on its own. The dossier exists only with its first file.
+                    if (version is not (null or 0) || request.verificationId is not null)
                         throw Stale();
-                    if (await IsApprovedAsync(tenantId, ct))
+                    var approved = await IsApprovedAsync(tenantId, ct);
+                    if (approved && type.Required)
                         throw new ConflictException("No dossier is open; use a change request to update approved documents.", "LEGAL_VERIFICATION_NOT_OPEN");
                     if (tenant.Status is TenantStatus.CLOSING or TenantStatus.CLOSED)
                         throw new ConflictException("A closed association cannot submit documents.", "TENANT_NOT_OPERATIONAL");
+                    if (approved)
+                        await RequireSelfSubmissionAsync(tenant, types, ct);
                     current = new LegalVerificationCase
                     {
                         VerificationId = Guid.NewGuid(),
@@ -58,16 +65,35 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
                         UpdatedAt = now,
                         Version = 1
                     };
+                    if (approved)
+                    {
+                        current.Kind = AssociationVerificationKind.REVERIFICATION;
+                        current.Severity = AssociationVerificationSeverity.NOTICE;
+                        current.RequestedDocumentTypes = [type.Code];
+                        current.Reason = StartReason;
+                        current.DueAt = now.AddDays(DefaultDueDays);
+                    }
+
                     writer.AddCase(current);
-                    History(current, null, DRAFT, null, now);
+                    History(current, null, DRAFT, current.Reason, now);
                 }
                 else
                 {
-                    if (current.Version != version)
-                        throw Stale();
+                    RequireSame(current, request.verificationId, version);
                     if (!current.IsEditable())
                         throw Rule("LEGAL_VERIFICATION_NOT_EDITABLE");
                     RequireNotExpired(current, now);
+                    if (await SelfSubmittedAsync(current, ct))
+                    {
+                        await RequireSelfSubmissionAsync(tenant, types, ct);
+                        if (!type.Required && !current.RequestedDocumentTypes.Contains(type.Code))
+                        {
+                            if (current.RequestedDocumentTypes.Length >= MaximumRequestedTypes)
+                                throw Rule("LEGAL_DOCUMENT_TYPES_LIMIT");
+                            current.RequestedDocumentTypes = [.. current.RequestedDocumentTypes, type.Code];
+                        }
+                    }
+
                     Touch(current, now);
                 }
 
@@ -104,6 +130,7 @@ public sealed class UploadAssociationLegalDocumentCommandHandler(IAssociationVer
             throw;
         }
 
-        return await ViewAsync(tenantId, types, ct);
+        // The view is read after the lock and shows whatever is open by then; the dossier that took the file is named apart.
+        return await ViewAsync(tenantId, types, ct) with { SavedVerificationId = document.VerificationId };
     }
 }

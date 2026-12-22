@@ -18,7 +18,7 @@ public sealed class OpenReverificationCommandHandler(CompanyVerificationActions 
         var reason = CompanyVerificationActions.Text(input.Reason, 10, 2000, "VERIFICATION_REASON_REQUIRED");
         var types = await actions.DocumentTypesAsync(input.DocumentTypes, ct);
         // The documents alone decide whether an unanswered request suspends the company.
-        var severity = await actions.SeverityAsync(types, ct);
+        var severity = CompanyVerificationActions.Severity(types, await actions.RequiredTypesAsync(ct));
         return await store.SerializedAsync(companyId, async () =>
         {
             var company = await store.FindAsync<Company>(x => x.CompanyId == companyId && x.VerifiedAt != null, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");

@@ -14,9 +14,7 @@ public sealed class SuspendOverdueAssociationLegalCommandHandler(IAssociationVer
     {
         var verificationId = request.verificationId;
         var input = request.input;
-        Platform();
-        var types = await catalog.ListAsync(ct);
-        return await DecideAsync(verificationId, new AssociationVerificationDecision { Version = input.Version }, (current, tenant, now) =>
+        return await DecideAsync(verificationId, new AssociationVerificationDecision { Version = input.Version }, _ => null, (current, tenant, _, types, now) =>
         {
             if (current.Kind != AssociationVerificationKind.REVERIFICATION || current.Severity != AssociationVerificationSeverity.SUSPEND || !current.IsOverdue(now) || current.SuspendedByCase || RequiredTypes(current.RequestedDocumentTypes, types).Length == 0)
                 throw Rule("LEGAL_VERIFICATION_NOT_OVERDUE");

@@ -15,8 +15,11 @@ public sealed class CancelAssociationLegalCommandHandler(IAssociationVerificatio
     {
         var verificationId = request.verificationId;
         var input = request.input;
-        return DecideAsync(verificationId, input, (current, tenant, now) =>
+        return DecideAsync(verificationId, input, x => x.Cancel, (current, tenant, self, _, now) =>
         {
+            // What the association added on its own is its own to cancel; the platform approves, returns or rejects it.
+            if (self)
+                throw Rule("LEGAL_VERIFICATION_SELF_SUBMITTED");
             if (current.Kind != AssociationVerificationKind.REVERIFICATION || !current.IsOpen())
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
             current.Status = CANCELLED;

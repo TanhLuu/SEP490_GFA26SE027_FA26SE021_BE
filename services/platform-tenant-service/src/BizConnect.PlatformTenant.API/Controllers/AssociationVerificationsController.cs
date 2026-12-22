@@ -26,16 +26,16 @@ public sealed class OnboardingLegalVerificationController(IMediator mediator) : 
     [HttpGet]
     public async Task<AssociationLegalView> Get(Guid registrationId, CancellationToken ct) => await mediator.Send(new GetAssociationLegalQuery(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct)), ct);
     [HttpPost("documents"), RequestSizeLimit(5_400_000)]
-    public async Task<AssociationLegalView> Upload(Guid registrationId, [FromForm] long? version, [FromForm] string documentType, IFormFile file, CancellationToken ct)
+    public async Task<AssociationLegalView> Upload(Guid registrationId, [FromForm] Guid? verificationId, [FromForm] long? version, [FromForm] string documentType, IFormFile file, CancellationToken ct)
     {
         var tenantId = await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct);
-        return await mediator.Send(new UploadAssociationLegalDocumentCommand(tenantId, version, documentType, file.FileName, file.ContentType, await LegalFiles.ReadAsync(file, ct)), ct);
+        return await mediator.Send(new UploadAssociationLegalDocumentCommand(tenantId, verificationId, version, documentType, file.FileName, file.ContentType, await LegalFiles.ReadAsync(file, ct)), ct);
     }
 
     [HttpDelete("documents/{documentId:guid}")]
     public async Task<AssociationLegalView> Delete(Guid registrationId, Guid documentId, [FromBody] AssociationVerificationVersion input, CancellationToken ct) => await mediator.Send(new DeleteAssociationLegalDocumentCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), documentId, input.Version), ct);
     [HttpPost("submit")]
-    public async Task<AssociationLegalView> Submit(Guid registrationId, AssociationLegalSubmission input, CancellationToken ct) => await mediator.Send(new SubmitAssociationLegalCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), input.Version, input.TaxId), ct);
+    public async Task<AssociationLegalView> Submit(Guid registrationId, AssociationLegalSubmission input, CancellationToken ct) => await mediator.Send(new SubmitAssociationLegalCommand(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), input.VerificationId, input.Version, input.TaxId), ct);
     [ProtectedDocumentPages]
     [HttpGet("documents/{documentId:guid}/view")]
     public async Task<IActionResult> View(Guid registrationId, Guid documentId, CancellationToken ct) => LegalFiles.Preview(this, await mediator.Send(new ReadAssociationLegalDocumentQuery(await mediator.Send(new GetOnboardingLegalTenantQuery(registrationId), ct), documentId), ct));

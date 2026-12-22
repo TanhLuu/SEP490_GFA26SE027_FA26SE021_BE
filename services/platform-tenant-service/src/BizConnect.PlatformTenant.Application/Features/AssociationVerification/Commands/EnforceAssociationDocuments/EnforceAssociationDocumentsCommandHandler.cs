@@ -24,8 +24,9 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     public const string SuspensionReason = "Quá hạn bổ sung hồ sơ pháp lý theo yêu cầu của nền tảng.";
     public const string WithdrawReason = "Nền tảng không còn bắt buộc giấy tờ đã yêu cầu.";
     public const string UnusedReason = "Nền tảng không còn dùng loại giấy tờ đã yêu cầu cho hiệp hội.";
-    public const string ExpiredReason = "Đã quá hạn nộp nên hệ thống tự đóng yêu cầu. Hiệp hội không bị tạm đình chỉ.";
-    public const string ReplacedReason = "Hệ thống đóng yêu cầu này vì hiệp hội cần nộp giấy tờ bắt buộc trong một yêu cầu mới.";
+    public const string ExpiredReason = "Đã quá hạn nộp nên hệ thống tự đóng hồ sơ. Hiệp hội không bị tạm đình chỉ.";
+    public const string ReplacedReason = "Hệ thống đóng hồ sơ này vì hiệp hội cần nộp giấy tờ bắt buộc trong một yêu cầu mới.";
+    public const string ReplacedNote = "Hồ sơ giấy tờ không bắt buộc đang làm dở đã được đóng, tệp đã tải vẫn xem được trong lịch sử.";
     public const string ExtensionReason = "Hệ thống thêm giấy tờ bắt buộc cần nộp:";
     public const string DropReason = "Hệ thống bỏ giấy tờ không còn cần nộp khỏi yêu cầu:";
 
@@ -43,14 +44,15 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
         if (open is null)
             return await MissingAsync(tenantId, catalog, ct) is { Length: > 0 }
                 ? await InLockAsync(tenantId, (tenant, now) => RequestMissingAsync(tenant, catalog, now, ct), ct) : AssociationDocumentEnforcement.None;
-        if (Outdated(open, catalog, clock.GetUtcNow()))
-            return await InLockAsync(tenantId, (tenant, now) => ReconcileAsync(tenant, open.VerificationId, catalog, now, ct), ct);
+        var self = await SelfSubmittedAsync(open, ct);
+        if (Outdated(open, catalog, clock.GetUtcNow(), self))
+            return await InLockAsync(tenantId, (tenant, now) => ReconcileAsync(tenant, open.VerificationId, catalog, now, self, ct), ct);
         // One sent for review is decided first; the next pass asks for whatever is still missing.
         if (status != TenantStatus.ACTIVE || !Extendable(open))
             return AssociationDocumentEnforcement.None;
         if (Overdue(open, clock.GetUtcNow()))
             return await InLockAsync(tenantId, (tenant, now) => SuspendAsync(tenant, open.VerificationId, now, ct), ct);
-        return (await MissingAsync(tenantId, catalog, ct)).Any(code => !open.RequestedDocumentTypes.Contains(code, StringComparer.Ordinal))
+        return (await MissingAsync(tenantId, catalog, ct)).Any(code => self || !open.RequestedDocumentTypes.Contains(code, StringComparer.Ordinal))
             ? await InLockAsync(tenantId, (tenant, now) => RequestMissingAsync(tenant, catalog, now, ct), ct) : AssociationDocumentEnforcement.None;
     }
 
@@ -63,13 +65,15 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     public static bool Overdue(LegalVerificationCase item, DateTimeOffset now) => item.Kind == AssociationVerificationKind.REVERIFICATION && item.Severity == AssociationVerificationSeverity.SUSPEND && item.IsOverdue(now) && !item.SuspendedByCase;
 
     /// <summary>True when the request no longer matches its group: an enforced one asks for a type that is not required; a
-    /// waiting reminder asks for one that is, for one no longer offered to associations, or has passed its deadline.</summary>
-    private static bool Outdated(LegalVerificationCase item, IReadOnlyList<AssociationDocumentType> catalog, DateTimeOffset now)
+    /// waiting reminder asks for one that is, for one no longer offered to associations, or has passed its deadline. A dossier the
+    /// association opened on its own gives way only when a required document is really missing, not because a type it already
+    /// holds became required while a newer version was being prepared.</summary>
+    private static bool Outdated(LegalVerificationCase item, IReadOnlyList<AssociationDocumentType> catalog, DateTimeOffset now, bool self)
     {
         var required = RequiredTypes(item.RequestedDocumentTypes, catalog).Length;
         if (item.Severity == AssociationVerificationSeverity.SUSPEND)
             return required < item.RequestedDocumentTypes.Length && (Extendable(item) || required == 0 && item.SuspendedByCase);
-        return Extendable(item) && (required > 0 || item.IsOverdue(now) || item.RequestedDocumentTypes.Any(code => catalog.All(x => x.Code != code)));
+        return Extendable(item) && (required > 0 && !self || item.IsOverdue(now) || item.RequestedDocumentTypes.Any(code => catalog.All(x => x.Code != code)));
     }
 
     /// <summary>Every change rereads the association and its dossier under the association lock: the platform or the
@@ -86,12 +90,13 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     }
 
     /// <summary>Required types the association holds in no approved dossier.</summary>
-    private async Task<string[]> MissingAsync(Guid tenantId, IReadOnlyList<AssociationDocumentType> catalog, CancellationToken ct)
+    private Task<string[]> MissingAsync(Guid tenantId, IReadOnlyList<AssociationDocumentType> catalog, CancellationToken ct) => MissingAsync(reader, files, tenantId, catalog, ct);
+    public static async Task<string[]> MissingAsync(IAssociationVerificationReader reader, IAssociationVerificationFiles files, Guid tenantId, IReadOnlyList<AssociationDocumentType> catalog, CancellationToken ct)
     {
         var required = catalog.Where(x => x.Required).Select(x => x.Code).ToArray();
         if (required.Length == 0)
             return [];
-        var held = (await files.DocumentsAsync(await reader.ApprovedIdsAsync(tenantId, ct), ct)).Select(x => x.DocumentTypeCode).ToHashSet(StringComparer.Ordinal);
+        var held = (await files.DocumentsAsync((await reader.ApprovedCasesAsync(tenantId, ct)).Select(x => x.VerificationId).ToArray(), ct)).Select(x => x.DocumentTypeCode).ToHashSet(StringComparer.Ordinal);
         return required.Where(code => !held.Contains(code)).ToArray();
     }
 
@@ -105,6 +110,9 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
         var open = await reader.OpenAsync(tenant.TenantId, true, ct);
         if (missing.Length == 0 || open is not null && !Extendable(open))
             return AssociationDocumentEnforcement.None;
+        // Its deadline may have passed while this pass waited for the lock: an overdue request suspends, it is never extended.
+        if (open is not null && Overdue(open, now))
+            return await SuspendAsync(tenant, open.VerificationId, now, ct);
         if (open is null)
             AddRequest(tenant.TenantId, missing, now);
         else if (open.Severity != AssociationVerificationSeverity.SUSPEND)
@@ -127,15 +135,15 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     }
 
     /// <summary>Brings the request back to its group (see <see cref="Outdated"/>), whoever opened it.</summary>
-    private async Task<AssociationDocumentEnforcement> ReconcileAsync(Tenant tenant, Guid verificationId, IReadOnlyList<AssociationDocumentType> catalog, DateTimeOffset now, CancellationToken ct)
+    private async Task<AssociationDocumentEnforcement> ReconcileAsync(Tenant tenant, Guid verificationId, IReadOnlyList<AssociationDocumentType> catalog, DateTimeOffset now, bool self, CancellationToken ct)
     {
         var item = await reader.CaseAsync(verificationId, true, ct);
-        if (item is null || !item.IsOpen() || !Outdated(item, catalog, now))
+        if (item is null || !item.IsOpen() || !Outdated(item, catalog, now, self))
             return AssociationDocumentEnforcement.None;
         var required = RequiredTypes(item.RequestedDocumentTypes, catalog);
         if (item.Severity != AssociationVerificationSeverity.SUSPEND)
         {
-            if (required.Length > 0)
+            if (required.Length > 0 && !self)
             {
                 var missing = tenant.Status == TenantStatus.ACTIVE ? await MissingAsync(tenant.TenantId, catalog, ct) : [];
                 await ReplaceAsync(item, required.Union(missing, StringComparer.Ordinal), now, ct);
@@ -147,7 +155,7 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
             {
                 var reason = item.IsOverdue(now) ? ExpiredReason : UnusedReason;
                 Close(item, reason, now);
-                Notice(item, now, reason);
+                Notice(item, now, reason, self);
             }
             else
                 Drop(item, offered, catalog, now);
@@ -181,18 +189,28 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     private async Task<AssociationDocumentEnforcement> SuspendAsync(Tenant tenant, Guid verificationId, DateTimeOffset now, CancellationToken ct)
     {
         var item = await reader.CaseAsync(verificationId, true, ct);
-        // Only an association active now: a suspension for another reason is left alone, so approving these documents
-        // never lifts it.
-        if (tenant.Status != TenantStatus.ACTIVE || item is null || !Overdue(item, now))
+        if (item is null || !SuspendOverdue(tenant, item, now))
             return AssociationDocumentEnforcement.None;
-        tenant.SuspendAutomatically(SuspensionReason, now);
         StatusNotice(tenant, SuspensionReason, now);
-        item.SuspendedByCase = true;
         Touch(item, now);
         return AssociationDocumentEnforcement.Suspended;
     }
 
-    private void AddRequest(Guid tenantId, IEnumerable<string> types, DateTimeOffset now)
+    /// <summary>Suspends the association for a required request still unanswered at its deadline, under the association lock;
+    /// the caller sends the notice. A late submission uses it too, so the result depends on when the association sends the
+    /// documents, never on when a pass runs.</summary>
+    public static bool SuspendOverdue(Tenant tenant, LegalVerificationCase item, DateTimeOffset now)
+    {
+        // Only an association active now: a suspension for another reason is left alone, so approving these documents
+        // never lifts it.
+        if (tenant.Status != TenantStatus.ACTIVE || !Overdue(item, now))
+            return false;
+        tenant.SuspendAutomatically(SuspensionReason, now);
+        item.SuspendedByCase = true;
+        return true;
+    }
+
+    private void AddRequest(Guid tenantId, IEnumerable<string> types, DateTimeOffset now, string? note = null)
     {
         var item = new LegalVerificationCase
         {
@@ -210,7 +228,7 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
         };
         writer.AddCase(item);
         History(item, null, RequestReason, now);
-        Notice(item, now);
+        Notice(item, now, note);
     }
 
     /// <summary>An association has one open dossier, so the waiting reminder (its files and history are kept) makes room for
@@ -219,7 +237,7 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     {
         Close(reminder, ReplacedReason, now);
         await writer.FlushAsync(ct);
-        AddRequest(reminder.TenantId, types, now);
+        AddRequest(reminder.TenantId, types, now, ReplacedNote);
     }
 
     private void Close(LegalVerificationCase item, string reason, DateTimeOffset now)
@@ -252,8 +270,10 @@ public sealed class EnforceAssociationDocumentsCommandHandler(IAssociationVerifi
     private void History(LegalVerificationCase item, AssociationVerificationStatus? from, string reason, DateTimeOffset now) =>
         writer.AddHistory(new AssociationVerificationHistory { HistoryId = Guid.NewGuid(), VerificationId = item.VerificationId, FromStatus = from, ToStatus = item.Status, Reason = reason, ChangedByAccountId = null, ChangedAt = now });
 
-    private void Notice(LegalVerificationCase item, DateTimeOffset now, string? note = null) =>
-        writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), NoticeEvent, "LegalVerificationCase", item.VerificationId, 1, JsonSerializer.Serialize(new { tenantId = item.TenantId, verificationId = item.VerificationId, status = item.Status.ToString(), kind = item.Kind.ToString(), side = "AA", note }), now));
+    private async Task<bool> SelfSubmittedAsync(LegalVerificationCase item, CancellationToken ct) => (await reader.SelfSubmittedAsync([item.VerificationId], ct)).Length > 0;
+
+    private void Notice(LegalVerificationCase item, DateTimeOffset now, string? note = null, bool selfSubmitted = false) =>
+        writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), NoticeEvent, "LegalVerificationCase", item.VerificationId, 1, JsonSerializer.Serialize(new { tenantId = item.TenantId, verificationId = item.VerificationId, status = item.Status.ToString(), kind = item.Kind.ToString(), side = "AA", note, selfSubmitted }), now));
 
     private void StatusNotice(Tenant tenant, string reason, DateTimeOffset now) =>
         writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenant.TenantId, 1, JsonSerializer.Serialize(new { tenantId = tenant.TenantId, status = tenant.Status.ToString(), reason }), now));

@@ -14,9 +14,7 @@ public sealed class RequestAssociationLegalInformationCommandHandler(IAssociatio
     {
         var verificationId = request.verificationId;
         var input = request.input;
-        Platform();
-        var types = await catalog.ListAsync(ct);
-        return await DecideAsync(verificationId, input, (current, tenant, now) =>
+        return await DecideAsync(verificationId, input, x => x.RequestMoreInfo, (current, tenant, self, types, now) =>
         {
             if (current.Status != SUBMITTED)
                 throw Rule("INVALID_LEGAL_VERIFICATION_TRANSITION");
@@ -25,6 +23,9 @@ public sealed class RequestAssociationLegalInformationCommandHandler(IAssociatio
             if (current.Kind != AssociationVerificationKind.REVERIFICATION)
                 return;
             current.DueAt = now.AddDays(DefaultDueDays);
+            // What the association adds on its own stays optional: required documents get their own request.
+            if (self)
+                return;
             // Goes back as one group, by what is required now: the optional part leaves an otherwise required request.
             var required = RequiredTypes(current.RequestedDocumentTypes, types);
             if (required.Length > 0)

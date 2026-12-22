@@ -16,9 +16,9 @@ public sealed class CancelChangeRequestCommandHandler(CompanyVerificationActions
         return await store.SerializedAsync(companyId, async () =>
         {
             var(item, company) = await actions.LoadOwnedAsync(companyId, caseId, input.Version, ct);
-            // Only the owner's own request can be withdrawn by the owner, at any time before the platform decides;
-            // a reverification is the platform's.
-            Rules.Require(item.Kind == VerificationCaseKind.CHANGE_REQUEST && CompanyVerificationRules.IsOpen(item.Status), 409, "INVALID_VERIFICATION_TRANSITION");
+            // Only what the owner opened can be cancelled by the owner, at any time before the platform decides: a change
+            // request, or optional documents added on their own. A request of the platform or a Super Admin is not theirs.
+            Rules.Require((item.Kind == VerificationCaseKind.CHANGE_REQUEST || await actions.SelfSubmittedAsync(item, ct)) && CompanyVerificationRules.IsOpen(item.Status), 409, "INVALID_VERIFICATION_TRANSITION");
             actions.Move(item, VerificationCaseStatus.CANCELLED, null, clock.GetUtcNow());
             await store.SaveAsync(ct);
             return await actions.ViewAsync(item, company, ct);
