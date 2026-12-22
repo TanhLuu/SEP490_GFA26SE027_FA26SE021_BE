@@ -122,6 +122,8 @@ compose() {
 initialize_stack
 '''
         for health, ready, attempts, success in [('unhealthy', '2', 2, True),
+                                                  ('Up 2 seconds (health: starting)', '2', 2, True),
+                                                  ('Restarting (1)', '2', 2, True),
                                                   ('unhealthy', '4', 3, False),
                                                   ('healthy', '2', 1, False)]:
             with self.subTest(health=health, ready=ready):
