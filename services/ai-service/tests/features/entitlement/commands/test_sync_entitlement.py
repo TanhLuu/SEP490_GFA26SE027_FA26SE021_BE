@@ -9,7 +9,8 @@ from app.db.base import utc_now
 from app.features.entitlement import handlers
 from app.features.entitlement.commands import SyncEntitlementCommand
 from app.features.entitlement.schemas import EntitlementSnapshot
-from tests.common.fakes import database, no_database
+from app.models.entitlement import AiEntitlementProjection
+from tests.common.fakes import FakeSession, database, no_database
 
 
 def snapshot(evaluated_at=None, **changes):
@@ -19,6 +20,29 @@ def snapshot(evaluated_at=None, **changes):
 
 
 class TestSyncEntitlementCommandHandler:
+    @pytest.mark.parametrize("capability", ["AI_ACCESS", "B2B_NETWORKING"])
+    async def test_new_lease_retires_unused_limits_without_granting_access(self, capability):
+        body = snapshot(capability_code=capability, source_plan_version_id=uuid4())
+        row = AiEntitlementProjection(**body.model_dump())
+        row.ai_usage_limits = {"analyses_per_month": 10}
+        row.is_entitled = True
+        row.source_revision -= 1
+        handler = handlers.SyncEntitlementCommandHandler(database(FakeSession(row)), Settings())
+        result = await handler.handle(SyncEntitlementCommand(body))
+        assert result["status"] == "APPLIED"
+        assert row.ai_usage_limits is None and not row.is_entitled
+
+    @pytest.mark.parametrize("capability,revision", [("AI_ACCESS", 3), ("ADVANCED_ANALYTICS", 2)])
+    async def test_conflicting_replay_or_changed_analysis_limit_is_rejected(self, capability, revision):
+        body = snapshot(capability_code=capability, source_plan_version_id=uuid4())
+        row = AiEntitlementProjection(**body.model_dump())
+        row.ai_usage_limits = {"analyses_per_month": 10}
+        row.source_revision = revision
+        handler = handlers.SyncEntitlementCommandHandler(database(FakeSession(row)), Settings())
+        with pytest.raises(ExecutionError) as error:
+            await handler.handle(SyncEntitlementCommand(body))
+        assert error.value.code == ErrorCode.ENTITLEMENT_SOURCE_CONFLICT
+
     async def test_package_snapshot_is_projected(self, stub_service):
         body = snapshot()
         projection = stub_service(handlers, "EntitlementProjection", "ingest", result={"applied": True})

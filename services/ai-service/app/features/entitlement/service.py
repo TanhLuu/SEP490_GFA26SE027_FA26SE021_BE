@@ -52,7 +52,12 @@ class EntitlementProjection:
                         if any(getattr(row, key) != value for key, value in values.items()):
                             raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
                         return {"status": "REPLAY", "source_revision": row.source_revision}
-                    if (row.ai_usage_limits is not None and row.source_plan_version_id == snapshot.source_plan_version_id
+                    # Only analytics still carries purchased limits in this projection.
+                    # A newer Platform lease can retire obsolete fields for chat and B2B.
+                    retire_legacy = (snapshot.capability_code in {"AI_ACCESS", "B2B_NETWORKING"}
+                                     and snapshot.ai_usage_limits is None)
+                    if (not retire_legacy and row.ai_usage_limits is not None
+                            and row.source_plan_version_id == snapshot.source_plan_version_id
                             and row.ai_usage_limits != values["ai_usage_limits"]):
                         raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
                     for key, value in values.items():
