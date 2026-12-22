@@ -16,6 +16,29 @@ from app.models.engagement_model import AiEngagementModel
 pytestmark = pytest.mark.integration
 
 
+async def test_expired_legacy_chat_lease_refreshes_on_same_plan(ai_host):
+    from app.features.entitlement.schemas import EntitlementSnapshot
+    from app.features.entitlement.service import EntitlementProjection, require_entitlement
+
+    tenant = await ai_host.tenant()
+    now = utc_now()
+    with tenant_scope(tenant):
+        async with ai_host.database.sessions.begin() as session:
+            old = await require_entitlement(session, tenant, capability="AI_ACCESS")
+            plan = old.source_plan_version_id
+            subscription = old.source_subscription_id
+            old.effective_until = now - timedelta(seconds=1)
+        lease = EntitlementSnapshot(
+            tenant_id=tenant, capability_code="AI_ACCESS", is_entitled=True,
+            effective_from=now, effective_until=now + timedelta(minutes=2),
+            source_plan_version_id=plan, source_subscription_id=subscription,
+            source_revision=2, source_evaluated_at=now)
+        assert (await EntitlementProjection(ai_host.database).ingest(lease))["status"] == "APPLIED"
+        async with ai_host.database.sessions.begin() as session:
+            current = await require_entitlement(session, tenant, capability="AI_ACCESS")
+            assert current.ai_usage_limits is None and current.source_revision == 2
+
+
 async def model_count(host):
     async with host.database.sessions() as session:
         return await session.scalar(select(func.count()).select_from(AiEngagementModel))
