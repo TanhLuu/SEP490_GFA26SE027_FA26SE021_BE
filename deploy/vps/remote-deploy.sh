@@ -4,12 +4,14 @@
 #   Over SSH: the forced command of the dedicated key added by deploy/vps/authorize-deploy.sh,
 #   so that key can run nothing else; the requested action arrives in SSH_ORIGINAL_COMMAND.
 #   By hand:  bash deploy/vps/remote-deploy.sh update
+#             bash deploy/vps/remote-deploy.sh web
 #             bash deploy/vps/remote-deploy.sh restart iam-service,notification-service
 #             bash deploy/vps/remote-deploy.sh apk <mobile-commit-sha>
 #             bash deploy/vps/remote-deploy.sh status
 #
 # update  : the same run as the 10-minute cron (deploy/deploy.sh update: git pull, pull images,
 #           recreate changed backend containers, blue/green switch for gateway and web).
+# web     : update only the web slot under the shared lock.
 # restart : recreate the listed backend services even when their image did not change.
 #           gateway/web slots are refused: use update (blue/green) or deploy.sh rollback.
 # status  : active slots, pinned slot images and container health.
@@ -29,7 +31,9 @@ compose() { docker compose --project-directory "$REPO_DIR" "$@"; }
 
 take_lock() {
     exec 9>"$LOCK_FILE"
+    log "waiting for deployment lock (up to ${LOCK_WAIT}s)"
     flock -w "$LOCK_WAIT" 9 || die "another deploy run still holds the lock after ${LOCK_WAIT}s; try again later"
+    log "acquired deployment lock"
 }
 
 cmd_update() {
@@ -100,6 +104,12 @@ cmd_apk() {
 
 cmd_status() {
     BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh status
+    echo "supports_web_only=yes"
+    local ids
+    ids=$(compose ps --status running -q)
+    if [ -n "$ids" ]; then
+        printf '%s\n' "$ids" | xargs docker inspect --format '{{.Name}} {{with .Config.Labels}}{{index . "org.opencontainers.image.revision"}}{{end}} {{.Image}}'
+    fi
     echo "running=$(compose ps --status running -q | wc -l)"
     local bad
     bad=$(compose ps -a --format '{{.Service}} {{.Status}}' | grep -Ei 'unhealthy|restarting|exited \([1-9]' || true)
@@ -112,10 +122,13 @@ main() {
     [ -z "${extra:-}" ] || die "unexpected arguments"
     case ${action:-} in
         update)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_update ;;
+        web)     [ -z "${argument:-}" ] || die "unexpected arguments"
+                 take_lock
+                 BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh web ;;
         restart) cmd_restart "${argument:-}" ;;
         apk) cmd_apk "${argument:-}" ;;
         status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
-        *) die "allowed commands: 'update', 'restart <service[,service...]>', 'apk <mobile-commit-sha>' or 'status'" ;;
+        *) die "allowed commands: 'update', 'web', 'restart <service[,service...]>', 'apk <mobile-commit-sha>' or 'status'" ;;
     esac
 }
 
