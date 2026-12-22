@@ -56,7 +56,10 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
         {
             var limit = rule.Code == PackageAllowances.AiQuestions ? Math.Min(version.AiQuestionsPerMonth ?? questionCap, questionCap) : rule.Limit(version);
             var period = MembershipAllowanceFields.Period(rule, member, clock.GetUtcNow());
-            var used = rule.Code == PackageAllowances.AiQuestions ? MonthlyQuestionUsage.Count(entries.Where(x => x.BenefitCode == rule.Code).ToArray(), period.Start, period.End!.Value) : entries.Where(x => x.BenefitCode == rule.Code && x.PeriodStart == period.Start).Sum(x => x.Quantity);
+            var matching = entries.Where(x => x.BenefitCode == rule.Code);
+            var used = rule.IsConcurrent
+                ? matching.Where(x => x.PeriodStart == period.Start).Sum(x => x.Quantity)
+                : MonthlyAllowanceUsage.Count(matching.ToArray(), period.Start, period.End!.Value);
             return new MembershipAllowanceView(rule.FieldName, rule.Name, rule.Unit, limit, used, limit is { } maximum ? Math.Max(0, maximum - used) : null, period.End);
         }).ToArray();
         return new(tenant, company, member.MembershipId, term.SubscriptionId, views, assistant is not null && questionCap > 0 && version.AiQuestionsPerMonth is not 0 ? await assistant.MaxQuestionCharsAsync(tenant, ct) : null);
@@ -91,7 +94,11 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
                 limit = await EffectiveQuestionLimitAsync(input.TenantId, limit, ct);
             var included = limit != 0;
             var period = MembershipAllowanceFields.Period(rule, member, clock.GetUtcNow());
-            var used = rule.Code == "AI_ASSISTANT_QUESTION" ? await MonthlyQuestionUsage.ReadAsync(store, input.TenantId, member.MembershipId, period.Start, period.End!.Value, ct) : (await store.ListAsync<MembershipAllowanceUsage>(x => x.MembershipId == member.MembershipId && x.BenefitCode == rule.Code && x.PeriodStart == period.Start, ct)).Sum(x => x.Quantity);
+            var used = rule.IsConcurrent
+                ? (await store.ListAsync<MembershipAllowanceUsage>(x => x.MembershipId == member.MembershipId &&
+                    x.BenefitCode == rule.Code && x.PeriodStart == period.Start, ct)).Sum(x => x.Quantity)
+                : await MonthlyAllowanceUsage.ReadAsync(store, input.TenantId, member.MembershipId,
+                    period.Start, period.End!.Value, rule.Code, ct);
             Rules.Require(used >= 0, 503, "BENEFIT_USAGE_INVALID");
             var allowed = included && (limit is null || input.Quantity <= limit.Value - used);
             var after = allowed ? checked(used + input.Quantity) : used;

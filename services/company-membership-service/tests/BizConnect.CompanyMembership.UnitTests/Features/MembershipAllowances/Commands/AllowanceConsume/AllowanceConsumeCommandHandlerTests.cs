@@ -64,4 +64,49 @@ public sealed class AllowanceConsumeCommandHandlerTests
         Assert.Empty(_w.Store.Rows<MembershipAllowanceUsage>());
         Assert.Equal(0, _w.Store.Saves);
     }
+
+    // Rejoining reuses the member id. The paid activation, not the subscription id, resets monthly benefits.
+    [Trait("Type", "B")]
+    [Theory]
+    [InlineData(PackageAllowances.AiQuestions, "aiQuestionsPerMonth", 10)]
+    [InlineData(PackageAllowances.Connections, "connectionRequestsPerMonth", 5)]
+    [InlineData(PackageAllowances.Meetings, "meetingRequestsPerMonth", 5)]
+    public async Task RejoinResetsMonthlyUsageAndIgnoresLateRelease(string code, string field, long limit)
+    {
+        _w.Seed();
+        var old = _w.Input("old", limit, code);
+        var charge = await Consume(old);
+        Assert.True(charge.Allowed);
+        Assert.False((await Consume(_w.Input("exhausted", 1, code))).Allowed);
+
+        _w.Clock.Now = _w.Clock.Now.AddMinutes(5);
+        var member = Assert.Single(_w.Store.Rows<Membership>());
+        member.ActivatedAt = _w.Clock.Now;
+        async Task<MembershipAllowanceView> Read() =>
+            (await _w.Actions().AllowanceReadUsageAsync(member.TenantId, member.CompanyId, default))
+                .Allowances.Single(x => x.FieldName == field);
+
+        Assert.Equal(limit, (await Read()).Remaining);
+        var first = await Consume(_w.Input("fresh", 1, code));
+        Assert.True(first.Allowed);
+        Assert.Equal(1, first.Used);
+        await _w.Actions().AllowanceReleaseAsync(old with { IdempotencyKey = "late", ConsumptionId = charge.ConsumptionId }, default);
+        Assert.Equal(limit - 1, (await Read()).Remaining);
+        Assert.Equal(2, (await Consume(_w.Input("second", 1, code))).Used);
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task RenewalKeepsUsageAndRejoinKeepsOpenPostSlots()
+    {
+        _w.Seed();
+        await Consume(_w.Input("question", 2, PackageAllowances.AiQuestions));
+        await Consume(_w.Input("open", 1, PackageAllowances.OpenNeeds));
+        var member = Assert.Single(_w.Store.Rows<Membership>());
+        member.EndsAt = _w.Clock.Now.AddYears(2);
+        Assert.Equal(3, (await Consume(_w.Input("renewed", 1, PackageAllowances.AiQuestions))).Used);
+        member.ActivatedAt = _w.Clock.Now.AddMinutes(1);
+        _w.Clock.Now = member.ActivatedAt.Value;
+        Assert.Equal(2, (await Consume(_w.Input("open2", 1, PackageAllowances.OpenNeeds))).Used);
+    }
 }
