@@ -43,6 +43,27 @@ main "apk ${REQUEST_REVISION:-$EXPECTED_REVISION}"
 '''
 
 
+class AuditStatusTests(unittest.TestCase):
+    def test_only_aggregate_counts_leave_the_host(self):
+        lines = """Audit refresh failed for iam-service (null); retained evidence remains available
+Audit refresh failed for iam-service sensitive; retained evidence remains available
+Insights evidence sync failed for iam-service ; retry on next cycle
+Insights evidence sync failed for iam-service sensitive; retry on next cycle
+Insights platform evidence sync failed for company-membership-service; retry on next cycle
+Insights tenant discovery failed; retained tenant scopes will be retried
+Audit refresh failed for other-service sensitive; retained evidence remains available
+"""
+        result = subprocess.run([BASH, '-c', 'source "$DEPLOY_SCRIPT"; audit_counts'],
+                                env=dict(os.environ, DEPLOY_SCRIPT=SCRIPT.as_posix()),
+                                input=lines, text=True, capture_output=True, check=True)
+        self.assertEqual(len(result.stdout.splitlines()), 4)
+        self.assertIn('iam-service refresh=2 platform_refresh=1 platform_worker=1 evidence_worker=1', result.stdout)
+        for name in ('company-membership-service', 'platform-tenant-service'):
+            self.assertIn(name + ' refresh=0 platform_refresh=0 platform_worker=1', result.stdout)
+        self.assertNotIn('sensitive', result.stdout + result.stderr)
+        self.assertNotIn('other-service', result.stdout)
+
+
 class RemoteApkDeployTests(unittest.TestCase):
     def run_case(self, *, current='b' * 40, **extra):
         with tempfile.TemporaryDirectory(prefix='apk-deploy-unit-') as directory:
