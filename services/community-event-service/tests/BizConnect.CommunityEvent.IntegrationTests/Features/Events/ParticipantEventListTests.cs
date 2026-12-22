@@ -10,6 +10,9 @@ using BizConnect.CommunityEvent.IntegrationTests.Common;
 using BizConnect.CommunityEvent.IntegrationTests.Fixtures;
 using BizConnect.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Xunit;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -73,6 +76,43 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         Assert.Equal(lastWeek.StartsAt.AddMinutes(5).UtcDateTime, past[0].CheckedInAt!.Value.UtcDateTime, TimeSpan.FromMilliseconds(1));
         Assert.Null(past[1].CheckedInAt);
         Assert.Equal(soon.RegistrationOpensAt!.Value.UtcDateTime, upcoming[0].RegistrationOpensAt!.Value.UtcDateTime, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task FormatMigrationPreservesLegacyLocationsAndFillsOnlyRequiredBlanks()
+    {
+        var tenant = await TenantAsync();
+        using var data = TenantData.ForTenant(tenant);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Shadow the current table with a minimal pre-migration table on this connection.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TABLE events (id int, status text, venue_name text, address_text text, online_url text)
+                ON COMMIT DROP;
+            INSERT INTO events VALUES
+                (1,'PUBLISHED','Hội trường A',NULL,NULL),
+                (2,'OPEN','  ','12 Lê Lợi',''),
+                (3,'COMPLETED',NULL,NULL,NULL),
+                (4,'DRAFT',NULL,NULL,NULL),
+                (5,'CANCELLED',NULL,NULL,NULL),
+                (6,'CLOSED',NULL,NULL,'https://example.org/meeting');
+            """);
+        var migration = new Infrastructure.Persistence.Migrations.AddEventFormat();
+        var generator = db.GetService<IMigrationsSqlGenerator>();
+        foreach (var command in generator.Generate(migration.UpOperations, migration.TargetModel))
+            await db.Database.ExecuteSqlRawAsync(command.CommandText);
+
+        var rows = await db.Database.SqlQueryRaw<string>("""
+            SELECT concat(event_format, '|', venue_name, '|', address_text, '|', online_url) AS "Value"
+            FROM pg_temp.events ORDER BY id
+            """).ToArrayAsync();
+        Assert.Equal(new[] {
+            "OFFLINE|Hội trường A|Chưa cập nhật địa chỉ|",
+            "OFFLINE|Chưa cập nhật địa điểm|12 Lê Lợi|",
+            "OFFLINE|Chưa cập nhật địa điểm|Chưa cập nhật địa chỉ|",
+            "OFFLINE|||", "OFFLINE|||", "ONLINE|||https://example.org/meeting"
+        }, rows);
     }
 
     [Fact]
