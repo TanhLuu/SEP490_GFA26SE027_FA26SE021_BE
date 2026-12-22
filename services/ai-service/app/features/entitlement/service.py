@@ -56,9 +56,14 @@ class EntitlementProjection:
                     # A newer Platform lease can retire obsolete fields for chat and B2B.
                     retire_legacy = (snapshot.capability_code in {"AI_ACCESS", "B2B_NETWORKING"}
                                      and snapshot.ai_usage_limits is None)
-                    if (not retire_legacy and row.ai_usage_limits is not None
+                    previous_limits = row.ai_usage_limits
+                    if previous_limits and snapshot.capability_code == "ADVANCED_ANALYTICS":
+                        # Matches migration e8f3b6d2a710 for snapshots rewritten by older workers.
+                        retired = {"max_concurrent_requests", "reserved_slots", "priority_weight"}
+                        previous_limits = {k: v for k, v in previous_limits.items() if k not in retired} or None
+                    if (not retire_legacy and previous_limits is not None
                             and row.source_plan_version_id == snapshot.source_plan_version_id
-                            and row.ai_usage_limits != values["ai_usage_limits"]):
+                            and previous_limits != values["ai_usage_limits"]):
                         raise ExecutionError(ErrorCode.ENTITLEMENT_SOURCE_CONFLICT)
                     for key, value in values.items():
                         setattr(row, key, value)

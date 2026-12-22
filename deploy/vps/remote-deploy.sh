@@ -144,7 +144,11 @@ SELECT 'ai-check plan active='||(t.status='ACTIVE')::text||' subscription='||(s.
 FROM tenants t LEFT JOIN tenant_subscriptions s ON s.tenant_id=t.tenant_id AND s.status='ACTIVE' AND s.starts_at<=now() AND s.ends_at>now()
 WHERE encode(sha256(convert_to(t.tenant_id::text,'UTF8')),'hex')=:'selector';
 SELECT last_value AS revision FROM platform_ai_entitlement_revision_seq \gset
+SELECT array_agg(encode(sha256(convert_to(tenant_id::text,'UTF8')),'hex'))::text AS ready FROM tenants WHERE provisioned_at IS NOT NULL \gset
 \connect ai_db
+SELECT 'ai-check provisioned='||count(*)||' expired='||count(*) FILTER (WHERE effective_until<=now())||
+       ' retired='||count(*) FILTER (WHERE ai_usage_limits ?| array['max_concurrent_requests','reserved_slots','priority_weight'])
+FROM ai_entitlement_projections WHERE encode(sha256(convert_to(tenant_id::text,'UTF8')),'hex')=ANY(:'ready'::text[]);
 SELECT 'ai-check leases='||count(*)||' stale='||count(*) FILTER (WHERE effective_until<=now())||
        ' ahead='||count(*) FILTER (WHERE source_revision > :revision)||' legacy='||count(*) FILTER (WHERE ai_usage_limits IS NOT NULL)
 FROM ai_entitlement_projections WHERE capability_code='AI_ACCESS';
@@ -156,7 +160,7 @@ FROM ai_entitlement_projections WHERE capability_code='AI_ACCESS'
 AND encode(sha256(convert_to(tenant_id::text,'UTF8')),'hex')=:'selector';
 SQL
     ) || { log "ai-check unavailable"; return; }
-    printf '%s\n' "$output" | grep -E '^ai-check (leases=[0-9]+ stale=[0-9]+ ahead=[0-9]+ legacy=[0-9]+|plan active=(true|false) subscription=(true|false) feature=(true|false) ceiling=[0-9]+|projection matched=[0-9]+ granted=[0-9]+ valid=[0-9]+ stale=[0-9]+)$' || log "ai-check unavailable"
+    printf '%s\n' "$output" | grep -E '^ai-check (provisioned=[0-9]+ expired=[0-9]+ retired=[0-9]+|leases=[0-9]+ stale=[0-9]+ ahead=[0-9]+ legacy=[0-9]+|plan active=(true|false) subscription=(true|false) feature=(true|false) ceiling=[0-9]+|projection matched=[0-9]+ granted=[0-9]+ valid=[0-9]+ stale=[0-9]+)$' || log "ai-check unavailable"
     timeout 10 docker compose --project-directory "$REPO_DIR" logs --since 10m --tail 5000 platform-tenant-service 2>/dev/null |
         grep -Eo 'AI lease failure (evaluate|send) (AI_ACCESS|ADVANCED_ANALYTICS|B2B_NETWORKING) (AI_SYNC_[A-Z_]+|[A-Za-z]+Exception)' | sort | uniq -c || true
     timeout 10 docker compose --project-directory "$REPO_DIR" logs --since 1h --tail 20000 platform-tenant-service ai-service 2>/dev/null |
