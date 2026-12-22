@@ -67,7 +67,7 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
                 if (!projected.IsSuccessStatusCode)
                 {
                     Projected.TryRemove((uri.Authority, tenant.TenantId), out _);
-                    throw new InvalidOperationException("AI_SYNC_REJECTED");
+                    throw new InvalidOperationException("AI_SYNC_PROFILE_REJECTED");
                 }
                 if (Projected.Count >= 10000)
                     Projected.Clear();
@@ -116,7 +116,12 @@ public sealed class AiEntitlementClient(HttpClient client, IConfiguration config
         }
         catch (RpcException ex)
         {
-            throw new InvalidOperationException("AI_SYNC_REJECTED", ex);
+            throw new InvalidOperationException(ex.StatusCode switch
+            {
+                StatusCode.FailedPrecondition => "AI_SYNC_CONFLICT",
+                StatusCode.InvalidArgument => "AI_SYNC_INVALID",
+                _ => "AI_SYNC_REJECTED"
+            }, ex);
         }
         catch (Exception e)when (e is CryptographicException or ArgumentException or SecurityTokenException or IOException)
         {

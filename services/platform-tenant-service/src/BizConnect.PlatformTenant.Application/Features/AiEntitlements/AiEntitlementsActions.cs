@@ -1,11 +1,12 @@
 
+using Microsoft.Extensions.Logging;
 using BizConnect.PlatformTenant.Domain.Rules;
 using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 using BizConnect.PlatformTenant.Application.Features.TenantSubscriptions;
 using BizConnect.PlatformTenant.Application.Common;
 
 namespace BizConnect.PlatformTenant.Application.Features.AiEntitlements;
-public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlementSettings settings, TimeProvider clock, IAiEntitlementClient client, TenantOperationsActions tenantOperationsActions)
+public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlementSettings settings, TimeProvider clock, IAiEntitlementClient client, TenantOperationsActions tenantOperationsActions, ILogger<AiEntitlementsActions>? logger = null)
 {
     public async Task<AiEntitlementSnapshot> EvaluateAiEntitlementAsync(Guid tenant, string capability, CancellationToken ct)
     {
@@ -68,24 +69,42 @@ public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlem
             throw new ArgumentException("Invalid reconciliation bounds.");
         var sent = 0;
         var failed = 0;
+        var reported = new HashSet<string>();
         for (var page = 0; page < maxPages; page++)
         {
             var tenants = await GetAiTenantPageAsync(afterTenant, size, ct);
             foreach (var tenant in tenants)
             {
                 ct.ThrowIfCancellationRequested();
+                var stage = "evaluate";
+                var feature = "";
                 try
                 {
                     foreach (var capability in AiEntitlementRules.FeatureCodes)
-                        await client.SendAsync(await EvaluateAiEntitlementAsync(tenant, capability, ct), ct);
+                    {
+                        feature = capability;
+                        stage = "evaluate";
+                        var snapshot = await EvaluateAiEntitlementAsync(tenant, capability, ct);
+                        stage = "send";
+                        await client.SendAsync(snapshot, ct);
+                    }
                     sent++;
                 }
                 catch (OperationCanceledException)when (ct.IsCancellationRequested)
                 {
                     throw;
                 }
-                catch (Exception)
+                catch (Exception error)
                 {
+                    // One warning per failure class per cycle. Never log signed payloads or tenant identifiers.
+                    var reason = error.Message switch
+                    {
+                        "AI_SYNC_REJECTED" or "AI_SYNC_TIMEOUT" or "AI_SYNC_NOT_CONFIGURED" or
+                        "AI_SYNC_CONFLICT" or "AI_SYNC_INVALID" or "AI_SYNC_PROFILE_REJECTED" => error.Message,
+                        _ => error.GetBaseException().GetType().Name
+                    };
+                    if (reported.Add($"{stage}/{feature}/{reason}"))
+                        logger?.LogWarning("AI lease failure {Stage} {Capability} {Reason}", stage, feature, reason);
                     // One tenant must not starve other leases. The next full cycle
                     // retries it. Report the count without signed-client details.
                     failed++;
