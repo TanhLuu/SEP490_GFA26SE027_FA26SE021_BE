@@ -36,7 +36,16 @@ public sealed class FakeLegalStore : IAssociationVerificationReader, IAssociatio
     public Task<LegalCase?> CaseAsync(Guid id,bool tracking,CancellationToken ct) => Task.FromResult(Cases.SingleOrDefault(c => c.VerificationId == id));
     public Task<LegalCase?> OpenAsync(Guid tenant,bool tracking,CancellationToken ct) => Task.FromResult(Cases.SingleOrDefault(c => c.TenantId == tenant && c.IsOpen()));
     public Task<LegalCase[]> CasesAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == tenant).OrderByDescending(c => c.CreatedAt).Take(20).ToArray());
-    public Task<AssociationVerificationQueueRow[]> QueueAsync(AssociationVerificationStatus[] statuses,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == Tenant.TenantId && statuses.Contains(c.Status)).OrderBy(c => c.SubmittedAt ?? c.UpdatedAt).Take(200).Select(c => new AssociationVerificationQueueRow(c,Tenant.LegalName,Tenant.Status,Documents.Count(d => d.VerificationId == c.VerificationId && d.RemovedAt == null))).ToArray());
+    public Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct)
+    {
+        var matches = Cases.Where(c => c.TenantId == Tenant.TenantId && (statuses == null || statuses.Contains(c.Status))
+            && (dueBy == null || c.DueAt <= dueBy)).ToArray();
+        var ordered = statuses == null ? matches.OrderByDescending(c => c.UpdatedAt) : matches.OrderBy(c => c.SubmittedAt ?? c.UpdatedAt);
+        var items = ordered.ThenBy(c => c.VerificationId).Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(c => new AssociationVerificationQueueRow(c, Tenant.LegalName, Tenant.Status,
+                Documents.Count(d => d.VerificationId == c.VerificationId && d.RemovedAt == null))).ToArray();
+        return Task.FromResult((items, matches.Length));
+    }
     public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == tenant && c.Status == AssociationVerificationStatus.APPROVED).Max(c => c.DecidedAt));
     /// <summary>Tax IDs held by other associations.</summary>
     public HashSet<string> TakenTaxIds { get; } = [];

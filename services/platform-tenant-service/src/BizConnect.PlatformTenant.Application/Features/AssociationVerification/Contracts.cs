@@ -90,7 +90,7 @@ public interface IAssociationVerificationReader
     Task<LegalVerificationCase?> CaseAsync(Guid id, bool tracking, CancellationToken ct);
     Task<LegalVerificationCase?> OpenAsync(Guid tenantId, bool tracking, CancellationToken ct);
     Task<LegalVerificationCase[]> CasesAsync(Guid tenantId, CancellationToken ct);
-    Task<AssociationVerificationQueueRow[]> QueueAsync(AssociationVerificationStatus[] statuses, CancellationToken ct);
+    Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct);
     Task<DateTimeOffset?> VerifiedAtAsync(Guid tenantId, CancellationToken ct);
     Task<bool> ApprovedAsync(Guid tenantId, CancellationToken ct);
     /// <summary>Whether an association other than <paramref name="exceptTenantId"/> holds this (normalized) tax ID.</summary>

@@ -1,3 +1,4 @@
+using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 using BizConnect.Storage;
 using MediatR;
 using BizConnect.PlatformTenant.Domain.Rules;
@@ -8,15 +9,19 @@ using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
 namespace BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.ListAssociationLegalQueue;
-public sealed class ListAssociationLegalQueueQueryHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<ListAssociationLegalQueueQuery, IReadOnlyList<AssociationVerificationQueueItem>>
+public sealed class ListAssociationLegalQueueQueryHandler(IAssociationVerificationReader reader, IAssociationVerificationFiles files, IAssociationVerificationWriter writer, ICurrentAccount account, ITenantAccessAuthorizer access, TimeProvider clock, IPrivateFileStorage storage, IAssociationDocumentCatalog catalog) : AssociationVerificationContext(reader, files, writer, account, access, clock, storage, catalog), IRequestHandler<ListAssociationLegalQueueQuery, PagedResponse<AssociationVerificationQueueItem>>
 {
-    public async Task<IReadOnlyList<AssociationVerificationQueueItem>> Handle(ListAssociationLegalQueueQuery request, CancellationToken ct)
+    public async Task<PagedResponse<AssociationVerificationQueueItem>> Handle(ListAssociationLegalQueueQuery request, CancellationToken ct)
     {
-        var status = request.status;
+        var status = request.Status;
         Platform();
-        AssociationVerificationStatus[] filter;
+        if (request.Page < 1 || request.PageSize is < 1 or > 100 || (long)(request.Page - 1) * request.PageSize > int.MaxValue)
+            throw new ApplicationValidationException("Invalid page or page size.", "INVALID_PAGE");
+        AssociationVerificationStatus[]? filter;
         if (status is null)
             filter = [SUBMITTED];
+        else if (status == "ALL")
+            filter = null;
         else if (status == "OPEN")
             filter = [DRAFT, SUBMITTED, NEED_MORE_INFO];
         else if (Enum.TryParse<AssociationVerificationStatus>(status, out var parsed) && Enum.IsDefined(parsed) && status == parsed.ToString())
@@ -24,7 +29,8 @@ public sealed class ListAssociationLegalQueueQueryHandler(IAssociationVerificati
         else
             throw new ApplicationValidationException("Unknown status.", "INVALID_STATUS");
         var now = clock.GetUtcNow();
-        var rows = await reader.QueueAsync(filter, ct);
-        return rows.Select(x => new AssociationVerificationQueueItem(x.Verification.VerificationId, x.Verification.TenantId, x.TenantName, x.TenantStatus.ToString(), x.Verification.Kind, x.Verification.Status, x.Verification.SubmittedAt, x.Verification.DueAt, x.Verification.IsOverdue(now), x.DocumentCount, x.Verification.UpdatedAt)).ToArray();
+        var (rows, total) = await reader.QueueAsync(filter, request.DueBy?.ToUniversalTime(), request.Page, request.PageSize, ct);
+        var items = rows.Select(x => new AssociationVerificationQueueItem(x.Verification.VerificationId, x.Verification.TenantId, x.TenantName, x.TenantStatus.ToString(), x.Verification.Kind, x.Verification.Status, x.Verification.SubmittedAt, x.Verification.DueAt, x.Verification.IsOverdue(now), x.DocumentCount, x.Verification.UpdatedAt)).ToArray();
+        return new(items, request.Page, request.PageSize, total, (int)Math.Ceiling(total / (double)request.PageSize));
     }
 }
