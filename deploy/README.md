@@ -1,5 +1,12 @@
 # BizConnect — hướng dẫn Docker Compose từ đầu đến cuối
 
+## Cập nhật VPS qua GitHub Actions
+
+- `update` tải các image ứng dụng. Image hạ tầng chỉ được tải khi thiếu. Nếu tải ứng dụng thất bại, quy trình dừng trước khi thay container. Khi cần nâng cấp hạ tầng, quản trị viên cập nhật riêng theo kế hoạch bảo trì.
+- `web` chỉ cập nhật Web theo cơ chế blue/green. Lệnh này dùng chung khóa triển khai với `update` và không khởi động lại các service nghiệp vụ.
+- Nếu một container báo `unhealthy` khi khởi tạo, hệ thống thử lại tối đa hai lần, cách nhau 20 giây. Lỗi cấu hình không có container báo `unhealthy` sẽ dừng ngay.
+- `status` chỉ đọc trạng thái, liệt kê tên container, commit của image nếu có và ID image. So sánh từng service với lần build thành công gần nhất của chính service đó.
+
 Muốn máy mới tự có dữ liệu như máy hiện tại: chuyển gói riêng `bundle.zip` và làm theo [hướng dẫn demo snapshot](demo-snapshot/README.md), rồi chạy `docker compose up -d --build` từ gốc BE. Clone Git riêng chưa mang theo dữ liệu và khóa của snapshot.
 
 Tài liệu này hướng dẫn chuẩn bị máy, cấu hình, khởi động, kiểm tra và sử dụng backend BizConnect cùng Prometheus, Grafana, Ollama và k6. Các lệnh Bash dùng cho Ubuntu VPS; hướng dẫn Windows nằm ở cuối tài liệu.

@@ -3,6 +3,7 @@
 #
 #   deploy.sh [update]   pull code/images, update backend the usual way, then switch
 #                        gateway/web to the idle slot only when a newer image exists.
+#   deploy.sh web        refresh the Web slot only, under the same deployment lock.
 #   deploy.sh rollback <gateway|web>
 #                        route traffic back to the idle slot (which still runs the
 #                        previous image). No container is created or destroyed.
@@ -34,8 +35,20 @@ run_timeout() { # run_timeout SECONDS COMMAND...: exit 124 when the deadline pas
     timeout --kill-after=30 "$1" "${@:2}"
 }
 
-pull_images() { # all images of the stack, bounded by PULL_TIMEOUT
-    run_timeout "$PULL_TIMEOUT" docker compose --project-directory "$REPO_DIR" pull -q
+pull_images() {
+    # Refresh published application tags only. Compose up --pull missing still
+    # provisions infrastructure on first boot. Slots have their own guarded pull.
+    local services service targets=()
+    services=$(compose config --services) || return 1
+    while IFS= read -r service; do
+        case "$service" in
+            *-service|demo-config|demo-restore|ai-model-catalog-init|database-backup|apk)
+                targets+=("$service") ;;
+        esac
+    done <<< "$services"
+    [ "${#targets[@]}" -gt 0 ] || return 1
+    log "refreshing ${targets[*]}"
+    run_timeout "$PULL_TIMEOUT" docker compose --project-directory "$REPO_DIR" pull -q "${targets[@]}"
 }
 
 pull_image() { # pull_image IMAGE, bounded by PULL_TIMEOUT
@@ -117,6 +130,7 @@ freeze_slots() {
     # slots, including the rollback target, and never recreate existing slots here.
     local component slot id digest
     for component in gateway web; do
+        if [ -n "${1:-}" ] && [ "$component" != "$1" ]; then continue; fi
         for slot in blue green; do
             id=$(container_image_id "$component-$slot")
             [ -n "$id" ] || continue
@@ -212,6 +226,25 @@ switch_component() { # switch_component gateway|web
     log "$component: now serving from $idle (previous slot $active kept running for rollback)"
 }
 
+initialize_stack() {
+    local attempt
+    for attempt in 1 2 3; do
+        compose up -d --pull missing --remove-orphans --no-recreate && return 0
+        # Retry only a transient readiness failure, never bad configuration.
+        if [ "$attempt" = 3 ] || ! compose ps --format '{{.Health}}' | grep -Fx unhealthy >/dev/null; then
+            return 1
+        fi
+        log "unhealthy dependency during initialization, retrying in 20s (attempt $attempt/3)"
+        sleep 20
+    done
+}
+
+cmd_web() {
+    cd "$REPO_DIR"
+    freeze_slots web
+    switch_component web
+}
+
 cmd_update() {
     cd "$REPO_DIR"
     log "git pull"
@@ -222,8 +255,8 @@ cmd_update() {
     pull_images || pull_rc=$?
     case $pull_rc in
         0) ;;
-        124|137) log "WARN: image pull exceeded ${PULL_TIMEOUT}s and was stopped; continuing with local images" ;;
-        *) log "WARN: some images could not be pulled; continuing with local images" ;;
+        124|137) die "image pull exceeded ${PULL_TIMEOUT}s; leaving the current deployment running" ;;
+        *) die "application image pull failed; leaving the current deployment running" ;;
     esac
 
     pin_missing_slots
@@ -232,7 +265,7 @@ cmd_update() {
     # even when both references identify the same image.
     # --pull missing: images were just pulled (or the pull timed out); do not let
     # pull_policy: always trigger a second, unbounded download here.
-    compose up -d --pull missing --remove-orphans --no-recreate || die "initialization failed"
+    initialize_stack || die "initialization failed"
     # Recreate backend/edge services only. --no-deps prevents Traefik dependencies
     # from recreating either slot; slot updates belong exclusively to switch_component.
     local services=() service
@@ -290,9 +323,10 @@ main() {
     fi
     case $command in
         update)   cmd_update ;;
+        web)      cmd_web ;;
         rollback) cmd_rollback "$@" ;;
         status)   cmd_status ;;
-        *) die "usage: deploy.sh [update|rollback <gateway|web>|status]" ;;
+        *) die "usage: deploy.sh [update|web|rollback <gateway|web>|status]" ;;
     esac
 }
 
