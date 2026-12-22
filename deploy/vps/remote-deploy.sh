@@ -129,7 +129,38 @@ audit_counts() {
     }'
 }
 
+# Temporary read-only check for the reported association. Keep the selector and
+# all raw rows off the status output. Remove after the incident is verified.
+ai_access_status() {
+    local output
+    output=$(timeout 12 docker compose --project-directory "$REPO_DIR" exec -T postgres \
+        bash /run/demo-config/run sh -c 'PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=3000" exec psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d platform_tenant_db' 2>/dev/null <<'SQL'
+\set selector 'b3bd433955a99c1b13b524e263e450205e35385dc7628bc6afaf3a2d12d7513f'
+SELECT 'ai-check plan active='||(t.status='ACTIVE')::text||' subscription='||(s.subscription_id IS NOT NULL)::text||
+       ' feature='||EXISTS(SELECT 1 FROM plan_version_features f JOIN feature_definitions d USING(feature_id)
+         WHERE f.plan_version_id=s.plan_version_id AND d.code='AI_ACCESS')::text||
+       ' ceiling='||coalesce((SELECT q.limit_value::bigint FROM plan_version_quotas q JOIN quota_definitions d USING(quota_id)
+         WHERE q.plan_version_id=s.plan_version_id AND d.code='AI_QUESTIONS_PER_MEMBER_MONTH'),0)
+FROM tenants t LEFT JOIN tenant_subscriptions s ON s.tenant_id=t.tenant_id AND s.status='ACTIVE' AND s.starts_at<=now() AND s.ends_at>now()
+WHERE encode(sha256(convert_to(t.tenant_id::text,'UTF8')),'hex')=:'selector';
+\connect ai_db
+SELECT 'ai-check projection matched='||count(*)||' granted='||count(*) FILTER (WHERE is_entitled)||
+       ' valid='||count(*) FILTER (WHERE is_entitled AND source_evaluated_at<=now()+interval '15 seconds'
+         AND (effective_from IS NULL OR effective_from<=now()) AND now()<effective_until)||
+       ' stale='||count(*) FILTER (WHERE effective_until<=now())
+FROM ai_entitlement_projections WHERE capability_code='AI_ACCESS'
+AND encode(sha256(convert_to(tenant_id::text,'UTF8')),'hex')=:'selector';
+SQL
+    ) || { log "ai-check unavailable"; return; }
+    printf '%s\n' "$output" | grep -E '^ai-check (plan active=(true|false) subscription=(true|false) feature=(true|false) ceiling=[0-9]+|projection matched=[0-9]+ granted=[0-9]+ valid=[0-9]+ stale=[0-9]+)$' || log "ai-check unavailable"
+    timeout 10 docker compose --project-directory "$REPO_DIR" logs --since 1h --tail 20000 platform-tenant-service ai-service 2>/dev/null |
+        awk '/AI entitlement auto-sync.*failed/ { failures++ }
+             /assistant|conversations/ && /403/ { if ($0 ~ / 403( |$)/) denied++ }
+             END { printf "ai-check sync_warnings=%d assistant_http403=%d\n", failures, denied }' || log "ai-check errors unavailable"
+}
+
 cmd_status() {
+    ai_access_status
     BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh status
     echo "supports_web_only=yes"
     echo "audit-sync failures in last 2h (up to 20000 log lines, current container)"
