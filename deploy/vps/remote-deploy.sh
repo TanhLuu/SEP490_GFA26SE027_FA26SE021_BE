@@ -192,6 +192,9 @@ main() {
         web)     [ -z "${argument:-}" ] || die "unexpected arguments"
                  take_lock
                  BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh web ;;
+        upgrade-ai) [ -z "${argument:-}" ] || die "unexpected arguments"
+                    take_lock
+                    bash deploy/vps/ai-upgrade.sh 2>/dev/null ;;
         restart) cmd_restart "${argument:-}" ;;
         apk) cmd_apk "${argument:-}" ;;
         status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
