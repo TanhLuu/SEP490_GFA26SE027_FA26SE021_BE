@@ -145,7 +145,7 @@ class WorkflowTests(unittest.TestCase):
         on = self.deploy["on"]
         self.assertEqual(set(on["workflow_run"]["workflows"]), {"Build Images", "Backup Image"})
         self.assertEqual(on["workflow_run"]["branches"], ["main"])
-        self.assertEqual(on["workflow_dispatch"]["inputs"]["action"]["options"], ["update", "restart", "status"])
+        self.assertEqual(on["workflow_dispatch"]["inputs"]["action"]["options"], ["update", "restart", "status", "upgrade-ai"])
         self.assertIn("conclusion == 'success'", self.deploy["jobs"]["deploy"]["if"])
         self.assertEqual(self.deploy["concurrency"]["cancel-in-progress"], "false")
         self.assertEqual(self.deploy["permissions"], {"contents": "read"})
