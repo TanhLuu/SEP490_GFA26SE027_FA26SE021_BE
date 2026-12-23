@@ -37,7 +37,7 @@ public sealed class GetAiTenantUsageQueryHandler(ICurrentAccount account, ITenan
     private async Task<AiTenantUsagePage> BuildAsync(int page, int pageSize, string? search, string correlation, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
-        var (start, end) = VietnamTime.Month(clock.GetUtcNow());
+        var (start, _) = VietnamTime.Month(clock.GetUtcNow());
         var (items, total) = await tenants.GetListAsync(search, Activated, page, pageSize, ct);
         var listed = watch.ElapsedMilliseconds;
         var rows = new List<AiTenantUsageRow>(items.Count);
@@ -53,12 +53,12 @@ public sealed class GetAiTenantUsageQueryHandler(ICurrentAccount account, ITenan
             {
                 var item = items[i];
                 var figure = figures.GetValueOrDefault(item.TenantId) ?? new AiTenantMonthUsage(item.TenantId, 0, null);
-                rows.Add(new(item.TenantId, item.TenantCode, item.LegalName, item.Status, questions[i],
+                rows.Add(new(item.TenantId, item.LegalName, item.Status, questions[i],
                     figure.AnalysesUsed, figure.AnalysesLimit));
             }
         }
         logger?.LogInformation("AI tenant usage page built in {Elapsed} ms (associations {Listed} ms, {Count} rows)", watch.ElapsedMilliseconds, listed, items.Count);
-        return new(rows, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize), start, end);
+        return new(rows, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize), start);
     }
 
     // An association whose Company data cannot be read (Company unavailable) shows no figure instead of failing the page.

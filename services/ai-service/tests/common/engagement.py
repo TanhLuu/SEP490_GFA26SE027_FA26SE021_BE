@@ -11,7 +11,7 @@ def model_row(**overrides):
     values = dict(id=uuid4(), model_version="renewal-2026-11-08", source="SYNTHETIC", synthetic=True, is_active=False,
                   threshold=0.4, trained_threshold=0.4, threshold_source="TRAINED",
                   threshold_curve=[], metrics={}, parameters={}, training_rows=600, positive_rows=120,
-                  created_by_account_id=uuid4(), trained_at=datetime(2026, 11, 8, tzinfo=timezone.utc))
+                  trained_at=datetime(2026, 11, 8, tzinfo=timezone.utc))
     values.update(overrides)
     return SimpleNamespace(**values)
 
@@ -25,11 +25,11 @@ class FakeRegistry:
     def find(self, model_id):
         return next((row for row in self.rows if row.id == model_id), None)
 
-    async def save(self, _database, result, *, activate, actor=None, source=None):
+    async def save(self, _database, result, *, activate, source=None):
         row = model_row(model_version=result.model_version, source=source, synthetic=result.synthetic, is_active=activate,
                         threshold=result.threshold, trained_threshold=result.threshold,
                         threshold_curve=result.threshold_curve, metrics=result.metrics, parameters=result.parameters,
-                        training_rows=result.training_rows, positive_rows=result.positive_rows, created_by_account_id=actor)
+                        training_rows=result.training_rows, positive_rows=result.positive_rows)
         self.rows.append(row)
         return row
 

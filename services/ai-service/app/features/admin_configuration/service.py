@@ -1,9 +1,9 @@
-from sqlalchemy import exists, func, select, update, text
+from sqlalchemy import delete, exists, func, select, update, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.errors import BoundaryError
 from app.db.tenancy import across_associations
-from app.models import AiExecution, AiModel, AiProvider
+from app.models import AiContextEmbedding, AiMatchUnitEmbedding, AiModel, AiProvider
 from app.core.errors import ErrorCode, ExecutionError
 from app.providers.model_selector import validate_base_url
 from app.features.admin_configuration.runtime import CONFIGURATION_LOCK, pin_runtime_defaults, selected_in_runtime
@@ -18,17 +18,20 @@ def metadata(row):
     return {key: getattr(row, key) for key in fields}
 
 
-async def used_anywhere(session, condition) -> bool:
-    """Execution history in any association."""
-    return any(await across_associations(session, lambda: session.scalar(select(exists().where(condition)))))
+VECTOR_TABLES = (AiContextEmbedding, AiMatchUnitEmbedding)
 
 
 async def vector_used(session, model_id):
-    from app.models import AiContextEmbedding, AiMatchUnitEmbedding
-    for table in (AiContextEmbedding, AiMatchUnitEmbedding):
+    for table in VECTOR_TABLES:
         if any(await across_associations(session, lambda: session.scalar(select(exists().where(table.model_id == model_id))))):
             return True
     return False
+
+
+async def delete_vectors(session, model_id):
+    """Search reads only the selected model's vectors, so those of any other model are safe to remove."""
+    for table in VECTOR_TABLES:
+        await across_associations(session, lambda: session.execute(delete(table).where(table.model_id == model_id)))
 
 
 class AdminConfiguration:
@@ -54,16 +57,15 @@ class AdminConfiguration:
                     referenced = await session.scalar(select(exists().where(AiModel.provider_id == provider.id)))
                     if referenced:
                         raise BoundaryError("AI_ADMIN_PROVIDER_HAS_MODELS", 409)
-                    historical = AiExecution.provider_id == provider.id
                 else:
                     row = await session.scalar(select(AiModel).where(AiModel.provider_id == provider.id, AiModel.code == model_code).with_for_update())
                     if row is None:
                         raise BoundaryError("AI_ADMIN_MODEL_NOT_FOUND", 404)
-                    historical = AiExecution.model_id == row.id
                 if await selected_in_runtime(session, self.settings, provider_code, model_code):
                     raise BoundaryError("AI_RUNTIME_RESOURCE_IN_USE", 409)
-                if await used_anywhere(session, historical):
-                    raise BoundaryError("AI_ADMIN_RESOURCE_IN_USE", 409)
+                if model_code is not None:
+                    # The row lock above stops the background indexer from adding vectors for this model meanwhile.
+                    await delete_vectors(session, row.id)
                 await session.delete(row)
                 await session.flush()
                 return {"deleted": True}
@@ -117,8 +119,7 @@ class AdminConfiguration:
                         raise BoundaryError('AI_RUNTIME_RESOURCE_IN_USE', 409)
                     if address_changed:
                         models = (await session.scalars(select(AiModel).where(AiModel.provider_id == row.id))).all()
-                        if await used_anywhere(session, AiExecution.provider_id == row.id) or any([
-                                await vector_used(session, model.id) for model in models]):
+                        if any([await vector_used(session, model.id) for model in models]):
                             raise BoundaryError('AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT', 409)
                 for key, value in body.model_dump().items():
                     setattr(row, key, base_url if key == "base_url" else value)
@@ -175,8 +176,7 @@ class AdminConfiguration:
                     if (identity_changed or not body.is_enabled) and await selected_in_runtime(
                             session, self.settings, body.provider_code, code):
                         raise BoundaryError('AI_RUNTIME_RESOURCE_IN_USE', 409)
-                    if identity_changed and (await used_anywhere(session, AiExecution.model_id == row.id)
-                                             or await vector_used(session, row.id)):
+                    if identity_changed and await vector_used(session, row.id):
                         raise BoundaryError('AI_ADMIN_HISTORICAL_IDENTITY_CONFLICT', 409)
                 for key, value in body.model_dump(exclude={"provider_code"}).items():
                     setattr(row, key, value)

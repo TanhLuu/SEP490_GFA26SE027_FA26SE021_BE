@@ -10,7 +10,7 @@ async def test_runtime_shows_shared_models_without_inference_or_tenant_entitleme
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body['configured'] is True and body['configuration_source'] == 'DEPLOYMENT'
+    assert body['configured'] is True
     assert body['chat']['model_code'] == 'chat'
     assert body['embedding']['model_code'] == 'embedding'
     assert 'base_url' not in body['chat'] and 'password' not in response.text
@@ -76,7 +76,7 @@ async def add_model(host, code, kind):
 
 @pytest.fixture
 def connection_ok(monkeypatch):
-    check = AsyncMock(return_value=dict(success=True, model_available=True, model_kind_supported=True))
+    check = AsyncMock(return_value=dict(success=True, model_kind_supported=True))
     monkeypatch.setattr(ProviderConnectionTester, 'test', check)
     return check
 
@@ -90,7 +90,6 @@ async def test_adding_an_enabled_model_preserves_the_previously_running_pair(ai_
     state = await current(ai_host)
     assert state['configured'] is True and state['chat']['model_code'] == 'chat'
     assert state['embedding']['model_code'] == 'embedding'
-    assert state['configuration_source'] == 'ADMIN_CONFIGURATION'
 
 
 async def test_sa_switches_chat_and_a_stale_tab_cannot_switch_it_back(ai_host, connection_ok):

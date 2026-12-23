@@ -30,7 +30,6 @@ class TrainBody(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     # OBSERVED: outcomes pooled by Insights from consenting associations, passed on by Platform as CSV text.
     source: Literal["SYNTHETIC", "OBSERVED"]
-    actor_account_id: UUID
     activate: bool = False
     parameters: ParametersBody = ParametersBody()
     csv: str | None = Field(default=None, max_length=2_000_000, repr=False)
@@ -61,7 +60,6 @@ class ModelView(BaseModel):
     parameters: dict
     training_rows: int
     positive_rows: int
-    created_by_account_id: UUID | None
     trained_at: datetime
 
 
@@ -69,7 +67,7 @@ def view(row) -> ModelView:
     return ModelView(id=row.id, model_version=row.model_version, source=row.source, synthetic=row.synthetic, is_active=row.is_active,
         threshold=row.threshold, trained_threshold=row.trained_threshold,
         threshold_source=row.threshold_source, threshold_curve=row.threshold_curve, metrics=row.metrics, parameters=row.parameters,
-        training_rows=row.training_rows, positive_rows=row.positive_rows, created_by_account_id=row.created_by_account_id,
+        training_rows=row.training_rows, positive_rows=row.positive_rows,
         trained_at=row.trained_at)
 
 
@@ -99,7 +97,7 @@ class EngagementModelAdministration:
         except ValueError:
             # Too few companies/outcomes, malformed CSV or parameters: nothing is stored.
             raise ExecutionError(ErrorCode.ENGAGEMENT_INVALID_INPUT) from None
-        return view(await renewal_registry.save(self.database, result, activate=body.activate, actor=body.actor_account_id,
+        return view(await renewal_registry.save(self.database, result, activate=body.activate,
                                                 source=body.source))
 
     async def activate(self, model_id: UUID) -> ModelView:

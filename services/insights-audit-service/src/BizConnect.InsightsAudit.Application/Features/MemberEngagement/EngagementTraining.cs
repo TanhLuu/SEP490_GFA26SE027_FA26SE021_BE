@@ -36,7 +36,7 @@ public static class EngagementSettings
         new(s.ShareForTraining, s.Threshold is { } t ? (double)t : null, s.Version == 0 ? null : s.UpdatedAt, s.Version);
 }
 
-public sealed record EngagementTrainingDataView(int Rows, int Companies, int NonRenewals, int Associations, string Csv,
+public sealed record EngagementTrainingDataView(int Rows, int Companies, int NonRenewals, int Associations, string? Csv,
     int ExcludedDemoObservations = 0, int PendingObservations = 0, string OutcomeSource = "PAID_MEMBERSHIP_TERMS_V1", int ObservationDates = 0);
 
 /// <summary>

@@ -36,7 +36,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 
 ## Trạng thái runtime dùng chung
 
-GET `/api/admin/platform/ai/runtime` (Gateway thêm `/platform-tenant`), chỉ Super Admin. Trả HTTP 200 với `{configured,configurationSource:"DEPLOYMENT",code,chat,embedding}`; model gồm `{providerCode,modelCode,displayName}` hoặc null. Không trả URL/secret. Cấu hình thiếu hoặc không xác định duy nhất model thì configured=false; không tự chọn model khác. Đây là kiểm tra metadata, không gọi inference. SA chọn cặp dùng chung qua PUT runtime, có expectedVersion và xác nhận khi đổi embedding.
+GET `/api/admin/platform/ai/runtime` (Gateway thêm `/platform-tenant`), chỉ Super Admin. Trả HTTP 200 với `{configured,code,version,chat,embedding,defaultProviderBaseUrl}`; model gồm `{providerCode,modelCode,displayName}` hoặc null. Không trả URL/secret. Cấu hình thiếu hoặc không xác định duy nhất model thì configured=false; không tự chọn model khác. Đây là kiểm tra metadata, không gọi inference. SA chọn cặp dùng chung qua PUT runtime, có expectedVersion và xác nhận khi đổi embedding.
 
 ## 3. GET /api/admin/platform/ai/providers/{code}/available-models
 
@@ -81,7 +81,6 @@ Schema `AiAvailableModelsResponse` (ví dụ):
 {
   "success": true,
   "code": "EXAMPLE",
-  "providerCode": "EXAMPLE",
   "models": [
     "Ví dụ"
   ]
@@ -92,7 +91,6 @@ Schema `AiAvailableModelsResponse` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `success` | Trường `Success` của `AiAvailableModelsResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
 | `code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `models` | Trường `Models` của `AiAvailableModelsResponse` | `array<string>` | Cho phép null | Xem Validation | `["Ví dụ"]` |
 
 ### Validation
@@ -271,9 +269,7 @@ Schema `array<AiProviderResponse>` (ví dụ):
     "displayName": "Ví dụ",
     "baseUrl": "https://example.com",
     "isEnabled": true,
-    "maxConcurrency": 2,
-    "createdAt": "2026-11-22T09:00:00+07:00",
-    "updatedAt": "2026-11-22T09:00:00+07:00"
+    "maxConcurrency": 2
   }
 ]
 ```
@@ -286,8 +282,6 @@ Schema `array<AiProviderResponse>` (ví dụ):
 | `[].baseUrl` | Địa chỉ máy chủ | `string` | Không nullable theo kiểu | Xem Validation | `"https://example.com"` |
 | `[].isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
 | `[].maxConcurrency` | Số yêu cầu máy chủ model chạy cùng lúc | `integer` | Bắt buộc | ≥ 1; ≤ 16 | `2` |
-| `[].createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
 
@@ -459,10 +453,6 @@ Schema `AiConnectionResponse` (ví dụ):
 {
   "success": true,
   "code": "EXAMPLE",
-  "providerCode": "EXAMPLE",
-  "modelCode": null,
-  "modelAvailable": null,
-  "checkedAt": "2026-11-22T09:00:00+07:00",
   "modelKindSupported": null
 }
 ```
@@ -471,10 +461,6 @@ Schema `AiConnectionResponse` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `success` | Trường `Success` của `AiConnectionResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
 | `code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `modelCode` | Trường `ModelCode` của `AiConnectionResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `modelAvailable` | Trường `ModelAvailable` của `AiConnectionResponse` | `boolean` | Cho phép null | Xem Validation | `null` |
-| `checkedAt` | Trường `CheckedAt` của `AiConnectionResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `modelKindSupported` | Trường `ModelKindSupported` của `AiConnectionResponse` | `boolean` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
@@ -653,10 +639,6 @@ Schema `AiConnectionResponse` (ví dụ):
 {
   "success": true,
   "code": "EXAMPLE",
-  "providerCode": "EXAMPLE",
-  "modelCode": null,
-  "modelAvailable": null,
-  "checkedAt": "2026-11-22T09:00:00+07:00",
   "modelKindSupported": null
 }
 ```
@@ -665,10 +647,6 @@ Schema `AiConnectionResponse` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `success` | Trường `Success` của `AiConnectionResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
 | `code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `providerCode` | Mã provider | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
-| `modelCode` | Trường `ModelCode` của `AiConnectionResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `modelAvailable` | Trường `ModelAvailable` của `AiConnectionResponse` | `boolean` | Cho phép null | Xem Validation | `null` |
-| `checkedAt` | Trường `CheckedAt` của `AiConnectionResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `modelKindSupported` | Trường `ModelKindSupported` của `AiConnectionResponse` | `boolean` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
@@ -841,9 +819,7 @@ Schema `array<AiModelResponse>` (ví dụ):
     "modelKind": "Ví dụ",
     "contextWindow": null,
     "maxOutputTokens": null,
-    "isEnabled": true,
-    "createdAt": "2026-11-22T09:00:00+07:00",
-    "updatedAt": "2026-11-22T09:00:00+07:00"
+    "isEnabled": true
   }
 ]
 ```
@@ -859,8 +835,6 @@ Schema `array<AiModelResponse>` (ví dụ):
 | `[].contextWindow` | Trường `ContextWindow` của `IReadOnlyList` | `integer` | Cho phép null | Xem Validation | `null` |
 | `[].maxOutputTokens` | Trường `MaxOutputTokens` của `IReadOnlyList` | `integer` | Cho phép null | Xem Validation | `null` |
 | `[].isEnabled` | Bật/tắt | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `[].createdAt` | Thời điểm tạo | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
 
@@ -1035,7 +1009,6 @@ Schema `AiTenantUsagePage` (ví dụ):
   "items": [
     {
       "tenantId": "11111111-1111-4111-8111-111111111111",
-      "tenantCode": "EXAMPLE",
       "legalName": "Ví dụ",
       "status": "ACTIVE",
       "chatQuestionsUsed": null,
@@ -1047,8 +1020,7 @@ Schema `AiTenantUsagePage` (ví dụ):
   "pageSize": 1,
   "totalCount": 1,
   "totalPages": 1,
-  "periodStart": "2026-11-22T09:00:00+07:00",
-  "periodEnd": "2026-11-22T09:00:00+07:00"
+  "periodStart": "2026-11-22T09:00:00+07:00"
 }
 ```
 
@@ -1056,7 +1028,6 @@ Schema `AiTenantUsagePage` (ví dụ):
 | --- | --- | --- | --- | --- | --- |
 | `items` | Danh sách kết quả | `array<AiTenantUsageRow>` | Không nullable theo kiểu | Xem Validation | `Xem JSON mẫu` |
 | `items[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `items[].tenantCode` | Trường `TenantCode` của `AiTenantUsagePage` | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `items[].legalName` | Trường `LegalName` của `AiTenantUsagePage` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING`, `PROVISIONING`, `ACTIVE`, `SUSPENDED`, `CLOSING`, `CLOSED` | `"ACTIVE"` |
 | `items[].chatQuestionsUsed` | Trường `ChatQuestionsUsed` của `AiTenantUsagePage` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
@@ -1067,7 +1038,6 @@ Schema `AiTenantUsagePage` (ví dụ):
 | `totalCount` | Tổng số phần tử | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `totalPages` | Trường `TotalPages` của `AiTenantUsagePage` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `periodStart` | Trường `PeriodStart` của `AiTenantUsagePage` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `periodEnd` | Trường `PeriodEnd` của `AiTenantUsagePage` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
 
@@ -1242,7 +1212,6 @@ Schema `array<AiEngagementModelResponse>` (ví dụ):
     },
     "trainingRows": 1,
     "positiveRows": 1,
-    "createdByAccountId": null,
     "trainedAt": "2026-11-22T09:00:00+07:00"
   }
 ]
@@ -1268,7 +1237,6 @@ Schema `array<AiEngagementModelResponse>` (ví dụ):
 | `[].parameters` | Trường `Parameters` của `IReadOnlyList` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
 | `[].trainingRows` | Trường `TrainingRows` của `IReadOnlyList` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `[].positiveRows` | Trường `PositiveRows` của `IReadOnlyList` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].createdByAccountId` | Trường `CreatedByAccountId` của `IReadOnlyList` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `[].trainedAt` | Trường `TrainedAt` của `IReadOnlyList` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
@@ -1490,7 +1458,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   },
   "trainingRows": 1,
   "positiveRows": 1,
-  "createdByAccountId": null,
   "trainedAt": "2026-11-22T09:00:00+07:00"
 }
 ```
@@ -1515,7 +1482,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `parameters` | Trường `Parameters` của `AiEngagementModelResponse` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
 | `trainingRows` | Trường `TrainingRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `positiveRows` | Trường `PositiveRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `createdByAccountId` | Trường `CreatedByAccountId` của `AiEngagementModelResponse` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `trainedAt` | Trường `TrainedAt` của `AiEngagementModelResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
@@ -1711,7 +1677,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   },
   "trainingRows": 1,
   "positiveRows": 1,
-  "createdByAccountId": null,
   "trainedAt": "2026-11-22T09:00:00+07:00"
 }
 ```
@@ -1736,7 +1701,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `parameters` | Trường `Parameters` của `AiEngagementModelResponse` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
 | `trainingRows` | Trường `TrainingRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `positiveRows` | Trường `PositiveRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `createdByAccountId` | Trường `CreatedByAccountId` của `AiEngagementModelResponse` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `trainedAt` | Trường `TrainedAt` của `AiEngagementModelResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation
@@ -2114,7 +2078,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   },
   "trainingRows": 1,
   "positiveRows": 1,
-  "createdByAccountId": null,
   "trainedAt": "2026-11-22T09:00:00+07:00"
 }
 ```
@@ -2139,7 +2102,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `parameters` | Trường `Parameters` của `AiEngagementModelResponse` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
 | `trainingRows` | Trường `TrainingRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `positiveRows` | Trường `PositiveRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `createdByAccountId` | Trường `CreatedByAccountId` của `AiEngagementModelResponse` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `trainedAt` | Trường `TrainedAt` của `AiEngagementModelResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 
 ### Validation

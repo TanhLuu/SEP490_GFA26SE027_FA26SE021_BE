@@ -32,13 +32,11 @@ public static class EngagementScheduleRules
     /// </summary>
     public static bool CompletesRun(int classified, int unavailable) => classified > 0 || unavailable == 0;
 
-    public static void Change(EngagementScheduleSettings settings, bool enabled, int intervalHours, int runAtHour, int expectedVersion,
-        Guid actor, DateTimeOffset now)
+    public static void Change(EngagementScheduleSettings settings, bool enabled, int intervalHours, int runAtHour, int expectedVersion)
     {
         Validate(intervalHours, runAtHour);
         ReportingRules.Require(settings.Version == expectedVersion, "SCHEDULE_VERSION_CONFLICT", InsightsFailureKind.Conflict);
         (settings.Enabled, settings.IntervalHours, settings.RunAtHour) = (enabled, intervalHours, runAtHour);
-        (settings.UpdatedAt, settings.UpdatedByAccountId) = (now, actor);
         settings.Version++;
     }
 }

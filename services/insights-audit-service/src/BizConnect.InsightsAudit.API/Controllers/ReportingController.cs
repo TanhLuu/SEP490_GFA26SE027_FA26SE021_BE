@@ -61,7 +61,7 @@ public sealed class AdminEngagementScheduleController(ISender mediator) : Contro
 public sealed class AdminEngagementTrainingController(ISender mediator) : ControllerBase
 {
     [HttpGet]
-    public Task<EngagementTrainingDataView> Get(CancellationToken ct)=>mediator.Send(new GetEngagementTrainingDataQuery(),ct);
+    public Task<EngagementTrainingDataView> Get(CancellationToken ct,[FromQuery]bool countsOnly=false)=>mediator.Send(new GetEngagementTrainingDataQuery(countsOnly),ct);
 }
 
 /// <summary>Platform-wide audit for Super Admin: search and exports.</summary>

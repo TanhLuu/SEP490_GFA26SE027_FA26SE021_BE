@@ -27,7 +27,6 @@ class AiEngagementModel(Base):
     threshold_curve: Mapped[list] = mapped_column(JSONB, default=list)
     source: Mapped[str] = mapped_column(String(16))
     parameters: Mapped[dict] = mapped_column(JSONB, default=dict)
-    created_by_account_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
     model_artifact: Mapped[dict] = mapped_column(JSONB)
     metrics: Mapped[dict] = mapped_column(JSONB)
     training_rows: Mapped[int] = mapped_column(Integer)

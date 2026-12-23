@@ -50,7 +50,7 @@ class TestAnswerCommandHandler:
         command = ask(association_document_ids=(selected, str(uuid4())), document_selection_ids=(selected,))
         text = "Hội phí năm nay là 2.000.000 đồng."
         citation = ContextCitation(SOURCE, str(command.body.tenant_id), selected, "Hội phí", text, 0.95, "1")
-        retrieve.return_value = ExecutionResult(uuid4(), "SUCCEEDED", None, None, content=text, citations=(citation,))
+        retrieve.return_value = ExecutionResult(uuid4(), "SUCCEEDED", content=text, citations=(citation,))
         sink = AsyncMock()
 
         result = await handler.handle(command, on_delta=sink)
@@ -84,7 +84,7 @@ class TestAnswerCommandHandler:
         assert not result.citations and result.retrieved_chunk_count == 0 and result.execution_id is None
 
     async def test_A_foreign_answer_is_not_streamed(self, handler, retrieve):
-        retrieve.return_value = ExecutionResult(uuid4(), "SUCCEEDED", None, None, content="The fee is payable in full.")
+        retrieve.return_value = ExecutionResult(uuid4(), "SUCCEEDED", content="The fee is payable in full.")
         sink = AsyncMock()
 
         with pytest.raises(ExecutionError) as error:
@@ -96,7 +96,7 @@ class TestAnswerCommandHandler:
     async def test_B_question_at_limit_reaches_retrieval(self, handler, retrieve):
         message = (QUESTION + " ") * 50
         command = ask(message[:2000], association_document_ids=(str(uuid4()),))
-        retrieve.return_value = ExecutionResult(uuid4(), "SUCCEEDED", None, None, content="Hội phí là hai triệu đồng.")
+        retrieve.return_value = ExecutionResult(uuid4(), "SUCCEEDED", content="Hội phí là hai triệu đồng.")
 
         await handler.handle(command)
 

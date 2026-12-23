@@ -85,6 +85,6 @@ class UsageMeter:
             for tenant, analyses in rows:
                 if tenant in totals:
                     totals[tenant] += analyses
-        return dict(period_start=start, period_end=end, tenants=[
+        return dict(tenants=[
             dict(tenant_id=tenant, analyses_used=analyses, analyses_limit=analysis_limit(entitlements.get(tenant)))
             for tenant, analyses in totals.items()])

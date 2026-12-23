@@ -14,8 +14,6 @@ public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStor
         {
             if (body is not AiEngagementTrainRequest train || train.Source is not ("SYNTHETIC" or "OBSERVED"))
                 throw new ApplicationValidationException("Invalid classifier training request.");
-            if (account.AccountId is not { } trainer || trainer == Guid.Empty)
-                throw new ForbiddenException("An authenticated administrator is required.");
             string? csv = null;
             if (train.Source == "OBSERVED")
             {
@@ -24,7 +22,7 @@ public sealed class AiAdministrationActions(ICurrentAccount account, ITenantStor
                 if (data.OutcomeSource != "PAID_MEMBERSHIP_TERMS_V1") throw new AiAdministrationFailure(409, "AI_TRAINING_DATA_UNVERIFIED");
                 csv = data.Csv;
             }
-            body = new AiEngagementTrainCommand(train.Source, trainer, train.Activate, train.Parameters ?? new(), csv);
+            body = new AiEngagementTrainCommand(train.Source, train.Activate, train.Parameters ?? new(), csv);
         }
         if (operation is AiAdminOperation.ActivateEngagementModel or AiAdminOperation.SetEngagementModelThreshold or AiAdminOperation.DeleteEngagementModel && !Guid.TryParse(code, out _))
             throw new ApplicationValidationException("Invalid classifier id.");

@@ -31,8 +31,7 @@ def status_for(rows, settings, references):
             default_url += '/v1'
     except ExecutionError:
         default_url = None
-    result = dict(configured=True, configuration_source='ADMIN_CONFIGURATION' if references else 'DEPLOYMENT',
-        code='AI_RUNTIME_CONFIGURED', version=version_for(rows, settings, references), chat=None, embedding=None,
+    result = dict(configured=True, code='AI_RUNTIME_CONFIGURED', version=version_for(rows, settings, references), chat=None, embedding=None,
         default_provider_base_url=default_url)
     for field, kind in (('chat', 'CHAT'), ('embedding', 'EMBEDDING')):
         try:

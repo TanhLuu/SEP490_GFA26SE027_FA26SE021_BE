@@ -7,7 +7,7 @@ SA quản lý provider/model tự host và chọn một CHAT, một EMBEDDING d�
 - Thêm/sửa/xóa provider và model; thử kết nối; chọn cặp đang phục vụ.
 - Lựa chọn đã lưu ưu tiên hơn các biến mặc định AI_CHAT_PROVIDER_CODE / AI_CHAT_MODEL_CODE và AI_EMBEDDING_PROVIDER_CODE / AI_EMBEDDING_MODEL_CODE. Chưa chọn thì mỗi loại phải xác định được đúng một model bật, nếu không báo AI_MODEL_NOT_CONFIGURED.
 - Cặp được chọn lưu ở public.ai_runtime_models (singleton id=1), chat_model_id và embedding_model_id tham chiếu ai_models. Không lưu JSON chính sách sử dụng.
-- Provider/model đang chọn không thể tắt/xóa/thay danh tính. Có lịch sử hoặc vector thì phải tạo bản mới thay vì đổi model vật lý bên dưới bản cũ.
+- Provider/model đang chọn không thể tắt/xóa/thay danh tính. Model đã tạo vector thì phải thêm bản mới thay vì đổi model vật lý bên dưới bản cũ. Model không còn được chọn thì xóa được: vector của nó ở mọi hiệp hội bị xóa cùng lúc, lịch sử và số lượt đã dùng được giữ.
 - Provider maxConcurrency nằm trong Nâng cao, phải khớp OLLAMA_NUM_PARALLEL (hoặc cấu hình tương đương của server khác). Các provider cùng địa chỉ dùng chung số suất.
 - Cửa sổ ngữ cảnh không vượt trần máy chủ AI_MODEL_CONTEXT_WINDOW_MAX (mặc định 8192; Ollama dùng OLLAMA_CONTEXT_LENGTH). Tăng số suất hoặc token không tự tạo thêm GPU/RAM.
 - GET/PUT runtime yêu cầu SA qua Gateway → Platform → AI bằng JWT service. PUT gửi expectedVersion; tab cũ nhận 409 và tải lại. Backend probe trước khi lưu; không kết nối được trả 422.

@@ -4,10 +4,10 @@ using BizConnect.InsightsAudit.Domain.Rules;
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 
 public sealed record EngagementScheduleView(bool Enabled, int IntervalHours, int RunAtHour, DateTimeOffset? LastRunAt,
-    DateTimeOffset? NextRunAt, DateTimeOffset UpdatedAt, Guid? UpdatedByAccountId, int Version)
+    DateTimeOffset? NextRunAt, int Version)
 {
     public static EngagementScheduleView From(EngagementScheduleSettings s, DateTimeOffset now) =>
-        new(s.Enabled, s.IntervalHours, s.RunAtHour, s.LastRunAt, EngagementScheduleRules.NextRunAt(s, now), s.UpdatedAt, s.UpdatedByAccountId, s.Version);
+        new(s.Enabled, s.IntervalHours, s.RunAtHour, s.LastRunAt, EngagementScheduleRules.NextRunAt(s, now), s.Version);
 }
 
 public sealed record EngagementScheduleChange(bool Enabled, int IntervalHours, int RunAtHour, int Version);

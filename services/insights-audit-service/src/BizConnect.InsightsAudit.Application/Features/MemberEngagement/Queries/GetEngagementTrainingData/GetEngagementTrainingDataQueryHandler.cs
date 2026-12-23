@@ -25,7 +25,7 @@ public sealed class GetEngagementTrainingDataQueryHandler(ICurrentActor actor, I
             paid.AddRange(await outcomes.ReadAsync(tenant, clock.GetUtcNow().AddDays(-HistoryDays), clock.GetUtcNow(), ct));
         var rows = EngagementTrainingData.Build(genuine, paid, today);
         return new(rows.Count, rows.Select(r => r.CompanyKey).Distinct().Count(), rows.Count(r => r.NonRenewal == 1), tenants.Count,
-            EngagementTrainingData.Csv(rows), flags.Count - genuine.Length,
+            request.CountsOnly ? null : EngagementTrainingData.Csv(rows), flags.Count - genuine.Length,
             genuine.Count(f => f.PeriodDate > today.AddDays(-45)), ObservationDates: rows.Select(r => r.ObservedOn).Distinct().Count());
     }
 }
