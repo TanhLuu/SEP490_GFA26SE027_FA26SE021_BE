@@ -129,61 +129,28 @@ audit_counts() {
     }'
 }
 
-# Temporary incident check. Only counters and fixed outcome labels may reach Actions.
-ai_admin_counts() {
-    awk '/database_unavailable|UndefinedTableError|UndefinedColumnError/ {db++}
-         /unhandled_request_error|Exception in ASGI application/ {app++}
-         /AI_AUTH_|UNAUTHENTICATED/ {auth++}
-         /AI lease failure send/ {sync++}
-         /Connection refused|Name or service not known/ {network++}
-         END {printf "ai-admin last2h db=%d app=%d auth=%d sync=%d network=%d\n",db,app,auth,sync,network}'
-}
-
+# Temporary read-only check for the AI schema mismatch. No row contents or identifiers.
 ai_admin_status() {
-    timeout 12 docker compose --project-directory "$REPO_DIR" logs --no-color --since 2h --tail 20000 ai-service platform-tenant-service 2>/dev/null |
-        ai_admin_counts || log "ai-admin counters unavailable"
-    # Probe the documented internal route from Platform without credentials or response bodies.
-    timeout 6 docker compose --project-directory "$REPO_DIR" exec -T platform-tenant-service bash /run/demo-config/run bash -c '
-        case "${AiEntitlement__BaseUrl:-}" in
-            http://ai-service:8080|http://ai-service:8080/) ;;
-            *) echo "ai-admin route=other_config"; exit ;;
-        esac
-        exec 3<>/dev/tcp/ai-service/8080 || exit 1
-        printf "GET /internal/ai/admin/runtime HTTP/1.1\r\nHost: ai-service\r\nConnection: close\r\n\r\n" >&3
-        read -r proto status rest <&3 || exit 1
-        [[ "$status" =~ ^[1-5][0-9]{2}$ ]] && echo "ai-admin unauth_http=$status"
-    ' 2>/dev/null | grep -Ex 'ai-admin (route=other_config|unauth_http=[1-5][0-9]{2})' || log "ai-admin route unavailable"
-    local probe
-    probe=$(timeout 20 docker compose --project-directory "$REPO_DIR" exec -T ai-service bash /run/demo-config/run python - 2>/dev/null <<'PY'
-import asyncio
-from app.core.config import Settings
-from app.auth.service_jwt import ServiceJwtVerifier
-from app.db.session import Database
-from app.features.admin_configuration.runtime import runtime_status
-from sqlalchemy import event
-
-async def check():
-    settings = Settings()
-    verifier = ServiceJwtVerifier.from_settings(settings)
-    allowed = "platform-tenant-service" in {s.strip() for s in settings.admin_service_subjects.split(",")}
-    print("ai-admin permitted=%d key_present=%d" % (allowed, settings.platform_entitlement_key_id in verifier.keys))
-    db = Database(settings.connection_string.get_secret_value())
-    @event.listens_for(db.engine.sync_engine, "begin")
-    def read_only(conn):
-        conn.exec_driver_sql("SET TRANSACTION READ ONLY")
-    try:
-        result = await runtime_status(db, settings)
-        print("ai-admin runtime=" + ("configured" if result["configured"] else "unconfigured"))
-    except Exception as exc:
-        code = getattr(getattr(exc, "orig", exc), "sqlstate", None)
-        print("ai-admin runtime=" + {"42P01":"missing_table", "42703":"missing_column",
-              "42501":"permission", "25006":"read_only", "53300":"capacity"}.get(code, "db_error" if code else "app_error"))
-    finally:
-        await db.engine.dispose()
-asyncio.run(check())
-PY
-    ) || { log "ai-admin probe unavailable"; return 0; }
-    printf '%s\n' "$probe" | grep -Ex 'ai-admin (permitted=[01] key_present=[01]|runtime=(configured|unconfigured|missing_table|missing_column|permission|read_only|capacity|db_error|app_error))' || log "ai-admin no result"
+    local result
+    result=$(timeout 10 docker compose --project-directory "$REPO_DIR" exec -T postgres \
+        bash /run/demo-config/run sh -c 'PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=3000" exec psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d ai_db' 2>/dev/null <<'SQL'
+SELECT 'ai-schema concurrency='||EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='ai_providers' AND column_name='max_concurrency')||
+       ' runtime='||(to_regclass('public.ai_runtime_models') IS NOT NULL)||
+       ' policy='||(to_regclass('public.ai_usage_policy') IS NOT NULL)||
+       ' artifact='||EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='ai_engagement_models' AND column_name='model_artifact');
+SELECT to_regclass('public.alembic_version') IS NOT NULL AS tracked \gset
+\if :tracked
+SELECT 'ai-schema revision='||version_num FROM public.alembic_version;
+\endif
+SELECT count(*)=3 AS legacy FROM information_schema.columns WHERE table_schema='public' AND table_name='ai_engagement_models' AND column_name IN ('selected_algorithm','feature_version','is_active') \gset
+\if :legacy
+SELECT 'ai-schema classifiers='||count(*)||' incompatible='||count(*) FILTER (WHERE outdated)||
+       ' active_incompatible='||count(*) FILTER (WHERE outdated AND is_active)
+FROM (SELECT is_active, selected_algorithm IS DISTINCT FROM 'logistic_regression' OR feature_version IS DISTINCT FROM 'member-renewal-v4' AS outdated FROM public.ai_engagement_models) models;
+\endif
+SQL
+    ) || { log "AI schema status unavailable"; return 0; }
+    printf '%s\n' "$result" | grep -Ex 'ai-schema (concurrency=(true|false) runtime=(true|false) policy=(true|false) artifact=(true|false)|revision=[0-9a-f]{12}|classifiers=[0-9]+ incompatible=[0-9]+ active_incompatible=[0-9]+)' || log "AI schema status unavailable"
 }
 
 cmd_status() {
