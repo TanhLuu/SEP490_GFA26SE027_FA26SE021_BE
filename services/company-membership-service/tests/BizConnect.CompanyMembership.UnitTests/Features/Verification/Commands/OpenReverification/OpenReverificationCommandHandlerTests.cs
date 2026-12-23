@@ -11,7 +11,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Commands.Op
 namespace BizConnect.CompanyMembership.UnitTests.Features.Verification.Commands.OpenReverification;
 
 /// <summary>
-/// Only a Super Admin may open a reverification for a verified company. Deadlines are bounded, a mandatory document type is always enforced and only one case may be open.
+/// Only a Super Admin may open a reverification for a verified company. The deadline is always fourteen days, the document group alone decides enforcement and only one case may be open.
 /// </summary>
 [Trait("Scope", "Core")]
 public sealed class OpenReverificationCommandHandlerTests
@@ -23,13 +23,11 @@ public sealed class OpenReverificationCommandHandlerTests
     private CompanySuspensionActions Suspension() => new(new BillingInvoiceStatusHandlerActions(_store, _clock, new FakeBilling(), new FakeMemberships(_store)), _store, _actor, _clock);
     private CompanyVerificationActions Actions() => new(Suspension(), _store, _actor, _clock, _files, _store, new FakeRegistrations(_store), new FakeVerifications(_store));
 
-    private Task<VerificationCaseView> Open(int days = 14, VerificationSeverity severity = VerificationSeverity.NOTICE) =>
+    private Task<VerificationCaseView> Open(params string[] types) =>
         new OpenReverificationCommandHandler(Actions(), _store, _actor, _clock).Handle(new(TestData.CompanyId, new()
         {
             Reason = "Renew legal establishment evidence",
-            DocumentTypes = ["ESTABLISHMENT"],
-            DueDays = days,
-            Severity = severity
+            DocumentTypes = types.Length > 0 ? types : ["ESTABLISHMENT"]
         }), default);
 
     [Trait("Type", "N")]
@@ -49,9 +47,14 @@ public sealed class OpenReverificationCommandHandlerTests
 
     [Trait("Type", "A")]
     [Fact]
-    public async Task DeadlineBeyondFourteenDaysIsRejected()
+    public async Task MandatoryAndOptionalDocumentsCannotBeMixed()
     {
-        await Expect.Failure(() => Open(15), "VERIFICATION_DUE_DAYS_INVALID");
+        TestData.ApprovedBusiness(_store);
+        _store.Seed(TestData.DocumentType()).IsRequired = true;
+        var optional = _store.Seed(TestData.DocumentType());
+        (optional.DocumentTypeId, optional.Code) = (Guid.NewGuid(), "OPTIONAL");
+
+        await Expect.Failure(() => Open("ESTABLISHMENT", "OPTIONAL"), "VERIFICATION_DOCUMENT_GROUPS_MIXED", 400);
         Assert.Empty(_store.Rows<CompanyVerificationCase>());
         Assert.Equal(0, _store.Saves);
     }
@@ -64,17 +67,20 @@ public sealed class OpenReverificationCommandHandlerTests
         var type = _store.Seed(TestData.DocumentType());
         type.IsRequired = true;
 
-        var result = await Open(severity: VerificationSeverity.NOTICE);
+        var result = await Open();
 
         Assert.Equal(VerificationSeverity.SUSPEND, result.Case.Severity);
     }
 
-    [Trait("Type", "A")]
+    [Trait("Type", "N")]
     [Fact]
-    public async Task ZeroDayDeadlineIsRejected()
+    public async Task OptionalDocumentsOnlyRemind()
     {
-        await Expect.Failure(() => Open(0), "VERIFICATION_DUE_DAYS_INVALID", 400);
-        Assert.Empty(_store.Rows<CompanyVerificationCase>());
-        Assert.Equal(0, _store.Saves);
+        TestData.ApprovedBusiness(_store);
+        _store.Seed(TestData.DocumentType());
+
+        var result = await Open();
+
+        Assert.Equal((VerificationSeverity.NOTICE, TestData.Now.AddDays(14)), (result.Case.Severity, result.Case.DueAt));
     }
 }

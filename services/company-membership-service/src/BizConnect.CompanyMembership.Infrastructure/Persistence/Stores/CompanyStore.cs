@@ -139,6 +139,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
         where T : class => db.Add(entity);
     public void Remove<T>(T entity)
         where T : class => db.Remove(entity);
+    public void Forget() => db.ChangeTracker.Clear();
     public void Touch(IVersionedEntity entity) => db.Entry(entity).Property(nameof(IVersionedEntity.Version)).IsModified = true;
     public async Task SaveAsync(CancellationToken ct)
     {
@@ -195,6 +196,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
     internal static BusinessException Map(PostgresException error) => error.SqlState switch
     {
         PostgresErrorCodes.UniqueViolation when error.ConstraintName == BusinessRegistrationConfiguration.ApplicantAccountIndex => new(409, "REGISTRATION_ALREADY_EXISTS"),
+        PostgresErrorCodes.UniqueViolation when error.ConstraintName == CompanyConfiguration.TaxIdUniqueIndex => new(409, "COMPANY_TAX_ID_IN_USE"),
         PostgresErrorCodes.UniqueViolation when error.ConstraintName == CompanyVerificationCaseConfiguration.OpenCaseIndex => new(409, "VERIFICATION_CASE_ALREADY_OPEN"),
         PostgresErrorCodes.UniqueViolation => new(409, "UNIQUE_CONFLICT"),
         PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected => new(409, "CONCURRENCY_CONFLICT"),

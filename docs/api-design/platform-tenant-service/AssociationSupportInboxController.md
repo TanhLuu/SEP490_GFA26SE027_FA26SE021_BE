@@ -76,7 +76,9 @@ Schema `PagedResponse` (ví dụ):
       "requesterCompanyId": null,
       "recipientTenantId": null,
       "recipientName": null,
-      "channel": "AA_TO_SA"
+      "channel": "BUSINESS_TO_AA",
+      "lastAuthorRole": null,
+      "lastMessageAt": null
     }
   ],
   "page": 1,
@@ -98,7 +100,9 @@ Schema `PagedResponse` (ví dụ):
 | `items[].requesterCompanyId` | Trường `RequesterCompanyId` của `PagedResponse` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].recipientTenantId` | Trường `RecipientTenantId` của `PagedResponse` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].recipientName` | Trường `RecipientName` của `PagedResponse` | `string` | Cho phép null | Xem Validation | `null` |
-| `items[].channel` | Kênh ứng dụng | `enum (string)` | Không nullable theo kiểu | Giá trị: `AA_TO_SA`, `BUSINESS_TO_AA`, `BUSINESS_TO_SA` | `"AA_TO_SA"` |
+| `items[].channel` | Kênh ứng dụng | `enum (string)` | Không nullable theo kiểu | Giá trị: `AA_TO_SA`, `BUSINESS_TO_AA`, `BUSINESS_TO_SA` | `"BUSINESS_TO_AA"` |
+| `items[].lastAuthorRole` | Bên viết tin trả lời mới nhất (bỏ qua dòng hệ thống) | `enum (string)` | Cho phép null | Giá trị: `AA`, `SA`, `BUSINESS` | `null` |
+| `items[].lastMessageAt` | Lúc có tin trả lời mới nhất | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `totalCount` | Tổng số phần tử | `integer` | Không nullable theo kiểu | Xem Validation | `1` |

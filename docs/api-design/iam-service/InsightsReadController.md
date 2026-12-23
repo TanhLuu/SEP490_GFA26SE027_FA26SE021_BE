@@ -291,7 +291,10 @@ Action: `AuditActors`.
 
 ### Overview
 
-Mục đích: Names of the accounts behind this tenant's audit events; at most 50 ids per call.
+Mục đích: tên các tài khoản xuất hiện trong nhật ký hoạt động, tối đa 50 ID mỗi lần.
+
+- Có `tenantId`: token phải thuộc đúng hiệp hội; quản trị nền tảng chỉ trả `kind = PLATFORM`, không kèm tên.
+- Không có `tenantId`: dành cho tệp Excel nhật ký toàn hệ thống của Super Admin; token phải thuộc phạm vi PLATFORM, khi đó quản trị nền tảng cũng có tên.
 
 ### API Specification
 
@@ -317,7 +320,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 
 | Field | Vị trí | Data type | Default/null | Ràng buộc |
 | --- | --- | --- | --- | --- |
-| `tenantId` | query | `string (GUID)` | Default: Không khai báo | Xem Validation |
+| `tenantId` | query | `string (GUID)` | Default: null | Bỏ trống khi đọc nhật ký toàn hệ thống |
 | `ids` | query | `array<string (GUID)>` | Default: Không khai báo | Xem Validation |
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.

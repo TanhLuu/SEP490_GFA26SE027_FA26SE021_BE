@@ -27,6 +27,9 @@ public sealed class DeleteVerificationDocumentCommandHandler(CompanyVerification
                 document.RemovedAt = now;
             else
                 store.Remove(document);
+            // A type the owner chose and emptied before sending leaves the dossier with its last file.
+            if (item.SubmittedAt is null && item.RequestedDocumentTypes.Length > 1 && await actions.SelfSubmittedAsync(item, ct) && await store.FindAsync<CompanyVerificationDocument>(x => x.CaseId == caseId && x.DocumentType == document.DocumentType && x.DocumentId != documentId && x.RemovedAt == null, ct) is null)
+                item.RequestedDocumentTypes = item.RequestedDocumentTypes.Where(x => x != document.DocumentType).ToArray();
             item.UpdatedAt = now;
             store.Touch(item);
             await store.SaveAsync(ct);

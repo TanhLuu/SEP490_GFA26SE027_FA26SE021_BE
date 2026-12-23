@@ -11,12 +11,14 @@ namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, TimeProvider clock)
 {
     private readonly object gate = new();
-    private readonly Dictionary<(Guid Id, bool Lookup), Entry> cache = new();
+    private readonly Dictionary<(Guid Id, string Scope), Entry> cache = new();
     private string? fingerprint;
     private sealed record Entry(string Token, long Issued, long Expires);
-    public Task<string> GetAsync(Guid companyId, CancellationToken ct) => TokenAsync(companyId, false, ct);
-    public Task<string> GetLookupAsync(Guid tenantId, CancellationToken ct) => TokenAsync(tenantId, true, ct);
-    private Task<string> TokenAsync(Guid companyId, bool lookup, CancellationToken ct)
+    public Task<string> GetAsync(Guid companyId, CancellationToken ct) => TokenAsync(companyId, "iam.company-owner.manage", "company_id", ct);
+    public Task<string> GetLookupAsync(Guid tenantId, CancellationToken ct) => TokenAsync(tenantId, "iam.company-owner.lookup", "tenant_id", ct);
+    /// <summary>Reads the contact of exactly one account.</summary>
+    public Task<string> GetApplicantAsync(Guid accountId, CancellationToken ct) => TokenAsync(accountId, "iam.company-applicant.read", "account_id", ct);
+    private Task<string> TokenAsync(Guid companyId, string scope, string binding, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         lock (gate)
@@ -40,8 +42,7 @@ public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, 
                 fingerprint = current;
             }
 
-            var scope = lookup ? "iam.company-owner.lookup" : "iam.company-owner.manage";
-            var cacheKey = (companyId, lookup);
+            var cacheKey = (companyId, scope);
             var now = clock.GetUtcNow().ToUnixTimeSeconds();
             if (cache.TryGetValue(cacheKey, out var old) && now >= old.Issued && now < old.Expires - 15)
                 return Task.FromResult(old.Token);
@@ -52,7 +53,7 @@ public sealed class JwtIamCompanyOwnerCredentials(IConfiguration configuration, 
                 var token = new JsonWebTokenHandler
                 {
                     SetDefaultTimesOnTokenCreation = false
-                }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = "iam-service", TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["scope"] = scope, [lookup ? "tenant_id" : "company_id"] = companyId.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + ttl }, SigningCredentials = SigningKeys.Credentials(signing) });
+                }.CreateToken(new SecurityTokenDescriptor { Issuer = issuer, Audience = "iam-service", TokenType = "JWT", Claims = new Dictionary<string, object> { ["sub"] = "company-membership-service", ["service"] = "company-membership-service", ["scope"] = scope, [binding] = companyId.ToString("D"), ["jti"] = Guid.NewGuid().ToString("D"), ["iat"] = now, ["nbf"] = now, ["exp"] = now + ttl }, SigningCredentials = SigningKeys.Credentials(signing) });
                 if (cache.Count >= 32)
                     cache.Clear(); // Bounded process-memory cache, not an authentication database.
                 cache[cacheKey] = new(token, now, now + ttl);

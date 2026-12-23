@@ -42,6 +42,8 @@ public sealed class ProductCategoryStore(B2BNetworkingDbContext db) : IProductCa
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
+            // Serialize tree edits before reading either parent to avoid reciprocal row locks.
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(194732819, 3)", ct);
             var result = await action();
             await transaction.CommitAsync(ct);
             return result;

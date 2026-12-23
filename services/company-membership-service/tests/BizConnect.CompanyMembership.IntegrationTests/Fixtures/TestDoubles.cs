@@ -107,6 +107,8 @@ public sealed class TestBillingMembershipFeeClient : IBillingMembershipFeeClient
     public Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenantId, Guid obligationId, CancellationToken ct) =>
         Task.FromResult<BillingInvoiceReference?>(null);
 
+    public Task<bool> CanReceiveAsync(Guid tenantId, CancellationToken ct) => Task.FromResult(true);
+
     public Task CancelAsync(Guid tenantId, Guid obligationId, Guid companyId, string reason, CancellationToken ct) =>
         Task.CompletedTask;
 }

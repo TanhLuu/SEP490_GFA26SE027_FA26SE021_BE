@@ -19,6 +19,8 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 8 | `POST` | `/api/admin/association-verifications/{verificationId}/cancel` | `Cancel` | [Chi tiết](#8-post-apiadminassociation-verificationsverificationidcancel) |
 | 9 | `POST` | `/api/admin/association-verifications/{verificationId}/suspend` | `Suspend` | [Chi tiết](#9-post-apiadminassociation-verificationsverificationidsuspend) |
 
+`GET` hồ sơ trả thêm `selfSubmitted` và, khi hồ sơ đang mở, `consequences`: hậu quả của từng thao tác, mỗi mục `{standing, next, code}`. Lệnh quyết định nhận thêm `consequence` (`code` SA đã đọc, không bắt buộc, tối đa 80 ký tự); hậu quả đã đổi thì trả 409 `LEGAL_CONSEQUENCE_CHANGED` và không lưu gì. Hồ sơ `selfSubmitted = true` không hủy được (`LEGAL_VERIFICATION_SELF_SUBMITTED`). Bảng giá trị: [hậu quả của thao tác SA](../../../contracts/api/required-document-enforcement.md#hậu-quả-của-thao-tác-sa).
+
 ## 1. GET /api/admin/association-verifications
 
 Action: `Queue`.
@@ -55,8 +57,9 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `page` | query | integer | 1 | Từ 1 |
 | `pageSize` | query | integer | 20 | 1–100 |
 | `dueBy` | query | ISO-8601 | tùy chọn | Chỉ lấy hồ sơ có hạn nộp không muộn hơn mốc này, kể cả đã quá hạn. |
+| `reviewOverdue` | query | boolean | false | `true`: chỉ hồ sơ `SUBMITTED` đã chờ duyệt quá 7 ngày kể từ lần nộp gần nhất. |
 
-Lọc trước khi phân trang. ALL xếp theo lần cập nhật mới nhất. Các nhóm khác xếp theo thời điểm nộp tăng dần, dùng thời điểm cập nhật nếu chưa nộp. Khi trùng thời điểm, xếp theo mã hồ sơ tăng dần. Tổng số bản ghi và số trang tính trên toàn bộ kết quả đã lọc.
+Lọc trước khi phân trang. Hồ sơ chờ duyệt đứng trước, chờ lâu nhất ở trên cùng; các hồ sơ còn lại xếp theo lần cập nhật mới nhất. Khi trùng thời điểm, xếp theo mã hồ sơ tăng dần. Tổng số bản ghi và số trang tính trên toàn bộ kết quả đã lọc.
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
@@ -77,7 +80,9 @@ Schema `PagedResponse<AssociationVerificationQueueItem>` (ví dụ):
       "dueAt": null,
       "overdue": false,
       "documentCount": 1,
-      "updatedAt": "2026-11-22T09:00:00+07:00"
+      "updatedAt": "2026-11-22T09:00:00+07:00",
+      "severity": null,
+      "decidedAt": null
     }
   ],
   "page": 1,
@@ -100,6 +105,8 @@ Schema `PagedResponse<AssociationVerificationQueueItem>` (ví dụ):
 | `items[].overdue` | Trường `Overdue` của `AssociationVerificationQueueItem` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `items[].documentCount` | Trường `DocumentCount` của `AssociationVerificationQueueItem` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
+| `items[].severity` | Nhóm giấy tờ của yêu cầu | `enum (string)` | Cho phép null | `SUSPEND` (bắt buộc), `NOTICE` (không bắt buộc) | `null` |
+| `items[].decidedAt` | Thời điểm duyệt, từ chối hoặc đóng | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 
@@ -750,9 +757,7 @@ Body `input` — `AssociationReverificationRequest`:
   "documentTypes": [
     "Ví dụ"
   ],
-  "reason": "Ví dụ",
-  "dueDays": 1,
-  "severity": "NOTICE"
+  "reason": "Ví dụ"
 }
 ```
 
@@ -760,8 +765,8 @@ Body `input` — `AssociationReverificationRequest`:
 | --- | --- | --- | --- | --- | --- |
 | `documentTypes` | Trường `DocumentTypes` của `AssociationReverificationRequest` | `array<string>` | Bắt buộc | Bắt buộc; Tối thiểu 1 ký tự/phần tử; Tối đa 10 ký tự/phần tử | `["Ví dụ"]` |
 | `reason` | Trường `Reason` của `AssociationReverificationRequest` | `string` | Bắt buộc | Bắt buộc; Tối đa 1000 ký tự/phần tử; Tối thiểu 5 ký tự | `"Ví dụ"` |
-| `dueDays` | Trường `DueDays` của `AssociationReverificationRequest` | `integer` | Không nullable theo kiểu | Từ 1 đến 14; có loại giấy tờ bắt buộc thì luôn mức `SUSPEND` | `1` |
-| `severity` | Trường `Severity` của `AssociationReverificationRequest` | `enum (string)` | Không nullable theo kiểu | Giá trị: `NOTICE`, `SUSPEND` | `"NOTICE"` |
+
+Hạn nộp luôn là 14 ngày. `documentTypes` phải toàn loại bắt buộc hoặc toàn loại không bắt buộc; response trả `severity` tương ứng là `SUSPEND` hoặc `NOTICE`. Xem `contracts/api/required-document-enforcement.md`.
 
 ### Response sample
 
@@ -998,9 +1003,8 @@ Schema `AssociationLegalView` (ví dụ):
 | 400 | `DomainValidationException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 400 | `DomainValidationException` | PayloadVersion must be at least 1. |
 | 400 | `DomainValidationException` | Payload must contain valid JSON. |
-| 400 | `INVALID_SEVERITY` | Unknown severity. |
+| 400 | `LEGAL_DOCUMENT_GROUPS_MIXED` | Choose only required or only optional document types. |
 | 400 | `LEGAL_DOCUMENT_TYPES_INVALID` | Choose 1 to 10 different document types. |
-| 400 | `LEGAL_DUE_DAYS_INVALID` | The deadline must be 1 to 14 days. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated account is required. |
 | 404 | `NotFoundException` | Association was not found. |

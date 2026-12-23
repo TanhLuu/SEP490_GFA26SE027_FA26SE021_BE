@@ -25,8 +25,10 @@ public static class DependencyInjection
         services.AddScoped<TenantSubscriptionsActions>();
         services.AddScoped<AiEntitlementsActions>();
         services.AddScoped<TenantOperationsActions>();
+        services.AddScoped<TenantClosingCheck>();
         services.AddScoped<SupportRequestsActions>();
         services.AddScoped<TenantProvisioningActions>();
+        services.AddSingleton<ProvisioningRetries>();
         services.AddScoped<IntegrationEventsActions>();
         services.AddScoped<TenantWorkspaceActions>();
         services.AddScoped<AiAdministrationActions>();

@@ -12,4 +12,8 @@ public sealed class VerificationMoreInfoInput : VersionCommand
     [MaxLength(10)]
     public string[]? DocumentTypes { get; init; }
 
+    /// <summary>The consequence the Super Admin confirmed (<see cref="VerificationConsequence.Code"/>); nothing is done when it changed.</summary>
+    [StringLength(80)]
+    public string? Consequence { get; init; }
+
 }

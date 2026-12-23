@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Application.Common;
+using BizConnect.CommunityEvent.Application.IntegrationEvents;
 using BizConnect.CommunityEvent.Domain.Enums;
 using BizConnect.CommunityEvent.Domain.Events;
 
@@ -39,6 +40,6 @@ public static class EventFeeRefundRules
         $"Hiệp hội đã ghi nhận hoàn {payment.PaidAmount.ToString("N0", Vietnamese)} đ cho bạn ngày {payment.Refund?.RefundedOn:dd/MM/yyyy}, mã giao dịch {payment.Refund?.Note}. " +
         "Nếu chưa nhận được tiền, mở hóa đơn trong Lịch sử giao dịch để báo hiệp hội.";
 
-    public static string RevokedNotice(string reason) =>
-        $"Hiệp hội đã rút lại ghi nhận hoàn phí. Lý do: {reason}.";
+    public static string RevokedNotice(string reason, DateTimeOffset at) =>
+        $"Hiệp hội đã rút lại ghi nhận hoàn phí lúc {CommunityLifecycleMessages.VietnamTime(at)}. Lý do: {reason}.";
 }

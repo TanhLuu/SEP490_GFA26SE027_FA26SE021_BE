@@ -87,12 +87,20 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
     }
 
     public Task<bool> SendAdministratorWelcomeAsync(Guid requestId, Guid accountId, string email, string displayName,
+        string password, CancellationToken ct) =>
+        SendTemporaryPasswordAsync("ASSOCIATION_ADMIN_WELCOME", requestId, accountId, email, displayName, password, ct);
+
+    public Task<bool> SendAccountHandoverAsync(Guid requestId, Guid accountId, string email, string displayName,
+        string password, CancellationToken ct) =>
+        SendTemporaryPasswordAsync("ACCOUNT_HANDOVER", requestId, accountId, email, displayName, password, ct);
+
+    private Task<bool> SendTemporaryPasswordAsync(string code, Guid requestId, Guid accountId, string email, string displayName,
         string password, CancellationToken ct)
     {
         var config = options.Value;
         if (!config.Enabled || !config.IsValid(environment.IsDevelopment())) return Task.FromResult(false);
         var login = new Uri(new Uri(config.WebBaseUrl), "login").AbsoluteUri;
-        return SendDeliveryAsync(requestId, accountId, email, displayName, "ASSOCIATION_ADMIN_WELCOME",
+        return SendDeliveryAsync(requestId, accountId, email, displayName, code,
             [new("displayName", displayName), new("temporaryPassword", password), new("actionUrl", login)], ct);
     }
 

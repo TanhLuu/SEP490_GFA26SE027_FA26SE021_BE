@@ -21,6 +21,16 @@ public sealed class MembershipInvitationActions(MembershipApplicationActions mem
     private readonly IMembershipStore memberships = memberships;
     public MembershipInvitationView View(MembershipInvitation invitation) => new(invitation, MembershipInvitationRules.EffectiveStatus(invitation, clock.GetUtcNow()));
     public async Task<Company> CompanyAsync(Guid id, CancellationToken ct) => await store.FindAsync<Company>(x => x.CompanyId == id, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
+    /// <summary>The company could accept: not a member (an expired one buys a package again), no request waiting for
+    /// this association and no other open invitation. Runs under the association's lock, like joining and accepting.</summary>
+    public async Task EnsureInvitableAsync(Guid tenantId, Guid companyId, CancellationToken ct)
+    {
+        await membershipApplicationActions.EnsureAvailableAsync(companyId, tenantId, null, ct);
+        var now = clock.GetUtcNow();
+        var open = await store.ListAsync<MembershipInvitation>(x => x.TenantId == tenantId && x.CompanyId == companyId && x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt > now, ct);
+        Rules.Require(open.Count == 0, 409, "INVITATION_ALREADY_PENDING");
+    }
+
     public static void Page(MembershipInvitationStatus? status, int page, int size)
     {
         Rules.Page(page, size);

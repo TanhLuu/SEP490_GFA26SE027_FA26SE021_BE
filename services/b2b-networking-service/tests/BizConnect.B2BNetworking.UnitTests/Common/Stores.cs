@@ -50,7 +50,7 @@ public sealed class NetworkingStore : INetworkingStore
         Task.FromResult(Connections.Where(c => c.ConnectionId == id && (c.CompanyAId == company || c.CompanyBId == company))
             .Select(c => new ConnectionDetailView(ConnectionView.From(c, company), new PagedResult<ConnectionContextView>([], page, size, 0))).FirstOrDefault());
     public Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct,
-        string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false)
+        string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false, Guid? account = null)
     {
         var rows = Connections.Where(c => (c.CompanyAId == company || c.CompanyBId == company) && (status is null || c.Status.ToString() == status))
             .Select(c => ConnectionView.From(c, company)).ToList();

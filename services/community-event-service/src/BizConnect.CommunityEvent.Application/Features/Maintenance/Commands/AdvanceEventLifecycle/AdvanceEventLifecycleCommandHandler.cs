@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 using BizConnect.CommunityEvent.Application.Features.Events.Commands.PromoteEventWaitlist;
 
 namespace BizConnect.CommunityEvent.Application.Features.Maintenance.Commands.AdvanceEventLifecycle;
-public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, IEventRegistrationStore registrations, IEventBillingClient billing, IEventMutationStore mutations, IOutboxStore outbox, ISender sender, TimeProvider clock) : IRequestHandler<AdvanceEventLifecycleCommand, bool>
+public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, IEventRegistrationStore registrations, IEventBillingClient billing, IEventMutationStore mutations, IOutboxStore outbox, ISender sender, TimeProvider clock, ICommunityPackagePolicy tenants) : IRequestHandler<AdvanceEventLifecycleCommand, bool>
 {
     public Task<bool> Handle(AdvanceEventLifecycleCommand command, CancellationToken ct) => WithEventLockAsync(command.TenantId, command.EventId, async (e, waitlistClosed) =>
     {
@@ -28,8 +28,21 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
         {
             var entries = await registrations.LifecycleRegistrationsAsync(e.EventId, ct);
             // The event lock also serializes invoice creation. Billing keeps paid invoices and accepts retries by event ID.
+            Exception? refused = null;
             foreach (var batch in entries.Select(r => r.RegistrationId).Chunk(1000))
-                await billing.CancelEventFeesAsync(e.TenantId, e.EventId, batch, ct);
+            {
+                try
+                {
+                    await billing.CancelEventFeesAsync(e.TenantId, e.EventId, batch, ct);
+                }
+                catch (Exception error) when (error is EventPaymentConflictException or ExternalDependencyUnavailableException)
+                {
+                    // The other batches are closed now; the event itself waits until every batch is.
+                    refused ??= error;
+                }
+            }
+            if (refused is not null)
+                throw refused;
             var completedAt = clock.GetUtcNow();
             EventRules.Transition(e, "finish-cancellation", completedAt);
             foreach (var registration in entries.Where(r => r.Status != EventRegistrationStatus.CANCELLED))
@@ -44,6 +57,7 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
         if (e.Status == EventStatus.PUBLISHED && e.RegistrationOpensAt <= now && now < e.StartsAt && (e.RegistrationClosesAt is null || now < e.RegistrationClosesAt))
         {
             EventRules.Transition(e, "open", now);
+            outbox.Append(EventAnnouncements.RegistrationOpenedMessage(e, now));
             repository.MarkEventChanged(e);
         }
 
@@ -61,13 +75,16 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
         }
 
         var lifecycle = await registrations.LifecycleRegistrationsAsync(e.EventId, ct);
-        foreach (var r in lifecycle.Where(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+        var unanswered = 0;
+        // Another order every sweep: the same unanswered fees must not always come first and hide the ones behind them.
+        foreach (var r in lifecycle.Where(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now).OrderBy(_ => Random.Shared.Next()))
         {
             try
             {
                 if (r.BillingInvoiceId is not null)
                 {
                     var invoice = await billing.InvoiceAsync(e.TenantId, r.RegistrationId, ct);
+                    unanswered = 0;
                     if (invoice?.Status == "PAID")
                     {
                         EventRegistrationRules.ConfirmVerifiedPayment(r, e, invoice.InvoiceId, await registrations.OccupiedAsync(e.EventId, ct));
@@ -79,7 +96,15 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
                 EventRegistrationRules.CancelFailedPayment(r, now);
             }
             catch (EventPaymentConflictException)
-            { /* Money collected or provider still processing: keep the reserved seat. */
+            {
+                // Money collected or provider still processing: keep the reserved seat.
+                unanswered = 0;
+            }
+            catch (ExternalDependencyUnavailableException)
+            {
+                // Unknown for this company only: its seat stays, the others and the event itself go on.
+                if (++unanswered == EventFeeSweep.MaxUnanswered)
+                    break;
             }
         }
 
@@ -93,7 +118,8 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
 
         // An event ends only here, by itself at its end time (organizers have no "complete" action): no payment may
         // still be pending (a hold the provider is still processing waits for the next run).
-        if (e.Status == EventStatus.CLOSED && now >= e.EndsAt && lifecycle.All(r => r.Status != EventRegistrationStatus.PENDING_PAYMENT))
+        if (e.Status == EventStatus.CLOSED && now >= e.EndsAt && lifecycle.All(r => r.Status != EventRegistrationStatus.PENDING_PAYMENT)
+            && await CompletesItselfAsync(e, lifecycle, now, ct))
         {
             EventRules.Transition(e, "complete", now);
             repository.MarkEventChanged(e);
@@ -101,6 +127,31 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
 
         return true;
     }, ct);
+
+    /// <summary>Companies paid, nobody checked in and the association was not operating when the event ended: only the
+    /// association knows whether it took place, so it waits for its confirmation, also once the association works again.</summary>
+    private async Task<bool> CompletesItselfAsync(Event e, IReadOnlyList<EventRegistration> entries, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!e.PaymentRequired || entries.All(r => r.Status != EventRegistrationStatus.CONFIRMED) || await registrations.AnyAttendanceAsync(e.EventId, ct))
+            return true;
+        if (await repository.AwaitingOutcomeAsync(e.TenantId, e.EventId, ct))
+            return false;
+        try
+        {
+            if (!(await tenants.StandingAsync(e.TenantId, ct)).Interruptions.Any(x => x.Covers(e.EndsAt)))
+                return true;
+        }
+        catch (ExternalDependencyUnavailableException)
+        {
+            // Unknown is not a decision: the next sweep asks again.
+            return false;
+        }
+
+        repository.RecordOutcome(e, EventOutcomes.Pending, null, now);
+        outbox.Append(CommunityLifecycleMessages.EventOutcomePending(e, now));
+        return false;
+    }
+
     private Task<T> WithEventLockAsync<T>(Guid tenant, Guid id, Func<Event, HashSet<Guid>, Task<T>> action, CancellationToken ct) => mutations.InEventLockAsync(tenant, id, async entity =>
     {
         var e = entity ?? throw new BizConnect.CommunityEvent.Application.Common.NotFoundException();

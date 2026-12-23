@@ -53,10 +53,7 @@ public sealed class CompanyOwnerAccessCommandHandler(IProvisioningLedger ledger,
                 if (!alreadyApplied)
                 {
                     // Respect existing Platform preparations; the account cannot occupy two SYSTEM contexts.
-                    var reservations = await ledger.ProcessedForAccountAsync(PlatformTenantAccessCommandHandler.EventType, command.AccountId, effects);
-                    if (reservations.Select(x => x.Payload.Deserialize<PlatformTenantAccessCommand>(Json)!)
-                        .Where(x => x.AccountId == command.AccountId).GroupBy(x => x.TenantId)
-                        .Any(g => g.MaxBy(x => x.LifecycleVersion)!.Action != "REVOKE"))
+                    if (await AssociationAdminBinding.ExistsAsync(ledger, command.AccountId, null, effects))
                         throw new IamException("ADMIN_PREPARATION_ALREADY_RESERVED", ErrorKind.Conflict);
                     await roles.GrantAsync(new(command.AccountId, "BUSINESS_OWNER", ScopeType.COMPANY, command.CompanyId,
                         RoleGrantSourceType.DOMAIN_EVENT, command.CommandId), effects);

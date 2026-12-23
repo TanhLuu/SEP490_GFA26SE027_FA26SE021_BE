@@ -128,6 +128,8 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.TenantOperationsStore>();
         services.AddScoped<ITenantOperationsReader>(p => p.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.TenantOperationsStore>());
         services.AddScoped<ITenantOperationsWriter>(p => p.GetRequiredService<BizConnect.PlatformTenant.Infrastructure.Persistence.Stores.TenantOperationsStore>());
+        services.AddScoped<ITenantLifecycleFacts, TenantLifecycleFacts>();
+        services.AddScoped<IUnappliedPayments, UnappliedPaymentStore>();
         services.AddScoped<IAiEntitlementStore, AiEntitlementStore>();
         services.AddScoped<IAiEntitlementSettings, AiEntitlementSettings>();
         services.AddHttpClient<BizConnect.PlatformTenant.Application.Features.AiAdministration.IAiAdministrationClient, AiAdministrationClient>(client => client.Timeout = TimeSpan.FromSeconds(95)).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();

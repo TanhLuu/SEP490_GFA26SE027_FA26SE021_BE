@@ -4,8 +4,10 @@ using BizConnect.CompanyMembership.Domain.Enums;
 namespace BizConnect.CompanyMembership.Domain.Rules;
 public static class CompanyVerificationRules
 {
-    /// <summary>Every document request gives at most 14 days (14 for automatic requests and after a return).</summary>
-    public const int DefaultDueDays = 14, MaximumDueDays = 14, MaximumDocuments = 20;
+    /// <summary>Every document request gives 14 days. One request, and one side of the catalog, holds at most ten mandatory types.</summary>
+    public const int DefaultDueDays = 14, MaximumDocuments = 20, MaximumRequestedTypes = 10;
+    /// <summary>The platform is late once a submission has waited longer than this. A warning only: nothing is decided by it.</summary>
+    public const int ReviewDays = 7;
     public static readonly VerificationCaseStatus[] Open = [VerificationCaseStatus.AWAITING_OWNER, VerificationCaseStatus.SUBMITTED];
     /// <summary>Cases the platform has to decide on (the owner has submitted them).</summary>
     public static readonly VerificationCaseStatus[] AwaitingReview = [VerificationCaseStatus.SUBMITTED];

@@ -29,6 +29,7 @@ public sealed class IndustrySaveCommandHandler(IndustryCatalogActions actions, I
             {
                 IndustryId = Guid.NewGuid()
             };
+            if (id.HasValue) IndustryCatalogView.RequireCurrent(item, input.Version);
             Rules.Require(!(await store.ListAsync<Industry>(x => x.Code.ToUpper() == code && x.IndustryId != item.IndustryId, ct)).Any(), 409, "INDUSTRY_CODE_EXISTS");
             if (id is not null)
                 Rules.Require(string.Equals(item.Code, code, StringComparison.OrdinalIgnoreCase), 409, "INDUSTRY_CODE_IMMUTABLE");

@@ -22,9 +22,22 @@ public sealed class SettleEventFeesCommandHandler(IAnnouncementDeliveryStore del
     {
         var pending = await delivery.PendingFeesAsync(command.Batch, ct);
         var settled = 0;
+        var unanswered = 0;
         foreach (var r in pending)
         {
-            var invoice = await billing.InvoiceAsync(r.TenantId, r.RegistrationId, ct);
+            EventInvoiceRef? invoice;
+            try
+            {
+                invoice = await billing.InvoiceAsync(r.TenantId, r.RegistrationId, ct);
+                unanswered = 0;
+            }
+            catch (ExternalDependencyUnavailableException)
+            {
+                // One checkout PayOS cannot answer for must not hold back the fees other companies already paid.
+                if (++unanswered == EventFeeSweep.MaxUnanswered)
+                    throw;
+                continue;
+            }
             if (invoice is null || invoice.InvoiceId != r.BillingInvoiceId)
                 continue;
             var notice = new EventFeeNotice(Guid.Empty, "", 1, r.TenantId, r.EventId, r.RegistrationId, r.AccountId, r.CompanyId, invoice.InvoiceId, r.RegisteredAt);

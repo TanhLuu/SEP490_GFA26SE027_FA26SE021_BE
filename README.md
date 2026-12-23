@@ -15,6 +15,8 @@ docker compose up -d --build
 Các tài liệu liên quan:
 
 - [API Design của chín service: controller .NET, router HTTP và gRPC AI](docs/api-design/README.md).
+- [Vòng đời hiệp hội: khởi tạo, đình chỉ, đóng, mở lại và sơ đồ luồng](docs/VONG-DOI-HIEP-HOI.md).
+- [Vòng đời tin tức, thông báo, khảo sát, biểu quyết, sự kiện và sơ đồ luồng](docs/VONG-DOI-CONG-DONG.md).
 - [Cấu hình backend lần đầu và các khóa/trust](docs/CAU-HINH-BACKEND-LAN-DAU.md).
 - [Database startup và migration](docs/DATABASE-STARTUP.md).
 - [Vận hành model AI](docs/AI-MODEL-RUNTIME.md).

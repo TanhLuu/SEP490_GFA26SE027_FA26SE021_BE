@@ -19,7 +19,7 @@ public sealed class SubscriptionInvoiceCancellation(PlatformMachineClient billin
         }
         catch (HttpRequestException error)when (error.StatusCode == HttpStatusCode.Conflict)
         {
-            throw new ConflictException("Chưa thể hủy kỳ: hóa đơn đã thu tiền hoặc chưa xác nhận đóng thanh toán. Kiểm tra hóa đơn trước khi thử lại.");
+            throw new ConflictException("Chưa thể hủy kỳ: hóa đơn đã thu tiền hoặc chưa xác nhận đóng thanh toán. Kiểm tra hóa đơn trước khi thử lại.", "SUBSCRIPTION_INVOICE_NOT_CANCELLABLE");
         }
         catch (HttpRequestException)
         {

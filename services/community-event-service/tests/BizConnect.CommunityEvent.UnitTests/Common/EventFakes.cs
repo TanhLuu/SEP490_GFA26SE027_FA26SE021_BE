@@ -35,6 +35,8 @@ internal sealed class EventStore : IEventStore, IEventMutationStore, IEventRegis
     public int RegistrationCountReads { get; private set; }
     /// <summary>Check-ins recorded per event.</summary>
     public Dictionary<Guid, int> Attendance { get; } = [];
+    public Task<bool> AwaitingOutcomeAsync(Guid tenant, Guid eventId, CancellationToken ct) => Task.FromResult(false);
+    public void RecordOutcome(Event entity, string outcome, Guid? account, DateTimeOffset now) { }
     public Task<bool> AnyAttendanceAsync(Guid eventId, CancellationToken ct) => Task.FromResult(Attendance.GetValueOrDefault(eventId) > 0);
     public Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct)
     {
@@ -113,6 +115,8 @@ internal sealed class EventBoundary : IEventParticipantBoundary, IEventQuotaPoli
     public Task CancelEventFeesAsync(Guid tenant, Guid eventId, IReadOnlyList<Guid> registrations, CancellationToken ct) { if (Failure is not null) return Task.FromException(Failure); EventCancellations.AddRange(registrations); return Task.CompletedTask; }
     public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct) { InvoicedAmount = amount; Creations.Add(registration); return Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure); }
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Failure is null ? Task.FromResult(Invoice) : Task.FromException<EventInvoiceRef?>(Failure);
+    public bool CanReceive { get; set; } = true;
+    public Task<bool> CanReceiveAsync(Guid tenant, CancellationToken ct) => Task.FromResult(CanReceive);
     public Task<EventRegistrationDto> TryProvisionAsync(Guid tenantId, Guid requestId, EventRegistrationDto registration, CancellationToken ct) { Provisions.Add(requestId); return Task.FromResult(registration); }
 }
 internal sealed class ParticipantDirectory : IParticipantDirectory

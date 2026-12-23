@@ -31,10 +31,10 @@ public sealed class FakeTenantReadStore : ITenantStore
         return Task.FromResult<(IReadOnlyList<TenantListItem>, int)>((rows.Skip((page - 1) * size).Take(size)
             .Select(t => new TenantListItem(t.TenantId, t.TenantCode, t.LegalName, t.Status)).ToArray(), rows.Length));
     }
-    public Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(TenantStatus? status, int page, int size, CancellationToken ct, string? search = null)
+    public Task<(IReadOnlyList<TenantReadResult> Items, int TotalCount)> GetPageAsync(IReadOnlyCollection<TenantStatus> statuses, int page, int size, CancellationToken ct, string? search = null)
     {
         Reads++;
-        var rows = Tenants.Where(t => status is null || t.Status == status).OrderBy(t => t.TenantId).ToArray();
+        var rows = Tenants.Where(t => statuses.Count == 0 || statuses.Contains(t.Status)).OrderBy(t => t.TenantId).ToArray();
         return Task.FromResult<(IReadOnlyList<TenantReadResult>, int)>((rows.Skip((page - 1) * size).Take(size).Select(t => new TenantReadResult(t, null)).ToArray(), rows.Length));
     }
 }

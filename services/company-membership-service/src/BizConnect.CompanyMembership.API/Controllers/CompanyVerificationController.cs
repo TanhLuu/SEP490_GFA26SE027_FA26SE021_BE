@@ -21,6 +21,7 @@ using BizConnect.CompanyMembership.Application.Features.Verification.Queries.Dow
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetMyVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.GetVerificationCase;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListChangeDocumentTypes;
+using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListCompanyDocuments;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListMyVerificationCases;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListProfileChanges;
 using BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListVerificationCases;
@@ -38,6 +39,15 @@ public sealed class VerificationUploadForm
     public IFormFile File { get; init; } = null!;
 }
 
+public sealed class SelfSubmissionUploadForm
+{
+    [Required, StringLength(80)]
+    public string DocumentType { get; init; } = "";
+
+    [Required]
+    public IFormFile File { get; init; } = null!;
+}
+
 /// <summary>The owner's side of verification cases: change requests and answers to the platform's reverification.</summary>
 [ApiController, Authorize, Route("api/companies/{companyId:guid}"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class CompanyVerificationController(IMediator mediator) : ControllerBase
@@ -45,6 +55,17 @@ public sealed class CompanyVerificationController(IMediator mediator) : Controll
     private const long MaximumUploadBytes = 10 * 1024 * 1024 + 65536;
     [HttpGet("verification-cases")]
     public Task<IReadOnlyList<VerificationCaseView>> List(Guid companyId, CancellationToken ct) => mediator.Send(new ListMyVerificationCasesQuery(companyId), ct);
+    /// <summary>Every document type with the company's approved version and what the open dossier does with it.</summary>
+    [HttpGet("documents")]
+    public Task<CompanyDocumentsView> Documents(Guid companyId, CancellationToken ct) => mediator.Send(new ListCompanyDocumentsQuery(companyId), ct);
+    /// <summary>The owner adds an optional document on their own: this first file opens the dossier (14 days to send it).</summary>
+    [HttpPost("documents/upload"), RequestSizeLimit(MaximumUploadBytes), RequestFormLimits(MultipartBodyLengthLimit = MaximumUploadBytes)]
+    public async Task<ActionResult<CompanyVerificationDocumentView>> StartSelfSubmission(Guid companyId, [FromForm] SelfSubmissionUploadForm form, CancellationToken ct)
+    {
+        using var content = form.File.OpenReadStream();
+        return StatusCode(201, await mediator.Send(new UploadVerificationDocumentCommand(companyId, null, null, form.DocumentType, form.File.FileName, form.File.ContentType, content), ct));
+    }
+
     [HttpGet("verification-cases/{caseId:guid}")]
     public Task<VerificationCaseView> Get(Guid companyId, Guid caseId, CancellationToken ct) => mediator.Send(new GetMyVerificationCaseQuery(companyId, caseId), ct);
     [HttpPost("change-requests"), RequestSizeLimit(65536)]
@@ -83,7 +104,7 @@ public sealed class CompanyVerificationController(IMediator mediator) : Controll
 public sealed class AdminVerificationController(IMediator mediator) : ControllerBase
 {
     [HttpGet("api/admin/verification-cases")]
-    public Task<VerificationCasePage> List(CancellationToken ct, [FromQuery] VerificationCaseKind? kind = null, [FromQuery] VerificationCaseStatus? status = null, [FromQuery] bool overdue = false, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? companyId = null, [FromQuery] bool review = false) => mediator.Send(new ListVerificationCasesQuery(kind, status, overdue, search, page, pageSize, companyId, review), ct);
+    public Task<VerificationCasePage> List(CancellationToken ct, [FromQuery] VerificationCaseKind? kind = null, [FromQuery] VerificationCaseStatus? status = null, [FromQuery] bool overdue = false, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? companyId = null, [FromQuery] bool review = false, [FromQuery] bool reviewOverdue = false) => mediator.Send(new ListVerificationCasesQuery(kind, status, overdue, search, page, pageSize, companyId, review, reviewOverdue), ct);
     [HttpGet("api/admin/verification-cases/{caseId:guid}")]
     public Task<VerificationCaseView> Get(Guid caseId, CancellationToken ct) => mediator.Send(new GetVerificationCaseQuery(caseId), ct);
     // "action" is a reserved route value in ASP.NET Core; the decision segment uses its own name.

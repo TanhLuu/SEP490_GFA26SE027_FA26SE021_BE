@@ -17,19 +17,41 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
     public async Task<Invoice> InvoiceAsync(Guid id, CancellationToken ct) =>
         await store.InvoiceAsync(id, ct) ?? throw new BillingException(404, "INVOICE_NOT_FOUND");
 
-    /// <summary>Queries PayOS for the intent (closing a checkout that outlived its deadline unpaid) and settles the answer.</summary>
-    public async Task<PaymentIntentView> RefreshAsync(PaymentIntent intent, CancellationToken ct)
+    /// <summary>Queries PayOS for the intent and settles the answer. A checkout past its deadline, or whose purchase is
+    /// <paramref name="over"/>, is closed at PayOS first unless it was paid in full.</summary>
+    public async Task<PaymentIntentView> RefreshAsync(PaymentIntent intent, CancellationToken ct, bool over = false)
     {
         BillingActor.Require(await destinations.ProviderAsync(intent, ct) == PaymentProvider.PAYOS, 422, "PAYMENT_CHANNEL_UNAVAILABLE");
         var destination = await destinations.ResolveAsync(intent, ct);
-        var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
         var invoice = await InvoiceAsync(intent.InvoiceId, ct);
-        if (invoice.DueAt <= Now && invoice.PaidAmount == 0 && state.AmountPaid == 0 && state.Status is "PENDING" or "PROCESSING")
+        var state = await StateAsync(intent, invoice, destination, ct);
+        if ((over || invoice.DueAt <= Now) && invoice.PaidAmount == 0 && state.AmountPaid < state.Amount && state.Status is "PENDING" or "PROCESSING" or "UNDERPAID")
         {
-            ValidateCancellation(intent, state, "SUBSCRIPTION");
-            state = await payOs.CancelAsync(destination, OrderCode(intent), ct);
+            BillingActor.Require(state.OrderCode == OrderCode(intent) && state.Amount == intent.RequestedAmount, 409, "PAYOS_RESULT_MISMATCH");
+            try
+            {
+                state = await payOs.CancelAsync(destination, OrderCode(intent), ct);
+            }
+            catch (BillingException) when (state.AmountPaid > 0)
+            {
+                // The part already received is still recorded below; the next check asks PayOS to close the link again.
+            }
         }
         return await SettleAsync(intent.ClientRequestId, VerifiedPayment.FromPayOs(destination.ClientId, state), false, ct);
+    }
+
+    /// <summary>The state at PayOS. An order PayOS never had counts as expired once its deadline has passed; before that the
+    /// payer may still open it, so the answer stays an error.</summary>
+    public async Task<PayOsPaymentState> StateAsync(PaymentIntent intent, Invoice invoice, PayOsDestination destination, CancellationToken ct)
+    {
+        try
+        {
+            return await payOs.QueryAsync(destination, OrderCode(intent), ct);
+        }
+        catch (BillingException missing) when (ConfirmedMissing(intent, missing) && CreationSettled(intent, Now) && (intent.Status != PaymentIntentStatus.CREATED || invoice.DueAt <= Now))
+        {
+            return MissingOrder(intent, intent.Status == PaymentIntentStatus.CANCELLED ? "CANCELLED" : "EXPIRED");
+        }
     }
 
     public async Task<PaymentIntentView> SettleAsync(Guid requestId, VerifiedPayment result, bool notification, CancellationToken ct)
@@ -54,7 +76,8 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
             {
                 // A late bank transfer cannot resurrect a closed purchase or over-allocate an invoice.
                 // Retain the verified provider facts for reconciliation instead of rolling them back.
-                if (intent.Status == PaymentIntentStatus.SUCCEEDED || intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING && PaymentRules.Collectible(invoice.Status) && invoice.PaidAmount == 0 && intent.RequestedAmount == invoice.TotalAmount)
+                // Money on top of a paid checkout is only remembered: its transaction and receipt stay as they are.
+                if (intent.Status == PaymentIntentStatus.SUCCEEDED && !(intent.ProviderAmountPaid > intent.RequestedAmount) || intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING && PaymentRules.Collectible(invoice.Status) && invoice.PaidAmount == 0 && intent.RequestedAmount == invoice.TotalAmount)
                     await AcceptPayment(intent, invoice, result, ct);
             }
             else if (result.Outcome == PaymentOutcome.Failed && intent.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING or PaymentIntentStatus.FAILED)
@@ -72,7 +95,10 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
                 intent.Status = PaymentIntentStatus.PENDING;
                 intent.UpdatedAt = Now;
             }
-            if (result.ProviderStatus is "CANCELLED" or "EXPIRED" && intent.ProviderAmountPaid == 0 && intent.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED)
+            // Part of the fee never pays it: past the deadline, once PayOS closed the link, the purchase ends and the receiver returns the money outside.
+            var ended = result.ProviderStatus is "CANCELLED" or "EXPIRED"
+                && (intent.ProviderAmountPaid == 0 || invoice.DueAt <= Now && intent.ProviderAmountPaid < intent.RequestedAmount);
+            if (ended && intent.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED)
                 await SynchronizeUnpaidCancellationAsync(invoice, intent, closures, ct);
             if (notification)
             {
@@ -89,7 +115,7 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
     private async Task<IReadOnlyDictionary<Guid, CheckoutClosure>> ObserveOtherClosuresAsync(Guid requestId, VerifiedPayment result, CancellationToken ct)
     {
         var observed = new Dictionary<Guid, CheckoutClosure>();
-        if (result.ProviderStatus is not ("CANCELLED" or "EXPIRED") || result.ProviderAmountPaid != 0) return observed;
+        if (result.ProviderStatus is not ("CANCELLED" or "EXPIRED") || (result.ProviderAmountPaid ?? result.Amount) >= result.Amount) return observed;
         var cancelled = await store.ByRequestAsync(requestId, ct) ?? throw new BillingException(404, "PAYMENT_INTENT_NOT_FOUND");
         BillingActor.Require(result.Merchant == cancelled.DestinationReferenceSnapshot && result.OrderId == cancelled.ProviderReference && result.RequestVerified && result.Amount == cancelled.RequestedAmount, 409, result.Provider + "_RESULT_MISMATCH");
         var invoice = await InvoiceAsync(cancelled.InvoiceId, ct);
@@ -100,7 +126,7 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
         {
             var identity = CheckoutClosure.Capture(other, null);
             var destination = await destinations.ResolveAsync(other, ct);
-            var state = await payOs.QueryAsync(destination, OrderCode(other), ct);
+            var state = await StateAsync(other, invoice, destination, ct);
             BillingActor.Require(state.OrderCode == OrderCode(other) && state.Amount == other.RequestedAmount, 409, "PAYOS_RESULT_MISMATCH");
             if (state.AmountPaid != 0 || state.Status is not ("CANCELLED" or "EXPIRED")) return new Dictionary<Guid, CheckoutClosure>();
             observed.Add(identity.IntentId, identity with { State = state });
@@ -129,7 +155,8 @@ public sealed class PaymentSettlementActions(IPaymentStore store, IPaymentSettle
             if (state.Details is not null)
                 CaptureDetails(other, state.Details);
         }
-        var history = InvoiceRules.Transition(invoice, InvoiceStatus.VOID, invoice.Version, Now, ActorType.SYSTEM, null, "PayOS confirmed closure of unpaid checkout");
+        var history = InvoiceRules.Transition(invoice, InvoiceStatus.VOID, invoice.Version, Now, ActorType.SYSTEM, null,
+            cancelled.ProviderAmountPaid > 0 ? "PayOS checkout ended without the full amount" : "PayOS confirmed closure of unpaid checkout");
         settlement.AddTransition(history, InvoiceEvents.Changed(invoice, history));
     }
 

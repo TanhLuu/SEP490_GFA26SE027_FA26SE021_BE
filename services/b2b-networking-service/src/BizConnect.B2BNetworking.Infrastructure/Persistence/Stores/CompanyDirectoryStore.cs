@@ -25,10 +25,10 @@ public sealed class CompanyDirectoryStore(B2BNetworkingDbContext db, IClock cloc
         var companies = Visible(access).Where(x => !blocked.Contains(x.CompanyId)).Where(x => x.CompanyId != access.CompanyId);
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
-            var keyword = query.Keyword.Trim().ToLowerInvariant();
-            companies = companies.Where(x => x.DisplayName.ToLower().Contains(keyword) ||
-                x.Description != null && x.Description.ToLower().Contains(keyword) ||
-                db.Industries.Any(i => i.CompanyId == x.CompanyId && i.IndustryName.ToLower().Contains(keyword)));
+            var keyword = AccentSearch.Term(query.Keyword);
+            companies = companies.Where(x => B2BNetworkingDbContext.Translate(x.DisplayName, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(keyword) ||
+                x.Description != null && B2BNetworkingDbContext.Translate(x.Description, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(keyword) ||
+                db.Industries.Any(i => i.CompanyId == x.CompanyId && B2BNetworkingDbContext.Translate(i.IndustryName, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(keyword)));
         }
         if (query.IndustryId is { } industryId)
             companies = companies.Where(x => db.Industries.Any(i => i.CompanyId == x.CompanyId && i.IndustryId == industryId));

@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentConfigurationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSettlementStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IEventFeeCancellationStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentStore>();
+        services.AddScoped<BizConnect.BillingPayment.Application.Features.TenantLifecycle.ITenantLifecycleStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.TenantLifecycleStore>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.EventFeeRefunds.IEventFeeRefundStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.EventFeeRefundStore>();
         // SA selects the active payment channel.
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPayOsRuntime, BizConnect.BillingPayment.Infrastructure.External.PayOsRuntime>();
@@ -80,6 +81,11 @@ public static class DependencyInjection
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
         services.AddHttpContextAccessor();
         services.AddHttpClient<IFinanceTenantLookup, PaymentActivityClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 1048576;
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpClient<BizConnect.BillingPayment.Application.Features.Invoices.IFinanceCompanyLookup, PaymentActivityClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(5);
             client.MaxResponseContentBufferSize = 1048576;

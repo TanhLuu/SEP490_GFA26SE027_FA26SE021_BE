@@ -35,7 +35,7 @@ public sealed class FinanceWorkspaceListQueryHandler(IBillingActor actor, IFinan
 
         if (!string.IsNullOrEmpty(search))
             searchTenants = searchTenants.Union(await tenants.SearchAsync(search, ct)).ToArray();
-        return await store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage, searchTenants), ct);
+        return await store.ListAsync(new(query.TenantId, query.SourceType, query.Status, string.IsNullOrEmpty(search) ? null : search, from, to, query.DateField, query.Page, query.PageSize, query.UnlinkedPage, searchTenants, query.OverdueOnly, query.ExcludeOverdue), ct);
     }
 
     private void Authorize()

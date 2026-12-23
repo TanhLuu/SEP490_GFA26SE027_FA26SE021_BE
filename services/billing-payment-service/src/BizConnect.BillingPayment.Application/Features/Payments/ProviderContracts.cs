@@ -23,7 +23,8 @@ public sealed record VerifiedPayment(PaymentProvider Provider, string Merchant, 
     {
         var outcome = s.Status switch
         {
-            "PAID" when s.AmountPaid == s.Amount && s.PaidAt is not null && !string.IsNullOrWhiteSpace(s.Reference) && (s.Details is null || s.Details.Transactions.Sum(t => (decimal)t.Amount) == s.AmountPaid && s.Details.Transactions.All(t => t.OccurredAt is not null)) => PaymentOutcome.Succeeded,
+            // More than the fee still pays it: the invoice takes its total and the receiver returns the rest outside.
+            "PAID" when s.AmountPaid >= s.Amount && s.PaidAt is not null && !string.IsNullOrWhiteSpace(s.Reference) && (s.Details is null || s.Details.Transactions.Sum(t => (decimal)t.Amount) == s.AmountPaid && s.Details.Transactions.All(t => t.OccurredAt is not null)) => PaymentOutcome.Succeeded,
             "CANCELLED" or "EXPIRED" => PaymentOutcome.Failed,
             "PENDING" or "PROCESSING" or "UNDERPAID" or "PAID" => PaymentOutcome.Pending,
             _ => PaymentOutcome.Unknown

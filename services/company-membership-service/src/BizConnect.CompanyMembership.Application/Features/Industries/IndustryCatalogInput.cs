@@ -15,4 +15,6 @@ public sealed class IndustryCatalogInput
 
     [Required]
     public ActiveStatus? Status { get; init; }
+
+    public string? Version { get; init; }
 }

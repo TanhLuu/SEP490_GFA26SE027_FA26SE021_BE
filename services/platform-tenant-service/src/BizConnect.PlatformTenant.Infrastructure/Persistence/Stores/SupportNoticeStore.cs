@@ -42,8 +42,8 @@ public sealed class SupportNoticeStore(PlatformTenantDbContext db) : ISupportNot
     public Task<TenantSubscription[]> SubscriptionsAsync(Guid tenantId, CancellationToken ct) =>
         db.TenantSubscriptions.AsNoTracking().Where(s => s.TenantId == tenantId).ToArrayAsync(ct);
 
-    public Task<bool> IsTenantActiveAsync(Guid tenantId, CancellationToken ct) =>
-        db.Tenants.AsNoTracking().AnyAsync(t => t.TenantId == tenantId && t.Status == TenantStatus.ACTIVE, ct);
+    public Task<bool> CanRenewAsync(Guid tenantId, CancellationToken ct) =>
+        db.Tenants.AsNoTracking().AnyAsync(t => t.TenantId == tenantId && (t.Status == TenantStatus.ACTIVE || t.Status == TenantStatus.SUSPENDED), ct);
 
     public Task<Tenant> TenantAsync(Guid tenantId, CancellationToken ct) =>
         db.Tenants.AsNoTracking().SingleAsync(t => t.TenantId == tenantId, ct);

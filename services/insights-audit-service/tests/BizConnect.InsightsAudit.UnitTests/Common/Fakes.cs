@@ -2,7 +2,6 @@ using BizConnect.InsightsAudit.Application.Common;
 using BizConnect.InsightsAudit.Application.Features.Audit;
 using BizConnect.InsightsAudit.Application.Features.Exports;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
-using BizConnect.InsightsAudit.Application.Features.Reports;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Domain.Rules;
@@ -15,7 +14,6 @@ public static class TestData
     /// <summary>2026-11-01 07:00 in Vietnam.</summary>
     public static readonly DateTimeOffset T0 = new(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
     public static readonly Guid Tenant = Guid.NewGuid();
-    public static PeriodFilter Month => new(T0, T0.AddDays(30));
     public static AuditFilter AuditMonth => new(T0, T0.AddDays(30));
 }
 
@@ -77,59 +75,48 @@ public sealed class FakeAuditStore : IAuditStore
     public Task<int> IngestBatchAsync(IReadOnlyList<OwnerEvidence> evidence, CancellationToken ct) => Task.FromResult(evidence.Count);
 }
 
+public sealed class FakeActorNames : IAuditActorNames
+{
+    public Task<IReadOnlyList<AuditActorLabel>> ReadAsync(Guid? tenant, IReadOnlyCollection<Guid> accounts, CancellationToken ct) => Task.FromResult<IReadOnlyList<AuditActorLabel>>([]);
+    public Task<IReadOnlyDictionary<Guid, string>> AssociationsAsync(IReadOnlyCollection<Guid> tenants, CancellationToken ct) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+}
+
 public sealed class FakeAuditRefresh : IAuditRefresh
 {
     public int Calls { get; private set; }
     public Task<AuditSynchronization> RefreshAsync(Guid? tenant, CancellationToken ct) { Calls++; return Task.FromResult(new AuditSynchronization("SYNCHRONIZED", TestData.T0)); }
 }
 
-/// <summary>One observed membership metric per report, or nothing when <see cref="HasData"/> is false.</summary>
-public sealed class FakeReportStore : IReportStore
-{
-    public bool HasData { get; set; } = true;
-    public List<(Guid Tenant, string Code)> Reads { get; } = [];
-
-    public Task<ReportResult> ReportAsync(Guid tenant, string code, PeriodFilter period, CancellationToken ct)
-    {
-        Reads.Add((tenant, code));
-        var rows = HasData ? new[] { new MetricRow("MEMBERSHIP_ACTIVE", "COUNT", "CURRENT_STATE_AT_CAPTURE", MetricDimensionType.NONE, null, null, 12, period.Start, period.End, period.End) } : [];
-        return Task.FromResult(new ReportResult(code, tenant, period, rows, [], HasData ? "OBSERVED_DATA" : "NO_DATA"));
-    }
-
-    public Task CaptureAsync(OwnerMetric metric, CancellationToken ct) => Task.CompletedTask;
-}
-
-/// <summary>Export jobs owned by one account of one association, as the real store scopes them. Kind is the report family, or AUDIT.</summary>
+/// <summary>Export jobs owned by one account of one association, as the real store scopes them.</summary>
 public sealed class FakeExportStore : IExportStore
 {
     private readonly Dictionary<Guid, (ExportStatus Job, Guid Owner)> _jobs = new();
-    public List<(Guid? Tenant, Guid Actor, ExportInput? Report, AuditFilter? Audit, Guid? Correlation, int Capacity)> Queued { get; } = [];
-    public int Lookups { get; private set; }
+    public List<(Guid? Tenant, Guid Actor, AuditFilter Audit, Guid? Correlation, int Capacity)> Queued { get; } = [];
     public List<Guid> Downloads { get; } = [];
 
-    public ExportStatus Add(string kind, Guid owner)
+    public ExportStatus Add(Guid owner)
     {
-        var job = new ExportStatus(Guid.NewGuid(), kind, ExportJobStatus.READY, "XLSX", TestData.T0, TestData.T0, TestData.T0.AddDays(7), "sha256");
+        var job = new ExportStatus(Guid.NewGuid(), "AUDIT", ExportJobStatus.READY, "XLSX", TestData.T0, TestData.T0, TestData.T0.AddDays(7));
         _jobs[job.Id] = (job, owner);
         return job;
     }
 
-    public Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, ExportInput? report, AuditFilter? audit, CancellationToken ct, Guid? correlation = null, int capacity = 10)
+    public Task<ExportStatus> QueueAsync(Guid? tenant, Guid actor, AuditFilter audit, CancellationToken ct, Guid? correlation = null, int capacity = 10)
     {
-        Queued.Add((tenant, actor, report, audit, correlation, capacity));
-        return Task.FromResult(new ExportStatus(Guid.NewGuid(), report?.ReportCode ?? "AUDIT", ExportJobStatus.QUEUED, report?.Format, TestData.T0, null, null, null));
+        Queued.Add((tenant, actor, audit, correlation, capacity));
+        return Task.FromResult(new ExportStatus(Guid.NewGuid(), "AUDIT", ExportJobStatus.QUEUED, "XLSX", TestData.T0, null, null));
     }
 
-    public Task<ExportStatus?> StatusAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct)
+    public Task<ExportStatus?> StatusAsync(Guid id, Guid? tenant, Guid actor, CancellationToken ct)
     {
-        Lookups++;
-        return Task.FromResult(_jobs.TryGetValue(id, out var row) && row.Owner == actor && (row.Job.Kind == "AUDIT") == audit ? row.Job : null);
+        return Task.FromResult(_jobs.TryGetValue(id, out var row) && row.Owner == actor ? row.Job : null);
     }
 
-    public Task<ExportDownload> DownloadAsync(Guid id, bool audit, Guid? tenant, Guid actor, CancellationToken ct)
+    public Task<ExportDownload> DownloadAsync(Guid id, Guid? tenant, Guid actor, CancellationToken ct)
     {
+        if (!_jobs.TryGetValue(id, out var row) || row.Owner != actor) throw new InsightsFailure(InsightsFailureKind.NotFound, "EXPORT_NOT_FOUND");
         Downloads.Add(id);
-        return Task.FromResult(new ExportDownload([1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "report.xlsx", "sha256"));
+        return Task.FromResult(new ExportDownload([1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "nhat-ky.xlsx", "sha256"));
     }
 }
 

@@ -15,6 +15,6 @@ public sealed class GetAssociationLegalBadgeQueryHandler(IAssociationVerificatio
         var now = clock.GetUtcNow();
         var verifiedAt = await reader.VerifiedAtAsync(tenantId, ct);
         var open = await OpenAsync(tenantId, ct, tracking: false);
-        return new(tenantId, verifiedAt is not null, verifiedAt, open is { Kind: AssociationVerificationKind.REVERIFICATION } && open.IsOverdue(now));
+        return new(tenantId, verifiedAt is not null, verifiedAt, open is { Kind: AssociationVerificationKind.REVERIFICATION, Severity: AssociationVerificationSeverity.SUSPEND } && open.IsOverdue(now));
     }
 }

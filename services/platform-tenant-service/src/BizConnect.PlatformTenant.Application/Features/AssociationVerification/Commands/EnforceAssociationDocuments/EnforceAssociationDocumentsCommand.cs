@@ -10,6 +10,6 @@ public enum AssociationDocumentEnforcement
     None,
     Requested,
     Suspended,
-    /// <summary>A type no longer required left the platform request; with none left it closed.</summary>
+    /// <summary>The request was brought back to its group: a type left it, it closed, or its suspension ended.</summary>
     Withdrawn
 }

@@ -6,7 +6,7 @@ using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests.Queries.GetTenantChangeRequestQueue;
-public sealed class GetTenantChangeRequestQueueQueryHandler(ITenantChangeRequestStore repository, ITenantAccessAuthorizer access, ICurrentAccount account) : IRequestHandler<GetTenantChangeRequestQueueQuery, IReadOnlyList<TenantChangeRequestView>>
+public sealed class GetTenantChangeRequestQueueQueryHandler(ITenantChangeRequestStore repository, ITenantAccessAuthorizer access, ICurrentAccount account, TimeProvider clock) : IRequestHandler<GetTenantChangeRequestQueueQuery, IReadOnlyList<TenantChangeRequestView>>
 {
     public async Task<IReadOnlyList<TenantChangeRequestView>> Handle(GetTenantChangeRequestQueueQuery message, CancellationToken ct)
     {
@@ -22,7 +22,7 @@ public sealed class GetTenantChangeRequestQueueQueryHandler(ITenantChangeRequest
         }
 
         // The platform queue shows submitted requests; one association's view shows its whole history.
-        var requests = (await repository.ListAsync(tenantId, filter ?? (tenantId is null ? SUBMITTED : null), ct)).Take(100).ToArray();
+        var requests = (await repository.ListAsync(tenantId, filter ?? (tenantId is null ? SUBMITTED : null), ct, PlatformReview.Cutoff(message.reviewOverdue, clock.GetUtcNow()))).Take(100).ToArray();
         var names = await repository.TenantNamesAsync(requests.Select(x => x.TenantId).Distinct().ToArray(), ct);
         var views = new List<TenantChangeRequestView>(requests.Length);
         foreach (var request in requests)

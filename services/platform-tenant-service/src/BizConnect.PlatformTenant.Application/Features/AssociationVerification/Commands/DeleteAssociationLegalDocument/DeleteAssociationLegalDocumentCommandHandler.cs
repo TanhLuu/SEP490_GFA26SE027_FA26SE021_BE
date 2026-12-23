@@ -23,6 +23,7 @@ public sealed class DeleteAssociationLegalDocumentCommandHandler(IAssociationVer
                 throw Stale();
             if (!current.IsEditable())
                 throw Rule("LEGAL_VERIFICATION_NOT_EDITABLE");
+            RequireNotExpired(current, now);
             var document = await files.FindAsync(documentId, current.VerificationId, null, true, ct);
             if (document is null || document.RemovedAt is not null)
                 throw new NotFoundException("Document was not found.");
@@ -34,6 +35,9 @@ public sealed class DeleteAssociationLegalDocumentCommandHandler(IAssociationVer
                 writer.RemoveDocument(document);
                 removed = document;
             }
+            // A type the association chose and emptied before sending leaves the dossier with its last file.
+            if (current.SubmittedAt is null && current.RequestedDocumentTypes.Length > 1 && await SelfSubmittedAsync(current, ct) && await files.CountCurrentAsync(current.VerificationId, ct, document.DocumentTypeCode) <= 1)
+                current.RequestedDocumentTypes = current.RequestedDocumentTypes.Where(x => x != document.DocumentTypeCode).ToArray();
             Touch(current, now);
         }, ct);
         if (removed is not null)

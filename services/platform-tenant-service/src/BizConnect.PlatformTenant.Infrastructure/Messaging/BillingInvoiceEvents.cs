@@ -13,6 +13,7 @@ using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Infrastructure.External;
 
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
+using BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Messaging;
 
@@ -21,7 +22,9 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
 {
     Task IBillingInboxTransport.ProcessAsync(string payload, CancellationToken ct) => ProcessAsync(JsonSerializer.Deserialize<BillingInvoiceEnvelope>(payload, BillingInvoiceEnvelope.Json)!, ct);
     Task IBillingInboxTransport.RecordRetryAsync(string payload, CancellationToken ct) => RecordRetryAsync(JsonSerializer.Deserialize<BillingInvoiceEnvelope>(payload, BillingInvoiceEnvelope.Json)!, ct);
-    public async Task ProcessAsync(BillingInvoiceEnvelope envelope, CancellationToken ct)
+    /// <param name="operatorAttempt">A person asked for it, so the limit of automatic attempts does not apply and an event
+    /// somebody else has just handled is an answer they must see.</param>
+    public async Task ProcessAsync(BillingInvoiceEnvelope envelope, CancellationToken ct, bool operatorAttempt = false)
     {
         if (!envelope.Valid())
             throw new ApplicationValidationException("Invalid Billing envelope.");
@@ -39,14 +42,21 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
         if (invoiceId != envelope.AggregateId || subscriptionId == Guid.Empty || tenantId == Guid.Empty)
             throw new ApplicationValidationException("Invalid Billing source correlation.");
         var raw = JsonSerializer.Serialize(envelope, BillingInvoiceEnvelope.Json);
+        await using var lease = await BillingInboxLease.AcquireAsync(db, envelope.EventId, ct);
         var seen = await db.InboxMessages.AsNoTracking().SingleOrDefaultAsync(x => x.EventId == envelope.EventId, ct);
         if (seen is not null)
         {
             if (seen.EventType != envelope.EventType || seen.ProducerService != envelope.ProducerService || !JsonNode.DeepEquals(JsonNode.Parse(seen.Payload), JsonNode.Parse(raw)))
                 throw new ConflictException("Event integrity violation.");
-            if (seen.Status == InboxMessageStatus.PROCESSED)
+            // Money settled outside the system never reaches the package, whoever asks again.
+            if (seen.Status == InboxMessageStatus.PROCESSED || UnappliedPaymentStore.IsSettled(seen))
+            {
+                if (operatorAttempt)
+                    throw UnappliedPaymentStore.AlreadyHandled();
                 return;
-            if (seen.RetryCount >= 8)
+            }
+
+            if (seen.RetryCount >= UnappliedPaymentStore.NoAutomaticRetry && !operatorAttempt)
                 throw new ConflictException("Event requires operator recovery.");
         }
 
@@ -122,6 +132,7 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
     public async Task RecordRetryAsync(BillingInvoiceEnvelope envelope, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
+        await using var lease = await BillingInboxLease.AcquireAsync(db, envelope.EventId, ct);
         var row = await db.InboxMessages.SingleOrDefaultAsync(x => x.EventId == envelope.EventId, ct);
         var raw = JsonSerializer.Serialize(envelope, BillingInvoiceEnvelope.Json);
         if (row is null)
@@ -130,11 +141,11 @@ public sealed class BillingInvoiceEvents(PlatformTenantDbContext db, PlatformMac
             db.InboxMessages.Add(row);
         }
 
-        if (row.Status == InboxMessageStatus.PROCESSED)
+        if (row.Status == InboxMessageStatus.PROCESSED || UnappliedPaymentStore.IsSettled(row))
             return;
         if (!JsonNode.DeepEquals(JsonNode.Parse(row.Payload), JsonNode.Parse(raw)))
             throw new ConflictException("Event integrity violation.");
-        row.MarkFailed(JsonSerializer.Serialize(new { code = "BILLING_EVENT_DEFERRED", nextAttemptAt = clock.GetUtcNow().AddSeconds(Math.Min(300, 2 * Math.Pow(2, Math.Min(row.RetryCount, 8)))) }));
+        row.MarkFailed(JsonSerializer.Serialize(new { code = UnappliedPaymentStore.Deferred, nextAttemptAt = clock.GetUtcNow().AddSeconds(Math.Min(300, 2 * Math.Pow(2, Math.Min(row.RetryCount, 8)))) }));
         await db.SaveChangesAsync(ct);
     }
 }

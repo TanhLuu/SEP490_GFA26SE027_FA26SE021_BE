@@ -18,6 +18,7 @@ public sealed class OutboxMessageStore(PlatformTenantDbContext dbContext) : IOut
         var prepare = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccessPreparationRequested;
         var activate = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccessActivationRequested;
         var revoke = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccessRevocationRequested;
+        var release = invoice ? SubscriptionInvoiceRequest.EventType : IntegrationEventTypes.AssociationAdminAccountReleaseRequested;
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         OutboxMessage[] messages;
         if (dbContext.Database.IsNpgsql())
@@ -25,7 +26,7 @@ public sealed class OutboxMessageStore(PlatformTenantDbContext dbContext) : IOut
             // Eligibility, locking and bounded selection are one parameterized PostgreSQL statement.
             messages = await dbContext.OutboxMessages.FromSqlInterpolated($"""
                 SELECT * FROM outbox_messages
-                WHERE event_type IN ({prepare}, {activate}, {revoke})
+                WHERE event_type IN ({prepare}, {activate}, {revoke}, {release})
                   AND (status = 'PENDING' OR (status = 'FAILED' AND next_attempt_at IS NOT NULL))
                   AND retry_count < {maxRetryCount}
                   AND (next_attempt_at IS NULL OR next_attempt_at <= {at})
@@ -38,7 +39,7 @@ public sealed class OutboxMessageStore(PlatformTenantDbContext dbContext) : IOut
         else
         {
             // SQLite characterization only; production multi-instance guarantees use Npgsql above.
-            var candidates = await dbContext.OutboxMessages.AsNoTracking().Where(m => m.EventType == prepare || m.EventType == activate || m.EventType == revoke).ToArrayAsync(cancellationToken);
+            var candidates = await dbContext.OutboxMessages.AsNoTracking().Where(m => m.EventType == prepare || m.EventType == activate || m.EventType == revoke || m.EventType == release).ToArrayAsync(cancellationToken);
             messages = candidates.Where(m => m.RetryCount < maxRetryCount && (m.Status == OutboxMessageStatus.PENDING || (m.Status == OutboxMessageStatus.FAILED && m.NextAttemptAt.HasValue)) && (!m.NextAttemptAt.HasValue || m.NextAttemptAt <= at) && (!m.ClaimToken.HasValue || m.LeaseUntil <= at)).OrderBy(m => m.OccurredAt).ThenBy(m => m.EventId).Take(batchSize).ToArray();
         }
 

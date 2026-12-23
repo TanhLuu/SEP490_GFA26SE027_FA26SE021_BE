@@ -45,6 +45,9 @@ public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityP
             if (code is "EVENT_PAYMENT_ALREADY_COLLECTED" or "EVENT_PAYMENT_CANCELLATION_PENDING")
                 throw new EventPaymentConflictException(code);
         }
+        // Billing answered but PayOS did not confirm the closure: only the registrations of this call wait for the next try.
+        if (response.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable)
+            throw new EventPaymentConflictException("EVENT_PAYMENT_CANCELLATION_PENDING");
 
         throw new ExternalDependencyUnavailableException();
     }
@@ -68,6 +71,17 @@ public sealed class BillingEventFeeClient(IHttpClientFactory clients, CommunityP
         if (response.StatusCode != HttpStatusCode.OK)
             throw new ExternalDependencyUnavailableException();
         return await Invoice(response, tenant, registration, ct);
+    }
+
+    public async Task<bool> CanReceiveAsync(Guid tenant, CancellationToken ct)
+    {
+        using var response = await SendAsync(tenant, HttpMethod.Get, $"api/internal/billing/event-fees/receiving?tenantId={tenant:D}", null, ct);
+        if (response.StatusCode != HttpStatusCode.OK)
+            throw new ExternalDependencyUnavailableException();
+        using var json = await Json(response, ct);
+        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("available", out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean()
+            : throw new ExternalDependencyUnavailableException();
     }
 
     public async Task<IReadOnlyList<EventFeePayment>> PaymentsAsync(Guid tenant, IReadOnlyList<Guid> registrations, CancellationToken ct)

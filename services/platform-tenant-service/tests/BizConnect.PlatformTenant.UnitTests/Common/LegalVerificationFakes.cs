@@ -36,21 +36,27 @@ public sealed class FakeLegalStore : IAssociationVerificationReader, IAssociatio
     public Task<LegalCase?> CaseAsync(Guid id,bool tracking,CancellationToken ct) => Task.FromResult(Cases.SingleOrDefault(c => c.VerificationId == id));
     public Task<LegalCase?> OpenAsync(Guid tenant,bool tracking,CancellationToken ct) => Task.FromResult(Cases.SingleOrDefault(c => c.TenantId == tenant && c.IsOpen()));
     public Task<LegalCase[]> CasesAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == tenant).OrderByDescending(c => c.CreatedAt).Take(20).ToArray());
-    public Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct)
+    public Task<(AssociationVerificationQueueRow[] Items, int Total)> QueueAsync(AssociationVerificationStatus[]? statuses, DateTimeOffset? dueBy, int page, int pageSize, CancellationToken ct, DateTimeOffset? submittedBefore = null)
     {
         var matches = Cases.Where(c => c.TenantId == Tenant.TenantId && (statuses == null || statuses.Contains(c.Status))
-            && (dueBy == null || c.DueAt <= dueBy)).ToArray();
-        var ordered = statuses == null ? matches.OrderByDescending(c => c.UpdatedAt) : matches.OrderBy(c => c.SubmittedAt ?? c.UpdatedAt);
+            && (dueBy == null || c.DueAt <= dueBy)
+            && (submittedBefore == null || c.Status == AssociationVerificationStatus.SUBMITTED && c.SubmittedAt < submittedBefore)).ToArray();
+        var ordered = matches.OrderBy(c => c.Status == AssociationVerificationStatus.SUBMITTED ? 0 : 1).ThenBy(c => c.Status == AssociationVerificationStatus.SUBMITTED ? c.SubmittedAt : null).ThenByDescending(c => c.UpdatedAt);
         var items = ordered.ThenBy(c => c.VerificationId).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(c => new AssociationVerificationQueueRow(c, Tenant.LegalName, Tenant.Status,
-                Documents.Count(d => d.VerificationId == c.VerificationId && d.RemovedAt == null))).ToArray();
+                Documents.Count(d => d.VerificationId == c.VerificationId && d.RemovedAt == null), Self(c))).ToArray();
         return Task.FromResult((items, matches.Length));
     }
-    public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == tenant && c.Status == AssociationVerificationStatus.APPROVED).Max(c => c.DecidedAt));
+    public Task<DateTimeOffset?> VerifiedAtAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == tenant && c.Status == AssociationVerificationStatus.APPROVED && !Self(c)).Max(c => c.DecidedAt));
     /// <summary>Tax IDs held by other associations.</summary>
     public HashSet<string> TakenTaxIds { get; } = [];
     public Task<bool> TaxIdTakenAsync(string taxId,Guid except,CancellationToken ct) => Task.FromResult(TakenTaxIds.Contains(taxId));
     public Task<bool> ApprovedAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Any(c => c.TenantId == tenant && c.Status == AssociationVerificationStatus.APPROVED));
+    public Task<LegalCase[]> ApprovedCasesAsync(Guid tenant,CancellationToken ct) => Task.FromResult(Cases.Where(c => c.TenantId == tenant && c.Status == AssociationVerificationStatus.APPROVED).ToArray());
+    private bool Self(LegalCase c) => c.Kind == AssociationVerificationKind.REVERIFICATION && c.Severity == AssociationVerificationSeverity.NOTICE && Registration.ApprovedTenantId == c.TenantId
+        && History.Any(h => h.VerificationId == c.VerificationId && h.FromStatus == null && h.ChangedByAccountId == Registration.SubmittedByAccountId);
+    public Task<Guid[]> SelfSubmittedAsync(Guid[] ids,CancellationToken ct) => Task.FromResult(Cases.Where(c => ids.Contains(c.VerificationId) && Self(c)).Select(c => c.VerificationId).ToArray());
+    public Task<bool> AdministeredByAsync(Guid tenant,Guid account,CancellationToken ct) => Task.FromResult(Registration.ApprovedTenantId == tenant && Registration.SubmittedByAccountId == account);
     public Task FlushAsync(CancellationToken ct) => Task.CompletedTask;
     public Task<int> CountCurrentAsync(Guid id,CancellationToken ct,string? type = null) =>
         Task.FromResult(Documents.Count(d => d.VerificationId == id && d.RemovedAt == null && (type == null || d.DocumentTypeCode == type)));
@@ -63,9 +69,9 @@ public sealed class FakeLegalStore : IAssociationVerificationReader, IAssociatio
         var options = new JsonSerializerOptions { ReferenceHandler=ReferenceHandler.Preserve };
         string Save<T>(T value) => JsonSerializer.Serialize(value,options);
         T Load<T>(string value) => JsonSerializer.Deserialize<T>(value,options)!;
-        var beforeTenant=Save(Tenant); var beforeCases=Save(Cases); var beforeDocuments=Save(Documents); var beforeHistory=Save(History); var beforeOutbox=Save(Outbox);
+        var beforeTenant=Save(Tenant); var beforeCases=Save(Cases); var beforeDocuments=Save(Documents); var beforeHistory=History.ToArray(); var beforeOutbox=Save(Outbox);
         try { await work(tenant == Tenant.TenantId ? Tenant : null); if (CommitFailure is not null) throw CommitFailure; Saves++; }
-        catch { Tenant=Load<Tenant>(beforeTenant); Cases=Load<List<LegalCase>>(beforeCases); Documents=Load<List<AssociationVerificationDocument>>(beforeDocuments); History=Load<List<AssociationVerificationHistory>>(beforeHistory); Outbox=Load<List<OutboxMessage>>(beforeOutbox); throw; }
+        catch { Tenant=Load<Tenant>(beforeTenant); Cases=Load<List<LegalCase>>(beforeCases); Documents=Load<List<AssociationVerificationDocument>>(beforeDocuments); History=[.. beforeHistory]; Outbox=Load<List<OutboxMessage>>(beforeOutbox); throw; }
     }
     public void AddCase(LegalCase row) => Cases.Add(row);
     public void AddDocument(AssociationVerificationDocument row) => Documents.Add(row);

@@ -1,5 +1,6 @@
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
+using BizConnect.CompanyMembership.Domain.Rules;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using MediatR;
@@ -50,6 +51,12 @@ public sealed class DocumentTypeSaveCommandHandler(DocumentTypeCatalogActions ac
             // Stopping a type, or hiding it from businesses, would leave a company unable to answer a request for it.
             if (id is not null && item.Status == ActiveStatus.ACTIVE && item.ForBusiness && (input.Status != ActiveStatus.ACTIVE || !forBusiness))
                 Rules.Require(await DocumentTypeCatalogActions.OpenRequestsAsync(store, item.Code, ct) == 0, 409, "DOCUMENT_TYPE_REQUESTED");
+            // Counted under the catalog lock, so two administrators cannot both add the last one. A side already above the
+            // limit keeps working; only making another type mandatory for it is refused.
+            if (required && !item.IsRequired)
+                Rules.Require((await store.ListAsync<RegistrationDocumentType>(x => x.DocumentTypeId != item.DocumentTypeId && x.Status == ActiveStatus.ACTIVE && x.IsRequired && x.ForBusiness, ct)).Count < CompanyVerificationRules.MaximumRequestedTypes, 409, "MANDATORY_DOCUMENT_TYPE_LIMIT");
+            if (requiredForAssociation && !item.RequiredForAssociation)
+                Rules.Require((await store.ListAsync<RegistrationDocumentType>(x => x.DocumentTypeId != item.DocumentTypeId && x.Status == ActiveStatus.ACTIVE && x.RequiredForAssociation && x.ForAssociation, ct)).Count < CompanyVerificationRules.MaximumRequestedTypes, 409, "MANDATORY_DOCUMENT_TYPE_LIMIT");
             if (id is null)
             {
                 item.Code = "DOC_" + item.DocumentTypeId.ToString("N").ToUpperInvariant();

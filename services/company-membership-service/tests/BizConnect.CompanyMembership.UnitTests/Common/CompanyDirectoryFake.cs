@@ -9,6 +9,10 @@ public sealed class FakeCompanyDirectory(FakeCompanyStore store) : ICompanyDirec
         Task.FromResult<IReadOnlyList<CompanyName>>(store.Rows<Company>()
             .Where(company => ids.Contains(company.CompanyId) && company.VerifiedAt != null)
             .Select(company => new CompanyName(company.CompanyId, string.IsNullOrWhiteSpace(company.DisplayName) ? company.LegalName : company.DisplayName)).ToArray());
+    public Task<IReadOnlyList<Guid>> SearchVerifiedCompanyIdsAsync(string search, int limit, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>(store.Rows<Company>()
+            .Where(company => company.VerifiedAt != null && (company.LegalName + " " + company.DisplayName).Contains(search, StringComparison.OrdinalIgnoreCase))
+            .Select(company => company.CompanyId).Take(limit).ToArray());
     public List<(CompanyStatus? Status,string? Search,int Page,int Size)> Calls { get; } = [];
     public Exception? Failure { get; set; }
     public Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status,string? search,int page,int size,CancellationToken ct)

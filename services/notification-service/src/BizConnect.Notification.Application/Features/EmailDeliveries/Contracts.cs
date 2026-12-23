@@ -15,12 +15,13 @@ public sealed record EmailDeliveryRequest(Guid RequestId, string TemplateCode, G
 {
     public override string ToString() => $"Email delivery request {RequestId:D}";
 }
-public sealed record EmailDeliveryResult(Guid RequestId, Guid? DeliveryAttemptId, DeliveryStatus? Status, string Code)
+/// <summary>Replayed: the stored result of an earlier call with the same request id; nothing was sent by this one.</summary>
+public sealed record EmailDeliveryResult(Guid RequestId, Guid? DeliveryAttemptId, DeliveryStatus? Status, string Code, bool Replayed = false)
 {
     public bool Accepted => Status == DeliveryStatus.SENT;
 }
 
-public enum TransportCategory { Success, AuthenticationFailed, ConnectionFailed, TlsFailed, Timeout, CredentialInvalid, EncryptionUnavailable, ProviderError, Cancelled }
+public enum TransportCategory { Success, AuthenticationFailed, ConnectionFailed, TlsFailed, Timeout, CredentialInvalid, EncryptionUnavailable, ProviderError, Cancelled, Rejected }
 public sealed record EmailTransportResult(TransportCategory Category)
 {
     public bool Success => Category == TransportCategory.Success;
@@ -34,6 +35,7 @@ public sealed record EmailTransportResult(TransportCategory Category)
         TransportCategory.CredentialInvalid => "SMTP_CREDENTIAL_INVALID",
         TransportCategory.EncryptionUnavailable => "CREDENTIAL_ENCRYPTION_UNAVAILABLE",
         TransportCategory.Cancelled => "SMTP_CANCELLED",
+        TransportCategory.Rejected => "SMTP_MESSAGE_REJECTED",
         _ => "SMTP_PROVIDER_ERROR"
     };
 }

@@ -14,7 +14,7 @@ namespace BizConnect.CompanyMembership.Application.Features.MembershipPackages;
 public sealed class MembershipPackageActions(MembershipPromotionActions membershipPromotionActions, MembershipAllowanceActions membershipAllowanceActions, MembershipQuotaGuardActions membershipQuotaGuardActions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, ITargetTenantValidation tenants, IMembershipStore memberships)
 {
     /// <summary>How long a new package purchase invoice (and its PayOS link) stays payable.</summary>
-    public static readonly TimeSpan PaymentWindow = TimeSpan.FromHours(2);
+    public static readonly TimeSpan PaymentWindow = TimeSpan.FromHours(1);
     private readonly ICompanyDataStore store = store;
     private readonly IBusinessActor actor = actor;
     private readonly TimeProvider clock = clock;
@@ -53,6 +53,9 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
     {
         var original = await OwnerAsync(company, memberId, ct);
         Rules.Require(input.ClientRequestId != Guid.Empty && input.PackageVersionId != Guid.Empty, 400, "INVALID_PACKAGE_PURCHASE");
+        // Asked before anything is reserved: the association's account may have been locked after the package went on sale.
+        // A repeated request only returns what it already created.
+        var receivable = await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.ClientRequestId == input.ClientRequestId, ct) is not null || await billing.CanReceiveAsync(original.TenantId, ct);
         IReadOnlyList<PackageChangeWarning> warnings = [];
         var term = await store.SerializedAsync(original.TenantId, async () =>
         {
@@ -71,6 +74,7 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
             var offer = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == input.PackageVersionId, ct) ?? throw new BusinessException(404, "PACKAGE_VERSION_NOT_FOUND");
             var package = await store.FindAsync<MembershipPackage>(x => x.PackageId == offer.PackageId && x.TenantId == member.TenantId, ct) ?? throw new BusinessException(404, "PACKAGE_NOT_FOUND");
             Rules.Require(package.Status == ActiveStatus.ACTIVE && package.CurrentVersionId == offer.PackageVersionId, 409, "PACKAGE_OFFER_NOT_AVAILABLE");
+            Rules.Require(receivable, 409, "TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE");
             await ValidateOperationAsync(member, offer, operation, expectedSubscriptionId, ct);
             if (operation == MembershipPackageOperation.CHANGE_PLAN)
             {
@@ -157,25 +161,20 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
             await billing.CancelAsync(member.TenantId, term.SubscriptionId, company, reason.Trim(), ct);
             var wasPending = term.Status == PackageSubscriptionStatus.PENDING;
             term.Status = PackageSubscriptionStatus.VOID;
-            if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == term.BillingInvoiceId)
-            {
-                member.BillingInvoiceId = null;
-                member.UpdatedAt = clock.GetUtcNow();
-                store.Touch(member);
-            }
-
             if (wasPending)
-                Voided(member, by, reason.Trim(), notify);
+                await VoidedAsync(member, term.BillingInvoiceId, by, reason.Trim(), notify, ct);
             await store.SaveAsync(ct);
             return new PackageSubscriptionView(term, offer);
         }, ct);
     }
 
-    /// <summary>History of a purchase that ended unpaid; the business is told when someone else ended it.</summary>
-    public void Voided(Membership member, Guid? by, string reason, bool notify)
+    /// <summary>State and history after a purchase ended unpaid; the business is told when someone else ended it.</summary>
+    public async Task VoidedAsync(Membership member, Guid? invoiceId, Guid? by, string reason, bool notify, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", member.Status, by, now, reason));
+        var from = member.Status;
+        await MembershipPackageTransitions.EndUnpaidAsync(store, member, invoiceId, now, ct);
+        store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", from, by, now, reason));
         if (notify)
             store.Add(MembershipBillingRules.Fact(member, MembershipNotifications.StatusChanged, new { member.MembershipId, member.TenantId, member.CompanyId, action = PackageVoidReasons.PurchaseVoidAction, reason, status = member.Status.ToString() }, now));
     }

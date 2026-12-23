@@ -1,6 +1,7 @@
 
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.CancelOwnAssociationLegal;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.CheckAssociationLegalAccess;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Queries.GetAssociationLegal;
 using BizConnect.PlatformTenant.Application.Features.AssociationVerification.Commands.UploadAssociationLegalDocument;
@@ -32,10 +33,10 @@ public sealed class TenantLegalVerificationController(IMediator mediator) : Cont
     }
 
     [HttpPost("documents"), RequestSizeLimit(5_400_000)]
-    public async Task<AssociationLegalView> Upload(Guid tenantId, [FromForm] long? version, [FromForm] string documentType, IFormFile file, CancellationToken ct)
+    public async Task<AssociationLegalView> Upload(Guid tenantId, [FromForm] Guid? verificationId, [FromForm] long? version, [FromForm] string documentType, IFormFile file, CancellationToken ct)
     {
         await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
-        return await mediator.Send(new UploadAssociationLegalDocumentCommand(tenantId, version, documentType, file.FileName, file.ContentType, await LegalFiles.ReadAsync(file, ct)), ct);
+        return await mediator.Send(new UploadAssociationLegalDocumentCommand(tenantId, verificationId, version, documentType, file.FileName, file.ContentType, await LegalFiles.ReadAsync(file, ct)), ct);
     }
 
     [HttpDelete("documents/{documentId:guid}")]
@@ -49,7 +50,15 @@ public sealed class TenantLegalVerificationController(IMediator mediator) : Cont
     public async Task<AssociationLegalView> Submit(Guid tenantId, AssociationLegalSubmission input, CancellationToken ct)
     {
         await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
-        return await mediator.Send(new SubmitAssociationLegalCommand(tenantId, input.Version, input.TaxId), ct);
+        return await mediator.Send(new SubmitAssociationLegalCommand(tenantId, input.VerificationId, input.Version, input.TaxId), ct);
+    }
+
+    /// <summary>Cancels the optional documents the association added on its own, before the platform decides.</summary>
+    [HttpPost("cancel")]
+    public async Task<AssociationLegalView> Cancel(Guid tenantId, AssociationLegalCancellation input, CancellationToken ct)
+    {
+        await mediator.Send(new CheckAssociationLegalAccessCommand(tenantId, write: true), ct);
+        return await mediator.Send(new CancelOwnAssociationLegalCommand(tenantId, input.VerificationId, input.Version), ct);
     }
 
     [ProtectedDocumentPages]

@@ -5,7 +5,7 @@ namespace BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
 public static class SubscriptionPaymentDeadline
 {
     /// <summary>How long a new platform subscription invoice (and its PayOS link) stays payable.</summary>
-    public static readonly TimeSpan Window = TimeSpan.FromHours(2);
+    public static readonly TimeSpan Window = TimeSpan.FromHours(1);
     public static DateTimeOffset DueAt(DateTimeOffset requestedAt) => requestedAt.Add(Window);
     // Old immutable outbox requests issued before this field existed retain their original 14-day deadline.
     public static DateTimeOffset DueAt(PlatformSubscriptionInvoiceRequested source) => source.PaymentDueAt ?? source.OccurredAt.AddDays(14);

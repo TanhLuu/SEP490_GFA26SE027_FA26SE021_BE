@@ -8,6 +8,7 @@ namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Configurations
 
 public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
 {
+    public const string TaxIdUniqueIndex = "IX_Company_tax_id_index";
     public void Configure(EntityTypeBuilder<Company> builder)
     {
         builder.ToTable("Company", table =>
@@ -37,10 +38,13 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         builder.Property(entity => entity.PublicShowAddress).HasColumnName("public_show_address").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
         builder.Property(entity => entity.PublicShowRepresentative).HasColumnName("public_show_representative").HasColumnType("boolean").IsRequired().HasDefaultValue(false);
         builder.Property(entity => entity.VerifiedAt).HasColumnName("verified_at").HasColumnType("timestamptz");
+        builder.Property(entity => entity.RegistrationCancelledAt).HasColumnName("registration_cancelled_at").HasColumnType("timestamptz");
+        builder.Property(entity => entity.TaxIdReserved).HasColumnName("tax_id_reserved").HasColumnType("boolean").IsRequired().HasDefaultValue(true);
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamptz").IsRequired();
         builder.Property(entity => entity.Version).HasColumnName("version").HasColumnType("bigint").IsRequired().HasDefaultValue(0L).IsConcurrencyToken();
         builder.HasBlindIndex(nameof(Company.TaxId), CompanyPersonalData.TaxIdIndex, "tax_id_index", CompanyPersonalData.TaxId);
-        builder.HasIndex(CompanyPersonalData.TaxIdIndex).IsUnique();
+        // Drafts and cancelled registrations keep their company row without holding the tax ID.
+        builder.HasIndex(CompanyPersonalData.TaxIdIndex).HasDatabaseName(TaxIdUniqueIndex).IsUnique().HasFilter("tax_id_reserved");
     }
 }

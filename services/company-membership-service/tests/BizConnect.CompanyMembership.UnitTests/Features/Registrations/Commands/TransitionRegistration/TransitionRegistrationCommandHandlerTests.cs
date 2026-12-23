@@ -33,7 +33,7 @@ public sealed class TransitionRegistrationCommandHandlerTests
     }
 
     private Task<RegistrationView> Execute(BusinessRegistration row, BusinessRegistrationStatus target = BusinessRegistrationStatus.SUBMITTED, bool admin = false, bool resubmit = false) =>
-        new TransitionRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store).Handle(new(row.RegistrationId, target, new() { Version = row.Version, Reason = "Please supplement the certificate" }, admin, resubmit), default);
+        new TransitionRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store, new FakeRegistrations(_w.Store)).Handle(new(row.RegistrationId, target, new() { Version = row.Version, Reason = "Please supplement the certificate" }, admin, resubmit), default);
 
     [Trait("Type", "N")]
     [Fact]
@@ -60,9 +60,9 @@ public sealed class TransitionRegistrationCommandHandlerTests
         var result = await Execute(row, BusinessRegistrationStatus.APPROVED, admin: true);
 
         Assert.Equal((BusinessRegistrationStatus.APPROVED, CompanyStatus.ACTIVE), (result.Registration.Status, result.Company.Status));
-        var message = Assert.Single(_w.Store.Rows<OutboxMessage>());
+        // The approval also queues the applicant's result notice.
+        var message = Assert.Single(_w.Store.Rows<OutboxMessage>(), x => x.EventType == "BusinessRegistrationApproved");
 
-        Assert.Equal("BusinessRegistrationApproved", message.EventType);
         using var payload = JsonDocument.Parse(message.Payload);
 
         Assert.Equal(result.Company.Version, payload.RootElement.GetProperty("lifecycleVersion").GetInt64());
@@ -85,7 +85,7 @@ public sealed class TransitionRegistrationCommandHandlerTests
     }
 
     private Task<RegistrationView> Decide(BusinessRegistration row, BusinessRegistrationStatus target, string? reason, long? version = null) =>
-        new TransitionRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store).Handle(new(row.RegistrationId, target, new() { Version = version ?? row.Version, Reason = reason }, true, false), default);
+        new TransitionRegistrationCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Files, _w.Store, new FakeRegistrations(_w.Store)).Handle(new(row.RegistrationId, target, new() { Version = version ?? row.Version, Reason = reason }, true, false), default);
 
     [Trait("Type", "A")]
     [Fact]

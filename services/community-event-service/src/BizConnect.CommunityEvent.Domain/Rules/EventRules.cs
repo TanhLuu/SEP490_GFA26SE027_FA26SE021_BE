@@ -78,6 +78,10 @@ public static class EventRules
             throw new InputValidationException("EVENT_CAPACITY_BELOW_TAKEN", "capacity");
         var before = (entity.StartsAt, entity.EndsAt, entity.VenueName, entity.AddressText, entity.OnlineUrl);
         Apply(entity, c, now);
+        // The reminder belongs to the start time: a new one is reminded again a day ahead. Less than a day before it, the
+        // notice of the change is the reminder.
+        if (before.StartsAt != entity.StartsAt)
+            entity.ReminderSentAt = entity.StartsAt - now <= CommunityReminderRules.Lead ? now.ToUniversalTime() : null;
         return before != (entity.StartsAt, entity.EndsAt, entity.VenueName, entity.AddressText, entity.OnlineUrl);
     }
 
@@ -169,6 +173,14 @@ public static class EventRules
         entity.Status = next;
         entity.UpdatedAt = now.ToUniversalTime();
     }
+
+    /// <summary>Whether inviting to the event still makes sense: registration is open, or opens later.</summary>
+    public static bool AcceptsOrWillAcceptRegistrations(Event entity, DateTimeOffset now) =>
+        entity.Status is EventStatus.PUBLISHED or EventStatus.OPEN && now < entity.StartsAt && (entity.RegistrationClosesAt is null || now < entity.RegistrationClosesAt);
+
+    /// <summary>Open, also in the moments before the scheduled opening is carried out.</summary>
+    public static bool RegistrationOpen(Event entity, DateTimeOffset now) =>
+        AcceptsOrWillAcceptRegistrations(entity, now) && (entity.Status == EventStatus.OPEN || entity.RegistrationOpensAt <= now);
 
     public static void EnsureRegistrationOpen(Event entity, DateTimeOffset now)
     {

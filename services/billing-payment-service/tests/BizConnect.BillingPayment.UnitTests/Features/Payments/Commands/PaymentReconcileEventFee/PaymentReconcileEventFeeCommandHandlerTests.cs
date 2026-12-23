@@ -23,7 +23,7 @@ public sealed class PaymentReconcileEventFeeCommandHandlerTests
         _w.PayOs.Query = o => { _queries++; return Make.State(o, invoice.TotalAmount, status, paid, reference); };
 
     private Task Reconcile(Guid registration, BillingServiceActor? caller = null) =>
-        new PaymentReconcileEventFeeCommandHandler(_w.Destinations(), _w.Settlement(), _w.Ledger, _w.Ledger, _w.PayOs)
+        new PaymentReconcileEventFeeCommandHandler(_w.Destinations(), _w.Settlement(), _w.Ledger, _w.Ledger)
             .Handle(new(_w.Tenant, registration, caller ?? Services.Caller("community-event-service", _w.Tenant, "billing.event-fee.read")), default);
 
     [Trait("Type", "N")]

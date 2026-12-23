@@ -15,5 +15,11 @@ public interface ICompanyDataStore
         where T : class;
     void Touch(IVersionedEntity entity);
     Task SaveAsync(CancellationToken ct);
+    /// <summary>Drops the entities read so far, so the next <see cref="FindAsync"/> returns what is stored now. For a
+    /// background pass that handles many companies with one store; unsaved changes are lost.</summary>
+    void Forget()
+    {
+    }
+
     Task<T> TransactionAsync<T>(Func<Task<T>> operation, CancellationToken ct);
 }

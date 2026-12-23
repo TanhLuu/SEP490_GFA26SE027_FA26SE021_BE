@@ -28,9 +28,9 @@ public sealed class IndustryCatalogController(MediatR.ISender catalog) : Control
     [HttpPut("{id:guid}")]
     public Task<IndustryCatalogView> Update(Guid id, IndustryCatalogInput input, CancellationToken ct) => catalog.Send(new BizConnect.CompanyMembership.Application.Features.Industries.Commands.IndustrySave.IndustrySaveCommand(id, input), ct);
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, [FromQuery] string? version, CancellationToken ct)
     {
-        await catalog.Send(new BizConnect.CompanyMembership.Application.Features.Industries.Commands.IndustryDelete.IndustryDeleteCommand(id), ct);
+        await catalog.Send(new BizConnect.CompanyMembership.Application.Features.Industries.Commands.IndustryDelete.IndustryDeleteCommand(id, version), ct);
         return NoContent();
     }
 }

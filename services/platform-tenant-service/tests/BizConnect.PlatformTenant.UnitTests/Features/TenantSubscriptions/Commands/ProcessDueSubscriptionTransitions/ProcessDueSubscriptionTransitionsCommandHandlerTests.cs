@@ -53,10 +53,10 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
 
     [Trait("Type", "N")]
     [Fact]
-    public async Task PurchaseWithinTwoHourDeadlineIsKept()
+    public async Task PurchaseWithinOneHourDeadlineIsKept()
     {
         var pending = _store.Pending();
-        pending.CreatedAt = _clock.Now.AddHours(-1);
+        pending.CreatedAt = _clock.Now.AddMinutes(-59);
         _store.OverdueCandidates = [new(pending.TenantId, pending.SubscriptionId)];
         _store.Outbox.Clear();
         _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
@@ -68,10 +68,10 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandlerTests
 
     [Trait("Type", "N")]
     [Fact]
-    public async Task PurchasePastTwoHourDeadlineIsCancelled()
+    public async Task PurchasePastOneHourDeadlineIsCancelled()
     {
         var pending = _store.Pending();
-        pending.CreatedAt = _clock.Now.AddHours(-3);
+        pending.CreatedAt = _clock.Now.AddMinutes(-61);
         _store.Outbox.Clear();
         _store.Outbox.Add(SubscriptionInvoiceRequest.Create(pending, pending.PlanVersion, pending.CreatedAt));
 

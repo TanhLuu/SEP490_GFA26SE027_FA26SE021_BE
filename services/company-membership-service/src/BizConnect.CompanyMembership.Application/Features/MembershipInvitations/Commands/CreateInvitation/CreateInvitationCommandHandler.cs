@@ -20,7 +20,7 @@ public sealed class CreateInvitationCommandHandler(MembershipInvitationActions a
         Rules.Require(input.ClientRequestId != Guid.Empty, 400, "INVALID_CLIENT_REQUEST_ID");
         var idBytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"membership-invitation:{tenantId:D}:{actor.AccountId:D}:{input.ClientRequestId:D}"));
         var invitationId = input.ClientRequestId is null ? Guid.NewGuid() : new Guid(idBytes.AsSpan(0, 16));
-        var view = await store.SerializedAsync(invitationId, async () =>
+        var view = await store.SerializedAsync(tenantId, async () =>
         {
             var existing = await store.FindAsync<MembershipInvitation>(x => x.InvitationId == invitationId, ct);
             if (existing is not null)
@@ -32,6 +32,7 @@ public sealed class CreateInvitationCommandHandler(MembershipInvitationActions a
             Rules.Require(input.CompanyId != Guid.Empty, 400, "INVALID_COMPANY_ID");
             var company = await actions.CompanyAsync(input.CompanyId, ct);
             Rules.Require(company.Status == CompanyStatus.ACTIVE, 409, "COMPANY_NOT_ACTIVE");
+            await actions.EnsureInvitableAsync(tenantId, company.CompanyId, ct);
             Rules.Require((await owners.LookupAsync(tenantId, [company.CompanyId], ct)).Count > 0, 409, "BUSINESS_OWNER_REQUIRED");
             var now = clock.GetUtcNow();
             var latest = MembershipInvitationRules.LatestDeadline(now);

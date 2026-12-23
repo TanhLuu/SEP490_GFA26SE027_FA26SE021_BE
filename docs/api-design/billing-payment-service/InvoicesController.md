@@ -66,8 +66,12 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `payerId` | query | `string (GUID)` | Cho phép null | Xem Validation |
 | `status` | query | `enum (string)` | Cho phép null | Giá trị: `DRAFT`, `ISSUED`, `PAID`, `VOID` |
 | `overdueOnly` | query | `boolean` | Theo kiểu dữ liệu | Xem Validation |
+| `excludeOverdue` | query | `boolean` | `false` | Bỏ hóa đơn chờ thanh toán đã qua hạn (không còn trả được) |
 | `paidFromDate` | query | `string (yyyy-MM-dd)` | Cho phép null | Xem Validation |
 | `paidToDate` | query | `string (yyyy-MM-dd)` | Cho phép null | Xem Validation |
+| `search` | query | `string` | Cho phép null | Tối đa 100 ký tự; một phần mã hóa đơn, hoặc tên doanh nghiệp trả tiền khi người gọi thuộc hiệp hội (không phân biệt hoa thường, dấu) |
+| `fromDate` | query | `string (yyyy-MM-dd)` | Cho phép null | Ngày phát hành từ (giờ Việt Nam); phải đi cùng `toDate` |
+| `toDate` | query | `string (yyyy-MM-dd)` | Cho phép null | Ngày phát hành đến (giờ Việt Nam); phải đi cùng `fromDate` |
 | `page` | query | `integer` | Theo kiểu dữ liệu | Xem Validation |
 | `pageSize` | query | `integer` | Theo kiểu dữ liệu | Xem Validation |
 
@@ -150,6 +154,9 @@ Schema `Page` (ví dụ):
 | 400 | `INVALID_PAGINATION` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_REVENUE_PERIOD` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_REVENUE_PERIOD` | Thông tin yêu cầu không hợp lệ. |
+| 400 | `INVALID_INVOICE_PERIOD` | Chỉ gửi một trong hai ngày `fromDate`, `toDate`. |
+| 400 | `FINANCE_SEARCH_TOO_BROAD` | Quá nhiều doanh nghiệp khớp từ khóa. |
+| 503 | `PAYMENT_ACTIVITY_UNAVAILABLE` | Chưa tra được tên doanh nghiệp ở Company-Membership. |
 | 400 | `INVALID_TENANT_ID` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_TENANT_ID` | Thông tin yêu cầu không hợp lệ. |
 | 401 | `UNAUTHENTICATED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

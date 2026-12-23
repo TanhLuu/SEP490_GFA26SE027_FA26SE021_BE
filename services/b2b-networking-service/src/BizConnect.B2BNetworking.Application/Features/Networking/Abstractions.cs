@@ -36,6 +36,10 @@ public sealed record ConnectionView(Guid ConnectionId, Guid CompanyAId, Guid Com
     public IReadOnlyList<Guid>? SharedTenantIds { get; init; }
     public DateTimeOffset? RetryAt { get; init; }
     public int UpcomingMeetingCount { get; init; }
+    /// <summary>Partner messages the signed-in account has not read yet. Filled in lists only.</summary>
+    public int UnreadCount { get; init; }
+    /// <summary>The post a waiting invitation came from, when the viewer may see that post.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SourcePostTitle { get; init; }
     public static ConnectionView From(Connection x, Guid viewer) => ConnectionPrivacy.ForViewer(new(x.ConnectionId, x.CompanyAId, x.CompanyBId,
         x.RequestedByCompanyId, x.Status.ToString(), x.RequestedAt, x.ConnectedAt, x.ClosedAt, x.Version, x.BlockedByCompanyId), viewer);
 }
@@ -56,7 +60,7 @@ public interface INetworkingStore
     Task<IntroductionView?> GetIntroductionViewAsync(Guid company, Guid id, CancellationToken ct);
     Task<PagedResult<IntroductionView>> ListIntroductionsAsync(Guid company, string? status, int page, int size, CancellationToken ct);
     Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct);
-    Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false);
+    Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false, Guid? account = null);
 }
 public static class NetworkingExecution
 {

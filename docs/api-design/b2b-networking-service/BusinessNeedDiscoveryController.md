@@ -94,6 +94,7 @@ Schema `PagedResult` (ví dụ):
         "packContentQuantity": null,
         "packContentUnitId": null
       },
+      "companyName": "Ví dụ",
       "unitName": null,
       "expiresAt": null,
       "packContentUnitName": null,
@@ -138,6 +139,7 @@ Schema `PagedResult` (ví dụ):
 | `items[].trade.packContentQuantity` | Trường `PackContentQuantity` của `PagedResult` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
 | `items[].trade.packContentUnitId` | Trường `PackContentUnitId` của `PagedResult` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `items[].unitName` | Trường `UnitName` của `PagedResult` | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].companyName` | Tên doanh nghiệp đăng bài | `string` | Bỏ qua khi không có | Xem Validation | `"Ví dụ"` |
 | `items[].expiresAt` | Trường `ExpiresAt` của `PagedResult` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].packContentUnitName` | Trường `PackContentUnitName` của `PagedResult` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].productCategory` | Trường `ProductCategory` của `PagedResult` | `ProductCategorySummary` | Cho phép null | Xem Validation | `{"id":"11111111-1111-4111-8111-111111111111","code":"EXAMPLE","name":"Ví dụ","parentName":null}` |
@@ -327,6 +329,7 @@ Schema `BusinessNeedView` (ví dụ):
     "packContentQuantity": null,
     "packContentUnitId": null
   },
+  "companyName": "Ví dụ",
   "unitName": null,
   "expiresAt": null,
   "packContentUnitName": null,
@@ -365,6 +368,7 @@ Schema `BusinessNeedView` (ví dụ):
 | `trade.packContentQuantity` | Trường `PackContentQuantity` của `BusinessNeedView` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
 | `trade.packContentUnitId` | Trường `PackContentUnitId` của `BusinessNeedView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `unitName` | Trường `UnitName` của `BusinessNeedView` | `string` | Cho phép null | Xem Validation | `null` |
+| `companyName` | Tên doanh nghiệp đăng bài | `string` | Bỏ qua khi không có | Xem Validation | `"Ví dụ"` |
 | `expiresAt` | Trường `ExpiresAt` của `BusinessNeedView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `packContentUnitName` | Trường `PackContentUnitName` của `BusinessNeedView` | `string` | Cho phép null | Xem Validation | `null` |
 | `productCategory` | Trường `ProductCategory` của `BusinessNeedView` | `ProductCategorySummary` | Cho phép null | Xem Validation | `{"id":"11111111-1111-4111-8111-111111111111","code":"EXAMPLE","name":"Ví dụ","parentName":null}` |

@@ -82,7 +82,7 @@ Schema `MembershipPage` (ví dụ):
 | `items[].companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].displayName` | Tên hiển thị | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].ownerEmail` | Trường `OwnerEmail` của `MembershipPage` | `string` | Cho phép null | Xem Validation | `null` |
-| `items[].relationship` | Trường `Relationship` của `MembershipPage` | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].relationship` | Quan hệ với hiệp hội; khác null thì không mời được | `string` | Cho phép null | Giá trị: `MEMBER` (kể cả hết hạn gói), `APPLIED` (hồ sơ đang chờ duyệt), `INVITED` (lời mời đang chờ) | `null` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `total` | Trường `Total` của `MembershipPage` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |

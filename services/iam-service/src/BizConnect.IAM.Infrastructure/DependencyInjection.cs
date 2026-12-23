@@ -125,6 +125,7 @@ public static class DependencyInjection
         services.AddScoped<IProvisioningLedger>(sp => sp.GetRequiredService<ProvisioningStore>());
         services.AddScoped<IProvisioningLookups>(sp => sp.GetRequiredService<ProvisioningStore>());
         services.AddScoped<BizConnect.IAM.Application.Features.CompanyOwners.ICompanyOwnerLookup, CompanyOwnerLookup>();
+        services.AddScoped<BizConnect.IAM.Application.Features.CompanyOwners.ICompanyApplicantLookup, CompanyOwnerLookup>();
         // Creation inputs are validated under the RBAC lock only when provisioning is needed.
         // A usable administrator makes bootstrap a no-op even after inputs change or are removed.
         services.AddOptions<Application.Features.Administration.BootstrapSuperAdminOptions>().Bind(configuration.GetSection("BootstrapSuperAdmin"));

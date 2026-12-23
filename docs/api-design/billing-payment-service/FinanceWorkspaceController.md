@@ -57,6 +57,8 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `tenantId` | query | `string (GUID)` | Cho phép null | Xem Validation |
 | `sourceType` | query | `enum (string)` | Cho phép null | Giá trị: `PLATFORM_SUBSCRIPTION`, `MEMBERSHIP_FEE`, `EVENT_FEE` |
 | `status` | query | `enum (string)` | Cho phép null | Giá trị: `DRAFT`, `ISSUED`, `PAID`, `VOID` |
+| `overdueOnly` | query | `boolean` | `false` | Chỉ hóa đơn chờ thanh toán đã qua hạn và còn thiếu tiền |
+| `excludeOverdue` | query | `boolean` | `false` | Bỏ hóa đơn chờ thanh toán đã qua hạn (không còn trả được) |
 | `search` | query | `string` | Cho phép null | Xem Validation |
 | `searchTenantIds` | query | `string` | Cho phép null | Xem Validation |
 | `fromDate` | query | `string (yyyy-MM-dd)` | Cho phép null | Xem Validation |

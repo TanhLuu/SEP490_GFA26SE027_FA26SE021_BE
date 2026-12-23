@@ -20,8 +20,10 @@ public sealed class ReactivateTenantCommandHandlerTests
     private readonly TestClock _clock = new();
     public ReactivateTenantCommandHandlerTests() => _store.Row = TestData.Tenant(TenantStatus.CLOSED);
 
+    private long _version = TestData.Tenant(TenantStatus.CLOSED).Version;
+
     private Task<TenantLifecycleResponse> Execute() =>
-        new ReactivateTenantCommandHandler(_store, _store, _actor, _clock).Handle(new(TestData.TenantId), default);
+        new ReactivateTenantCommandHandler(_store, _store, _actor, _clock, new FakeLifecycleFacts()).Handle(new(TestData.TenantId, new() { Version = _version, Reason = "Association returns" }), default);
 
     [Trait("Type", "N")]
     [Fact]
@@ -31,13 +33,14 @@ public sealed class ReactivateTenantCommandHandlerTests
 
         var result = await Execute();
 
-        Assert.Equal((TenantStatus.ACTIVE, before + 1, false), (result.Status, result.Version, result.WasAlreadyApplied));
-        Assert.Equal(IntegrationEventTypes.AssociationAdminAccessActivationRequested, Assert.Single(_store.Added.OfType<OutboxMessage>()).EventType);
+        Assert.Equal((TenantStatus.SUSPENDED, before + 1, false), (result.Status, result.Version, result.WasAlreadyApplied));
+        Assert.Equal(IntegrationEventTypes.AssociationAdminAccessActivationRequested, Assert.Single(_store.Added.OfType<OutboxMessage>(), m => m.EventType != "platform.tenant.status_changed.v1").EventType);
         Assert.Equal(1, _store.Saves);
         var version = _store.Row!.Version;
 
-        Assert.True((await Execute()).WasAlreadyApplied);
+        // A repeated click carries the version before the change and is refused.
+        await Assert.ThrowsAsync<ConflictException>(Execute);
         Assert.Equal(version, _store.Row.Version);
-        Assert.Single(_store.Added.OfType<OutboxMessage>());
+        Assert.Equal(2, _store.Added.OfType<OutboxMessage>().Count());
     }
 }

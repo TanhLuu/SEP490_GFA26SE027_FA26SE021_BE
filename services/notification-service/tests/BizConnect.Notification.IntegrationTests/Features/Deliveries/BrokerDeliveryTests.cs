@@ -173,9 +173,9 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
                 SecurityMode = SmtpSecurityMode.STARTTLS, AuthType = EmailAuthType.NONE, FromEmail = "sender@integration.test", FromDisplayName = "Integration",
                 Status = CatalogStatus.ACTIVE, IsDefault = true, CreatedByAccountId = Guid.NewGuid(), CreatedAt = now, UpdatedAt = now }); await db.SaveChangesAsync();
         }
-        var input = new InternalEmailDelivery { RequestId = eventId, TemplateCode = "MEMBERSHIP_INVITATION", RecipientAccountId = factory.External.Account,
+        var input = new InternalEmailDelivery { RequestId = eventId, TemplateCode = "MEMBERSHIP_RENEWAL_REMINDER", RecipientAccountId = factory.External.Account,
             RecipientEmail = "recipient@integration.test", RecipientDisplayName = "Member", CorrelationId = Guid.NewGuid().ToString(),
-            TemplateVariables = [new("displayName", "Member"), new("companyName", "Integration company"), new("actionUrl", "https://integration.test/invitations")] };
+            TemplateVariables = [new("displayName", "Member"), new("companyName", "Integration company"), new("expiresAt", "31/12/2026"), new("actionUrl", "https://integration.test/mobile-app-only")] };
         await PublishAsync(tenant, eventId, input, "COMPANY_EMAIL", "company-membership-service");
         await UntilAsync(() => ReadAsync(tenant, db => db.DeliveryAttempts.AnyAsync(x => x.Status == DeliveryStatus.SENT)));
         await PublishAsync(tenant, eventId, input, "COMPANY_EMAIL", "company-membership-service"); await BarrierAsync(tenant);

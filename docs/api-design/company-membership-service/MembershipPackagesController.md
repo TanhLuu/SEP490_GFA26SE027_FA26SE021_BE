@@ -663,6 +663,7 @@ Schema `MembershipPackageView` (ví dụ):
 | 404 | `PACKAGE_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `PACKAGE_CODE_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `PACKAGE_CYCLE_IMMUTABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `PROMOTION_DISCOUNT_EXCEEDS_PRICE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -943,6 +944,7 @@ Schema `MembershipPackageView` (ví dụ):
 | 404 | `PACKAGE_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `PACKAGE_CODE_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `PACKAGE_CYCLE_IMMUTABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `PROMOTION_DISCOUNT_EXCEEDS_PRICE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |

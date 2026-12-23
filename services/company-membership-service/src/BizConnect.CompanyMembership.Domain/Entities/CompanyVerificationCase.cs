@@ -27,6 +27,7 @@ public sealed class CompanyVerificationCase : IVersionedEntity
     public DateOnly? ProposedFoundedDate { get; set; }
     /// <summary>The company was suspended because of this case, so approving or withdrawing it restores the company.</summary>
     public bool SuspendedByCase { get; set; }
+    /// <summary>Who raised the request: Guid.Empty for one the platform raised by itself.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public Guid OpenedByAccountId { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
     // Platform administrator identity stays out of owner-facing payloads.

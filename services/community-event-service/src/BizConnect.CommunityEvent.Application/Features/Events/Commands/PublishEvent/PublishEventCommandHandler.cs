@@ -9,7 +9,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Commands.PublishEvent;
-public sealed class PublishEventCommandHandler(IEventStore repository, IOutboxStore outbox, TimeProvider clock, ICommunityAccessAuthorizer authorizer, IEventMutationStore mutations, ISender sender) : IRequestHandler<PublishEventCommand, EventDto>
+public sealed class PublishEventCommandHandler(IEventStore repository, IOutboxStore outbox, TimeProvider clock, ICommunityAccessAuthorizer authorizer, IEventMutationStore mutations, ISender sender, IEventBillingClient billing) : IRequestHandler<PublishEventCommand, EventDto>
 {
     public async Task<EventDto> Handle(PublishEventCommand message, CancellationToken ct)
     {
@@ -21,11 +21,15 @@ public sealed class PublishEventCommandHandler(IEventStore repository, IOutboxSt
         EventRules.CheckVersion(draft, request.Version);
         if (draft.Status != EventStatus.DRAFT)
             throw new EventStateException();
+        // A fee nobody can pay must not be announced. The draft itself may be saved without an account.
+        var receivable = !draft.PaymentRequired || await billing.CanReceiveAsync(tenant, ct);
         var e = await WithEventLockAsync(tenant, id, e =>
         {
             EventRules.CheckVersion(e, request.Version);
             var now = clock.GetUtcNow();
             EventRules.Transition(e, "publish", now);
+            if (e.PaymentRequired && !receivable)
+                throw new EventStateException("The association has no payout account in use.", "PAYOUT_ACCOUNT_REQUIRED");
             repository.MarkEventChanged(e);
             // Committed with the transition; member Business Owners are notified after commit.
             outbox.Append(EventAnnouncements.PublishedMessage(e, now));

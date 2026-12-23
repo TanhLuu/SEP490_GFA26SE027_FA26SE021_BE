@@ -28,10 +28,10 @@ public sealed class LocalExportFiles(string root) : IExportFiles
     public Task<byte[]> ReadAsync(string key,CancellationToken ct)=>File.ReadAllBytesAsync(PathFor(key),ct);
     public void Delete(string key) { var path=PathFor(key); if(File.Exists(path))File.Delete(path); }
 }
-/// <summary>Reports and audit logs are exported as a formatted Excel workbook.</summary>
+/// <summary>Audit logs are exported as a formatted Excel workbook.</summary>
 public static class ExportRenderer
 {
-    public static byte[] Render(IReadOnlyList<string[]> rows,string sheetName="Báo cáo") => Workbook(rows,sheetName);
+    public static byte[] Render(IReadOnlyList<string[]> rows,string sheetName) => Workbook(rows,sheetName);
     // Cell styles (index into cellXfs): title, heading label, column header, body, then the result colours;
     // every body style has a banded twin at index + 1.
     private const int TitleStyle = 1, LabelStyle = 2, HeaderStyle = 3, BodyStyle = 4, SuccessStyle = 6, FailureStyle = 8, DeniedStyle = 10;

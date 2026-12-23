@@ -10,10 +10,11 @@ public sealed class BusinessRegistrationConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("BusinessRegistration", table =>
         {
-            table.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED')");
+            table.HasCheckConstraint("CK_BusinessRegistration_status", "\"status\" IN ('DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO', 'APPROVED', 'CANCELLED')");
         });
         builder.HasKey(entity => entity.RegistrationId);
-        builder.HasIndex(entity => entity.ApplicantAccountId).HasDatabaseName(ApplicantAccountIndex).IsUnique();
+        // One open registration per account; cancelled ones stay as history.
+        builder.HasIndex(entity => entity.ApplicantAccountId).HasDatabaseName(ApplicantAccountIndex).IsUnique().HasFilter("status <> 'CANCELLED'");
         builder.Property(entity => entity.RegistrationId).HasColumnName("registration_id").HasColumnType("uuid").IsRequired().ValueGeneratedNever();
         builder.Property(entity => entity.ApplicantAccountId).HasColumnName("applicant_account_id").HasColumnType("uuid").IsRequired();
         builder.Property(entity => entity.CompanyId).HasColumnName("company_id").HasColumnType("uuid").IsRequired();

@@ -1,15 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 
 using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
 using BizConnect.PlatformTenant.Domain.Entities;
 
 using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-public sealed class AssociationRegistrationStore(PlatformTenantDbContext dbContext) : IAssociationRegistrationStore
+public sealed class AssociationRegistrationStore(PlatformTenantDbContext dbContext, TimeProvider clock) : IAssociationRegistrationStore
 {
-    public Task<IReadOnlyDictionary<Guid, AssociationActivationResponse>> GetActivationStatesAsync(Guid accountId, IReadOnlyCollection<Guid> registrationIds, CancellationToken cancellationToken) => ReadActivationStatesAsync(dbContext, accountId, registrationIds, cancellationToken);
-    internal static async Task<IReadOnlyDictionary<Guid, AssociationActivationResponse>> ReadActivationStatesAsync(PlatformTenantDbContext db, Guid accountId, IReadOnlyCollection<Guid> registrationIds, CancellationToken ct)
+    public Task<IReadOnlyDictionary<Guid, AssociationActivationResponse>> GetActivationStatesAsync(Guid accountId, IReadOnlyCollection<Guid> registrationIds, CancellationToken cancellationToken) => ReadActivationStatesAsync(dbContext, accountId, registrationIds, clock.GetUtcNow(), cancellationToken);
+    internal static async Task<IReadOnlyDictionary<Guid, AssociationActivationResponse>> ReadActivationStatesAsync(PlatformTenantDbContext db, Guid accountId, IReadOnlyCollection<Guid> registrationIds, DateTimeOffset now, CancellationToken ct)
     {
         if (registrationIds.Count == 0)
             return new Dictionary<Guid, AssociationActivationResponse>();
@@ -29,7 +30,8 @@ public sealed class AssociationRegistrationStore(PlatformTenantDbContext dbConte
         var tenantIds = rows.Select(row => row.TenantId).ToArray();
         var subscriptions = await db.TenantSubscriptions.AsNoTracking().Where(subscription => tenantIds.Contains(subscription.TenantId) && subscription.Operation == SubscriptionOperation.INITIAL).Select(subscription => new { subscription.TenantId, subscription.SubscriptionId, subscription.CreatedAt, subscription.Status }).ToArrayAsync(ct);
         var initialStatuses = subscriptions.GroupBy(subscription => subscription.TenantId).ToDictionary(group => group.Key, group => (TenantSubscriptionStatus? )group.OrderByDescending(subscription => subscription.CreatedAt).ThenBy(subscription => subscription.SubscriptionId).First().Status);
-        return rows.ToDictionary(row => row.AssociationRegistrationId, row => new AssociationActivationResponse(row.TenantId, row.TenantStatus, initialStatuses.GetValueOrDefault(row.TenantId), row.TaxId));
+        var onboarding = await OnboardingQueries.ReadAsync(db, rows.Select(row => (row.TenantId, row.TenantStatus)), ct);
+        return rows.ToDictionary(row => row.AssociationRegistrationId, row => new AssociationActivationResponse(row.TenantId, row.TenantStatus, initialStatuses.GetValueOrDefault(row.TenantId), row.TaxId, OnboardingProgressRules.Of(row.TenantStatus, onboarding.GetValueOrDefault(row.TenantId), now)));
     }
 
     public Task<AssociationRegistration?> GetOwnedDetailsAsync(Guid registrationId, Guid accountId, CancellationToken cancellationToken) => DetailsQuery(tracking: false).SingleOrDefaultAsync(registration => registration.AssociationRegistrationId == registrationId && registration.SubmittedByAccountId == accountId, cancellationToken);

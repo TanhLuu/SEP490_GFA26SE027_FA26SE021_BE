@@ -7,7 +7,6 @@ public sealed class InsightsAuditDbContext(DbContextOptions<InsightsAuditDbConte
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<MetricDefinition> MetricDefinitions => Set<MetricDefinition>();
     public DbSet<MetricSnapshot> MetricSnapshots => Set<MetricSnapshot>();
-    public DbSet<ReportExportJob> ReportExports => Set<ReportExportJob>();
     public DbSet<AuditExportJob> AuditExports => Set<AuditExportJob>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
     public DbSet<EngagementNarrativeJob> EngagementNarrativeJobs => Set<EngagementNarrativeJob>();

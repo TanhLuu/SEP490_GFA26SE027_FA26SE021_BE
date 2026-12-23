@@ -38,7 +38,10 @@ public sealed class UpdateEventCommandHandler(IEventStore repository, IEventRegi
 
             if (hadSchedule && e.Status == EventStatus.PUBLISHED && e.RegistrationOpensAt is null && now < e.StartsAt &&
                 (e.RegistrationClosesAt is null || now < e.RegistrationClosesAt))
+            {
                 EventRules.Transition(e, "open", now);
+                outbox.Append(EventAnnouncements.RegistrationOpenedMessage(e, now));
+            }
             repository.MarkEventChanged(e);
             return e;
         }, ct);

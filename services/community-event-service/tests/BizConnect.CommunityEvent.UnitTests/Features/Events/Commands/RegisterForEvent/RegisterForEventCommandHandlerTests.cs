@@ -15,7 +15,7 @@ public sealed class RegisterForEventCommandHandlerTests
     private readonly EventsWorld _w = new();
 
     private Task<EventRegistrationDto> Register(RegisterForEventCommand request, CancellationToken ct = default) =>
-        new RegisterForEventCommandHandler(_w.Store, _w.Requests, _w.Unit, _w.Clock, _w.Boundary, _w.Store).Handle(request, ct);
+        new RegisterForEventCommandHandler(_w.Store, _w.Requests, _w.Unit, _w.Clock, _w.Boundary, _w.Store, _w.Store, _w.Boundary).Handle(request, ct);
 
     [Trait("Type", "N")]
     [Fact]

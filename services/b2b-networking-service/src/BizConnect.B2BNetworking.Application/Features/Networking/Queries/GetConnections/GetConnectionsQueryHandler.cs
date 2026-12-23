@@ -12,6 +12,6 @@ public sealed class GetConnectionsQueryHandler(ICurrentActor actor, INetworkingS
         if (r.Direction is not (null or "INCOMING" or "OUTGOING")) throw new RequestFailure(400, "INVALID_CONNECTION_DIRECTION");
         if (r.TenantId == Guid.Empty || r.Keyword?.Trim().Length > 200 || r.Messaging && (r.Status is not null || r.Direction is not null))
             throw new RequestFailure(400, "INVALID_NETWORKING_FILTER");
-        return repository.ListConnectionsAsync(r.CompanyId, r.Status, r.Page, r.PageSize, ct, r.Direction, r.Keyword, r.TenantId, r.Messaging);
+        return repository.ListConnectionsAsync(r.CompanyId, r.Status, r.Page, r.PageSize, ct, r.Direction, r.Keyword, r.TenantId, r.Messaging, actor.AccountId);
     }
 }

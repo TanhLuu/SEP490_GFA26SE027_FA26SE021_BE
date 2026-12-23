@@ -22,6 +22,10 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 9 | `GET` | `/api/companies/{companyId}/verification-cases/{caseId}/documents/{documentId}/view` | `View` | [Chi tiết](#9-get-apicompaniescompanyidverification-casescaseiddocumentsdocumentidview) |
 | 10 | `GET` | `/api/companies/{companyId}/profile-changes` | `ProfileChanges` | [Chi tiết](#10-get-apicompaniescompanyidprofile-changes) |
 | 11 | `GET` | `/api/companies/{companyId}/change-requests/document-types` | `ChangeDocumentTypes` | [Chi tiết](#11-get-apicompaniescompanyidchange-requestsdocument-types) |
+| 12 | `GET` | `/api/companies/{companyId}/documents` | `Documents` | [Chi tiết](#12-get-apicompaniescompanyiddocuments) |
+| 13 | `POST` | `/api/companies/{companyId}/documents/upload` | `StartSelfSubmission` | [Chi tiết](#13-post-apicompaniescompanyiddocumentsupload) |
+
+Mỗi `VerificationCaseView` có thêm `selfSubmitted` (doanh nghiệp tự bổ sung giấy tờ không bắt buộc). `cancel` nhận yêu cầu thay đổi thông tin và hồ sơ `selfSubmitted = true` của chính chủ doanh nghiệp, trước khi SA quyết định; yêu cầu của SA hoặc hệ thống trả 409 `INVALID_VERIFICATION_TRANSITION`.
 
 ## 1. GET /api/companies/{companyId}/verification-cases
 
@@ -1318,6 +1322,8 @@ Action: `Submit`.
 
 Thực hiện thao tác `Submit` của `CompanyVerificationController`. Luồng được xử lý bởi `SubmitVerificationCaseCommand`.
 
+Gửi giấy tờ bắt buộc từ `dueAt` trở đi vẫn được nhận, nhưng doanh nghiệp đang hoạt động bị tạm đình chỉ trong cùng giao dịch cho đến khi hồ sơ được duyệt.
+
 ### API Specification
 
 | Thuộc tính | Giá trị |
@@ -1535,6 +1541,7 @@ Schema `VerificationCaseView` (ví dụ):
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `VERIFICATION_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | 409 | `INVALID_VERIFICATION_TRANSITION` | Thông tin yêu cầu không hợp lệ. |
 | 409 | `INVALID_VERIFICATION_TRANSITION` | Thông tin yêu cầu không hợp lệ. |
 | 409 | `REFERENCE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2089,6 +2096,7 @@ Schema `CompanyVerificationDocumentView` (ví dụ):
 | 409 | `REGISTRATION_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `UNIQUE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `VERIFICATION_CASE_ALREADY_OPEN` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `VERIFICATION_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | 409 | `VERIFICATION_CASE_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 413 | `DOCUMENT_TOO_LARGE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `DATABASE_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
@@ -2290,6 +2298,7 @@ Không có body JSON.
 | 409 | `REGISTRATION_ALREADY_EXISTS` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `UNIQUE_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `VERIFICATION_CASE_ALREADY_OPEN` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `VERIFICATION_REQUEST_EXPIRED` | Yêu cầu giấy tờ không bắt buộc đã quá hạn nên không nộp được nữa. |
 | 409 | `VERIFICATION_CASE_NOT_EDITABLE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `DATABASE_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `DOCUMENT_STORAGE_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -2941,3 +2950,125 @@ sequenceDiagram
 ```
 
 </details>
+
+## 12. GET /api/companies/{companyId}/documents
+
+Action: `Documents`.
+
+### Overview
+
+Mọi loại giấy tờ đang hiện cho doanh nghiệp, kèm bản đang có hiệu lực và tiến độ của hồ sơ đang mở. Trạng thái được tính khi đọc. Xử lý bởi `ListCompanyDocumentsQuery`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `GET` |
+| URL Gateway | `http://localhost:5001/company-membership/api/companies/{companyId}/documents` |
+| Quyền | `BUSINESS_OWNER` của đúng doanh nghiệp |
+| HTTP thành công | 200 |
+
+### Response sample
+
+```json
+{
+  "blockedReason": null,
+  "openCaseId": null,
+  "documents": [
+    {
+      "code": "ISO_CERTIFICATE",
+      "name": "Chứng nhận ISO",
+      "description": null,
+      "required": false,
+      "approvedAt": "2026-12-01T09:00:00+07:00",
+      "approvedFiles": [
+        {
+          "registrationId": null,
+          "caseId": "11111111-1111-4111-8111-111111111111",
+          "documentId": "22222222-2222-4222-8222-222222222222",
+          "fileName": "iso.pdf",
+          "contentType": "application/pdf",
+          "uploadedAt": "2026-11-30T09:00:00+07:00"
+        }
+      ],
+      "progress": null,
+      "canAdd": true
+    }
+  ]
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `blockedReason` | Vì sao chưa tự bổ sung được: `COMPANY_NOT_VERIFIED`, `COMPANY_NOT_ACTIVE`, `SELF_SUBMISSION_OWNER_UNKNOWN`, `MANDATORY_DOCUMENTS_MISSING`, `VERIFICATION_CASE_ALREADY_OPEN`, `VERIFICATION_REQUEST_EXPIRED`; `null` là được |
+| `documents[].approvedFiles` | Tệp của bản đang có hiệu lực. Có `registrationId` thì tệp thuộc hồ sơ đăng ký, có `caseId` thì thuộc hồ sơ xác minh |
+| `documents[].progress` | `REQUESTED`, `DRAFT`, `NEEDS_MORE`, `IN_REVIEW`, hoặc `null` khi hồ sơ đang mở không có loại này |
+| `documents[].canAdd` | Chủ doanh nghiệp tải được tệp loại này ngay bây giờ |
+
+### Validation
+
+| Status code | Code | Description |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` | Chưa đăng nhập |
+| 403 | `SYSTEM_ROLE_SCOPE_REQUIRED` | Không phải chủ của doanh nghiệp này |
+| 404 | `COMPANY_NOT_FOUND` | Không tìm thấy doanh nghiệp |
+
+### Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Mobile
+    participant A as CompanyVerificationController
+    participant H as ListCompanyDocumentsQueryHandler
+    participant D as PostgreSQL
+    C->>A: GET documents
+    A->>H: Handle
+    H->>D: Đọc danh mục, hồ sơ đăng ký, hồ sơ xác minh
+    D-->>H: Dữ liệu
+    H-->>A: CompanyDocumentsView
+    A-->>C: HTTP 200
+```
+
+## 13. POST /api/companies/{companyId}/documents/upload
+
+Action: `StartSelfSubmission`.
+
+### Overview
+
+Tệp đầu tiên của hồ sơ doanh nghiệp tự bổ sung. Hồ sơ chỉ được tạo khi tệp lưu thành công, hạn gửi 14 ngày. Các tệp sau dùng API số 7 với `caseId` của hồ sơ; hồ sơ tự bổ sung nhận thêm loại không bắt buộc khác. Xử lý bởi `UploadVerificationDocumentCommand` với `CaseId = null`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `POST` |
+| URL Gateway | `http://localhost:5001/company-membership/api/companies/{companyId}/documents/upload` |
+| Quyền | `BUSINESS_OWNER` của đúng doanh nghiệp |
+| Content-Type request | multipart/form-data: `documentType`, `file` (PDF, PNG, JPEG, tối đa 10 MB) |
+| HTTP thành công | 201 |
+| Response | `CompanyVerificationDocumentView` |
+
+### Validation
+
+| Status code | Code | Description |
+| --- | --- | --- |
+| 403 | `SYSTEM_ROLE_SCOPE_REQUIRED` | Không phải chủ của doanh nghiệp này |
+| 409 | `VERIFICATION_CASE_ALREADY_OPEN` | Đang có hồ sơ xác minh khác; hai thiết bị cùng bắt đầu thì chỉ một bên thành công |
+| 409 | `COMPANY_NOT_VERIFIED`, `COMPANY_NOT_ACTIVE`, `MANDATORY_DOCUMENTS_MISSING`, `SELF_SUBMISSION_OWNER_UNKNOWN` | Chưa đủ điều kiện tự bổ sung |
+| 409 | `DOCUMENT_TYPE_MANDATORY` | Loại này là bắt buộc, phải nộp theo yêu cầu của nền tảng |
+
+### Activity Diagram
+
+```mermaid
+flowchart TD
+    S((Start)) --> P{Chủ doanh nghiệp?}
+    P -->|Không| F[Trả lỗi]
+    P -->|Có| Q{Đủ điều kiện và chưa có hồ sơ mở?}
+    Q -->|Không| F
+    Q -->|Có| U[Lưu tệp]
+    U -->|Lỗi| F
+    U -->|Xong| K[Trong khóa: kiểm tra lại, tạo hồ sơ và ghi tệp]
+    K -->|Có người vừa mở trước| R[Xóa tệp vừa lưu, trả 409]
+    K -->|Xong| E((HTTP 201))
+```

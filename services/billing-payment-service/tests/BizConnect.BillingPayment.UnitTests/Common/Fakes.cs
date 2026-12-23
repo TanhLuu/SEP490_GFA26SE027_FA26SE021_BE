@@ -70,7 +70,7 @@ public sealed class Ledger : IPaymentStore, IPaymentConfigurationStore, IPayment
     public Task<IReadOnlyList<Invoice>> BySourceAsync(InvoiceSourceType type, Guid source, Guid? tenant, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Invoice>>(Invoices.Values.Where(i => i.SourceType == type && i.SourceId == source && (tenant is null || i.TenantId == tenant)).ToList());
     public Task<Invoice?> ByIdAsync(Guid id, Guid? tenant, CancellationToken ct) => Task.FromResult(Invoices.TryGetValue(id, out var i) && (tenant is null || i.TenantId == tenant) ? i : null);
-    public Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, CancellationToken ct)
+    public Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, IReadOnlyCollection<Guid> searchPayers, CancellationToken ct)
     {
         LastQuery = query;
         var rows = Invoices.Values.Where(i => (authorizedTenant is null || i.TenantId == authorizedTenant) && (query.PayerId is null || i.PayerId == query.PayerId) && (query.SourceType is null || i.SourceType == query.SourceType)).ToList();

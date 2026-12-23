@@ -91,6 +91,7 @@ public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy
     public Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company,
         DateTimeOffset due, decimal amount, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(new(Guid.NewGuid(), "ISSUED"));
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(null);
+    public Task<bool> CanReceiveAsync(Guid tenant, CancellationToken ct) => Task.FromResult(true);
     public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct) => Task.FromResult(new NoticeAudiencePage(Owners.ToArray(), false));
     public Task NotifyAsync(Guid tenant, Guid notice, Guid batch, string title, string body, IReadOnlyList<Guid> accounts, CancellationToken ct)
     { NoticeCalls++; return Task.CompletedTask; }

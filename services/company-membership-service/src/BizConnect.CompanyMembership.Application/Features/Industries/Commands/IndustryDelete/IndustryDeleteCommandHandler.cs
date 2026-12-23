@@ -15,6 +15,7 @@ public sealed class IndustryDeleteCommandHandler(IndustryCatalogActions actions,
         await store.SerializedAsync(IndustryCatalogActions.LockId, async () =>
         {
             var item = await actions.FindAsync(id, ct);
+            IndustryCatalogView.RequireCurrent(item, request.version);
             Rules.Require(await queries.CountAsync<CompanyIndustry>(x => x.IndustryId == id, ct) == 0, 409, "INDUSTRY_IN_USE");
             store.Remove(item);
             await store.SaveAsync(ct);

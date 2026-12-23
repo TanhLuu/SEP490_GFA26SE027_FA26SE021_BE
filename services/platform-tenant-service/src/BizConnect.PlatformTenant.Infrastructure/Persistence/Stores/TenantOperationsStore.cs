@@ -17,8 +17,23 @@ public sealed class TenantOperationsStore(PlatformTenantDbContext db) : ITenantO
     public Task<AssociationVerification[]> OwnedSuspensionsAsync(Guid id, CancellationToken ct) => db.AssociationVerifications.Where(v => v.TenantId == id && v.SuspendedByCase).ToArrayAsync(ct);
     public Task<AssociationVerification[]> OpenRequestsAsync(Guid id, CancellationToken ct) => db.AssociationVerifications.Where(v => v.TenantId == id && v.Kind == Domain.Enums.AssociationVerificationKind.REVERIFICATION
         && (v.Status == Domain.Enums.AssociationVerificationStatus.DRAFT || v.Status == Domain.Enums.AssociationVerificationStatus.NEED_MORE_INFO)).ToArrayAsync(ct);
+    public Task<AssociationVerification?> OpenDossierAsync(Guid id, CancellationToken ct) => db.AssociationVerifications.SingleOrDefaultAsync(v => v.TenantId == id
+        && (v.Status == Domain.Enums.AssociationVerificationStatus.DRAFT || v.Status == Domain.Enums.AssociationVerificationStatus.SUBMITTED || v.Status == Domain.Enums.AssociationVerificationStatus.NEED_MORE_INFO), ct);
+    // Rows that keep the status (a manual hold, access sent again) do not start a new suspension.
+    public Task<DateTimeOffset?> SuspendedAtAsync(Guid id, CancellationToken ct) => db.TenantStatusHistory.AsNoTracking()
+        .Where(h => h.TenantId == id && h.Tenant.Status == Domain.Enums.TenantStatus.SUSPENDED && h.ToStatus == Domain.Enums.TenantStatus.SUSPENDED && h.FromStatus != Domain.Enums.TenantStatus.SUSPENDED)
+        .OrderByDescending(h => h.ChangedAt).Select(h => (DateTimeOffset?)h.ChangedAt).FirstOrDefaultAsync(ct);
+    public Task<TenantOperation?> OperationAsync(Guid id, CancellationToken ct) => db.Tenants.AsNoTracking().Where(t => t.TenantId == id)
+        .Select(t => new TenantOperation(t.Status, t.ActivatedAt, t.StatusHistory
+            .Where(h => h.FromStatus == Domain.Enums.TenantStatus.ACTIVE != (h.ToStatus == Domain.Enums.TenantStatus.ACTIVE))
+            .OrderBy(h => h.ChangedAt).Select(h => new TenantOperationChange(h.ToStatus == Domain.Enums.TenantStatus.ACTIVE, h.ChangedAt)).ToArray(),
+            t.StatusHistory.Where(h => h.ToStatus == Domain.Enums.TenantStatus.CLOSED).Max(h => (DateTimeOffset?)h.ChangedAt)))
+        .AsSingleQuery().SingleOrDefaultAsync(ct);
+    public void AddDossierHistory(AssociationVerificationHistory history) => db.Add(history);
     public async Task<T> InLockAsync<T>(Guid id, Func<Tenant?, Task<T>> work, CancellationToken ct)
     {
+        // A tenant read earlier in this request must not stand in for the row as it is under the lock.
+        db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {

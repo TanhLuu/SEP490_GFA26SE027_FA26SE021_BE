@@ -3,4 +3,4 @@ using BizConnect.CommunityEvent.Application.Abstractions.Messaging;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.CheckIn.Commands.ManualCheckIn;
-public sealed record ManualCheckInCommand(Guid Tenant, Guid EventId, Guid Registration) : ICommand<CheckInReceipt>;
+public sealed record ManualCheckInCommand(Guid Tenant, Guid EventId, Guid Registration) : ICommand<CheckInReceipt>, IAllowedWhileSuspended;

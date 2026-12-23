@@ -48,8 +48,12 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
                     && a.Status == RoleAssignmentStatus.ACTIVE && a.RevokedAt == null && a.EffectiveFrom <= now && (a.ExpiresAt == null || a.ExpiresAt > now)
                     && r.RoleType == RoleType.SYSTEM && r.Code == "ASSOCIATION_ADMIN" && r.Status == RoleStatus.ACTIVE && other.Status == AccountStatus.ACTIVE
                 select a.TargetScopeId!.Value).Distinct().ToArrayAsync(ct);
+        // Staff are added and removed by their association; the newest role tells them from administrators and owners.
+        var staff = await (from a in db.AccountRoleAssignments.AsNoTracking() join r in db.Roles.AsNoTracking() on a.RoleId equals r.RoleId
+            where a.AccountId == id orderby a.CreatedAt descending, a.EffectiveFrom descending
+            select r.RoleType == RoleType.CUSTOM).FirstOrDefaultAsync(ct);
         return new(account, state?.FailedLoginCount ?? 0, state?.LockedUntil, state?.LastFailedLoginAt, state?.LastMfaFailureAt, roles,
-            administered.Except(shared).Order().ToArray());
+            administered.Except(shared).Order().ToArray(), staff);
     }
     /// <summary>Current and historical administrator actions; legacy events keep their original reason and state.</summary>
     private static readonly string[] AdministrativeEvents =

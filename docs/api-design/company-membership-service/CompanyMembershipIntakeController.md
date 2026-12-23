@@ -672,6 +672,8 @@ Action: `Create`.
 
 Thực hiện thao tác `Create` của `CompanyMembershipIntakeController`. Luồng được xử lý bởi `CreateApplicationCommand`.
 
+Nếu hiệp hội đang có lời mời còn hạn (`PENDING`) cho doanh nghiệp, lời mời đó chuyển `ACCEPTED` trong cùng transaction và yêu cầu mang `invitationId` của nó, giống như doanh nghiệp bấm chấp nhận lời mời. Lời mời đã hủy, từ chối hoặc hết hạn không được tính. Nếu gửi yêu cầu bị từ chối thì lời mời giữ nguyên.
+
 Yêu cầu được gửi ngay khi tạo (trạng thái `SUBMITTED`, không có bản nháp). Hiệp hội có 30 ngày để xét duyệt: `expiresAt` là hết ngày thứ 30 theo giờ Việt Nam; quá hạn mà chưa được xét thì yêu cầu đọc là `EXPIRED` và doanh nghiệp có thể gửi yêu cầu mới.
 
 ### API Specification

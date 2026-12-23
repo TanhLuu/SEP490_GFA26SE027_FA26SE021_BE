@@ -121,12 +121,15 @@ public static class VotingSessionRules
         entity.Status == VotingSessionStatus.OPEN && entity.EligibilitySnapshottedAt is null && now >= entity.OpensAt && now < entity.ClosesAt;
 
     /// <summary>Takes the voter list once, at the start time: every company with a valid membership at that moment.</summary>
-    public static IReadOnlyList<VoteEligibility> Snapshot(VotingSession entity, IEnumerable<Guid> memberships, DateTimeOffset now)
+    /// <param name="takenAt">When the association was last known not to have been interrupted, if earlier than
+    /// <paramref name="now"/>: an interruption after it still counts (see <see cref="Interrupted"/>).</param>
+    public static IReadOnlyList<VoteEligibility> Snapshot(VotingSession entity, IEnumerable<Guid> memberships, DateTimeOffset now, DateTimeOffset? takenAt = null)
     {
         if (!SnapshotDue(entity, now))
             throw new VotingStateException("The voter list has already been taken or the session has not started.");
-        var snapshot = memberships.Distinct().Select(id => VoteEligibilityRules.Create(entity.VotingSessionId, id, now)).ToArray();
-        entity.EligibilitySnapshottedAt = now.ToUniversalTime();
+        var at = takenAt ?? now;
+        var snapshot = memberships.Distinct().Select(id => VoteEligibilityRules.Create(entity.VotingSessionId, id, at)).ToArray();
+        entity.EligibilitySnapshottedAt = at.ToUniversalTime();
         return snapshot;
     }
 
@@ -169,6 +172,16 @@ public static class VotingSessionRules
             throw new VotingStateException("The session took its voter list or is not open.");
         entity.CancellationReason = MissedStartReason;
         entity.Status = VotingSessionStatus.CANCELLED;
+    }
+
+    public const string SuspendedReason = "Hiệp hội bị tạm đình chỉ nên phiên biểu quyết được hủy tự động; không có kết quả.";
+
+    /// <summary>A started session whose voting time overlaps a period in which the association did not operate
+    /// (<paramref name="to"/> is null while it lasts). A draft opened late starts when its voter list is taken.</summary>
+    public static bool Interrupted(VotingSession entity, DateTimeOffset from, DateTimeOffset? to, DateTimeOffset now)
+    {
+        var startedAt = entity.EligibilitySnapshottedAt > entity.OpensAt ? entity.EligibilitySnapshottedAt.Value : entity.OpensAt;
+        return entity.Status == VotingSessionStatus.OPEN && now >= entity.OpensAt && from < entity.ClosesAt && (to is null || to > startedAt);
     }
 
     /// <summary>An open session needs a reason to cancel. Ballots already cast stay on record; results are never published.</summary>

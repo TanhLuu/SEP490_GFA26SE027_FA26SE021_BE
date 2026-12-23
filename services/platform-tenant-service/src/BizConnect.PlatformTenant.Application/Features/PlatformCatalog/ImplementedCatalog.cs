@@ -18,16 +18,13 @@ public static class ImplementedCatalog
         return new(catalog.Features, catalog.Quotas, [new(BillingPeriod.MONTHLY, "Theo tháng"), new(BillingPeriod.YEARLY, "Theo năm")]);
     }
 
-    public static void ValidateConfiguration(PlanConfigurationRequest configuration, DateTimeOffset now)
+    public static void ValidateConfiguration(PlanConfigurationRequest configuration)
     {
         if (configuration.Features is null || configuration.Features.Any(f => f is null || f.Quotas is null || f.Quotas.Any(q => q is null)))
             throw new ApplicationValidationException("Features and nested Quotas must be arrays.");
         ValidatePrice(configuration.PriceAmount);
         if (!Enum.IsDefined(configuration.BillingPeriod))
             throw new ApplicationValidationException("Choose a supported billing period and a non-negative price.");
-        var from = configuration.EffectiveFrom ?? now;
-        if (from == default || (configuration.EffectiveTo is { } to && to <= from))
-            throw new ApplicationValidationException("EffectiveTo must be later than EffectiveFrom.");
         if (configuration.Features.Select(f => f.Code).Distinct(StringComparer.Ordinal).Count() != configuration.Features.Count)
             throw new ApplicationValidationException("Each feature may be selected only once.");
         foreach (var feature in configuration.Features)

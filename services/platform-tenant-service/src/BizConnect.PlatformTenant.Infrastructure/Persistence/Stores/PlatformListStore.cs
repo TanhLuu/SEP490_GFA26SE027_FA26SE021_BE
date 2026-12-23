@@ -7,14 +7,14 @@ using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 using BizConnect.PlatformTenant.Domain.Enums;
 
 namespace BizConnect.PlatformTenant.Infrastructure.Persistence.Stores;
-public sealed class PlatformListStore(PlatformTenantDbContext db) : IPlatformListStore
+public sealed class PlatformListStore(PlatformTenantDbContext db, TimeProvider clock) : IPlatformListStore
 {
     public async Task<PagedResponse<AssociationRegistrationListItemResponse>> GetMyRegistrationsAsync(Guid accountId, int page, int pageSize, CancellationToken ct)
     {
         var query = db.AssociationRegistrations.AsNoTracking().Where(r => r.SubmittedByAccountId == accountId);
         var total = await query.CountAsync(ct);
         var rows = await query.Include(r => r.RequestedPlanVersion).ThenInclude(v => v!.Plan).OrderBy(r => r.AssociationRegistrationId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
-        var activation = await AssociationRegistrationStore.ReadActivationStatesAsync(db, accountId, rows.Select(r => r.AssociationRegistrationId).ToArray(), ct);
+        var activation = await AssociationRegistrationStore.ReadActivationStatesAsync(db, accountId, rows.Select(r => r.AssociationRegistrationId).ToArray(), clock.GetUtcNow(), ct);
         var items = rows.Select(r => new AssociationRegistrationListItemResponse(r.AssociationRegistrationId, r.SubmittedByAccountId, r.LegalName, r.ShortName, r.Status, r.RequestedPlanVersion is not { } v ? null : new RequestedPlanVersionResponse(v.PlanVersionId, v.PlanId, v.Plan.Code, v.Plan.Name, v.VersionNo, v.PriceAmount, v.BillingPeriod, v.EffectiveFrom, v.EffectiveTo), r.CreatedAt, r.UpdatedAt, r.Version, activation.GetValueOrDefault(r.AssociationRegistrationId))).ToArray();
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
@@ -42,23 +42,15 @@ public sealed class PlatformListStore(PlatformTenantDbContext db) : IPlatformLis
         }
 
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize).Select(SupportListItem).ToArrayAsync(ct);
+        var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize).Select(SupportListItems.From(db)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
-
-    // The newest reply (system lines left out) tells each side whose turn it is without opening the request.
-    private System.Linq.Expressions.Expression<Func<BizConnect.PlatformTenant.Domain.Entities.SupportRequest, SupportRequestListItemResponse>> SupportListItem =>
-        r => new SupportRequestListItemResponse(
-            r.SupportRequestId, r.TenantId, r.Subject, r.Status, r.CreatedAt, r.ResolvedAt, r.RequesterCompanyId, r.RecipientTenantId,
-            db.TenantProfiles.Where(p => p.TenantId == r.RecipientTenantId).Select(p => p.DisplayName).FirstOrDefault(),
-            db.SupportMessages.Where(m => m.SupportRequestId == r.SupportRequestId && m.AuthorRole != SupportAuthorRole.SYSTEM).OrderByDescending(m => m.CreatedAt).Select(m => (SupportAuthorRole?)m.AuthorRole).FirstOrDefault(),
-            db.SupportMessages.Where(m => m.SupportRequestId == r.SupportRequestId && m.AuthorRole != SupportAuthorRole.SYSTEM).Max(m => (DateTimeOffset?)m.CreatedAt));
 
     public async Task<PagedResponse<SupportRequestListItemResponse>> GetCompanySupportRequestsAsync(Guid companyId, int page, int pageSize, CancellationToken ct)
     {
         var query = db.SupportRequests.AsNoTracking().Where(r => r.RequesterCompanyId == companyId);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize).Select(SupportListItem).ToArrayAsync(ct);
+        var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.SupportRequestId).Skip((page - 1) * pageSize).Take(pageSize).Select(SupportListItems.From(db)).ToArrayAsync(ct);
         return new(items, page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize));
     }
 
@@ -67,6 +59,7 @@ public sealed class PlatformListStore(PlatformTenantDbContext db) : IPlatformLis
     public async Task<PagedResponse<AssociationDirectoryItemResponse>> GetAssociationDirectoryAsync(string? search, int page, int pageSize, CancellationToken ct)
     {
         var term = search?.Trim();
+        var verifying = AssociationLegalQueries.Verifying(db);
         var query =
             from t in db.Tenants.AsNoTracking()join p in db.TenantProfiles.AsNoTracking()on t.TenantId equals p.TenantId
             where t.Status == TenantStatus.ACTIVE
@@ -75,7 +68,7 @@ public sealed class PlatformListStore(PlatformTenantDbContext db) : IPlatformLis
                 t.TenantId,
                 p.DisplayName,
                 p.ShortName,
-                LegalVerifiedAt = db.AssociationVerifications.Where(v => v.TenantId == t.TenantId && v.Status == BizConnect.PlatformTenant.Domain.Enums.AssociationVerificationStatus.APPROVED).Max(v => v.DecidedAt)
+                LegalVerifiedAt = verifying.Where(v => v.TenantId == t.TenantId).Max(v => v.DecidedAt)
             };
         if (!string.IsNullOrEmpty(term))
         {

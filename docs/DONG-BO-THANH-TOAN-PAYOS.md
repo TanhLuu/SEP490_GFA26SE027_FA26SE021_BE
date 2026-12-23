@@ -4,7 +4,10 @@
 
 - Backend hỏi API PayOS bằng merchant của từng phiên, xác minh số tiền, orderCode và chữ ký. URL quay về không quyết định trạng thái.
 - Chưa thu tiền + PayOS xác nhận CANCELLED/EXPIRED + không có phiên khác đang mở: hóa đơn VOID, gửi kết quả sang Company/Platform/Community để đóng kỳ mua hoặc đăng ký. Giữ lịch sử; cho chọn lại gói/đăng ký khi đủ điều kiện.
-- Đã có tiền, trả thiếu, trả dư hoặc tiền về sau khi hủy: giữ bằng chứng PayOS để đối soát; không tự mở lại nguồn đã đóng, không tạo chức năng hoàn tiền.
+- Trả dư: hóa đơn vẫn PAID theo đúng tổng tiền; phần dư chỉ hiện ở chi tiết hóa đơn ("Nhận thừa"), không tính vào doanh thu.
+- Trả thiếu: chưa tính là đã trả. Khi hóa đơn quá hạn, hệ thống yêu cầu PayOS đóng QR; chỉ khi PayOS xác nhận CANCELLED hoặc EXPIRED thì hóa đơn mới tự VOID để khách mua lại. Hủy sự kiện cũng đóng QR của người trả thiếu; số đã nhận vẫn giữ trong chi tiết hóa đơn.
+- Tiền về sau khi hủy: giữ bằng chứng PayOS, không tự mở lại nguồn đã đóng.
+- Cả ba trường hợp: bên nhận tiền tự chuyển trả bên ngoài BizConnect; hệ thống không tự trả lại tiền.
 - Worker kiểm tra phiên chưa hoàn tất theo batch và bổ sung thông tin các phiên thành công cũ có mã PayOS hợp lệ. Mặc định chu kỳ 30 giây, batch 20. Cấu hình `Payments:Synchronization:Enabled`, `IntervalSeconds` (15–300), `BatchSize` (1–50). Service nguồn còn cần worker/broker tương ứng để nhận kết quả; không cam kết cập nhật tức thời khi chúng đang dừng.
 
 ## Mã và thời gian

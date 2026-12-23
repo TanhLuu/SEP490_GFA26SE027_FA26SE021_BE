@@ -122,4 +122,6 @@ public static class VotingCodes
     public const string NotEligible = "VOTING_NOT_ELIGIBLE";
     /// <summary>The voter list can only be taken for an open session that has started and has not reached its closing time.</summary>
     public const string VoterListNotDue = "VOTING_VOTER_LIST_NOT_DUE";
+    /// <summary>The association was suspended during the voting time, so the session is about to be cancelled without a result.</summary>
+    public const string Interrupted = "VOTING_INTERRUPTED";
 }

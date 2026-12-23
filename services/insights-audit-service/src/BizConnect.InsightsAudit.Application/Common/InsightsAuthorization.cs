@@ -37,14 +37,11 @@ public static class InsightsAuthorization
         return actor.AccountId!.Value;
     }
 
-    /// <summary>Member support is association work: Super Admin may read reports but never member engagement.</summary>
+    /// <summary>Member support is association work: Super Admin reads the audit log but never member engagement.</summary>
     public static Guid RequireMemberSupport(ICurrentActor actor, Guid tenant)
     {
         var account = Require(actor, tenant, "INSIGHTS_REPORT_READ");
         ReportingRules.Require(actor.Role is "ASSOCIATION_ADMIN" or "CUSTOM", "FORBIDDEN", InsightsFailureKind.Forbidden);
         return account;
     }
-
-    /// <summary>Payment reports need the financial permission; other families need report read.</summary>
-    public static string ReportPermission(string code) => code == "PAYMENT" ? "INSIGHTS_FINANCIAL_READ" : "INSIGHTS_REPORT_READ";
 }

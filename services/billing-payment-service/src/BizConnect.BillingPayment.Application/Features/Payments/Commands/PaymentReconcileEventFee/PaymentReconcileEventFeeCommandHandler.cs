@@ -10,7 +10,7 @@ using MediatR;
 using static BizConnect.BillingPayment.Application.Features.Payments.PaymentProviderRules;
 
 namespace BizConnect.BillingPayment.Application.Features.Payments.Commands.PaymentReconcileEventFee;
-public sealed class PaymentReconcileEventFeeCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IEventFeeCancellationStore storeEventFeeCancellationStore, IPayOsClient payOs) : IRequestHandler<PaymentReconcileEventFeeCommand, MediatR.Unit>
+public sealed class PaymentReconcileEventFeeCommandHandler(PaymentDestinationActions destinations, PaymentSettlementActions settlement, IPaymentStore storePaymentStore, IEventFeeCancellationStore storeEventFeeCancellationStore) : IRequestHandler<PaymentReconcileEventFeeCommand, MediatR.Unit>
 {
     public async Task<MediatR.Unit> Handle(PaymentReconcileEventFeeCommand command, CancellationToken ct)
     {
@@ -25,7 +25,7 @@ public sealed class PaymentReconcileEventFeeCommandHandler(PaymentDestinationAct
             foreach (var intent in intents.Where(i => i.Status is PaymentIntentStatus.CREATED or PaymentIntentStatus.PENDING).ToArray())
             {
                 var destination = await destinations.ResolveAsync(intent, ct);
-                var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
+                var state = await settlement.StateAsync(intent, invoice, destination, ct);
                 await settlement.SettleAsync(intent.ClientRequestId, VerifiedPayment.FromPayOs(destination.ClientId, state), false, ct);
             }
         }

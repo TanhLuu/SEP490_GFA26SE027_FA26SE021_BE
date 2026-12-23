@@ -21,6 +21,7 @@ public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusine
         Rules.Require(term.Length is >= 2 and <= 255 && !term.Any(char.IsControl), 400, "INVALID_SEARCH");
         // Search only Company-owned ACTIVE identities, then intersect live IAM owner authority.
         // Bounded pages protect the private contract; never query IAM persistence directly.
+        var folded = SearchText.Fold(term);
         var matches = new List<CompanyLookupItem>();
         var examined = 0;
         for (var batch = 1;; batch++)
@@ -35,7 +36,7 @@ public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusine
             {
                 var activeOwners = live.Where(x => x.CompanyId == company.CompanyId).ToArray();
                 var byEmail = activeOwners.FirstOrDefault(x => x.Email.Contains(term, StringComparison.OrdinalIgnoreCase));
-                if (activeOwners.Length > 0 && (byEmail is not null || company.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase) || company.LegalName.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                if (activeOwners.Length > 0 && (byEmail is not null || SearchText.Fold(company.DisplayName).Contains(folded, StringComparison.Ordinal) || SearchText.Fold(company.LegalName).Contains(folded, StringComparison.Ordinal)))
                     matches.Add(new(company.CompanyId, company.DisplayName, MembershipInvitationActions.MaskEmail((byEmail ?? activeOwners[0]).Email, term)));
             }
 
@@ -47,9 +48,11 @@ public sealed class LookupCompaniesQueryHandler(ICompanyDataStore store, IBusine
         var items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
         var ids = items.Select(x => x.CompanyId).ToArray();
         var now = clock.GetUtcNow();
-        // Shown next to each suggestion so the administrator does not invite a member or re-invite while one is open.
-        var members = (await store.ListAsync<Membership>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && (x.Status == MembershipStatus.ACTIVE || x.Status == MembershipStatus.PENDING_FEE || x.Status == MembershipStatus.SUSPENDED), ct)).Select(x => x.CompanyId).ToHashSet();
+        // Shown next to each suggestion: a company that could not accept is not invited (an expired member buys a package
+        // again instead of joining again), nor one with an open request or invitation.
+        var members = (await store.ListAsync<Membership>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && x.Status != MembershipStatus.CANCELLED, ct)).Select(x => x.CompanyId).ToHashSet();
+        var applied = (await store.ListAsync<MembershipApplication>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && x.Status == MembershipApplicationStatus.SUBMITTED && (x.ExpiresAt == null || x.ExpiresAt > now), ct)).Select(x => x.CompanyId).ToHashSet();
         var invited = (await store.ListAsync<MembershipInvitation>(x => x.TenantId == tenantId && ids.Contains(x.CompanyId) && x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt > now, ct)).Select(x => x.CompanyId).ToHashSet();
-        return new(items.Select(x => x with { Relationship = members.Contains(x.CompanyId) ? "MEMBER" : invited.Contains(x.CompanyId) ? "INVITED" : null }).ToArray(), page, pageSize, ordered.Length);
+        return new(items.Select(x => x with { Relationship = members.Contains(x.CompanyId) ? "MEMBER" : applied.Contains(x.CompanyId) ? "APPLIED" : invited.Contains(x.CompanyId) ? "INVITED" : null }).ToArray(), page, pageSize, ordered.Length);
     }
 }

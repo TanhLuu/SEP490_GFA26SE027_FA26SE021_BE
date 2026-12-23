@@ -41,13 +41,13 @@ public sealed class EngagementSignalReader(IAMDbContext db,TimeProvider clock):I
  }
  /// <summary>Display names of audit actors; an account that ever held the platform SUPER_ADMIN role is reported as
  /// PLATFORM without its name, so the association never learns which administrator acted.</summary>
- public async Task<IReadOnlyList<AuditActorName>> ReadAsync(IReadOnlyCollection<Guid> accounts,CancellationToken ct){
+ public async Task<IReadOnlyList<AuditActorName>> ReadAsync(IReadOnlyCollection<Guid> accounts,bool namePlatform,CancellationToken ct){
   if(accounts.Count==0)return [];
   var platform=await (from a in db.AccountRoleAssignments.AsNoTracking() join role in db.Roles.AsNoTracking() on a.RoleId equals role.RoleId
    where accounts.Contains(a.AccountId)&&a.TargetScopeType==ScopeType.PLATFORM&&role.RoleType==RoleType.SYSTEM&&role.Code=="SUPER_ADMIN"
    select a.AccountId).Distinct().ToArrayAsync(ct);
   var names=await db.Accounts.AsNoTracking().Where(u=>accounts.Contains(u.AccountId)).Select(u=>new{u.AccountId,u.DisplayName}).ToArrayAsync(ct);
-  return names.Select(u=>platform.Contains(u.AccountId)?new AuditActorName(u.AccountId,"PLATFORM",null):new AuditActorName(u.AccountId,"ACCOUNT",u.DisplayName))
+  return names.Select(u=>platform.Contains(u.AccountId)?new AuditActorName(u.AccountId,"PLATFORM",namePlatform?u.DisplayName:null):new AuditActorName(u.AccountId,"ACCOUNT",u.DisplayName))
    .OrderBy(x=>x.AccountId).ToArray();
  }
 }

@@ -16,7 +16,7 @@ using MediatR;
 using BizConnect.CommunityEvent.Application.Features.Announcements;
 
 namespace BizConnect.CommunityEvent.Application.Features.Announcements.Commands.DispatchSurveyAnnouncement;
-public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDeliveryStore delivery, IAnnouncementObjectStore objects, ISurveyAudiencePageReader members, ISurveyAnnouncementClient client, IOutboxStore outbox, TimeProvider clock) : IRequestHandler<DispatchSurveyAnnouncementCommand, bool>
+public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDeliveryStore delivery, IAnnouncementObjectStore objects, ISurveyAudiencePageReader members, ISurveyAnnouncementClient client, IOutboxStore outbox, TimeProvider clock, ICommunityPackagePolicy tenants) : IRequestHandler<DispatchSurveyAnnouncementCommand, bool>
 {
     public Task<bool> Handle(DispatchSurveyAnnouncementCommand command, CancellationToken ct)
     {
@@ -34,19 +34,21 @@ public sealed class DispatchSurveyAnnouncementCommandHandler(IAnnouncementDelive
                 var page = fact.GetProperty("page").GetInt32();
                 var after = fact.TryGetProperty("after", out var last) && last.ValueKind == JsonValueKind.String ? last.GetGuid() : (Guid?)null;
                 var original = fact.GetProperty("originalEventId").GetGuid();
+                var standing = await tenants.StandingAsync(tenant, ct);
                 var survey = await objects.SurveyAsync(tenant, surveyId, ct);
-                if (survey is not null && SurveyRules.AcceptsResponses(survey, now))
+                // Written when the survey was opened, due when its time to answer starts.
+                var reach = MemberInvitations.Reach(standing, survey?.OpensAt > message.OccurredAt ? survey.OpensAt.Value : message.OccurredAt);
+                if (MemberInvitations.Settled(message, survey is null || !SurveyRules.AcceptsResponses(survey, now), reach, now))
+                    return true;
+                var recipients = await members.PageAsync(survey!, page, after, ct);
+                if (recipients.AccountIds.Length > 0)
+                    await client.NotifyAsync(BatchId(original, page), survey!, recipients.AccountIds, ct);
+                if (recipients.HasMore)
                 {
-                    var recipients = await members.PageAsync(survey, page, after, ct);
-                    if (recipients.AccountIds.Length > 0)
-                        await client.NotifyAsync(BatchId(original, page), survey, recipients.AccountIds, ct);
-                    if (recipients.HasMore)
-                    {
-                        if (page >= 10000)
-                            throw new ExternalDependencyUnavailableException();
-                        var next = BatchId(original, page + 1);
-                        outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunitySurveyOpened", 1, JsonSerializer.Serialize(new { tenantId = tenant, surveyId, page = page + 1, originalEventId = original, after = recipients.NextAfter }), clock.GetUtcNow(), "Survey", surveyId)));
-                    }
+                    if (page >= 10000)
+                        throw new ExternalDependencyUnavailableException();
+                    var next = BatchId(original, page + 1);
+                    outbox.Append(OutboxMessageRules.CreatePending(new(next, "CommunitySurveyOpened", 1, JsonSerializer.Serialize(new { tenantId = tenant, surveyId, page = page + 1, originalEventId = original, after = recipients.NextAfter }), clock.GetUtcNow(), "Survey", surveyId)));
                 }
 
                 OutboxMessageRules.MarkPublished(message, clock.GetUtcNow());

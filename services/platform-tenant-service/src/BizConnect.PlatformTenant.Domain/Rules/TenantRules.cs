@@ -133,55 +133,61 @@ public static class TenantRules
         target.Transition(TenantStatus.SUSPENDED, TenantStatus.ACTIVE, null, at, SuspensionReason(reason));
     public static bool Restore(this Tenant target, Guid actor, string reason, DateTimeOffset at) =>
         target.Transition(TenantStatus.SUSPENDED, TenantStatus.ACTIVE, actor, at, SuspensionReason(reason));
-    private static string SuspensionReason(string reason)
+    /// <summary>The reason as the history stores it; refuses one that no status change would accept.</summary>
+    public static string SuspensionReason(string reason)
     {
         var normalized = Guard.Required(reason, 500, nameof(reason));
         if (normalized.Any(char.IsControl)) throw new DomainValidationException("Reason contains invalid characters.");
         return normalized;
     }
-    public static bool Reactivate(this Tenant target, Guid changedByAccountId, DateTimeOffset changedAt)
+    /// <summary>The platform takes over a suspension its legal check raised, so an approved dossier no longer lifts it.</summary>
+    public static bool HoldManually(this Tenant target, Guid actor, string reason, DateTimeOffset at) =>
+        target.Transition(TenantStatus.SUSPENDED, TenantStatus.SUSPENDED, actor, at, SuspensionReason(reason));
+    /// <summary>Records that the administrator's access was sent again; the new version lets IAM apply it.</summary>
+    public static bool RecordAccessResend(this Tenant target, Guid actor, string reason, DateTimeOffset at)
     {
-        if (target.Status == TenantStatus.ACTIVE)
-        {
-            return false;
-        }
-
-        if (target.Status != TenantStatus.CLOSED)
-        {
-            throw new DomainValidationException(
-                $"Tenant cannot be reactivated while status is {target.Status}.");
-        }
-
-        var changed = target.Transition(target.Status, TenantStatus.ACTIVE, changedByAccountId, changedAt);
+        if (target.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED))
+            throw new DomainValidationException("Chỉ gửi lại quyền quản trị khi hiệp hội đang hoạt động hoặc tạm đình chỉ.");
+        return target.Transition(target.Status, target.Status, actor, at, SuspensionReason(reason));
+    }
+    public static void RequireSuspendedForClosing(this Tenant target)
+    {
+        if (target.Status is not (TenantStatus.SUSPENDED or TenantStatus.CLOSING))
+            throw new DomainValidationException("Phải đình chỉ hiệp hội trước khi đóng.");
+    }
+    /// <summary>
+    /// Closes a suspended association (or a CLOSING left by the former two-step flow). Suspending first stops new
+    /// activity, so nothing new appears between the closing check and the close.
+    /// </summary>
+    public static bool Close(this Tenant target, Guid actor, string reason, DateTimeOffset at)
+    {
+        target.RequireSuspendedForClosing();
+        var changed = target.Transition(target.Status, TenantStatus.CLOSED, actor, at, SuspensionReason(reason));
+        target.ClosedAt = at.ToUniversalTime();
+        return changed;
+    }
+    /// <summary>Reopens a closed association as suspended; the platform restores it in a separate step. One whose setup
+    /// was cancelled never operated and cannot be reopened.</summary>
+    public static bool Reopen(this Tenant target, Guid actor, string reason, DateTimeOffset at)
+    {
+        if (target.IsSetupCancelled())
+            throw new DomainValidationException("Hiệp hội đã hủy khởi tạo nên không mở lại được. Hãy tạo hiệp hội mới.");
+        var changed = target.Transition(TenantStatus.CLOSED, TenantStatus.SUSPENDED, actor, at, SuspensionReason(reason));
         target.ClosedAt = null;
         return changed;
     }
-    /// <summary>
-    /// Closes the association in one step from ACTIVE or SUSPENDED (or a CLOSING left by the former two-step flow).
-    /// Closing again is reported as already applied.
-    /// </summary>
-    public static bool Close(this Tenant target, Guid changedByAccountId, DateTimeOffset changedAt)
+    /// <summary>Ends the setup of an association that never operated and frees its tax ID for a new one.</summary>
+    public static bool CancelSetup(this Tenant target, Guid actor, string reason, DateTimeOffset at)
     {
-        if (target.Status == TenantStatus.CLOSED)
-        {
-            return false;
-        }
-
-        if (target.Status is not (TenantStatus.ACTIVE or TenantStatus.SUSPENDED or TenantStatus.CLOSING))
-        {
-            throw new DomainValidationException(
-                $"Tenant cannot be closed while status is {target.Status}.");
-        }
-
-        Guard.NotEmpty(changedByAccountId, nameof(changedByAccountId));
-        var changed = target.Transition(
-            target.Status,
-            TenantStatus.CLOSED,
-            changedByAccountId,
-            changedAt);
-        target.ClosedAt = changedAt.ToUniversalTime();
+        if (target.Status != TenantStatus.PENDING)
+            throw new DomainValidationException("Chỉ hủy khởi tạo khi hiệp hội còn chờ kích hoạt.");
+        var changed = target.Transition(TenantStatus.PENDING, TenantStatus.CLOSED, actor, at, SuspensionReason(reason));
+        target.ClosedAt = at.ToUniversalTime();
+        target.TaxId = null;
         return changed;
     }
+    /// <summary>Closed without ever having operated.</summary>
+    public static bool IsSetupCancelled(this Tenant target) => target.Status == TenantStatus.CLOSED && target.ActivatedAt is null;
     private static bool Transition(this Tenant target, 
         TenantStatus requiredStatus,
         TenantStatus nextStatus,

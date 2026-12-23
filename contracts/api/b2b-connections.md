@@ -21,14 +21,19 @@
 
 Business dùng mục Kết nối với ba tab **Tin nhắn – Danh bạ – Lời mời**. Tin nhắn là tab mặc định; các hàng mở thẳng cuộc trò chuyện. Danh bạ chỉ gồm quan hệ CONNECTED. Lời mời có hai nhóm nhận/gửi; huy hiệu chỉ đếm lời mời nhận.
 
+Mobile gộp Tin nhắn và Danh bạ thành **Đối tác**: người vừa nhắn đứng đầu, hàng có tin chưa đọc ghi "n tin nhắn mới". Biểu tượng Kết nối ở trang Thị trường đếm số đối tác có tin chưa đọc cộng số lời mời nhận; biểu tượng Lịch hẹn đếm lịch chờ bạn xác nhận.
+
 Không có trang Lịch sử kết nối hoặc khối Lịch sử trạng thái trong chi tiết. Link lịch sử cũ của Mobile chuyển về hộp tin nhắn; Web `view=history` cũng mở hộp tin nhắn. Các mốc chuyển trạng thái vẫn được giữ nội bộ để thực thi nghiệp vụ.
 
 ## API
 
 - `GET /api/companies/{companyId}/b2b/connections`: page, pageSize, status, direction (INCOMING/OUTGOING), keyword (tối đa 200 ký tự), tenantId (UUID tùy chọn), messaging (boolean, mặc định false).
-- `messaging=true` không kết hợp status/direction. Bộ lọc này trả quan hệ CONNECTED, BLOCKED hoặc quan hệ đã có Conversation, kể cả Conversation đã đóng. Các cuộc trò chuyện được sắp xếp theo thời điểm tin nhắn còn lưu mới nhất; nếu chưa có tin thì dùng thời điểm kết nối/gửi lời mời.
+- `messaging=true` không kết hợp status/direction. Bộ lọc này trả quan hệ CONNECTED, BLOCKED hoặc quan hệ đã có Conversation, kể cả Conversation đã đóng. Các cuộc trò chuyện được sắp xếp theo thời điểm tin nhắn còn lưu mới nhất; nếu chưa có tin thì dùng thời điểm kết nối/gửi lời mời. Danh sách `status=CONNECTED` dùng cùng thứ tự này; các danh sách còn lại xếp theo thời điểm gửi lời mời.
+- keyword không phân biệt hoa thường và dấu tiếng Việt ("gao" tìm được "Gạo"); tìm bài đăng và danh bạ hội viên cũng vậy.
 - Lọc quyền sở hữu, từ khóa/ngành nghề, hiệp hội và chế độ danh sách trước khi đếm/phân trang.
-- ConnectionView gồm partnerIndustries, tenantIds, requestMessage và lastMessageAt (nullable). lastMessageAt là thời điểm tin nhắn mới nhất, không phải mốc chặn/bỏ chặn. Không trả nội dung tin nhắn qua API danh bạ; nội dung tiếp tục đi qua API hội thoại có kiểm tra quyền riêng.
+- ConnectionView gồm partnerIndustries, tenantIds, requestMessage, lastMessageAt (nullable), unreadCount và sourcePostTitle. lastMessageAt là thời điểm tin nhắn mới nhất, không phải mốc chặn/bỏ chặn. Không trả nội dung tin nhắn qua API danh bạ; nội dung tiếp tục đi qua API hội thoại có kiểm tra quyền riêng.
+- unreadCount là số tin của đối tác mà tài khoản đang đăng nhập chưa đọc, chỉ tính trong danh sách và chỉ với quan hệ CONNECTED. Tin cũ hơn tin đã đọc gần nhất, hoặc đã xóa khỏi phía mình, không được đếm.
+- sourcePostTitle là tiêu đề bài đăng mà lời mời đang chờ xuất phát từ đó; chỉ có khi người xem là chủ bài hoặc bài còn hiển thị. Không có thì trường này vắng mặt.
 - API công khai `/connections/{id}/history` và bộ lọc `history` đã được gỡ cùng query/handler/DTO/repository đọc phục vụ giao diện cũ. Không xóa bảng ConnectionHistory.
 - Danh sách/chi tiết doanh nghiệp có connection nullable `{connectionId,status,isIncoming}`; không cung cấp quan hệ của bên thứ ba. Danh sách tìm doanh nghiệp loại chính mình trước phân trang.
 
@@ -41,6 +46,7 @@ Không có trang Lịch sử kết nối hoặc khối Lịch sử trạng thái
 - Bên chặn bỏ chặn bằng expectedVersion hiện tại: chuyển kết nối sang CLOSED, giữ Conversation đóng và toàn bộ tin nhắn cũ. Muốn nhắn lại cần gửi và chấp nhận lời mời mới theo điều kiện hội viên/quyền gói và thời gian chờ hiện có. Không tự khôi phục CONNECTED hoặc PENDING.
 - Ngoại lệ thời gian chờ: tài khoản đại diện đã thực hiện lần bỏ chặn dẫn tới trạng thái CLOSED hiện tại được gửi lời mời mới ngay. Backend xác nhận qua lịch sử riêng và danh tính IAM; không nhận cờ bỏ qua thời gian chờ từ client. Phía còn lại vẫn chờ theo Networking:RetryCooldownSeconds (mặc định 86400 giây). Sau khi rút/từ chối lời mời hoặc kết thúc một kết nối sau này, ngoại lệ cũ không còn áp dụng. Gửi lại vẫn tiêu thụ quyền lợi/hạn mức như bình thường; chat chỉ mở lại khi lời mời mới được chấp nhận.
 - Các chuyển tiếp có FromStatus hoặc ToStatus=BLOCKED không đi ra lịch sử tương tác hay luồng bằng chứng báo cáo mới. Bằng chứng Connection_BLOCKED cũ trong Insights được giữ nội bộ, nhưng loại khỏi trang nhật ký và CSV trước đếm/phân trang.
+- Thông báo trong app ghi tên doanh nghiệp và việc đã xảy ra (mời, chấp nhận, từ chối, thu hồi, kết thúc kết nối, tin nhắn mới, lịch hẹn kèm giờ Việt Nam, lời giới thiệu). Không chứa nội dung tin nhắn, tiêu đề hoặc đường dẫn cuộc họp; khi kết nối kết thúc không ghi bên nào kết thúc.
 - Chặn/bỏ chặn không gửi inbox/email/FCM. Dispatcher vẫn tiêu thụ fact nội bộ và nhận diện sự kiện ConnectionClosed từ bỏ chặn ở phiên bản cũ để không gửi nhầm.
 
 ## Quyền

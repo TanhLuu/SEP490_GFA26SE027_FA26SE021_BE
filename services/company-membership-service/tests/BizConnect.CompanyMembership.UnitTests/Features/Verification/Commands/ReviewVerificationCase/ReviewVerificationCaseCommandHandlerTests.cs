@@ -68,6 +68,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
         row.Severity = VerificationSeverity.SUSPEND;
+        _w.Store.Rows<RegistrationDocumentType>().Single().IsRequired = true;
 
         await Execute(row, "reject");
 
@@ -91,6 +92,7 @@ public sealed class ReviewVerificationCaseCommandHandlerTests
     {
         var row = _w.Seed(VerificationCaseStatus.SUBMITTED, VerificationCaseKind.REVERIFICATION);
         row.Severity = VerificationSeverity.SUSPEND;
+        _w.Store.Rows<RegistrationDocumentType>().Single().IsRequired = true;
         var company = _w.Store.Rows<Company>().Single();
         (company.Status, company.StatusReason) = (CompanyStatus.SUSPENDED, "A separate violation");
 

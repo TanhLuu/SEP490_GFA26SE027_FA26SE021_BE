@@ -13,9 +13,10 @@ public sealed record AdminAccountView(Guid AccountId, string Email, string Displ
 /// why and the status before and after. Status is null for actions that keep it (forced sign-out).</summary>
 public sealed record AccountStatusHistoryEntry(Guid EventId, string Action, DateTimeOffset OccurredAt, Guid? ActorAccountId,
     string? ActorName, string? Reason, string? PreviousStatus, string? Status);
+/// <summary>IsStaff: the newest role is an association's own Staff role, so the association replaces the person itself.</summary>
 public sealed record AdminAccountDetail(AdminAccountView Account, int FailedLoginCount, DateTimeOffset? LockedUntil,
     DateTimeOffset? LastFailedLoginAt, DateTimeOffset? LastMfaFailureAt, IReadOnlyList<string> EffectiveSystemRoles,
-    IReadOnlyList<Guid>? SoleAdministratorOfTenants = null);
+    IReadOnlyList<Guid>? SoleAdministratorOfTenants = null, bool IsStaff = false);
 /// <summary>Hands an account over to a new person: new email and name, temporary password, no MFA or sessions.</summary>
 public sealed class AccountHandoverRequest : VersionRequest
 {

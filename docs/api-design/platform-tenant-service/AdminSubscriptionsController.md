@@ -66,7 +66,8 @@ Schema `SubscriptionResponse` (ví dụ):
     "planVersionId": "11111111-1111-4111-8111-111111111111",
     "versionNo": 1,
     "priceAmount": 100000,
-    "billingPeriod": "MONTHLY"
+    "billingPeriod": "MONTHLY",
+    "planName": "Ví dụ"
   },
   "status": "ACTIVE",
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -92,6 +93,7 @@ Schema `SubscriptionResponse` (ví dụ):
 | `planVersion.versionNo` | Trường `VersionNo` của `SubscriptionResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `planVersion.priceAmount` | Trường `PriceAmount` của `SubscriptionResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `100000` |
 | `planVersion.billingPeriod` | Trường `BillingPeriod` của `SubscriptionResponse` | `enum (string)` | Không nullable theo kiểu | Giá trị: `MONTHLY`, `YEARLY` | `"MONTHLY"` |
+| `planVersion.planName` | Tên gói; Trường `PlanName` của `SubscriptionResponse` | `string` | Cho phép null | Xem Validation | `"Ví dụ"` |
 | `status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING_PAYMENT`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, `CANCELLED`, `EXPIRED` | `"ACTIVE"` |
 | `startsAt` | Trường `StartsAt` của `SubscriptionResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `endsAt` | Trường `EndsAt` của `SubscriptionResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -263,7 +265,8 @@ Schema `PagedResponse` (ví dụ):
         "planVersionId": "11111111-1111-4111-8111-111111111111",
         "versionNo": 1,
         "priceAmount": 100000,
-        "billingPeriod": "MONTHLY"
+        "billingPeriod": "MONTHLY",
+        "planName": "Ví dụ"
       },
       "status": "ACTIVE",
       "startsAt": "2026-11-22T09:00:00+07:00",
@@ -296,6 +299,7 @@ Schema `PagedResponse` (ví dụ):
 | `items[].planVersion.versionNo` | Trường `VersionNo` của `PagedResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].planVersion.priceAmount` | Trường `PriceAmount` của `PagedResponse` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `100000` |
 | `items[].planVersion.billingPeriod` | Trường `BillingPeriod` của `PagedResponse` | `enum (string)` | Không nullable theo kiểu | Giá trị: `MONTHLY`, `YEARLY` | `"MONTHLY"` |
+| `items[].planVersion.planName` | Tên gói; Trường `PlanName` của `PagedResponse` | `string` | Cho phép null | Xem Validation | `"Ví dụ"` |
 | `items[].status` | Trạng thái | `enum (string)` | Không nullable theo kiểu | Giá trị: `PENDING_PAYMENT`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, `CANCELLED`, `EXPIRED` | `"ACTIVE"` |
 | `items[].startsAt` | Trường `StartsAt` của `PagedResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `items[].endsAt` | Trường `EndsAt` của `PagedResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |

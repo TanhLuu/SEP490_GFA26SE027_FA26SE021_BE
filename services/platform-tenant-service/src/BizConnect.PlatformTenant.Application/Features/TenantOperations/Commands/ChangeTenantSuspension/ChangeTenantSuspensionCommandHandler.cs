@@ -1,66 +1,48 @@
 using MediatR;
+using BizConnect.PlatformTenant.Domain.Enums;
 using BizConnect.PlatformTenant.Domain.Rules;
 
-using System.Text.Json;
 using BizConnect.PlatformTenant.Application.Common;
+using BizConnect.PlatformTenant.Application.Features.AssociationVerification;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.ChangeTenantSuspension;
-public sealed class ChangeTenantSuspensionCommandHandler(ITenantOperationsReader reader, ITenantOperationsWriter writer, ICurrentAccount currentAccount, TimeProvider timeProvider) : TenantOperationsContext(reader, writer), IRequestHandler<ChangeTenantSuspensionCommand, TenantLifecycleResponse>
+public sealed class ChangeTenantSuspensionCommandHandler(ITenantOperationsReader reader, ITenantOperationsWriter writer, ICurrentAccount currentAccount, TimeProvider timeProvider, ITenantLifecycleFacts facts) : TenantOperationsContext(reader, writer, currentAccount, timeProvider), IRequestHandler<ChangeTenantSuspensionCommand, TenantLifecycleResponse>
 {
     public async Task<TenantLifecycleResponse> Handle(ChangeTenantSuspensionCommand message, CancellationToken ct)
     {
-        Guid tenantId = message.tenantId;
-        bool suspend = message.suspend;
-        TenantSuspensionRequest request = message.request;
-        var actorId = GetAccountId();
-        var now = timeProvider.GetUtcNow();
-        return await writer.InLockAsync(tenantId, async locked =>
+        var (tenantId, suspend, request) = message;
+        // An association must not return to work with nobody able to manage it.
+        if (!suspend)
         {
-            var tenant = locked ?? throw new NotFoundException("Tenant was not found.");
-            if (request.Version is null || request.Version != tenant.Version)
-                throw new ConflictException("Tenant was updated. Reload before trying again.");
-            try
-            {
-                if (suspend)
-                    tenant.Suspend(actorId, request.Reason, now);
-                else
-                    tenant.Restore(actorId, request.Reason, now);
-            }
-            catch (DomainValidationException error)
-            {
-                throw new ConflictException(error.Message, error);
-            }
+            if (await reader.OwnerAsync(tenantId, ct) is not { } owner || owner == Guid.Empty)
+                throw new ConflictException("Hiệp hội không có tài khoản quản trị viên nên không thể khôi phục.", "ADMIN_ACCOUNT_MISSING");
+            if (!(await facts.AdministratorAsync(tenantId, owner, ct)).Granted)
+                throw new ConflictException("Quản trị viên hiệp hội chưa nhận được quyền quản trị. Bấm Gửi lại quyền và chờ quyền có hiệu lực rồi khôi phục.", "ADMIN_ACCESS_NOT_GRANTED");
+        }
 
-            // An explicit platform decision supersedes automatic legal-case suspension ownership.
-            // This shares the tenant row lock with dossier decisions, so approval cannot race a manual suspension.
-            var dossiers = await reader.OwnedSuspensionsAsync(tenantId, ct);
-            foreach (var dossier in dossiers)
-            {
-                dossier.SuspendedByCase = false;
-                dossier.UpdatedAt = now;
-                dossier.Version++;
-            }
+        return await ChangeAsync(tenantId, request, async tenant =>
+        {
+            if (suspend)
+                tenant.Suspend(ActorId, request.Reason, Now);
+            else
+                tenant.Restore(ActorId, request.Reason, Now);
+            var dossiers = await ReleaseOwnedSuspensionsAsync(tenantId, ct);
 
             // A restoration gives an overdue request a fresh deadline; otherwise the next enforcement pass would suspend
             // the association again at once.
             if (!suspend)
                 foreach (var open in await reader.OpenRequestsAsync(tenantId, ct))
                 {
-                    if (open.DueAt is not { } due || due > now)
+                    if (open.Severity != AssociationVerificationSeverity.SUSPEND || open.DueAt is not { } due || due > Now)
                         continue;
-                    open.DueAt = now.AddDays(BizConnect.PlatformTenant.Application.Features.AssociationVerification.AssociationVerificationRules.DefaultDueDays);
-                    open.UpdatedAt = now;
+                    open.DueAt = Now.AddDays(AssociationVerificationRules.DefaultDueDays);
+                    open.UpdatedAt = Now;
                     if (!dossiers.Contains(open))
                         open.Version++;
                 }
 
-            // A temporary suspension preserves IAM grants; only the separate closing flow may revoke them.
-            var history = tenant.StatusHistory.Last();
-            writer.AddOutbox(OutboxMessageRules.Create(Guid.NewGuid(), "platform.tenant.status_changed.v1", "Tenant", tenantId, 1, JsonSerializer.Serialize(new { tenantId, status = tenant.Status.ToString(), reason = history.Reason }), now));
-            await writer.SaveAsync(null, ct);
-            return MapLifecycle(tenant, false);
+            // A suspension preserves IAM grants; only closing revokes them.
+            StatusNotice(tenant);
         }, ct);
     }
-
-    private Guid GetAccountId() => currentAccount.AccountId ?? throw new ForbiddenException("The authenticated principal has no valid account ID.");
 }

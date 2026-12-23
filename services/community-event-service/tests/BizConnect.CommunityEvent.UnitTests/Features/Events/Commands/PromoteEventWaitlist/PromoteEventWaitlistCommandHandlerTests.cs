@@ -12,7 +12,7 @@ public sealed class PromoteEventWaitlistCommandHandlerTests
     private readonly EventsWorld _w = new();
 
     private Task<bool> Execute(PromoteEventWaitlistCommand request, CancellationToken ct = default) =>
-        new PromoteEventWaitlistCommandHandler(_w.Store, _w.Store, _w.Unit, _w.Clock).Handle(request, ct);
+        new PromoteEventWaitlistCommandHandler(_w.Store, _w.Store, _w.Unit, _w.Clock, new ActiveAssociation(), _w.Boundary).Handle(request, ct);
 
     [Trait("Type", "N")]
     [Fact]

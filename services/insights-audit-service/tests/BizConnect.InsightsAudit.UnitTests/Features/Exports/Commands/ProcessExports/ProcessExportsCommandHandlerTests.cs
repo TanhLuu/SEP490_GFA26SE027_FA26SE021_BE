@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.InsightsAudit.Application.Common;
 using BizConnect.InsightsAudit.Application.Features.Audit;
@@ -12,8 +11,8 @@ using Xunit;
 namespace BizConnect.InsightsAudit.UnitTests.Features.Exports.Commands.ProcessExports;
 
 /// <summary>
-/// The export worker removes expired files first, then renders each queued job it can lock into a file with a checksum
-/// and lifetime. A failed job leaves no partial file; a cancelled run leaves the job recoverable.
+/// The export worker removes expired files first, then renders each queued job it can lock into a file with a
+/// lifetime. A failed job leaves no partial file; a cancelled run leaves the job recoverable.
 /// </summary>
 [Trait("Scope", "Core")]
 public sealed class ProcessExportsCommandHandlerTests
@@ -23,10 +22,9 @@ public sealed class ProcessExportsCommandHandlerTests
     private readonly Renderer _renderer = new();
     private readonly Diagnostics _diagnostics = new();
     private readonly PagedAudit _audit = new();
-    private readonly FakeReportStore _reports = new();
 
     private ProcessExportsCommandHandler Handler(ExportOptions? options = null) => new(_jobs, _files, _renderer,
-        _reports, _audit, new FixedClock(TestData.T0), options ?? new(), _diagnostics);
+        _audit, new FakeActorNames(), new FixedClock(TestData.T0), options ?? new(), _diagnostics);
 
     private static AuditEvent Event(DateTimeOffset at) => new()
     {
@@ -34,29 +32,19 @@ public sealed class ProcessExportsCommandHandlerTests
         ActorId = Guid.NewGuid(), ResourceType = "MeasurementUnit", ResourceId = Guid.NewGuid(), Result = "SUCCESS", OccurredAt = at, IngestedAt = at
     };
 
-    /// <summary>One pending job per run: a membership report by default, or an activity log after <see cref="UseAudit"/>.</summary>
+    /// <summary>One pending activity log per run.</summary>
     private sealed class Session : IExportJobStore, IExportJobSession
     {
-        public ReportExportJob? Report = new() { ReportExportJobId = Guid.NewGuid(), TenantId = TestData.Tenant,
-            ReportCode = "MEMBERSHIP", Format = "XLSX", Status = ExportJobStatus.QUEUED,
-            FilterJson = JsonSerializer.Serialize(TestData.Month) };
-        public AuditExportJob? Audit;
-        public List<ExportWorkItem> Expired = [];
+        public readonly AuditExportJob Job = new() { AuditExportJobId = Guid.NewGuid(), TenantId = TestData.Tenant, Status = ExportJobStatus.QUEUED,
+            RequestedAt = TestData.T0, FilterJson = JsonSerializer.Serialize(TestData.AuditMonth) };
+        public List<AuditExportJob> Expired = [];
         public bool LockAvailable = true, LeaseDisposed, SessionDisposed;
 
-        public void UseAudit(AuditFilter filter)
-        {
-            Report = null;
-            Audit = new() { AuditExportJobId = Guid.NewGuid(), TenantId = TestData.Tenant, Status = ExportJobStatus.QUEUED, RequestedAt = TestData.T0,
-                FilterJson = JsonSerializer.Serialize(filter) };
-        }
-
         public Task<IExportJobSession> OpenAsync(CancellationToken ct) => Task.FromResult<IExportJobSession>(this);
-        public Task<IReadOnlyList<ExportWorkItem>> ExpiredAsync(DateTimeOffset now, CancellationToken ct) => Task.FromResult<IReadOnlyList<ExportWorkItem>>(Expired);
-        public Task<IReadOnlyList<ExportJobKey>> PendingAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ExportJobKey>>(
-            [Audit is not null ? new(Audit.AuditExportJobId, true) : new(Report!.ReportExportJobId, false)]);
+        public Task<IReadOnlyList<AuditExportJob>> ExpiredAsync(DateTimeOffset now, CancellationToken ct) => Task.FromResult<IReadOnlyList<AuditExportJob>>(Expired);
+        public Task<IReadOnlyList<Guid>> PendingAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([Job.AuditExportJobId]);
         public Task<IAsyncDisposable?> TryLockAsync(Guid id, CancellationToken ct) => Task.FromResult<IAsyncDisposable?>(LockAvailable ? new Lease(this) : null);
-        public Task<ExportWorkItem> LoadAsync(ExportJobKey key, CancellationToken ct) => Task.FromResult(new ExportWorkItem(Report, Audit));
+        public Task<AuditExportJob> LoadAsync(Guid id, CancellationToken ct) => Task.FromResult(Job);
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
         public ValueTask DisposeAsync() { SessionDisposed = true; return ValueTask.CompletedTask; }
         private sealed class Lease(Session owner) : IAsyncDisposable
@@ -104,15 +92,14 @@ public sealed class ProcessExportsCommandHandlerTests
 
     [Trait("Type", "N")]
     [Fact]
-    public async Task CompletedReportKeepsChecksumLifetimeAndReleasesTheLock()
+    public async Task CompletedExportKeepsItsFileLifetimeAndReleasesTheLock()
     {
         Assert.Equal(1, await Handler().Handle(new(), default));
 
-        Assert.Equal(ExportJobStatus.READY, _jobs.Report!.Status);
+        Assert.Equal(ExportJobStatus.READY, _jobs.Job.Status);
         // The default lifetime is seven days from completion.
-        Assert.Equal((TestData.T0, TestData.T0.AddDays(7)), (_jobs.Report.CompletedAt, _jobs.Report.ExpiresAt));
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(new byte[] { 1, 2, 3 })).ToLowerInvariant(), _jobs.Report.ChecksumSha256);
-        Assert.Equal(_jobs.Report.ObjectKey, Assert.Single(_files.Written));
+        Assert.Equal((TestData.T0, TestData.T0.AddDays(7)), (_jobs.Job.CompletedAt, _jobs.Job.ExpiresAt));
+        Assert.Equal(_jobs.Job.ObjectKey, Assert.Single(_files.Written));
         Assert.True(_jobs.LeaseDisposed && _jobs.SessionDisposed);
     }
 
@@ -120,12 +107,11 @@ public sealed class ProcessExportsCommandHandlerTests
     [Fact]
     public async Task ActivityLogAboveTheRowLimitFailsWithoutAFile()
     {
-        _jobs.UseAudit(TestData.AuditMonth);
         _audit.Events.AddRange(Enumerable.Range(0, 5000).Select(i => Event(TestData.T0.AddMinutes(i))));
 
         await Handler(new ExportOptions(MaxAuditRows: 5000)).Handle(new(), default);
 
-        Assert.Equal(ExportJobStatus.FAILED, _jobs.Audit!.Status);
+        Assert.Equal(ExportJobStatus.FAILED, _jobs.Job.Status);
         Assert.Equal("EXPORT_LIMIT_EXCEEDED", Assert.Single(_diagnostics.Failures));
         Assert.Equal((0, 0), (_renderer.Calls, _files.Written.Count));
     }
@@ -138,7 +124,7 @@ public sealed class ProcessExportsCommandHandlerTests
 
         Assert.Equal(0, await Handler().Handle(new(), default));
 
-        Assert.Equal(ExportJobStatus.QUEUED, _jobs.Report!.Status);
+        Assert.Equal(ExportJobStatus.QUEUED, _jobs.Job.Status);
         Assert.Equal((0, 0), (_renderer.Calls, _files.Written.Count));
     }
 
@@ -153,7 +139,7 @@ public sealed class ProcessExportsCommandHandlerTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => Handler().Handle(new(), stop.Token));
 
         // PROCESSING jobs are picked up again by the next run.
-        Assert.Equal(ExportJobStatus.PROCESSING, _jobs.Report!.Status);
+        Assert.Equal(ExportJobStatus.PROCESSING, _jobs.Job.Status);
         Assert.Empty(_diagnostics.Failures);
         Assert.True(_jobs.LeaseDisposed && _jobs.SessionDisposed);
     }
@@ -163,7 +149,7 @@ public sealed class ProcessExportsCommandHandlerTests
     public async Task ExpiredFileIsDeletedAndTheJobMarkedExpired()
     {
         var expired = new AuditExportJob { ObjectKey = "old.xlsx", Status = ExportJobStatus.READY };
-        _jobs.Expired.Add(new(null, expired));
+        _jobs.Expired.Add(expired);
 
         await Handler().Handle(new(), default);
 

@@ -1,4 +1,5 @@
 using MediatR;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantOperations.Commands.CloseTenant;
-public sealed record CloseTenantCommand(Guid tenantId) : IRequest<TenantLifecycleResponse>;
+/// <summary>Closes a suspended association once nothing is left to settle.</summary>
+public sealed record CloseTenantCommand(Guid TenantId, TenantSuspensionRequest Request) : IRequest<TenantLifecycleResponse>;

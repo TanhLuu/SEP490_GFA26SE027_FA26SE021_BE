@@ -51,6 +51,9 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | --- | --- | --- | --- | --- |
 | `tenantId` | query | `string (GUID)` | Default: Không khai báo | Xem Validation |
 | `status` | query | `string` | Default: Không khai báo | Xem Validation |
+| `reviewOverdue` | query | `boolean` | Default: `false` | `true`: chỉ yêu cầu `SUBMITTED` đã chờ duyệt quá 7 ngày kể từ lần nộp gần nhất |
+
+Yêu cầu chờ duyệt đứng trước, chờ lâu nhất ở trên cùng.
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 

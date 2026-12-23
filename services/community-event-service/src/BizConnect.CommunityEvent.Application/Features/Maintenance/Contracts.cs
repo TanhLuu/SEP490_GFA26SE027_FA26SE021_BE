@@ -21,6 +21,9 @@ public sealed record CommunityReminder(string ObjectType, Guid TenantId, Guid Id
 public interface ICommunityMaintenanceStore
 {
     Task<IReadOnlyList<CommunityObjectRef>> DueVotingAsync(DateTimeOffset now, CancellationToken ct);
+    /// <summary>Open sessions whose start time has come, whether or not voters can vote yet.</summary>
+    Task<IReadOnlyList<CommunityObjectRef>> StartedVotingAsync(DateTimeOffset now, CancellationToken ct);
+    /// <summary>Paid events awaiting the association's confirmation are left out: only the association moves them.</summary>
     Task<IReadOnlyList<CommunityObjectRef>> DueEventsAsync(DateTimeOffset now, CancellationToken ct);
     Task<int> SetSurveyStatusesBeforeAsync(SurveyStatus expected, SurveyStatus target, DateTimeOffset cutoff, CancellationToken ct);
     Task<IReadOnlyList<CommunityReminder>> DueRemindersAsync(DateTimeOffset now, CancellationToken ct);

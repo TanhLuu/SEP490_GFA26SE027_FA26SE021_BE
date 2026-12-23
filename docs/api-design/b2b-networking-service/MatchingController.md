@@ -293,7 +293,10 @@ Schema `RecommendationsView` (ví dụ):
         "businessNeedId": "11111111-1111-4111-8111-111111111111",
         "title": "Ví dụ",
         "direction": "Ví dụ",
-        "specification": null
+        "specification": null,
+        "sourceVersion": 1,
+        "trade": { "price": null, "priceBasis": "TOTAL", "quantity": null, "unitId": null },
+        "unitName": null
       },
       "conditions": [
         {
@@ -365,6 +368,8 @@ Schema `RecommendationsView` (ví dụ):
 | `items[].relatedPost.title` | Trường `Title` của `RecommendationsView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].relatedPost.direction` | Trường `Direction` của `RecommendationsView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].relatedPost.specification` | Trường `Specification` của `RecommendationsView` | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].relatedPost.trade` | Giá, số lượng và điều kiện của bài đối tác | `BusinessNeedTradeDetails` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
+| `items[].relatedPost.unitName` | Tên đơn vị tính của bài đối tác | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].conditions` | Trường `Conditions` của `RecommendationsView` | `array<TradeCondition>` | Cho phép null | Xem Validation | `[{"code":"EXAMPLE","status":"ACTIVE","detail":"Ví dụ"}]` |
 | `items[].conditions[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `items[].conditions[].status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |
@@ -591,7 +596,10 @@ Schema `StoredRecommendationsView` (ví dụ):
         "businessNeedId": "11111111-1111-4111-8111-111111111111",
         "title": "Ví dụ",
         "direction": "Ví dụ",
-        "specification": null
+        "specification": null,
+        "sourceVersion": 1,
+        "trade": { "price": null, "priceBasis": "TOTAL", "quantity": null, "unitId": null },
+        "unitName": null
       },
       "conditions": [
         {
@@ -669,6 +677,8 @@ Schema `StoredRecommendationsView` (ví dụ):
 | `items[].relatedPost.title` | Trường `Title` của `StoredRecommendationsView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].relatedPost.direction` | Trường `Direction` của `StoredRecommendationsView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].relatedPost.specification` | Trường `Specification` của `StoredRecommendationsView` | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].relatedPost.trade` | Giá, số lượng và điều kiện của bài đối tác | `BusinessNeedTradeDetails` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
+| `items[].relatedPost.unitName` | Tên đơn vị tính của bài đối tác | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].conditions` | Trường `Conditions` của `StoredRecommendationsView` | `array<TradeCondition>` | Cho phép null | Xem Validation | `[{"code":"EXAMPLE","status":"ACTIVE","detail":"Ví dụ"}]` |
 | `items[].conditions[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `items[].conditions[].status` | Trạng thái | `string` | Không nullable theo kiểu | Xem Validation | `"ACTIVE"` |

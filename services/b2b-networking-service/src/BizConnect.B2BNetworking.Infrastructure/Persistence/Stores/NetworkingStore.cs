@@ -67,7 +67,7 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db, IClock clock, Net
         }
         return PageAsync(query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.IntroductionId).Select(IntroductionProjection), page, size, ct);
     }
-    public async Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false)
+    public async Task<PagedResult<ConnectionView>> ListConnectionsAsync(Guid company, string? status, int page, int size, CancellationToken ct, string? direction = null, string? keyword = null, Guid? tenantId = null, bool messaging = false, Guid? account = null)
     {
         var query = OwnConnections(company);
         if (direction == "INCOMING") query = query.Where(x => x.RequestedByCompanyId != company);
@@ -83,18 +83,20 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db, IClock clock, Net
         if (tenantId is { } tenant) query = query.Where(x => db.ConnectionContexts.Any(c => c.ConnectionId == x.ConnectionId && c.TenantId == tenant));
         if (!string.IsNullOrWhiteSpace(keyword))
         {
-            var term = keyword.Trim().ToLowerInvariant();
+            var term = AccentSearch.Term(keyword);
             query = query.Where(x => db.Companies.Any(c => c.CompanyId == (x.CompanyAId == company ? x.CompanyBId : x.CompanyAId) &&
-                (c.DisplayName.ToLower().Contains(term) || db.Industries.Any(i => i.CompanyId == c.CompanyId && i.IndustryName.ToLower().Contains(term)))));
+                (B2BNetworkingDbContext.Translate(c.DisplayName, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(term) ||
+                    db.Industries.Any(i => i.CompanyId == c.CompanyId && B2BNetworkingDbContext.Translate(i.IndustryName, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(term)))));
         }
-        var ordered = messaging
+        // Partners and conversations: the latest message first, so a new reply is never buried.
+        var ordered = messaging || status == nameof(ConnectionStatus.CONNECTED)
             ? query.OrderByDescending(x => db.Messages.Where(m => db.Conversations.Any(c => c.ConnectionId == x.ConnectionId && c.ConversationId == m.ConversationId))
                 .Select(m => (DateTimeOffset?)m.SentAt).Max() ?? x.ConnectedAt ?? x.RequestedAt).ThenBy(x => x.ConnectionId)
             : query.OrderByDescending(x => x.RequestedAt).ThenBy(x => x.ConnectionId);
         var result = await PageAsync(ordered.Select(ConnectionProjection), page, size, ct);
-        return result with { Items = await EnrichConnectionsAsync(result.Items, company, ct) };
+        return result with { Items = await EnrichConnectionsAsync(result.Items, company, ct, account) };
     }
-    private async Task<IReadOnlyList<ConnectionView>> EnrichConnectionsAsync(IReadOnlyList<ConnectionView> rows, Guid own, CancellationToken ct)
+    private async Task<IReadOnlyList<ConnectionView>> EnrichConnectionsAsync(IReadOnlyList<ConnectionView> rows, Guid own, CancellationToken ct, Guid? account = null)
     {
         var ids = rows.Select(x => x.ConnectionId).ToArray();
         var now = clock.UtcNow;
@@ -107,13 +109,49 @@ public sealed class NetworkingStore(B2BNetworkingDbContext db, IClock clock, Net
         var contexts = await db.ConnectionContexts.AsNoTracking().Where(c => ids.Contains(c.ConnectionId) && c.TenantId != null).ToListAsync(ct);
         var invitations = await db.ConnectionHistories.AsNoTracking().Where(h => ids.Contains(h.ConnectionId) && h.ToStatus == ConnectionStatus.PENDING)
             .OrderByDescending(h => h.OccurredAt).ThenByDescending(h => h.ConnectionHistoryId).ToListAsync(ct);
+        var unread = account is { } reader ? await UnreadAsync(rows, own, reader, ct) : [];
+        var posts = await SourcePostTitlesAsync(rows, contexts, own, now, ct);
         return rows.Select(x => ConnectionPrivacy.ForViewer(x with
         {
             UpcomingMeetingCount = counts.GetValueOrDefault(x.ConnectionId),
+            UnreadCount = unread.GetValueOrDefault(x.ConnectionId),
+            SourcePostTitle = posts.GetValueOrDefault(x.ConnectionId),
             PartnerIndustries = industries.Where(i => i.CompanyId == (x.CompanyAId == own ? x.CompanyBId : x.CompanyAId)).Select(i => new IndustryView(i.IndustryId, i.IndustryName)).ToArray(),
             TenantIds = contexts.Where(c => c.ConnectionId == x.ConnectionId).Select(c => c.TenantId!.Value).Distinct().Order().ToArray(),
             RequestMessage = invitations.FirstOrDefault(h => h.ConnectionId == x.ConnectionId)?.Reason
         }, own)).ToArray();
+    }
+    /// <summary>Partner messages after the last one this account read (or cleared). Reading a chat marks only the page
+    /// shown, so everything before a read message counts as read.</summary>
+    private Task<Dictionary<Guid, int>> UnreadAsync(IReadOnlyList<ConnectionView> rows, Guid own, Guid account, CancellationToken ct)
+    {
+        var live = rows.Where(x => x.Status == nameof(ConnectionStatus.CONNECTED)).Select(x => x.ConnectionId).ToArray();
+        return db.Conversations.AsNoTracking().Where(c => live.Contains(c.ConnectionId)).Select(c => new
+        {
+            c.ConnectionId,
+            Count = db.Messages.Count(m => m.ConversationId == c.ConversationId && m.SenderCompanyId != own &&
+                m.Sequence > (db.ConversationHistoryClears.Where(h => h.AccountId == account && h.ConversationId == c.ConversationId)
+                    .Max(h => (long?)h.ThroughSequence) ?? 0) &&
+                m.Sequence > (db.Messages.Where(r => r.ConversationId == c.ConversationId &&
+                    db.MessageReceipts.Any(x => x.MessageId == r.MessageId && x.RecipientAccountId == account && x.ReadAt != null))
+                    .Max(r => (long?)r.Sequence) ?? 0))
+        }).ToDictionaryAsync(x => x.ConnectionId, x => x.Count, ct);
+    }
+    /// <summary>Titles for waiting invitations only: the viewer's own post, or one that is still published.</summary>
+    private async Task<Dictionary<Guid, string>> SourcePostTitlesAsync(IReadOnlyList<ConnectionView> rows,
+        IReadOnlyList<ConnectionContext> contexts, Guid own, DateTimeOffset now, CancellationToken ct)
+    {
+        var sources = rows.Where(x => x.Status == nameof(ConnectionStatus.PENDING))
+            .Select(x => contexts.Where(c => c.ConnectionId == x.ConnectionId && c.CreatedAt >= x.RequestedAt)
+                .OrderBy(c => c.CreatedAt).ThenBy(c => c.ConnectionContextId).FirstOrDefault())
+            .Where(c => c is { SourceType: ConnectionSourceType.BUSINESS_NEED, SourceRefId: not null })
+            .ToDictionary(c => c!.ConnectionId, c => c!.SourceRefId!.Value);
+        if (sources.Count == 0) return [];
+        var needs = sources.Values.Distinct().ToArray();
+        var titles = await db.BusinessNeeds.AsNoTracking().Where(n => needs.Contains(n.BusinessNeedId) &&
+                (n.CompanyId == own || n.Status == BusinessNeedStatus.ACTIVE && n.ExpiresAt > now))
+            .Select(n => new { n.BusinessNeedId, n.Title }).ToDictionaryAsync(n => n.BusinessNeedId, n => n.Title, ct);
+        return sources.Where(s => titles.ContainsKey(s.Value)).ToDictionary(s => s.Key, s => titles[s.Value]);
     }
     public async Task<ConnectionDetailView?> GetConnectionViewAsync(Guid company, Guid id, int page, int size, CancellationToken ct)
     {

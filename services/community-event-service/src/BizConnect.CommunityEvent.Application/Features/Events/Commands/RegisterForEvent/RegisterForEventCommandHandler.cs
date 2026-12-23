@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Domain.Rules;
+using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Application.Features.Events.Queries.ResolveEventParticipant;
 using BizConnect.CommunityEvent.Application.IntegrationEvents;
@@ -9,13 +10,15 @@ using BizConnect.CommunityEvent.Application.Common;
 using MediatR;
 
 namespace BizConnect.CommunityEvent.Application.Features.Events.Commands.RegisterForEvent;
-public sealed class RegisterForEventCommandHandler(IEventRegistrationStore registrationStore, ISender sender, IOutboxStore outbox, TimeProvider clock, IEventFeeInvoiceProvisioner invoices, IEventMutationStore mutations) : IRequestHandler<RegisterForEventCommand, EventRegistrationDto>
+public sealed class RegisterForEventCommandHandler(IEventRegistrationStore registrationStore, ISender sender, IOutboxStore outbox, TimeProvider clock, IEventFeeInvoiceProvisioner invoices, IEventMutationStore mutations, IEventStore events, IEventBillingClient billing) : IRequestHandler<RegisterForEventCommand, EventRegistrationDto>
 {
     public async Task<EventRegistrationDto> Handle(RegisterForEventCommand message, CancellationToken ct)
     {
         var tenant = message.Tenant;
         var id = message.Id;
         var context = await sender.Send(new ResolveEventParticipantQuery(tenant), ct);
+        // Asked before the seat is held: the association's account may have been locked after the event was published.
+        var receivable = await events.FindAsync(tenant, id, ct) is not { PaymentRequired: true } || await billing.CanReceiveAsync(tenant, ct);
         Guid? invoiceRequestId = null;
         var registration = await WithEventLockAsync(tenant, id, async e =>
         {
@@ -23,6 +26,8 @@ public sealed class RegisterForEventCommandHandler(IEventRegistrationStore regis
             EventRules.EnsureRegistrationOpen(e, clock.GetUtcNow());
             if (await registrationStore.RegistrationAsync(id, context.AccountId, ct)is { Status: not EventRegistrationStatus.CANCELLED })
                 throw new ConflictException();
+            if (e.PaymentRequired && !receivable)
+                throw new EventStateException("The association has no payout account in use.", "TENANT_PAYMENT_CONFIGURATION_NOT_AVAILABLE");
             var r = EventRegistrationRules.Create(e, context.AccountId, context.CompanyId, context.MembershipId, await registrationStore.OccupiedAsync(id, ct), clock.GetUtcNow());
             registrationStore.AddRegistration(r);
             if (r.Status == EventRegistrationStatus.PENDING_PAYMENT)

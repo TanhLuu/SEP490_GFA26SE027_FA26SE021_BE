@@ -87,14 +87,14 @@ public sealed class CompanySuspensionActions(BillingInvoiceStatusHandlerActions 
     {
         var now = clock.GetUtcNow();
         var cases = await store.ListAsync<CompanyVerificationCase>(x => x.CompanyId == companyId && (x.SuspendedByCase ||
-            restored && x.Status == VerificationCaseStatus.AWAITING_OWNER && x.DueAt != null && x.DueAt <= now), ct);
+            restored && x.Severity == VerificationSeverity.SUSPEND && x.Status == VerificationCaseStatus.AWAITING_OWNER && x.DueAt != null && x.DueAt <= now), ct);
         foreach (var found in cases)
         {
             // ListAsync returns snapshots. Load the tracked case before changing persisted fields.
             var item = await store.FindAsync<CompanyVerificationCase>(x => x.CaseId == found.CaseId && x.CompanyId == companyId, ct);
             if (item is null)
                 continue;
-            var overdue = restored && item.Status == VerificationCaseStatus.AWAITING_OWNER && item.DueAt is { } due && due <= now;
+            var overdue = restored && item.Severity == VerificationSeverity.SUSPEND && item.Status == VerificationCaseStatus.AWAITING_OWNER && item.DueAt is { } due && due <= now;
             if (!item.SuspendedByCase && !overdue)
                 continue;
             item.SuspendedByCase = false;

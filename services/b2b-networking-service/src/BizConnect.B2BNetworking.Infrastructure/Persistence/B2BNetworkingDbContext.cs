@@ -34,6 +34,9 @@ public sealed class B2BNetworkingDbContext(DbContextOptions<B2BNetworkingDbConte
     public DbSet<NeedRecommendationFeedback> NeedRecommendationFeedback => Set<NeedRecommendationFeedback>();
     public DbSet<AiCandidateSync> AiCandidateSync => Set<AiCandidateSync>();
     public DbSet<AdminActivity> AdminActivities => Set<AdminActivity>();
+    [DbFunction("translate", IsBuiltIn = true)]
+    public static string Translate(string text, string from, string to) =>
+        throw new NotSupportedException("For PostgreSQL queries only.");
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -74,7 +74,7 @@ def plans():
             features = [{"code": f, "quotas": [{"code": q, "limitValue": limits[q]} for q in QUOTA_OF_FEATURE.get(f, []) if q in limits]}
                         for f in FEATURES]
             plan = a.post(f"{PT}/admin/platform/plans", {"code": code, "name": name, "description": desc, "status": "ACTIVE", "configuration": {
-                "priceAmount": price, "billingPeriod": period, "effectiveFrom": None, "effectiveTo": None, "features": features}})
+                "priceAmount": price, "billingPeriod": period, "features": features}})
         detail = a.get(f"{PT}/admin/platform/plans/{plan['planId']}")
         current = next(v for v in detail["versions"] if v.get("effectiveTo") is None)
         result[period] = current["planVersionId"]

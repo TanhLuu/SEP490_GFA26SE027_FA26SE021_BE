@@ -11,6 +11,6 @@ public sealed class GetPlansQueryHandler(IPlanCatalogStore planStore) : IRequest
         CatalogStatus? status = message.Status;
         EnsureDefinedStatus(status);
         var plans = await planStore.GetPlansAsync(status, cancellationToken);
-        return plans.OrderBy(plan => plan.Code).Select(MapPlan).ToArray();
+        return plans.Select(MapPlan).OrderBy(plan => plan.Configuration?.PriceAmount ?? decimal.MaxValue).ThenBy(plan => plan.Name).ToArray();
     }
 }

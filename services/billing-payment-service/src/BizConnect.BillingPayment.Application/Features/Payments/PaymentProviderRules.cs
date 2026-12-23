@@ -17,6 +17,19 @@ public static class PaymentProviderRules
         BillingActor.Require(state.Status is "PENDING" or "PROCESSING" or "CANCELLED" or "EXPIRED", 409, source + "_PAYMENT_CANCELLATION_PENDING");
     }
 
+    /// <summary>Longer than one PayOS call: a create request still on its way is not mistaken for a missing order.</summary>
+    public static readonly TimeSpan CreationGrace = TimeSpan.FromMinutes(1);
+
+    /// <summary>Reserved here, but PayOS never answered with a link or any money: nobody ever received a way to pay it.</summary>
+    public static bool NeverOpened(PaymentIntent intent) =>
+        string.IsNullOrWhiteSpace(intent.CheckoutUrl) && string.IsNullOrWhiteSpace(intent.ProviderDetails) && !(intent.ProviderAmountPaid > 0) &&
+        (intent.Status == PaymentIntentStatus.CREATED && intent.ProviderSyncedAt is null || intent.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED);
+
+    /// <summary>PayOS itself answered that the order does not exist. A timeout or an outage never counts as that answer.</summary>
+    public static bool ConfirmedMissing(PaymentIntent intent, BillingException error) => error.Code == "PAYOS_ORDER_NOT_FOUND" && NeverOpened(intent);
+    public static bool CreationSettled(PaymentIntent intent, DateTimeOffset now) => intent.Status != PaymentIntentStatus.CREATED || intent.CreatedAt + CreationGrace <= now;
+    public static PayOsPaymentState MissingOrder(PaymentIntent intent, string status) => new(OrderCode(intent), checked((long)intent.RequestedAmount), 0, status, null, null);
+
     public static PayOsOrder PayOsOrderOf(PaymentIntent intent, Invoice invoice) => new(OrderCode(intent), checked((long)intent.RequestedAmount), "BC" + intent.PaymentIntentId.ToString("N")[..7].ToUpperInvariant(), intent.ExpiresAt, invoice.InvoiceNumber);
     public static long RandomOrderCode()
     {

@@ -83,6 +83,8 @@ public sealed class MailKitEmailTransport(ICredentialCipher cipher, ISmtpSession
         SocketException or IOException => TransportCategory.ConnectionFailed,
         NotSupportedException when stage == "connect" => TransportCategory.TlsFailed,
         SmtpCommandException when stage == "authenticate" => TransportCategory.AuthenticationFailed,
+        // 5xx: the server refuses this address or message for good. 4xx ("try again later") stays a provider error.
+        SmtpCommandException { StatusCode: >= (SmtpStatusCode)500 } when stage == "send" => TransportCategory.Rejected,
         _ => TransportCategory.ProviderError
     };
 }

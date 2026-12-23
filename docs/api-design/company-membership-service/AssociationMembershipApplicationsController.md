@@ -328,7 +328,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | --- | --- | --- | --- | --- |
 | `tenantId` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/association/tenants/{tenantId:guid}/membership-applications` |
 | `status` | query | `enum (string)` | Default: `null` | Giá trị: `SUBMITTED`, `APPROVED`, `REJECTED`, `WITHDRAWN`, `EXPIRED` |
-| `search` | query | `string` | Default: `null` | Xem Validation |
+| `search` | query | `string` | Default: `null` | Mã số thuế, hoặc tên doanh nghiệp không phân biệt hoa/thường và dấu |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
 

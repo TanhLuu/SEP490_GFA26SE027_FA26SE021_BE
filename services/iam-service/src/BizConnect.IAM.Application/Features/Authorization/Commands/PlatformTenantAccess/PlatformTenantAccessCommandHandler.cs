@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Common;
+using BizConnect.IAM.Application.Features.Administration.Commands.ProvisionAdministrator;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using MediatR;
@@ -19,7 +20,7 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
     public Task<PlatformTenantAccessResult> Handle(PlatformTenantAccessCommand command, CancellationToken ct)
     {
         if (command.CommandId == Guid.Empty || command.AccountId == Guid.Empty || command.TenantId == Guid.Empty
-            || command.LifecycleVersion < 1 || command.Action is not ("PREPARE" or "ACTIVATE" or "REVOKE"))
+            || command.LifecycleVersion < 1 || command.Action is not ("PREPARE" or "ACTIVATE" or "REVOKE" or "RELEASE"))
             throw new IamException("INVALID_TENANT_ACCESS_COMMAND");
         return ledger.InLockAsync(async cancel =>
         {
@@ -49,10 +50,7 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
                     if (await lookups.HasActiveAssignmentAsync(command.AccountId, clock.GetUtcNow(), cancel))
                         throw new IamException("ROLE_ALREADY_ASSIGNED", ErrorKind.Conflict);
                     // A durable preparation cannot reserve this account for a second tenant concurrently.
-                    if ((await ledger.ProcessedForAccountAsync(EventType, command.AccountId, cancel)).Where(x => x.AggregateId != command.TenantId)
-                        .Select(x => x.Payload.Deserialize<PlatformTenantAccessCommand>(Json)!)
-                        .Where(x => x.AccountId == command.AccountId).GroupBy(x => x.TenantId)
-                        .Any(g => g.MaxBy(x => x.LifecycleVersion)!.Action != "REVOKE"))
+                    if (await AssociationAdminBinding.ExistsAsync(ledger, command.AccountId, command.TenantId, cancel))
                         throw new IamException("ADMIN_PREPARATION_ALREADY_RESERVED", ErrorKind.Conflict);
                 }
                 else if (command.Action == "ACTIVATE")
@@ -65,6 +63,8 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
                         await roles.GrantAsync(new(command.AccountId, "ASSOCIATION_ADMIN", ScopeType.TENANT, command.TenantId,
                             RoleGrantSourceType.DOMAIN_EVENT, command.CommandId), cancel);
                 }
+                else if (command.Action == "RELEASE")
+                    await ReleaseAsync(command, commands, cancel);
                 else
                 {
                     var assignment = await lookups.ActiveAssociationAdminAsync(command.AccountId, command.TenantId, clock.GetUtcNow(), cancel);
@@ -82,5 +82,37 @@ public sealed class PlatformTenantAccessCommandHandler(IProvisioningLedger ledge
         }, ct);
     }
 
-    private static string State(string action) => action == "PREPARE" ? "PREPARED" : action == "ACTIVATE" ? "ACTIVE" : "REVOKED";
+    /// <summary>The association's setup was cancelled before it ever operated: its administrator account, created only for
+    /// it, gives its email back so the same person can be invited again. The account itself stays (locked, no sessions) as
+    /// the actor of what it did. An account this association did not create is never renamed.</summary>
+    private async Task ReleaseAsync(PlatformTenantAccessCommand command, IReadOnlyCollection<PlatformTenantAccessCommand> commands, CancellationToken ct)
+    {
+        if (commands.Any(x => x.Action is "ACTIVATE" or "REVOKE")) throw new IamException("ADMIN_ALREADY_ACTIVATED", ErrorKind.Conflict);
+        var created = (await ledger.ProcessedForAggregateAsync(ProvisionAdministratorCommandHandler.EventType, command.TenantId, ct))
+            .Any(x => x.Payload.RootElement.TryGetProperty("AccountId", out var id) && id.TryGetGuid(out var accountId) && accountId == command.AccountId);
+        if (!created) return;
+        var account = await accounts.LockAccountAsync(command.AccountId, ct) ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
+        var now = clock.GetUtcNow();
+        if (await lookups.HasActiveAssignmentAsync(command.AccountId, now, ct)) throw new IamException("ROLE_ALREADY_ASSIGNED", ErrorKind.Conflict);
+        var state = await accounts.SecurityAsync(command.AccountId, ct) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");
+        var previous = account.Status;
+        account.Email = $"cancelled-{account.AccountId:N}@cancelled.invalid"; account.EmailVerifiedAt = null;
+        account.Status = AccountStatus.SUSPENDED; account.StatusReason = ReleaseReason;
+        account.StatusChangedByAccountId = null; account.StatusChangedAt = account.UpdatedAt = now;
+        state.SecurityStamp = Guid.NewGuid(); state.UpdatedAt = now;
+        await accounts.InvalidateAsync(account.AccountId, AccountActionTokenPurpose.PASSWORD_RESET, now, ct);
+        await accounts.InvalidateAsync(account.AccountId, AccountActionTokenPurpose.EMAIL_VERIFICATION, now, ct);
+        await accounts.RevokeSessionsAsync(account.AccountId, now, ct);
+        accounts.AddEvent(new OutboxMessage
+        {
+            EventId = Guid.NewGuid(), EventType = "AccountLocked", AggregateType = "Account", AggregateId = account.AccountId, PayloadVersion = 1,
+            OccurredAt = now,
+            Payload = JsonSerializer.SerializeToDocument(new { targetAccountId = account.AccountId, action = "ASSOCIATION_SETUP_CANCELLED", reason = ReleaseReason,
+                change = new { previousStatus = previous.ToString(), status = AccountStatus.SUSPENDED.ToString() }, occurredAt = now })
+        });
+    }
+
+    private const string ReleaseReason = "Hiệp hội đã hủy khởi tạo; email được trả lại để dùng cho tài khoản khác.";
+
+    private static string State(string action) => action switch { "PREPARE" => "PREPARED", "ACTIVATE" => "ACTIVE", "RELEASE" => "RELEASED", _ => "REVOKED" };
 }

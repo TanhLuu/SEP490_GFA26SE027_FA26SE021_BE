@@ -13,11 +13,11 @@ namespace BizConnect.PlatformTenant.API.Controllers;
 public sealed class CommunityCapabilityController(IMediator mediator) : ControllerBase
 {
     [HttpGet("~/api/internal/community/tenants/{tenantId:guid}/status")]
-    public async Task<IActionResult> Status(Guid tenantId, CancellationToken ct)
+    public async Task<IActionResult> Status(Guid tenantId, CancellationToken ct, bool interruptions = false)
     {
         if (tenantId == Guid.Empty || User.FindFirst("tenant_id")?.Value != tenantId.ToString("D"))
             return Forbid(CommunityLookupAuthentication.SchemeName);
-        return Ok(await mediator.Send(new GetCommunityTenantStatusQuery(tenantId), ct));
+        return Ok(await mediator.Send(new GetCommunityTenantStatusQuery(tenantId, interruptions), ct));
     }
 
     [HttpGet]

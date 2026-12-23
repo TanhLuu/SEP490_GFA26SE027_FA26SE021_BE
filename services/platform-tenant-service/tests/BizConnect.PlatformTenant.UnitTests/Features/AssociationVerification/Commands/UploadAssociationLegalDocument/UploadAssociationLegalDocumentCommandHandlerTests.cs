@@ -16,8 +16,8 @@ public sealed class UploadAssociationLegalDocumentCommandHandlerTests
 {
     private readonly AssociationVerificationWorld _w = new();
 
-    private Task<AssociationLegalView> Upload(long? version = null) =>
-        new UploadAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, version, "ESTABLISHMENT", "decision.jpg", "image/jpeg", TestData.SupportImage), default);
+    private Task<AssociationLegalView> Upload(long? version = null, Guid? verificationId = null) =>
+        new UploadAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog).Handle(new(TestData.TenantId, verificationId, version, "ESTABLISHMENT", "decision.jpg", "image/jpeg", TestData.SupportImage), default);
 
     [Trait("Type", "N")]
     [Fact]
@@ -39,7 +39,7 @@ public sealed class UploadAssociationLegalDocumentCommandHandlerTests
         for (var i = 0; i < 20; i++)
             await _w.Store.SeedDocument(row, _w.Files);
 
-        await Assert.ThrowsAsync<ConflictException>(() => Upload(row.Version));
+        await Assert.ThrowsAsync<ConflictException>(() => Upload(row.Version, row.VerificationId));
         Assert.Equal((20, 20, 0), (_w.Store.Documents.Count, _w.Files.Puts, _w.Store.Saves));
     }
 
@@ -52,8 +52,8 @@ public sealed class UploadAssociationLegalDocumentCommandHandlerTests
         for (var i = 0; i < 4; i++)
             await _w.Store.SeedDocument(row, _w.Files);
 
-        await Upload(row.Version);
-        var failure = await Assert.ThrowsAsync<ConflictException>(() => Upload(row.Version));
+        await Upload(row.Version, row.VerificationId);
+        var failure = await Assert.ThrowsAsync<ConflictException>(() => Upload(row.Version, row.VerificationId));
 
         Assert.Equal("DOCUMENT_TYPE_FILE_LIMIT_REACHED", failure.Code);
         Assert.Equal((5, 5), (_w.Store.Documents.Count, _w.Files.Puts));
@@ -65,6 +65,6 @@ public sealed class UploadAssociationLegalDocumentCommandHandlerTests
     {
         var handler = new UploadAssociationLegalDocumentCommandHandler(_w.Store, _w.Store, _w.Store, _w.Actor, _w.Access(), _w.Clock, _w.Files, _w.Catalog);
         await Assert.ThrowsAsync<ConflictException>(
-            () => handler.Handle(new(TestData.TenantId, null, "INVALID_TYPE", "decision.jpg", "image/jpeg", TestData.SupportImage), default));
+            () => handler.Handle(new(TestData.TenantId, null, null, "INVALID_TYPE", "decision.jpg", "image/jpeg", TestData.SupportImage), default));
     }
 }

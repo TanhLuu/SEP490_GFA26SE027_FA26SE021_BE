@@ -4,8 +4,8 @@ using BizConnect.PlatformTenant.Domain.Entities;
 namespace BizConnect.PlatformTenant.Application.Features.TenantChangeRequests;
 public interface ITenantChangeRequestStore
 {
-    /// <summary>Newest first. No tenant: every association (platform queue).</summary>
-    Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, TenantChangeRequestStatus? status, CancellationToken ct);
+    /// <summary>One association: newest first. No tenant: every association (platform queue), those waiting for the platform first with the longest wait on top; <paramref name="submittedBefore"/> keeps only those submitted before it.</summary>
+    Task<IReadOnlyList<TenantChangeRequest>> ListAsync(Guid? tenantId, TenantChangeRequestStatus? status, CancellationToken ct, DateTimeOffset? submittedBefore = null);
     Task<TenantChangeRequest?> FindAsync(Guid requestId, CancellationToken ct);
     Task<IReadOnlyList<TenantChangeAttachmentInfo>> AttachmentsAsync(TenantChangeRequest request, CancellationToken ct);
     Task<TenantChangeAttachment?> AttachmentAsync(Guid requestId, Guid attachmentId, CancellationToken ct);

@@ -39,7 +39,16 @@ public sealed class PaymentCancellationActions(IPaymentStore store, IPaymentSett
                 continue;
             }
             var destination = await destinations.ResolveAsync(intent, ct);
-            var state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
+            PayOsPaymentState state;
+            try
+            {
+                state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
+            }
+            catch (BillingException missing) when (ConfirmedMissing(intent, missing))
+            {
+                BillingActor.Require(CreationSettled(intent, Now), 409, prefix + "_PAYMENT_CANCELLATION_PENDING");
+                state = MissingOrder(intent, "CANCELLED");
+            }
             ValidateCancellation(intent, state, prefix);
             if (state.Status is not ("CANCELLED" or "EXPIRED"))
             {

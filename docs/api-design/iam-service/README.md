@@ -1,6 +1,6 @@
 # IAM — tài khoản và phân quyền
 
-20 controller; 66 endpoint.
+21 controller; 67 endpoint.
 
 URL service trong Compose Development: `http://localhost:5101`. Prefix Gateway: `/iam`.
 
@@ -11,6 +11,7 @@ URL service trong Compose Development: `http://localhost:5101`. Prefix Gateway: 
 | `AuthController` | 5 | [Markdown](AuthController.md) |
 | `AuthenticationController` | 5 | [Markdown](AuthenticationController.md) |
 | `B2BRepresentationController` | 1 | [Markdown](B2BRepresentationController.md) |
+| `CompanyApplicantsController` | 1 | [Markdown](CompanyApplicantsController.md) |
 | `CompanyAssociationAdminsController` | 1 | [Markdown](CompanyAssociationAdminsController.md) |
 | `CompanyOwnerLookupController` | 1 | [Markdown](CompanyOwnerLookupController.md) |
 | `CompanyRepresentativeController` | 1 | [Markdown](CompanyRepresentativeController.md) |

@@ -27,7 +27,7 @@ public sealed class AssociationMembershipInvitationsController(IMediator mediato
     }
 
     [HttpGet]
-    public async Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize), ct);
+    public async Task<MembershipPage<MembershipInvitationView>> List(Guid tenantId, CancellationToken ct, [FromQuery] MembershipInvitationStatus? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null) => await mediator.Send(new ListTenantInvitationsQuery(tenantId, status, page, pageSize, search), ct);
     [HttpPost("{invitationId:guid}/cancel")]
     public Task<MembershipInvitationView> Cancel(Guid tenantId, Guid invitationId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InvitationCommand? input, CancellationToken ct) => mediator.Send(new CancelInvitationCommand(tenantId, invitationId), ct);
 }

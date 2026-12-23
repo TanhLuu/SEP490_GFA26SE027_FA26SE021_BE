@@ -2,6 +2,7 @@ using MediatR;
 
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Verification;
+using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.Verification.Queries.ListVerificationCases;
 public sealed class ListVerificationCasesQueryHandler(IBusinessActor actor, TimeProvider clock, IVerificationStore verificationStore) : IRequestHandler<ListVerificationCasesQuery, VerificationCasePage>
 {
@@ -21,6 +22,7 @@ public sealed class ListVerificationCasesQueryHandler(IBusinessActor actor, Time
         Rules.Require(companyId != Guid.Empty, 400, "INVALID_COMPANY_ID");
         Rules.Require(kind is null || Enum.IsDefined(kind.Value), 400, "INVALID_KIND");
         Rules.Require(status is null || Enum.IsDefined(status.Value), 400, "INVALID_STATUS");
-        return await verificationStore.VerificationCasesAsync(kind, status, overdue, search?.Trim(), clock.GetUtcNow(), page, pageSize, ct, companyId, review);
+        var now = clock.GetUtcNow();
+        return await verificationStore.VerificationCasesAsync(kind, status, overdue, search?.Trim(), now, page, pageSize, ct, companyId, review, request.ReviewOverdue ? now.AddDays(-CompanyVerificationRules.ReviewDays) : null);
     }
 }

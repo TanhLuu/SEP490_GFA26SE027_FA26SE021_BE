@@ -1,5 +1,7 @@
 # Biểu quyết và sự kiện
 
+Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/VONG-DOI-CONG-DONG.md). Trang này là hợp đồng API ghi thêm theo ngày: mục có ngày mới hơn thay thế mục cũ.
+
 ## Biểu quyết
 
 - AA/nhân sự có `COMMUNITY_VOTING_MANAGE` tạo, sửa nháp, mở, chốt danh sách, đóng hoặc hủy phiên. Tạo, sửa, mở và chốt danh sách cần tính năng `VOTING` của gói nền tảng; đóng, hủy và các truy vấn quản trị (chi tiết, danh sách, kết quả, người tham gia) không cần, để phiên đang mở vẫn kết thúc được khi gói đổi.
@@ -45,7 +47,9 @@ Sự kiện:
 - `PUT /events/{id}` nhận cả sự kiện đã công bố đến khi kết thúc: sửa nội dung, địa điểm, lịch trình, sức chứa (≥ số chỗ đã giữ: `EVENT_CAPACITY_BELOW_TAKEN`); thời gian chỉ sửa trước giờ bắt đầu (`EVENT_STARTED_TIMES_LOCKED`); phí và đối tượng giữ nguyên (`EVENT_PUBLISHED_TERMS_LOCKED`). Đổi thời gian/địa điểm gửi `EVENT_REGISTRATION_UPDATED` cho người giữ chỗ và danh sách chờ.
 - `POST /events/{id}/cancel` nhận `{version, reason}`; sự kiện đã công bố bắt buộc có lý do (`cancellationReason`), gửi kèm thông báo cho người đăng ký. Sau giờ bắt đầu, sự kiện đã có người điểm danh không hủy được (409 `EVENT_ALREADY_HELD`). `EventDto` thêm `attendedCount`, `cancellationReason`.
 - Bản nháp có giờ bắt đầu đã qua không công bố được (`EVENT_TIME_INVALID`); Web gắn nhãn "Đã quá thời gian – cần sửa lại thời gian".
-- Một ngày trước giờ bắt đầu, người đăng ký CONFIRMED/PENDING_PAYMENT nhận "Nhắc lịch sự kiện" (`EVENT_REGISTRATION_UPDATED`), mỗi sự kiện một lần.
+- Một ngày trước giờ bắt đầu, người đăng ký CONFIRMED/PENDING_PAYMENT nhận "Nhắc lịch sự kiện" (`EVENT_REGISTRATION_UPDATED`), mỗi giờ bắt đầu một lần. Từ 22/12/2026, đổi `startsAt` thì được nhắc lại trước giờ mới một ngày; nếu giờ mới còn không quá 24 tiếng thì chỉ có thông báo đổi lịch. Lời nhắc chờ gửi bị bỏ khi sự kiện đã hủy, đã bắt đầu hoặc đã đổi giờ, và không gửi cho người đã hủy đăng ký.
+- Từ 22/12/2026, khi đăng ký mở sau lúc công bố (đến `registrationOpensAt`, hoặc AA bỏ giờ hẹn), hội viên nhận "Đã mở đăng ký" (`EVENT_PUBLISHED`, `objectType` `EVENT`). Người chưa nhận tin công bố thì chỉ nhận một tin "Sự kiện mới" ghi đăng ký đang mở. Tin công bố có hẹn giờ ghi rõ giờ mở. Cả hai tin bị bỏ khi sự kiện đã hủy, đã bắt đầu hoặc đã đóng đăng ký, và chờ khi hiệp hội không hoạt động. Không có topic hay migration mới.
+- Từ 22/12/2026, thông báo `EVENT_REGISTRATION_UPDATED` về đổi lịch/địa điểm/liên kết, yêu cầu thanh toán và xác nhận đăng ký bị bỏ nếu lúc gửi không còn đúng (đã có lần đổi mới hơn, đã quá hạn giữ chỗ, đăng ký hoặc sự kiện đã hủy). Thông báo hủy và ghi nhận/rút lại ghi nhận hoàn phí (hiệp hội tự chuyển khoản bên ngoài) luôn được gửi, kèm thời điểm.
 - Migration Community: `AddLifecycleReasons` (`events.cancellation_reason`, `voting_sessions.cancellation_reason`, `voting_sessions.close_reason`, `surveys.cancellation_reason`), `AddCommunityReminders` (`reminder_sent_at` ở ba bảng). Notification: `AllowVotingAndSurveyUpdateTopics` (CHECK topic thêm `VOTING_UPDATED`, `SURVEY_UPDATED`).
 
 ## API nội bộ mới
@@ -84,6 +88,8 @@ Sự kiện:
 - Khi hủy sự kiện có phí đã công bố, Community lưu `CANCELLING` trước khi gọi Billing. API có thể trả về `CANCELLING` hoặc `CANCELLED`. Trong lúc đối chiếu, hệ thống dừng nhận đăng ký, đôn danh sách chờ và tạo hóa đơn mới. Ứng dụng ẩn thao tác thanh toán sự kiện.
 - Nếu đối chiếu chưa xong, tiến trình nền tự thử lại. Billing giữ khoản đã thu để hiệp hội hoàn bên ngoài và ghi nhận thủ công. Sau khi Billing xác nhận, Community chuyển sang `CANCELLED`, hủy các đăng ký còn hiệu lực và ghi thông báo trong cùng giao dịch.
 - Chỉ đóng phiên biểu quyết sau khi chốt danh sách cử tri. Nếu chưa chốt, đóng thủ công trả HTTP 409 `VOTING_ELIGIBILITY_NOT_READY`. Đến hạn mà vẫn chưa chốt thì hệ thống hủy phiên, không công bố kết quả và gửi `VOTING_UPDATED` đến người tạo và quản trị hiệp hội, mỗi tài khoản một lần.
+- Hiệp hội bị tạm đình chỉ trong thời gian biểu quyết, kể cả đã khôi phục: hệ thống hủy phiên, không công bố kết quả. Trong lúc chờ hủy, đóng sớm và `voter-list` trả 409 `VOTING_INTERRUPTED`. Chưa đọc được lịch sử đình chỉ thì trả 503 và phiên giữ nguyên.
+- Từ 22/12/2026, lời mời và lời nhắc bỏ phiếu không gửi khi thời gian biểu quyết trùng một lần tạm đình chỉ, kể cả đã khôi phục mà phiên chưa kịp hủy. Kết quả biểu quyết, sự kiện mới, mở đăng ký, nhắc lịch, chờ thanh toán và đổi liên kết họp: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, riêng chờ thanh toán 1 phút, không tính lần thử); hiệp hội `CLOSED` thì bỏ, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/VONG-DOI-CONG-DONG.md) mục 8. Các tin hủy, xác nhận, đổi lịch, ghi nhận hoàn phí (hiệp hội tự chuyển khoản bên ngoài), điểm danh luôn được gửi.
 
 ### Sự kiện phía doanh nghiệp (14/12/2026)
 
@@ -122,3 +128,10 @@ Tài liệu chi tiết: `docs/api-design/community-event-service/EventsControlle
 - `POST .../registrations/{registrationId}/refund/revoke` `{eventFeeRefundId, reason}`: chỉ `ASSOCIATION_ADMIN`; `eventFeeRefundId` phải là ghi nhận đang hiệu lực, nếu không trả 409 `EVENT_FEE_REFUND_CHANGED` (tải lại). Người đăng ký nhận thông báo kèm lý do.
 - Sự kiện không phải sự kiện có phí đã hủy trả 409 `EVENT_NOT_CANCELLED_PAID_EVENT`. Mã lỗi Billing chuyển tiếp (400/404/409) nằm trong `title` của ProblemDetails, không có trường `code`; Web đọc `code` rồi lùi về `title` (Mobile không gọi các API này).
 - `POST .../registrations/{registrationId}/check-in/manual/{attendanceId}/revoke` `{reason}` → 204: chỉ `ASSOCIATION_ADMIN` có `COMMUNITY_EVENT_CHECKIN` (403 `EVENT_REVOKE_ADMIN_ONLY`), chỉ lượt thủ công đang hiệu lực trong giờ sự kiện. Lý do bắt buộc, tối đa 500 ký tự (400 `INVALID_REVOCATION_REASON`). `attendanceId` lệch lượt hiện tại hoặc ngoài giờ trả 409 `CHECK_IN_REVOCATION_CONFLICT`. Danh sách `attendance/registrations` trả `attendanceId`; riêng quản trị hiệp hội nhận thêm `revocations`.
+
+Cập nhật 23/12/2026 (sự kiện có phí):
+
+- Một đăng ký chưa rõ kết quả thanh toán không chặn các đăng ký khác: chỗ chắc chắn chưa trả tiền vẫn được trả lại và danh sách chờ vẫn được đôn. Chỗ chưa rõ tiền giữ nguyên để kiểm tra lại, và sự kiện chưa tự hoàn tất khi còn chỗ đó.
+- Hủy cả sự kiện: từng hóa đơn được xử lý riêng; sự kiện chỉ chuyển `CANCELLED` khi mọi hóa đơn đã có kết quả.
+- Đơn PayOS xác nhận không tồn tại, chưa từng có mã QR và chưa có tiền thì được coi là chưa trả sau 1 phút chờ. Mất kết nối PayOS không bao giờ được coi là chưa trả.
+- Công bố sự kiện có phí cần tài khoản nhận tiền đang dùng, xem [tài khoản nhận tiền](payout-accounts.md).

@@ -3,5 +3,5 @@ using BizConnect.InsightsAudit.Application.Features.Audit;
 
 namespace BizConnect.InsightsAudit.Application.Features.Exports.Commands.QueueExport;
 
-/// <summary>Exactly one of Report or Audit is set.</summary>
-public sealed record QueueExportCommand(Guid? TenantId, ExportInput? Report, AuditFilter? Audit, Guid? Correlation) : ICommand<ExportStatus>;
+/// <summary>Exports the audit log of one association, or of the platform when TenantId is null.</summary>
+public sealed record QueueExportCommand(Guid? TenantId, AuditFilter Audit, Guid? Correlation) : ICommand<ExportStatus>;

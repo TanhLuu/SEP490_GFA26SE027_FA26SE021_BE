@@ -16,6 +16,7 @@ using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Comman
 using BizConnect.CompanyMembership.Application.Features.MembershipNotices.Commands.QueueVerificationReminders;
 using BizConnect.CompanyMembership.Application.Features.MembershipPackages;
 using BizConnect.CompanyMembership.Application.Features.MembershipReminders;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
 using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using MediatR;
 namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
@@ -24,8 +25,11 @@ namespace BizConnect.CompanyMembership.Infrastructure.Messaging;
 /// transaction per message; no database transaction is held over the HTTP call. Notification deduplicates by
 /// the outbox EventId, so a retry after an uncertain response never creates a second notification.
 /// </summary>
-public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipNotificationSender sender, TimeProvider clock) : IMembershipOutboxPublisher
+public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext db, ICompanyOwnerLookup owners, IMembershipNotificationSender sender, TimeProvider clock, IRegistrationApplicantLookup applicants) : IMembershipOutboxPublisher
 {
+    /// <summary>Longer than the slowest message: in-app notice 15 s, IAM lookup 10 s, one email 45 s.</summary>
+    private static readonly TimeSpan Lease = TimeSpan.FromSeconds(120);
+
     public async Task<bool> DispatchOneAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -42,7 +46,7 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
             if (message is null)
                 return false;
             message.ClaimToken = Guid.NewGuid();
-            message.LeaseUntil = now.AddSeconds(60);
+            message.LeaseUntil = now + Lease;
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -126,25 +130,64 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         if (fact is null || fact.CaseId == Guid.Empty || fact.CompanyId == Guid.Empty)
             throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
         var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == fact.CompanyId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var recipients = await db.BusinessRegistrations.AsNoTracking().Where(x => x.CompanyId == company.CompanyId && x.Status == BusinessRegistrationStatus.APPROVED).Select(x => x.ApplicantAccountId).Distinct().ToArrayAsync(ct);
+        if (recipients.Length == 0)
+            return;
         var change = fact.Kind == nameof(VerificationCaseKind.CHANGE_REQUEST);
+        // Optional documents the owner added on their own: the platform never asked for them.
+        var self = !change && await db.CompanyVerificationCases.AsNoTracking().AnyAsync(x => x.CaseId == fact.CaseId && x.Severity == VerificationSeverity.NOTICE && recipients.Contains(x.OpenedByAccountId), ct);
+        var dossier = change ? "yêu cầu thay đổi thông tin" : self ? "giấy tờ tự bổ sung" : "hồ sơ xác minh lại";
         var due = fact.DueAt is { } at ? $" Hạn nộp: {MembershipNotifications.Display(at)}." : "";
         var(title, body) = fact.Action switch
         {
             "REQUESTED" => ("Yêu cầu xác minh lại hồ sơ doanh nghiệp", $"Quản trị nền tảng yêu cầu {company.DisplayName} nộp lại giấy tờ để xác minh.{due}"),
-            "MORE_INFO" => ("Hồ sơ cần bổ sung", $"Quản trị nền tảng yêu cầu bổ sung {(change ? "yêu cầu thay đổi thông tin" : "hồ sơ xác minh lại")} của {company.DisplayName}.{(change ? "" : due)}"),
-            "DUE_SOON" => ("Sắp hết hạn nộp hồ sơ xác minh", $"Hồ sơ xác minh lại của {company.DisplayName} chưa được nộp.{due}"),
-            "APPROVED" => (change ? "Yêu cầu thay đổi thông tin đã được duyệt" : "Hồ sơ xác minh lại đã được chấp nhận", change ? $"Thông tin mới của {company.DisplayName} đã được cập nhật." : $"Hồ sơ xác minh lại của {company.DisplayName} đã được chấp nhận."),
-            "REJECTED" => (change ? "Yêu cầu thay đổi thông tin không được duyệt" : "Hồ sơ xác minh lại không được chấp nhận", $"Quản trị nền tảng đã từ chối {(change ? "yêu cầu thay đổi thông tin" : "hồ sơ xác minh lại")} của {company.DisplayName}."),
+            "MORE_INFO" => ("Hồ sơ cần bổ sung", $"Quản trị nền tảng yêu cầu bổ sung {dossier} của {company.DisplayName}.{(change ? "" : due)}"),
+            "DUE_SOON" => ("Sắp hết hạn nộp hồ sơ xác minh", self ? $"Giấy tờ tự bổ sung của {company.DisplayName} chưa được gửi duyệt. Quá hạn, hồ sơ tự đóng và doanh nghiệp không bị ảnh hưởng.{due}" : $"Hồ sơ xác minh lại của {company.DisplayName} chưa được nộp.{due}"),
+            "APPROVED" => (change ? "Yêu cầu thay đổi thông tin đã được duyệt" : self ? "Giấy tờ tự bổ sung đã được duyệt" : "Hồ sơ xác minh lại đã được chấp nhận", change ? $"Thông tin mới của {company.DisplayName} đã được cập nhật." : self ? $"Giấy tờ mới của {company.DisplayName} đã được cập nhật vào hồ sơ." : $"Hồ sơ xác minh lại của {company.DisplayName} đã được chấp nhận."),
+            "REJECTED" => (change ? "Yêu cầu thay đổi thông tin không được duyệt" : self ? "Giấy tờ tự bổ sung không được duyệt" : "Hồ sơ xác minh lại không được chấp nhận", $"Quản trị nền tảng đã từ chối {dossier} của {company.DisplayName}.{(self ? " Doanh nghiệp không bị ảnh hưởng và có thể nộp lại." : "")}"),
             "CANCELLED" => ("Yêu cầu xác minh lại đã được rút", $"Quản trị nền tảng đã rút yêu cầu xác minh lại đối với {company.DisplayName}."),
+            "EXPIRED" => self ? ("Hồ sơ tự bổ sung giấy tờ đã tự đóng", $"Hồ sơ tự bổ sung giấy tờ của {company.DisplayName} đã được đóng.") : ("Yêu cầu bổ sung giấy tờ đã tự đóng", $"Yêu cầu bổ sung giấy tờ của {company.DisplayName} đã được đóng."),
             _ => throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT")};
         if (!string.IsNullOrWhiteSpace(fact.Reason) && fact.Action is not "DUE_SOON")
             body += $" Nội dung: {Clip(fact.Reason, 500)}";
         body = Clip(new string (body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
-        var recipients = await db.BusinessRegistrations.AsNoTracking().Where(x => x.CompanyId == company.CompanyId && x.Status == BusinessRegistrationStatus.APPROVED).Select(x => x.ApplicantAccountId).Distinct().ToArrayAsync(ct);
-        if (recipients.Length == 0)
-            return;
         await sender.SendInAppAsync(new InAppNotice(message.EventId, "COMPANY_VERIFICATION_UPDATED", null, title, body, "COMPANY_VERIFICATION", fact.CaseId, recipients), ct);
     }
+
+    private sealed record RegistrationFact(Guid RegistrationId, Guid CompanyId, Guid ApplicantAccountId, BusinessRegistrationStatus Status, string? Reason);
+    /// <summary>The result of a registration review, told to its applicant by e-mail: an account that is not approved yet
+    /// has no notification inbox and no push. An approval is also kept in the inbox the applicant is about to get.</summary>
+    private async Task DeliverRegistrationAsync(OutboxMessage message, CancellationToken ct)
+    {
+        var fact = JsonSerializer.Deserialize<RegistrationFact>(message.Payload, RegistrationJson);
+        if (fact is null || fact.RegistrationId == Guid.Empty || fact.ApplicantAccountId == Guid.Empty)
+            throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == fact.CompanyId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+        if (fact.Status == BusinessRegistrationStatus.APPROVED)
+            await sender.SendInAppAsync(new InAppNotice(message.EventId, "BUSINESS_REGISTRATION_DECIDED", null, "Hồ sơ doanh nghiệp đã được duyệt", Clip($"Hồ sơ của {company.DisplayName} đã được duyệt. Bạn có thể tìm và xin gia nhập hiệp hội.", 1999), "BUSINESS_REGISTRATION", fact.RegistrationId, [fact.ApplicantAccountId]), ct);
+        if (await applicants.FindAsync(fact.ApplicantAccountId, ct) is not { } applicant)
+            return;
+        // A new request id is used only after the previous one failed, or stayed without a result for minutes because
+        // Notification stopped. A call whose answer was lost is asked again under the same id, and Notification returns
+        // its result instead of sending twice. One round sends at most one new email; the next one waits for the backoff.
+        for (var attempt = 0; attempt <= message.RetryCount; attempt++)
+        {
+            // Never start a call that this claim may not outlive: another worker would take the message over.
+            if (message.LeaseUntil - clock.GetUtcNow() <= External.NotificationMembershipEventsClient.EmailWait)
+                break;
+            // A request for more information that was answered, cancelled or replaced by a newer one would only confuse the applicant.
+            if (fact.Status == BusinessRegistrationStatus.NEED_MORE_INFO && !await db.BusinessRegistrations.AnyAsync(x => x.RegistrationId == fact.RegistrationId && x.Status == fact.Status && x.ReviewedAt == message.OccurredAt, ct))
+                return;
+            var outcome = await sender.SendRegistrationEmailAsync(MembershipNotifications.DeterministicId($"registration-email:{message.EventId:D}:{attempt}"), applicant, company.DisplayName, fact.Status, fact.Reason, ct);
+            if (outcome == RegistrationEmailOutcome.Sent)
+                return;
+            if (outcome == RegistrationEmailOutcome.Failed)
+                break;
+        }
+        throw new BusinessException(503, "REGISTRATION_EMAIL_NOT_SENT");
+    }
+
+    private static readonly JsonSerializerOptions RegistrationJson = new(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
     private async Task DeliverAsync(OutboxMessage message, CancellationToken ct)
     {
@@ -159,6 +202,12 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         if (message.EventType == MembershipNotifications.VerificationUpdated)
         {
             await DeliverVerificationAsync(message, ct);
+            return;
+        }
+
+        if (message.EventType == MembershipNotifications.RegistrationDecided)
+        {
+            await DeliverRegistrationAsync(message, ct);
             return;
         }
 
@@ -188,6 +237,14 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
             case MembershipNotifications.Created when membership is not null:
                 (topic, title, objectType, objectId) = ("MEMBERSHIP_JOIN_DECISION", "Yêu cầu gia nhập đã được chấp nhận", "MEMBERSHIP", membership.MembershipId);
                 body = $"Hiệp hội đã chấp nhận {company.DisplayName} gia nhập. Hãy chọn gói hội viên và thanh toán để kích hoạt quyền hội viên.";
+                break;
+            case MembershipNotifications.JoinRequestedEvent when fact.ApplicationId is { } requestId:
+                var request = await db.MembershipApplications.AsNoTracking().SingleOrDefaultAsync(x => x.ApplicationId == requestId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+                // Withdrawn or decided before delivery: nothing is left to review.
+                if (request.Status != MembershipApplicationStatus.SUBMITTED)
+                    return;
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_STATUS_CHANGED", "Hồ sơ gia nhập mới", "MEMBERSHIP_APPLICATION", requestId);
+                body = $"{company.DisplayName} {(request.InvitationId is null ? "xin gia nhập hiệp hội" : "đã chấp nhận lời mời và gửi hồ sơ gia nhập")}." + (request.ExpiresAt is { } reviewBy ? $" Hãy xét duyệt trước {MembershipNotifications.Display(reviewBy)}." : "");
                 break;
             case MembershipNotifications.JoinRejectedEvent when fact.ApplicationId is { } applicationId:
                 var application = await db.MembershipApplications.AsNoTracking().SingleOrDefaultAsync(x => x.ApplicationId == applicationId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
@@ -220,7 +277,7 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         }
 
         body = Clip(new string (body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
-        if (message.EventType == MembershipNotifications.StatusChanged && fact.Action == "LEFT")
+        if (message.EventType == MembershipNotifications.JoinRequestedEvent || message.EventType == MembershipNotifications.StatusChanged && fact.Action == "LEFT")
         {
             var admins = await owners.AssociationAdminsAsync(fact.TenantId, ct);
             Rules.Require(admins.Count > 0, 503, "ASSOCIATION_ADMIN_LOOKUP_UNAVAILABLE");

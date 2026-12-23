@@ -1,0 +1,172 @@
+using System.Globalization;
+using System.Text;
+using BizConnect.InsightsAudit.Domain.Enums;
+
+namespace BizConnect.InsightsAudit.Application.Features.Audit;
+
+/// <summary>Stored codes whose Vietnamese label matches a search text.</summary>
+public sealed record AuditLabelMatch(string[] Actions, string[] Resources, AuditCategory[] Categories, string[] Results)
+{
+    public bool IsEmpty => Actions.Length + Resources.Length + Categories.Length + Results.Length == 0;
+}
+
+/// <summary>
+/// Vietnamese names of the audited codes, the same ones the Web shows (insights/model/auditLabels.ts). The Excel export
+/// prints them and the search box looks through them. A code without a label stays as it is.
+/// </summary>
+public static class AuditLabels
+{
+    private static string Label(IReadOnlyDictionary<string, string> labels, string code) => labels.GetValueOrDefault(code, code);
+
+    public static string Category(AuditCategory code) => Label(Categories, code.ToString());
+    public static string Resource(string code) => Label(Resources, code);
+    public static string Result(string code) => Label(Results, code);
+    public static string Actor(AuditActorType code) => Label(Actors, code.ToString());
+
+    /// <summary>
+    /// The stored codes whose Vietnamese label contains the text a person typed. The accents typed are respected first;
+    /// when nothing matches, the text is compared without accents ("xuat nhat ky").
+    /// </summary>
+    public static AuditLabelMatch Find(string text)
+    {
+        var typed = Lower(text);
+        var exact = Find(label => Lower(label).Contains(typed, StringComparison.Ordinal));
+        if (!exact.IsEmpty) return exact;
+        var plain = Plain(text);
+        return Find(label => Plain(label).Contains(plain, StringComparison.Ordinal));
+    }
+
+    private static AuditLabelMatch Find(Func<string, bool> matches) => new(
+        Actions.Where(x => matches(x.Value)).Select(x => x.Key)
+            .Concat(from resource in Resources.Keys from state in States.Keys
+                    let code = resource + "_" + state
+                    where !Actions.ContainsKey(code) && matches(Action(code)) select code).ToArray(),
+        Resources.Where(x => matches(x.Value)).Select(x => x.Key).ToArray(),
+        Categories.Where(x => matches(x.Value)).Select(x => Enum.Parse<AuditCategory>(x.Key)).ToArray(),
+        Results.Where(x => matches(x.Value)).Select(x => x.Key).ToArray());
+
+    private static string Lower(string text) => text.Trim().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+    private static string Plain(string text) => string.Concat(Lower(text).Normalize(NormalizationForm.FormD)
+        .Where(x => CharUnicodeInfo.GetUnicodeCategory(x) != UnicodeCategory.NonSpacingMark)).Replace('đ', 'd');
+
+    /// <summary>A named action, else "Resource: status" for state changes such as Invoice_PAID.</summary>
+    public static string Action(string code)
+    {
+        if (Actions.TryGetValue(code, out var label)) return label;
+        var cut = code.IndexOf('_');
+        return cut > 0 && Resources.TryGetValue(code[..cut], out var resource) && States.TryGetValue(code[(cut + 1)..], out var state)
+            ? $"{resource}: {state}" : code;
+    }
+
+    private static readonly Dictionary<string, string> Categories = new()
+    {
+        ["SECURITY"] = "Bảo mật", ["BUSINESS"] = "Hoạt động nghiệp vụ", ["ADMIN"] = "Quản lý hệ thống và hiệp hội",
+        ["PAYMENT"] = "Thanh toán", ["PRIVILEGED_ACCESS"] = "Truy cập bằng quyền quản trị"
+    };
+    private static readonly Dictionary<string, string> Results = new()
+    {
+        ["SUCCESS"] = "Thành công", ["FAILURE"] = "Thất bại", ["DENIED"] = "Bị từ chối"
+    };
+    private static readonly Dictionary<string, string> Actors = new()
+    {
+        ["ACCOUNT"] = "Tài khoản", ["SYSTEM"] = "Hệ thống", ["PROVIDER"] = "Dịch vụ tích hợp"
+    };
+    private static readonly Dictionary<string, string> Resources = new()
+    {
+        ["Account"] = "Tài khoản", ["ACCOUNT"] = "Tài khoản", ["AccountRoleAssignment"] = "Phân quyền tài khoản", ["Role"] = "Vai trò",
+        ["Tenant"] = "Hiệp hội", ["Company"] = "Doanh nghiệp", ["Membership"] = "Hội viên", ["Invoice"] = "Hóa đơn",
+        ["PayoutAccount"] = "Tài khoản nhận tiền", ["Connection"] = "Kết nối", ["Meeting"] = "Lịch hẹn",
+        ["BusinessNeed"] = "Bài đăng B2B", ["Event"] = "Sự kiện", ["VotingSession"] = "Biểu quyết",
+        ["ExportJob"] = "Yêu cầu xuất tệp", ["Insights"] = "Nhật ký hoạt động",
+        ["MeasurementUnit"] = "Đơn vị tính", ["ProductCategory"] = "Danh mục sản phẩm", ["Industry"] = "Ngành nghề",
+        ["PlatformPlan"] = "Gói nền tảng", ["PlatformFeature"] = "Tính năng gói nền tảng", ["PlatformQuota"] = "Hạn mức gói nền tảng",
+        ["AiProvider"] = "Nhà cung cấp AI", ["AiModel"] = "Mô hình AI", ["AiUsagePolicy"] = "Chính sách sử dụng AI", ["AiRuntime"] = "Mô hình AI đang phục vụ",
+        ["EngagementModel"] = "Mô hình phân loại hội viên", ["MembershipPackage"] = "Gói hội viên", ["Article"] = "Tin tức",
+        ["EventRegistration"] = "Đăng ký sự kiện"
+    };
+    private static readonly Dictionary<string, string> States = new()
+    {
+        ["ACTIVE"] = "hoạt động", ["PENDING"] = "chờ xử lý", ["PROVISIONING"] = "đang khởi tạo", ["SUSPENDED"] = "tạm đình chỉ",
+        ["CLOSING"] = "đang đóng", ["CLOSED"] = "đã đóng", ["EXPIRED"] = "hết hạn", ["PENDING_PAYMENT"] = "chờ thanh toán",
+        ["DRAFT"] = "nháp", ["ISSUED"] = "đã phát hành", ["PAID"] = "đã thanh toán", ["VOID"] = "đã hủy",
+        ["CANCELLED"] = "đã hủy", ["CONNECTED"] = "đã kết nối", ["BLOCKED"] = "đã chặn", ["DECLINED"] = "bị từ chối",
+        ["CONFIRMED"] = "đã xác nhận", ["SUBMITTED"] = "đã gửi duyệt", ["APPROVED"] = "đã duyệt", ["REJECTED"] = "bị từ chối",
+        ["WITHDRAWN"] = "đã rút", ["LOCKED"] = "đã khóa", ["UNLOCKED"] = "đã mở khóa",
+        ["CREATED"] = "thêm mới", ["UPDATED"] = "cập nhật", ["DELETED"] = "xóa"
+    };
+    private static readonly Dictionary<string, string> Actions = new()
+    {
+        // Security (IAM)
+        ["AccountRegistered"] = "Tạo tài khoản", ["AccountEmailVerified"] = "Xác minh email",
+        ["AccountLoggedIn"] = "Đăng nhập", ["LOGIN_FAILED"] = "Đăng nhập thất bại",
+        ["AccountLocked"] = "Khóa tài khoản", ["AccountUnlocked"] = "Mở khóa tài khoản",
+        ["AccountTemporarilyLocked"] = "Khóa tạm thời do đăng nhập sai", ["AccountSuspended"] = "Tạm ngưng tài khoản",
+        ["AccountDeactivated"] = "Vô hiệu hóa tài khoản", ["AccountReactivated"] = "Kích hoạt lại tài khoản",
+        ["PasswordChanged"] = "Đổi mật khẩu", ["PasswordResetRequested"] = "Yêu cầu đặt lại mật khẩu",
+        ["PasswordResetCompleted"] = "Đặt lại mật khẩu", ["MfaEnabled"] = "Bật xác thực hai lớp",
+        ["MfaDisabled"] = "Tắt xác thực hai lớp", ["MfaResetCompleted"] = "Đặt lại xác thực hai lớp",
+        ["MfaMandatoryEnrollmentCompleted"] = "Hoàn tất xác thực hai lớp bắt buộc",
+        ["MfaRecoveryCodeUsed"] = "Dùng mã khôi phục xác thực hai lớp", ["MfaRecoveryCodesRegenerated"] = "Tạo lại mã khôi phục",
+        ["AllSessionsRevoked"] = "Đăng xuất mọi thiết bị", ["SessionRevoked"] = "Kết thúc một phiên đăng nhập",
+        ["DeviceRevoked"] = "Gỡ một thiết bị", ["RefreshTokenReuseDetected"] = "Phát hiện dùng lại phiên cũ",
+        ["SystemRoleAssignmentGranted"] = "Cấp vai trò hệ thống", ["SystemRoleAssignmentRevoked"] = "Thu hồi vai trò hệ thống",
+        ["RoleAssignmentGranted"] = "Cấp vai trò", ["RoleAssignmentRevoked"] = "Thu hồi vai trò",
+        ["CustomRoleCreated"] = "Tạo vai trò", ["CustomRoleUpdated"] = "Sửa vai trò",
+        ["CustomRoleActivated"] = "Bật vai trò", ["CustomRoleDeactivated"] = "Tắt vai trò",
+        ["RolePermissionsChanged"] = "Đổi quyền của vai trò",
+        ["AccountHandedOver"] = "Bàn giao tài khoản", ["AccountSessionsForceRevoked"] = "Buộc đăng xuất tài khoản",
+        ["SuperAdminBootstrapped"] = "Khởi tạo tài khoản quản trị nền tảng",
+        // Associations and administration
+        ["TENANT_CREATED"] = "Tạo hiệp hội", ["Tenant_PENDING"] = "Hiệp hội chờ duyệt",
+        ["Tenant_PROVISIONING"] = "Đang khởi tạo hiệp hội", ["Tenant_ACTIVE"] = "Hiệp hội chuyển sang hoạt động",
+        ["Tenant_PENDING_PAYMENT"] = "Hiệp hội chờ thanh toán", ["Tenant_EXPIRED"] = "Hiệp hội hết kỳ đăng ký",
+        ["Tenant_SUSPENDED"] = "Tạm đình chỉ hiệp hội", ["Tenant_CLOSING"] = "Bắt đầu đóng hiệp hội",
+        ["Tenant_CLOSED"] = "Đóng hiệp hội", ["PayoutAccount_SUBMITTED"] = "Gửi tài khoản nhận tiền để duyệt",
+        ["PayoutAccount_APPROVED"] = "Duyệt tài khoản nhận tiền", ["PayoutAccount_REJECTED"] = "Từ chối tài khoản nhận tiền",
+        ["PayoutAccount_WITHDRAWN"] = "Rút yêu cầu tài khoản nhận tiền", ["PayoutAccount_LOCKED"] = "Khóa tài khoản nhận tiền",
+        ["PayoutAccount_UNLOCKED"] = "Mở khóa tài khoản nhận tiền",
+        ["AUDIT_SEARCH"] = "Truy cập nhật ký hiệp hội bằng quyền quản trị nền tảng",
+        ["REPORT_EXPORT_REQUEST"] = "Yêu cầu xuất báo cáo", ["AUDIT_EXPORT_REQUEST"] = "Yêu cầu xuất nhật ký",
+        // Business: companies, memberships, B2B and community
+        ["BUSINESS_REGISTRATION_APPROVED"] = "Duyệt đăng ký doanh nghiệp", ["MEMBERSHIP_APPROVED"] = "Duyệt hội viên",
+        ["ACTIVATED"] = "Kích hoạt hội viên", ["APPROVED_PENDING_FEE"] = "Chấp nhận gia nhập, chờ mua gói",
+        ["REJOINED_PENDING_FEE"] = "Chấp nhận gia nhập lại, chờ mua gói", ["PACKAGE_PAID_ACTIVATION_DEFERRED"] = "Đã thanh toán gói, chờ kích hoạt",
+        ["PACKAGE_PAID"] = "Đã thanh toán gói", ["PACKAGE_TERM_STARTED"] = "Bắt đầu kỳ gói đã trả trước",
+        ["PACKAGE_APPLIED_IMMEDIATELY"] = "Áp dụng gói ngay, kết thúc sớm kỳ cũ", ["PACKAGE_VOID"] = "Hủy yêu cầu mua hoặc gia hạn gói",
+        ["PACKAGE_TERM_ENDED"] = "Kỳ gói kết thúc", ["SUSPENDED"] = "Tạm ngưng hội viên", ["RESTORED"] = "Khôi phục hội viên",
+        ["TERMINATED"] = "Chấm dứt tư cách hội viên", ["LEFT"] = "Doanh nghiệp rời hiệp hội", ["UNIT_LEFT"] = "Doanh nghiệp rời hiệp hội",
+        ["LEGACY_REQUEST_ARCHIVED"] = "Lưu trữ yêu cầu cũ",
+        ["Connection_PENDING"] = "Gửi lời mời kết nối", ["Connection_CONNECTED"] = "Chấp nhận kết nối",
+        ["Connection_CANCELLED"] = "Hủy lời mời kết nối", ["Connection_DECLINED"] = "Từ chối lời mời kết nối",
+        ["Connection_CLOSED"] = "Kết thúc kết nối", ["Connection_BLOCKED"] = "Chặn doanh nghiệp",
+        ["Meeting_CREATED"] = "Đề xuất lịch hẹn", ["Meeting_RESCHEDULED"] = "Đổi lịch hẹn",
+        ["Meeting_CONFIRMED"] = "Xác nhận lịch hẹn", ["Meeting_CANCELLED"] = "Hủy lịch hẹn",
+        ["Meeting_DECLINED"] = "Từ chối lịch hẹn", ["Meeting_COMPLETED"] = "Hoàn thành lịch hẹn", ["Meeting_EXPIRED"] = "Lịch hẹn quá giờ, chưa được xác nhận",
+        ["Attendance_REVOKED"] = "Hủy điểm danh thủ công",
+        ["EventCreated"] = "Tạo sự kiện", ["AttendanceRecorded"] = "Ghi nhận tham dự sự kiện", ["VOTING_OPENED"] = "Mở biểu quyết",
+        // Shared catalogues and platform settings (Super Admin)
+        ["MeasurementUnit_CREATED"] = "Thêm đơn vị tính", ["MeasurementUnit_UPDATED"] = "Sửa đơn vị tính", ["MeasurementUnit_DELETED"] = "Xóa đơn vị tính",
+        ["ProductCategory_CREATED"] = "Thêm danh mục sản phẩm", ["ProductCategory_UPDATED"] = "Sửa danh mục sản phẩm", ["ProductCategory_DELETED"] = "Xóa danh mục sản phẩm",
+        ["Industry_CREATED"] = "Thêm ngành nghề", ["Industry_UPDATED"] = "Sửa ngành nghề", ["Industry_DELETED"] = "Xóa ngành nghề",
+        ["PlatformPlan_CREATED"] = "Tạo gói nền tảng", ["PlatformPlan_UPDATED"] = "Sửa gói nền tảng",
+        ["PlatformFeature_CREATED"] = "Thêm tính năng gói nền tảng", ["PlatformFeature_UPDATED"] = "Sửa tính năng gói nền tảng", ["PlatformFeature_DELETED"] = "Xóa tính năng gói nền tảng",
+        ["PlatformQuota_CREATED"] = "Thêm hạn mức gói nền tảng", ["PlatformQuota_UPDATED"] = "Sửa hạn mức gói nền tảng", ["PlatformQuota_DELETED"] = "Xóa hạn mức gói nền tảng",
+        ["AiProvider_UPDATED"] = "Lưu nhà cung cấp AI", ["AiProvider_DELETED"] = "Xóa nhà cung cấp AI",
+        ["AiModel_UPDATED"] = "Lưu mô hình AI", ["AiModel_DELETED"] = "Xóa mô hình AI", ["AiUsagePolicy_UPDATED"] = "Sửa chính sách sử dụng AI",
+        ["AiRuntime_UPDATED"] = "Đổi mô hình AI đang phục vụ",
+        ["EngagementModel_TRAINED"] = "Huấn luyện mô hình phân loại hội viên", ["EngagementModel_ACTIVATED"] = "Kích hoạt mô hình phân loại hội viên",
+        ["EngagementModel_THRESHOLD_CHANGED"] = "Đổi ngưỡng mô hình phân loại hội viên",
+        // Association settings and news (Association Admin)
+        ["MembershipPackage_CREATED"] = "Tạo gói hội viên", ["MembershipPackage_UPDATED"] = "Sửa gói hội viên",
+        ["MembershipPackage_ACTIVATED"] = "Mở bán gói hội viên", ["MembershipPackage_DEACTIVATED"] = "Ngừng bán gói hội viên",
+        ["Article_PUBLISHED"] = "Xuất bản tin tức", ["Article_ARCHIVED"] = "Lưu trữ tin tức", ["Article_RESTORED"] = "Khôi phục tin tức",
+        ["Article_DELETED"] = "Xóa vĩnh viễn tin tức", ["Article_DUPLICATED"] = "Tạo bản sao tin tức",
+        ["EventFeeRefund_RECORDED"] = "Ghi nhận đã hoàn phí sự kiện", ["EventFeeRefund_REVOKED"] = "Bỏ ghi nhận hoàn phí sự kiện",
+        ["EventFeeRefund_RECORDED_BY_PLATFORM"] = "Nền tảng ghi nhận đã hoàn phí sự kiện thay hiệp hội",
+        ["Event_CANCELLED_BY_PLATFORM"] = "Nền tảng hủy sự kiện thay hiệp hội",
+        ["Event_OUTCOME_PENDING"] = "Sự kiện chờ xác nhận đã tổ chức hay chưa", ["Event_CONFIRMED_HELD"] = "Xác nhận sự kiện đã tổ chức",
+        // Payments
+        ["Invoice_DRAFT"] = "Tạo hóa đơn nháp", ["Invoice_ISSUED"] = "Phát hành hóa đơn",
+        ["Invoice_PAID"] = "Hóa đơn được thanh toán", ["Invoice_VOID"] = "Hủy hóa đơn"
+    };
+}

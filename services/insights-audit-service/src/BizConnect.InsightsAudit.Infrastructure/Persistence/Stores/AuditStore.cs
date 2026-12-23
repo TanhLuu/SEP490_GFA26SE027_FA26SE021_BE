@@ -147,7 +147,7 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
         // Tenant callers always pass their explicit tenant after handler authorization.
         var query = db.AuditEvents.AsNoTracking().Where(x => (tenant == null || x.TenantId == tenant) && x.OccurredAt >= f.Start && x.OccurredAt < f.End);
         // Older collector runs may have copied private B2B blocks. Keep the immutable
-        // evidence internally, but exclude it from both audit pages and CSV exports.
+        // evidence internally, but exclude it from both audit pages and Excel exports.
         query = query.Where(x => !(x.ResourceType == "Connection" && x.Action == "Connection_BLOCKED" &&
             db.Inbox.Any(i => i.EventId == x.AuditEventId && i.ProducerService == "b2b-networking-service")));
         if (f.Category is not null)
@@ -172,8 +172,11 @@ public sealed class AuditStore(InsightsAuditDbContext db, TimeProvider clock, IC
             var text = f.Search.Trim().ToLowerInvariant();
             var identity = Guid.TryParse(text, out var parsed) ? (Guid?)parsed : null;
             var categories = Enum.GetValues<AuditCategory>().Where(c => c.ToString().Contains(text, StringComparison.OrdinalIgnoreCase)).ToArray();
-            // Shared by paged reads and CSV jobs; apply before pagination and counting.
+            // What people read on screen are Vietnamese labels, so the text is also looked up there.
+            var labels = AuditLabels.Find(text);
+            // Shared by paged reads and Excel jobs; apply before pagination and counting.
             query = query.Where(x => x.Action.ToLower().Contains(text) || x.ResourceType.ToLower().Contains(text) ||
+                labels.Actions.Contains(x.Action) || labels.Resources.Contains(x.ResourceType) || labels.Categories.Contains(x.Category) || labels.Results.Contains(x.Result) ||
                 categories.Contains(x.Category) || x.Result.ToLower().Contains(text) ||
                 (x.IpAddress != null && x.IpAddress.ToLower().Contains(text)) ||
                 (identity != null && (x.AuditEventId == identity || x.ActorId == identity ||

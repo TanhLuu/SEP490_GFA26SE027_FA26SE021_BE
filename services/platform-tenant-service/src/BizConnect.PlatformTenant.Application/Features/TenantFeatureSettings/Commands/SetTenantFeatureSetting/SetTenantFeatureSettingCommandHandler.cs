@@ -7,7 +7,7 @@ using BizConnect.PlatformTenant.Application.Common;
 using Microsoft.Extensions.Logging;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantFeatureSettings.Commands.SetTenantFeatureSetting;
-public sealed class SetTenantFeatureSettingCommandHandler(ITenantOperationsReader reader, ITenantOperationsWriter writer, ICurrentAccount account, TimeProvider timeProvider, TenantOperationsActions tenantOperationsActions, ILogger<SetTenantFeatureSettingCommandHandler> logger) : TenantOperationsContext(reader, writer), IRequestHandler<SetTenantFeatureSettingCommand, EffectiveFeatureResponse>
+public sealed class SetTenantFeatureSettingCommandHandler(ITenantOperationsReader reader, ITenantOperationsWriter writer, ICurrentAccount account, TimeProvider timeProvider, TenantOperationsActions tenantOperationsActions, ILogger<SetTenantFeatureSettingCommandHandler> logger) : IRequestHandler<SetTenantFeatureSettingCommand, EffectiveFeatureResponse>
 {
     public async Task<EffectiveFeatureResponse> Handle(SetTenantFeatureSettingCommand message, CancellationToken cancellationToken)
     {
@@ -24,7 +24,7 @@ public sealed class SetTenantFeatureSettingCommandHandler(ITenantOperationsReade
         var at = timeProvider.GetUtcNow();
         {
             if (ImplementedCatalog.Definition.Features.Any(f => f.Code == featureCode && f.IsCore))
-                throw new ApplicationValidationException("Basic membership access cannot be disabled.");
+                throw new ApplicationValidationException("A basic feature is part of every plan and cannot be disabled.");
             var result = await writer.InLockAsync(tenantId, async locked =>
             {
                 // Serialize preference writes with lifecycle/subscription changes on this tenant.

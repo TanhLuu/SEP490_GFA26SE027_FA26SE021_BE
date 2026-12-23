@@ -55,19 +55,19 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         return query.SingleOrDefaultAsync(ct);
     }
 
-    public async Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct)
+    public async Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct, string? search = null)
     {
         if (tenantId is { } scoped)
-            return await scope.InTenant(scoped, () => InvitationsCoreAsync(tenantId, companyId, status, page, pageSize, now, ct));
+            return await scope.InTenant(scoped, () => InvitationsCoreAsync(tenantId, companyId, status, page, pageSize, now, ct, search));
         if (!scope.Unscoped || scope.Owner is not null)
-            return await scope.InOwner(() => InvitationsCoreAsync(tenantId, companyId, status, page, pageSize, now, ct));
+            return await scope.InOwner(() => InvitationsCoreAsync(tenantId, companyId, status, page, pageSize, now, ct, search));
         // One company's invitations from every association, merged in the listing order before paging.
         var items = new List<MembershipInvitation>();
         var total = 0;
         foreach (var tenant in await scope.TenantsAsync(ct))
             using (TenantData.ForTenant(tenant))
             {
-                var part = await InvitationsCoreAsync(tenantId, companyId, status, 1, page * pageSize, now, ct);
+                var part = await InvitationsCoreAsync(tenantId, companyId, status, 1, page * pageSize, now, ct, search);
                 items.AddRange(part.Items);
                 total += part.Total;
             }
@@ -75,7 +75,7 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         return new(items.OrderByDescending(x => x.CreatedAt).ThenBy(x => CompanyStore.Key(x.InvitationId), StringComparer.Ordinal).Skip((page - 1) * pageSize).Take(pageSize).ToArray(), page, pageSize, total);
     }
 
-    private async Task<MembershipPage<MembershipInvitation>> InvitationsCoreAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct)
+    private async Task<MembershipPage<MembershipInvitation>> InvitationsCoreAsync(Guid? tenantId, Guid? companyId, MembershipInvitationStatus? status, int page, int pageSize, DateTimeOffset now, CancellationToken ct, string? search)
     {
         var query = db.MembershipInvitations.AsNoTracking().AsQueryable();
         if (tenantId is not null)
@@ -90,6 +90,12 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
             query = query.Where(x => x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt > now);
         else if (status is not null)
             query = query.Where(x => x.Status == status);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var named = CompaniesNamed(search);
+            query = query.Where(x => named.Contains(x.CompanyId));
+        }
+
         var total = await query.CountAsync(ct);
         return new(await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.InvitationId).Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct), page, pageSize, total);
     }
@@ -98,9 +104,13 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
     // PostgreSQL translate also removes decomposed Vietnamese tone marks (extra source characters).
     private const string Accents = "àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ\u0300\u0301\u0303\u0309\u0323\u0302\u0306\u031B";
     private const string Plain = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydaaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
-    private static string SearchTerm(string value) => new string(value.Trim().Normalize(System.Text.NormalizationForm.FormD)
-        .Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark)
-        .ToArray()).ToLowerInvariant().Replace('đ', 'd');
+    /// <summary>Companies whose display or legal name contains the text, ignoring letter case and tone marks.</summary>
+    private IQueryable<Guid> CompaniesNamed(string search)
+    {
+        var term = SearchText.Fold(search);
+        return db.Companies.Where(c => CompanyMembershipDbContext.Translate(c.DisplayName, Accents, Plain).ToLower().Contains(term) ||
+            CompanyMembershipDbContext.Translate(c.LegalName, Accents, Plain).ToLower().Contains(term)).Select(c => c.CompanyId);
+    }
 
     public Task<MembershipPage<Membership>> MembersAsync(Guid tenantId, MembershipStatus? status, DateTimeOffset? endsBefore,
         string? search, int page, int size, CancellationToken ct) => scope.InTenant(tenantId, async () =>
@@ -110,13 +120,11 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         if (endsBefore.HasValue) query = query.Where(m => m.EndsAt <= endsBefore);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = SearchTerm(search);
-            query = query.Where(m => db.Companies.Any(c => c.CompanyId == m.CompanyId &&
-                (CompanyMembershipDbContext.Translate(c.DisplayName, Accents, Plain).ToLower().Contains(term) ||
-                 CompanyMembershipDbContext.Translate(c.LegalName, Accents, Plain).ToLower().Contains(term))));
+            var named = CompaniesNamed(search);
+            query = query.Where(m => named.Contains(m.CompanyId));
         }
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(m => m.MembershipId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
+        var items = await query.OrderByDescending(m => m.CreatedAt).ThenBy(m => m.MembershipId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
         return new MembershipPage<Membership>(items, page, size, total);
     });
 
@@ -127,7 +135,7 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         if (billingCycle != null) query = query.Where(x => x.BillingCycle == billingCycle);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = SearchTerm(search);
+            var term = SearchText.Fold(search);
             query = query.Where(x => CompanyMembershipDbContext.Translate(x.Name, Accents, Plain).ToLower().Contains(term) ||
                 x.Code.ToLower().Contains(term));
         }
@@ -150,8 +158,9 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
             query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var taxIndex = CompanyPersonalData.Index(search.Trim());
-            query = query.Where(x => db.Companies.Any(c => c.CompanyId == x.CompanyId && (EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex || c.LegalName.Contains(search) || c.DisplayName.Contains(search))));
+            var taxIndex = CompanyPersonalData.SearchIndex(search);
+            var named = CompaniesNamed(search);
+            query = query.Where(x => named.Contains(x.CompanyId) || db.Companies.Any(c => c.CompanyId == x.CompanyId && EF.Property<string>(c, CompanyPersonalData.TaxIdIndex) == taxIndex));
         }
 
         var total = await query.CountAsync(ct);

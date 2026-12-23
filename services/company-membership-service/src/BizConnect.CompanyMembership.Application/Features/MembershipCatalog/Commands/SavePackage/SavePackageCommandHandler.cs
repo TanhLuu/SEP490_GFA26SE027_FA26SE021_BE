@@ -2,12 +2,13 @@ using BizConnect.CompanyMembership.Domain.Entities;
 using MediatR;
 
 using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using BizConnect.CompanyMembership.Application.Features.MembershipCatalog;
 using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Domain.Rules;
 namespace BizConnect.CompanyMembership.Application.Features.MembershipCatalog.Commands.SavePackage;
-public sealed class SavePackageCommandHandler(MembershipCatalogActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IPlatformMembershipQuota? platformQuota = null) : IRequestHandler<SavePackageCommand, MembershipPackageView>
+public sealed class SavePackageCommandHandler(MembershipCatalogActions actions, ICompanyDataStore store, IBusinessActor actor, TimeProvider clock, IBillingMembershipFeeClient billing, IPlatformMembershipQuota? platformQuota = null) : IRequestHandler<SavePackageCommand, MembershipPackageView>
 {
     public async Task<MembershipPackageView> Handle(SavePackageCommand request, CancellationToken cancellationToken)
     {
@@ -35,6 +36,7 @@ public sealed class SavePackageCommandHandler(MembershipCatalogActions actions, 
             }
 
             : await actions.PackageAsync(tenantId, id.Value, ct);
+            Rules.Require(await store.FindAsync<MembershipPackage>(x => x.TenantId == tenantId && x.Code == input.Code && x.PackageId != package.PackageId, ct) is null, 409, "PACKAGE_CODE_ALREADY_EXISTS");
             Rules.Require(input.Price > 0 && input.Price <= 9999999999999999m && decimal.Round(input.Price, 2) == input.Price, 400, "INVALID_PACKAGE_PRICE");
             Rules.Require(input.BillingCycle is "MONTHLY" or "YEARLY", 400, "INVALID_PACKAGE_CYCLE");
             Rules.Require(MembershipPackagePromotionRules.Payable(input.Price), 400, "PACKAGE_PRICE_OUT_OF_RANGE");
@@ -83,7 +85,13 @@ public sealed class SavePackageCommandHandler(MembershipCatalogActions actions, 
             package.Description = input.Description;
             package.UpdatedAt = now;
             if (id is null)
+            {
+                // Every package has a price: without an account that can receive it, the package is kept off sale.
+                if (!await billing.CanReceiveAsync(tenantId, ct))
+                    package.Status = ActiveStatus.INACTIVE;
                 store.Add(package);
+            }
+
             await store.SaveAsync(ct);
             return package;
         }, ct);

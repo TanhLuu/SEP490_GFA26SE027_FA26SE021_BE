@@ -70,14 +70,15 @@ public sealed class EnforceAssociationDocumentsCommandHandlerTests
 
     [Trait("Type", "N")]
     [Fact]
-    public async Task OverdueNoticeDoesNotSuspend()
+    public async Task OverdueNoticeClosesWithoutSuspending()
     {
         _requirements.Types[0] = new("ESTABLISHMENT", "Establishment decision", null, false);
-        OverdueRequest(AssociationVerificationSeverity.NOTICE);
+        var row = OverdueRequest(AssociationVerificationSeverity.NOTICE);
 
         var result = await Enforce();
 
-        Assert.Equal(AssociationDocumentEnforcement.None, result);
+        Assert.Equal(AssociationDocumentEnforcement.Withdrawn, result);
+        Assert.Equal((AssociationVerificationStatus.CANCELLED, EnforceAssociationDocumentsCommandHandler.ExpiredReason), (row.Status, row.DecisionReason));
         Assert.Equal(TenantStatus.ACTIVE, _w.Store.Tenant.Status);
     }
 

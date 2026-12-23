@@ -13,18 +13,21 @@ public sealed class PackagePaymentSynchronizationWorker(IServiceScopeFactory sco
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var offset = 0;
+        // One position per association: a busy one must not make the next skip its own purchases.
+        var offsets = new Dictionary<TenantDataScope, int>();
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 await tenants.ForEachAsync(async _ =>
                 {
+                    var association = TenantData.Current;
+                    var offset = offsets.GetValueOrDefault(association);
                     Guid[] pending;
                     await using (var scope = scopes.CreateAsyncScope())
                         pending = await scope.ServiceProvider.GetRequiredService<MediatR.ISender>().Send(new BizConnect.CompanyMembership.Application.Features.MembershipMaintenance.Queries.ListPendingPayments.ListPendingPaymentsQuery(offset), stoppingToken);
                     // Rotate past unpaid/deferred rows so they cannot starve later paid purchases.
-                    offset = pending.Length < 50 ? 0 : offset + pending.Length;
+                    offsets[association] = pending.Length < 50 ? 0 : offset + pending.Length;
                     foreach (var id in pending)
                     {
                         await using var scope = scopes.CreateAsyncScope();

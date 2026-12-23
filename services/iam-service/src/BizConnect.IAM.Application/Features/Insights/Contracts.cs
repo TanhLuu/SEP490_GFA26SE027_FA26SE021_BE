@@ -13,8 +13,8 @@ public sealed record EngagementSignals(Guid TenantId,Guid CompanyId,DateTimeOffs
 /// <summary>Current association administrators of a tenant, for engagement-risk notices; account ids only.</summary>
 public sealed record TenantAdministrators(Guid TenantId,IReadOnlyList<Guid> AccountIds);
 
-/// <summary>Who performed an audited action, for the association reading its own activity log. A platform administrator
-/// is reported as PLATFORM without a name; any other account by its display name. Unknown ids are left out.</summary>
+/// <summary>Who performed an audited action, for the reader of an activity log. An association sees a platform administrator
+/// as PLATFORM without a name; any other account by its display name. Unknown ids are left out.</summary>
 public sealed record AuditActorName(Guid AccountId,string Kind,string? DisplayName);
 
 public interface IInsightsReader {
@@ -25,4 +25,4 @@ public interface IEngagementSignalReader { Task<EngagementSignals> ReadAsync(Get
 
 public interface ITenantAdministratorReader { Task<TenantAdministrators> ReadAsync(Guid tenant,CancellationToken ct); }
 
-public interface IAuditActorNameReader { Task<IReadOnlyList<AuditActorName>> ReadAsync(IReadOnlyCollection<Guid> accounts,CancellationToken ct); }
+public interface IAuditActorNameReader { Task<IReadOnlyList<AuditActorName>> ReadAsync(IReadOnlyCollection<Guid> accounts,bool namePlatform,CancellationToken ct); }

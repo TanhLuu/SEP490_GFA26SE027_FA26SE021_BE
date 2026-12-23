@@ -86,7 +86,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueVoting.Add(new(TestData.Tenant, session.VotingSessionId));
         var unit = new TestUnit();
         var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, unit, store, clock,
-            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new SlowDirectory(clock, session.ClosesAt), new VotingBoundary());
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new SlowDirectory(clock, session.ClosesAt), new VotingBoundary(), new ActiveAssociation());
 
         await handler.Handle(new(), default);
         await handler.Handle(new(), default);
@@ -112,7 +112,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         store.DueEvents.AddRange([new(TestData.Tenant, first), new(TestData.Tenant, second)]);
         store.FailedEvent = first;
 
-        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary());
+        var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, new TestClock(), NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary(), new ActiveAssociation());
         var result = await handler.Handle(new(), default);
 
         Assert.Equal(3, result);
@@ -138,7 +138,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var start = new TestClock { Now = s.OpensAt };
         var logger = new RecordingLogger<AdvanceCommunityLifecycleCommandHandler>();
 
-        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, start, logger, new VotingBoundary(), new VotingBoundary()).Handle(new(), default);
+        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, start, logger, new VotingBoundary(), new VotingBoundary(), new ActiveAssociation()).Handle(new(), default);
 
         Assert.Equal((VotingSessionStatus.OPEN, s.OpensAt), (voting.Sessions[0].Status, voting.Sessions[0].EligibilitySnapshottedAt));
         Assert.Contains("VOTING_OPENED", Assert.Single(outbox.Messages).Payload);
@@ -162,7 +162,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var outbox = new TestUnit();
         var late = new TestClock { Now = s.ClosesAt.AddMinutes(5) };
 
-        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, late, NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary()).Handle(new(), default);
+        await new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, late, NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, new VotingBoundary(), new VotingBoundary(), new ActiveAssociation()).Handle(new(), default);
 
         var session = voting.Sessions[0];
         Assert.Equal((VotingSessionStatus.CANCELLED, VotingSessionRules.MissedStartReason, (DateTimeOffset?)null), (session.Status, session.CancellationReason, session.EligibilitySnapshottedAt));
@@ -190,7 +190,7 @@ public sealed class AdvanceCommunityLifecycleCommandHandlerTests
         var outbox = new TestUnit();
         var directory = new RetryDirectory();
         var handler = new AdvanceCommunityLifecycleCommandHandler(store, voting, outbox, store, clock,
-            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory, new VotingBoundary { Enabled = false });
+            NullLogger<AdvanceCommunityLifecycleCommandHandler>.Instance, directory, new VotingBoundary { Enabled = false }, new ActiveAssociation());
 
         await handler.Handle(new(), default);
 

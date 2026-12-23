@@ -7,6 +7,8 @@ using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Commands.Re
 using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Commands.RevokeEventFeeRefund;
 using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Queries.EventFeePayments;
 using BizConnect.BillingPayment.Application.Features.EventFeeRefunds.Queries.EventFeeRefundHistory;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts.Queries.GetTenantReceiving;
+using BizConnect.BillingPayment.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -47,6 +49,10 @@ public sealed class EventFeeInvoicesController(IMediator mediator, MediatR.IMedi
     /// <summary>Every refund statement of one registration, withdrawn ones with their reason.</summary>
     [HttpPost("refunds/history")]
     public Task<IReadOnlyList<EventFeeRefundHistoryView>> RefundHistory(EventFeeRefundHistoryRequest request, CancellationToken ct) => mediator.Send(new EventFeeRefundHistoryQuery(request), ct);
+
+    /// <summary>Whether the association can receive event fees now (approved account in use).</summary>
+    [HttpGet("receiving")]
+    public Task<TenantReceiving> Receiving([FromQuery] Guid tenantId, CancellationToken ct) => mediator.Send(new GetTenantReceivingQuery(InvoiceSourceType.EVENT_FEE, tenantId), ct);
 
     [HttpGet("invoices/by-source/{registrationId:guid}")]
     public async Task<InvoiceResultV1> BySource(Guid registrationId, [FromQuery] Guid tenantId, CancellationToken ct)

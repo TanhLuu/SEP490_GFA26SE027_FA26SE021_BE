@@ -88,7 +88,7 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             {
                 state = await payOs.QueryAsync(destination, OrderCode(intent), ct);
             }
-            catch (BillingException missing) when (missing.Code == "PAYOS_ORDER_NOT_FOUND" && intent.Status == PaymentIntentStatus.CREATED && string.IsNullOrWhiteSpace(intent.CheckoutUrl) && intent.ProviderSyncedAt is null && intent.ProviderAmountPaid is null or 0)
+            catch (BillingException missing) when (intent.Status == PaymentIntentStatus.CREATED && ConfirmedMissing(intent, missing))
             {
                 // The reservation survived an interrupted/failed create, but PayOS has no such order.
                 // Retry the same order under the invoice lock; never allocate a second payable order.
@@ -179,7 +179,9 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             }
             return PaymentRules.View(current);
         }, ct);
-        if (redirected)
+        // Closed here while PayOS was still creating the order: close it there too.
+        var orphaned = created.Accepted && view.Status is PaymentIntentStatus.CANCELLED or PaymentIntentStatus.EXPIRED;
+        if (redirected || orphaned)
         {
             try
             {
@@ -189,7 +191,8 @@ public sealed class PaymentCheckoutActions(IPaymentStore store, IPaymentConfigur
             {
                 // The link was never shown to anyone; it expires with the invoice deadline.
             }
-            throw new BillingException(409, "PAYOUT_BANK_ACCOUNT_CHANGED");
+            if (redirected)
+                throw new BillingException(409, "PAYOUT_BANK_ACCOUNT_CHANGED");
         }
         return new(view, view.Status == PaymentIntentStatus.PENDING ? payUrl : null);
     }

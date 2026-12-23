@@ -40,6 +40,8 @@ public sealed class HandOverAccountCommandHandler(IProvisioningLedger ledger, IP
             var now = clock.GetUtcNow();
             // Platform administrators are never handed over; each holds their own account.
             if (await lookups.HoldsSuperAdminAsync(id, cancel)) throw new IamException("SUPER_ADMIN_HANDOVER_FORBIDDEN", ErrorKind.Conflict);
+            // An association removes and adds its own Staff.
+            if ((await store.DetailAsync(id, now, cancel))?.IsStaff == true) throw new IamException("STAFF_HANDOVER_FORBIDDEN", ErrorKind.Conflict);
             if (await lookups.EmailTakenAsync(email, id, cancel)) throw new IamException("EMAIL_ALREADY_REGISTERED", ErrorKind.Conflict);
             var credential = await accounts.CredentialAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");
             var state = await accounts.SecurityAsync(id, cancel) ?? throw new IamException("ACCOUNT_NOT_ELIGIBLE");
@@ -67,7 +69,7 @@ public sealed class HandOverAccountCommandHandler(IProvisioningLedger ledger, IP
             return true;
         }, ct);
         bool accepted;
-        try { accepted = await sender.SendAdministratorWelcomeAsync(requestId, id, email, profile.DisplayName, password, ct); }
+        try { accepted = await sender.SendAccountHandoverAsync(requestId, id, email, profile.DisplayName, password, ct); }
         finally { password = null; }
         if (accepted) await lifecycle.RequestAsync(email, AccountActionTokenPurpose.EMAIL_VERIFICATION, ct);
         var detail = await store.DetailAsync(id, clock.GetUtcNow(), ct) ?? throw new IamException("ACCOUNT_NOT_FOUND", ErrorKind.NotFound);

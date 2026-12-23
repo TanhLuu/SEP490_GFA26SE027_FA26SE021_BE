@@ -45,21 +45,6 @@
       ]
     },
     {
-      "topicCode": "MEMBERSHIP_INVITATION",
-      "id": "63000000-0000-4000-8000-000000000004",
-      "code": "MEMBERSHIP_INVITATION_EMAIL",
-      "name": "Business membership invitation",
-      "versions": [
-        {
-          "id": "64000000-0000-4000-8000-000000000005",
-          "number": 1,
-          "channel": "EMAIL",
-          "subject": "Lời mời hội viên BizConnect",
-          "body": "<p>Xin chào {{displayName}}. Doanh nghiệp {{companyName}} có lời mời tham gia hiệp hội.</p><p><a href=\"{{actionUrl}}\">Đăng nhập để xem lời mời</a>. Chấp nhận lời mời chỉ tạo hồ sơ đăng ký; không tự kích hoạt hội viên.</p>"
-        }
-      ]
-    },
-    {
       "topicCode": "ASSOCIATION_ADMIN_WELCOME",
       "id": "63000000-0000-4000-8000-000000000005",
       "code": "ASSOCIATION_ADMIN_WELCOME_EMAIL",
@@ -75,6 +60,21 @@
       ]
     },
     {
+      "topicCode": "ASSOCIATION_ADMIN_WELCOME",
+      "id": "63000000-0000-4000-8000-000000000015",
+      "code": "ACCOUNT_HANDOVER_EMAIL",
+      "name": "Account handover",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000015",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Tài khoản BizConnect được bàn giao cho bạn",
+          "body": "<p>Xin chào {{displayName}}.</p><p>Quản trị nền tảng BizConnect đã bàn giao cho bạn một tài khoản đang dùng. Hiệp hội hoặc doanh nghiệp do tài khoản này quản lý vẫn giữ nguyên.</p><p>Mật khẩu tạm: <strong>{{temporaryPassword}}</strong></p><p>Cách bắt đầu:</p><ol><li>Nếu bạn quản trị hiệp hội, hãy <a href=\"{{actionUrl}}\">đăng nhập trên trang web BizConnect</a>. Nếu bạn đại diện doanh nghiệp, hãy đăng nhập trong ứng dụng BizConnect. Dùng email này và mật khẩu tạm.</li><li>Nhập mã xác minh được gửi trong một email riêng.</li><li>Đăng nhập lại và đặt mật khẩu mới.</li></ol><p>Nếu bạn không biết về việc bàn giao này, hãy bỏ qua email.</p>"
+        }
+      ]
+    },
+    {
       "topicCode": "MEMBERSHIP_RENEWAL_DUE",
       "id": "63000000-0000-4000-8000-000000000010",
       "code": "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",
@@ -86,6 +86,13 @@
           "channel": "EMAIL",
           "subject": "Gói hội viên sắp hết hạn",
           "body": "<p>Xin chào {{displayName}}. Gói hội viên của doanh nghiệp {{companyName}} sẽ hết hạn lúc {{expiresAt}}.</p><p><a href=\"{{actionUrl}}\">Đăng nhập để gia hạn</a>. Quyền hội viên chỉ được duy trì khi kỳ mới đã được thanh toán.</p>"
+        },
+        {
+          "id": "64000000-0000-4000-8000-000000000020",
+          "number": 2,
+          "channel": "EMAIL",
+          "subject": "Gói hội viên sắp hết hạn",
+          "body": "<p>Xin chào {{displayName}}. Gói hội viên của doanh nghiệp {{companyName}} sẽ hết hạn lúc {{expiresAt}}.</p><p>Vui lòng mở ứng dụng BizConnect để kiểm tra và gia hạn. Quyền hội viên chỉ được duy trì khi kỳ mới đã được thanh toán.</p>"
         }
       ]
     },
@@ -101,6 +108,51 @@
           "channel": "EMAIL",
           "subject": "Tài khoản nhân sự hiệp hội BizConnect",
           "body": "<p>Xin chào {{displayName}}.</p><p>{{inviterDisplayName}} đã tạo tài khoản nhân sự hiệp hội cho bạn với vai trò <strong>{{roleName}}</strong>.</p><p>Mật khẩu tạm: <strong>{{temporaryPassword}}</strong></p><p><a href=\"{{actionUrl}}\">Đăng nhập BizConnect</a> bằng email này và mật khẩu tạm. Bạn sẽ được yêu cầu đặt mật khẩu mới ngay ở lần đăng nhập đầu tiên.</p><p>Nếu bạn không biết về yêu cầu này, hãy bỏ qua email.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "BUSINESS_REGISTRATION_DECIDED",
+      "id": "63000000-0000-4000-8000-000000000012",
+      "code": "BUSINESS_REGISTRATION_APPROVED_EMAIL",
+      "name": "Business registration approved",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000012",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Hồ sơ doanh nghiệp đã được duyệt",
+          "body": "<p>Xin chào {{displayName}}. Hồ sơ đăng ký của doanh nghiệp {{companyName}} đã được duyệt.</p><p>Mở ứng dụng BizConnect để tìm hiệp hội và gửi yêu cầu gia nhập.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "BUSINESS_REGISTRATION_DECIDED",
+      "id": "63000000-0000-4000-8000-000000000013",
+      "code": "BUSINESS_REGISTRATION_MORE_INFO_EMAIL",
+      "name": "Business registration needs more information",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000013",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Hồ sơ doanh nghiệp cần bổ sung",
+          "body": "<p>Xin chào {{displayName}}. Hồ sơ đăng ký của doanh nghiệp {{companyName}} cần được bổ sung.</p><p>Nội dung cần bổ sung: {{reason}}</p><p>Mở ứng dụng BizConnect, vào Hồ sơ đăng ký để sửa rồi nộp lại chính hồ sơ này.</p>"
+        }
+      ]
+    },
+    {
+      "topicCode": "BUSINESS_REGISTRATION_DECIDED",
+      "id": "63000000-0000-4000-8000-000000000014",
+      "code": "BUSINESS_REGISTRATION_CANCELLED_EMAIL",
+      "name": "Business registration cancelled",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000014",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Hồ sơ đăng ký doanh nghiệp đã bị hủy",
+          "body": "<p>Xin chào {{displayName}}. Quản trị nền tảng đã hủy hồ sơ đăng ký của doanh nghiệp {{companyName}}.</p><p>Lý do: {{reason}}</p><p>Tài khoản của bạn vẫn dùng được. Bạn có thể mở ứng dụng BizConnect để tạo hồ sơ mới với thông tin đúng của doanh nghiệp mình.</p>"
         }
       ]
     }

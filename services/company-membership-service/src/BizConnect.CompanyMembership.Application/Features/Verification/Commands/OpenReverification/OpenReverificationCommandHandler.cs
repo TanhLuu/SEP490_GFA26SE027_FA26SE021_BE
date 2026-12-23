@@ -16,11 +16,9 @@ public sealed class OpenReverificationCommandHandler(CompanyVerificationActions 
         var input = request.Input;
         await actor.SuperAdminAsync(ct);
         var reason = CompanyVerificationActions.Text(input.Reason, 10, 2000, "VERIFICATION_REASON_REQUIRED");
-        Rules.Require(input.Severity is not null && Enum.IsDefined(input.Severity.Value), 400, "VERIFICATION_SEVERITY_REQUIRED");
-        Rules.Require(input.DueDays is >= 1 and <= CompanyVerificationRules.MaximumDueDays, 400, "VERIFICATION_DUE_DAYS_INVALID");
         var types = await actions.DocumentTypesAsync(input.DocumentTypes, ct);
-        // A request for a document every company must hold cannot be a mere reminder.
-        var severity = await actions.MandatoryAsync(types, ct) ? VerificationSeverity.SUSPEND : input.Severity;
+        // The documents alone decide whether an unanswered request suspends the company.
+        var severity = CompanyVerificationActions.Severity(types, await actions.RequiredTypesAsync(ct));
         return await store.SerializedAsync(companyId, async () =>
         {
             var company = await store.FindAsync<Company>(x => x.CompanyId == companyId && x.VerifiedAt != null, ct) ?? throw new BusinessException(404, "COMPANY_NOT_FOUND");
@@ -36,7 +34,7 @@ public sealed class OpenReverificationCommandHandler(CompanyVerificationActions 
                 Severity = severity,
                 Reason = reason,
                 RequestedDocumentTypes = types,
-                DueAt = now.AddDays(input.DueDays),
+                DueAt = now.AddDays(CompanyVerificationRules.DefaultDueDays),
                 DecisionReason = reason,
                 OpenedByAccountId = actor.AccountId,
                 CreatedAt = now,

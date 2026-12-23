@@ -86,6 +86,8 @@ public interface IEventBillingClient : IEventPaymentCancellation
 
     Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct);
     Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct);
+    /// <summary>Whether the association has an approved payout account in use, so event fees can be paid.</summary>
+    Task<bool> CanReceiveAsync(Guid tenant, CancellationToken ct);
 }
 
 public interface IEventFeeOutcomeSender
@@ -95,19 +97,27 @@ public interface IEventFeeOutcomeSender
 
 public sealed record EventUpdateRequest(long Version, EventConfiguration Configuration);
 public sealed record EventVersionRequest(long Version);
+
+/// <summary>Audit log actions that decide how a paid event that ended during a suspension finishes.</summary>
+public static class EventOutcomes
+{
+    public const string Pending = "Event_OUTCOME_PENDING";
+    public const string ConfirmedHeld = "Event_CONFIRMED_HELD";
+}
 /// <summary>Reason is required once the event has been published.</summary>
 public sealed record EventCancelRequest(long Version, string? Reason = null);
 public sealed record EventScheduleDto(Guid ScheduleItemId, string Title, string? Description, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int SortOrder);
-public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string? Description, ContentVisibility Visibility, EventStatus Status, string? VenueName, string? AddressText, string? OnlineUrl, int? Capacity, DateTimeOffset? RegistrationOpensAt, DateTimeOffset? RegistrationClosesAt, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, Guid CreatedByAccountId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, IReadOnlyList<EventScheduleDto> Schedule, decimal? FeeAmount = null, int? RegisteredCount = null, int? PendingPaymentCount = null, int? WaitlistedCount = null, int? AttendedCount = null, string? CancellationReason = null, bool OnlineUrlHidden = false, EventFormat EventFormat = EventFormat.OFFLINE)
+/// <param name="ReadOnly">The association is suspended or closed: a member only looks at its own registration.</param>
+public sealed record EventDto(Guid EventId, Guid TenantId, string Title, string? Description, ContentVisibility Visibility, EventStatus Status, string? VenueName, string? AddressText, string? OnlineUrl, int? Capacity, DateTimeOffset? RegistrationOpensAt, DateTimeOffset? RegistrationClosesAt, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, Guid CreatedByAccountId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version, IReadOnlyList<EventScheduleDto> Schedule, decimal? FeeAmount = null, int? RegisteredCount = null, int? PendingPaymentCount = null, int? WaitlistedCount = null, int? AttendedCount = null, string? CancellationReason = null, bool OnlineUrlHidden = false, EventFormat EventFormat = EventFormat.OFFLINE, bool AwaitingOutcome = false, bool ReadOnly = false)
 {
-    public static EventDto From(Event e, EventRegistrationCounts? counts = null) => new(e.EventId, e.TenantId, e.Title, e.Description, e.Visibility, e.Status, e.VenueName, e.AddressText, e.OnlineUrl, e.Capacity, e.RegistrationOpensAt, e.RegistrationClosesAt, e.StartsAt, e.EndsAt, e.PaymentRequired, e.CreatedByAccountId, e.CreatedAt, e.UpdatedAt, e.Version, e.Schedule.OrderBy(i => i.SortOrder).ThenBy(i => i.StartsAt).ThenBy(i => i.ScheduleItemId).Select(i => new EventScheduleDto(i.ScheduleItemId, i.Title, i.Description, i.StartsAt, i.EndsAt, i.SortOrder)).ToArray(), e.FeeAmount, counts?.RegisteredCount, counts?.PendingPaymentCount, counts?.WaitlistedCount, counts?.AttendedCount, e.CancellationReason, EventFormat: e.EventFormat);
+    public static EventDto From(Event e, EventRegistrationCounts? counts = null, bool awaitingOutcome = false) => new(e.EventId, e.TenantId, e.Title, e.Description, e.Visibility, e.Status, e.VenueName, e.AddressText, e.OnlineUrl, e.Capacity, e.RegistrationOpensAt, e.RegistrationClosesAt, e.StartsAt, e.EndsAt, e.PaymentRequired, e.CreatedByAccountId, e.CreatedAt, e.UpdatedAt, e.Version, e.Schedule.OrderBy(i => i.SortOrder).ThenBy(i => i.StartsAt).ThenBy(i => i.ScheduleItemId).Select(i => new EventScheduleDto(i.ScheduleItemId, i.Title, i.Description, i.StartsAt, i.EndsAt, i.SortOrder)).ToArray(), e.FeeAmount, counts?.RegisteredCount, counts?.PendingPaymentCount, counts?.WaitlistedCount, counts?.AttendedCount, e.CancellationReason, EventFormat: e.EventFormat) { AwaitingOutcome = awaitingOutcome };
 }
 
 public sealed record EventRegistrationCounts(int RegisteredCount, int PendingPaymentCount, int WaitlistedCount, int AttendedCount = 0);
 
 /// <param name="PendingPaymentCount">Seats held while a payment is pending: they count as taken.</param>
 /// <param name="CheckedInAt">When the caller's registration was checked in (participant views only).</param>
-public sealed record EventSummary(Guid EventId, string Title, ContentVisibility Visibility, EventStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, EventRegistrationStatus? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0, decimal? FeeAmount = null, int WaitlistedCount = 0, int PendingPaymentCount = 0, DateTimeOffset? RegistrationOpensAt = null, DateTimeOffset? RegistrationClosesAt = null, DateTimeOffset? CheckedInAt = null, EventFormat EventFormat = EventFormat.OFFLINE);
+public sealed record EventSummary(Guid EventId, string Title, ContentVisibility Visibility, EventStatus Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool PaymentRequired, string? VenueName = null, string? AddressText = null, EventRegistrationStatus? RegistrationStatus = null, int? Capacity = null, int RegisteredCount = 0, decimal? FeeAmount = null, int WaitlistedCount = 0, int PendingPaymentCount = 0, DateTimeOffset? RegistrationOpensAt = null, DateTimeOffset? RegistrationClosesAt = null, DateTimeOffset? CheckedInAt = null, EventFormat EventFormat = EventFormat.OFFLINE, bool AwaitingOutcome = false);
 public sealed record EventRegistrationDto(Guid RegistrationId, Guid EventId, Guid AccountId, Guid CompanyId, Guid? MembershipId, EventRegistrationStatus Status, DateTimeOffset RegisteredAt, DateTimeOffset? CancelledAt, Guid? BillingInvoiceId, long Version, DateTimeOffset? HoldExpiresAt = null, string? CompanyName = null, string? AccountName = null, EventFeePayment? Payment = null)
 {
     public static EventRegistrationDto From(EventRegistration r) => new(r.RegistrationId, r.EventId, r.AccountId, r.CompanyId, r.MembershipId, r.Status, r.RegisteredAt, r.CancelledAt, r.BillingInvoiceId, r.Version, r.HoldExpiresAt);
@@ -119,6 +129,10 @@ public interface IEventStore
     void MarkEventChanged(Event entity);
     Task<Event?> FindAsync(Guid tenant, Guid id, CancellationToken ct);
     Task<EventRegistrationCounts> RegistrationCountsAsync(Guid tenant, Guid eventId, CancellationToken ct);
+    /// <summary>The paid event ended without any check-in while the association was suspended: whether it took place is not known yet.</summary>
+    Task<bool> AwaitingOutcomeAsync(Guid tenant, Guid eventId, CancellationToken ct);
+    /// <summary>Adds one of <see cref="EventOutcomes"/> to the audit log, saved with the event.</summary>
+    void RecordOutcome(Event entity, string outcome, Guid? account, DateTimeOffset now);
     Task<long> CountCreatedAsync(Guid tenant, DateTimeOffset from, DateTimeOffset until, CancellationToken ct);
     Task<PageResult<EventSummary>> ListAsync(Guid tenant, PageRequest page, EventParticipantContext? participant, CancellationToken ct, string? view = null, string? status = null);
 }

@@ -6,8 +6,9 @@ using Microsoft.Extensions.Configuration;
 
 using BizConnect.CompanyMembership.Application.Common;
 using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Registrations;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
-public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerCredentials credentials, IConfiguration configuration) : ICompanyOwnerLookup, ICompanyRepresentativeLookup, IDisposable
+public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerCredentials credentials, IConfiguration configuration) : ICompanyOwnerLookup, ICompanyRepresentativeLookup, IRegistrationApplicantLookup, IDisposable
 {
     private sealed record Representative(string? DisplayName);
     public async Task<string?> NameAsync(Guid companyId, CancellationToken ct)
@@ -62,6 +63,34 @@ public sealed class IamCompanyOwnerLookup(HttpClient client, JwtIamCompanyOwnerC
         catch (JsonException)
         {
             throw new BusinessException(503, "IAM_OWNER_LOOKUP_INVALID");
+        }
+    }
+
+    private sealed record ApplicantContact(string? Email, string? DisplayName);
+    public async Task<RegistrationApplicant?> FindAsync(Guid accountId, CancellationToken ct)
+    {
+        Rules.Require(accountId != Guid.Empty, 400, "INVALID_APPLICANT_LOOKUP");
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Destination(), $"/api/internal/company/applicants/{accountId:D}"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await credentials.GetApplicantAsync(accountId, ct));
+        try
+        {
+            using var response = await client.SendAsync(request, ct);
+            Rules.Require(response.IsSuccessStatusCode, 503, "IAM_APPLICANT_LOOKUP_UNAVAILABLE");
+            var value = await response.Content.ReadFromJsonAsync<ApplicantContact>(cancellationToken: ct);
+            Rules.Require(value is not null && (value.Email is null || value.Email.Length is > 0 and <= 320 && !value.Email.Any(char.IsControl)), 503, "IAM_APPLICANT_LOOKUP_INVALID");
+            return value!.Email is null ? null : new(accountId, value.Email, value.DisplayName ?? "");
+        }
+        catch (OperationCanceledException)when (!ct.IsCancellationRequested)
+        {
+            throw new BusinessException(503, "IAM_APPLICANT_LOOKUP_TIMEOUT");
+        }
+        catch (HttpRequestException)
+        {
+            throw new BusinessException(503, "IAM_APPLICANT_LOOKUP_UNAVAILABLE");
+        }
+        catch (JsonException)
+        {
+            throw new BusinessException(503, "IAM_APPLICANT_LOOKUP_INVALID");
         }
     }
 

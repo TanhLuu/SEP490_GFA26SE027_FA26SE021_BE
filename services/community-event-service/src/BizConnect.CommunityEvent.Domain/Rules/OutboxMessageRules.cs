@@ -49,4 +49,15 @@ public static class OutboxMessageRules
         OutboxMessageRules.MarkFailed(entity, error);
         entity.NextAttemptAt = now.ToUniversalTime().AddSeconds(Math.Min(3600, 10 * Math.Pow(2, Math.Min(entity.RetryCount, 8))));
     }
+
+    /// <summary>Not a failure: the message waits for a condition that is checked again after <paramref name="delay"/>, however long it takes.</summary>
+    public static void Postpone(OutboxMessage entity, string reason, DateTimeOffset now, TimeSpan delay)
+    {
+        if (entity.Status == OutboxStatus.PUBLISHED)
+            throw new InvalidOperationException("Completed messages are terminal.");
+        MessageData.Text(reason, 2000);
+        entity.Status = OutboxStatus.FAILED;
+        entity.LastError = reason;
+        entity.NextAttemptAt = now.ToUniversalTime() + delay;
+    }
 }

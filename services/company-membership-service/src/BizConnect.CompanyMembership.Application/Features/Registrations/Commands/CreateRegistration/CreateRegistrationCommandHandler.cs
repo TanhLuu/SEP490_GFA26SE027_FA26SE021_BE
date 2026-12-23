@@ -20,10 +20,11 @@ public sealed class CreateRegistrationCommandHandler(RegistrationActions actions
         // Share the catalog lock with industry updates; the applicant unique index also guards duplicate companies.
         return await store.SerializedAsync(IndustryCatalogActions.LockId, async () =>
         {
-            Rules.Require(await queries.CountAsync<BusinessRegistration>(x => x.ApplicantAccountId == actor.AccountId, ct) == 0, 409, "REGISTRATION_ALREADY_EXISTS");
+            Rules.Require(await queries.CountAsync<BusinessRegistration>(x => x.ApplicantAccountId == actor.AccountId && x.Status != BusinessRegistrationStatus.CANCELLED, ct) == 0, 409, "REGISTRATION_ALREADY_EXISTS");
             CompanyProfileRules.Validate(input, clock);
             var taxId = CompanyProfileRules.TaxId(input.TaxId);
             CompanyProfileRules.RequireIssuableTaxId(taxId);
+            // Told now rather than at submission; the draft itself does not hold the tax ID.
             Rules.Require(!await registrationStore.TaxIdInUseAsync(taxId, null, ct), 409, "COMPANY_TAX_ID_IN_USE");
             var now = clock.GetUtcNow();
             var company = new Company
@@ -31,6 +32,7 @@ public sealed class CreateRegistrationCommandHandler(RegistrationActions actions
                 CompanyId = Guid.NewGuid(),
                 TaxId = taxId,
                 LegalName = input.LegalName.Trim(),
+                TaxIdReserved = false,
                 Status = CompanyStatus.PENDING_VERIFICATION,
                 CreatedAt = now,
                 UpdatedAt = now

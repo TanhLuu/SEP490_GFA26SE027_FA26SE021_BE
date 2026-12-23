@@ -16,8 +16,9 @@ public sealed class CompanyEmailDeliveriesController(IMediator mediator, ILogger
     [HttpPost]
     public async Task<IActionResult> Deliver(InternalEmailDelivery request, CancellationToken ct)
     {
-        // Company-owned templates only: membership invitations and package renewal reminders.
-        if (request.TemplateCode is not ("MEMBERSHIP_INVITATION" or "MEMBERSHIP_RENEWAL_REMINDER"))
+        // Company-owned templates only: package renewal reminders and registration results.
+        if (request.TemplateCode is not ("MEMBERSHIP_RENEWAL_REMINDER"
+            or "BUSINESS_REGISTRATION_APPROVED" or "BUSINESS_REGISTRATION_MORE_INFO" or "BUSINESS_REGISTRATION_CANCELLED"))
             throw new AdminFault(400, "EMAIL_TEMPLATE_NOT_SUPPORTED");
         if (request.CorrelationId is not { Length: > 0 and <= 64 } ||
             !request.CorrelationId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ||
@@ -27,7 +28,7 @@ public sealed class CompanyEmailDeliveriesController(IMediator mediator, ILogger
         var result = await mediator.Send(new DeliverEmailCommand(new(request.RequestId, request.TemplateCode, request.RecipientAccountId,
             request.RecipientEmail, request.RecipientDisplayName, request.TemplateVariables,
             Guid.TryParse(request.CorrelationId, out var correlation) ? correlation : null)), ct);
-        logger.LogInformation("Company membership invitation email result. RequestId={RequestId}, AttemptId={AttemptId}, Code={Code}, CorrelationId={CorrelationId}",
+        logger.LogInformation("Company email result. RequestId={RequestId}, AttemptId={AttemptId}, Code={Code}, CorrelationId={CorrelationId}",
             result.RequestId, result.DeliveryAttemptId, result.Code, request.CorrelationId);
         // Safe metadata only: never echo request, variables, recipient address, URL or provider body.
         if (result.DeliveryAttemptId is not null) return Ok(result);

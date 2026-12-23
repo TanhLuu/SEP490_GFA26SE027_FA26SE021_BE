@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using BizConnect.PlatformTenant.Application.Features.AssociationRegistrations;
 using BizConnect.PlatformTenant.Application.Features.SupportRequests;
 using BizConnect.PlatformTenant.Domain.Enums;
 
@@ -18,11 +19,11 @@ public sealed class AssociationSupportStore(PlatformTenantDbContext db) : IAssoc
         return new SupportRequestData(row, name);
     }
 
-    public async Task<SupportRequestPage> ListAsync(Guid tenantId, int page, int size, CancellationToken ct)
+    public async Task<PagedResponse<SupportRequestListItemResponse>> ListAsync(Guid tenantId, int page, int size, CancellationToken ct)
     {
         var query = db.SupportRequests.AsNoTracking().Where(x => x.RecipientTenantId == tenantId);
         var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.SupportRequestId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
-        return new(items, total);
+        var items = await query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.SupportRequestId).Skip((page - 1) * size).Take(size).Select(SupportListItems.From(db)).ToArrayAsync(ct);
+        return new(items, page, size, total, (int)Math.Ceiling(total / (double)size));
     }
 }

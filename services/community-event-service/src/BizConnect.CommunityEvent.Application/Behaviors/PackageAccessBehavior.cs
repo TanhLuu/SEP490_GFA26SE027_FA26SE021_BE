@@ -9,7 +9,7 @@ using MediatR;
 namespace BizConnect.CommunityEvent.Application.Behaviors;
 // All tenant CQRS entry points share the gate, including read/detail.
 // Private financial reconciliation is deliberately independent of optional feature access.
-public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor actor, ICommunityPackagePolicy policy) : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
+public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor actor, ICommunityPackagePolicy policy, InactiveAssociationAccess? inactive = null) : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
     {
@@ -31,6 +31,13 @@ public sealed class PackageAccessBehavior<TRequest, TResponse>(ICurrentActor act
         if (actor.Role is "ASSOCIATION_ADMIN" or "CUSTOM"
             && request is BizConnect.CommunityEvent.Application.Abstractions.Messaging.IQuery<TResponse>
             && await policy.TenantStatusAsync(tenant.Value, ct) == "SUSPENDED")
+            return await next();
+        if (actor.Role == "ASSOCIATION_ADMIN"
+            && request is BizConnect.CommunityEvent.Application.Abstractions.Messaging.IAllowedWhileSuspended
+            && await policy.TenantStatusAsync(tenant.Value, ct) == "SUSPENDED")
+            return await next();
+        // The package may have ended with the suspension; the handler limits the answer to the caller's own registration.
+        if (inactive is { OwnRegistrationOnly: true } && request is BizConnect.CommunityEvent.Application.Abstractions.Messaging.IOwnRegistrationRead)
             return await next();
         var surveyRead = ns.Contains(".Surveys.Queries.", StringComparison.Ordinal) && type.Name is "GetSurveysQuery" or "GetSurveyQuery" or "GetSurveyResultsQuery" or "GetSurveyTextAnswersQuery" or "GetSurveyResponsesQuery";
         surveyRead = surveyRead || request is BizConnect.CommunityEvent.Application.Features.Surveys.Queries.GetAvailableSurveys.GetAvailableSurveysQuery { View: "submitted" };

@@ -14,7 +14,8 @@ public sealed class CreateApplicationCommandHandler(MembershipApplicationActions
         return store.SerializedAsync(input.TenantId, async () =>
         {
             var company = await actions.OwnerCompanyAsync(companyId, ct);
-            return await actions.ApplicationCreateSubmittedInTransactionAsync(company, input.TenantId, null, ct);
+            var invitationId = await actions.AcceptOpenInvitationAsync(companyId, input.TenantId, ct);
+            return await actions.ApplicationCreateSubmittedInTransactionAsync(company, input.TenantId, invitationId, ct);
         }, ct);
     }
 }

@@ -15,6 +15,8 @@ namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 public sealed class EmailDeliveryStore(NotificationDbContext db, TimeProvider clock) : IEmailDeliveryStore
 {
     private const string Source = "Notification.EmailDelivery";
+    /// <summary>Sending ends within 30 seconds, so an attempt still open after this was cut off with the process.</summary>
+    private static readonly TimeSpan AbandonedAfter = TimeSpan.FromMinutes(5);
     public async Task<EmailDeliveryResult?> FindAsync(DeliveryIdentity identity, CancellationToken ct)
     {
         var notification = await db.Notifications.AsNoTracking().SingleOrDefaultAsync(n => n.SourceService == Source && n.SourceEventId == identity.RequestId, ct);
@@ -26,9 +28,10 @@ public sealed class EmailDeliveryStore(NotificationDbContext db, TimeProvider cl
         return new(identity.RequestId, attempt.DeliveryAttemptId, attempt.Status, attempt.Status switch
         {
             DeliveryStatus.SENT => "SMTP_ACCEPTED",
+            DeliveryStatus.PENDING when attempt.AttemptedAt <= clock.GetUtcNow() - AbandonedAfter => "EMAIL_DELIVERY_OUTCOME_UNKNOWN",
             DeliveryStatus.PENDING => "EMAIL_DELIVERY_IN_PROGRESS",
             _ => SafeError(attempt.ErrorCode)
-        });
+        }, Replayed: true);
     }
     public Task<EmailConfiguration?> GetActiveConfigurationAsync(CancellationToken ct) =>
         db.EmailConfigurations.AsNoTracking().SingleOrDefaultAsync(e => e.Status == CatalogStatus.ACTIVE, ct);

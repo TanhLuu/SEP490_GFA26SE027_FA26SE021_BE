@@ -22,7 +22,7 @@ public sealed class SetPackageActiveCommandHandlerTests
         var package = TestData.Package(_w.Store);
         var version = package.CurrentVersionId;
 
-        var result = await new SetPackageActiveCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, package.PackageId, false), default);
+        var result = await new SetPackageActiveCommandHandler(_w.Actions(), _w.Store, _w.Clock, _w.Billing).Handle(new(TestData.TenantId, package.PackageId, false), default);
 
         Assert.Equal((ActiveStatus.INACTIVE, version), (result.Status, result.CurrentVersionId));
         Assert.Single(_w.Store.Rows<MembershipPackageVersion>());
@@ -36,7 +36,7 @@ public sealed class SetPackageActiveCommandHandlerTests
         var package = TestData.Package(_w.Store);
         _w.Actor.Tenant = Guid.NewGuid();
 
-        var error = await Assert.ThrowsAsync<BusinessException>(() => new SetPackageActiveCommandHandler(_w.Actions(), _w.Store, _w.Clock).Handle(new(TestData.TenantId, package.PackageId, false), default));
+        var error = await Assert.ThrowsAsync<BusinessException>(() => new SetPackageActiveCommandHandler(_w.Actions(), _w.Store, _w.Clock, _w.Billing).Handle(new(TestData.TenantId, package.PackageId, false), default));
 
         Assert.Equal(403, error.Status);
         Assert.Equal(ActiveStatus.ACTIVE, _w.Store.Rows<MembershipPackage>().Single().Status);

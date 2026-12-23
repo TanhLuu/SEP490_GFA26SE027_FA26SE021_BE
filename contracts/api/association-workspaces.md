@@ -39,3 +39,5 @@ Cập nhật 15/11/2026 cho trang Tổng quan: danh sách sự kiện của hi�
 Không có migration, thay đổi entity hay bảng mới. Không thay đổi luồng xác nhận thanh toán, gia hạn/đổi gói, gửi phiếu hay quyền hiển thị nội dung.
 
 API tổng hợp đối soát riêng `/api/billing/reconciliation` và thao tác `/synchronize` đã gỡ cùng controller/service/store/DI. Đối chiếu trong chi tiết hóa đơn tiếp tục dùng `invoices/{id}/payment-attempts` và `payment-intents/{id}/refresh`. Phần đã gỡ không có bảng/cột riêng; giữ dữ liệu hóa đơn, giao dịch và bằng chứng PayOS đang dùng.
+
+Cập nhật 23/12/2026: `POST /api/tenants/{tenantId}/subscriptions/change-plan` nhận cả hiệp hội đang hoạt động mà gói đã hết hạn: chọn gói đang bán bất kỳ khác phiên bản cũ, kỳ mới bắt đầu khi thanh toán được xác nhận; chưa trả hoặc hủy thì vẫn hết hạn. Hiệp hội tạm đình chỉ vẫn chỉ gia hạn được gói cũ. Request/response không đổi.

@@ -1,12 +1,12 @@
 # Company-Membership — doanh nghiệp và hội viên
 
-33 controller; 150 endpoint.
+34 controller; 155 endpoint.
 
 URL service trong Compose Development: `http://localhost:5301`. Prefix Gateway: `/company-membership`.
 
 | Controller | Endpoint | Tài liệu |
 | --- | --- | --- |
-| `AdminBusinessRegistrationsController` | 6 | [Markdown](AdminBusinessRegistrationsController.md) |
+| `AdminBusinessRegistrationsController` | 7 | [Markdown](AdminBusinessRegistrationsController.md) |
 | `AdminCompaniesController` | 6 | [Markdown](AdminCompaniesController.md) |
 | `AdminVerificationController` | 7 | [Markdown](AdminVerificationController.md) |
 | `AiAssistantController` | 5 | [Markdown](AiAssistantController.md) |
@@ -15,18 +15,19 @@ URL service trong Compose Development: `http://localhost:5301`. Prefix Gateway: 
 | `AssociationMembershipApplicationsController` | 4 | [Markdown](AssociationMembershipApplicationsController.md) |
 | `AssociationMembershipInvitationsController` | 3 | [Markdown](AssociationMembershipInvitationsController.md) |
 | `BusinessMembershipInvitationsController` | 3 | [Markdown](BusinessMembershipInvitationsController.md) |
-| `BusinessRegistrationsController` | 8 | [Markdown](BusinessRegistrationsController.md) |
+| `BusinessRegistrationsController` | 9 | [Markdown](BusinessRegistrationsController.md) |
 | `CommunityLookupController` | 3 | [Markdown](CommunityLookupController.md) |
 | `CompaniesController` | 10 | [Markdown](CompaniesController.md) |
 | `CompanyMembershipIntakeController` | 4 | [Markdown](CompanyMembershipIntakeController.md) |
 | `CompanyMembershipsController` | 4 | [Markdown](CompanyMembershipsController.md) |
-| `CompanyVerificationController` | 11 | [Markdown](CompanyVerificationController.md) |
+| `CompanyVerificationController` | 13 | [Markdown](CompanyVerificationController.md) |
 | `DocumentFilesController` | 7 | [Markdown](DocumentFilesController.md) |
 | `DocumentTypesController` | 5 | [Markdown](DocumentTypesController.md) |
 | `IndustriesController` | 1 | [Markdown](IndustriesController.md) |
 | `IndustryCatalogController` | 5 | [Markdown](IndustryCatalogController.md) |
 | `InsightsReadController` | 3 | [Markdown](InsightsReadController.md) |
 | `InternalAssociationDocumentTypesController` | 1 | [Markdown](InternalAssociationDocumentTypesController.md) |
+| `InternalFinanceCompaniesController` | 1 | [Markdown](InternalFinanceCompaniesController.md) |
 | `InternalMembershipAllowancesController` | 3 | [Markdown](InternalMembershipAllowancesController.md) |
 | `InternalTenantUsageController` | 1 | [Markdown](InternalTenantUsageController.md) |
 | `MembershipAllowancesController` | 4 | [Markdown](MembershipAllowancesController.md) |

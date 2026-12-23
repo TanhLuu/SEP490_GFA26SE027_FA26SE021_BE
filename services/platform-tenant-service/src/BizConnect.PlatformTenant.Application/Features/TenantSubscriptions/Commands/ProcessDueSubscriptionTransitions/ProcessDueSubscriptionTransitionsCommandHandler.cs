@@ -94,7 +94,7 @@ public sealed class ProcessDueSubscriptionTransitionsCommandHandler(ISubscriptio
             {
                 var tenant = RequiredTenant(await writes.LockTenantAsync(candidate.TenantId, ct));
                 var term = tenant.Subscriptions.Single(s => s.SubscriptionId == candidate.SubscriptionId);
-                if (tenant.Status == TenantStatus.ACTIVE && SubscriptionRenewalNotice.Days(term, tenant.Subscriptions, now)is { } days)
+                if (tenant.Status is TenantStatus.ACTIVE or TenantStatus.SUSPENDED && SubscriptionRenewalNotice.Days(term, tenant.Subscriptions, now)is { } days)
                 {
                     var notice = SubscriptionRenewalNotice.Create(term, days, now);
                     if (!await details.NoticeExistsAsync(notice.EventId, ct))

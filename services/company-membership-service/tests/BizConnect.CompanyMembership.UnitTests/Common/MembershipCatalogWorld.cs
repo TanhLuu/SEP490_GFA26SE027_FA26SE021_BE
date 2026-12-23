@@ -11,6 +11,7 @@ internal sealed class MembershipCatalogWorld
     internal readonly TestClock Clock=new();
     internal readonly FakeTenantValidation Tenants=new();
     internal readonly FakePlatformQuota Quota=new();
+    internal readonly FakeBilling Billing=new();
     internal MembershipPromotionActions Promotions() => new(Store,Actor,Clock,Store);
     internal MembershipCatalogActions Actions() => new(Promotions(),Store,Actor,Clock,Tenants,new FakeMemberships(Store),Quota);
 }
